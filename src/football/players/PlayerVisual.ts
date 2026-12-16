@@ -1044,7 +1044,7 @@ export function updatePlayerAnimation(player: Player, dt: number, _time: number)
   }
 
   if (player.diveTimer > 0) {
-    const side = player.diveDirZ || 1;
+    const side = (player.diveDirZ || 1) * player.attackSign;
     const prog = timerProgress(player.diveTimer, player.diveDuration || DIVE_FALLBACK);
     const phase = divePhase(prog);
     const roll = diveRoll01(prog);
@@ -1170,10 +1170,19 @@ export function updatePlayerAnimation(player: Player, dt: number, _time: number)
     return;
   }
 
-  if (player.jockeying) {
+  if (player.isGK && gait === "IDLE" && !player.hasBall && player.kickTimer <= 0) {
+    const breath = .018 * Math.sin(player.stridePhase);
+    player.y = mesh.position.y = -.036;
     poseLimbs({
-      la: 0.75,
-      ra: 0.75,
+      la: -.17, ra: -.17, lf: .69, rf: .69,
+      ll: -.33 + breath, rl: -.28 + breath, lc: .62, rc: .59,
+      lean: .21 - breath, headPitch: -.16,
+    });
+  } else if (player.jockeying) {
+    poseLimbs({
+      la: -.1 + swing * .28,
+      ra: -.1 - swing * .28,
+      lc: .5, rc: .5,
       ll: -0.25 + swing * 0.35,
       rl: -0.25 - swing * 0.35,
       lf: 0.55,
@@ -1209,7 +1218,7 @@ export function updatePlayerAnimation(player: Player, dt: number, _time: number)
     });
   }
 
-  if (player.kickTimer > 0) {
+  if (player.kickTimer > 0 && (player.kickDuration > 0 || player.handRelease)) {
     if (player.handRelease) {
       // Underarm roll / hand throw from the keeper.
       poseLimbs({
@@ -1225,11 +1234,11 @@ export function updatePlayerAnimation(player: Player, dt: number, _time: number)
       rig.leftFore.rotation.x = -0.25;
     } else {
       // Phased kick: wind-up → strike → follow-through. Swing the chosen foot.
-      const estDur = player.kickTimer > 0.35 ? 0.95 : player.kickTimer > 0.25 ? 0.42 : 0.28;
-      const p = timerProgress(player.kickTimer, Math.max(estDur, player.kickTimer + 0.01));
+      // Start near contact on release, then follow through once.
+      const p = .38 + .62 * timerProgress(player.kickTimer, player.kickDuration);
       const phase = kickPhase(p);
       const plant = kickPlant01(p);
-      const swingLeg = kickSwing01(p);
+      const swingLeg = -kickSwing01(p);
       const right = player.kickSwingRight;
       const plantLeg = -plant * 0.42;
       const followArm = phase === "windup" ? 0.55 : phase === "strike" ? 0.35 : 0.2;

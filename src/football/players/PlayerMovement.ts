@@ -226,6 +226,16 @@ export function separatePlayers(players: Player[]): void {
         const aMass = 0.85 + stat01(a.attrs.strength) * 0.15 + stat01(a.attrs.balance ?? a.attrs.strength) * 0.1;
         const bMass = 0.85 + stat01(b.attrs.strength) * 0.15 + stat01(b.attrs.balance ?? b.attrs.strength) * 0.1;
         const total = aMass + bMass;
+        // Inelastic shoulder contact cancels closing speed only. Preserve
+        // tangential motion so players can ride a challenge down the wing.
+        if (!a.sliding && !b.sliding) {
+          const closing = Math.max(0, (a.vx - b.vx) * nx + (a.vz - b.vz) * nz);
+          const impulse = closing * .86 / total;
+          a.vx -= nx * impulse * bMass;
+          a.vz -= nz * impulse * bMass;
+          b.vx += nx * impulse * aMass;
+          b.vz += nz * impulse * aMass;
+        }
         a.x -= nx * push * (bMass / total);
         a.z -= nz * push * (bMass / total);
         b.x += nx * push * (aMass / total);

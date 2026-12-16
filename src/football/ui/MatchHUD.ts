@@ -22,6 +22,7 @@ export class MatchHUD {
   private awaySheet!: HTMLElement;
   private homeSubEl!: HTMLElement;
   private awaySubEl!: HTMLElement;
+  private lastScore = "";
   private shotEl!: HTMLElement;
   private spotEl!: HTMLElement;
   private radarCanvas!: HTMLCanvasElement;
@@ -65,7 +66,7 @@ export class MatchHUD {
           <div class="hud-player-sheet" data-sheet="home" hidden></div>
           <div class="hud-card hud-home-card" data-kind="home" hidden></div>
         </div>
-        <div class="radar" id="radar-wrap"><canvas id="radar-canvas" width="160" height="104"></canvas></div>
+        <div class="radar" id="radar-wrap"><canvas id="radar-canvas" width="320" height="208"></canvas></div>
         <div class="hud-slot hud-opp-slot">
           <div class="hud-player-sheet" data-sheet="away" hidden></div>
           <div class="hud-card hud-opp-card" data-kind="away" hidden></div>
@@ -147,19 +148,28 @@ export class MatchHUD {
 
   private updateDom(match: Match, autoplay: boolean): void {
     this.scoreEl.hidden = false;
-    this.scoreEl.innerHTML = `
+    const score = `
       <span class="clock">${match.clock.display()}</span>
-      <span class="home">${match.home.record.abbreviation}</span>
-      <strong>${match.homeScore} - ${match.awayScore}</strong>
-      <span class="away">${match.away.record.abbreviation}</span>
+      <span class="home">${escapeHtml(match.home.record.abbreviation)}</span>
+      <strong>${match.homeScore} – ${match.awayScore}</strong>
+      <span class="away">${escapeHtml(match.away.record.abbreviation)}</span>
       <span class="mode">${match.gameplayMode}${match.teamControl ? " · TEAM" : ""} · ${match.env.timeOfDay} ${match.env.weather}</span>
     `;
+    if (score !== this.lastScore) {
+      this.scoreEl.innerHTML = score;
+      this.lastScore = score;
+      this.scoreEl.style.setProperty("--home-strip", match.home.kit.shirt);
+      this.scoreEl.style.setProperty("--away-strip", match.away.kit.shirt);
+    }
     let banner = "";
     if (isRestartState(match.state) && match.practice !== "spot") banner = restartLabel(match.state);
     else if (match.state === FootballState.FREE_KICK) banner = "FREE KICK";
     else if (match.state === FootballState.PENALTY) banner = "PENALTY";
     else if (match.state === FootballState.GOAL_CELEBRATION) {
-      banner = autoplay ? "GOAL!" : "GOAL!  ·  Enter / Space to continue";
+      const goal = match.lastGoal;
+      const own = goal && match.allPlayers().find(p => p.id === goal.scorerId)?.side !== goal.scoringTeam;
+      banner = "GOAL!" + (goal ? `  ·  ${goal.scorerName}${own ? " (OG)" : ""}` : "")
+        + (autoplay ? "" : "  ·  Enter / Space to continue");
     } else if (autoplay && match.state !== FootballState.HALF_TIME && match.state !== FootballState.FULL_TIME) {
       banner = this.root.parentElement?.querySelector(".attract-banner") ? "" : "AUTO PLAY";
     }
@@ -168,7 +178,9 @@ export class MatchHUD {
     this.toastEl.hidden = match.cameraToastT <= 0;
     this.toastEl.textContent = match.cameraToast;
     this.ftEl.hidden = true;
-    this.shotEl.hidden = !match.shotTarget;
+    this.shotEl.hidden = autoplay || !match.shotTarget || !match.shootCharge;
+    if (!this.shotEl.hidden) this.shotEl.textContent =
+      `SHOT  ·  ${Math.round(100 * match.shootCharge)}%${match.shootCharge > 1 ? "  ·  OVER" : ""}`;
     this.spotEl.hidden = match.practice !== "spot";
     const kind = this.spotEl.querySelector("[data-spot-kind]");
     if (kind) kind.textContent = match.spotKick?.kind === "PENALTY" ? "PENALTY" : "FREE KICK";
@@ -278,7 +290,7 @@ export class MatchHUD {
       power.hidden = !show;
       power.classList.toggle("hot", match.shootCharge >= 0.85);
       const fill = power.querySelector("span") as HTMLElement | null;
-      if (fill) fill.style.width = `${Math.min(100, match.shootCharge * 80)}%`;
+      if (fill) fill.style.width = `${Math.min(100, match.shootCharge * 100)}%`;
     }
   }
 
@@ -323,24 +335,57 @@ export class MatchHUD {
     const canvas = this.radarCanvas;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
+    ctx.setTransform(2, 0, 0, 2, 0, 0);
     ctx.clearRect(0, 0, 160, 104);
-    ctx.fillStyle = "rgba(8,40,22,0.85)";
+    ctx.fillStyle = "rgba(4,25,28,.83)";
     ctx.fillRect(0, 0, 160, 104);
-    ctx.strokeStyle = "rgba(255,255,255,0.25)";
-    ctx.strokeRect(6, 6, 148, 92);
-    const mapX = (x: number) => 80 + (x / 52.5) * 70;
-    const mapZ = (z: number) => 52 + (z / 34) * 42;
-    for (const p of match.allPlayers()) {
-      ctx.fillStyle = p.side === "home" ? "#3dcc73" : "#e24b4b";
-      if (p.id === match.controlled.id) ctx.fillStyle = "#fff";
+    ctx.strokeStyle = "rgba(235,255,246,.45)";
+    ctx.lineWidth = .7;
+    const circle = (x: number, y: number, r: number) => {
       ctx.beginPath();
-      ctx.arc(mapX(p.x), mapZ(p.z), p.id === match.controlled.id ? 3.5 : 2.2, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+    };
+    ctx.strokeRect(9, 6, 142, 92);
+    ctx.strokeRect(9, 6, 71, 92);
+    circle(80, 52, 12.4);
+    ctx.stroke();
+    for (const sign of [-1, 1]) {
+      const end = 80 - sign * 71;
+      ctx.strokeRect(end, 25, sign * 22, 54);
+      ctx.strokeRect(end, 39.5, sign * 7.5, 25);
+      ctx.strokeRect(end, 47, -sign * 4, 10);
     }
+    const mapX = (x: number) => 80 + x * 142 / 105;
+    const mapZ = (z: number) => 52 + z * 92 / 68;
+    for (const p of match.allPlayers()) {
+      const x = mapX(p.x), y = mapZ(p.z);
+      if (p.id === match.controlled.id) {
+        circle(x, y, 4.7);
+        ctx.strokeStyle = "#ffda74";
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+      }
+      ctx.fillStyle = match[p.side].kit.shirt;
+      ctx.strokeStyle = p.isGK ? "#ffda74" : "#dff6ff";
+      ctx.lineWidth = p.isGK ? 1.2 : .55;
+      if (p.side === "home") circle(x, y, 2.5);
+      else {
+        ctx.beginPath();
+        ctx.moveTo(x, y - 3.1);
+        ctx.lineTo(x + 3.1, y);
+        ctx.lineTo(x, y + 3.1);
+        ctx.lineTo(x - 3.1, y);
+        ctx.closePath();
+      }
+      ctx.fill();
+      ctx.stroke();
+    }
+    circle(mapX(match.ball.x), mapZ(match.ball.z), 2.7);
     ctx.fillStyle = "#fff";
-    ctx.beginPath();
-    ctx.arc(mapX(match.ball.x), mapZ(match.ball.z), 2.4, 0, Math.PI * 2);
     ctx.fill();
+    ctx.strokeStyle = "#07121e";
+    ctx.lineWidth = 1;
+    ctx.stroke();
   }
 
   dispose(): void {

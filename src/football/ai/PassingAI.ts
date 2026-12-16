@@ -228,7 +228,7 @@ export function choosePassTarget(
   let best: Player | null = null;
   let bestScore = -Infinity;
   for (const mate of teammates) {
-    if (mate.id === passer.id) continue;
+    if (mate.id === passer.id || mate.sentOff) continue;
     if (mate.isGK) continue;
     if (forbid.has(mate.id)) continue;
     // Need a real defensive line (2+ opponents) before offside filtering applies.
@@ -467,27 +467,23 @@ export function throughBallAim(
   const fwd = passer.attackSign;
   const pace01 = mate.attrs.pace / 100;
   const vision01 = passer.attrs.vision / 100;
-  // Lead relative to runner pace/vector and the offside line — not only current feet.
-  const runLead = 2.8 + vision01 * 1.6 + pace01 * 3.2 + Math.max(0, mate.vx * fwd) * 0.55;
-  const runX = mate.x + mate.vx * 0.55 + fwd * runLead;
-  let aimX = runX;
-  if (opponents.length >= 2) {
-    const line = offsideLineX(opponents, fwd);
-    // Drop just onside of the line so the runner meets the ball legally.
-    const legal = line - fwd * (0.6 + (1 - pace01) * 0.5);
-    if ((aimX - legal) * fwd > 0) aimX = legal;
-    // Still reward a modest lead ahead of the mate when they are deep of the line.
-    const behindLine = (legal - mate.x) * fwd;
-    if (behindLine > 2) {
-      aimX = mate.x + fwd * Math.min(runLead, behindLine * 0.85);
-    }
+  // Offside is judged at release. Lead an onside run beyond the line,
+  // reducing space only when the keeper is favourite to sweep it up.
+  const distance = passer.distTo(mate.x, mate.z);
+  const horizon = clamp(0.25 + distance / 22, .45, 1.45);
+  const speed = Math.max(0, mate.vx * fwd);
+  const line = opponents.length >= 2 ? offsideLineX(opponents, fwd) : mate.x;
+  const breaking = (line - mate.x) * fwd < 5 && speed > 2;
+  const lead = clamp((2.4 + pace01 * 2.5 + speed * .48) * horizon * (.8 + vision01 * .25)
+    + (breaking ? 1.3 : 0), 2.2, 12);
+  let x = mate.x + fwd * lead;
+  const keeper = opponents.find(p => p.isGK && !p.sentOff);
+  if (keeper && (keeper.x - mate.x) * fwd > 0) {
+    const cushion = Math.min(lead, Math.max(0, (keeper.x - mate.x) * fwd - 4.5));
+    x = mate.x + fwd * cushion;
   }
-  let z = mate.z + mate.vz * 0.55 + (mate.desiredZ !== 0 ? (mate.desiredZ - mate.z) * 0.25 : (mate.anchorZ - mate.z) * 0.12);
-  if (Math.abs(z) > 16) z *= 0.72;
-  return {
-    x: aimX,
-    z: clamp(z, -22, 22),
-  };
+  const z = mate.z + mate.vz * horizon * .72 + clamp((mate.desiredZ || mate.z) - mate.z, -5, 5) * .28;
+  return { x: clamp(x, -HALF_LENGTH + 2, HALF_LENGTH - 2), z: clampInboundZ(z, 2.5) };
 }
 
 export function passingLaneQuality(from: Player, toX: number, toZ: number, opponents: Player[]): number {

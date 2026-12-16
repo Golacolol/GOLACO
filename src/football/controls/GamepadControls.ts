@@ -34,6 +34,7 @@ export class GamepadControls {
     intent.moveX += lx;
     // Stick up is negative Y; map to −Z so screen-up matches the sideline camera.
     intent.moveZ += ly;
+    intent.independentAim = rx !== 0 || ry !== 0;
     intent.aimX += rx !== 0 || ry !== 0 ? rx : lx;
     intent.aimY += rx !== 0 || ry !== 0 ? ry : ly;
 

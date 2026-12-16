@@ -3,6 +3,7 @@ export class InputIntent {
   moveZ = 0;
   aimX = 0;
   aimY = 0;
+  independentAim = false;
   sprint = false;
   boost = false;
   jockey = false;

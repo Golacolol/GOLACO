@@ -54,7 +54,7 @@ Keyboard:
 - `Space` — short pass (hold for power)
 - `Shift+Space` — through ball
 - `F` — chip / lofted pass
-- `X` — shoot (hold for power)
+- `X` — hold for power and height, steer across goal with W/S, hold Ctrl at release for a placed finish
 - `C` — cross
 - `Q` — switch player
 - `E` — sprint
@@ -71,9 +71,10 @@ Controller (standard mapping):
 - X — cross
 - Y — through pass
 - L3 — chip
-- LB/RB — switch
+- LB — switch player
+- RB — tackle
 - RT — sprint
-- LT — jockey
+- LT — jockey / placed finish with B. Right stick up aims high in open play by default.
 - Start — pause
 
 After 60 seconds without input, autoplay / attract mode starts. Any gameplay input returns control.

@@ -608,3 +608,20 @@ it("tracks a driven shot without parrying it four metres before contact", () => 
   expect(ball.vx).toBe(-27);
   expect(ball.ownerId).toBeNull();
 });
+
+it("reads a drive before committing to a dive and resets between shots", () => {
+  const keeper = gk();
+  const ball = new Ball();
+  keeper.x = -HALF_LENGTH + 2;
+  ball.x = keeper.x + 5;
+  ball.vx = -25;
+  ball.z = 2.3;
+  updateGoalkeeper(keeper, ball, 1 / 60, 1, { incomingShot: true });
+  expect(keeper.diveTimer).toBe(0);
+  keeper.keeperReadTime = .26;
+  updateGoalkeeper(keeper, ball, 1 / 60, 1, { incomingShot: true });
+  expect(keeper.diveTimer).toBeGreaterThan(0);
+  expect(keeper.diveDirZ).toBeGreaterThan(0);
+  updateGoalkeeper(keeper, ball, 1 / 60, 1, { incomingShot: false });
+  expect(keeper.keeperReadTime).toBe(0);
+});

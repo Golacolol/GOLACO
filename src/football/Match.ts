@@ -92,7 +92,7 @@ import {
   turnFacingToward,
 } from "./players/FacingControl";
 import { ballSpeed, isLegalStationary, isOutOfWorld, predictLanding } from "./ball/StuckBall";
-import { aimOnGoal, aiShotAimIntent, computeShot } from "./ball/ShotModel";
+import { aimOnGoal, aiShotAimIntent, computeShot, finishAim } from "./ball/ShotModel";
 import { MatchCamera, isPlayerView, nextTrack, nextView, supportsViewZoom, viewLabel } from "./camera/MatchCamera";
 import {
   BALL_GRAVITY,
@@ -1026,6 +1026,7 @@ export class Match {
     else this.possessionTime = 0;
     for (const p of this.allPlayers()) {
       p.kickTimer = Math.max(0, p.kickTimer - dt);
+      if (!p.kickTimer) p.kickDuration = 0;
       p.throwTimer = Math.max(0, p.throwTimer - dt);
       p.diveTimer = Math.max(0, p.diveTimer - dt);
       p.jumpTimer = Math.max(0, p.jumpTimer - dt);
@@ -1604,7 +1605,9 @@ export class Match {
     // Prefer aim stick; fall back to move (same as SWOS joystick after release).
     const stickX = Math.abs(intent.aimX) + Math.abs(intent.aimY) > 0.14 ? intent.aimX : intent.moveX;
     const stickZ = Math.abs(intent.aimX) + Math.abs(intent.aimY) > 0.14 ? intent.aimY : intent.moveZ;
-    const result = stepAftertouch(this.ball, this.aftertouch, stickX, stickZ, dt);
+    const state = this.aftertouch;
+    const ignore = state.rightStickOnly && !intent.independentAim;
+    const result = stepAftertouch(this.ball, state, ignore ? 0 : stickX, ignore ? 0 : stickZ, dt);
     this.aftertouch = result.state;
   }
 
@@ -1812,7 +1815,7 @@ export class Match {
       }
       return;
     }
-    if (intent.shootHeld || intent.shoot) this.shotTarget = aimOnGoal(intent.aimX, intent.aimY, this.invertShotY);
+    if (intent.shootHeld || intent.shoot) this.shotTarget = finishAim(intent, this.invertShotY);
     else this.shotTarget = null;
     this.shootCharge = intent.shootHeld || intent.shoot ? clamp(intent.shootHold / 1.15, 0, 1.25) : 0;
 
@@ -2682,7 +2685,7 @@ export class Match {
     this.clearOwner();
     // Plant after kick — can't remagnet / second-kick instantly.
     passer.kickSwingRight = this.preferRightKickFoot(passer, kick.vx, kick.vz);
-    passer.kickTimer = 0.48;
+    passer.strike(0.48);
     passer.firstTouchTimer = Math.max(passer.firstTouchTimer, 0.12);
     // Release window: the ball is leaving the boot, so a marker standing on the passer cannot
     // vacuum it up in the very first frames (a lane-block still happens once it travels on).
@@ -2704,7 +2707,7 @@ export class Match {
         dirZ: kickDir.z,
         technique: passer.attrs.passing * 0.5 + passer.attrs.composure * 0.3 + (passer.attrs.crossing ?? passer.attrs.longPassing) * 0.2,
         strengthMul: this.tuning.aftertouchMultiplier * (human ? 1 : lofted ? 0.32 : 0.05),
-        aiSide: human || !lofted ? null : aiCurveSide(destZ, this.ball.z, { dirX: kickDir.x, dirZ: kickDir.z }),
+        aiSide: human ? null : !lofted ? 0 : aiCurveSide(destZ, this.ball.z, { dirX: kickDir.x, dirZ: kickDir.z }),
       });
     }
     this.stats.passes += 1;
@@ -2739,7 +2742,7 @@ export class Match {
     if (openingKick) {
       this.clearOffsidePhase();
     } else {
-      const flagged = playersOffsideAtPass(passer, this.teamOf(passer).players, this.opponentsOf(passer), passer.x);
+      const flagged = playersOffsideAtPass(passer, this.teamOf(passer).players, this.opponentsOf(passer), this.ball.x);
       this.offsidePassIds = new Set(flagged);
       // Keep passTargetId even when the target is offside — they must chase/interfere to award the flag.
     }
@@ -2773,7 +2776,9 @@ export class Match {
       return;
     }
     const goalX = passer.oppGoalX();
-    const aim = aimOnGoal(intent.aimX, intent.aimY, this.invertShotY);
+    const manual = !this.autoplay && passer === this.controlled;
+    const placed = manual && intent.jockey && !overcharged;
+    const aim = manual ? finishAim(intent, this.invertShotY) : aimOnGoal(intent.aimX, intent.aimY, false);
     const distGoal = passer.distTo(goalX, 0);
     const isHeader = this.ball.y > 1.45 || this.incomingAerial;
     // Real hips vs goal — human and AI both gated by facing, not a flat 0.75.
@@ -2798,6 +2803,12 @@ export class Match {
       result.dy += 0.55;
       result.power *= 0.82;
     }
+    if (placed && !isHeader) {
+      const accuracy = .86 - .26 * stat01(passer.attrs.finishing) * alignment;
+      result.power *= .81;
+      result.dx *= accuracy;
+      result.dy *= accuracy;
+    }
     const targetZ = aim.x + result.dx;
     const targetY = aim.y + result.dy;
     const dx = goalX - this.ball.x;
@@ -2816,7 +2827,7 @@ export class Match {
     this.clearOwner();
     this.clearOffsidePhase();
     passer.kickSwingRight = this.preferRightKickFoot(passer, dx, dz);
-    passer.kickTimer = 0.36;
+    passer.strike(0.36);
     passer.firstTouchTimer = Math.max(passer.firstTouchTimer, 0.1);
     this.shotTarget = null;
     this.stats.shots += 1;
@@ -2855,6 +2866,10 @@ export class Match {
           (human ? 1 : 0.32 * aiAftertouchStrengthMul(distGoal)),
         aiSide: human ? null : aiCurveSide(targetZ, this.ball.z, { dirX: dx / dist, dirZ: dz / dist }),
       });
+      if (human && Math.hypot(intent.aimX, intent.aimY) > .15) {
+        this.aftertouch.rightStickOnly = intent.independentAim;
+        this.aftertouch.releaseStick = { x: intent.aimX, z: intent.aimY };
+      }
     }
   }
 
@@ -3551,6 +3566,7 @@ export class Match {
     const moveEx = this.moveExtras();
     // Offside designated receiver still chases so interference can award the flag.
     const plan = planReceiveRun(target, this.ball, {
+      frictionMul: this.tuning.ballFrictionMultiplier,
       speedMul: (moveEx.speedMul ?? 1) * (offsideTarget ? 1.08 : 1),
     });
     target.desiredX = plan.x;
@@ -4779,7 +4795,7 @@ export class Match {
     this.longPassLanding = keepLanding;
     this.incomingAerial = keepAerial;
     // Throw-ins use throwTimer / arms — don't flash a foot-kick pose.
-    taker.kickTimer = kind === FootballState.THROW_IN ? 0 : 0.38;
+    taker.strike(kind === FootballState.THROW_IN ? 0 : 0.38);
     this.ball.lastTouchId = taker.id;
     this.ball.lastTouchSide = taker.side;
     this.pendingPassFrom = taker.id;
@@ -5197,15 +5213,15 @@ export class Match {
   }
 
   private syncVisuals(dt: number): void {
-    this.ball.syncMesh();
+    this.ball.syncMesh(dt);
     this.ball.setGoldRing(this.ballGoldRing);
     this.stadium.update(dt, this.camera.camera.position);
     this.officials.update(dt, this.ball.x, this.ball.z, this.officialsPhase());
     const focus = this.homeHudRing || this.awayHudRing
       ? hudFocusPlayers(this.possessing, this.allPlayers(), this.ball.x, this.ball.z, this.userSide)
       : { home: null, away: null };
-    const homeColor = hexColor(this.home.record.primaryColor || "#ffffff");
-    const awayColor = hexColor(this.away.record.primaryColor || "#ffdd55");
+    const homeColor = hexColor(this.home.kit.shirt || "#ffffff");
+    const awayColor = hexColor(this.away.kit.shirt || "#ffdd55");
     for (const p of this.allPlayers()) {
       // Soft ball look — never override active run/jockey facing (MOVE beats BALL_IDLE).
       if (!p.celebrating && p.kickTimer <= 0 && !p.sliding) {
@@ -5346,7 +5362,8 @@ export class Match {
       this.shotMarker.visible = false;
       return;
     }
-    const aim = aimOnGoal(intent.aimX, intent.aimY, this.invertShotY);
+    const aim = isRestartState(this.state) ? aimOnGoal(intent.aimX, intent.aimY, this.invertShotY)
+      : finishAim(intent, this.invertShotY);
     const goalX = this.possessing.oppGoalX();
     this.shotMarker.visible = true;
     this.shotMarker.position.set(goalX, aim.y, aim.x);

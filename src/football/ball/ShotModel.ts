@@ -116,3 +116,16 @@ export function aiShotAimIntent(opts: {
   }
   return { aimX, aimY, bodyAlignment };
 }
+
+/** In the sideline view, running along X must not pin shots to a post.
+ * The right stick has independent aim. Otherwise the cross-pitch component
+ * chooses the corner and hold time chooses the height. */
+export function finishAim(intent: { aimX: number; aimY: number; moveZ: number;
+  independentAim: boolean; shootHold: number; jockey: boolean }, invert: boolean) {
+  if (intent.independentAim) return aimOnGoal(intent.aimX, -intent.aimY, invert);
+  const power = clamp(intent.shootHold / 1.15, 0, 1);
+  return {
+    x: clamp(intent.moveZ * 3.55, -2.93, 2.93),
+    y: intent.jockey ? .34 + power * .85 : .34 + power * 1.76,
+  };
+}

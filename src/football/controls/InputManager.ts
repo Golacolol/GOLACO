@@ -17,6 +17,7 @@ export class InputManager {
     this.intent.moveZ = 0;
     this.intent.aimX = 0;
     this.intent.aimY = 0;
+    this.intent.independentAim = false;
     this.intent.sprint = false;
     this.intent.boost = false;
     this.intent.jockey = false;

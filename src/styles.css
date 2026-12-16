@@ -19,23 +19,41 @@ html, body, #app { margin: 0; height: 100%; overflow: hidden; background: #04110
 
 .hud-score {
   position: absolute;
-  top: 18px;
-  left: 50%;
-  transform: translateX(-50%);
+  top: max(16px, env(safe-area-inset-top));
+  left: max(16px, env(safe-area-inset-left));
   display: flex;
-  gap: 14px;
   align-items: center;
-  background: linear-gradient(180deg, rgba(7,20,13,0.88), rgba(7,20,13,0.7));
-  border: 1px solid rgba(197,165,114,0.35);
-  padding: 8px 18px;
-  border-radius: 6px;
-  color: var(--paper);
-  letter-spacing: 0.08em;
-  font-weight: 700;
+  background: #091924ef;
+  border-radius: 5px;
+  box-shadow: 0 3px 14px #00162445;
+  color: #fff;
+  font: 700 14px/32px system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .055em;
 }
-.hud-score strong { font-size: 22px; }
-.hud-score .clock { color: var(--gold); }
-.hud-score .mode { font-size: 10px; letter-spacing: 0.12em; opacity: 0.8; }
+.hud-score[hidden], .hud-shot[hidden] { display: none; }
+.hud-score span, .hud-score strong { padding: 0 11px; }
+.hud-score strong { color: #081b22; background: #f3f9f6; font-size: 18px; }
+.hud-score .clock { color: #88f5cf; min-width: 5ch; }
+.hud-score .home { border-left: 5px solid var(--home-strip); }
+.hud-score .away { border-right: 5px solid var(--away-strip); }
+.hud-score .mode {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  font-size: 9px;
+  line-height: 17px;
+  background: #091924c9;
+  border-radius: 0 0 4px 4px;
+  white-space: nowrap;
+  text-transform: uppercase;
+}
+@media (max-width: 640px), (max-height: 440px) {
+  .hud-score { top: max(6px, env(safe-area-inset-top)); font-size: 11px; line-height: 24px; }
+  .hud-score strong { font-size: 14px; }
+  .hud-score span, .hud-score strong { padding: 0 6px; }
+  .hud-score .mode { display: none; }
+}
 
 .hud-auto, .hud-ft, .attract-banner {
   position: absolute;

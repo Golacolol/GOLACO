@@ -4,6 +4,7 @@
  * explode toward the ball.
  */
 import { clamp } from "../../core/math";
+import { stepBall } from "../ball/BallPhysics";
 import type { Ball } from "../ball/Ball";
 import type { Player } from "../players/Player";
 import { topSpeedFromPace } from "../players/PlayerMovement";
@@ -42,29 +43,40 @@ export function receiveAimPoint(ball: Ball, leadSec?: number): { x: number; z: n
 export function planReceiveRun(
   receiver: Player,
   ball: Ball,
-  opts?: { speedMul?: number },
+  opts?: { speedMul?: number; frictionMul?: number },
 ): ReceiveAim {
-  const aim = receiveAimPoint(ball);
-  const dist = Math.hypot(aim.x - receiver.x, aim.z - receiver.z);
+  // Sample the moving pass against the receiver's reachable distance.
+  // A player running across the lane must first spend time turning.
   const ground = Math.hypot(ball.vx, ball.vz);
-  const ballEta = ground > 0.45 ? dist / ground : dist / 7;
   const baseMul = opts?.speedMul ?? 1;
-  const jog = topSpeedFromPace(receiver.attrs.pace, false, false) * baseMul * 0.92;
-  const timeAtJog = dist / Math.max(jog, 1.2);
-  // Late to the meet → sprint; otherwise jog / stride into the ball.
-  const late = timeAtJog > ballEta * 0.92 && dist > 2.6;
-  const far = dist > 14 && ground > 6;
-  // Dying / underhit release: FBs were jogging while attackers sprinted onto the loose ball.
-  const stranded = ground < 3.2 && dist > 3.2;
-  return {
-    x: aim.x,
-    z: aim.z,
-    sprint: late || far || stranded,
-    // Cap below open-play chase bursts — receive must look human.
-    // Stranded outlets get a touch more urgency so restarts actually stick.
-    speedMul: baseMul * (stranded ? 1.05 : 0.96),
-    accelMul: stranded ? 1.18 : 1.05,
-  };
+  const jog = topSpeedFromPace(receiver.attrs.pace, false, false) * baseMul * receiver.energy.speedMultiplier;
+  const sprint = topSpeedFromPace(receiver.attrs.pace, true, false) * baseMul * receiver.energy.speedMultiplier;
+  const stranded = ground < 3.2 && receiver.distTo(ball.x, ball.z) > 3.2;
+  let aim = receiveAimPoint(ball);
+  let best = Infinity;
+  let late = true;
+  let speedMul = .96;
+  const path = { x: ball.x, y: ball.y, z: ball.z, vx: ball.vx, vy: ball.vy, vz: ball.vz,
+    spinX: ball.spinX, spinY: ball.spinY };
+  for (let i = 1; i <= 25; ++i) {
+    stepBall(path, .06, opts?.frictionMul);
+    const time = i * .06;
+    const dist = receiver.distTo(path.x, path.z);
+    const along = ((path.x - receiver.x) * receiver.vx + (path.z - receiver.z) * receiver.vz) / Math.max(.1, dist);
+    const accelerationTime = .34 * (1 - Math.exp(-time / .34));
+    const required = (dist - .78 - along * accelerationTime) / Math.max(.04, time - accelerationTime);
+    const miss = Math.max(0, required - sprint) * (time - accelerationTime);
+    const cost = miss + time * 1.2 + Math.max(0, required - jog) * .09;
+    if (cost < best) {
+      best = cost;
+      aim = { x: path.x, z: path.z };
+      late = required > jog && dist > 2.6;
+      speedMul = late ? .98 : clamp(required / Math.max(jog, 1), .28, .96);
+    }
+    if (required <= jog || Math.hypot(path.vx, path.vz) < .1) break;
+  }
+  return { ...aim, sprint: late || stranded, speedMul: baseMul * (stranded ? 1.05 : speedMul),
+    accelMul: stranded ? 1.18 : 1.05 };
 }
 
 /** True when aerial / lofted logic should own the run (landing prediction). */

@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { panelTexture } from "./PanelTexture";
 import { BALL_RADIUS } from "../constants";
 
 export const DEFAULT_BALL_SCALE = 1;
@@ -12,6 +13,7 @@ export function clampBallScale(n: number): number {
 
 export class Ball {
   mesh: THREE.Mesh;
+  private readonly rollAxis = new THREE.Vector3();
   goldRing: THREE.Mesh;
   x = 0;
   y = BALL_RADIUS;
@@ -36,12 +38,12 @@ export class Ball {
     const geo = new THREE.SphereGeometry(BALL_RADIUS, 24, 18);
     const mat = new THREE.MeshStandardMaterial({
       color: 0xf4f4f4,
-      roughness: 0.35,
+      map: panelTexture,
+      roughness: 0.54,
       metalness: 0.05,
     });
     this.mesh = new THREE.Mesh(geo, mat);
     this.mesh.castShadow = true;
-    this.addPattern();
     this.goldRing = new THREE.Mesh(
       new THREE.RingGeometry(0.22, 0.4, 40),
       new THREE.MeshBasicMaterial({
@@ -64,20 +66,6 @@ export class Ball {
     this.mesh.scale.setScalar(this.visualScale);
   }
 
-  private addPattern(): void {
-    const decal = new THREE.Mesh(
-      new THREE.SphereGeometry(BALL_RADIUS * 1.01, 16, 12),
-      new THREE.MeshStandardMaterial({
-        color: 0x111111,
-        roughness: 0.5,
-        transparent: true,
-        opacity: 0.18,
-        wireframe: true,
-      }),
-    );
-    this.mesh.add(decal);
-  }
-
   setContrast(high: boolean): void {
     const mat = this.mesh.material as THREE.MeshStandardMaterial;
     mat.color.setHex(high ? 0xfff7c2 : 0xf4f4f4);
@@ -95,13 +83,21 @@ export class Ball {
     this.goldRing.position.set(x, 0.035, z);
   }
 
-  syncMesh(): void {
+  syncMesh(dt = 1 / 60): void {
     const lift = BALL_RADIUS * (this.visualScale - 1) * 0.5;
     this.mesh.position.set(this.x, this.y + lift, this.z);
     this.placeGoldRing();
-    const speed = Math.hypot(this.vx, this.vz);
-    this.mesh.rotation.x += speed * 0.08;
-    this.mesh.rotation.z += this.vx * 0.02;
+    // Angular displacement = distance travelled / radius, about the
+    // horizontal axis perpendicular to travel. Ignore restart teleports.
+    const dx = this.x - this.prevX, dz = this.z - this.prevZ;
+    const travel = Math.hypot(dx, dz);
+    if (travel > 1e-5 && travel < 2.5) {
+      this.rollAxis.set(dz, 0, -dx).normalize();
+      const roll = this.y <= BALL_RADIUS + .08 ? travel / (BALL_RADIUS * this.visualScale)
+        : dt * (5 - 22 * this.spinX);
+      this.mesh.rotateOnWorldAxis(this.rollAxis, roll);
+    }
+    if (this.spinY) this.mesh.rotateOnWorldAxis(this.rollAxis.set(0, 1, 0), this.spinY * dt * 9);
   }
 
   reset(x = 0, z = 0): void {

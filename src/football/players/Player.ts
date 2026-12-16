@@ -56,6 +56,12 @@ export class Player {
   celebrating = false;
   celebrationKind: "arms" | "slide" | "jump" | "team" | "none" = "none";
   kickTimer = 0;
+  kickDuration = 0;
+  /** Only authored strikes trigger the swing. Cooldowns also use kickTimer. */
+  strike(duration: number): void {
+    this.kickDuration = duration;
+    this.kickTimer = duration;
+  }
   /** Which foot swings on the current kick pose (true = right). */
   kickSwingRight = true;
   firstTouchTimer = 0;
@@ -84,6 +90,7 @@ export class Player {
   throwTimer = 0;
   /** Goalkeeper dive / stretch save pose. */
   diveTimer = 0;
+  keeperReadTime = 0;
   /** Duration when the current dive started. */
   diveDuration = 0;
   /** Aerial challenge / header jump pose. */

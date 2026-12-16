@@ -627,7 +627,7 @@ export function parryBall(gk: Player, ball: Ball): void {
   // Better reflexes recover faster for a second save on the rebound.
   gk.kickTimer = clamp(0.48 - reflexes * 0.28, 0.14, 0.48);
   gk.handRelease = false;
-  startDive(gk, side, DIVE_DURATION_FULL * (0.78 + (1 - reflexes) * 0.2));
+  if (gk.diveTimer <= 0) startDive(gk, side, DIVE_DURATION_FULL * (0.78 + (1 - reflexes) * 0.2));
 }
 
 export function updateGoalkeeper(
@@ -637,6 +637,8 @@ export function updateGoalkeeper(
   reactionMul = 1,
   opts?: KeeperTargetOpts,
 ): "hold" | "parry" | null {
+  const tracking = !!opts?.incomingShot && !ball.ownerId && ball.vx * gk.attackSign < -4;
+  gk.keeperReadTime = tracking ? gk.keeperReadTime + dt : 0;
   if (gk.hasBall || ball.ownerId === gk.id) return null;
   const reflexesPre = (gk.attrs.gkReflexes ?? gk.attrs.composure) / 100;
   // Own parry rebound: elite keepers stay live; average gloves need a beat to recover.
@@ -646,6 +648,21 @@ export function updateGoalkeeper(
   if (reboundLock) return null;
 
   const aim = goalkeeperTarget(gk, ball, reactionMul, opts);
+  if (tracking) {
+    // Delay directional commitment. A close drive can still hit a planted keeper.
+    const delay = (.24 - .115 * reflexesPre + Math.min(.06, (opts?.traffic ?? 0) * .014))
+      / clamp(reactionMul, .7, 1.4);
+    const t = (gk.x - ball.x) / ball.vx;
+    const read = clamp((gk.keeperReadTime - delay) / .13, 0, 1);
+    const lateral = ball.z + ball.vz * clamp(t, 0, .7) - gk.z;
+    aim.rush = false;
+    aim.z = clamp(gk.z + lateral * read, -GOAL_WIDTH / 2, GOAL_WIDTH / 2);
+    if (read > .35 && t > 0 && t < .23 && Math.abs(lateral) > .95 &&
+        Math.abs(gk.z + lateral) < GOAL_WIDTH / 2 + .65 && gk.diveTimer <= 0) {
+      startDive(gk, lateral, DIVE_DURATION_FULL);
+      gk.vz = Math.sign(lateral) * (2.6 + reflexesPre * 1.6);
+    }
+  }
   const distTarget = gk.distTo(aim.x, aim.z);
   const endsFlipped = gk.attackSign !== (gk.side === "home" ? 1 : -1);
   const loose = !ball.ownerId;
@@ -696,8 +713,11 @@ export function updateGoalkeeper(
     : speed > 15 ? 1.12 : speed > 11 ? 1.28 : inSix ? 1.52 : 1.32) +
     handling * 0.28 + reflexes * 0.1 + diveReach * (softClaim ? 0.06 : 0.2) +
     (aim.rush && softClaim ? 0.1 : 0);
+  // Reaching back against a committed dive is limited by body position.
+  const wrongFoot = tracking && gk.diveTimer > 0 && (ball.z - gk.z) * gk.diveDirZ < -.25;
+  const stretch = wrongFoot ? .06 : tracking && gk.keeperReadTime < .13 ? .19 : .48;
   const catchRange = shotThreat && !softClaim
-    ? 0.64 + diveReach * 0.48 + handling * 0.12 : gatherRange;
+    ? 0.64 + diveReach * stretch + handling * 0.12 : gatherRange;
   if (shotThreat && !softClaim) {
     const depth = (ball.x - gk.x) * gk.attackSign;
     if (depth < -0.36 || depth > 0.83) return null;

@@ -105,3 +105,18 @@ describe("ReceiveModel", () => {
     expect(receiveLeadSeconds(ball)).toBeGreaterThanOrEqual(0.18);
   });
 });
+
+import { throughBallAim } from "./PassingAI";
+
+it.each([1, -1])("leads a legal run beyond the back line in direction %i", sign => {
+  const passer = makeReceiver(), runner = makeReceiver();
+  passer.attackSign = sign;
+  runner.x = sign * 18;
+  runner.vx = sign * 6;
+  const back = makeReceiver(), cover = makeReceiver();
+  back.x = sign * 19;
+  cover.x = sign * 38;
+  const aim = throughBallAim(passer, runner, [back, cover]);
+  expect(sign * aim.x).toBeGreaterThan(20);
+  expect(sign * aim.x).toBeLessThan(38);
+});

@@ -79,9 +79,9 @@ export function stepDribble(ball: Ball, player: Player, pressureOrOpts: number |
   // Sharp cut at pace — classic over-turn spill (rare unless heavily pressured).
   const turnRate = Math.abs(facingDelta(player.prevFacing, player.facing)) / Math.max(dt, 1 / 120);
   const spill = overTurnLooseChance(player, turnRate, pressure, turnLooseMul * (1 + dash * 1.6));
-  if (spill > 0 && rng() < spill * (0.35 + dash * 0.45)) {
+  if (spill > 0 && rng() < 1 - Math.pow(1 - spill * (0.35 + dash * 0.45), dt * 30)) {
     const away = normalize2(ball.x - player.x + fx * 0.2, ball.z - player.z + fz * 0.2);
-    const kick = 1.6 + player.speed * 0.0558 + pressure * 1.1;
+    const kick = 1.6 + player.speed * 0.28 + pressure * 1.1;
     ball.vx = ball.vx * 0.45 + away.x * kick + (rng() - 0.5) * 0.9;
     ball.vz = ball.vz * 0.45 + away.z * kick + (rng() - 0.5) * 0.9;
     ball.vy = Math.max(ball.vy, 0.15);

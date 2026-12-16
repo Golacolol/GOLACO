@@ -32,6 +32,8 @@ export interface AftertouchState {
    * (OpenSWOS-style timed aftertouch gate).
    */
   earlyCommit: boolean;
+  rightStickOnly?: boolean;
+  releaseStick?: { x: number; z: number };
 }
 
 export interface OpenAftertouchOpts {
@@ -128,6 +130,18 @@ export function stepAftertouch(
     return { state: null, curved: false, chipped: false };
   }
 
+  // Defensive inputs must never steer an opposition kick.
+  if (next.aiSide != null) stickX = stickZ = 0;
+  // Held aim places the shot. Re-centre or redirect to request curve.
+  const held = next.releaseStick;
+  if (held) {
+    const mag = Math.hypot(stickX, stickZ);
+    if (mag < .15 || (stickX * held.x + stickZ * held.z) < .9 * mag * Math.hypot(held.x, held.z)) {
+      next.releaseStick = undefined;
+    } else {
+      stickX = stickZ = 0;
+    }
+  }
   const rel = stickRelativeToKick(stickX, stickZ, next.dirX, next.dirZ);
   let lateral = rel.lateral;
   let along = rel.along;

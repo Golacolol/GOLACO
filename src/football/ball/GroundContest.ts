@@ -166,6 +166,11 @@ export function tryDefenderDisturbance(
     // Dash carries leave the ball further out — allow a longer poke reach.
     if (dist > 0.95 + dash * 0.85) continue;
     const toCarrier = def.distTo(carrier.x, carrier.z);
+    // The defender cannot reach through the carrier's planted body.
+    const bx = ball.x - def.x, bz = ball.z - def.z;
+    const along = ((carrier.x - def.x) * bx + (carrier.z - def.z) * bz) / Math.max(.001, dist * dist);
+    if (along > 0 && along < 1 && carrier.distTo(def.x + along * bx, def.z + along * bz) <
+        (carrier.jockeying ? .44 : .30)) continue;
     if (toCarrier > 1.75 + dash * 0.7) continue;
     const w =
       (1.15 - dist) +

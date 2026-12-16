@@ -234,6 +234,7 @@ export class MatchCamera {
   private softFocusX = 0;
   private softFocusZ = 0;
   private softReady = false;
+  private broadcastPace = 0;
   private aerialLatch = false;
   private diveActive = false;
   private diveT = 0;
@@ -389,13 +390,23 @@ export class MatchCamera {
     // Side / broadcast views: damp both rig and look so stride/track noise cannot yaw the lens.
     const airFollow = !!(aerial && aerial.t > 0.5);
     const tracking = state === FootballState.PLAYING || state === FootballState.AUTOPLAY;
-    const pace = tracking ? Math.min(1, Math.hypot(ball.vx, ball.vz) / 21) : 0;
+    const speed = tracking ? Math.min(1, Math.hypot(ball.vx, ball.vz) / 21) : 0;
+    this.broadcastPace += (speed - this.broadcastPace) * (1 - Math.exp(-dt * (speed > this.broadcastPace ? 6 : 2)));
+    const pace = this.broadcastPace;
     if (tracking && this.trackMode !== "PLAYER") {
-      const lead = 0.19 * pace;
+      // Show the goalmouth and space for the cutback as the camera
+      // arrives in the final third. Preserve manual player tracking.
+      const box = Math.min(1, Math.max(0, (Math.abs(ball.x) - 28) / 17));
+      const lead = .2 * pace * (1 - .55 * box);
       framed.lookX += ball.vx * lead;
       framed.lookZ += ball.vz * lead;
+      const pan = Math.sign(ball.x) * box * (PITCH_LENGTH / 2 - Math.abs(ball.x)) * .29;
+      framed.lookX += pan;
+      framed.targetX += pan;
+      framed.lookZ *= 1 - box * .21;
+      framed.targetZ -= ball.z * box * .21;
       // Keep both the passer and receiving space visible during a switch.
-      const widen = pace * (airFollow ? 0.14 : 0.065);
+      const widen = pace * (airFollow ? 0.14 : 0.065) + box * .055;
       framed.targetY *= 1 + widen;
       framed.targetZ += (framed.targetZ - framed.lookZ) * widen;
     }
