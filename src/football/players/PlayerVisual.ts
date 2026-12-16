@@ -1,3 +1,4 @@
+import { kitGeometry as geo } from "./FootballerGeometry";
 import * as THREE from "three";
 import { assetUrl } from "../../core/assetUrl";
 import { clamp, hexColor, lerp, stat01 } from "../../core/math";
@@ -21,6 +22,7 @@ import {
 import {
   applyKitToSkinned,
   cloneSkinnedPlayer,
+  DEFAULT_PLAYER_MODEL,
   resolvePlayerModelUrl,
   setSkinnedShirtMap,
   syncSkinnedAnimation,
@@ -31,37 +33,7 @@ const SLIDE_FALLBACK = 0.32;
 const DIVE_FALLBACK = 0.55;
 const JUMP_FALLBACK = 0.24;
 
-/** Shared geometries — higher segment counts for cleaner silhouettes in match cameras. */
-const geo = {
-  /**
-   * Open cylinder — rectangular UVs (u around, v up) so kit photos wrap without
-   * the polar stretch you get from CapsuleGeometry end-caps.
-   */
-  torso: new THREE.CylinderGeometry(0.155, 0.178, 0.5, 28, 1, true),
-  collar: new THREE.TorusGeometry(0.095, 0.026, 10, 20),
-  shorts: new THREE.CylinderGeometry(0.155, 0.185, 0.28, 16),
-  hip: new THREE.SphereGeometry(0.155, 14, 12),
-  head: new THREE.SphereGeometry(0.128, 22, 18),
-  neck: new THREE.CylinderGeometry(0.048, 0.055, 0.07, 12),
-  /** Upper sleeve — slightly thicker at the top so it reads as a shoulder without a ball joint. */
-  upperArm: new THREE.CapsuleGeometry(0.052, 0.26, 8, 12),
-  forearm: new THREE.CapsuleGeometry(0.04, 0.18, 8, 12),
-  hand: new THREE.SphereGeometry(0.042, 12, 10),
-  thigh: new THREE.CapsuleGeometry(0.07, 0.26, 8, 12),
-  calf: new THREE.CapsuleGeometry(0.048, 0.24, 8, 12),
-  knee: new THREE.SphereGeometry(0.052, 10, 8),
-  boot: new THREE.BoxGeometry(0.095, 0.065, 0.23),
-  bootToe: new THREE.BoxGeometry(0.085, 0.05, 0.1),
-  sole: new THREE.BoxGeometry(0.105, 0.028, 0.255),
-  hairCap: new THREE.SphereGeometry(0.134, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.58),
-  hairFade: new THREE.SphereGeometry(0.132, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.42),
-  hairCurl: new THREE.SphereGeometry(0.142, 14, 12, 0, Math.PI * 2, 0, Math.PI * 0.62),
-  hairLong: new THREE.SphereGeometry(0.125, 14, 12),
-  ear: new THREE.SphereGeometry(0.028, 8, 6),
-  eye: new THREE.SphereGeometry(0.016, 8, 6),
-  sleeveBand: new THREE.TorusGeometry(0.055, 0.014, 8, 16),
-  portrait: new THREE.CircleGeometry(0.55, 48),
-};
+const portraitGeometry = new THREE.CircleGeometry(0.55, 48);
 
 const portraitTextures = new Map<string, THREE.Texture>();
 const kitShirtTextures = new Map<string, THREE.CanvasTexture>();
@@ -118,13 +90,12 @@ function paintProceduralKitBase(ctx: CanvasRenderingContext2D, shirt: string, tr
     const contrast = Math.abs(luminance(shirt) - luminance(trimCol));
     if (contrast > 0.12) {
       ctx.fillStyle = trimCol;
-      ctx.globalAlpha = 0.42;
-      for (let x = 18; x < 512; x += 56) ctx.fillRect(x, 0, 22, 512);
-      ctx.globalAlpha = 1;
+      // Keep the club shirt colour intact between the two side panels.
+      for (const x of [122, 378]) ctx.fillRect(x, 0, 12, 512);
       ctx.fillStyle = trimCol;
       ctx.globalAlpha = 0.75;
-      ctx.fillRect(0, 0, 512, 36);
-      ctx.fillRect(0, 476, 512, 36);
+      ctx.fillRect(0, 0, 512, 12);
+      ctx.fillRect(0, 500, 512, 12);
       ctx.globalAlpha = 1;
     }
   }
@@ -269,6 +240,30 @@ export function sampleKitBaseColor(
   return `#${toHexByte(best.r / best.weight)}${toHexByte(best.g / best.weight)}${toHexByte(best.b / best.weight)}`;
 }
 
+/** Sample fabric at the two sleeve ends, away from the crest and collar.
+ * A missing sleeve or a flat atlas uses the shirt colour. */
+export function sampleSleeveColor(data: Uint8ClampedArray, w: number, h: number, base: string): string {
+  if (w / h > 1.45) return base;
+  const box = kitPhotoContentBounds(data, w, h);
+  const channels: number[][] = [[], [], []];
+  for (let iy = 0; iy < 10; iy++) {
+    const y = box.y + Math.floor(box.h * (.22 + .014 * iy));
+    for (let ix = 0; ix < 8; ix++) {
+      const d = Math.floor(box.w * (.075 + .012 * ix));
+      for (const x of [box.x + d, box.x + box.w - 1 - d]) {
+        const i = 4 * (w * y + x);
+        if (data[i + 3] < 160 || Math.max(data[i], data[i + 1], data[i + 2]) < 16) continue;
+        for (let c = 0; c < 3; ++c) channels[c].push(data[i + c]);
+      }
+    }
+  }
+  if (channels[0].length < 42) return base;
+  const rgb = channels.map(values => values.sort((a, b) => a - b)[Math.floor(values.length / 2)]);
+  const old = hexColor(base);
+  if (Math.hypot(rgb[0] - (old >> 16), rgb[1] - ((old >> 8) & 255), rgb[2] - (old & 255)) < 60) return base;
+  return "#" + rgb.map(toHexByte).join("");
+}
+
 type KitTexUserData = {
   kitBaseColor?: string;
   kitBaseWaiters?: Array<(hex: string) => void>;
@@ -365,7 +360,7 @@ export function paintKitNumberOnBack(ctx: CanvasRenderingContext2D, num: number,
 
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  let size = 108;
+  let size = 152;
   ctx.font = `bold ${size}px Impact, Arial Black, sans-serif`;
   while (size > 56 && ctx.measureText(label).width > maxW) {
     size -= 4;
@@ -385,8 +380,8 @@ export function paintKitNumberOnBack(ctx: CanvasRenderingContext2D, num: number,
 
 /** Procedural kits (no PNG / no offset): number at canvas centre = cylinder back (u≈0.5). */
 function paintKitNumberOnBackCentered(ctx: CanvasRenderingContext2D, num: number, numberColor: string): void {
-  const backL = 256 - 64;
-  const backR = 256 + 64;
+  const backL = 256 - 91;
+  const backR = 256 + 91;
   const bandTop = Math.floor(512 * 0.22);
   const bandH = Math.floor(512 * 0.55);
   const label = String(num);
@@ -396,7 +391,7 @@ function paintKitNumberOnBackCentered(ctx: CanvasRenderingContext2D, num: number
   ctx.clip();
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  let size = 108;
+  let size = 152;
   ctx.font = `bold ${size}px Impact, Arial Black, sans-serif`;
   while (size > 56 && ctx.measureText(label).width > backR - backL - 12) {
     size -= 4;
@@ -437,7 +432,7 @@ function kitShirtTexture(
   canvas.height = 512;
   const ctx = canvas.getContext("2d")!;
   paintProceduralKitBase(ctx, shirt, trim);
-  paintKitNumberOnBackCentered(ctx, num, numberColor);
+  paintKitNumberOnBackCentered(ctx, num, numberInk(shirt, numberColor));
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -460,17 +455,12 @@ function kitShirtTexture(
         let base = shirt;
         const probed = readKitImageData(img);
         if (probed) base = sampleKitBaseColor(probed.data, probed.w, probed.h, shirt);
-        const mode = paintKitWrapImage(ctx, img, base);
-        if (mode === "front") {
-          // Canvas centre → Lathe +Z front; side strips → back.
-          tex.offset.x = 0.5;
-          paintKitNumberOnBack(ctx, num, numberColor);
-        } else {
-          tex.offset.x = 0;
-          paintKitNumberOnBackCentered(ctx, num, numberColor);
-        }
+        paintKitWrapImage(ctx, img, base);
+        // Both image formats put the chest at canvas centre (+Z after rotation).
+        tex.offset.x = 0.5;
+        paintKitNumberOnBack(ctx, num, numberInk(base, numberColor));
         tex.needsUpdate = true;
-        notifyKitBaseColor(tex, base);
+        notifyKitBaseColor(tex, probed ? sampleSleeveColor(probed.data, probed.w, probed.h, base) : base);
       },
       undefined,
       () => {
@@ -578,44 +568,18 @@ function lit(mesh: THREE.Mesh): THREE.Mesh {
   return mesh;
 }
 
-function addHair(bodyRoot: THREE.Group, style: string, hairMat: THREE.Material): void {
-  if (style === "bald") return;
+function part(parent: THREE.Object3D, name: string, shape: THREE.BufferGeometry, material: THREE.Material,
+  x = 0, y = 0, z = 0) {
+  const mesh = lit(new THREE.Mesh(shape, material));
+  mesh.name = name;
+  mesh.position.set(x, y, z);
+  parent.add(mesh);
+  return mesh;
+}
 
-  if (style === "fade") {
-    const cap = lit(new THREE.Mesh(geo.hairFade, hairMat));
-    cap.position.y = 1.655;
-    cap.rotation.x = -0.08;
-    cap.scale.set(1.02, 0.78, 1.02);
-    bodyRoot.add(cap);
-    return;
-  }
-
-  if (style === "curl") {
-    const bun = lit(new THREE.Mesh(geo.hairCurl, hairMat));
-    bun.position.y = 1.67;
-    bun.scale.set(1.08, 0.95, 1.1);
-    bodyRoot.add(bun);
-    // Soft side volume.
-    for (const side of [-1, 1] as const) {
-      const puff = lit(new THREE.Mesh(geo.ear, hairMat));
-      puff.position.set(side * 0.11, 1.6, 0.02);
-      puff.scale.set(1.6, 1.8, 1.4);
-      bodyRoot.add(puff);
-    }
-    return;
-  }
-
-  const hair = lit(new THREE.Mesh(geo.hairCap, hairMat));
-  hair.position.y = 1.62;
-  hair.rotation.x = -0.12;
-  bodyRoot.add(hair);
-
-  if (style === "long") {
-    const tail = lit(new THREE.Mesh(geo.hairLong, hairMat));
-    tail.position.set(0, 1.46, -0.09);
-    tail.scale.set(0.82, 1.35, 0.88);
-    bodyRoot.add(tail);
-  }
+function numberInk(fabric: string, requested: string) {
+  if (Math.abs(luminance(fabric) - luminance(requested)) >= 0.31) return requested;
+  return luminance(fabric) > 0.5 ? "#12161a" : "#ffffff";
 }
 
 export function createPlayerVisual(player: Player, kit: TeamKit, keeper: boolean): PlayerRig {
@@ -636,8 +600,8 @@ export function createPlayerVisual(player: Player, kit: TeamKit, keeper: boolean
   const shirtHex = kit.shirt;
   const numberCol = kit.numberColor ?? "#ffffff";
   const trimHex = kit.trim ?? numberCol;
-  // PNG wrap on the torso cylinder; arms / sides use solid kit colour (sampled from PNG when present).
-  const shirtSolidMat = std(hexColor(shirtHex), { roughness: 0.42, metalness: 0.08 });
+  // Texture contains the full shirt colour. A white multiplier avoids double tinting.
+  const shirtSolidMat = std(hexColor(shirtHex), { roughness: 0.78, metalness: 0 });
   const shirtMap = kitShirtTexture(
     player.shirtNumber,
     numberCol,
@@ -650,9 +614,9 @@ export function createPlayerVisual(player: Player, kit: TeamKit, keeper: boolean
         }
       : undefined,
   );
-  const shirtWrapMat = std(kit.shirtAsset ? 0xffffff : hexColor(shirtHex), {
-    roughness: 0.42,
-    metalness: 0.08,
+  const shirtWrapMat = std(0xffffff, {
+    roughness: 0.78,
+    metalness: 0,
     map: shirtMap,
     side: THREE.FrontSide,
   });
@@ -664,127 +628,77 @@ export function createPlayerVisual(player: Player, kit: TeamKit, keeper: boolean
   const soleMat = std(0x1a1a1a, { roughness: 0.9, metalness: 0.02 });
   const hairMat = std(hexColor(player.appearance.hairColor), { roughness: 0.82, metalness: 0.02 });
   const trimMat = std(hexColor(trimHex), { roughness: 0.38, metalness: 0.1 });
-  const eyeWhite = std(0xf4f4f2, { roughness: 0.45 });
-  const eyeDark = std(0x1a1410, { roughness: 0.35 });
-  const longSleeve = player.appearance.sleeveStyle === "long";
-  const sleeveMat = longSleeve || keeper ? shirtSolidMat : skinMat;
-
-  // —— Torso / kit (open cylinder — clean wrap UVs) ——
+  const eyeDark = std(0x231911, { roughness: 0.8 });
+  const sleeveMat = player.appearance.sleeveStyle === "long" || keeper ? shirtSolidMat : skinMat;
+  const hands = keeper ? std(0xf9f9ed) : skinMat;
+  group.userData.useSkinned = false;
+  // Pivot at the waist so the neck, head and shoulder joints follow the shirt.
   const torso = new THREE.Group();
-  torso.position.y = 1.18;
-  const body = lit(new THREE.Mesh(geo.torso, shirtWrapMat));
-  body.position.y = 0;
-  body.scale.set(1.08, 1, 1.02);
-  // Trim piping down the sides of the shirt.
-  const pipeL = lit(new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.42, 0.018), trimMat));
-  pipeL.position.set(-0.16, 0, 0.04);
-  const pipeR = pipeL.clone();
-  pipeR.position.x = 0.16;
-  torso.add(body, pipeL, pipeR);
-  if (!kit.shirtAsset) {
-    const collar = lit(new THREE.Mesh(geo.collar, trimMat));
-    collar.rotation.x = Math.PI / 2;
-    collar.position.y = 0.24;
-    torso.add(collar);
-  }
+  torso.position.y = 0.89;
   bodyRoot.add(torso);
-
-  const hips = lit(new THREE.Mesh(geo.hip, shortMat));
-  hips.position.y = 0.88;
-  hips.scale.set(1.18, 0.68, 0.88);
-  const shorts = lit(new THREE.Mesh(geo.shorts, shortMat));
-  shorts.position.y = 0.78;
-  // Shorts hem trim.
-  const hem = lit(new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.012, 8, 20), trimMat));
-  hem.rotation.x = Math.PI / 2;
-  hem.position.y = 0.64;
-  bodyRoot.add(hips, shorts, hem);
-
-  // —— Short neck + head ——
-  const neck = lit(new THREE.Mesh(geo.neck, skinMat));
-  neck.position.y = 1.45;
+  part(torso, "jersey", geo.shirt, shirtWrapMat);
+  part(torso, "collar", geo.collar, trimMat);
+  part(bodyRoot, "waist", geo.pelvis, shortMat, 0, .89);
+  part(torso, "neck", geo.neck, skinMat, 0, .637, .01);
   const head = new THREE.Group();
-  head.position.y = 1.58;
-  const skull = lit(new THREE.Mesh(geo.head, skinMat));
-  const earL = lit(new THREE.Mesh(geo.ear, skinMat));
-  earL.position.set(-0.12, 0, 0);
-  earL.scale.set(0.7, 1.1, 0.85);
-  const earR = earL.clone();
-  earR.position.x = 0.12;
-  const eyeWL = lit(new THREE.Mesh(geo.eye, eyeWhite));
-  eyeWL.position.set(-0.042, 0.015, 0.11);
-  eyeWL.scale.set(1.15, 0.9, 0.7);
-  const eyeWR = eyeWL.clone();
-  eyeWR.position.x = 0.042;
-  const pupilL = lit(new THREE.Mesh(geo.eye, eyeDark));
-  pupilL.position.set(-0.042, 0.015, 0.122);
-  pupilL.scale.set(0.55, 0.55, 0.45);
-  const pupilR = pupilL.clone();
-  pupilR.position.x = 0.042;
-  head.add(skull, earL, earR, eyeWL, eyeWR, pupilL, pupilR);
-  bodyRoot.add(neck, head);
-  addHair(bodyRoot, player.appearance.hairStyle, hairMat);
+  head.position.set(0, .787, .02);
+  torso.add(head);
+  part(head, "face", geo.head, skinMat);
+  part(head, "nose", geo.detail, skinMat, 0, -.024, .103).scale.set(.014,.025,.019);
+  part(head, "mouth", geo.detail, std(skinMat.color.clone().multiplyScalar(.43).getHex()), 0, -.071, .1)
+    .scale.set(.026,.003,.004);
+  for (const side of [-1, 1]) {
+    part(head, "ear", geo.detail, skinMat, side * .085, -.02, -.004).scale.set(.014,.026,.014);
+    part(head, "eye", geo.detail, eyeDark, side * .034, .001, .096).scale.set(.011,.005,.004);
+    part(head, "brow", geo.detail, hairMat, side * .036, .016, .094).scale.set(.021,.004,.004);
+  }
+  const style = player.appearance.hairStyle;
+  if (style !== "bald") {
+    const cap = part(head, "hair", geo.hair, hairMat);
+    cap.rotation.x = -.18;
+    if (style === "curl") cap.scale.set(1.14,1.21,1.12);
+    if (style === "fade") cap.scale.set(.98,.96,.99);
+    part(head, "nape", geo.detail, hairMat, 0, .023, -.057).scale.set(.086,.091,.056);
+    if (style === "long") part(head, "ponytail", geo.detail, hairMat, 0, -.082, -.112).scale.set(.044,.14,.047);
+  }
 
-  // —— Arms: sleeve capsules tuck into the torso (no giant shoulder ball) ——
   const makeArm = (side: number) => {
     const arm = new THREE.Group();
-    // Origin sits against the torso so the upper capsule reads as a continuous sleeve.
-    arm.position.set(side * 0.175, 1.38, 0.01);
-    arm.rotation.z = side * 0.18;
-    const upper = lit(new THREE.Mesh(geo.upperArm, shirtSolidMat));
-    upper.position.set(side * 0.015, -0.16, 0);
-    // Slight taper toward the elbow — thicker near the torso, no separate joint mesh.
-    upper.scale.set(1.12, 1.05, 1.12);
+    arm.position.set(side * .199, .464, 0);
+    arm.rotation.z = side * .16;
+    torso.add(arm);
+    part(arm, "sleeve", geo.sleeve, shirtSolidMat);
+    part(arm, "cuff", geo.cuff, trimMat);
+    part(arm, "upperArm", geo.upperArm, sleeveMat);
     const fore = new THREE.Group();
-    fore.position.y = -0.34;
-    const lower = lit(new THREE.Mesh(geo.forearm, sleeveMat));
-    lower.position.y = -0.12;
-    const hand = lit(new THREE.Mesh(geo.hand, keeper ? std(0xf2f2f2, { roughness: 0.5 }) : skinMat));
-    hand.position.y = -0.28;
-    if (!longSleeve && !keeper) {
-      const cuff = lit(new THREE.Mesh(geo.sleeveBand, trimMat));
-      cuff.rotation.x = Math.PI / 2;
-      cuff.position.y = -0.02;
-      fore.add(cuff);
-    }
-    fore.add(lower, hand);
-    arm.add(upper, fore);
+    fore.position.y = -.308;
+    arm.add(fore);
+    part(fore, "elbow", geo.joint, sleeveMat).scale.set(.77,.83,.81);
+    part(fore, "forearm", geo.forearm, sleeveMat);
+    const hand = part(fore, keeper ? "glove" : "hand", geo.detail, hands, 0, -.308);
+    hand.scale.set(.032,.075,.042).multiplyScalar(keeper ? 1.32 : 1);
     return { arm, fore };
   };
 
-  // —— Legs with knee joints ——
   const makeLeg = (side: number) => {
     const leg = new THREE.Group();
-    leg.position.set(side * 0.095, 0.78, 0);
-    const thigh = lit(new THREE.Mesh(geo.thigh, skinMat));
-    thigh.position.y = -0.16;
-    const knee = lit(new THREE.Mesh(geo.knee, skinMat));
-    knee.position.y = -0.34;
-    const calfG = new THREE.Group();
-    calfG.position.y = -0.34;
-    const calf = lit(new THREE.Mesh(geo.calf, sockMat));
-    calf.position.y = -0.18;
-    const boot = lit(new THREE.Mesh(geo.boot, bootMat));
-    boot.position.set(0, -0.42, 0.04);
-    const toe = lit(new THREE.Mesh(geo.bootToe, bootMat));
-    toe.position.set(0, -0.405, 0.14);
-    const sole = lit(new THREE.Mesh(geo.sole, soleMat));
-    sole.position.set(0, -0.455, 0.05);
-    // Sock cuff trim.
-    const sockTop = lit(new THREE.Mesh(geo.sleeveBand, trimMat));
-    sockTop.rotation.x = Math.PI / 2;
-    sockTop.position.y = -0.02;
-    sockTop.scale.set(1.15, 1.15, 1.15);
-    calfG.add(calf, boot, toe, sole, sockTop);
-    leg.add(thigh, knee, calfG);
-    return { leg, calf: calfG };
+    leg.position.set(side * .096, .89, 0);
+    part(leg, "shorts", geo.shorts, shortMat);
+    part(leg, "hem", geo.hem, trimMat);
+    part(leg, "thigh", geo.thigh, skinMat);
+    const calf = new THREE.Group();
+    calf.position.y = -.43;
+    leg.add(calf);
+    part(calf, "knee", geo.joint, skinMat, 0, -.004, .004).scale.set(1,1.26,1.07);
+    part(calf, "sock", geo.sock, sockMat);
+    part(calf, "sockBand", geo.sockBand, trimMat);
+    part(calf, "boot", geo.boot, bootMat);
+    part(calf, "sole", geo.sole, soleMat);
+    return { leg, calf };
   };
-
-  const leftA = makeArm(-1);
-  const rightA = makeArm(1);
-  const leftL = makeLeg(-1);
-  const rightL = makeLeg(1);
-  bodyRoot.add(leftA.arm, rightA.arm, leftL.leg, rightL.leg);
+  const leftA = makeArm(-1), rightA = makeArm(1);
+  const leftL = makeLeg(-1), rightL = makeLeg(1);
+  bodyRoot.add(leftL.leg, rightL.leg);
   group.add(bodyRoot);
 
   const marker = new THREE.Mesh(
@@ -838,7 +752,7 @@ export function createPlayerVisual(player: Player, kit: TeamKit, keeper: boolean
   });
   portraitMat.map = resolvePortraitMap(player, shirtHex);
   portraitMat.needsUpdate = true;
-  const portrait = new THREE.Mesh(geo.portrait, portraitMat);
+  const portrait = new THREE.Mesh(portraitGeometry, portraitMat);
   portrait.position.set(0, 0.1, 0);
   portrait.rotation.x = -Math.PI / 2;
   portrait.name = "portraitDecal";
@@ -861,10 +775,10 @@ export function createPlayerVisual(player: Player, kit: TeamKit, keeper: boolean
   };
   group.userData.rig = rig;
 
-  // Prefer skinned humanoid whenever the GLB is ready; procedural mannequin is fallback.
+  // Only explicitly selected custom meshes override the football rig.
   const modelUrl = resolvePlayerModelUrl(player);
   try {
-    const skinned = cloneSkinnedPlayer(modelUrl);
+    const skinned = modelUrl === DEFAULT_PLAYER_MODEL ? null : cloneSkinnedPlayer(modelUrl);
     if (skinned) {
       attachSkinnedBody(group, bodyRoot, skinned, player, kit, shirtMap, bootCol);
     } else {
@@ -948,7 +862,7 @@ export function updatePlayerAnimation(player: Player, dt: number, _time: number)
     const bob =
       gait === "IDLE"
         ? 0
-        : Math.abs(Math.sin((player.stridePhase += dt * gaitCadence(gait)) * 2)) *
+        : Math.abs(Math.sin(player.stridePhase += dt * Math.min(14, 3.9 + player.speed * 0.98))) *
           (gait === "SPRINT" || player.boosting ? 0.03 : 0.015);
     if (player.jumpTimer <= 0 && !player.sliding) {
       player.y = bob;
@@ -960,7 +874,7 @@ export function updatePlayerAnimation(player: Player, dt: number, _time: number)
 
   const rig = asRig(mesh);
   if (!rig) return;
-  const cadence = gaitCadence(gait);
+  const cadence = gait === "IDLE" ? gaitCadence(gait) : Math.min(14, 3.9 + player.speed * 0.98);
   const amp = gaitStride(gait);
 
   const poseLimbs = (opts: {
@@ -979,8 +893,8 @@ export function updatePlayerAnimation(player: Player, dt: number, _time: number)
     rig.rightArm.rotation.x = opts.ra;
     rig.leftLeg.rotation.x = opts.ll;
     rig.rightLeg.rotation.x = opts.rl;
-    rig.leftFore.rotation.x = opts.lf ?? Math.max(0.15, Math.abs(opts.la) * 0.35);
-    rig.rightFore.rotation.x = opts.rf ?? Math.max(0.15, Math.abs(opts.ra) * 0.35);
+    rig.leftFore.rotation.x = -(opts.lf ?? Math.max(0.15, Math.abs(opts.la) * 0.35));
+    rig.rightFore.rotation.x = -(opts.rf ?? Math.max(0.15, Math.abs(opts.ra) * 0.35));
     rig.leftCalf.rotation.x = opts.lc ?? Math.max(0, -opts.ll * 0.55);
     rig.rightCalf.rotation.x = opts.rc ?? Math.max(0, -opts.rl * 0.55);
     const lean = opts.lean ?? 0.02;
@@ -994,7 +908,7 @@ export function updatePlayerAnimation(player: Player, dt: number, _time: number)
     const swing = Math.sin(player.stridePhase) * Math.max(amp, gait === "IDLE" ? 0.42 : amp);
     if (pose === "jump") player.y = Math.abs(Math.sin(player.stridePhase * 8)) * 0.38;
     else if (pose !== "slide" && gait !== "IDLE") {
-      player.y = Math.abs(Math.sin(player.stridePhase * 2)) * (gait === "SPRINT" || player.boosting ? 0.08 : 0.04);
+      player.y = Math.abs(Math.sin(player.stridePhase)) * (gait === "SPRINT" || player.boosting ? 0.08 : 0.04);
     } else if (pose === "slide") {
       player.y = 0.06;
     }
@@ -1230,7 +1144,7 @@ export function updatePlayerAnimation(player: Player, dt: number, _time: number)
   const bob =
     gait === "IDLE"
       ? 0
-      : Math.abs(Math.sin(player.stridePhase * 2)) *
+      : Math.abs(Math.sin(player.stridePhase)) *
         (gait === "SPRINT" || player.boosting ? 0.045 : gait === "RUN" ? 0.028 : 0.016);
   player.y = bob;
   mesh.position.y = bob;
@@ -1279,18 +1193,18 @@ export function updatePlayerAnimation(player: Player, dt: number, _time: number)
       headPitch: idle * 0.5,
     });
   } else {
-    // Opposite arm/leg with stronger plant bend on the trailing side.
-    const legAmp = amp * (gait === "SPRINT" ? 1.05 : 0.92);
-    const armAmp = amp * 0.72;
+    // The recovering boot folds behind the knee. Reverse the cycle
+    // when backpedalling, with arms counterbalancing the planted foot.
+    const forward = player.vx * Math.sin(player.facing) + player.vz * Math.cos(player.facing);
+    const stride = (forward < -0.3 ? -1 : 1) * swing;
+    const recovery = Math.cos(player.stridePhase) * (forward < -0.3 ? -1 : 1);
+    const pump = .26 + amp * .78;
     poseLimbs({
-      la: swing * armAmp,
-      ra: -swing * armAmp,
-      ll: -swing * legAmp,
-      rl: swing * legAmp,
-      lf: 0.22 + Math.max(0, swing) * 0.42,
-      rf: 0.22 + Math.max(0, -swing) * 0.42,
-      lc: Math.max(0.08, swing > 0 ? swing * 0.72 : 0.12),
-      rc: Math.max(0.08, swing < 0 ? -swing * 0.72 : 0.12),
+      la: .12 + stride * .74, ra: .12 - stride * .74,
+      ll: -.14 - stride * .79, rl: -.14 + stride * .79,
+      lf: pump - stride * .23, rf: pump + stride * .23,
+      lc: .19 + amp * 1.22 * Math.max(0, recovery),
+      rc: .19 + amp * 1.22 * Math.max(0, -recovery),
       lean,
     });
   }

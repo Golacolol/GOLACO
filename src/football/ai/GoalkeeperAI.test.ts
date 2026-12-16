@@ -595,3 +595,16 @@ describe("goal kick long delivery", () => {
     expect(ball.x).toBeGreaterThan(fromX + 30);
   });
 });
+
+it("tracks a driven shot without parrying it four metres before contact", () => {
+  const keeper = gk("home");
+  keeper.x = -HALF_LENGTH + 2;
+  keeper.z = 0;
+  const ball = new Ball();
+  ball.x = keeper.x + 4;
+  ball.vx = -27;
+  ball.lastTouchSide = "away";
+  expect(updateGoalkeeper(keeper, ball, 1 / 60, 1, { incomingShot: true })).toBeNull();
+  expect(ball.vx).toBe(-27);
+  expect(ball.ownerId).toBeNull();
+});

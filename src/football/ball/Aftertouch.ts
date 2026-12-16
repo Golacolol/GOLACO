@@ -158,7 +158,7 @@ export function stepAftertouch(
     ball.vx += left.x * accel * dt;
     ball.vz += left.z * accel * dt;
     // Feed persistent sidespin so flight keeps bending after the stick window.
-    ball.spinY = clamp(ball.spinY + side * 0.55 * m * next.skill * commitMul * dt * 8, -1.6, 1.6);
+    ball.spinY = clamp(ball.spinY + side * 0.55 * m * next.skill * next.strengthMul * commitMul * dt * 8, -1.6, 1.6);
     curved = true;
   }
 

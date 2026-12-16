@@ -14,5 +14,6 @@ export function controlPlayer(
     pressure,
     boost: intent.boost,
     ...extras,
+    speedMul: (extras?.speedMul ?? 1) * Math.min(1, Math.hypot(intent.moveX, intent.moveZ)),
   });
 }

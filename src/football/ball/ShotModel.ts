@@ -91,10 +91,10 @@ export function aiShotAimIntent(opts: {
 }): { aimX: number; aimY: number; bodyAlignment: number } {
   const gkZ = opts.gkZ ?? 0;
   // Prefer the post away from the keeper.
-  const farPost = opts.shooterZ >= gkZ ? 1 : -1;
+  const farPost = Math.abs(gkZ) > 0.45 ? -Math.sign(gkZ) : -Math.sign(opts.shooterZ || 1);
   const nearPost = -farPost;
-  const postPick = Math.abs(opts.shooterZ - gkZ) < 1.2 ? (Math.random() < 0.5 ? farPost : nearPost) : farPost;
-  const aimX = clamp(postPick * (0.55 + Math.random() * 0.42), -1, 1);
+  const postPick = Math.abs(gkZ) < 0.45 && Math.abs(opts.shooterZ) < 1.2 ? (Math.random() < 0.5 ? farPost : nearPost) : farPost;
+  const aimX = clamp(postPick * (0.66 + Math.random() * 0.30), -1, 1);
   const dist = Math.abs(opts.goalX - opts.shooterX);
   const power = opts.powerBias ?? (opts.longShot ? 0.85 : 0.45);
   // Long / powerful efforts climb; close finishes stay lower.

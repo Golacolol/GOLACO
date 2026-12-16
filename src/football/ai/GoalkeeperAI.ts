@@ -527,7 +527,7 @@ export function goalKickAimPoint(
 export function goalKickPowerScale(distance: number, wantLong: boolean): number {
   if (!wantLong) return distance > 28 ? 0.98 : 1;
   // Slightly short of the marker so bounce/carry does not sail past ~55 m.
-  return clamp(0.92 + Math.min(distance, GOAL_KICK_LONG_MAX_M) / 400, 0.94, 1);
+  return clamp(0.64 + Math.min(distance, GOAL_KICK_LONG_MAX_M) / 330, 0.75, 0.86);
 }
 
 /** Prefer a striker for long goal kicks; fall back to the most advanced teammate. */
@@ -678,14 +678,9 @@ export function updateGoalkeeper(
   const reflexes = reflexesPre;
   const diving = (gk.attrs.gkDiving ?? gk.attrs.jumping ?? 62) / 100;
   const speed = Math.hypot(ball.vx, ball.vz);
-  // Snappy contact prediction — high reflexes read the ball earlier and close sooner.
-  const look = clamp((0.1 + reflexes * 0.06 + (1 - reflexes) * 0.04) * reactionMul, 0.07, 0.3);
-  const predX = ball.x + ball.vx * look;
-  const predZ = ball.z + ball.vz * look;
-  const distActual = gk.distTo(ball.x, ball.z);
-  const distPred = gk.distTo(predX, predZ);
-  const dist = Math.min(distActual, distPred);
-  const inBox = inBoxEarly || inPenaltyArea(predX, predZ, gk.side, endsFlipped);
+  // Prediction directs footwork. Only the live ball can reach the gloves.
+  if (!inBoxEarly) return null;
+  const claimDist = gk.distTo(ball.x, ball.z);
   const inSix = inSixYardArea(ball.x, ball.z, gk.side, endsFlipped);
   const shotThreat =
     !!opts?.incomingShot || (speed > 8 && Math.sign(ball.vx) === -gk.attackSign);
@@ -696,31 +691,19 @@ export function updateGoalkeeper(
 
   const diveReach = keeperDiveReach(diving, reflexes, opts?.diveReachMul ?? 1);
   // Soft box gather only for truly slow bobbles — mid-pace rolls need a real close / dive.
-  const softClaim = loose && inBox && speed < 6.6;
-  // Soft claims: actual ball only. Prediction was vacuuming distant rolls into the gloves.
-  const claimDist = softClaim ? distActual : dist;
-  // Dive stretch is for live shots — do not gift soft gathers half a dive radius.
-  const stretch =
-    shotThreat ? diveReach * 0.58 : softClaim ? diveReach * 0.06 : diveReach * 0.2;
-  const catchRange =
-    (softClaim
-      ? inSix
-        ? 1.48
-        : 1.22
-      : speed > 15
-        ? 1.12
-        : speed > 11
-          ? 1.28
-          : inSix
-            ? 1.52
-            : inBox
-              ? 1.32
-              : 1.12) +
-    handling * 0.28 +
-    reflexes * 0.1 +
-    stretch +
+  const softClaim = loose && speed < 6.6;
+  const gatherRange = (softClaim ? (inSix ? 1.48 : 1.22)
+    : speed > 15 ? 1.12 : speed > 11 ? 1.28 : inSix ? 1.52 : 1.32) +
+    handling * 0.28 + reflexes * 0.1 + diveReach * (softClaim ? 0.06 : 0.2) +
     (aim.rush && softClaim ? 0.1 : 0);
-  if (!inBox && claimDist > 1.35 + diveReach * 0.22) return null;
+  const catchRange = shotThreat && !softClaim
+    ? 0.64 + diveReach * 0.48 + handling * 0.12 : gatherRange;
+  if (shotThreat && !softClaim) {
+    const depth = (ball.x - gk.x) * gk.attackSign;
+    if (depth < -0.36 || depth > 0.83) return null;
+    const high = Math.max(0, ball.y - 1.5);
+    if (Math.hypot(ball.z - gk.z, high) > catchRange) return null;
+  }
   const maxY = softClaim
     ? 1.55 + diving * 0.28
     : 2.85 + diving * 0.35 + handling * 0.2 + reflexes * 0.12;
@@ -730,14 +713,13 @@ export function updateGoalkeeper(
   if (!canSmother && ball.ownerId && ball.ownerId !== gk.id) return null;
 
   // Dive only on a real stretch / live shot — re-arming every frame looked like constant jumping.
-  const lateral = predZ - gk.z;
+  const lateral = ball.z - gk.z;
   const absLat = Math.abs(lateral);
   const liveShot = !!opts?.incomingShot;
   const hotDrive = shotThreat && speed > 13.5 && absLat > 0.7;
   const wantDive = gk.diveTimer <= 0.05 && absLat > 0.5 && (liveShot || hotDrive) && !softClaim;
   if (wantDive) {
-    const step = Math.min(absLat, diveReach * (0.75 + reflexes * 0.2)) * Math.sign(lateral);
-    gk.z += step * clamp(0.68 + diving * 0.4 + reflexes * 0.24, 0.55, 1.2);
+    gk.vz = Math.sign(lateral) * Math.min(5.4, absLat * 3.6);
     startDive(gk, Math.sign(lateral) || 1, DIVE_DURATION_FULL * (0.82 + diving * 0.18 + reflexes * 0.1));
   }
 

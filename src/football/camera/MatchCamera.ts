@@ -388,8 +388,19 @@ export class MatchCamera {
 
     // Side / broadcast views: damp both rig and look so stride/track noise cannot yaw the lens.
     const airFollow = !!(aerial && aerial.t > 0.5);
-    const posSnap = airFollow ? 1.55 : 1.85;
-    const lookSnap = airFollow ? 2.05 : 2.35;
+    const tracking = state === FootballState.PLAYING || state === FootballState.AUTOPLAY;
+    const pace = tracking ? Math.min(1, Math.hypot(ball.vx, ball.vz) / 21) : 0;
+    if (tracking && this.trackMode !== "PLAYER") {
+      const lead = 0.19 * pace;
+      framed.lookX += ball.vx * lead;
+      framed.lookZ += ball.vz * lead;
+      // Keep both the passer and receiving space visible during a switch.
+      const widen = pace * (airFollow ? 0.14 : 0.065);
+      framed.targetY *= 1 + widen;
+      framed.targetZ += (framed.targetZ - framed.lookZ) * widen;
+    }
+    const posSnap = 2.35 + pace * 1.45;
+    const lookSnap = 3.2 + pace * 2.1;
     this.pos.x = lerp(this.pos.x, framed.targetX, Math.min(1, dt * posSnap));
     this.pos.y = lerp(this.pos.y, framed.targetY, Math.min(1, dt * 1.65));
     this.pos.z = lerp(this.pos.z, framed.targetZ, Math.min(1, dt * posSnap));

@@ -116,13 +116,13 @@ export function movePlayer(
   const targetVx = intent.x * max;
   const targetVz = intent.z * max;
   const prevSpeed = player.speed;
-  // Slower lerp so acceleration rating actually governs time-to-speed.
-  player.vx += (targetVx - player.vx) * Math.min(1, accel * dt * 0.075);
-  player.vz += (targetVz - player.vz) * Math.min(1, accel * dt * 0.075);
-  if (!hasIntent) {
-    player.vx *= Math.pow(0.08, dt);
-    player.vz *= Math.pow(0.08, dt);
-  }
+  // Brake harder into a cut. Inertia still matters at full sprint.
+  const dot = (player.vx * intent.x + player.vz * intent.z) / Math.max(0.01, prevSpeed);
+  const braking = !hasIntent || (prevSpeed > 1 && dot < 0.45);
+  const response = accel * (braking ? 0.19 + 0.08 * stat01(balance) : 0.105);
+  const blend = 1 - Math.exp(-response * dt);
+  player.vx += (targetVx - player.vx) * blend;
+  player.vz += (targetVz - player.vz) * blend;
 
   {
     const hints: FacingHint[] = [...(extras?.facingHints ?? [])];
@@ -140,9 +140,10 @@ export function movePlayer(
         jockeying: player.jockeying,
       });
     }
-    const turned = Math.abs(player.facing - facingBefore);
+    const delta = player.facing - facingBefore;
+    const turned = Math.abs(Math.atan2(Math.sin(delta), Math.cos(delta)));
     // Sharp turns shed speed; balance resists that loss.
-    if (turned > 0.08 && prevSpeed > 2.5) {
+    if (turned > dt * 4.8 && prevSpeed > 2.5) {
       const shed = (1 - stat01(balance) * 0.55) * turned * 0.35;
       player.vx *= Math.max(0.72, 1 - shed);
       player.vz *= Math.max(0.72, 1 - shed);
@@ -217,10 +218,10 @@ export function separatePlayers(players: Player[]): void {
       const dz = b.z - a.z;
       const d = Math.hypot(dx, dz);
       const min = a.radius + b.radius - 0.08;
-      if (d > 0.01 && d < min) {
-        const push = (min - d) * 0.5;
-        const nx = dx / d;
-        const nz = dz / d;
+      if (d < min && !a.sentOff && !b.sentOff) {
+        const push = min - d;
+        const nx = d > 0.001 ? dx / d : 1;
+        const nz = d > 0.001 ? dz / d : 0;
         // Balance + strength resist displacement slightly.
         const aMass = 0.85 + stat01(a.attrs.strength) * 0.15 + stat01(a.attrs.balance ?? a.attrs.strength) * 0.1;
         const bMass = 0.85 + stat01(b.attrs.strength) * 0.15 + stat01(b.attrs.balance ?? b.attrs.strength) * 0.1;

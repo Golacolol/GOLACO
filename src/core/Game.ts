@@ -156,8 +156,14 @@ export class Game {
 
   async start(): Promise<void> {
     this.db = await GameDatabase.load(this.save);
-    // Shared skinned humanoid — procedural mannequin remains the fallback if this fails.
-    await preloadPlayerModels([DEFAULT_PLAYER_MODEL]);
+    // The standard footballer is built locally. Load only authored alternatives.
+    const models = new Set<string>();
+    for (const { appearance } of this.db.players.values()) {
+      const id = appearance?.modelId?.replace(/\.glb$/i, "");
+      const url = appearance?.fullBodyAsset?.replace(/^\//, "") || (id && 'assets/players/' + id + '.glb');
+      if (url && url !== DEFAULT_PLAYER_MODEL) models.add(url);
+    }
+    if (models.size) await preloadPlayerModels([...models]);
     this.menu = new MainMenu(this.ui);
     this.menu.onHalf = (seconds) => this.setMenuHalfLength(seconds);
     this.menu.onKitChange = (choice) => {

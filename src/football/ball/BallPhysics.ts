@@ -13,7 +13,7 @@ import type { Ball } from "./Ball";
 /** Mild quadratic air resistance — slows long flights without killing lofted hang. */
 const AIR_DRAG = 0.014;
 /** Rolling resistance when the ball is on the carpet. */
-const ROLL_FRICTION = 1.05;
+const ROLL_FRICTION = 1.65;
 /** Spinless ground-hop horizontal loss on each bounce. */
 const BOUNCE_GRIP = 0.88;
 
@@ -62,8 +62,12 @@ export function stepBall(ball: BallMotion, dt: number, frictionMul = 1, windZ = 
 
   ball.x += ball.vx * dt;
   ball.z += ball.vz * dt;
-  ball.y += ball.vy * dt;
-  ball.vy -= BALL_GRAVITY * dt;
+  // A resting football has a normal force from the turf. Integrating gravity
+  // here used to trigger another bounce (and grip loss) every other tick.
+  if (ball.y > BALL_RADIUS || ball.vy !== 0) {
+    ball.y += (ball.vy - 0.5 * BALL_GRAVITY * dt) * dt;
+    ball.vy -= BALL_GRAVITY * dt;
+  }
 
   if (ball.y < BALL_RADIUS) {
     ball.y = BALL_RADIUS;
@@ -72,7 +76,7 @@ export function stepBall(ball: BallMotion, dt: number, frictionMul = 1, windZ = 
       // Topspin kills bounce; backspin keeps a bit more hop.
       const spinBounce = clamp(1 - ball.spinX * 0.12, 0.82, 1.12);
       ball.vy = impact * BALL_BOUNCE * spinBounce;
-      const grip = impact > 4 ? BOUNCE_GRIP * 0.92 : impact > 2 ? BOUNCE_GRIP : 0.94;
+      const grip = impact > 4 ? BOUNCE_GRIP * 0.92 : impact > 2 ? BOUNCE_GRIP : 1 - impact * 0.045;
       const bx = ball.vx * grip;
       const bz = ball.vz * grip;
       const g = Math.hypot(bx, bz) || 1;
@@ -92,7 +96,7 @@ export function stepBall(ball: BallMotion, dt: number, frictionMul = 1, windZ = 
   const onGround = ball.y <= BALL_RADIUS + 0.04 && Math.abs(ball.vy) < 0.35;
   if (onGround) {
     const friction = (ROLL_FRICTION + speed * 0.028) * frictionMul;
-    const factor = Math.max(0, 1 - friction * dt);
+    const factor = Math.max(0, 1 - friction * dt / Math.max(speed, 0.001));
     ball.vx *= factor;
     ball.vz *= factor;
     ball.spinY *= factor;
@@ -170,19 +174,53 @@ export function dribbleBall(ball: Ball, px: number, pz: number, facing: number, 
 
 export function inGoal(ball: Ball, side: "home" | "away"): boolean {
   const line = side === "home" ? -HALF_LENGTH : HALF_LENGTH;
-  const past = side === "home" ? ball.x < line : ball.x > line;
-  return past && Math.abs(ball.z) < GOAL_WIDTH / 2 && ball.y < GOAL_HEIGHT && ball.y > 0;
+  const past = side === "home" ? ball.x < line - BALL_RADIUS : ball.x > line + BALL_RADIUS;
+  return past && Math.abs(ball.z) + BALL_RADIUS < GOAL_WIDTH / 2 && ball.y + BALL_RADIUS < GOAL_HEIGHT && ball.y > 0;
 }
 
 export function outOfPitch(ball: Ball): "sideline" | "home-line" | "away-line" | null {
-  if (Math.abs(ball.z) > HALF_WIDTH && Math.abs(ball.x) <= HALF_LENGTH) return "sideline";
-  const overBar = ball.y >= GOAL_HEIGHT;
-  if (ball.x < -HALF_LENGTH && (Math.abs(ball.z) > GOAL_WIDTH / 2 || overBar)) return "home-line";
-  if (ball.x > HALF_LENGTH && (Math.abs(ball.z) > GOAL_WIDTH / 2 || overBar)) return "away-line";
-  if (ball.x < -HALF_LENGTH - 2.2 || ball.x > HALF_LENGTH + 2.2) {
+  if (Math.abs(ball.x) > HALF_LENGTH + BALL_RADIUS) {
     return ball.x < 0 ? "home-line" : "away-line";
   }
+  if (Math.abs(ball.z) > HALF_WIDTH + BALL_RADIUS) return "sideline";
   return null;
+}
+
+/** Sweep the centre against the posts and bar, including shots travelling
+ * more than a ball diameter between frames. Coordinates refer to inside edges. */
+export function hitGoalFrame(ball: BallMotion, x: number, y: number, z: number, dt: number): boolean {
+  if (Math.max(Math.abs(x), Math.abs(ball.x)) < HALF_LENGTH - 0.2) return false;
+  const line = Math.sign(x || ball.x) * HALF_LENGTH;
+  const dx = ball.x - x, dy = ball.y - y, dz = ball.z - z;
+  const tube = 0.06, radius = BALL_RADIUS + tube;
+  let first = Infinity, nx = 0, ny = 0, nz = 0;
+  for (const side of [-1, 1, 0]) {
+    const a = x - line;
+    const b = side ? z - side * (GOAL_WIDTH / 2 + tube) : y - GOAL_HEIGHT - tube;
+    const du = side ? dz : dy;
+    const len2 = dx * dx + du * du;
+    const dot = a * dx + b * du;
+    const disc = dot * dot - len2 * (a * a + b * b - radius * radius);
+    if (dot >= 0 || disc < 0) continue;
+    const t = Math.max(0, (-dot - Math.sqrt(disc)) / len2);
+    if (t > 1 || t >= first) continue;
+    if (side ? y + dy * t > GOAL_HEIGHT + tube : Math.abs(z + dz * t) > GOAL_WIDTH / 2 + tube) continue;
+    first = t;
+    const norm = Math.hypot(a + dx * t, b + du * t) || 1;
+    nx = (a + dx * t) / norm;
+    ny = side ? 0 : (b + du * t) / norm;
+    nz = side ? (b + du * t) / norm : 0;
+  }
+  if (!Number.isFinite(first)) return false;
+  const impulse = 1.72 * Math.min(0, nx * ball.vx + ny * ball.vy + nz * ball.vz);
+  ball.vx -= impulse * nx;
+  ball.vy -= impulse * ny;
+  ball.vz -= impulse * nz;
+  const remaining = dt * (1 - first);
+  ball.x = x + dx * first + ball.vx * remaining;
+  ball.y = Math.max(BALL_RADIUS, y + dy * first + ball.vy * remaining);
+  ball.z = z + dz * first + ball.vz * remaining;
+  return true;
 }
 
 export function clampBallSoft(ball: Ball): void {

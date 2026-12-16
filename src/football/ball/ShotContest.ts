@@ -23,7 +23,7 @@ export function ricochetOffDefender(
   shooterSide: "home" | "away",
   opts?: { power?: number },
 ): void {
-  const attackDir = shooterSide === "home" ? 1 : -1;
+  const attackDir = Math.sign(ball.vx) || (shooterSide === "home" ? 1 : -1);
   const incoming = Math.hypot(ball.vx, ball.vz);
   const power = opts?.power ?? Math.max(incoming, 18);
   const speed = Math.max(8.5, incoming * 0.9, power * 0.42);

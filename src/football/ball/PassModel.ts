@@ -174,7 +174,7 @@ function simulatePassTravel(
     spinY: 0,
   };
   const dt = 1 / 60;
-  const steps = Math.ceil(maxT / dt) + 8;
+  const steps = Math.ceil(maxT / dt) + (lofted ? 8 : 0);
   let closest = Infinity;
   let speedAtClosest = groundSpeed;
   let apex = ball.y;
@@ -207,18 +207,24 @@ export function solvePassGroundSpeed(distance: number, vy: number, passType: Pas
   const dist = Math.max(1, distance);
   const arrive = passArrivalSpeed(passType);
   const lofted = passType === "long" || passType === "cross" || passType === "chip";
-  const maxT = Math.max(flightT * 1.85, flightT + 0.55);
+  // Solve for a moving receiver, not the place where the ball finally stops.
+  const maxT = lofted ? Math.max(flightT * 1.85, flightT + 0.55)
+    : 0.22 + dist / (passType === "through" ? 15 : 13);
   let lo = lofted ? 8 : 5;
   let hi = lofted ? 42 : 32;
   for (let i = 0; i < 14; i++) {
     const mid = (lo + hi) * 0.5;
     const sim = simulatePassTravel(mid, vy, dist, maxT, lofted);
-    const overshoot = sim.dist > dist + (lofted ? 2.2 : 1.2);
-    const tooFast = !lofted && sim.closest < 2.5 && sim.speedAtClosest > arrive + 3.5;
-    const short = sim.dist < dist - (lofted ? 1.5 : 0.8);
-    if (short && !tooFast) lo = mid;
-    else if (overshoot || tooFast) hi = mid;
-    else if (sim.closest > (lofted ? 3.2 : 1.8)) lo = mid;
+    if (!lofted) {
+      if (sim.dist < dist || sim.speedAtClosest < arrive) lo = mid;
+      else hi = mid;
+      continue;
+    }
+    const overshoot = sim.dist > dist + 2.2;
+    const short = sim.dist < dist - 1.5;
+    if (short) lo = mid;
+    else if (overshoot) hi = mid;
+    else if (sim.closest > 3.2) lo = mid;
     else hi = mid;
   }
   return clamp((lo + hi) * 0.5, 6, 40);

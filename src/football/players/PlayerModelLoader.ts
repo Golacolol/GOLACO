@@ -647,11 +647,8 @@ export function pickSkinnedAction(
 }
 
 function gaitTimeScale(player: Player): number {
-  if (player.boosting || player.gait === "SPRINT") return 1.22;
-  if (player.gait === "RUN") return 1.08;
-  if (player.gait === "JOG") return 1.0;
-  if (player.gait === "WALK") return 0.92;
-  return 1;
+  if (player.gait === "IDLE" || player.kickTimer > 0 || player.sliding) return 1;
+  return Math.max(0.58, Math.min(1.42, 0.57 + player.speed * 0.081));
 }
 
 /** Cross-fade to the clip that matches gameplay state. */

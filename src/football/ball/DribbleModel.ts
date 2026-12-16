@@ -81,7 +81,7 @@ export function stepDribble(ball: Ball, player: Player, pressureOrOpts: number |
   const spill = overTurnLooseChance(player, turnRate, pressure, turnLooseMul * (1 + dash * 1.6));
   if (spill > 0 && rng() < spill * (0.35 + dash * 0.45)) {
     const away = normalize2(ball.x - player.x + fx * 0.2, ball.z - player.z + fz * 0.2);
-    const kick = 1.6 + player.speed * 0.28 + pressure * 1.1;
+    const kick = 1.6 + player.speed * 0.0558 + pressure * 1.1;
     ball.vx = ball.vx * 0.45 + away.x * kick + (rng() - 0.5) * 0.9;
     ball.vz = ball.vz * 0.45 + away.z * kick + (rng() - 0.5) * 0.9;
     ball.vy = Math.max(ball.vy, 0.15);
@@ -94,6 +94,15 @@ export function stepDribble(ball: Ball, player: Player, pressureOrOpts: number |
     return "keep";
   }
 
+  // Carry momentum between contacts. Previously only the positional pull
+  // moved the ball, so the carrier would run straight through it.
+  if (player.touchTimer > 0) {
+    ball.x += ball.vx * dt;
+    ball.z += ball.vz * dt;
+    const drag = Math.exp(-0.62 * dt);
+    ball.vx *= drag;
+    ball.vz *= drag;
+  }
   if (player.touchTimer <= 0) {
     player.touchTimer = touchInterval(player.speed) * (close ? 1.12 : 0.92) * (1 - dash * 0.18);
     if (player.distTo(ball.x, ball.z) > reach + 0.35) return "loose";
@@ -110,7 +119,7 @@ export function stepDribble(ball: Ball, player: Player, pressureOrOpts: number |
     ball.z += (tz + oz - ball.z) * clamp(magnet, 0.28, 0.95);
     if (ball.y < BALL_RADIUS + 0.35) ball.y = BALL_RADIUS;
 
-    const intent = 0.85 + player.speed * 0.62;
+    const intent = player.speed * (0.88 + dash * 0.3);
     const keep = lerp(0.18, 0.1, magnetMul);
     ball.vx = ball.vx * keep + player.vx * 0.62 + fx * intent * (0.22 + control * 0.1);
     ball.vz = ball.vz * keep + player.vz * 0.62 + fz * intent * (0.22 + control * 0.1);
@@ -137,8 +146,8 @@ export function stepDribble(ball: Ball, player: Player, pressureOrOpts: number |
       const pull = Math.min(1, follow * dt * 12);
       ball.x += (tx - ball.x) * pull;
       ball.z += (tz - ball.z) * pull;
-      ball.vx = lerp(ball.vx, player.vx + fx * player.speed * 0.2, pull * 0.75);
-      ball.vz = lerp(ball.vz, player.vz + fz * player.speed * 0.2, pull * 0.75);
+      ball.vx = lerp(ball.vx, player.vx + fx * player.speed * 0.055, pull * 0.75);
+      ball.vz = lerp(ball.vz, player.vz + fz * player.speed * 0.055, pull * 0.75);
     }
     if (ball.y < BALL_RADIUS + 0.08) ball.y = BALL_RADIUS;
   }

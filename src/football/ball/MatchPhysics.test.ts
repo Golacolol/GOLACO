@@ -1,0 +1,54 @@
+import { describe, it, expect } from "vitest";
+import { Ball } from "./Ball";
+import { hitGoalFrame, inGoal, outOfPitch, stepBall } from "./BallPhysics";
+import { BALL_RADIUS, HALF_LENGTH, HALF_WIDTH, GOAL_HEIGHT, GOAL_WIDTH } from "../constants";
+import { aiShotAimIntent } from "./ShotModel";
+
+describe("match contacts", () => {
+  it("rolls consistently across simulation rates without hopping", () => {
+    const distances = [20, 30, 60, 120].map(hz => {
+      const b = new Ball();
+      b.vx = 12;
+      for (let i = 0; i < hz; ++i) stepBall(b, 1 / hz);
+      expect(b.vy).toBe(0);
+      expect(b.vx).toBeGreaterThan(8);
+      return b.x;
+    });
+    expect(Math.max(...distances) - Math.min(...distances)).toBeLessThan(0.15);
+  });
+
+  it.each([-1, 1])("requires the whole ball to cross the line at end %i", sign => {
+    const ball = new Ball();
+    const side = sign < 0 ? "home" : "away";
+    ball.x = sign * (HALF_LENGTH + BALL_RADIUS / 2);
+    expect(inGoal(ball, side)).toBe(false);
+    expect(outOfPitch(ball)).toBeNull();
+    ball.x += sign * BALL_RADIUS;
+    expect(inGoal(ball, side)).toBe(true);
+    ball.x = 0;
+    ball.z = sign * (HALF_WIDTH + BALL_RADIUS / 2);
+    expect(outOfPitch(ball)).toBeNull();
+    ball.z += sign * BALL_RADIUS;
+    expect(outOfPitch(ball)).toBe("sideline");
+  });
+
+  it.each([-1, 1])("sweeps a driven ball against both posts and the bar at end %i", sign => {
+    for (const post of [-1, 0, 1]) {
+      const b = new Ball();
+      b.x = sign * (HALF_LENGTH + 0.25);
+      b.y = post ? 1 : GOAL_HEIGHT + 0.06;
+      b.z = post * (GOAL_WIDTH / 2 + 0.06);
+      b.vx = sign * 30;
+      expect(hitGoalFrame(b, b.x - b.vx / 60, b.y, b.z, 1 / 60)).toBe(true);
+      expect(b.vx * sign).toBeLessThan(0);
+      expect(Math.abs(b.x)).toBeLessThan(HALF_LENGTH);
+    }
+  });
+
+  it("targets the exposed side when the keeper covers the near post", () => {
+    for (const sign of [1, -1]) {
+      const aim = aiShotAimIntent({ shooterX: 42, shooterZ: sign * 7, gkZ: sign * 2, goalX: HALF_LENGTH });
+      expect(aim.aimX * sign).toBeLessThan(0);
+    }
+  });
+});

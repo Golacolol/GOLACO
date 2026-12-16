@@ -74,12 +74,11 @@ export class KeyboardControls {
         this.throughLatch = true;
       }
     } else if (this.passLatch && intent.passHold > 0) {
-      // Hold Space streams passes while attacking / presses while defending — no fire-on-release.
+      if (!this.throughLatch) intent.pass = true;
     }
     if (!space) {
       this.passLatch = false;
       this.throughLatch = false;
-      if (!intent.pass && !intent.through) intent.passHold = 0;
     } else this.passLatch = true;
     if (!throughIsModifier && throughMod && !this.throughLatch) {
       intent.through = true;
@@ -102,7 +101,6 @@ export class KeyboardControls {
     }
     if (!shootKey) this.shootLatch = false;
     else this.shootLatch = true;
-    if (!shootKey && !intent.shoot && !intent.shootHeld) intent.shootHold = 0;
 
     const cross = this.held(b.cross);
     if (cross && !this.crossLatch) intent.cross = true;

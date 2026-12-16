@@ -178,6 +178,14 @@ export function updateTeamAI(
     transitionAge: extras?.possessionChangeAge ?? 99,
   });
 
+  // A wide carrier needs distinct targets for an early cross and cut-back.
+  // Use the second-last opponent and ball to time runs before the delivery.
+  const wideAttack = onBall && ball.x * attackSign > 24 && Math.abs(ball.z) > 14;
+  const line = wideAttack ? them.filter(p => !p.sentOff).map(p => p.x * attackSign)
+    .sort((a, b) => b - a)[1] ?? HALF_LENGTH : HALF_LENGTH;
+  const central = wideAttack ? us.filter(p => p !== onBall && !p.sentOff && classifyFootballRole(p) === "CF")
+    .sort((a, b) => (b.anchorZ - a.anchorZ) * Math.sign(ball.z)) : [];
+
   for (const p of us) {
     if (skipIds.has(p.id) || p.celebrating || p.sentOff || p.sliding || p.slideRecoverTimer > 0) continue;
     if (p.isGK) continue;
@@ -391,7 +399,7 @@ export function updateTeamAI(
           hasBall: p.hasBall,
           pressure: 0,
           ...moveEx,
-          speedMul: (moveEx.speedMul ?? 1) * huntMul * p.energy.pressMultiplier,
+          speedMul: (moveEx.speedMul ?? 1) * huntMul * p.energy.pressMultiplier * (loose && isPrimary ? clamp(ballDist / 3, 0.32, 1) : 1),
           accelMul: (moveEx.accelMul ?? 1) * (counterPress ? 1 + 0.18 * pressAggro : 1),
         });
         continue;
@@ -612,6 +620,20 @@ export function updateTeamAI(
         if (Math.abs(target.z) < Math.abs(floorZ)) target.z = target.z * 0.25 + floorZ * 0.75;
       }
     }
+    if (wideAttack && !p.hasBall && !extras?.setPiece) {
+      const role = classifyFootballRole(p);
+      const side = Math.sign(ball.z);
+      const farWing = (role === "W" || role === "WM") && p.anchorZ * side < 0;
+      const near = central[0] === p;
+      const depth = Math.max(line - 0.9, ball.x * attackSign - 0.5);
+      const weight = clamp((ball.x * attackSign - 24) / 10, 0, 1) * clamp((Math.abs(ball.z) - 14) / 5, 0, 1);
+      if (near || farWing || role === "CF" || role === "AM") {
+        const runX = role === "AM" ? 35 : near ? 46 : farWing ? 42 : 44;
+        const runZ = role === "AM" ? 1 : near ? 3.8 : farWing ? -7.5 : -2.8;
+        target.x += (attackSign * Math.min(depth, runX) - target.x) * weight;
+        target.z += (side * runZ - target.z) * weight;
+      }
+    }
     target = pitchClamp(target.x, target.z, 2.2);
     p.desiredX = target.x;
     p.desiredZ = target.z;
@@ -676,7 +698,7 @@ export function updateTeamAI(
       !defending && dropRole === "FB" ? Math.max(0, (target.x - p.x) * p.attackSign) : 0;
     // Distance-scaled catch-up: overlaps were aiming high but never arriving (drift ~25m).
     const fbCatch =
-      fbLag > 8 ? 1 + clamp(fbLag / 22, 0, 0.95) : fbOverlap && dropRole === "FB" ? 1.55 : 1;
+      fbLag > 8 ? 1 + clamp(fbLag / 125, 0, 0.12) : fbOverlap && dropRole === "FB" ? 1.08 : 1;
     movePlayer(p, dt, dx, dz, wantSprint || fbLag > 10, false, {
       hasBall: p.hasBall,
       pressure: 0,
@@ -684,12 +706,13 @@ export function updateTeamAI(
       accelMul: (moveEx.accelMul ?? 1) * (fbLag > 8 ? 1.65 : fbOverlap ? 1.35 : 1),
       speedMul:
         (moveEx.speedMul ?? 1) *
+        (!p.hasBall && !closerIds.has(p.id) ? clamp(dist / 4, 0.28, 1) : 1) *
         (fbCatch > 1
           ? fbCatch
           : fbOverlap
-            ? 1.4
+            ? 1.08
             : wideDrop
-              ? 1.22
+              ? 1.1
               : !defending && progressive
                 ? clamp(0.95 + runMul * 0.08, 0.95, 1.12)
                 : 1),

@@ -1,7 +1,7 @@
 import { GamepadControls } from "./GamepadControls";
 import { InputIntent } from "./InputIntent";
 import { KeyboardControls } from "./KeyboardControls";
-import { clamp, normalize2 } from "../../core/math";
+import { clamp } from "../../core/math";
 
 export class InputManager {
   readonly intent = new InputIntent();
@@ -29,9 +29,10 @@ export class InputManager {
     this.intent.shootHold = prevHoldShoot;
     this.keyboard.poll(this.intent, dt);
     this.gamepad.poll(this.intent, dt);
-    const move = normalize2(this.intent.moveX, this.intent.moveZ);
-    this.intent.moveX = move.x;
-    this.intent.moveZ = move.z;
+    // Keep analogue travel below full deflection. Only cap diagonals.
+    const scale = Math.max(1, Math.hypot(this.intent.moveX, this.intent.moveZ));
+    this.intent.moveX /= scale;
+    this.intent.moveZ /= scale;
     this.intent.aimX = clamp(this.intent.aimX, -1, 1);
     this.intent.aimY = clamp(this.intent.aimY, -1, 1);
     if (!this.intent.passHeld && !this.intent.pass && !this.intent.through) this.intent.passHold = 0;
