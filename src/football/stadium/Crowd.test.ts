@@ -48,3 +48,32 @@ describe("crowd fill", () => {
     }
   });
 });
+
+import { sampleSeats } from "./CrowdFaces";
+import { Crowd } from "./Crowd";
+
+it("assigns a shuffled portrait pool without repeating seats", () => {
+  expect(sampleSeats([1,2,3],2,()=>.8)).toEqual([3,1]);
+  expect(new Set(sampleSeats([1,2,3],800)).size).toBe(3);
+  expect(sampleSeats([],5)).toEqual([]);
+});
+
+it("keeps a visiting allocation and faces each supporter towards the pitch", () => {
+  const crowd = new Crowd([
+    {id:"barn",stand:"east",density:1,support:"HOME"},
+    {id:"away",stand:"south",density:1,support:"AWAY"},
+  ],1,0x008040,0xc00030,"four",true);
+  try {
+    expect(crowd.sections.some(s=>s.support==="AWAY" && s.fans.length>0)).toBe(true);
+    for (const section of crowd.sections) {
+      const fan = section.fans[0];
+      expect(fan.x*Math.sin(fan.facing!) + fan.z*Math.cos(fan.facing!)).toBeLessThan(0);
+      expect(section.mesh.geometry.attributes.part).toBeDefined();
+    }
+    crowd.setReaction("AWAY","cheer",.8);
+    crowd.update(.2);
+    expect(crowd.sections.find(s=>s.support==="AWAY")!.mesh.userData.cheer.value).toBe(.8);
+    crowd.update(7);
+    expect(crowd.sections.every(s=>s.mood==="idle")).toBe(true);
+  } finally { crowd.dispose(); }
+});

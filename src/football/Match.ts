@@ -20,6 +20,7 @@ import {
 } from "./ai/GoalkeeperAI";
 import {
   choosePassTarget,
+  quickPassTarget,
   interceptCandidate,
   isBackwardPass,
   passingLaneQuality,
@@ -1016,7 +1017,14 @@ export class Match {
       }
     }
 
-    if (intent.switchPlayer) {
+    if (intent.quickPass && !this.autoplay && this.possessing === this.controlled && !this.controlled.isGK) {
+      // Resolve shoulders before the switch and tackle handlers. Keep the
+      // original controller sample intact for other fixed steps.
+      intent = Object.assign(new InputIntent(), intent, {
+        switchPlayer: false, tackle: false, pass: true, passHold: .32,
+      });
+    }
+    if (intent.switchPlayer && !this.autoplay) {
       this.controlled = cyclePlayer(this.allPlayers(), this.userSide, this.controlled, this.ball.x, this.ball.z);
       this.switchLock = this.teamControl ? 1.35 : 0;
       this.events.emit("PLAYER_SELECTED", { playerId: this.controlled.id });
@@ -1054,6 +1062,7 @@ export class Match {
     }
 
     this.updatePossession();
+    if (this.resolveAdvantage()) return;
     this.applyStillPossessionSteal(dt);
     if (this.teamControl && !this.autoplay && this.switchLock <= 0 && !primaryPresser) {
       this.followTeamControl();
@@ -1761,8 +1770,59 @@ export class Match {
     return queued.input;
   }
 
+  private suggestion: { carrier: Player; action: -1 | 1 | "shot"; expires: number } | null = null;
+
+  private playSuggestion(passer: Player, intent: InputIntent): boolean {
+    if (intent.shootPressed || intent.quickPass) {
+      this.suggestion = { carrier: passer, action: intent.quickPass || "shot", expires: this.time + .42 };
+    }
+    const pending = this.suggestion;
+    if (!pending) return false;
+    if (pending.carrier !== passer || this.time > pending.expires) {
+      this.suggestion = null;
+      return false;
+    }
+    if (!kickCommitReady(passer.firstTouchTimer, passer.kickTimer, .1)) return true;
+    this.suggestion = null;
+    const kick = new InputIntent();
+    if (pending.action === "shot") {
+      const goalX = passer.oppGoalX();
+      const long = passer.distTo(goalX, 0) > 23;
+      const aim = aiShotAimIntent({ shooterX: passer.x, shooterZ: passer.z, goalX,
+        gkZ: this.opponentsOf(passer).find(p => p.isGK)?.z, facing: passer.facing,
+        longShot: long, powerBias: long ? .9 : .5 });
+      kick.aimX = aim.aimX;
+      kick.aimY = aim.aimY;
+      kick.shootHold = long ? 1.05 : .75;
+      this.executeShot(passer, kick, long, false, aim.bodyAlignment);
+      this.toast(`${passer.displayName} · SHOT`);
+      return true;
+    }
+    kick.quickPass = pending.action;
+    kick.passHold = .32;
+    return this.quickPass(passer, kick);
+  }
+
+  private quickPass(passer: Player, intent: InputIntent): boolean {
+    if (!intent.quickPass) return false;
+    const target = quickPassTarget(passer, this.teamOf(passer).players, this.opponentsOf(passer),
+      this.ball.x, intent.quickPass, intent.moveZ);
+    if (!target) {
+      this.toast(intent.quickPass > 0 ? "NO FORWARD OPTION" : "NO BACK PASS");
+      return false;
+    }
+    const dir = normalize2(target.x - passer.x, target.z - passer.z);
+    this.passTargetId = target.id;
+    this.passVector = dir;
+    this.executePass(passer, target, intent, "short", dir);
+    if (this.autoplay) this.toast(`${passer.displayName} → ${target.displayName}`);
+    return true;
+  }
+
   private handleActions(intent: InputIntent, dt: number): void {
     const passer = this.possessing;
+    if (!this.autoplay || !passer || passer.isGK || this.state === FootballState.KICK_OFF) this.suggestion = null;
+    else if (this.playSuggestion(passer, intent)) return;
     if (!passer) {
       this.shootCharge = 0;
       if (intent.shoot && !intent.tackle && !this.autoplay && this.ball.lastTouchSide !== this.userSide && this.controlled.side === this.userSide) {
@@ -1819,6 +1879,11 @@ export class Match {
     else this.shotTarget = null;
     this.shootCharge = intent.shootHeld || intent.shoot ? clamp(intent.shootHold / 1.15, 0, 1.25) : 0;
 
+    if (intent.quickPass && intent.pass) {
+      if (!kickCommitReady(passer.firstTouchTimer, passer.kickTimer, .1)) return;
+      this.quickPass(passer, intent);
+      return;
+    }
     const dir = this.aimDir(intent, passer);
     const passType: PassType = intent.chip
       ? "chip"
@@ -2643,6 +2708,11 @@ export class Match {
         (target.desiredZ !== 0 ? (target.desiredZ - target.z) * desireW : target.vz * 0.45) +
         target.vz * velW
       : passer.z + dir.z * distance;
+    if (intent.quickPass && target && !openingKick) {
+      const lead = Math.min(.26, distance / 50);
+      destX = target.x + target.vx * lead;
+      destZ = target.z + target.vz * lead;
+    }
     if (passer.isGK && target) {
       const aim = keeperOutletAimPoint(target);
       destX = aim.x;
@@ -2662,7 +2732,7 @@ export class Match {
     // Only force-remap untargeted long/cross dumps; short/through keep chosen teammates.
     const safe = safePassDestination(passer, destX, destZ, this.teamOf(passer).players, {
       forceForward: aiPass && !openingKick && (delivery === "long" || delivery === "cross") && !target,
-      allowBackward: openingKick,
+      allowBackward: openingKick || (intent.quickPass === -1 && !!target),
     });
     destX = safe.x;
     destZ = safe.z;
@@ -2707,7 +2777,7 @@ export class Match {
         dirZ: kickDir.z,
         technique: passer.attrs.passing * 0.5 + passer.attrs.composure * 0.3 + (passer.attrs.crossing ?? passer.attrs.longPassing) * 0.2,
         strengthMul: this.tuning.aftertouchMultiplier * (human ? 1 : lofted ? 0.32 : 0.05),
-        aiSide: human ? null : !lofted ? 0 : aiCurveSide(destZ, this.ball.z, { dirX: kickDir.x, dirZ: kickDir.z }),
+        aiSide: intent.quickPass ? 0 : human ? null : !lofted ? 0 : aiCurveSide(destZ, this.ball.z, { dirX: kickDir.x, dirZ: kickDir.z }),
       });
     }
     this.stats.passes += 1;
@@ -2834,8 +2904,8 @@ export class Match {
     if (longShot) this.stats.longShots += 1;
     this.events.emit("SHOT", { playerId: passer.id, power });
     this.shootCharge = 0;
-    this.stadium.crowd.setReaction("HOME", "cheer", 0.38);
-    this.stadium.crowd.setReaction("AWAY", "cheer", 0.32);
+    this.stadium.crowd.setReaction(passer.side === "home" ? "HOME" : "AWAY", "cheer", distGoal < 18 ? .67 : .35);
+    this.stadium.crowd.setReaction(passer.side === "home" ? "AWAY" : "HOME", "down", .18);
     this.ball.lastTouchId = passer.id;
     this.ball.lastTouchSide = passer.side;
     // Keep prior passer as assist candidate; cleared on turnover / new pass.
@@ -3140,11 +3210,37 @@ export class Match {
     if (outcome === "FOUL" || outcome === "YELLOW_CARD" || outcome === "RED_CARD") {
       const card =
         outcome === "RED_CARD" ? "red" : outcome === "YELLOW_CARD" ? "yellow" : "none";
+      if (card === "none" && holder && !this.advantage &&
+          holder.vx * holder.attackSign > 2 && holder.x * holder.attackSign > 0 &&
+          !inPenaltyArea(holder.x, holder.z, defender.side, this.endsFlipped)) {
+        this.advantage = { side: holder.side, x: holder.x, z: holder.z, until: this.time + 1.65 };
+        this.events.emit("FOUL", { playerId: defender.id, card: "none" });
+        this.toast("ADVANTAGE");
+        return;
+      }
       this.awardTackleFoul(defender, holder, card);
       return;
     }
     // MISS
     defender.slideRecoverTimer = SLIDE_RECOVER_MISS;
+  }
+
+  private advantage: { side: "home" | "away"; x: number; z: number; until: number } | null = null;
+
+  private resolveAdvantage(): boolean {
+    const foul = this.advantage;
+    if (!foul) return false;
+    if (this.incomingShot || this.time > foul.until ||
+        (this.possessing?.side === foul.side && (this.ball.x - foul.x) * this.possessing.attackSign > 6)) {
+      this.advantage = null;
+    } else if (this.possessing && this.possessing.side !== foul.side) {
+      this.clock.addFoulTime(1.6);
+      this.clearOwner();
+      this.beginRestart(planFoulRestart(foul.side, foul.x, foul.z, this.endsFlipped));
+      this.toast("ADVANTAGE LOST");
+      return true;
+    }
+    return false;
   }
 
   private awardTackleFoul(offender: Player, victim: Player | null, card: "none" | "yellow" | "red"): void {
@@ -3721,6 +3817,8 @@ export class Match {
   }
 
   private beginRestart(plan: RestartPlan): void {
+    this.advantage = null;
+    this.suggestion = null;
     this.queuedKick = null;
     this.incomingShot = false;
     this.clearOffsidePhase();
@@ -4885,6 +4983,7 @@ export class Match {
   }
 
   private registerGoal(team: "home" | "away"): void {
+    this.advantage = null;
     this.clearOffsidePhase();
     this.setPieceDelivery = null;
     if (team === "home") this.homeScore += 1;
@@ -5372,6 +5471,7 @@ export class Match {
 
   dispose(): void {
     this.scene.remove(this.sceneRoot);
+    this.stadium.crowd.dispose();
     this.scene.remove(this.stadium.group);
   }
 }

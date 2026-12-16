@@ -14,7 +14,8 @@ import { InputManager } from "../football/controls/InputManager";
 import { Match } from "../football/Match";
 import { FootballState } from "../football/FootballState";
 import { MatchHUD } from "../football/ui/MatchHUD";
-import { mergeKeyBindings } from "../football/controls/KeyBindings";
+import { takesOverSimulation } from "../football/controls/InputIntent";
+import { codeLabel, mergeKeyBindings } from "../football/controls/KeyBindings";
 import { DebugOverlay } from "../football/ui/DebugOverlay";
 import { decisionTelemetry } from "../football/ai/DecisionTelemetry";
 import { FormationDebug } from "../football/ui/FormationDebug";
@@ -129,7 +130,7 @@ export class Game {
   private clubBeforeMiTeam: string | null = null;
   private attractHold = 0;
   private simBannerPlayT = 0;
-  private simBannerLabel = "SIMULATOR · ANY CONTROL TO TAKE OVER · ESC PAUSE";
+  private simBannerLabel = "SIMULATOR";
   private lastExposure = 1.05;
   private escapeClosedOverlay = false;
   private canvas: HTMLCanvasElement;
@@ -1051,6 +1052,7 @@ export class Game {
 
   private clearWorld(): void {
     if (this.menuStadium) {
+      this.menuStadium.crowd.dispose();
       this.scene.remove(this.menuStadium.group);
       this.menuStadium = null;
     }
@@ -1795,7 +1797,7 @@ export class Game {
     this.attachHud();
     this.exposeMatch();
     if (autoplay) {
-      this.simBannerLabel = "SIMULATE · ANY CONTROL TO TAKE OVER · ESC PAUSE";
+      this.simBannerLabel = "SIMULATE";
       this.simBannerPlayT = 0;
     }
     if (this.practice === "spot") {
@@ -1832,7 +1834,9 @@ export class Game {
       banner.hidden = true;
       this.ui.appendChild(banner);
     }
-    banner.textContent = this.simBannerLabel;
+    const b = this.input.keyboard.bindings;
+    const legend = `${this.simBannerLabel} · ${codeLabel(b.quickBack)}/${codeLabel(b.quickForward)} PASS BACK/FORWARD · ${codeLabel(b.shoot)} SHOOT · MOVE TO TAKE OVER`;
+    if (banner.textContent !== legend) banner.textContent = legend;
     return banner;
   }
 
@@ -2238,7 +2242,7 @@ export class Game {
         this.renderPause();
         return;
       }
-      if (intent.anyGameplay && this.match.autoplay) {
+      if (this.match.autoplay && takesOverSimulation(intent)) {
         this.match.autoplay = false;
         if (this.watchSim) this.watchSim = false;
         if (this.match.state === FootballState.AUTOPLAY) this.match.state = FootballState.PLAYING;
@@ -2304,7 +2308,7 @@ export class Game {
     }
 
     if (this.appState === AppState.ATTRACT && this.match) {
-      if (intent.anyGameplay || this.input.keyboard.hasAnyKey) {
+      if (takesOverSimulation(intent) || intent.pause || intent.skip) {
         this.goMenu();
         return;
       }
@@ -2353,7 +2357,7 @@ export class Game {
     this.clearWorld();
     this.attractHold = 0;
     this.simBannerPlayT = 0;
-    this.simBannerLabel = "SIMULATOR · ANY CONTROL TO TAKE OVER · ESC PAUSE";
+    this.simBannerLabel = "SIMULATOR";
     this.preMatchT = 0;
     this.appState = AppState.PRE_MATCH;
     this.spawnAutoplayMatch();
@@ -2457,6 +2461,9 @@ export class Game {
       : this.tableMatch
         ? this.tableMatch.camera.camera
         : this.camera.camera;
+    // Visibility must follow the interpolated camera, including replays and the menu.
+    const stadium = this.match?.stadium ?? this.menuStadium;
+    if (stadium?.record.id === "home_park") stadium.syncRoofVisibility(cam.position);
     this.renderer.render(this.scene, cam);
   };
 

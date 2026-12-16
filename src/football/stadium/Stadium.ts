@@ -1,3 +1,5 @@
+import { ARGYLE_GREEN, hiddenSides, homeCorner, parkSurrounds, mayflowerDetails, standSign, type StandSide } from "./HomePark";
+import { dressStand } from "./StandDetails";
 import * as THREE from "three";
 import { hexColor } from "../../core/math";
 import type { AdvertisingBoardRecord, StadiumRecord, TeamKit } from "../../data/schema";
@@ -29,6 +31,9 @@ export class Stadium {
   readonly record: StadiumRecord;
   readonly precip = new Precipitation();
   readonly dugouts: Dugouts | null;
+  private cuts: { object: THREE.Object3D; sides: StandSide[] }[] = [];
+  private viewKey = "";
+  private readonly club: THREE.Color;
   private pitch: THREE.Group;
   private scene: THREE.Scene;
   private lights: THREE.Group;
@@ -43,6 +48,8 @@ export class Stadium {
     kits?: { home: TeamKit; away: TeamKit },
   ) {
     this.record = record;
+    this.club = new THREE.Color(record.id === "home_park" ? ARGYLE_GREEN : hexColor(homeColor));
+    if (this.club.getHSL({h:0,s:0,l:0}).l > .78) this.club.multiplyScalar(.64);
     this.scene = scene;
     this.lights = applyLighting(scene, record, env);
     this.group.add(this.lights);
@@ -60,6 +67,7 @@ export class Stadium {
       hexColor(homeColor),
       hexColor(awayColor),
       record.standConfiguration,
+      record.id === "home_park",
     );
     this.group.add(this.crowd.group);
     this.scoreboard = new Scoreboard(record.scoreboard);
@@ -74,6 +82,12 @@ export class Stadium {
       this.dugouts = null;
     }
     this.buildShell(record);
+    if (record.id === "home_park") {
+      for (const {mesh} of this.crowd.sections) this.cuts.push({object:mesh, sides:mesh.userData.sides});
+      this.scoreboard.mesh.position.set(48,18.8,-50);
+      this.scoreboard.mesh.rotation.y = -.66;
+      this.cuts.push({object:this.scoreboard.mesh,sides:["north","east"]});
+    }
     if (record.environment === "park") this.buildPark();
     this.applyEnvironment(env);
     scene.add(this.group);
@@ -85,7 +99,7 @@ export class Stadium {
     this.precip.configure(env, graphics);
     const nightish = env.timeOfDay === "NIGHT" || env.timeOfDay === "EVENING";
     this.group.traverse((obj) => {
-      if (obj.name !== "parkFloodHead" || !(obj instanceof THREE.Mesh)) return;
+      if (obj.name !== "standLights" && obj.name !== "parkFloodHead" || !(obj instanceof THREE.Mesh)) return;
       const mat = obj.material as THREE.MeshStandardMaterial;
       mat.emissiveIntensity = nightish ? (env.timeOfDay === "NIGHT" ? 1.15 : 0.75) : 0.2;
     });
@@ -111,7 +125,29 @@ export class Stadium {
    * Deluxe bowls: keep the camera-side (south) roof / cladding permanently clear, and
    * hide any other roof panel the lens is under so broadcast / wide angles never clip.
    */
-  private syncRoofVisibility(cam: THREE.Vector3): void {
+  syncRoofVisibility(cam: THREE.Vector3): void {
+    if (this.record.id === "home_park") {
+      const hidden = hiddenSides(cam);
+      // Sightlines to the nearest touchline are the shallowest. Test
+      // advertising and technical areas even when the lens is high up.
+      const edgeX = Math.abs(cam.x) - HALF_LENGTH;
+      const edgeZ = Math.abs(cam.z) - HALF_WIDTH;
+      const hideBench = cam.z > HALF_WIDTH + .5 && cam.y < edgeZ * 3.8;
+      const hideEnds = edgeX > 1 && cam.y < edgeX * 1.1;
+      const hideSides = edgeZ > 1 && cam.y < edgeZ * 1.1;
+      const key = [...hidden].join(",") + [hideBench,hideEnds,hideSides,cam.x>0,cam.z>0].join("/");
+      if (this.viewKey === key) return;
+      this.viewKey = key;
+      for (const {object,sides} of this.cuts) object.visible = !sides.some(side => hidden.has(side));
+      if (this.dugouts) this.dugouts.group.visible = !hideBench;
+      for (const ad of this.ads.group.children) {
+        const {x,z} = ad.position;
+        const end = Math.abs(x) > HALF_LENGTH;
+        ad.visible = end ? !(hideEnds && cam.x*x > 0) : !(hideSides && cam.z*z > 0);
+      }
+      this.crowd.syncFaces();
+      return;
+    }
     if (this.record.standConfiguration !== "deluxe") return;
     const _wp = Stadium._roofWorld;
     this.group.traverse((obj) => {
@@ -161,35 +197,40 @@ export class Stadium {
       const wall = opts?.cladding ?? conc;
       const roofMat = opts?.roofMetal ?? dark;
       const fasciaMat = opts?.fascia ?? greenSeat;
+      const mayflower = record.id === "home_park" && rot === 0;
+      const canopyWidth = mayflower ? 73 : w;
       for (let r = 0; r < rows; r++) {
+        const upper = mayflower && r >= 8;
         const aisle = r % 6 === 5;
         const deck = new THREE.Mesh(
-          new THREE.BoxGeometry(w - r * 0.12, aisle ? 0.18 : 0.38, rowDepth * 0.92),
+          new THREE.BoxGeometry((upper ? canopyWidth : w) - r * 0.12, aisle ? 0.18 : 0.38, rowDepth * 0.92),
           aisle ? whiteAcc : seatColor,
         );
-        deck.position.set(0, 1.15 + r * rowRise, r * rowDepth);
+        deck.position.set(0, 1.15 + r * rowRise + (upper ? 2.5 : 0), r * rowDepth + (upper ? 2.2 : 0));
         deck.receiveShadow = true;
         g.add(deck);
       }
-      const backH = rows * rowRise + 5.2;
+      const extra = mayflower ? 2.5 : 0;
+      const backH = rows * rowRise + 5.2 + extra;
       // Camera-side stand: seats only — back wall / concourse / fascia are long boxes that
       // sit in front of the broadcast lens even after the roof is omitted.
       if (!opts?.omitRoof && !opts?.cameraNearRoof) {
-        const back = new THREE.Mesh(new THREE.BoxGeometry(w + 2.2, backH, 2.4), wall);
-        back.position.set(0, backH / 2, rows * rowDepth + 1.4);
+        const back = new THREE.Mesh(new THREE.BoxGeometry(canopyWidth + 2.2, backH, 2.4), wall);
+        back.position.set(0, backH / 2, rows * rowDepth + 1.4 + extra);
         back.castShadow = true;
         g.add(back);
         const concourse = new THREE.Mesh(new THREE.BoxGeometry(w + 1.6, 2.2, 4.2), wall);
         concourse.position.set(0, 3.4, rows * rowDepth + 4.2);
         g.add(concourse);
-        const roof = new THREE.Mesh(new THREE.BoxGeometry(w + 2.8, 0.32, rows * rowDepth + 5.5), roofMat);
-        roof.position.set(0, rows * rowRise + 6.1, rows * rowDepth * 0.42);
+        const roof = new THREE.Mesh(new THREE.BoxGeometry(canopyWidth + 2.8, 0.32, mayflower ? 14.6 : rows * rowDepth + 5.5), roofMat);
+        roof.position.set(0, rows * rowRise + 6.1 + extra, mayflower ? 10.3 : rows * rowDepth * 0.42);
         roof.name = "standRoof";
         g.add(roof);
         const fascia = new THREE.Mesh(new THREE.BoxGeometry(w * 0.42, 1.05, 0.22), fasciaMat);
         fascia.position.set(0, rows * rowRise + 5.2, -0.55);
-        g.add(fascia);
+        if (record.id !== "home_park") g.add(fascia);
       }
+      dressStand(g, record, w, rows, rowDepth, rowRise, rot, this.club, !opts?.omitRoof);
       g.position.set(x, 0, z);
       g.rotation.y = rot;
       this.group.add(g);
@@ -222,6 +263,33 @@ export class Stadium {
 
     if (record.standConfiguration === "deluxe") {
       this.buildDeluxeShell(record, terracedStand, { dark, steel });
+      return;
+    }
+
+    if (record.id === "home_park") {
+      const green = new THREE.MeshStandardMaterial({color:ARGYLE_GREEN});
+      const canopy = new THREE.MeshStandardMaterial({color:0xb5bdb9, roughness:.62});
+      const stand = (side: StandSide, name: string, width: number, rows: number, x: number, z: number, rot: number) => {
+        const group = terracedStand(width,rows,x,z,rot,green,{roofMetal:canopy,cladding:dark});
+        group.name = name;
+        const sign = standSign(name,side === "south" ? 35 : 26);
+        sign.position.set(0, rows*.58+5.1+(side === "south"?2.5:0),side === "south" ? 2.7 : -2.62);
+        group.add(sign);
+        this.cuts.push({object:group,sides:[side]});
+        return group;
+      };
+      stand("north","LYNDHURST ROAD STAND",105,18,0,-HALF_WIDTH-8.6,Math.PI);
+      stand("west","DEVONPORT END",68,16,-HALF_LENGTH-8.6,0,-Math.PI/2);
+      stand("east","BARN PARK END",68,16,HALF_LENGTH+8.6,0,Math.PI/2);
+      const surrounds = parkSurrounds();
+      this.group.add(surrounds);
+      this.cuts.push({object:surrounds,sides:["south"]});
+      mayflowerDetails(stand("south","MAYFLOWER GRANDSTAND",92,14,0,HALF_WIDTH+8.6,0));
+      for (const sign of [-1,1]) {
+        const corner = homeCorner(sign);
+        this.group.add(corner);
+        this.cuts.push({object:corner,sides:["north",sign>0?"east":"west"]});
+      }
       return;
     }
 

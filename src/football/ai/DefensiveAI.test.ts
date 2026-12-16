@@ -86,3 +86,15 @@ describe("defensive cover shape", () => {
     expect(cover.x).toBeLessThan(8);
   });
 });
+
+it.each([1,-1])("prioritises the runner heading for the defended goal (%i)", sign => {
+  const cb = make("cb",-sign*9,0,"CB");
+  cb.attackSign = sign;
+  const danger = make("danger",-sign*5,2,"ST","away");
+  const outlet = make("outlet",sign*4,-2,"ST","away");
+  danger.vx = -sign*6;
+  outlet.vx = sign*6;
+  const marked = new Set<string>();
+  coverTarget(cb,0,0,[outlet,danger],{markedIds:marked});
+  expect([...marked]).toEqual(["danger"]);
+});

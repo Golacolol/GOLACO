@@ -3,6 +3,7 @@ import { DEFAULT_KEY_BINDINGS, type KeyBindings, mergeKeyBindings } from "./KeyB
 
 export class KeyboardControls {
   private keys = new Set<string>();
+  private quickLatch = 0;
   private passLatch = false;
   private shootLatch = false;
   private throughLatch = false;
@@ -93,6 +94,7 @@ export class KeyboardControls {
     intent.secondaryPressHeld = this.held(b.secondaryPress);
 
     const shootKey = this.held(b.shoot);
+    if (shootKey && !this.shootLatch) intent.shootPressed = true;
     if (shootKey) {
       intent.shootHeld = true;
       intent.shootHold += dt;
@@ -102,6 +104,9 @@ export class KeyboardControls {
     if (!shootKey) this.shootLatch = false;
     else this.shootLatch = true;
 
+    const quick = this.held(b.quickBack) ? -1 : this.held(b.quickForward) ? 1 : 0;
+    if (quick && quick !== this.quickLatch) intent.quickPass = quick;
+    this.quickLatch = quick;
     const cross = this.held(b.cross);
     if (cross && !this.crossLatch) intent.cross = true;
     this.crossLatch = cross;

@@ -1,3 +1,5 @@
+import { supporters } from "./Supporters";
+import { CrowdFaces } from "./CrowdFaces";
 import * as THREE from "three";
 import type { CrowdSectionRecord, CrowdSupport, StadiumRecord } from "../../data/schema";
 import { HALF_LENGTH, HALF_WIDTH } from "../constants";
@@ -99,10 +101,11 @@ export function deluxeCornerCrowdGrid(corner: DeluxeCornerSpec): { cols: number;
 export class Crowd {
   readonly group = new THREE.Group();
   readonly sections: SectionMesh[] = [];
+  private faces: CrowdFaces;
   private dummy = new THREE.Object3D();
   private time = 0;
   private acc = 0;
-  private cheerSlice = 0;
+
   private readonly standConfiguration: StandConfiguration;
 
   constructor(
@@ -111,12 +114,25 @@ export class Crowd {
     homeColor: number,
     awayColor: number,
     standConfiguration: StandConfiguration = "four",
+    private readonly homePark = false,
   ) {
     this.standConfiguration = standConfiguration;
     for (const rec of records) {
+      if (standConfiguration === "none") continue;
       // Home Park keeps the camera sideline open; deluxe Prem bowls fill a lower near stand.
+      if (rec.stand === "south" && this.homePark) {
+        this.sections.push(this.buildSection({...rec, support:"HOME"}, density, homeColor));
+        continue;
+      }
       if (rec.stand === "south" && standConfiguration !== "deluxe") continue;
-      this.sections.push(this.buildSection(rec, density, rec.support === "AWAY" ? awayColor : homeColor));
+      // The broadcast side of Home Park is open. Split the far end so
+      // visiting supporters still have a visible allocation.
+      const away = standConfiguration === "four" && rec.stand === "east" &&
+        records.some(r => r.stand === "south" && r.support === "AWAY");
+      if (away && rec.support === "HOME") {
+        this.sections.push(this.buildSection(rec, density, homeColor, "home"));
+        this.sections.push(this.buildSection({...rec,support:"AWAY"}, density, awayColor, "away"));
+      } else this.sections.push(this.buildSection(rec, density, rec.support === "AWAY" ? awayColor : homeColor));
     }
     if (standConfiguration === "deluxe") {
       const awayStand = records.find((r) => r.support === "AWAY")?.stand ?? "south";
@@ -134,6 +150,26 @@ export class Crowd {
         this.sections.push(this.buildCornerSection(corner, dens * density, support, color));
       }
     }
+    if (this.homePark) {
+      for (const corner of deluxeCornerSpecs().slice(0,2)) {
+        const section = this.buildCornerSection({...corner, a0:corner.a0+.12, a1:corner.a1-.12,
+          rows:16, rowRise:.58, rowDepth:.92}, density, "HOME",homeColor);
+        section.mesh.userData.sides = ["north",corner.id === "ne" ? "east" : "west"];
+        this.sections.push(section);
+      }
+    }
+    this.faces = new CrowdFaces(this.group, this.sections.map(s => s.mesh));
+  }
+
+  syncFaces() { this.faces.sync(); }
+
+  dispose() {
+    this.faces.dispose();
+    for (const {mesh} of this.sections) {
+      mesh.geometry.dispose();
+      (mesh.material as THREE.Material).dispose();
+      mesh.dispose();
+    }
   }
 
   private tintFan(color: number, support: CrowdSupport, style: number): THREE.Color {
@@ -146,12 +182,11 @@ export class Crowd {
     return shade;
   }
 
-  private buildSection(rec: CrowdSectionRecord, density: number, color: number): SectionMesh {
+  private buildSection(rec: CrowdSectionRecord, density: number, color: number, split?: "home" | "away"): SectionMesh {
     const { cols, rows, colPitch, rowPitch } = standCrowdGrid(rec.stand, this.standConfiguration);
     const seats = cols * rows;
-    const geo = new THREE.BoxGeometry(0.28, 0.82, 0.22);
-    const mat = new THREE.MeshLambertMaterial({ color });
-    const mesh = new THREE.InstancedMesh(geo, mat, seats);
+    const mesh = supporters(seats);
+    mesh.userData.sides = [rec.stand];
     mesh.castShadow = false;
     mesh.receiveShadow = false;
     mesh.frustumCulled = false;
@@ -164,6 +199,7 @@ export class Crowd {
       const row = Math.floor(i / cols);
       const col = i % cols;
       if (col % 15 === 0) continue;
+      if (split && (col >= cols * .68) !== (split === "away")) continue;
       // Keep straight-stand fans out of the curved corner zones on deluxe bowls.
       if (this.standConfiguration === "deluxe") {
         const along = (col - cols / 2) * colPitch;
@@ -177,9 +213,12 @@ export class Crowd {
       const jitterU = (Math.random() - 0.5) * 0.28;
       const jitterV = (Math.random() - 0.5) * 0.14;
       const x = origin.x + u.x * (col - cols / 2) * colPitch + v.x * row * rowPitch + jitterU;
-      const y = 2.05 + row * (this.standConfiguration === "deluxe" ? (rec.stand === "south" ? 0.48 : 0.62) : 0.58);
-      const z = origin.z + u.z * (col - cols / 2) * colPitch + v.z * row * rowPitch + jitterV;
+      const upper = this.homePark && rec.stand === "south" && row >= 8;
+      if (upper && Math.abs(x)>35.6) continue;
+      const y = 2.05 + (upper ? 2.5 : 0) + row * (this.standConfiguration === "deluxe" ? (rec.stand === "south" ? 0.48 : 0.62) : 0.58);
+      const z = origin.z + u.z * (col - cols / 2) * colPitch + v.z * row * (rec.stand === "south" && this.standConfiguration === "deluxe" ? .85 : rowPitch) + jitterV + (upper ? 2.2 : 0);
       const seed: FanSeed = {
+        facing: Math.atan2(-v.x, -v.z),
         x,
         y,
         z,
@@ -207,24 +246,23 @@ export class Crowd {
     color: number,
   ): SectionMesh {
     const { cols, rows } = deluxeCornerCrowdGrid(corner);
-    const seats = cols * rows;
-    const geo = new THREE.BoxGeometry(0.28, 0.82, 0.22);
-    const mat = new THREE.MeshLambertMaterial({ color });
-    const mesh = new THREE.InstancedMesh(geo, mat, seats);
+    const seats = (this.homePark ? 44 : cols) * rows;
+    const mesh = supporters(seats);
     mesh.castShadow = false;
     mesh.receiveShadow = false;
     mesh.frustumCulled = false;
     mesh.count = 0;
     const fans: FanSeed[] = [];
     const sweep = corner.a1 - corner.a0;
-    const frontR = DELUXE_BOWL_RADIUS;
+    const frontR = this.homePark ? 8.6 : DELUXE_BOWL_RADIUS;
     let placed = 0;
     for (let row = 0; row < rows; row++) {
-      for (let col = 0; col < cols; col++) {
-        if (col % 5 === 0) continue;
+      const rowCols = this.homePark ? Math.floor(sweep*(frontR+row*corner.rowDepth)/.84) : cols;
+      for (let col = 0; col < rowCols; col++) {
+        if (col % (this.homePark ? 13 : 5) === 0) continue;
         const cluster = 0.94 + 0.06 * Math.sin(row * 0.45 + col * 0.21);
         if (Math.random() > density * cluster) continue;
-        const mid = corner.a0 + sweep * ((col + 0.5) / cols);
+        const mid = corner.a0 + sweep * ((col + 0.5) / rowCols);
         const radius = frontR + row * corner.rowDepth + (Math.random() - 0.5) * 0.2;
         const x = corner.cx + Math.cos(mid) * radius;
         const z = corner.cz + Math.sin(mid) * radius;
@@ -272,11 +310,12 @@ export class Crowd {
   setReaction(support: CrowdSectionRecord["support"], mood: "cheer" | "down" | "idle", intensity: number): void {
     for (const s of this.sections) {
       if (s.support === support) {
+        s.mesh.userData.cheer.value = mood === "cheer" ? intensity : 0;
         s.mood = mood;
         s.intensity = intensity;
         s.decay = mood === "idle" ? 0 : 6;
         s.dirty = mood !== "idle";
-        if (mood === "idle") this.poseIdle(s);
+        if (mood === "idle") { this.poseIdle(s); this.faces.sync(); }
       }
     }
   }
@@ -285,31 +324,36 @@ export class Crowd {
     this.time += dt;
     this.acc += dt;
     let anyLive = false;
+    let reset = false;
     for (const s of this.sections) {
+      s.mesh.userData.clock.value = this.time;
       if (s.decay > 0) {
+        if (s.mood === "cheer") s.mesh.userData.cheer.value = s.intensity * Math.min(1,s.decay);
         s.decay -= dt;
         if (s.decay <= 0) {
+          reset = true;
+          s.mesh.userData.cheer.value = 0;
           s.mood = "idle";
           this.poseIdle(s);
         }
       }
       if (s.mood !== "idle") anyLive = true;
     }
+    if (reset) this.faces.sync();
     if (!anyLive) return;
-    if (this.acc < 0.085) return;
+    if (this.acc < 1/20) return;
     this.acc = 0;
-    this.cheerSlice = (this.cheerSlice + 1) % 4;
+
     for (const s of this.sections) {
       if (s.mood === "idle") continue;
-      const target = s.mood === "cheer" ? 1 : 0.1;
-      s.intensity += (target - s.intensity) * 0.35;
+      const strength = s.intensity * Math.min(1,s.decay);
       const n = s.fans.length;
-      for (let i = this.cheerSlice; i < n; i += 4) {
+      for (let i = 0; i < n; i++) {
         const f = s.fans[i];
         const hop =
-          s.mood === "cheer" ? Math.abs(Math.sin(this.time * (6.4 + f.style * 4) + f.phase)) * 0.42 * s.intensity : 0;
+          s.mood === "cheer" ? Math.abs(Math.sin(this.time * (6.4 + f.style * 4) + f.phase)) * 0.3 * strength : 0;
         const sitDrop = f.sit && s.mood !== "cheer" ? 0.28 : 0;
-        const wave = s.mood === "cheer" ? Math.sin(this.time * 3.2 + f.x * 0.08) * 0.06 * s.intensity : 0;
+        const wave = s.mood === "cheer" ? Math.sin(this.time * 3.2 + f.x * 0.08) * 0.06 * strength : 0;
         this.dummy.position.set(f.x + wave, f.y + hop - sitDrop, f.z);
         this.dummy.rotation.set(0, (f.facing ?? 0) + wave * 0.8, 0);
         this.dummy.scale.setScalar(f.height * (s.mood === "down" ? 0.9 : 1));
@@ -318,6 +362,7 @@ export class Crowd {
       }
       s.mesh.instanceMatrix.needsUpdate = true;
     }
+    this.faces.sync();
   }
 }
 

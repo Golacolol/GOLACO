@@ -9,6 +9,10 @@ export function controlPlayer(
   pressure = 0,
   extras?: { accelMul?: number; speedMul?: number; turnMul?: number; drainMul?: number; grip?: number },
 ): void {
+  if (player.hasBall && intent.jockey && !player.jockeying) {
+    // Cushion on the next reachable touch when braking out of a sprint.
+    player.touchTimer = Math.min(player.touchTimer, .055);
+  }
   movePlayer(player, dt, intent.moveX, intent.moveZ, intent.sprint || intent.boost, intent.jockey, {
     hasBall: player.hasBall,
     pressure,

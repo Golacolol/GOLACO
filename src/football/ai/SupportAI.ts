@@ -219,6 +219,21 @@ export function supportTarget(
     z = carrier.z * 0.3 + player.anchorZ * 0.45;
   }
 
+  // Strikers attack the near post, the opposite winger arrives behind
+  // the full-back and creative midfielders wait for a cutback.
+  if (progress > .73 && Math.abs(ballZ) > 13 && carrier && !fb) {
+    const flank = Math.sign(ballZ);
+    const timing = clamp((progress - .73) * 5, 0, 1) * (.5 + awareness * .47);
+    const poacher = stat01(player.attrs.finishing) - stat01(player.attrs.vision);
+    const far = wide && player.anchorZ * flank < 0;
+    if (st || far || cm) {
+      const depth = far ? 7 : st ? 6.8 - poacher * 4 : 16 - poacher * 5;
+      const lane = far ? -5.4 : st ? 2.5 : Math.sign(player.anchorZ || 1) * flank * 4;
+      x += (dir * (HALF_LENGTH - depth) - x) * timing;
+      z += (flank * lane - z) * timing;
+    }
+  }
+
   if (awareness < 0.45) {
     x = x * 0.55 + player.anchorX * 0.45;
     z = z * 0.65 + player.anchorZ * 0.35;

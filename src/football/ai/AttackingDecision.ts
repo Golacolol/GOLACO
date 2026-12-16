@@ -286,6 +286,11 @@ export function decideAttack(ctx: AttackContext): AttackDecision {
     (0.22 + space.score * 0.28 + drib * 0.22 + pace * 0.16 + attAw * 0.18 - pressure * 0.32) *
     tuning.attackingRunMultiplier *
     (1.18 - urgency * 0.12);
+  // Relative strengths distinguish a ball carrier from a distributor
+  // even at the same overall rating. Suppress flair when pressed.
+  const carryBias = clamp((drib + pace - vision - passing) * .64, -.32, .32);
+  if (!congested && pressure < .55) runScore *= 1 + carryBias;
+  if (shortT && lane > .5) passScore *= 1 - carryBias * .55;
   if (congested && space.kind === "forward") runScore *= 0.28;
   if (space.kind === "diagonal" || space.kind === "lateral") runScore += 0.18;
   if (space.kind === "back" && pressure > 0.45) runScore += 0.08;

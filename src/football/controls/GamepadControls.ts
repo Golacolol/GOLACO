@@ -49,7 +49,7 @@ export class GamepadControls {
     const rt = (buttons[7]?.value ?? 0) > 0.25 || (buttons[7]?.pressed ?? false);
     const start = buttons[9]?.pressed ?? false;
 
-    intent.boost = intent.boost || rt;
+    intent.boost = (intent.boost || rt) && !lt;
     intent.sprint = intent.sprint || rt || intent.boost;
     intent.jockey = intent.jockey || lt;
 
@@ -61,6 +61,8 @@ export class GamepadControls {
     }
     this.passLatch = a;
 
+    intent.shouldersHeld = lb || rb;
+    if (b && !this.shootLatch) intent.shootPressed = true;
     if (b) {
       intent.shootHeld = true;
       intent.shootHold += dt;
@@ -77,9 +79,15 @@ export class GamepadControls {
     this.chipLatch = l3;
     if (x && !this.crossLatch) intent.cross = true;
     this.crossLatch = x;
-    if ((lb) && !this.switchLatch) intent.switchPlayer = true;
+    if (lb && !this.switchLatch) {
+      intent.switchPlayer = true;
+      intent.quickPass = -1;
+    }
     this.switchLatch = lb;
-    if (rb && !this.rbLatch) intent.tackle = true;
+    if (rb && !lb && !this.rbLatch) {
+      intent.tackle = true;
+      intent.quickPass = 1;
+    }
     this.rbLatch = rb;
     const dpadUp = buttons[12]?.pressed ?? false;
     const dpadDown = buttons[13]?.pressed ?? false;
@@ -99,7 +107,7 @@ export class GamepadControls {
     this.xLatch = x;
     this.yLatch = y;
 
-    if (lx || ly || rx || ry || a || b || x || y || lt || rt || lb) intent.anyGameplay = true;
+    if (lx || ly || rx || ry || a || b || x || y || lt || rt || lb || rb) intent.anyGameplay = true;
   }
 
   connected(): boolean {

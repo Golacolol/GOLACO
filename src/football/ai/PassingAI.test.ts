@@ -183,3 +183,54 @@ describe("safePassDestination", () => {
     expect(forced.x).toBeGreaterThan(passer.x);
   });
 });
+
+import { quickPassTarget } from "./PassingAI";
+import { stepDribble } from "../ball/DribbleModel";
+import { controlPlayer } from "../players/PlayerController";
+import { InputIntent } from "../controls/InputIntent";
+
+it.each([-1,1])("selects directional passes after changing ends (%i)", sign => {
+  const p = make("carrier",0,0);
+  const back = make("back",-sign*10,0), forward = make("forward",sign*11,6);
+  const other = make("other",sign*11,-6), off = make("off",sign*25,0);
+  const team = [p,back,forward,other,off];
+  for (const member of team) member.attackSign = sign;
+  const rivals = [make("cb",sign*20,3,"CB","away"),make("keeper",sign*49,0,"GK","away")];
+  expect(quickPassTarget(p,team,rivals,0,-1,0)).toBe(back);
+  expect(quickPassTarget(p,team,rivals,0,1,1)).toBe(forward);
+  expect(quickPassTarget(p,team,rivals,0,1,-1)).toBe(other);
+  expect(quickPassTarget(p,[p,back,off],rivals,0,1,0)).toBeNull();
+  rivals.push(make("block",sign*5.5,3,"CM","away"));
+  expect(quickPassTarget(p,team,rivals,0,1,.4)).toBe(other);
+});
+
+it("orders speed and touch distance from close control to sprint", () => {
+  function carry(close: boolean, burst: boolean) {
+    const p = make("carrier",0,0);
+    const input = new InputIntent();
+    input.moveX = 1;
+    input.jockey = close;
+    input.boost = burst;
+    p.hasBall = true;
+    const ball = new Ball();
+    ball.x = .55;
+    let touches = 0, reach = 0;
+    for (let i=0; i<80; i++) {
+      p.prevFacing = p.facing;
+      controlPlayer(p,input,1/60);
+      const last = p.touchTimer;
+      const result = stepDribble(ball,p,{pressure:0,dt:1/60,rng:()=>.5,magnetMul:.55});
+      if (result === "loose") break;
+      if (p.touchTimer > last) touches++;
+      reach = Math.max(reach,p.distTo(ball.x,ball.z));
+    }
+    return { speed:p.speed,reach,touches };
+  }
+  const close = carry(true,false), normal = carry(false,false), sprint = carry(false,true);
+  expect(close.speed).toBeLessThan(normal.speed);
+  expect(normal.speed).toBeLessThan(sprint.speed);
+  expect(close.reach).toBeLessThan(normal.reach);
+  expect(normal.reach).toBeLessThan(sprint.reach);
+  expect(close.touches).toBeGreaterThan(normal.touches);
+  expect(carry(true,true)).toEqual(close);
+});

@@ -252,12 +252,16 @@ export function coverTarget(
       ) {
         continue;
       }
-      const ahead = (r.x - ballX) * dir;
-      if (ahead < 1.5) continue;
-      const towardGoal = r.vx * dir;
+      // The opposition runs against our attack axis. Only track a
+      // retreating outlet as a fallback when no penetrating run exists.
+      if (r.sentOff) continue;
+      const ahead = (ballX - r.x) * dir;
+      const towardGoal = -r.vx * dir;
+      if (ahead < 1.5 && (ahead < -5 || Math.abs(towardGoal) < 3)) continue;
       const gap = player.distTo(r.x, r.z);
       if (gap > 18) continue;
-      const threat = ahead * 0.35 + Math.max(0, towardGoal) * 0.8 + (14 - gap) * 0.15;
+      const threat = Math.max(0, ahead) * .35 + Math.max(0, towardGoal) * .8
+        + (14 - gap) * .15 + (Math.abs(r.z) < 10 ? 1.8 : 0);
       if (threat > bestThreat) {
         bestThreat = threat;
         best = r;
@@ -265,8 +269,9 @@ export function coverTarget(
     }
     if (best && bestThreat > 2.2) {
       const mark = 0.35 + aw * 0.4;
-      x = x * (1 - mark) + (best.x - dir * 1.4) * mark;
-      z = z * (1 - mark) + best.z * mark;
+      const predict = (.12 + aw * .32) * reactions01(player);
+      x = x * (1 - mark) + (best.x + best.vx * predict - dir * 1.4) * mark;
+      z = z * (1 - mark) + (best.z + best.vz * predict) * mark;
       opts?.markedIds?.add(best.id);
     }
   }

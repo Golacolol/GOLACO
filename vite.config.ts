@@ -13,6 +13,12 @@ function listImageFiles(dir: string): string[] {
     .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
 }
 
+function crowdPhotoNames() {
+  return listImageFiles(path.resolve("crowd-faces")).filter(name =>
+    !name.startsWith(".") && !name.toLowerCase().endsWith(".gif") &&
+    fs.lstatSync(path.resolve("crowd-faces",name)).isFile());
+}
+
 function writePlayerImageManifest(imagesDir: string, outFile: string): string[] {
   const names = listImageFiles(imagesDir);
   fs.mkdirSync(path.dirname(outFile), { recursive: true });
@@ -171,6 +177,11 @@ function playerImagesPlugin(): Plugin {
         fs.copyFileSync(path.join(imagesDir, name), path.join(destDir, name));
       }
       writePlayerImageManifest(imagesDir, path.join(outDir, "data", "playerImages.json"));
+      const crowdDir = path.join(outDir,"crowd-faces");
+      for (const name of crowdPhotoNames()) {
+        fs.mkdirSync(crowdDir,{recursive:true});
+        fs.copyFileSync(path.join(root,"crowd-faces",name),path.join(crowdDir,name));
+      }
       copyAudioAssets(root, outDir);
     },
   };
@@ -178,6 +189,9 @@ function playerImagesPlugin(): Plugin {
 
 export default defineConfig(({ command }) => ({
   base: command === "build" ? "./" : "/",
+  define: {
+    __CROWD_PHOTOS__: JSON.stringify(crowdPhotoNames().map(n => "./crowd-faces/" + encodeURIComponent(n))),
+  },
   plugins: [playerImagesPlugin()],
   server: {
     port: 5173,

@@ -51,6 +51,7 @@ npm test
 Keyboard:
 
 - `WASD` / arrows — move / aim
+- `J` / `K` — quick pass backwards / forwards. Use W or S to favour a side.
 - `Space` — short pass (hold for power)
 - `Shift+Space` — through ball
 - `F` — chip / lofted pass
@@ -58,7 +59,8 @@ Keyboard:
 - `C` — cross
 - `Q` — switch player
 - `E` — sprint
-- `Ctrl` — jockey / contain
+- `Ctrl` — close control in possession, jockey / contain in defence
+- `R` — burst with longer touches. Release Ctrl and R for normal movement.
 - After kick — nudge aim for aftertouch (early window)
 - `Esc` — pause
 
@@ -71,13 +73,17 @@ Controller (standard mapping):
 - X — cross
 - Y — through pass
 - L3 — chip
-- LB — switch player
-- RB — tackle
-- RT — sprint
-- LT — jockey / placed finish with B. Right stick up aims high in open play by default.
+- L1 / LB — quick pass back in possession, switch player in defence
+- R1 / RB — quick pass forward in possession, tackle in defence
+- R2 / RT — burst with longer touches
+- L2 / LT — close control, jockey or placed finish with B. Right stick up aims high in open play by default.
 - Start — pause
 
-After 60 seconds without input, autoplay / attract mode starts. Any gameplay input returns control.
+After 60 seconds without input, autoplay starts. While watching open play, tap J, K or X (L1, R1 or B on a standard gamepad) for a single pass back, pass forward or shot by the current outfield carrier on either team. Movement takes control. A quick pass needs an eligible outlet. Changing ends reverses the attacking direction automatically.
+
+## Supporters
+
+Add optional portraits to [crowd-faces](crowd-faces/README.md) and rebuild. Home Park uses a separate two-tier grandstand, wraparound northern corners and a visiting section in the Barn Park End. Foreground stands are cut away as the camera moves.
 
 ## Data
 

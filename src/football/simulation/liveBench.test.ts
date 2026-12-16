@@ -174,3 +174,102 @@ describe("60 Hz match regression", () => {
       expect(completed / passes).toBeGreaterThan(0.5);
     }, 180000);
 });
+
+describe("watching a live Home Park fixture", () => {
+  beforeAll(installCanvasStub);
+  async function homePark() {
+    const db = await GameDatabase.load(new SaveManager());
+    const fixture = buildLabFixture(db,"classic_arsenal_2003_04","classic_chelsea_2004_05",180,"watch");
+    fixture.venueId = "home_park";
+    return new Match(new THREE.Scene(),new MatchCamera(1),db,{
+      fixture,preferredPlayerId:"",userSide:"home",autoplay:true,gameplayMode:"REAL",graphicsPreset:"LOW",
+    },new EventBus());
+  }
+
+  it("cuts foreground architecture and restores it when the camera moves", async () => {
+    const match = await homePark();
+    try {
+      const stadium = match.stadium;
+      const names = ["LYNDHURST ROAD STAND","DEVONPORT END","BARN PARK END","MAYFLOWER GRANDSTAND"];
+      for (const [x,z,hidden] of [[0,60,[3]],[0,-55,[0]],[-72,0,[1]],[75,0,[2]],[70,-52,[0,2]],[0,0,[]]] as const) {
+        stadium.syncRoofVisibility(new THREE.Vector3(x,9,z));
+        const camera = new THREE.Vector3(x,9,z);
+        stadium.group.updateMatrixWorld(true);
+        names.forEach((name,i)=>{
+          const stand = stadium.group.getObjectByName(name)!;
+          expect(stand.visible).toBe(!hidden.some(n=>n===i));
+          if (!stand.visible) return;
+          const bounds = new THREE.Box3().setFromObject(stand);
+          for (const tx of [-52,0,52]) for (const tz of [-34,0,34]) {
+            const target = new THREE.Vector3(tx, .11, tz);
+            const ray = new THREE.Ray(camera,target.clone().sub(camera).normalize());
+            const hit = ray.intersectBox(bounds,new THREE.Vector3());
+            expect(!hit || hit.distanceTo(camera) > target.distanceTo(camera)).toBe(true);
+          }
+        });
+        for (const section of stadium.crowd.sections) {
+          if (!section.mesh.visible) continue;
+          const fan = section.fans[0];
+          if (z>40) expect(fan.z).toBeLessThan(40);
+          if (x>60) expect(fan.x).toBeLessThan(60);
+        }
+      }
+    } finally { match.dispose(); }
+  });
+
+  it("cancels a queued shot on a turnover and recalls a failed advantage", async () => {
+    const match = await homePark();
+    try {
+      match.startPlay();
+      match.state = FootballState.AUTOPLAY;
+      const carrier = match.home.players.find(p=>!p.isGK)!;
+      const defender = match.away.players.find(p=>!p.isGK)!;
+      carrier.x = 9;
+      carrier.z = 2;
+      carrier.vx = 4;
+      carrier.firstTouchTimer = .3;
+      match.possessing = carrier;
+      const input = new InputIntent();
+      input.shootPressed = true;
+      expect(match["playSuggestion"](carrier,input)).toBe(true);
+      input.resetEdges();
+      expect(match["playSuggestion"](defender,input)).toBe(false);
+      expect(match.stats.shots).toBe(0);
+      match["applySlideOutcome"](defender,carrier,"FOUL");
+      expect(match.state).toBe(FootballState.AUTOPLAY);
+      match.possessing = defender;
+      expect(match["resolveAdvantage"]()).toBe(true);
+      expect(match.state).toBe(FootballState.FREE_KICK);
+      expect(match["restartSpot"]).toMatchObject({x:9,z:2});
+    } finally { match.dispose(); }
+  });
+
+  it.each([-1,1,0] as const)("executes a single suggestion (%i) without manual takeover", async action => {
+    return withSeededMathRandom(407, async () => {
+      const match = await homePark();
+      try {
+        match.startPlay();
+        const input = new InputIntent();
+        for (let tick=0; tick<1200; tick++) {
+          match.update(1/60,input);
+          const carrier = match.possessing;
+          if (match.state !== FootballState.AUTOPLAY || !carrier || carrier.isGK ||
+              carrier.kickTimer > 0 || carrier.firstTouchTimer > 0 || Math.abs(carrier.x)>22) continue;
+          const team = match[carrier.side].players;
+          if (action && !team.some(p => !p.isGK && (p.x-carrier.x)*carrier.attackSign*action > 2 &&
+               carrier.distTo(p.x,p.z)<25 && p.x*carrier.attackSign<20)) continue;
+          input.quickPass = action;
+          input.shootPressed = !action;
+          const before = action ? match.stats.passes : match.stats.shots;
+          match.update(1/60,input);
+          expect(match.autoplay).toBe(true);
+          expect(action ? match.stats.passes : match.stats.shots).toBe(before+1);
+          expect(match.ball.lastTouchId).toBe(carrier.id);
+          if (action) expect(match.ball.vx*carrier.attackSign*action).toBeGreaterThan(0);
+          return;
+        }
+        throw new Error("No settled carrier for suggestion");
+      } finally { match.dispose(); }
+    });
+  });
+});

@@ -26,6 +26,7 @@ export function dashCarryRisk01(player: Player): number {
   const ratio = clamp(player.speed / Math.max(top, 1), 0, 1.08);
   // Only the upper end of the speed band counts as a "dash".
   const nearTop = clamp((ratio - 0.7) / 0.3, 0, 1);
+  if (player.jockeying) return 0;
   if (player.sprinting) return nearTop;
   // Fast non-sprint carries still leak a little control.
   return nearTop * 0.45;
@@ -68,8 +69,8 @@ export function stepDribble(ball: Ball, player: Player, pressureOrOpts: number |
   const fz = Math.cos(player.facing);
   const ahead =
     dribbleAhead(player.speed, control * 100, player.sprinting) *
-    (close ? 0.88 : 1) *
-    (1 + dash * 0.55);
+    (close ? .74 : 1) *
+    (1 + dash * .32);
   const tx = player.x + fx * ahead;
   const tz = player.z + fz * ahead;
   // Collect reach; retain hysteresis is larger so a carry does not drop mid-stride.
@@ -104,7 +105,9 @@ export function stepDribble(ball: Ball, player: Player, pressureOrOpts: number |
     ball.vz *= drag;
   }
   if (player.touchTimer <= 0) {
-    player.touchTimer = touchInterval(player.speed) * (close ? 1.12 : 0.92) * (1 - dash * 0.18);
+    // Short steps for close control, longer unprotected strides on a burst.
+    player.touchTimer = close ? .16 + (1 - drib) * .06
+      : touchInterval(player.speed) * .92 * (1 + dash * .19);
     if (player.distTo(ball.x, ball.z) > reach + 0.35) return "loose";
 
     // Sticky carry: pull the ball onto the stride and match player velocity.

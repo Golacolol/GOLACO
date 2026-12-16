@@ -847,7 +847,37 @@ function asRig(mesh: THREE.Group): InternalRig | null {
   return (mesh.userData.rig as InternalRig) ?? null;
 }
 
-export function updatePlayerAnimation(player: Player, dt: number, _time: number): void {
+// Keep previous rendered joint angles separate from the target pose. Blend
+// once per tick even when a strike overrides the running cycle.
+const poseHistory = new WeakMap<InternalRig, Float32Array>();
+const joints = ["leftArm","rightArm","leftFore","rightFore","leftLeg","rightLeg",
+  "leftCalf","rightCalf","torso","head"] as const;
+
+export function updatePlayerAnimation(player: Player, dt: number, time: number): void {
+  animateTarget(player,dt,time);
+  const mesh = player.mesh;
+  if (!mesh || mesh.userData.useSkinned) return;
+  const rig = asRig(mesh);
+  if (!rig) return;
+  let previous = poseHistory.get(rig);
+  const urgent = player.kickDuration > 0 || player.diveTimer > 0 || player.sliding;
+  const blend = previous ? 1 - Math.exp(-dt * (urgent ? 48 : player.speed > 4 ? 32 : 21)) : 1;
+  if (!previous) {
+    previous = new Float32Array(joints.length + 2);
+    poseHistory.set(rig, previous);
+  }
+  for (let i = 0; i < joints.length; i++) {
+    const rotation = rig[joints[i]].rotation;
+    previous[i] = rotation.x = lerp(previous[i], rotation.x, blend);
+  }
+  const yaw = player.facing - player.prevFacing;
+  const lean = player.sliding || player.diveTimer > 0 || player.celebrating ? 0
+    : clamp(-Math.sin(yaw) * player.speed / Math.max(.001, dt) * .008,-.19,.19);
+  previous[10] = rig.torso.rotation.z = lerp(previous[10], lean, blend*.56);
+  previous[11] = rig.torso.rotation.y = lerp(previous[11], rig.torso.rotation.y, blend);
+}
+
+function animateTarget(player: Player, dt: number, _time: number): void {
   const mesh = player.mesh;
   if (!mesh) return;
   mesh.position.set(player.x, player.y, player.z);

@@ -3,6 +3,8 @@ export type BindAction =
   | "down"
   | "left"
   | "right"
+  | "quickBack"
+  | "quickForward"
   | "pass"
   | "shoot"
   | "through"
@@ -29,6 +31,8 @@ export const BIND_LABELS: Record<BindAction, string> = {
   down: "Move back",
   left: "Move left",
   right: "Move right",
+  quickBack: "Quick pass back",
+  quickForward: "Quick pass forward",
   pass: "Pass / Press (hold)",
   shoot: "Shoot",
   through: "Through ball",
@@ -55,6 +59,8 @@ export const DEFAULT_KEY_BINDINGS: KeyBindings = {
   left: "KeyA",
   right: "KeyD",
   pass: "Space",
+  quickBack: "KeyJ",
+  quickForward: "KeyK",
   shoot: "KeyX",
   through: "ShiftLeft",
   chip: "KeyF",
@@ -95,6 +101,7 @@ export function controlsLegend(bindings: KeyBindings): string {
   return [
     `${codeLabel(b.up)}${codeLabel(b.left)}${codeLabel(b.down)}${codeLabel(b.right)} move`,
     `${codeLabel(b.pass)} pass/press`,
+    `${codeLabel(b.quickBack)}/${codeLabel(b.quickForward)} pass back/forward`,
     `${codeLabel(b.shoot)} shoot`,
     `${codeLabel(b.cross)} cross`,
     `${codeLabel(b.through)} through`,
