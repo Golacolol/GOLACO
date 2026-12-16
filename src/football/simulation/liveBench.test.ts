@@ -217,6 +217,32 @@ describe("watching a live Home Park fixture", () => {
     } finally { match.dispose(); }
   });
 
+  it("keeps the technical area clear and removes a substitute from the sideline", async () => {
+    const match = await homePark();
+    try {
+      const {dugouts,ads} = match.stadium;
+      expect(dugouts).toBeTruthy();
+      const coach = dugouts!.group.getObjectByName("home manager")!;
+      const reserve = match.home.bench.find(sp =>
+        dugouts!.group.getObjectByName("home reserve "+sp.player.id));
+      expect(reserve).toBeDefined();
+      for (const ad of ads.group.children) {
+        if (ad.position.z > 34 && Math.abs(ad.position.x)<40) expect(ad.position.z).toBeGreaterThan(40.5);
+      }
+      dugouts!.followPlay(45,4,null);
+      for (let i=0;i<120;i++) dugouts!.update(1/60);
+      expect(coach.position.x).toBeGreaterThan(-11);
+      expect(coach.position.x).toBeLessThan(-4.6);
+      dugouts!.setCamera(new THREE.Vector3(-10,1.8,44));
+      expect(coach.visible).toBe(false);
+      dugouts!.setCamera(new THREE.Vector3(-10,8,24));
+      expect(coach.visible).toBe(true);
+      const out = match.home.players.find(p=>p.isGK===(reserve!.player.primaryPosition==="GK"))!;
+      expect(match.substitute(out.id,reserve!.player.id)).toBe(true);
+      expect(dugouts!.group.getObjectByName("home reserve "+reserve!.player.id)).toBeUndefined();
+    } finally { match.dispose(); }
+  });
+
   it("cancels a queued shot on a turnover and recalls a failed advantage", async () => {
     const match = await homePark();
     try {

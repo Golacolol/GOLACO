@@ -1,4 +1,5 @@
 import { ARGYLE_GREEN, hiddenSides, homeCorner, parkSurrounds, mayflowerDetails, standSign, type StandSide } from "./HomePark";
+import type { Team } from "../teams/Team";
 import { dressStand } from "./StandDetails";
 import * as THREE from "three";
 import { hexColor } from "../../core/math";
@@ -46,6 +47,7 @@ export class Stadium {
     awayColor: string,
     env: EnvironmentPreset = resolveEnvironment("EVENING", "MILD"),
     kits?: { home: TeamKit; away: TeamKit },
+    teams?: {home: Team; away: Team},
   ) {
     this.record = record;
     this.club = new THREE.Color(record.id === "home_park" ? ARGYLE_GREEN : hexColor(homeColor));
@@ -76,7 +78,13 @@ export class Stadium {
     if (record.benches) {
       const homeKit = kits?.home ?? { shirt: homeColor, shorts: "#1a1a1a", socks: homeColor };
       const awayKit = kits?.away ?? { shirt: awayColor, shorts: "#1a1a1a", socks: awayColor };
-      this.dugouts = new Dugouts(homeKit, awayKit, homeColor, awayColor);
+      this.dugouts = new Dugouts(homeKit, awayKit, homeColor, awayColor,teams);
+      // Keep the technical boxes and the fourth official's lane open.
+      for (const ad of this.ads.group.children) {
+        if (ad.position.z > HALF_WIDTH && Math.abs(ad.position.x) < 40) {
+          ad.position.z = HALF_WIDTH + 7.08;
+        }
+      }
       this.group.add(this.dugouts.group);
     } else {
       this.dugouts = null;
@@ -126,20 +134,19 @@ export class Stadium {
    * hide any other roof panel the lens is under so broadcast / wide angles never clip.
    */
   syncRoofVisibility(cam: THREE.Vector3): void {
+    this.dugouts?.setCamera(cam);
     if (this.record.id === "home_park") {
       const hidden = hiddenSides(cam);
       // Sightlines to the nearest touchline are the shallowest. Test
       // advertising and technical areas even when the lens is high up.
       const edgeX = Math.abs(cam.x) - HALF_LENGTH;
       const edgeZ = Math.abs(cam.z) - HALF_WIDTH;
-      const hideBench = cam.z > HALF_WIDTH + .5 && cam.y < edgeZ * 3.8;
       const hideEnds = edgeX > 1 && cam.y < edgeX * 1.1;
       const hideSides = edgeZ > 1 && cam.y < edgeZ * 1.1;
-      const key = [...hidden].join(",") + [hideBench,hideEnds,hideSides,cam.x>0,cam.z>0].join("/");
+      const key = [...hidden].join(",") + [hideEnds,hideSides,cam.x>0,cam.z>0].join("/");
       if (this.viewKey === key) return;
       this.viewKey = key;
       for (const {object,sides} of this.cuts) object.visible = !sides.some(side => hidden.has(side));
-      if (this.dugouts) this.dugouts.group.visible = !hideBench;
       for (const ad of this.ads.group.children) {
         const {x,z} = ad.position;
         const end = Math.abs(x) > HALF_LENGTH;

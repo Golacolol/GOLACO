@@ -458,7 +458,7 @@ export class Match {
     this.stadium = new Stadium(scene, stadium, db.advertising, homeTeam.primaryColor, awayTeam.primaryColor, this.env, {
       home: kits.home,
       away: kits.away,
-    });
+    },{home:this.home,away:this.away});
     this.stadium.applyEnvironment(this.env, options.graphicsPreset ?? "HIGH");
     this.ball.setContrast(this.env.highContrastBall);
     this.preferredPlayerId = options.preferredPlayerId ?? this.userTeam().players.find((p) => !p.isGK)!.id;
@@ -695,6 +695,7 @@ export class Match {
     if (this.possessing === off) this.makeLoose(off);
     const result = team.substitute(offId, onId);
     if (!result) return false;
+    this.stadium.dugouts?.removeReserve(side,onId);
     if (off.mesh) {
       this.sceneRoot.remove(off.mesh);
       off.mesh = null;
@@ -5314,6 +5315,8 @@ export class Match {
   private syncVisuals(dt: number): void {
     this.ball.syncMesh(dt);
     this.ball.setGoldRing(this.ballGoldRing);
+    this.stadium.dugouts?.followPlay(this.ball.x,this.ball.z,
+      this.state === FootballState.GOAL_CELEBRATION ? this.lastGoal?.scoringTeam ?? null : null);
     this.stadium.update(dt, this.camera.camera.position);
     this.officials.update(dt, this.ball.x, this.ball.z, this.officialsPhase());
     const focus = this.homeHudRing || this.awayHudRing
