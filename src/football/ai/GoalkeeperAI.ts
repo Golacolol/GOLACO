@@ -24,6 +24,7 @@ export function isFullBackOutlet(player: Player): boolean {
 }
 
 export interface KeeperTargetOpts {
+  exposed?: boolean;
   /** Penalty / spot-kick: stay on the line until the ball is struck. */
   holdLine?: boolean;
   corner?: boolean;
@@ -246,9 +247,12 @@ export function goalkeeperTarget(gk: Player, ball: Ball, reactionMul = 1, opts?:
     // Wide/byline threats: step further out to shrink the near-post window.
     // Cover the near post on wide carries. Only commit beyond the six
     // when racing a loose through ball, never simply mirror the carrier.
+    const breakaway = opponentBall && opts?.exposed && Math.abs(readZ)<10 && ballDepth<23;
     if (opponentBall) {
       const width = clamp((Math.abs(readZ) - 4) / 9, 0, 1);
-      const step = clamp(ballDepth * .32, 1.2, 4.4);
+      const step = breakaway
+        ? clamp(ballDepth * (.57 + .1*positioning), 1.2, 8 + positioning*1.5)
+        : clamp(ballDepth * .32, 1.2, 4.4);
       x = goalX + gk.attackSign * (step + (1.55 - step) * width);
     }
     const rushDepth = clamp((x - goalX) * gk.attackSign, 1.4, 9.5);
@@ -258,7 +262,7 @@ export function goalkeeperTarget(gk: Player, ball: Ball, reactionMul = 1, opts?:
     return {
       x,
       z: clamp(readZ * zMix + cover.z * (1 - zMix), -GOAL_WIDTH / 2 - (wide ? 2.4 : 1.4), GOAL_WIDTH / 2 + (wide ? 2.4 : 1.4)),
-      rush: inBox && (speed > 5 || ballDepth < 16 || loose) && Math.abs(readZ) < 14,
+      rush: !!breakaway || inBox && (speed > 5 || ballDepth < 16 || loose) && Math.abs(readZ) < 14,
     };
   }
 

@@ -211,3 +211,16 @@ describe("coordinated defending", () => {
     expect(dm.desiredZ).toBeCloseTo(4.4);
   });
 });
+
+it("supports a progressive pass and abandons the run after a turnover", () => {
+  const cm = make("passer",6,-3,"CM");
+  const forward = make("receiver",21,0,"ST");
+  const cb = make("cb",32,-2,"CB","away"), keeper = make("keeper",50,0,"GK","away");
+  const ball = Object.assign(new Ball(),{x:13,z:0,lastTouchSide:"home" as const});
+  cm.followPass = {x:6,z:-3,remaining:2};
+  const players = [cm,forward,cb,keeper];
+  updateTeamAI(players,"home",ball,null,1/60,new Set(),{activeDelivery:true,receiverId:forward.id});
+  expect(cm.desiredX).toBeGreaterThan(12);
+  updateTeamAI(players,"home",ball,"away",1/60,new Set());
+  expect(cm.followPass).toBeNull();
+});

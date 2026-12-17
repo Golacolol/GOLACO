@@ -733,3 +733,15 @@ it.each(["home","away"] as const)("only attacks reachable corners in the %s goal
   expect(near.rush).toBe(true);
   expect(Math.abs(near.z)).toBeLessThan(2);
 });
+
+it.each(["home","away"] as const)("narrows the central angle only when exposed, %s", side => {
+  const keeper = gk(side);
+  const ball = Object.assign(new Ball(),{ownerId:"nine",lastTouchSide:side==="home"?"away" as const:"home" as const,
+    x:keeper.ownGoalX()+keeper.attackSign*15,z:1});
+  const covered = goalkeeperTarget(keeper,ball);
+  const isolated = goalkeeperTarget(keeper,ball,1,{exposed:true});
+  expect((isolated.x-covered.x)*keeper.attackSign).toBeGreaterThan(3);
+  expect(isolated.rush).toBe(true);
+  ball.z = 18;
+  expect(goalkeeperTarget(keeper,ball,1,{exposed:true}).x).toBeCloseTo(goalkeeperTarget(keeper,ball).x);
+});

@@ -1,3 +1,4 @@
+import { motionCopy, stepBall } from "../ball/BallPhysics";
 import { HALF_LENGTH, HALF_WIDTH } from "../constants";
 /** @vitest-environment jsdom */
 import { beforeAll, describe, expect, it } from "vitest";
@@ -326,6 +327,57 @@ describe("watching a live fixture", () => {
       match.updateWatchControl(1, idle);
       expect(match.state).toBe(FootballState.KICK_OFF);
       expect(match.autoplay).toBe(true);
+    } finally { match.dispose(); }
+  });
+
+  it.each(["home","away"] as const)("returns J to the %s keeper's feet then kicks to halfway", async side => {
+    const match = await watchFixture();
+    try {
+      match.startPlay();
+      match.state = FootballState.AUTOPLAY;
+      const keeper = match[side].gk();
+      const cb = match[side].players.find(p=>p.slot.includes("CB"))!;
+      const dir = keeper.attackSign;
+      for (const p of match.allPlayers()) if (!p.isGK) p.x = 10*dir;
+      Object.assign(keeper,{x:-49*dir,z:0});
+      Object.assign(cb,{x:-34*dir,z:3,kickTimer:0});
+      match.ball.reset(cb.x,cb.z);
+      match["takePossession"](cb);
+      cb.firstTouchTimer = 0;
+      const j = Object.assign(new InputIntent(), {quickPass:-1 as const});
+      match.update(1/60,j);
+      expect(match.passTargetId).toBe(keeper.id);
+      const idle = new InputIntent();
+      for (let i=0;i<180 && !match.possessing;i++) match.update(1/60,idle);
+      expect(match.possessing?.id).toBe(keeper.id);
+      expect(match.ball.y).toBeLessThan(.2);
+      match.update(1/60,j);
+      expect(match.ball.lastTouchId).toBe(keeper.id);
+      expect(match.ball.vx*dir).toBeGreaterThan(10);
+      expect(match.longPassLanding?.x).toBe(0);
+      const path = motionCopy(match.ball);
+      for (let i=0;i<240 && (path.vy>0 || path.y>.13);i++) {
+        const falling = path.vy<0;
+        stepBall(path,1/60);
+        if (falling && path.vy>=0) break;
+      }
+      expect(Math.abs(path.x)).toBeLessThan(8);
+    } finally { match.dispose(); }
+  });
+
+  it.each([FootballState.HALF_TIME,FootballState.FULL_TIME])("walks towards the tunnel at %s", async state => {
+    const match = await watchFixture();
+    try {
+      match.startPlay();
+      match.state = state;
+      match["halfTimeT"] = 5;
+      const tunnel = match.stadium.group.getObjectByName("Players' tunnel")!.getWorldPosition(new THREE.Vector3());
+      const distance = () => match.allPlayers().reduce((d,p)=>d+p.distTo(tunnel.x,tunnel.z),0);
+      const before = distance();
+      for(let i=0;i<120;i++) match.update(1/60,new InputIntent());
+      expect(distance()).toBeLessThan(before-20);
+      expect(match.possessing).toBeNull();
+      expect(match.state).toBe(state);
     } finally { match.dispose(); }
   });
 

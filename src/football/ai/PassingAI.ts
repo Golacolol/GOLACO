@@ -574,5 +574,9 @@ export function quickPassTarget(
       + lateral * (p.z - passer.z) / d * 2.7 - Math.abs(d - 11) * .09;
     if (quality > score) { best = p; score = quality; }
   }
+  if (!best && direction < 0 && !passer.isGK) {
+    return teammates.find(p => p.isGK && p.side === passer.side && !p.sentOff &&
+      !p.keeperGrounded && passer.distTo(p.x,p.z) < 42) ?? null;
+  }
   return best;
 }

@@ -233,6 +233,8 @@ export function updateTeamAI(
   for (const p of us) {
     if (skipIds.has(p.id) || p.celebrating || p.sentOff || p.sliding || p.slideRecoverTimer > 0) continue;
     if (p.isGK) continue;
+    if (p.followPass && (defending || p.hasBall || extras?.kickOff || extras?.setPiece ||
+        (p.followPass.remaining -= dt) <= 0)) p.followPass = null;
     p.giveAndGoTimer = Math.max(0, p.giveAndGoTimer - dt);
     if (extras?.kickOff) {
       // Hold kick-off shape desires so the first PLAYING frame doesn't read (0,0).
@@ -709,6 +711,20 @@ export function updateTeamAI(
         target.z += (side * runZ - target.z) * weight;
       }
     }
+    // Trail a progressive pass in a separate lane while the receiver turns.
+    // Leave the holding midfielder and centre-backs behind the play.
+    const follow = p.followPass;
+    const joining = follow && !breakForward && !boxRun && !defending && !p.hasBall &&
+      !["CB","DM","GK"].includes(classifyFootballRole(p)) && p.energy.value > .2;
+    if (joining) {
+      const depth = Math.max(0,offsideLineX(them,attackSign)*attackSign,ball.x*attackSign);
+      const advance = classifyFootballRole(p)==="FB" ? 5 : 9;
+      const room = Math.max(0, (ball.x-follow.x)*attackSign);
+      const support = follow.x*attackSign + Math.min(advance, 4 + room*.55);
+      target.x = attackSign*Math.min(depth-1.1,Math.max(target.x*attackSign,support));
+      const shoulder = Math.sign(follow.z-ball.z || follow.z || 1);
+      target.z = .35*target.z + .65*(follow.z + shoulder*3);
+    }
     const mark = marks?.get(p);
     if (mark) {
       const track = trackForward(p, mark, ball, liveLine, !!flight);
@@ -796,7 +812,7 @@ export function updateTeamAI(
     const overlapEnergyOk = dropRole === "FB" ? p.energy.value > 0.06 : p.energy.value > 0.12;
     const wantSprint =
       (energyOk &&
-        (((boxRun || breakForward) && dist > 4 && (target.x - p.x) * attackSign > 0) ||
+        (((boxRun || breakForward || joining) && dist > 4 && (target.x - p.x) * attackSign > 0) ||
           urgent || (recovering && dist > 3) || (mark && dist > 4.5) ||
           (far && defending) ||
           wideDrop ||

@@ -1193,7 +1193,7 @@ function animateTarget(player: Player, dt: number, _time: number): void {
     return;
   }
 
-  if (player.isGK && player.hasBall && player.kickTimer <= 0) {
+  if (player.isGK && player.hasBall && !player.keeperAtFeet && player.kickTimer <= 0) {
     // Cradle the ball in both hands at chest height.
     mesh.rotation.z = 0;
     mesh.rotation.x = 0;
