@@ -103,3 +103,28 @@ describe("team width after kick-off", () => {
     expect(st.desiredZ).toBe(st.anchorZ);
   });
 });
+
+describe("support after the winger cuts inside", () => {
+  it.each([-1, 1])("keeps distinct onside runs from flank %i", side => {
+    const winger = make("wing", 42, side * 11, side > 0 ? "RW" : "LW");
+    const striker = make("striker", 38, 0, "ST");
+    const far = make("far", 36, -side * 15, side > 0 ? "LW" : "RW");
+    const late = make("late", 33, 0, "CAM");
+    const keeper = make("keeper", 50, 0, "GK", "away");
+    const defender = make("back", 44, 0, "CB", "away");
+    far.anchorZ = -side * 21;
+    winger.hasBall = true;
+    const ball = new Ball();
+    ball.x = winger.x;
+    ball.z = winger.z;
+    ball.ownerId = winger.id;
+    updateTeamAI([winger, striker, far, late, keeper, defender], "home", ball, "home", 1/60, new Set());
+    expect(striker.desiredZ * side).toBeGreaterThan(2);
+    expect(far.desiredZ * side).toBeLessThan(-3);
+    expect(Math.abs(far.desiredZ)).toBeLessThan(8);
+    expect(striker.desiredX).toBeLessThan(defender.x);
+    expect(far.desiredX).toBeLessThan(defender.x);
+    expect(late.desiredX).toBeLessThan(winger.x - 2);
+    expect(Math.abs(late.desiredZ)).toBeLessThan(2);
+  });
+});

@@ -180,7 +180,11 @@ export function updateTeamAI(
 
   // A wide carrier needs distinct targets for an early cross and cut-back.
   // Use the second-last opponent and ball to time runs before the delivery.
-  const wideAttack = onBall && ball.x * attackSign > 24 && Math.abs(ball.z) > 14;
+  // Continue the runs when the winger cuts inside. Near the byline even
+  // a carrier only eight metres off centre needs a far-post option.
+  const penetration = clamp((ball.x * attackSign - 29) / 12, 0, 1);
+  const width = clamp((Math.abs(ball.z) - 14 + 9 * penetration) / 5, 0, 1);
+  const wideAttack = onBall && !onBall.isGK && ball.x * attackSign > 24 && width > 0;
   const line = wideAttack ? them.filter(p => !p.sentOff).map(p => p.x * attackSign)
     .sort((a, b) => b - a)[1] ?? HALF_LENGTH : HALF_LENGTH;
   const central = wideAttack ? us.filter(p => p !== onBall && !p.sentOff && classifyFootballRole(p) === "CF")
@@ -620,16 +624,18 @@ export function updateTeamAI(
         if (Math.abs(target.z) < Math.abs(floorZ)) target.z = target.z * 0.25 + floorZ * 0.75;
       }
     }
+    let boxRun = false;
     if (wideAttack && !p.hasBall && !extras?.setPiece) {
       const role = classifyFootballRole(p);
       const side = Math.sign(ball.z);
       const farWing = (role === "W" || role === "WM") && p.anchorZ * side < 0;
       const near = central[0] === p;
       const depth = Math.max(line - 0.9, ball.x * attackSign - 0.5);
-      const weight = clamp((ball.x * attackSign - 24) / 10, 0, 1) * clamp((Math.abs(ball.z) - 14) / 5, 0, 1);
+      const weight = clamp((ball.x * attackSign - 24) / 10, 0, 1) * width;
       if (near || farWing || role === "CF" || role === "AM") {
-        const runX = role === "AM" ? 35 : near ? 46 : farWing ? 42 : 44;
-        const runZ = role === "AM" ? 1 : near ? 3.8 : farWing ? -7.5 : -2.8;
+        boxRun = weight > .55;
+        const runX = role === "AM" ? 35 + 4 * penetration : near ? 46 : farWing ? 42 + 3 * penetration : 43;
+        const runZ = role === "AM" ? 1 : near ? 3.8 : farWing ? -7.5 + 2 * penetration : -2.2;
         target.x += (attackSign * Math.min(depth, runX) - target.x) * weight;
         target.z += (side * runZ - target.z) * weight;
       }
@@ -688,7 +694,8 @@ export function updateTeamAI(
     const overlapEnergyOk = dropRole === "FB" ? p.energy.value > 0.06 : p.energy.value > 0.12;
     const wantSprint =
       (energyOk &&
-        ((far && defending) ||
+        ((boxRun && dist > 4 && (target.x - p.x) * attackSign > 0) ||
+          (far && defending) ||
           wideDrop ||
           (p.hasBall && dist > 14) ||
           (progressive && dist > 9.5 / Math.max(0.85, runMul)) ||

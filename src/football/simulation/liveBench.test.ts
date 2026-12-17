@@ -5,6 +5,7 @@ import { GameDatabase } from "../../core/Database";
 import { SaveManager } from "../../core/SaveManager";
 import { EventBus } from "../../core/EventBus";
 import { MatchCamera } from "../camera/MatchCamera";
+import { boxCarry } from "../ai/BoxCarry";
 import { Match } from "../Match";
 import { FootballState } from "../FootballState";
 import { InputIntent } from "../controls/InputIntent";
@@ -204,6 +205,83 @@ describe("watching a live fixture", () => {
       stadium.syncRoofVisibility(new THREE.Vector3(0, 20, 0));
       expect(stadium.crowd.sections.every(s => s.mesh.visible)).toBe(true);
       expect(sign.parent!.visible).toBe(true);
+    } finally { match.dispose(); }
+  });
+
+  it("checks both shoulders and avoids a defender stepping into the lane", async () => {
+    const match = await watchFixture();
+    try {
+      for (const [attack, defend] of [[match.home, match.away], [match.away, match.home]] as const) {
+        const p = attack.players.find(player => !player.isGK)!;
+        const marker = defend.players.find(player => !player.isGK)!;
+        const dir = p.attackSign;
+        p.x = p.oppGoalX() - 15 * dir;
+        p.z = p.vz = marker.vx = marker.vz = 0;
+        marker.x = p.x + 4.7 * dir;
+        marker.z = .4;
+        const lane = boxCarry(p, [marker], 1)!;
+        expect(lane.z).toBeLessThan(0);
+        expect((lane.x - p.x) * dir).toBeGreaterThan(3);
+        marker.x = p.x + dir;
+        expect(boxCarry(p, [marker], 1)).toBeNull();
+        marker.x = p.x - 2 * dir;
+        expect(boxCarry(p, [marker], 1)?.z).toBeCloseTo(0);
+        expect(boxCarry(p, [marker], 5)).toBeNull();
+      }
+    } finally { match.dispose(); }
+  });
+
+  it("plays a short cutback to the free runner and ignores the offside striker", async () => {
+    const match = await watchFixture();
+    try {
+      match.startPlay();
+      match.state = FootballState.AUTOPLAY;
+      const [wing, runner, offside] = match.home.players.filter(p => !p.isGK);
+      const dir = wing!.attackSign;
+      const goal = wing!.oppGoalX();
+      for (const player of match.allPlayers()) {
+        player.z = 23;
+        player.x = goal - 25 * dir;
+        player.vx = player.vz = 0;
+      }
+      const keeper = match.away.gk();
+      keeper.x = goal - dir;
+      keeper.z = 0;
+      wing!.x = goal - 8 * dir;
+      wing!.z = 12;
+      wing!.facing = Math.PI;
+      wing!.firstTouchTimer = 0;
+      runner!.x = goal - 9 * dir;
+      runner!.z = 1;
+      offside!.x = goal - 5 * dir;
+      offside!.z = 1;
+      match.ball.x = wing!.x;
+      match.ball.z = wing!.z;
+      match.possessing = wing!;
+      match.possessionTime = 2;
+      match["thinkAttack"](wing!, .25);
+      expect(match.passTargetId).toBe(runner!.id);
+      expect(match.ball.vz).toBeLessThan(0);
+      expect(match.stats.shortPasses).toBe(1);
+    } finally { match.dispose(); }
+  });
+
+  it("credits the cross when a header scores and closes the pass", async () => {
+    const match = await watchFixture();
+    try {
+      const [p, provider] = match.home.players.filter(player => !player.isGK);
+      p!.x = p!.oppGoalX() - p!.attackSign * 7;
+      p!.z = 2;
+      match.ball.y = 1.8;
+      match["pendingPassFrom"] = provider!.id;
+      match.passTargetId = p!.id;
+      const before = match.stats.completedPasses;
+      expect(match["tryAerialRedirect"](p!, true)).toBe(true);
+      expect(match.stats.completedPasses).toBe(before + 1);
+      expect(match["pendingPassFrom"]).toBeNull();
+      expect(match.passTargetId).toBeNull();
+      match["registerGoal"]("home");
+      expect(match.lastGoal).toMatchObject({ scorerId:p!.id, assistId:provider!.id, shotType:"header" });
     } finally { match.dispose(); }
   });
 

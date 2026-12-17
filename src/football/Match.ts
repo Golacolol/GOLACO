@@ -1,3 +1,4 @@
+import { boxCarry } from "./ai/BoxCarry";
 import * as THREE from "three";
 import type { GameDatabase, SquadPlayer } from "../core/Database";
 import type { EventBus } from "../core/EventBus";
@@ -357,6 +358,7 @@ export class Match {
   private ballClusterTimer = 0;
   private incomingAerial = false;
   private incomingShot = false;
+  private shotKind: GoalEvent["shotType"] = "open";
   private passDebugLine: THREE.Line;
   private landMarker: THREE.Mesh;
   private aiAct = 0;
@@ -1509,8 +1511,14 @@ export class Match {
       winner.kickTimer = 0.3;
       this.ball.lastTouchId = winner.id;
       this.ball.lastTouchSide = winner.side;
-      this.pendingPassFrom = winner.id;
-      this.assistCandidate = winner.id;
+      // The header ends the delivery. Keep the provider for goal attribution,
+      // and never let the crosser steer the redirected ball.
+      const provider = this.pendingPassFrom ? this.playerById(this.pendingPassFrom) : null;
+      this.assistCandidate = provider?.side === winner.side && provider !== winner ? provider.id : null;
+      if (this.assistCandidate) this.stats.completedPasses += 1;
+      this.pendingPassFrom = null;
+      this.clearAftertouch();
+      this.shotKind = "header";
       this.incomingShot = true;
       this.incomingAerial = true;
       this.ballState = "loose";
@@ -2070,18 +2078,12 @@ export class Match {
     // A runner in behind can take the ball closer. Reassess the corridor
     // every frame so a covering defender or a rushing keeper ends the carry.
     const goalDepth = (goalX - passer.x) * attackDir;
-    const driveZ = clamp(passer.z * .28, -3, 3);
-    const openRun = goalDepth > 8.5 && distGoal < 26 && Math.abs(passer.z) < 14 &&
-      !gkCloseEarly && this.pressure < .45 && this.possessionTime < 3.8 &&
-      !this.opponentsOf(passer).some(o => {
-        if (o.sentOff) return false;
-        const ahead = (o.x - passer.x) * attackDir;
-        const laneZ = passer.z + (driveZ - passer.z) * ahead / (goalDepth - 3);
-        return ahead > -.6 && ahead < 5.5 && Math.abs(o.z + o.vz * .25 - laneZ) < 2.15;
-      });
+    const openRun = !gkCloseEarly && goalDepth < 25
+      ? boxCarry(passer, this.opponentsOf(passer), this.possessionTime) : null;
     if (openRun) {
-      passer.runTargetX = goalX - attackDir * 3;
-      passer.runTargetZ = driveZ;
+      // Extend the steering vector beyond the next touch to avoid braking.
+      passer.runTargetX = passer.x + (openRun.x - passer.x) * 1.6;
+      passer.runTargetZ = passer.z + (openRun.z - passer.z) * 1.6;
     }
     // Look upfield while settling a midfield pass. Use the first few
     // strides to take free ground even when planning a lateral release.
@@ -2297,23 +2299,32 @@ export class Match {
         }
       }
     }
-    if (action === "SHOT" || action === "LONG_SHOT") {
-      // Prefer a square ball to a free, onside finisher over a tight angle.
-      if (goalDepth < 17 && Math.abs(passer.z) > 7 && !gkClose) {
-        const opponents = this.opponentsOf(passer);
-        const free = this.teamOf(passer).players.filter(p =>
-          !p.isGK && !p.sentOff && !p.sliding && Math.abs(p.z) < 6 &&
-          (p.x - this.ball.x) * attackDir <= 0 && p.distTo(goalX, 0) < Math.min(14, distGoal - 2) &&
-          !opponents.some(o => !o.sentOff && o.distTo(p.x, p.z) < 2.4) &&
-          passingLaneQuality(passer, p.x, p.z, opponents) > .68
-        ).sort((a,b) => a.distTo(goalX,0) - b.distTo(goalX,0))[0];
-        if (free) {
-          action = "PASS";
-          passTarget = free;
-        }
+    // Check for a square ball from the wing or a runner splitting the
+    // centre backs before taking a speculative shot from the edge.
+    let boxPass = false;
+    const shooting = action === "SHOT" || action === "LONG_SHOT";
+    const wideDelivery = (shooting || action === "CROSS" || boxMustFinish) &&
+      goalDepth < 17 && Math.abs(passer.z) > 7 && Math.abs(passer.z) < 23;
+    const split = shooting && distGoal > 14 && distGoal < 25 && !gkClose &&
+      (!clearChance.laneClear || distGoal > 18);
+    if ((wideDelivery || split) && passer.firstTouchTimer < .1) {
+      const opponents = this.opponentsOf(passer);
+      const line = offsideLineX(opponents.filter(o => !o.sentOff), attackDir) * attackDir;
+      const limit = Math.max(this.ball.x * attackDir, line);
+      const free = this.teamOf(passer).players.filter(p =>
+        p !== passer && !p.isGK && !p.sentOff && !p.sliding && Math.abs(p.z) < 7 &&
+        p.x * attackDir <= limit && p.distTo(goalX, 0) < Math.min(14, distGoal - (wideDelivery ? 2 : 4)) &&
+        p.distTo(passer.x, passer.z) < 21 &&
+        !opponents.some(o => !o.sentOff && o.distTo(p.x, p.z) < 1.9) &&
+        passingLaneQuality(passer, p.x, p.z, opponents) > .61
+      ).sort((a,b) => a.distTo(goalX,0) - b.distTo(goalX,0))[0];
+      if (free) {
+        action = "PASS";
+        passTarget = free;
+        boxPass = true;
       }
-      if (action !== "PASS" && openRun) action = "RUN";
     }
+    if (shooting && !boxPass && openRun) action = "RUN";
     this.lastDecision = { ...decision, action, passTarget };
     const gk = this.opponentsOf(passer).find((p) => p.isGK);
     const aiAim = aiShotAimIntent({
@@ -2398,6 +2409,7 @@ export class Match {
     ) {
       return;
     }
+    if (boxPass) fakeBase.quickPass = wideDelivery ? -1 : 1;
     this.executePass(passer, passTarget, fakeBase, passType, dir);
     if (passTarget && isBackwardPass(passer, passTarget.x, passTarget.z)) {
       passer.giveAndGoTimer = Math.max(passer.giveAndGoTimer, isStriker(passer) ? 2.45 : 2.1);
@@ -2970,6 +2982,7 @@ export class Match {
     if (this.assistCandidate === passer.id) this.assistCandidate = null;
     kickBall(this.ball, (dx / dist) * power, (dz / dist) * power, lift);
     this.pendingPassFrom = null;
+    this.shotKind = isHeader ? "header" : "open";
     this.incomingShot = true;
     // Gate aerial from real loft — flat lasers with lift~1–3 must not use header/air collect.
     const apexApprox = BALL_RADIUS + (lift * lift) / (2 * BALL_GRAVITY);
@@ -4870,6 +4883,8 @@ export class Match {
       const power = 21.5 + pen * 3.2 + stat01(taker.attrs.shotPower) * 1.4 + composure * 0.8;
       kickBall(this.ball, (dx / dist) * power, (dz / dist) * power, 1.55 + (1 - pen) * 0.45);
       this.stats.shots += 1;
+      this.shotKind = "setpiece";
+      this.assistCandidate = null;
       this.incomingShot = true;
       this.incomingAerial = false;
       // Penalties: light aftertouch only (SWOS near/penalty = low spin).
@@ -5001,6 +5016,8 @@ export class Match {
     this.shotTarget = null;
     this.shootCharge = 0;
     this.stats.shots += 1;
+    this.shotKind = "setpiece";
+    this.assistCandidate = null;
     this.incomingShot = true;
     const apexApprox = BALL_RADIUS + (lift * lift) / (2 * BALL_GRAVITY);
     this.incomingAerial = apexApprox >= 1.55;
@@ -5057,7 +5074,7 @@ export class Match {
       gameTime: this.clock.elapsed,
       homeScore: this.homeScore,
       awayScore: this.awayScore,
-      shotType: "open",
+      shotType: this.incomingShot ? this.shotKind : "open",
       venueId: this.stadium.record.id,
     });
     this.lastGoal = ev;
