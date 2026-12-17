@@ -40,3 +40,31 @@ it("keeps both substitution cards stable during the fade and honours the PNG swi
     setPlayerImages(true);
   }
 });
+
+it("keeps the same power track in place for idle, passing, shooting and losing possession", () => {
+  const hud = new MatchHUD(document.createElement("div"));
+  const card = hud.root.querySelector<HTMLElement>(".hud-home-card")!;
+  const player = { id: "p1", side: "home", appearance: {}, name: "West", displayName: "West",
+    energy: { percent: 75 }, shirtNumber: 9 } as import("../players/Player").Player;
+  let pass = 0;
+  const match = { home: { record: { primaryColor: "#008800" } }, possessing: player,
+    shootCharge: 0, passMeterFor: () => pass } as unknown as import("../Match").Match;
+  const draw = () => hud["fillCard"](card, player, match, false);
+  draw();
+  const meter = card.querySelector<HTMLElement>(".kick-power")!;
+  expect(meter.hidden).toBe(false);
+  expect(meter.dataset.kind).toBe("idle");
+  pass = .53;
+  draw();
+  expect(meter.dataset.kind).toBe("pass");
+  expect(meter.style.getPropertyValue("--power")).toBe("53%");
+  pass = 0;
+  match.shootCharge = .93;
+  draw();
+  expect(meter.classList.contains("hot")).toBe(true);
+  match.possessing = null;
+  draw();
+  expect(card.querySelector(".kick-power")).toBe(meter);
+  expect(meter.getAttribute("aria-valuenow")).toBe("0");
+  expect(meter.hidden).toBe(false);
+});

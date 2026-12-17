@@ -143,6 +143,8 @@ describe("60 Hz match regression", () => {
           match.update(1 / 60, input);
         }
         expect(match.stats.passes).toBe(0);
+        expect(match.passMeterFor(match.controlled)).toBeGreaterThan(0);
+        expect(match.passMeterFor(match.away.gk())).toBe(0);
         const kicker = match.controlled.id;
         input.passHeld = false;
         input.pass = true;
@@ -491,6 +493,8 @@ describe("watching a live fixture", () => {
       const j = Object.assign(new InputIntent(), {quickPass:-1 as const});
       match.update(1/60,j);
       expect(match.passTargetId).toBe(keeper.id);
+      expect(match.passMeterFor(cb)).toBeGreaterThan(0);
+      expect(match.passMeterFor(keeper)).toBe(0);
       const idle = new InputIntent();
       for (let i=0;i<180 && !match.possessing;i++) match.update(1/60,idle);
       expect(match.possessing?.id).toBe(keeper.id);

@@ -261,7 +261,7 @@ export class MatchHUD {
             <span class="ovr">OVR ${player.overall}</span>
           </div>
           <div class="energy"><span></span></div>
-          <div class="shot-power" hidden><span></span></div>
+          <div class="kick-power" role="meter" aria-label="Kick power" aria-valuemin="0" aria-valuemax="100"><span></span></div>
           <div class="stats"></div>
         </div>
       `;
@@ -279,14 +279,15 @@ export class MatchHUD {
         ? `SPEED BURST · ENERGY ${player.energy.percent}%`
         : book;
     }
-    const power = el.querySelector(".shot-power") as HTMLElement | null;
-    if (power) {
-      const show = !!player.hasBall && match.shootCharge > 0.04;
-      power.hidden = !show;
-      power.classList.toggle("hot", match.shootCharge >= 0.85);
-      const fill = power.querySelector("span") as HTMLElement | null;
-      if (fill) fill.style.width = `${Math.min(100, match.shootCharge * 100)}%`;
-    }
+    const meter = el.querySelector<HTMLElement>(".kick-power")!;
+    const shot = match.possessing === player ? match.shootCharge : 0;
+    const pass = shot > 0 ? 0 : match.passMeterFor(player);
+    const percent = Math.round(100 * Math.min(1, shot || pass));
+    meter.dataset.kind = shot ? "shot" : pass ? "pass" : "idle";
+    meter.classList.toggle("hot", shot >= .85);
+    meter.setAttribute("aria-valuenow", String(percent));
+    meter.setAttribute("aria-valuetext", percent ? `${shot ? "Shot" : "Pass"} ${percent}%` : "Ready");
+    meter.style.setProperty("--power", `${percent}%`);
   }
 
   private fillSheet(el: HTMLElement, player: Player | null, match: Match, opp: boolean): void {

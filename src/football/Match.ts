@@ -259,6 +259,14 @@ export class Match {
   longPassLanding: { x: number; z: number } | null = null;
   passVector: { x: number; z: number } | null = null;
   shootCharge = 0;
+  private passCharge = 0;
+  private passFeedback: { player: Player; power: number; until: number } | null = null;
+
+  passMeterFor(player: Player): number {
+    if (this.possessing) return this.possessing === player ? this.passCharge : 0;
+    const last = this.passFeedback;
+    return last?.player === player && last.until > this.time ? last.power : 0;
+  }
   celebrationTime = 0;
   kickoffSide: "home" | "away" = "home";
   private readonly openingSide: "home" | "away" = "home";
@@ -894,6 +902,13 @@ export class Match {
   update(dt: number, intent: InputIntent): void {
     this.snapshotPoses();
     this.time += dt;
+    // The same button presses defenders off the ball. Only charge for the carrier.
+    this.passCharge = !this.autoplay && this.possessing === this.controlled &&
+      intent.passHeld && !intent.shootHeld && !this.pressingWithPass
+      ? this.state === FootballState.THROW_IN ? clamp(intent.passHold / 1.1, .15, 1)
+        : clamp(holdPowerCurve(intent.passHold, 1.1), .12, 1)
+      : 0;
+    if (this.possessing || (this.passFeedback && this.time >= this.passFeedback.until)) this.passFeedback = null;
     if (this.autoplay && !this.holdsAutoplayState()) {
       this.state = this.clock.fullTime ? FootballState.FULL_TIME : FootballState.AUTOPLAY;
     }
@@ -3120,6 +3135,9 @@ export class Match {
     if (this.ball.y < 0.25) this.ball.y = 0.28;
     const loftVy = kick.vy * execScale;
     kickBall(this.ball, kick.vx * execScale * modeNudge, kick.vz * execScale * modeNudge, loftVy);
+    // Instant directional passes have no hold phase. Show the delivered pace briefly.
+    this.passFeedback = { player: passer, until: this.time + .32,
+      power: intent.quickPass ? clamp(Math.hypot(this.ball.vx, this.ball.vz) / 30, 0, 1) : hold01 };
     if (delivery==="cross" || delivery==="long") {
       const quality = stat01(passer.attrs.crossing ?? passer.attrs.longPassing);
       const spin = delivery==="cross" ? .48+.55*quality : .16+.24*quality;

@@ -444,11 +444,27 @@ html, body, #app { margin: 0; height: 100%; overflow: hidden; background: #04110
   white-space: nowrap;
 }
 .hud-card .ovr { color: #9fe7b8; font-size: 11px; }
-.hud-card .energy { height: 5px; background: #133; margin: 5px 0 4px; border-radius: 99px; overflow: hidden; }
+.hud-card .energy { height: 5px; background: #133; margin: 3px 0; border-radius: 99px; overflow: hidden; }
 .hud-card .energy span { display: block; height: 100%; background: linear-gradient(90deg, #1d8a4a, #7dffb0); }
-.shot-power { height: 7px; background: #1a1020; margin: 0 0 4px; border-radius: 99px; overflow: hidden; border: 1px solid rgba(255,210,74,0.35); }
-.shot-power span { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #7dffb0, #ffd24a 72%, #e24b4b 92%); }
-.shot-power.hot span { background: #e24b4b; }
+.kick-power {
+  height: 6px;
+  border-radius: 99px;
+  overflow: hidden;
+  background: #ffffff24;
+  box-shadow: inset 0 0 0 1px #ffffff20;
+}
+.kick-power span {
+  display: block;
+  height: 100%;
+  width: var(--power, 0%);
+  background: linear-gradient(90deg, #7dffb0, #ffd24a 80%);
+}
+.kick-power[data-kind="pass"] span { background: linear-gradient(90deg, #479cff, #81edff); }
+.kick-power.hot span { background: #ff6457; }
+@media (max-width: 980px), (max-height: 540px) {
+  .hud-card .energy { margin: 2px 0; height: 4px; }
+  .kick-power { height: 4px; }
+}
 .hud-card .stats {
   font-size: 10px;
   opacity: 0.75;
