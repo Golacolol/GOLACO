@@ -324,7 +324,7 @@ async function fetchResultPages(table) {
   for (let begin = 0; begin <= 300; begin += 15) {
     const url = `https://www.thefishy.net/football-results.php?table=${table}&season=24&begin=${begin}`;
     const res = await fetch(url, {
-      headers: { "User-Agent": "golaco-results-refresh/1.0" },
+      headers: { "User-Agent": "golaco-results-refresh/1.0" }, signal: AbortSignal.timeout(8000),
     });
     if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`);
     const html = await res.text();
@@ -378,7 +378,7 @@ async function fetchFixturePages(table) {
   for (let start = 0; start <= 600; start += 15) {
     const url = `https://www.thefishy.net/football-fixtures.php?table=${table}&season=24&start=${start}`;
     const res = await fetch(url, {
-      headers: { "User-Agent": "golaco-results-refresh/1.0" },
+      headers: { "User-Agent": "golaco-results-refresh/1.0" }, signal: AbortSignal.timeout(8000),
     });
     if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`);
     const html = await res.text();
@@ -431,7 +431,7 @@ async function fetchFootballJsonFallback(byName) {
     process.stdout.write(`  openfootball ${path}… `);
     try {
       const res = await fetch(url, {
-        headers: { "User-Agent": "golaco-results-refresh/1.0" },
+        headers: { "User-Agent": "golaco-results-refresh/1.0" }, signal: AbortSignal.timeout(8000),
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const json = await res.json();
@@ -458,7 +458,34 @@ async function main() {
     const { updateCalendar } = await import("./lib/updateCalendar.mjs");
     const espn = await fetchEspnLeagueMatches(name => resolveTeamLoose(byName, name), { aheadDays: 365 });
     const previous = JSON.parse(readFileSync(outFile, "utf8"));
-    const updated = updateCalendar(previous, espn, teams, todayIso());
+    const incoming = [...espn];
+    for (const { table, competition } of COMPETITIONS) {
+      for (const [fetchPages, parse] of [[fetchResultPages, parseFishyHtml], [fetchFixturePages, parseFishyFixturesHtml]]) {
+        try {
+          const rows = parse(await fetchPages(table), competition, byName);
+          console.log(competition, fetchPages.name, rows.length);
+          incoming.push(...rows);
+        } catch (e) { console.warn(competition, e.message); }
+      }
+    }
+    for (const [i, div] of ["E0","E1","E2","SP1","I1"].entries()) {
+      const competition = [...COMPETITIONS.map(c => c.competition), "La Liga", "Serie A"][i];
+      try {
+        const res = await fetch("https://www.football-data.co.uk/mmz4281/2627/" + div + ".csv", { signal: AbortSignal.timeout(8000) });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const lines = (await res.text()).trim().split(/\r?\n/);
+        if (!lines.shift().includes("Date,Time,HomeTeam,AwayTeam,FTHG,FTAG")) continue;
+        console.log(div, lines.length, "result rows");
+        for (const line of lines) {
+          const [,day,time,h,a,x,y] = line.split(",");
+          if (!/^\d{2}\/\d{2}\/20(26|27)$/.test(day) || !/^\d+$/.test(x) || !/^\d+$/.test(y)) continue;
+          incoming.push({competition, date:day.split("/").reverse().join("-"), time,
+            homeTeamId:resolveTeamLoose(byName,h), awayTeamId:resolveTeamLoose(byName,a),
+            played:true, homeScore:Number(x), awayScore:Number(y)});
+        }
+      } catch (e) { console.warn(div, e.message); }
+    }
+    const updated = updateCalendar(previous, incoming, teams, todayIso());
     if (updated !== previous) writeFileSync(outFile, JSON.stringify(updated, null, 2) + "\n");
     return;
   }

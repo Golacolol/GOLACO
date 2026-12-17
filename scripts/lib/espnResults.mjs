@@ -55,7 +55,7 @@ export async function fetchEspnLeagueMatches(resolveTeamId, opts = {}) {
       for (let cursor = league.seasonStart; cursor <= end; cursor = addDaysIso(cursor, 21)) {
         const url = `https://site.api.espn.com/apis/site/v2/sports/soccer/${league.slug}/scoreboard?dates=${ymdCompact(cursor)}-${ymdCompact([end, addDaysIso(cursor, 20)].sort()[0])}&limit=200`;
         const res = await fetch(url, { headers: ESPN_HEADERS, signal: AbortSignal.timeout(9000) });
-        if (!res.ok) continue;
+        if (!res.ok) { console.warn("HTTP", res.status); break; }
         const json = await res.json();
         for (const event of json.events ?? []) {
           const comp = event.competitions?.[0];

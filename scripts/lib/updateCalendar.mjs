@@ -13,7 +13,8 @@ export function updateCalendar(previous, incoming, teams, today) {
     const rows = new Map(baseline.map(m => [key(m), m]));
     const changes = [];
     for (const m of incoming) {
-      if (m.competition !== competition || !clubs.has(m.homeTeamId) || !clubs.has(m.awayTeamId) ||
+      if (!/^\d{4}-\d\d-\d\d$/.test(m.date) || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(m.time) ||
+          m.competition !== competition || !clubs.has(m.homeTeamId) || !clubs.has(m.awayTeamId) ||
           m.homeTeamId === m.awayTeamId || m.date < "2026-08-01" || m.date > "2027-05-31") continue;
       const old = rows.get(key(m));
       if (m.played) {
