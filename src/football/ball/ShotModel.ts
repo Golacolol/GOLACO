@@ -86,6 +86,8 @@ export function aiShotAimIntent(opts: {
   gkZ?: number;
   gkX?: number;
   gkVz?: number;
+  keeperDown?: boolean;
+  blockers?: ReadonlyArray<{ x:number; z:number; vx:number; vz:number; isGK:boolean; sentOff:boolean }>;
   longShot?: boolean;
   powerBias?: number;
   /** Shooter facing (rad). When set, alignment uses real hips vs goal, not geometry guess. */
@@ -105,13 +107,39 @@ export function aiShotAimIntent(opts: {
     const gloves = gkZ + (opts.gkVz ?? 0) * Math.min(.22, Math.abs(depth) * fraction / 22);
     if (Math.abs(centre - gloves) > .38) postPick = Math.sign(centre - gloves);
   }
-  const aimX = clamp(postPick * (0.66 + Math.random() * 0.30), -1, 1);
+  let aimX = clamp(postPick * (0.66 + Math.random() * 0.30), -1, 1);
   const dist = Math.abs(opts.goalX - opts.shooterX);
   const power = opts.powerBias ?? (opts.longShot ? 0.85 : 0.45);
   // Long / powerful efforts climb; close finishes stay lower.
-  const aimY = opts.longShot
+  let aimY = opts.longShot
     ? clamp(0.35 + power * 0.55 + Math.random() * 0.25, 0.2, 1)
     : dist < 11 ? -.8 + Math.random() * .64 : dist < 16 ? -0.8 + Math.random() * 1.27 : -0.25 + Math.random() * 0.94;
+  if (dist > .2 && dist <= 12 && !opts.longShot && opts.gkX != null) {
+    // Compare actual shot corridors at the keeper and each blocking leg.
+    // A central finish is safer when the keeper has vacated the goal.
+    const fraction = (opts.gkX - opts.shooterX) / depth;
+    let best = -Infinity;
+    for (const target of [aimX * 3.15, -2.72, -1.42, 0, 1.42, 2.72]) {
+      let quality = -.13 * Math.abs(target) - .05 * Math.abs(target - opts.shooterZ);
+      const gap = (x:number,z:number,vz:number) => {
+        const t = (x - opts.shooterX) / depth;
+        const predicted = z + vz * Math.min(.27, dist * t / 22);
+        return Math.abs(opts.shooterZ + (target-opts.shooterZ)*t - predicted);
+      };
+      if (fraction > 0 && fraction <= 1.03) {
+        quality += Math.min(2.65,gap(opts.gkX,gkZ,opts.gkVz ?? 0));
+      }
+      for (const d of opts.blockers ?? []) {
+        if (d.isGK || d.sentOff) continue;
+        const t = (d.x - opts.shooterX) / depth;
+        if (t <= .02 || t >= 1) continue;
+        quality -= 3 * clamp(1-gap(d.x,d.z,d.vz)/.88,0,1);
+      }
+      if (quality > best) { best = quality; aimX = target/3.15; }
+    }
+    if (opts.keeperDown && fraction > .22 && fraction < 1 && dist < 9) aimY = .44;
+    else if (fraction <= 0 || Math.abs(gkZ) > 4.5) aimY = -.62;
+  }
   const toGoalX = opts.goalX - opts.shooterX;
   const toGoalZ = clamp(aimX * 3.15, -3.2, 3.2) - opts.shooterZ;
   let bodyAlignment: number;

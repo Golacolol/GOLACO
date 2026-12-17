@@ -221,6 +221,17 @@ export function energyIntensity(player: Player, hasBall: boolean, pressure: numb
   return 0.02;
 }
 
+/** A planted carrier can brace against a shoulder, but cannot use the
+ * same leverage when sprinting or taking contact from straight ahead. */
+export function contactResistance(p: Player, nx: number, nz: number): number {
+  const balance = stat01(p.attrs.balance ?? p.attrs.strength);
+  const base = .64 + .32 * stat01(p.attrs.strength) + .22 * balance;
+  const size = Math.max(.88,Math.min(1.12,(p.appearance.bodyWidth ?? 1)*p.appearance.heightScale));
+  const front = nx*Math.sin(p.facing)+nz*Math.cos(p.facing);
+  const braced = p.hasBall && p.jockeying && front < .45 && p.speed < 4.5;
+  return base * size * (.89 + .11*p.energy.value) * (braced ? 1.15+.14*balance : 1);
+}
+
 export function separatePlayers(players: Player[]): void {
   for (let i = 0; i < players.length; i++) {
     for (let j = i + 1; j < players.length; j++) {
@@ -234,9 +245,8 @@ export function separatePlayers(players: Player[]): void {
         const push = min - d;
         const nx = d > 0.001 ? dx / d : 1;
         const nz = d > 0.001 ? dz / d : 0;
-        // Balance + strength resist displacement slightly.
-        const aMass = 0.85 + stat01(a.attrs.strength) * 0.15 + stat01(a.attrs.balance ?? a.attrs.strength) * 0.1;
-        const bMass = 0.85 + stat01(b.attrs.strength) * 0.15 + stat01(b.attrs.balance ?? b.attrs.strength) * 0.1;
+        const aMass = contactResistance(a,nx,nz);
+        const bMass = contactResistance(b,-nx,-nz);
         const total = aMass + bMass;
         // Inelastic shoulder contact cancels closing speed only. Preserve
         // tangential motion so players can ride a challenge down the wing.

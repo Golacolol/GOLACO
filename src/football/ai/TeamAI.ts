@@ -739,7 +739,10 @@ export function updateTeamAI(
     // Distance-scaled catch-up: overlaps were aiming high but never arriving (drift ~25m).
     const fbCatch =
       fbLag > 8 ? 1 + clamp(fbLag / 125, 0, 0.12) : fbOverlap && dropRole === "FB" ? 1.08 : 1;
-    movePlayer(p, dt, dx, dz, wantSprint || fbLag > 10, false, {
+    const shield = p.hasBall && !wantSprint && p.x * attackSign < HALF_LENGTH - 11 &&
+      them.some(d => !d.sentOff && !d.sliding && d.distTo(p.x,p.z) < 1.55 &&
+        (d.x-p.x)*Math.sin(p.facing) + (d.z-p.z)*Math.cos(p.facing) < .3);
+    movePlayer(p, dt, dx, dz, wantSprint || fbLag > 10, shield, {
       hasBall: p.hasBall,
       pressure: 0,
       ...moveEx,

@@ -17,6 +17,7 @@ import {
   kickPlant01,
   kickSwing01,
   slideFlat01,
+  bootExtension,
   timerProgress,
 } from "./PoseMotion";
 import {
@@ -1053,7 +1054,11 @@ function animateTarget(player: Player, dt: number, _time: number): void {
     rig.bodyRoot.position.y = -.68 * flat;
     rig.torso.rotation.y = player.slideFoot * .32 * flat;
     rig.torso.rotation.z = player.slideFoot * .24 * flat;
-    const lead = -1.38 * flat, trail = -1.84 * flat;
+    const extension = player.sliding ? bootExtension(progress) : flat;
+    const lead = -1.38 * extension, trail = -1.84 * flat - .26 * plant;
+    rig.leftArm.rotation.z -= (right ? .69 : .31) * flat;
+    rig.rightArm.rotation.z += (right ? .31 : .69) * flat;
+
     poseLimbs({la:(right ? .74 : -.88)*flat,ra:(right ? -.88 : .74)*flat,
       ll:right ? trail : lead,rl:right ? lead : trail,
       lc:(right ? 1.55 : .08)*flat + .52*plant,rc:(right ? .08 : 1.55)*flat + .52*plant,
@@ -1062,11 +1067,16 @@ function animateTarget(player: Player, dt: number, _time: number): void {
   }
 
   if (player.pokeTimer > 0) {
-    const reach = Math.sin(Math.PI * (1-player.pokeTimer/.32));
+    // The poke is resolved on contact. Extend immediately, plant, then recover.
+    const t = clamp(1-player.pokeTimer/.32,0,1);
+    const reach = 1 - Math.pow(t,2)*(3-2*t);
+    const plant = Math.sin(Math.PI*t);
     const right = player.kickSwingRight;
     player.y = mesh.position.y = 0;
     mesh.rotation.z = mesh.rotation.x = 0;
-    rig.bodyRoot.position.y = -.105 * reach;
+    rig.bodyRoot.position.y = -.105 * reach - .06 * plant;
+    rig.leftArm.rotation.z -= (right ? .72 : .24)*reach;
+    rig.rightArm.rotation.z += (right ? .24 : .72)*reach;
     rig.torso.rotation.y = (right ? -1 : 1) * .38 * reach;
     poseLimbs({la:-.8*reach,ra:.55*reach,ll:(right ? -.5 : -1.04)*reach,
       rl:(right ? -1.04 : -.5)*reach,lc:(right ? .94 : .15)*reach,
@@ -1260,6 +1270,14 @@ function animateTarget(player: Player, dt: number, _time: number): void {
     });
   }
 
+  if (player.hasBall && Math.abs(player.shieldSide) > .02) {
+    const shoulder = player.shieldSide;
+    rig.torso.rotation.y -= shoulder*.42;
+    rig.bodyRoot.position.y -= .065*Math.abs(shoulder);
+    rig.leftArm.rotation.z += Math.min(0, shoulder)*.88;
+    rig.rightArm.rotation.z += Math.max(0, shoulder)*.88;
+
+  }
   if (player.kickTimer > 0 && (player.kickDuration > 0 || player.handRelease)) {
     if (player.handRelease) {
       // Underarm roll / hand throw from the keeper.

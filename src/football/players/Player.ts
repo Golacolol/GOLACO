@@ -75,6 +75,8 @@ export class Player {
   tackleCooldown = 0;
   pokeTimer = 0;
   contactLean = 0;
+  /** Signed pressure on the local right shoulder while protecting the ball. */
+  shieldSide = 0;
   slideStartDistance = 0;
   slideFoot = 1;
   /** After a header — blocks chain-heading the same flight / immediate re-headers. */

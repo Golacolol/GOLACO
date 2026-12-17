@@ -167,7 +167,7 @@ import {
   type TackleOutcome,
 } from "./players/TackleModel";
 import { movePlayer, separatePlayers, applyPitchBounds } from "./players/PlayerMovement";
-import { JUMP_DURATION_CUE, JUMP_DURATION_HEADER, startJump } from "./players/PoseMotion";
+import { bootExtension, JUMP_DURATION_CUE, JUMP_DURATION_HEADER, startJump } from "./players/PoseMotion";
 import type { Player } from "./players/Player";
 import { Stadium } from "./stadium/Stadium";
 import { MatchOfficials, type OfficialsPhase } from "./stadium/MatchOfficials";
@@ -1047,6 +1047,7 @@ export class Match {
     else this.possessionTime = 0;
     for (const p of this.allPlayers()) {
       p.pokeTimer = Math.max(0, p.pokeTimer - dt);
+      if (!p.hasBall) p.shieldSide = 0;
       p.contactLean *= Math.exp(-dt * 8);
       p.kickTimer = Math.max(0, p.kickTimer - dt);
       if (!p.kickTimer) p.kickDuration = 0;
@@ -1230,7 +1231,7 @@ export class Match {
         this.possessing.sprinting && this.possessing.speed > 6.0
           ? clamp((this.possessing.speed - 5.5) / 4.5, 0, 1)
           : 0;
-      const secureNeed = dash > 0.35 ? 0.45 : 2.55;
+      const secureNeed = dash > .35 ? .45 : this.possessing.jockeying ? 1.15 : .78;
       if (this.possessionTime > secureNeed) {
         const disturb = tryDefenderDisturbance(
           this.ball,
@@ -1279,6 +1280,7 @@ export class Match {
       this.possessing.ballControlLockout <= 0
     ) {
       const touch = stepDribble(this.ball, this.possessing, {
+        opponents: this.opponentsOf(this.possessing),
         pressure: this.pressure,
         dt,
         magnetMul: this.tuning.dribbleMagnetMultiplier,
@@ -1768,7 +1770,7 @@ export class Match {
     this.ballState = "owned";
     this.possessionTime = 0;
     // Let the first touch settle before pokes start another midfield flip-flop.
-    this.possessionSecureT = Math.max(this.possessionSecureT, aerial ? 1.05 : 1.95);
+    this.possessionSecureT = aerial ? 1.05 : .42;
     this.stats.possessionChanges += 1;
     this.passTargetId = null;
     this.longPassLanding = null;
@@ -1865,8 +1867,11 @@ export class Match {
     if (pending.action === "shot") {
       const goalX = passer.oppGoalX();
       const long = passer.distTo(goalX, 0) > 23;
+      const blockers = this.opponentsOf(passer);
+      const keeper = blockers.find(p => p.isGK);
       const aim = aiShotAimIntent({ shooterX: passer.x, shooterZ: passer.z, goalX,
-        gkZ: this.opponentsOf(passer).find(p => p.isGK)?.z, facing: passer.facing,
+        gkZ: keeper?.z, gkX: keeper?.x, gkVz: keeper?.vz, blockers,
+        keeperDown: !!keeper && keeper.diveTimer > .05, facing: passer.facing,
         longShot: long, powerBias: long ? .9 : .5 });
       kick.aimX = aim.aimX;
       kick.aimY = aim.aimY;
@@ -2398,6 +2403,7 @@ export class Match {
       shooterZ: passer.z,
       goalX,
       gkZ: gk?.z, gkX: gk?.x, gkVz: gk?.vz,
+      keeperDown: !!gk && gk.diveTimer > .05, blockers: this.opponentsOf(passer),
       longShot: action === "LONG_SHOT",
       powerBias: action === "LONG_SHOT" ? 0.9 : 0.5,
       facing: passer.facing,
@@ -2994,7 +3000,10 @@ export class Match {
     }
     const goalX = passer.oppGoalX();
     const manual = !this.autoplay && passer === this.controlled;
-    const placed = manual && intent.jockey && !overcharged;
+    // A free finish inside the six-yard box needs less force. Keep the
+    // manual shot modifier and independent aim under the player's control.
+    const placed = !overcharged && (manual ? intent.jockey :
+      !longShot && passer.distTo(goalX,0) < 7 && this.pressure < .5 && intent.aimY < 0);
     const aim = manual ? finishAim(intent, this.invertShotY) : aimOnGoal(intent.aimX, intent.aimY, false);
     const distGoal = passer.distTo(goalX, 0);
     const isHeader = this.ball.y > 1.45 || this.incomingAerial;
@@ -3253,8 +3262,9 @@ export class Match {
       const dx = this.ball.x - p.x, dz = this.ball.z - p.z;
       const ahead = dx * p.slideDirX + dz * p.slideDirZ;
       const across = Math.abs(dx * p.slideDirZ - dz * p.slideDirX);
-      const reachable = this.ball.y < .62 && ahead >= -.35 && across < .88 &&
-        Math.hypot(dx,dz) <= SLIDE_CONTACT + .16;
+      const extension = bootExtension(1 - p.slideTimer/p.slideDuration);
+      const reachable = this.ball.y < .62 && ahead >= -.18 && across < .48 + .23*extension &&
+        Math.hypot(dx,dz) <= .54 + (SLIDE_CONTACT - .42)*extension;
       if (this.possessing && !this.possessing.isGK && this.possessing.side !== p.side) {
         const holder = this.possessing;
         const nearBody = p.distTo(holder.x, holder.z) <= .84;

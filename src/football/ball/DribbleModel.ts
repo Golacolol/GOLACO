@@ -9,6 +9,7 @@ export type TouchResult = "keep" | "loose";
 
 export interface DribbleOpts {
   pressure: number;
+  opponents?: Player[];
   dt: number;
   /** 1 = legacy sticky follow; lower = ball freer between / at touches (REAL ~0.5). */
   magnetMul?: number;
@@ -49,6 +50,25 @@ export function touchInterval(speed: number): number {
  * Open-play carry: players only push the ball (partial speed + direction).
  * No teleport-to-feet magnet — the ball keeps its own motion between touches.
  */
+/** Shield against a nearby shoulder or rear challenge. A head-on
+ * defender still has a clear route to the ball. */
+export function shieldPressure(p: Player, opponents: Player[]): number {
+  if (p.sprinting || p.boosting || p.speed > 5.2) return 0;
+  const fx = Math.sin(p.facing), fz = Math.cos(p.facing);
+  let strongest = 0;
+  for (const d of opponents) {
+    if (d.sentOff || d.sliding || d.slideRecoverTimer > 0 || d.isGK) continue;
+    const dx = d.x-p.x, dz = d.z-p.z;
+    const gap = Math.hypot(dx,dz);
+    if (gap > 1.9 || gap < .01) continue;
+    const front = (dx*fx + dz*fz)/gap;
+    const side = clamp((dx*fz - dz*fx)/gap * 2,-1,1);
+    const weight = side * clamp((1.9-gap)/.95,0,1) * clamp((.55-front)*1.7,0,1);
+    if (Math.abs(weight)>Math.abs(strongest)) strongest = weight;
+  }
+  return strongest * (p.jockeying ? 1 : .43);
+}
+
 export function stepDribble(ball: Ball, player: Player, pressureOrOpts: number | DribbleOpts, maybeDt?: number): TouchResult {
   const opts: DribbleOpts =
     typeof pressureOrOpts === "number"
@@ -76,8 +96,12 @@ export function stepDribble(ball: Ball, player: Player, pressureOrOpts: number |
   const motion = clamp((player.speed - 2) / 4, 0, 1) * (close ? .2 : .65);
   const stride = normalize2(fx * (1-motion) + motion * player.vx / Math.max(1,player.speed),
     fz * (1-motion) + motion * player.vz / Math.max(1,player.speed));
-  const tx = player.x + stride.x * ahead;
-  const tz = player.z + stride.z * ahead;
+  const side = shieldPressure(player, opts.opponents ?? []);
+  player.shieldSide = lerp(player.shieldSide, side, 1-Math.exp(-dt*14));
+  // Move the next touch across the body to the protected foot.
+  const offset = player.shieldSide * (.23 + control * .16);
+  const tx = player.x + stride.x * ahead - fz * offset;
+  const tz = player.z + stride.z * ahead + fx * offset;
   // Collect reach; retain hysteresis is larger so a carry does not drop mid-stride.
   // Dash pushes the ball further out — easier for a defender to nick.
   const reach = 1.65 + (1 - control) * 0.22 + (close ? 0.12 : 0) - dash * 0.28;

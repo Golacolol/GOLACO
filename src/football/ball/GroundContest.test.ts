@@ -153,3 +153,22 @@ it.each([30,60,120])("keeps a straight unopposed sprint in stride at %i Hz", hz 
     expect(ball.x-player.x).toBeLessThan(2.5);
   }
 });
+
+it("uses the protected foot and braces only against side or rear contact", async () => {
+  const { contactResistance } = await import("../players/PlayerMovement");
+  const { shieldPressure } = await import("./DribbleModel");
+  const p = make("p","home",0,0);
+  const marker = make("d","away",.9,0);
+  p.facing = 0;
+  p.hasBall = p.jockeying = true;
+  expect(shieldPressure(p,[marker])).toBeGreaterThan(.9);
+  expect(contactResistance(p,1,0)).toBeGreaterThan(contactResistance(p,0,1));
+  const ball = new Ball();
+  ball.z = .6;
+  for (let i=0;i<15;i++) stepDribble(ball,p,{pressure:.4,dt:1/60,opponents:[marker],rng:()=>.5});
+  expect(ball.x).toBeLessThan(-.15);
+  marker.x = -.9;
+  expect(shieldPressure(p,[marker])).toBeLessThan(-.9);
+  p.sprinting = true;
+  expect(shieldPressure(p,[marker])).toBe(0);
+});

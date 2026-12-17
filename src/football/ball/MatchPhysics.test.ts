@@ -61,3 +61,13 @@ it("can finish back across a moving keeper from close range", () => {
     expect(aim.aimY).toBeLessThan(0);
   }
 });
+
+it("finds an open net, avoids a covering leg and lifts over a grounded keeper", () => {
+  for (const dir of [-1,1]) {
+    const open = {shooterX:46*dir, shooterZ:1, goalX:52.5*dir, gkX:44*dir, gkZ:2};
+    expect(aiShotAimIntent(open).aimX).toBe(0);
+    const blocker = {x:49.25*dir,z:.5,vx:0,vz:0,isGK:false,sentOff:false};
+    expect(Math.abs(aiShotAimIntent({...open,blockers:[blocker]}).aimX)).toBeGreaterThan(.4);
+    expect(aiShotAimIntent({...open,gkX:50*dir,keeperDown:true}).aimY).toBeGreaterThan(.2);
+  }
+});

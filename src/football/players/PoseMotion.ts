@@ -52,6 +52,11 @@ export function slidePhase(sliding: boolean, slideProgress01: number, _recoverPr
 }
 
 /** How flat the player is (0 upright → 1 fully prone). */
+export function bootExtension(progress: number): number {
+  const t = clamp(progress / .29, 0, 1);
+  return t*t*(3-2*t);
+}
+
 export function slideFlat01(sliding: boolean, slideProgress01: number, recoverProgress01: number): number {
   if (sliding) {
     if (slideProgress01 < 0.28) return (slideProgress01 / 0.28) * 0.7;
