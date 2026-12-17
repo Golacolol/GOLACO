@@ -11,6 +11,7 @@ import { SaveManager } from "./SaveManager";
 import { SceneManager } from "./SceneManager";
 import { AUTOPLAY_IDLE_SECONDS, AUTOPLAY_NEXT_MATCH_HOLD, DEFAULT_KICK_OFF_TIME, DEFAULT_TEAM_ID, HALF_LENGTH, HALF_WIDTH, PRE_MATCH_CARD_SECONDS, SIM_BANNER_DELAY_SECONDS, clampMatchDuration, kickOffRemainingSeconds } from "../football/constants";
 import { MatchCamera } from "../football/camera/MatchCamera";
+import { TouchControls } from "../football/controls/TouchControls";
 import { InputManager } from "../football/controls/InputManager";
 import { Match } from "../football/Match";
 import { FootballState } from "../football/FootballState";
@@ -83,6 +84,7 @@ export class Game {
   readonly scenes = new SceneManager();
   readonly audio = new AudioManager();
   readonly input = new InputManager();
+  private readonly touch?: TouchControls;
   db!: GameDatabase;
   appState: AppState = AppState.BOOT;
   match: Match | null = null;
@@ -139,6 +141,9 @@ export class Game {
   constructor(canvas: HTMLCanvasElement, ui: HTMLElement) {
     setPlayerImages(this.save.data.settings.usePlayerImages !== false);
     this.ui = ui;
+    if (navigator.maxTouchPoints > 0 || window.matchMedia?.("(any-pointer: coarse)")?.matches) {
+      this.touch = new TouchControls(ui);
+    }
     this.canvas = canvas;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
     this.renderer.localClippingEnabled = true;
@@ -1827,6 +1832,12 @@ export class Game {
     const b = this.input.keyboard.bindings;
     const keys = [codeLabel(b.quickBack), codeLabel(b.quickForward), codeLabel(b.shoot)];
     const handback = this.match?.startedInSimulation ? " · AI after 1s idle" : "";
+    if (this.touch) {
+      const hint = "Move left stick to play" + handback;
+      if (banner.textContent !== hint) banner.textContent = hint;
+      banner.setAttribute("role", "note");
+      return banner;
+    }
     const legend = `${this.simBannerLabel} · ${keys[0]} pass back · ${keys[1]} pass forward · ${keys[2]} shoot · Move to play${handback}`;
     if (banner.getAttribute("aria-label") !== legend) {
       banner.setAttribute("aria-label", legend);
@@ -2151,7 +2162,11 @@ export class Game {
   }
 
   private update = (dt: number): void => {
-    const intent = this.input.update(dt);
+    const live = this.appState === AppState.MATCH ? this.match : null;
+    this.touch?.sync(!!live && live.state !== FootballState.FULL_TIME &&
+      live.state !== FootballState.HALF_TIME && live.state !== FootballState.GOAL_CELEBRATION,
+      !!live && (live.possessing?.side ?? live.ball.lastTouchSide) !== live.userSide);
+    const intent = this.input.update(dt, this.touch);
     this.menuNav = Math.max(0, this.menuNav - dt);
     this.fpsT += dt;
     this.frames += 1;

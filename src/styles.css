@@ -6100,3 +6100,87 @@ table .portrait { width: 36px; height: 36px; margin: 0; }
   .menu-hero h1 { font-size: 21px; }
   .club-crest.team-badge { max-width: 24px; max-height: 24px; }
 }
+
+/* Keep both thumb zones above the player strips and outside the centre of play. */
+.touch-football {
+  --pad: clamp(84px, 26vmin, 130px);
+  --key: clamp(44px, 13vmin, 64px);
+  --lift: max(76px, calc(env(safe-area-inset-bottom) + 66px));
+  position: absolute;
+  inset: 0;
+  z-index: 18;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.touch-football [hidden], .touch-football[hidden] { display: none; }
+.touch-pad, .touch-football button {
+  touch-action: none;
+  pointer-events: auto;
+  -webkit-tap-highlight-color: transparent;
+}
+.touch-pad {
+  position: absolute;
+  bottom: var(--lift);
+  left: max(10px, env(safe-area-inset-left));
+  padding: 10px;
+  opacity: .52;
+  transition: opacity .18s;
+}
+.touch-pad.active { opacity: .93; }
+.touch-ring {
+  width: var(--pad);
+  height: var(--pad);
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle, #102d3780 36%, #081c298c 38%, #081c2940 68%, #85f2cc66 70%);
+  border: 2px solid #ffffffab;
+  box-shadow: 0 3px 14px #00162440;
+}
+.touch-ring span {
+  width: 40%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #e6fff4db;
+  border: 2px solid #85f2cc;
+  box-shadow: 0 2px 6px #00162488;
+}
+.touch-actions, .touch-tools {
+  position: absolute;
+  display: grid;
+  right: max(16px, env(safe-area-inset-right));
+  gap: clamp(5px, 1.6vmin, 10px);
+}
+.touch-actions {
+  bottom: calc(var(--lift) + 8px);
+  grid-template-columns: repeat(3, var(--key));
+}
+.touch-tools {
+  top: max(8px, env(safe-area-inset-top));
+  grid-template-columns: repeat(2, 44px);
+}
+.touch-football button {
+  appearance: none;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  min-width: 0;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #081c29b8;
+  border: 1px solid #def7ffad;
+  color: #fff;
+  font: 750 clamp(10px, 2.65vmin, 13px)/1 system-ui,sans-serif;
+  letter-spacing: -.02em;
+  text-transform: capitalize;
+  box-shadow: 0 2px 5px #00162444;
+}
+.touch-football button[data-action="pass"] { background: #124e83da; border-color: #81edff; }
+.touch-football button:is([data-action="shoot"],[data-action="slide"]) { background: #873531dd; border-color: #ffbba4; }
+.touch-football button.pressed[data-action] { background: #85f2cc; color: #071e29; transform: scale(.94); }
+@media (orientation: portrait) {
+  .touch-football { --lift: max(94px, calc(env(safe-area-inset-bottom) + 80px)); }
+  .touch-tools { top: auto; bottom: calc(var(--lift) + 2 * var(--key) + 23px); }
+}
