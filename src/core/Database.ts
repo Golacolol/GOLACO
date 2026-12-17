@@ -389,9 +389,11 @@ export class GameDatabase {
   /** Restore played / simulated flags from a saved career season. */
   applyCareerFixtures(saved: FixtureRecord[]): void {
     if (!saved?.length) return;
-    const byId = new Map(saved.filter((f) => f?.id).map((f) => [f.id, f]));
+    // The fixture id contains the date, which can change after a postponement.
+    const leg = (f: FixtureRecord) => [f.competition, f.homeTeamId, f.awayTeamId].join("|");
+    const played = new Map(saved.filter(f => f?.played).map(f => [leg(f), f]));
     this.fixtures = this.fixtures.map((fixture) => {
-      const hit = byId.get(fixture.id);
+      const hit = played.get(leg(fixture));
       if (!hit) return fixture;
       // Official calendar scores always win over career catch-up / stale saves.
       if (fixture.official && fixture.played) {

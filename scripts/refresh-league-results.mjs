@@ -56,6 +56,7 @@ const NAME_ALIASES = {
   "notts county": "Notts County",
   oxford: "Oxford United",
   "oxford utd": "Oxford United",
+  peterboro: "Peterborough United",
   peterborough: "Peterborough United",
   reading: "Reading",
   "sheff wed": "Sheffield Wednesday",
@@ -154,6 +155,8 @@ const NAME_ALIASES = {
   "deportivo la coruña": "RC Deportivo La Coruña",
   "deportivo de a coruña": "RC Deportivo La Coruña",
   "deportivo la coruna": "RC Deportivo La Coruña",
+  espanol: "RCD Espanyol de Barcelona",
+  vallecano: "Rayo Vallecano de Madrid",
   espanyol: "RCD Espanyol de Barcelona",
   rayo: "Rayo Vallecano de Madrid",
   "rayo vallecano": "Rayo Vallecano de Madrid",
@@ -344,10 +347,10 @@ async function fetchResultPages(table) {
   return pages.join("\n");
 }
 
-function parseFishyFixturesHtml(html, competition, byName) {
+export function parseFishyFixturesHtml(html, competition, byName) {
   const matches = [];
-  // Date headers: <tr class='success'><th colspan='2'>Tue 20/10</th>...
-  const parts = html.split(/<tr class='success'><th colspan='2'>/);
+  // Dates span two columns with odds or all five without. Never carry dates across headers.
+  const parts = html.split(/<tr\b[^>]*>\s*<th\b[^>]*>/i);
   for (const part of parts) {
     const dateMatch = part.match(/^([^<]+)<\/th>/);
     if (!dateMatch) continue;
@@ -461,9 +464,9 @@ async function main() {
     if (team.teamType !== "CURRENT_TEAM" || !team.league) continue;
     byName.set(normalizeClubName(team.name), team.id);
   }
-  if (process.argv.includes("--calendar")) {
+  if (existsSync(outFile) && !process.argv.includes("--rebuild")) {
     const { updateCalendar } = await import("./lib/updateCalendar.mjs");
-    const espn = await fetchEspnLeagueMatches(name => resolveTeamLoose(byName, name), { aheadDays: 365 });
+    const espn = await fetchEspnLeagueMatches(name => resolveTeamLoose(byName, name), { aheadDays: 35 });
     const previous = JSON.parse(readFileSync(outFile, "utf8"));
     const incoming = espn.filter(m => ["La Liga", "Serie A"].includes(m.competition));
     for (const { table, competition } of COMPETITIONS) {
@@ -614,4 +617,4 @@ async function main() {
   }
 }
 
-await main();
+if (process.argv[1] === fileURLToPath(import.meta.url)) await main();

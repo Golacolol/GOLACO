@@ -2,6 +2,11 @@
 // Retain the checked-in calendar when a feed is unavailable or incomplete.
 const leagues = ["Premier League", "Championship", "League One", "La Liga", "Serie A"];
 const codes = ["PREMIER_LEAGUE", "CHAMPIONSHIP", "LEAGUE_ONE", "LA_LIGA", "SERIE_A"];
+function validDate(value) {
+  if (!/^\d{4}-\d\d-\d\d$/.test(value)) return false;
+  const parsed = new Date(value);
+  return Number.isFinite(parsed.valueOf()) && parsed.toISOString().slice(0,10) === value;
+}
 const key = m => m.homeTeamId + "/" + m.awayTeamId;
 
 export function updateCalendar(previous, incoming, teams, today) {
@@ -13,7 +18,7 @@ export function updateCalendar(previous, incoming, teams, today) {
     const rows = new Map(baseline.map(m => [key(m), m]));
     const changes = [];
     for (const m of incoming) {
-      if (!/^\d{4}-\d\d-\d\d$/.test(m.date) || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(m.time) ||
+      if (typeof m.played !== "boolean" || !validDate(m.date) || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(m.time) ||
           m.competition !== competition || !clubs.has(m.homeTeamId) || !clubs.has(m.awayTeamId) ||
           m.homeTeamId === m.awayTeamId || m.date < "2026-08-01" || m.date > "2027-05-31") continue;
       const old = rows.get(key(m));
@@ -23,6 +28,19 @@ export function updateCalendar(previous, incoming, teams, today) {
       if (old && ["date","time","played","homeScore","awayScore"].every(k => old[k] === m[k])) continue;
       rows.set(key(m), m);
       changes.push(m);
+    }
+    // A complete English results + listings feed can omit postponed games.
+    // Do not carry their old dates into a new calendar or discard played scores.
+    const feed = new Set(incoming.filter(m => m.competition === competition &&
+      clubs.has(m.homeTeamId) && clubs.has(m.awayTeamId) && rows.get(key(m))?.date === m.date).map(key));
+    if (index < 3 && feed.size >= clubs.size * (clubs.size - 1) * .95) {
+      for (const [id, m] of rows) {
+        if (!m.played && !feed.has(id) && m.date < today) {
+          console.log("Unscheduled:", index, m.homeTeamId, m.awayTeamId);
+          rows.delete(id);
+          changes.push(m);
+        }
+      }
     }
     const busy = new Map();
     const stale = new Set();
@@ -40,7 +58,7 @@ export function updateCalendar(previous, incoming, teams, today) {
       }
     }
     for (const id of stale) rows.delete(id);
-    for (const m of changes) console.log("Fixture:", index, m.date, m.time, m.homeTeamId, m.awayTeamId,
+    for (const m of changes) if (rows.has(key(m))) console.log("Fixture:", index, m.date, m.time, m.homeTeamId, m.awayTeamId,
       m.played ? m.homeScore + "-" + m.awayScore : "scheduled");
     if (!valid) {
       console.warn(competition + ": rejected conflicting match dates");
@@ -53,5 +71,5 @@ export function updateCalendar(previous, incoming, teams, today) {
   }
   if (!changed) return previous;
   matches.sort((a,b) => a.date.localeCompare(b.date) || String(a.time ?? "").localeCompare(String(b.time ?? "")));
-  return { ...previous, matches, asOf: matches.filter(m => m.played).at(-1).date, refreshedAt: new Date().toISOString() };
+  return { ...previous, matches, asOf: matches.filter(m => m.played).at(-1)?.date ?? previous.asOf, refreshedAt: new Date().toISOString() };
 }

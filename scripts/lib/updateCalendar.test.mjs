@@ -25,3 +25,12 @@ describe("published fixture refresh", () => {
     ],teams,today)).toBe(previous);
   });
 });
+
+import { parseFishyFixturesHtml } from "../refresh-league-results.mjs";
+it("switches dates when the fixture page changes from two to five columns", () => {
+  const row = "<tr class='cats'><td>15:00</td><td><a href='/head2head.php?team1=A&amp;team2=B'>A v B</a></td></tr>";
+  const html = "<tr class='success'><th colspan='2'>Mon 21/12</th><th>1</th></tr>" + row +
+    "<tr class='success'><th colspan='5'>Sat 26/12</th></tr>" + row;
+  const parsed = parseFishyFixturesHtml(html, "League One", new Map([["a","a"],["b","b"]]));
+  expect(parsed.map(m => m.date)).toEqual(["2026-12-21","2026-12-26"]);
+});

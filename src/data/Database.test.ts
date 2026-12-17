@@ -54,3 +54,12 @@ describe("match duration limits", () => {
     expect(clampMatchDuration(10)).toBe(120);
   });
 });
+
+it("keeps a career score when a fixture moves without copying it to the return leg", async () => {
+  const db = await GameDatabase.load(new SaveManager());
+  const match = db.fixtures.find(f => f.official && !f.played)!;
+  const reverse = db.fixtures.find(f => f.homeTeamId === match.awayTeamId && f.awayTeamId === match.homeTeamId)!;
+  db.applyCareerFixtures([{ ...match, id: "old_date", date: "2026-10-01", played: true, homeScore: 4, awayScore: 1, simulated: false }]);
+  expect(db.fixtures.find(f => f.id === match.id)).toMatchObject({date: match.date, played: true, homeScore: 4, awayScore: 1});
+  expect(db.fixtures.find(f => f.id === reverse.id)).toEqual(reverse);
+});
