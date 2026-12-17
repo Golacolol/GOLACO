@@ -10,6 +10,12 @@ import {
 } from "./argyleFansXi";
 
 describe("Argyle Fans XI", () => {
+  it("uses the fair skin palette for the full Fans squad including reserves", () => {
+    expect(ARGYLE_FANS_PLAYERS).toHaveLength(20);
+    for (const player of ARGYLE_FANS_PLAYERS) {
+      expect(player.appearance?.skinTone).toBeGreaterThanOrEqual(.9);
+    }
+  });
   it("uses the Plymouth Argyle Fans display name", () => {
     expect(ARGYLE_FANS_NAME).toBe("Plymouth Argyle Fans");
   });

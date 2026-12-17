@@ -515,6 +515,34 @@ export function passingLaneQuality(from: Player, toX: number, toZ: number, oppon
   return min;
 }
 
+/** After a regain, favour an open short lane away from the challenger.
+ * A return pass is legal here even when the usual attack avoids recycling. */
+export function regainOutlet(carrier:Player, challenger:Player, teammates:Player[], opponents:Player[], ballX:number) {
+  const limit = Math.max(0,ballX*carrier.attackSign,offsideLineX(opponents,carrier.attackSign)*carrier.attackSign);
+  const cx = challenger.x-carrier.x, cz = challenger.z-carrier.z;
+  const gap = Math.max(.25, Math.hypot(cx,cz));
+  let best:Player|null = null;
+  let bestScore = -Infinity;
+  for (const mate of teammates) {
+    if (mate===carrier || mate.isGK || mate.sentOff || mate.sliding || mate.slideRecoverTimer>0 ||
+        mate.x*carrier.attackSign>limit || mate.distTo(carrier.ownGoalX(),0)<10) continue;
+    const dx=mate.x-carrier.x, dz=mate.z-carrier.z;
+    const distance=Math.hypot(dx,dz);
+    const toward=(cx*dx+cz*dz)/(gap*distance);
+    if (distance<4 || distance>19 || toward>.45) continue;
+    const lane=passingLaneQuality(carrier,mate.x,mate.z,opponents,.36);
+    if (lane<.5) continue;
+    let space=6;
+    for(const op of opponents) {
+      if (!op.sentOff) space=Math.min(space,mate.distTo(op.x+.4*op.vx,op.z+.4*op.vz));
+    }
+    if (space<2.7) continue;
+    const score=lane+space*.18-toward*.35-Math.abs(distance-10)*.05+dx*carrier.attackSign*.014;
+    if (score>bestScore) {best=mate; bestScore=score;}
+  }
+  return best;
+}
+
 export function interceptCandidate(
   fromX: number,
   fromZ: number,
@@ -531,6 +559,7 @@ export function interceptCandidate(
   const dz = toZ - fromZ;
   const len = Math.hypot(dx, dz) || 1;
   for (const op of opponents) {
+    if (op.sentOff || op.kickTimer>0 || op.ballControlLockout>0 || op.sliding || op.slideRecoverTimer>.18) continue;
     const t = Math.max(0.02, Math.min(0.98, ((op.x - fromX) * dx + (op.z - fromZ) * dz) / (len * len)));
     const px = fromX + dx * t;
     const pz = fromZ + dz * t;

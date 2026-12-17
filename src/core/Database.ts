@@ -157,6 +157,9 @@ export class GameDatabase {
         appearance: {
           ...player.appearance,
           ...existing.appearance,
+          // Refresh the Fans kit models in old saves, preserving player editor overrides.
+          ...(options.teamId === ARGYLE_FANS_TEAM_ID && !existing.appearance?.customLook
+            ? { skinTone: player.appearance?.skinTone } : {}),
           portraitAsset: existing.appearance?.portraitAsset ?? player.appearance?.portraitAsset ?? null,
           birthplace: existing.appearance?.birthplace ?? player.appearance?.birthplace,
           heightScale: existing.appearance?.heightScale ?? player.appearance?.heightScale,

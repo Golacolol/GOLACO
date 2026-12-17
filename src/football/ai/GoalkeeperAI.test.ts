@@ -9,7 +9,7 @@ import {
   chooseKeeperOutlet,
   decideKeeperDistribution,
   goalKickAimPoint,
-  goalKickPowerScale,
+  longGoalKick,
   goalkeeperTarget,
   keeperAngleStand,
   keeperHandReleaseVector,
@@ -23,7 +23,7 @@ import {
   KEEPER_DISTRIBUTE_MAX,
   updateGoalkeeper,
 } from "../ai/GoalkeeperAI";
-import { passKickVector } from "../ball/PassModel";
+
 import { planRestart } from "../Restarts";
 import { hitGoalFrame, inGoal, outOfPitch, kickBall, stepBall } from "../ball/BallPhysics";
 import { inPenaltyArea, inSixYardArea } from "../pitch/PitchZones";
@@ -570,32 +570,35 @@ describe("goal kick long delivery", () => {
     expect(aim.x).toBeGreaterThan(keeper.x + 35);
     expect(reach).toBeLessThanOrEqual(55.5);
     expect(Math.abs(aim.z)).toBeLessThan(12);
-    expect(goalKickPowerScale(reach, true)).toBeLessThanOrEqual(1);
+
   });
 
-  it("carries a long goal-kick aim into the halfway channel under pitch friction", () => {
-    const fromX = -HALF_LENGTH + 5.5;
-    const fromZ = 9;
-    const toX = -HALF_LENGTH + 5.5 + 48;
-    const toZ = 4;
-    const dist = Math.hypot(toX - fromX, toZ - fromZ);
-    const kick = passKickVector(fromX, fromZ, toX, toZ, "long");
-    const scale = goalKickPowerScale(dist, true);
-    const ball = new Ball();
-    ball.reset(fromX, fromZ);
-    ball.y = 0.28;
-    kickBall(ball, kick.vx * scale, kick.vz * scale, Math.min(Math.max(kick.vy * scale, 5.4), 6.8));
-    let closest = Infinity;
-    let maxX = fromX;
-    for (let i = 0; i < 360; i++) {
-      stepBall(ball, 1 / 60);
-      closest = Math.min(closest, Math.hypot(ball.x - toX, ball.z - toZ));
-      maxX = Math.max(maxX, ball.x);
-      if (Math.hypot(ball.vx, ball.vz) < 1.2 && ball.y < 0.2) break;
+  it("chooses a free midfielder over a tightly marked striker", () => {
+    const keeper=gk();
+    const st=outfield("st","home",2,5,"ST");
+    const mid=outfield("mid","home",-7,-11,"CM");
+    const marker=outfield("marker","away",2,5);
+    expect(chooseGoalKickLongTarget(keeper,[keeper,st,mid],1,0,[marker])).toBe(mid);
+  });
+
+  it.each([30,60,120])("drops a long goal kick near the target at %i Hz", hz => {
+    for(const dir of [-1,1]) {
+      const fromX = (-HALF_LENGTH + 5.5)*dir;
+      const toX = fromX + dir*48;
+      const kick = longGoalKick(fromX,9,toX,4,1.03,.35);
+      const ball = new Ball();
+      ball.reset(fromX,9);
+      kickBall(ball,kick.vx,kick.vz,kick.vy);
+      let peak=0;
+      for (let i=0;i<3*hz;i++) {
+        stepBall(ball,1/hz,1.03,.35);
+        peak=Math.max(peak,ball.y);
+        if (ball.y<=.111) break;
+      }
+      expect(peak).toBeGreaterThan(5);
+      expect(peak).toBeLessThan(10);
+      expect(Math.hypot(ball.x-toX,ball.z-4)).toBeLessThan(1.5);
     }
-    expect(closest).toBeLessThan(8);
-    expect(maxX).toBeLessThan(fromX + 58);
-    expect(ball.x).toBeGreaterThan(fromX + 30);
   });
 });
 

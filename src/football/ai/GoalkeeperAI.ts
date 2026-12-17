@@ -1,6 +1,6 @@
 import { motionCopy, stepBall } from "../ball/BallPhysics";
 import { clamp } from "../../core/math";
-import { GOAL_WIDTH, HALF_LENGTH, HALF_WIDTH } from "../constants";
+import { BALL_RADIUS, GOAL_WIDTH, HALF_LENGTH, HALF_WIDTH } from "../constants";
 import { inPenaltyArea, inSixYardArea } from "../pitch/PitchZones";
 import type { Ball } from "../ball/Ball";
 import { preferKeeperPunch } from "../ball/AerialContest";
@@ -544,14 +544,10 @@ export function goalKickAimPoint(
 ): { x: number; z: number } {
   const fwd = gk.attackSign;
   if (wantLong && target) {
-    const rawX = target.x + fwd * 1.6;
-    const forward = (rawX - gk.x) * fwd;
-    const cappedX =
-      forward > GOAL_KICK_LONG_MAX_M ? gk.x + fwd * GOAL_KICK_LONG_MAX_M : rawX;
-    return {
-      x: clamp(cappedX, -HALF_LENGTH + 12, HALF_LENGTH - 12),
-      z: clampInboundZ(target.z * 0.88 + intentZ * 4, 6),
-    };
+    const dx = target.x - gk.x + fwd;
+    const dz = clampInboundZ(target.z + intentZ * 3, 5) - gk.z;
+    const scale = Math.min(1, GOAL_KICK_LONG_MAX_M / Math.max(1,Math.hypot(dx,dz)));
+    return { x: gk.x + dx * scale, z: gk.z + dz * scale };
   }
   if (target) return keeperOutletAimPoint(target);
   if (wantLong) {
@@ -567,22 +563,38 @@ export function goalKickAimPoint(
   };
 }
 
-/**
- * Soft under-hit on long services — `passKickVector` already solves the landing,
- * so any scale > 1 overshoots past real kick lengths.
- */
-export function goalKickPowerScale(distance: number, wantLong: boolean): number {
-  if (!wantLong) return distance > 28 ? 0.98 : 1;
-  // Slightly short of the marker so bounce/carry does not sail past ~55 m.
-  return clamp(0.64 + Math.min(distance, GOAL_KICK_LONG_MAX_M) / 330, 0.75, 0.86);
+/** Find the release speed for a high, dropping goal kick. Solve to the
+ * first bounce, using the pitch conditions rather than the eventual roll. */
+export function longGoalKick(fromX:number, fromZ:number, toX:number, toZ:number, friction=1, wind=0) {
+  const dx=toX-fromX, dz=toZ-fromZ;
+  const distance=Math.max(1,Math.hypot(dx,dz));
+  const vy=clamp(10 + distance*.14,13,17.8);
+  const ball = { x:fromX,y:BALL_RADIUS,z:fromZ,vx:0,vy,vz:0,spinX:.85,spinY:0 };
+  let speed=solvePassGroundSpeed(distance,vy,"long",2.4);
+  let angle=Math.atan2(dz,dx);
+  for(let i=0;i<5;i++) {
+    ball.vx=speed*Math.cos(angle);
+    ball.vz=speed*Math.sin(angle);
+    const flight=motionCopy(ball);
+    for(let frame=0;frame<210;frame++) {
+      stepBall(flight,1/60,friction,wind);
+      if (flight.y<=BALL_RADIUS) break;
+    }
+    const x=flight.x-fromX, z=flight.z-fromZ;
+    if (Math.hypot(dx-x,dz-z)<.22) break;
+    speed=clamp(speed+(distance-Math.hypot(x,z))*.8,10,42);
+    angle+=Math.atan2(x*dz-z*dx,x*dx+z*dz);
+  }
+  return { vx:ball.vx, vy, vz:ball.vz };
 }
 
-/** Prefer a striker for long goal kicks; fall back to the most advanced teammate. */
+/** Prefer an available aerial outlet with support for the second ball. */
 export function chooseGoalKickLongTarget(
   gk: Player,
   teammates: Player[],
   intentX = gk.attackSign,
   intentZ = 0,
+  opponents: Player[] = [],
 ): Player | null {
   const useStick = Math.hypot(intentX, intentZ) > 0.18;
   const intent = useStick
@@ -591,7 +603,7 @@ export function chooseGoalKickLongTarget(
   let best: Player | null = null;
   let bestScore = -Infinity;
   for (const mate of teammates) {
-    if (mate.id === gk.id || mate.isGK) continue;
+    if (mate.id === gk.id || mate.isGK || mate.sentOff || mate.sliding || mate.slideRecoverTimer > 0) continue;
     const dx = mate.x - gk.x;
     const dz = mate.z - gk.z;
     const dist = Math.hypot(dx, dz);
@@ -604,7 +616,17 @@ export function chooseGoalKickLongTarget(
     if (useStick && align < 0.22) continue;
     const st = isStrikerOutlet(mate) ? 1.35 : mate.slot.includes("AM") || mate.slot.includes("CF") ? 0.55 : 0.1;
     const rangeFit = 1 - clamp(Math.abs(dist - GOAL_KICK_LONG_TYPICAL_M) / 28, 0, 0.55);
-    const score = forward * 0.035 + st + align * 0.7 + rangeFit * 0.45;
+    const aim = goalKickAimPoint(gk,mate,true,intentZ);
+    const gap = mate.distTo(aim.x,aim.z);
+    let space = 8;
+    for (const op of opponents) {
+      if (!op.sentOff) space = Math.min(space,op.distTo(aim.x,aim.z));
+    }
+    const support = teammates.some(p => p!==mate && !p.isGK && !p.sentOff && p.distTo(aim.x,aim.z)<12);
+    const aerial = ((mate.attrs.heading ?? 50) + (mate.attrs.jumping ?? 50) + mate.attrs.strength)/300;
+    const score = forward*.016 + st*.55 + align*(Math.abs(intentZ)>.2 ? 3 : .7) + rangeFit
+      + space*.39 - gap*.34 + aerial*.85 + (support ? .5 : 0);
+
     if (score > bestScore) {
       bestScore = score;
       best = mate;

@@ -41883,7 +41883,7 @@
     "preferredFoot": "R",
     "heightCm": 188,
     "appearance": {
-      "skinTone": 0.58,
+      "skinTone": 0.99,
       "hairStyle": "short",
       "hairColor": "#1a1410",
       "bodyType": "stocky",
@@ -41922,7 +41922,7 @@
     "preferredFoot": "L",
     "heightCm": 176,
     "appearance": {
-      "skinTone": 0.42,
+      "skinTone": 0.93,
       "hairStyle": "fade",
       "hairColor": "#111111",
       "bodyType": "lean",
@@ -41954,7 +41954,7 @@
     "preferredFoot": "R",
     "heightCm": 190,
     "appearance": {
-      "skinTone": 0.5,
+      "skinTone": 0.96,
       "hairStyle": "bald",
       "hairColor": "#2a2018",
       "bodyType": "stocky",
@@ -41987,7 +41987,7 @@
     "preferredFoot": "L",
     "heightCm": 186,
     "appearance": {
-      "skinTone": 0.36,
+      "skinTone": 0.91,
       "hairStyle": "curl",
       "hairColor": "#111111",
       "bodyType": "standard",
@@ -42020,7 +42020,7 @@
     "preferredFoot": "R",
     "heightCm": 175,
     "appearance": {
-      "skinTone": 0.48,
+      "skinTone": 0.95,
       "hairStyle": "fade",
       "hairColor": "#2a2018",
       "bodyType": "lean",
@@ -42052,7 +42052,7 @@
     "preferredFoot": "R",
     "heightCm": 174,
     "appearance": {
-      "skinTone": 0.44,
+      "skinTone": 0.94,
       "hairStyle": "short",
       "hairColor": "#111111",
       "bodyType": "lean",
@@ -42084,7 +42084,7 @@
     "preferredFoot": "R",
     "heightCm": 178,
     "appearance": {
-      "skinTone": 0.46,
+      "skinTone": 0.94,
       "hairStyle": "short",
       "hairColor": "#1a1410",
       "bodyType": "standard",
@@ -42116,7 +42116,7 @@
     "preferredFoot": "L",
     "heightCm": 177,
     "appearance": {
-      "skinTone": 0.52,
+      "skinTone": 0.96,
       "hairStyle": "fade",
       "hairColor": "#2a2018",
       "bodyType": "standard",
@@ -42148,7 +42148,7 @@
     "preferredFoot": "L",
     "heightCm": 173,
     "appearance": {
-      "skinTone": 0.4,
+      "skinTone": 0.92,
       "hairStyle": "long",
       "hairColor": "#1a1410",
       "bodyType": "lean",
@@ -42178,7 +42178,7 @@
     "preferredFoot": "R",
     "heightCm": 183,
     "appearance": {
-      "skinTone": 0.47,
+      "skinTone": 0.95,
       "hairStyle": "short",
       "hairColor": "#111111",
       "bodyType": "stocky",
@@ -42210,7 +42210,7 @@
     "preferredFoot": "R",
     "heightCm": 180,
     "appearance": {
-      "skinTone": 0.43,
+      "skinTone": 0.93,
       "hairStyle": "curl",
       "hairColor": "#2a2018",
       "bodyType": "standard",
@@ -42243,7 +42243,7 @@
     "preferredFoot": "R",
     "heightCm": 184,
     "appearance": {
-      "skinTone": 0.49,
+      "skinTone": 0.95,
       "hairStyle": "short",
       "hairColor": "#1a1410",
       "bodyType": "standard"
@@ -42272,7 +42272,7 @@
     "preferredFoot": "R",
     "heightCm": 185,
     "appearance": {
-      "skinTone": 0.55,
+      "skinTone": 0.98,
       "hairStyle": "short",
       "hairColor": "#2a2018",
       "bodyType": "stocky"
@@ -42309,7 +42309,7 @@
     "preferredFoot": "R",
     "heightCm": 176,
     "appearance": {
-      "skinTone": 0.41,
+      "skinTone": 0.93,
       "hairStyle": "fade",
       "hairColor": "#111111",
       "bodyType": "lean"

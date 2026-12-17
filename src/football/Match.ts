@@ -23,7 +23,7 @@ import {
   chooseGoalKickLongTarget,
   chooseKeeperOutlet,
   goalKickAimPoint,
-  goalKickPowerScale,
+  longGoalKick,
 } from "./ai/GoalkeeperAI";
 import {
   choosePassTarget,
@@ -31,6 +31,7 @@ import {
   interceptCandidate,
   isBackwardPass,
   passingLaneQuality,
+  regainOutlet,
   safePassDestination,
   throughBallAim,
 } from "./ai/PassingAI";
@@ -349,6 +350,7 @@ export class Match {
   private readonly slideTimed = new Map<string, boolean>();
   /** Brief window after a claim where the carrier can settle — no poke / remagnet scrum. */
   private possessionSecureT = 0;
+  private regainFrom: Player | null = null;
   /** One resolving ball action per tick (kick / collect / header / tackle). */
   private readonly ballActor = new PossessionActor();
   /** Seconds since possession last changed side (or became owned from loose). */
@@ -1758,6 +1760,7 @@ export class Match {
   }
 
   private clearOwner(): void {
+    this.regainFrom = null;
     this.combination = null;
     this.feintBy = null;
     if (this.possessing && this.possessionTime > 0.05) this.stats.possessionDurations.push(this.possessionTime);
@@ -1830,6 +1833,7 @@ export class Match {
     }
     if (this.offsidePassIds.size) this.clearOffsidePhase();
     const prev = this.possessing;
+    const lastCarrier = prev ?? this.playerById(this.ball.lastTouchId ?? "");
     if ((prev && prev.side !== player.side) || (from && from.side !== player.side) || caught) {
       this.lastPassFrom = null;
       this.recentPassIds = [];
@@ -1883,6 +1887,10 @@ export class Match {
     if (prepared && this.time <= prepared.nextScan + .08) {
       player.reception = prepared;
       player.touchTimer = 0;
+    }
+    if (lastCarrier && lastCarrier.side!==player.side && !lastCarrier.isGK && !player.isGK &&
+        !isRestartState(this.state) && lastCarrier.distTo(player.x,player.z)<3.2) {
+      this.regainFrom = lastCarrier;
     }
     this.possessing = player;
     player.hasBall = true;
@@ -2430,6 +2438,22 @@ export class Match {
     const boxMustFinish = inBox && this.possessionTime >= boxDeadline;
     const clearChance = clearChanceOpportunity(passer, this.opponentsOf(passer));
     const mustTakeChance = clearChance.quality >= 0.4 || (inBox && clearChance.close);
+    // Do not force the normal dribble dwell when the player just beaten
+    // can immediately challenge again. Preserve finishes and manual control.
+    if (this.regainFrom && this.possessionTime<1.25 && !mustTakeChance && !boxMustFinish &&
+        !passer.sliding && passer.slideRecoverTimer<=.1 && kickCommitReady(passer.firstTouchTimer,passer.kickTimer,.1) &&
+        this.regainFrom.distTo(passer.x,passer.z)<3.5) {
+      const outlet=regainOutlet(passer,this.regainFrom,this.teamOf(passer).players,this.opponentsOf(passer),this.ball.x);
+      if (outlet) {
+        const dir=normalize2(outlet.x-passer.x,outlet.z-passer.z);
+        turnFacingToward(passer,dir.x,dir.z,dt,{turnMul:1.9});
+        const release=new InputIntent();
+        release.quickPass=dir.x*attackDir<0 ? -1 : 1;
+        release.passHold=.42;
+        this.executePass(passer,outlet,release,"short",dir);
+        return;
+      }
+    }
     // First-touch plant — AI must settle before kicking (PES second-touch timing).
     // Past the box deadline / gilt-edged chance, never demote a finish back into the shuffle.
     if (
@@ -3199,7 +3223,7 @@ export class Match {
       !longShot && passer.distTo(goalX,0) < 7 && this.pressure < .5 && intent.aimY < 0);
     const aim = manual ? finishAim(intent, this.invertShotY) : aimOnGoal(intent.aimX, intent.aimY, false);
     const distGoal = passer.distTo(goalX, 0);
-    const isHeader = this.ball.y > 1.45 || this.incomingAerial;
+    const isHeader = this.ball.y > 1.45;
     // Real hips vs goal — human and AI both gated by facing, not a flat 0.75.
     const hips = bodyAlignment(passer.facing, goalX - passer.x, aim.x - passer.z);
     const touchScale = firstTouchKickScale(passer.firstTouchTimer);
@@ -3231,7 +3255,8 @@ export class Match {
       result.dy *= accuracy;
     }
     const targetZ = aim.x + result.dx;
-    const targetY = aim.y + result.dy;
+    const driven = charged && !isHeader && !intent.independentAim;
+    const targetY = driven ? (placed ? .36 : .67) + result.dy * .7 : aim.y + result.dy;
     const dx = goalX - this.ball.x;
     const dz = targetZ - this.ball.z;
     const dist = Math.hypot(dx, dz) || 1;
@@ -3243,8 +3268,11 @@ export class Match {
     // Account for drag and the actual release height. Close finishes can
     // stay low, and long efforts can miss high rather than being capped at the bar.
     const flightT = clamp(Math.expm1(0.014 * dist) / (0.014 * power), 0.13, 1.65);
-    const lift = clamp((targetY - this.ball.y) / flightT * (1 + 0.007 * dist)
+    const aimedLift = clamp((targetY - this.ball.y) / flightT * (1 + 0.007 * dist)
       + (0.5 * BALL_GRAVITY - 0.65) * flightT, -3, isHeader ? 6.5 : 12);
+    // A distant or underpowered strike may bounce before goal. Do not
+    // turn it into a lob by trying to fly the entire distance.
+    const lift = driven ? clamp(aimedLift, 0, Math.min(6.1, power * .2)) : aimedLift;
     this.clearOwner();
     this.recordOffsidePhase(passer);
     passer.kickSwingRight = charged && passer.preferredFoot ? passer.preferredFoot==="R" : this.preferRightKickFoot(passer, dx, dz);
@@ -3261,7 +3289,8 @@ export class Match {
     this.ball.lastTouchSide = passer.side;
     // Keep prior passer as assist candidate; cleared on turnover / new pass.
     if (this.assistCandidate === passer.id) this.assistCandidate = null;
-    kickBall(this.ball, (dx / dist) * power, (dz / dist) * power, lift);
+    kickBall(this.ball, (dx / dist) * power, (dz / dist) * power, lift,
+      driven ? {backspin: .04} : undefined);
     this.pendingPassFrom = null;
     if (!isHeader) {
       const technique = stat01(placed ? passer.attrs.finishing : passer.attrs.longShots);
@@ -3293,6 +3322,7 @@ export class Match {
           (human ? 1 : 0.32 * aiAftertouchStrengthMul(distGoal)),
         aiSide: human ? null : aiCurveSide(targetZ, this.ball.z, { dirX: dx / dist, dirZ: dz / dist }),
       });
+      if (driven) this.aftertouch.liftApplied = true;
       if (human && Math.hypot(intent.aimX, intent.aimY) > .15) {
         this.aftertouch.rightStickOnly = intent.independentAim;
         this.aftertouch.releaseStick = { x: intent.aimX, z: intent.aimY };
@@ -3347,7 +3377,10 @@ export class Match {
       let bestD = Infinity;
       for (const p of team.players) {
         if (p.sentOff || p.isGK || p.sliding || p.slideRecoverTimer > 0 || p.tackleCooldown > 0) continue;
-        if (!isDefensiveSlideRole(p)) continue;
+        if (!isDefensiveSlideRole(p) || p.kickTimer>0 || p.ballControlLockout>0) continue;
+        // A player chasing a pass already travelling away cannot slide
+        // backwards into the release. Still allow a defender cutting across.
+        if ((p.x-this.ball.x)*this.ball.vx + (p.z-this.ball.z)*this.ball.vz <= 0) continue;
         const d = p.distTo(this.ball.x, this.ball.z);
         if (d < bestD) {
           bestD = d;
@@ -5199,42 +5232,28 @@ export class Match {
     } else if (kind === FootballState.GOAL_KICK) {
       const dir = this.aimDir(intent, taker);
       const userTake = !this.autoplay && taker.id === this.controlled.id;
-      const hold01 = userTake
-        ? clamp(Math.max(intent.passHold / 1.1, intent.shootHold / 1.15), 0.12, 1)
-        : clamp(0.42 + Math.random() * 0.5, 0.35, 0.95);
-      // Shoot / through / charged pass → long toward strikers; soft tap → short build-up.
-      const wantLong =
-        intent.shoot ||
-        intent.through ||
-        intent.cross ||
-        hold01 > 0.52 ||
-        (!userTake && Math.random() < 0.42);
       const mates = this.teamOf(taker).players;
       const opps = this.opponentsOf(taker);
-      let target: Player | null = null;
-      if (wantLong) {
-        target =
-          chooseGoalKickLongTarget(taker, mates, dir.x || forward, dir.z) ??
-          choosePassTarget(taker, mates, opps, this.ball, dir.x || forward, dir.z, "long", {
-            style: "attack",
-          });
-      } else {
-        target = choosePassTarget(taker, mates, opps, this.ball, dir.x || forward, dir.z, "short", {
-          style: "buildup",
-        });
-      }
-      const aim = goalKickAimPoint(taker, target, wantLong, dir.z);
+      const outlet = chooseKeeperOutlet(taker,mates,opps);
+      const safeShort = outlet && !outlet.sentOff && taker.distTo(outlet.x,outlet.z)<26 &&
+        passingLaneQuality(taker,outlet.x,outlet.z,opps,.5)>.7 &&
+        !opps.some(p=>!p.sentOff && p.distTo(outlet.x,outlet.z)<4);
+      const wantLong = userTake
+        ? intent.shoot || intent.through || intent.cross || intent.passHold > .57
+        : !safeShort || Math.random()<.58;
+      const sideAim = userTake ? dir.z : 0;
+      const target = wantLong
+        ? chooseGoalKickLongTarget(taker,mates,forward,sideAim,opps)
+        : userTake ? choosePassTarget(taker,mates,opps,this.ball,dir.x || forward,dir.z,"short",{style:"buildup"})
+          : outlet;
+      const aim = goalKickAimPoint(taker,target,wantLong,sideAim);
       const tx = aim.x;
       const tz = clampInboundZ(aim.z, TOUCHLINE_SAFE_MARGIN + (wantLong ? 4 : 2));
-      const delivery: PassType = wantLong || (target != null && taker.distTo(tx, tz) >= 28) ? "long" : "short";
-      const kick = passKickVector(this.ball.x, this.ball.z, tx, tz, delivery);
-      const reach = Math.max(1, Math.hypot(tx - this.ball.x, tz - this.ball.z));
-      const scale = goalKickPowerScale(reach, wantLong || delivery === "long");
-      const loft =
-        wantLong || delivery === "long"
-          ? Math.min(Math.max(kick.vy * scale, 5.4), 6.8)
-          : kick.vy;
-      kickBall(this.ball, kick.vx * scale, kick.vz * scale, loft);
+      const delivery = wantLong || taker.distTo(tx,tz)>=28 ? "long" : "short";
+      const kick = delivery==="long"
+        ? longGoalKick(this.ball.x,this.ball.z,tx,tz,this.tuning.ballFrictionMultiplier,this.env.windZ)
+        : passKickVector(this.ball.x,this.ball.z,tx,tz,"short");
+      kickBall(this.ball,kick.vx,kick.vz,kick.vy);
       this.passTargetId = target?.id ?? null;
       this.longPassLanding = { x: tx, z: tz };
       if (delivery === "long") {
