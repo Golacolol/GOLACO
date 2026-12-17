@@ -68,9 +68,48 @@ html, body, #app { margin: 0; height: 100%; overflow: hidden; background: #04110
   padding: 6px 14px;
 }
 .attract-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: max-content;
+  max-width: calc(100% - 16px);
+  padding: 4px 9px;
+  border-radius: 5px;
+  background: rgba(5, 21, 24, .78);
+  font: 500 11px/16px "Helvetica Neue", sans-serif;
+  letter-spacing: normal;
+  white-space: nowrap;
+  overflow: hidden;
   opacity: 0;
   pointer-events: none;
   animation: attract-banner-cycle 60s linear infinite;
+}
+.attract-banner strong { color: #8cf7d0; font-size: 10px; letter-spacing: .06em; }
+.attract-banner > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.attract-banner kbd {
+  display: inline-block;
+  min-width: 15px;
+  margin-right: 4px;
+  padding: 0 3px;
+  border-radius: 3px;
+  color: #061e20;
+  background: #eaf7f4;
+  text-align: center;
+  font: 700 10px/14px "Helvetica Neue", sans-serif;
+}
+@media (max-width: 640px), (max-height: 440px) {
+  .attract-banner {
+    top: calc(47px + max(5px, env(safe-area-inset-top)));
+    gap: 7px;
+    padding: 3px 6px;
+    font-size: 10px;
+  }
+}
+@media (max-width: 520px) {
+  .attract-banner strong, .attract-banner .sim-idle { display: none; }
+}
+@media (max-width: 370px) {
+  .attract-banner .sim-move { display: none; }
 }
 .attract-banner[hidden] {
   display: none !important;

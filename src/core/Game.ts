@@ -1821,9 +1821,30 @@ export class Game {
       this.ui.appendChild(banner);
     }
     const b = this.input.keyboard.bindings;
-    const handback = this.match?.startedInSimulation ? " · IDLE 1s FOR AI" : "";
-    const legend = `${this.simBannerLabel} · ${codeLabel(b.quickBack)}/${codeLabel(b.quickForward)} PASS BACK/FORWARD · ${codeLabel(b.shoot)} SHOOT · MOVE TO TAKE OVER${handback}`;
-    if (banner.textContent !== legend) banner.textContent = legend;
+    const keys = [codeLabel(b.quickBack), codeLabel(b.quickForward), codeLabel(b.shoot)];
+    const handback = this.match?.startedInSimulation ? " · AI after 1s idle" : "";
+    const legend = `${this.simBannerLabel} · ${keys[0]} pass back · ${keys[1]} pass forward · ${keys[2]} shoot · Move to play${handback}`;
+    if (banner.getAttribute("aria-label") !== legend) {
+      banner.setAttribute("aria-label", legend);
+      banner.setAttribute("role", "note");
+      const mode = document.createElement("strong");
+      mode.textContent = this.simBannerLabel;
+      const actions = ["Pass back", "Pass forward", "Shoot"].map((label, i) => {
+        const action = document.createElement("span");
+        const key = document.createElement("kbd");
+        key.textContent = keys[i];
+        action.append(key, label);
+        return action;
+      });
+      const move = document.createElement("span");
+      move.className = "sim-move";
+      move.textContent = "Move to play";
+      const idle = document.createElement("span");
+      idle.className = "sim-idle";
+      idle.textContent = handback;
+      move.append(idle);
+      banner.replaceChildren(mode, ...actions, move);
+    }
     return banner;
   }
 
