@@ -52,6 +52,19 @@ function make(id: string, x: number, z: number, slot: string, side: "home" | "aw
 }
 
 describe("sim overhaul proof", () => {
+  it("cuts across a rolling ball even when the nearest player is behind it", () => {
+    const ball = Object.assign(new Ball(), {x:0,z:0,vx:8,lastTouchSide:"home" as const});
+    const behind = make("behind",-3,0,"CM");
+    const ahead = make("ahead",6,2,"LCB");
+    const manual = make("manual",1,0,"CM");
+    const result = updateTeamAI([behind,ahead,manual],"home",ball,null,1/60,new Set([manual.id]),
+      {autoClosers:false, previousPressingId:behind.id});
+    expect(result.primaryPursuerId).toBe(ahead.id);
+    expect(ahead.desiredX).toBeGreaterThan(3);
+    expect(ahead.vz).toBeLessThan(0);
+    expect(manual.speed).toBe(0);
+  });
+
   it("assigns at most one full-chase primary per side on a loose ball", () => {
     const ball = new Ball();
     ball.x = 4;

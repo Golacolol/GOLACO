@@ -110,7 +110,7 @@ import {
   PENALTY_AREA_LENGTH,
   SPEED_BURST_SHOT_MUL,
 } from "./constants";
-import { InputIntent } from "./controls/InputIntent";
+import { InputIntent, takesOverSimulation } from "./controls/InputIntent";
 import { FootballState } from "./FootballState";
 import { defendGoalX, scorerForWorldGoal } from "./pitch/PitchEnds";
 import { inPenaltyArea } from "./pitch/PitchZones";
@@ -248,6 +248,7 @@ export class Match {
   kickOffTime: string;
   practice: "none" | "spot" = "none";
   spotKick: SpotKickPlacement | null = null;
+  readonly startedInSimulation: boolean;
   autoplay: boolean;
   shotTarget: { x: number; y: number } | null = null;
   passTargetId: string | null = null;
@@ -343,9 +344,6 @@ export class Match {
   private shadows = new ContactShadows();
   private shotMarker: THREE.Mesh;
   private readonly slideTimed = new Map<string, boolean>();
-  /** After a contested ground claim, the losing side cannot remagnet for a beat. */
-  private contestLockSide: "home" | "away" | null = null;
-  private contestLockT = 0;
   /** Brief window after a claim where the carrier can settle — no poke / remagnet scrum. */
   private possessionSecureT = 0;
   /** One resolving ball action per tick (kick / collect / header / tackle). */
@@ -447,6 +445,7 @@ export class Match {
     this.db = db;
     this.miteam = options.miteam ?? null;
     this.userSide = options.userSide;
+    this.startedInSimulation = options.autoplay;
     this.autoplay = options.autoplay;
     this.invertShotY = options.invertShotY ?? false;
     const fixture = options.fixture;
@@ -858,6 +857,30 @@ export class Match {
     this.events.emit("KICKOFF", { kickingTeam: this.kickoffSide });
   }
 
+  private watchIdle = 0;
+
+  /** Called only for watched fixtures, never for normal play or the attract demo. */
+  updateWatchControl(dt: number, input: InputIntent): void {
+    if (this.autoplay) {
+      if (!takesOverSimulation(input)) return;
+      this.watchIdle = 0;
+      this.autoplay = false;
+      if (this.state === FootballState.AUTOPLAY) this.state = FootballState.PLAYING;
+      return;
+    }
+    if (input.anyGameplay || input.quickPass || input.shoot || input.pass ||
+        input.chip || input.through || input.shouldersHeld) {
+      this.watchIdle = 0;
+      return;
+    }
+    this.watchIdle += dt;
+    if (this.watchIdle < 1 - 1e-8) return;
+    this.queuedKick = null;
+    this.shootCharge = 0;
+    this.autoplay = true;
+    if (this.state === FootballState.PLAYING) this.state = FootballState.AUTOPLAY;
+  }
+
   update(dt: number, intent: InputIntent): void {
     this.snapshotPoses();
     this.time += dt;
@@ -1104,7 +1127,8 @@ export class Match {
         }
       }
     }
-    this.guideReceivers(dt, homeSkip, awaySkip);
+    const activeDelivery = this.hasLiveDelivery();
+    if (activeDelivery) this.guideReceivers(dt, homeSkip, awaySkip);
     this.steerPassReceiver(dt, homeSkip, awaySkip);
     this.collectReceiverSkip(homeSkip, awaySkip);
     this.collectOffsideSkip(homeSkip, awaySkip);
@@ -1117,7 +1141,7 @@ export class Match {
     const homeAI = updateTeamAI(this.allPlayers(), "home", this.ball, homePoss, dt, homeSkip, {
       tuning: this.tuning,
       grip: this.env.playerGripMultiplier,
-      kickOff: aiKickOff,
+      kickOff: aiKickOff, activeDelivery, windZ: this.env.windZ,
       combination: this.combination,
       keeperHold: !!this.possessing?.isGK,
       setPiece: this.activeSetPieceContext(),
@@ -1135,7 +1159,7 @@ export class Match {
     const awayAI = updateTeamAI(this.allPlayers(), "away", this.ball, homePoss, dt, awaySkip, {
       tuning: this.tuning,
       grip: this.env.playerGripMultiplier,
-      kickOff: aiKickOff,
+      kickOff: aiKickOff, activeDelivery, windZ: this.env.windZ,
       combination: this.combination,
       keeperHold: !!this.possessing?.isGK,
       setPiece: this.activeSetPieceContext(),
@@ -1203,11 +1227,7 @@ export class Match {
       }
     }
     if (homeSave === "parry" || awaySave === "parry") {
-      this.clearAftertouch();
-      this.passTargetId = null;
-      this.pendingPassFrom = null;
-      this.longPassLanding = null;
-      this.incomingShot = false;
+      this.releaseDelivery();
       this.toast("SAVE");
       this.stadium.crowd.setReaction(homeSave === "parry" ? "HOME" : "AWAY", "cheer", 0.72);
       this.stadium.crowd.setReaction(homeSave === "parry" ? "AWAY" : "HOME", "down", 0.28);
@@ -1228,8 +1248,6 @@ export class Match {
       if (wait.t <= 0) this.pendingThrowStepIn = null;
     }
 
-    this.contestLockT = Math.max(0, this.contestLockT - dt);
-    if (this.contestLockT <= 0) this.contestLockSide = null;
     this.possessionSecureT = Math.max(0, this.possessionSecureT - dt);
 
     this.applyAftertouchWindow(intent, dt);
@@ -1334,8 +1352,7 @@ export class Match {
       stepBall(this.ball, dt, this.tuning.ballFrictionMultiplier, this.env.windZ);
       if (this.incomingShot) this.handleInterceptions();
       if (hitGoalFrame(this.ball, x, y, z, dt)) {
-        this.clearAftertouch();
-        this.incomingShot = false;
+        this.releaseDelivery();
         this.toast("WOODWORK");
       }
       clampBallSoft(this.ball);
@@ -1457,20 +1474,9 @@ export class Match {
         : null;
     const contest = duel?.winner ?? this.contestForBall();
     if (!contest) return;
-    const heightM = contest.height || 1.82;
-    const designated = !!this.passTargetId && contest.id === this.passTargetId;
-    const yCap = aerial ? Math.min(3.35, 1.55 + heightM * 0.85) : Math.min(1.72, 0.55 + heightM * 0.55);
-    const speedCap = aerial
-      ? 22 + (contest.attrs.jumping ?? contest.attrs.heading ?? 50) * 0.06
-      : (designated ? 13.5 : 10) + contest.attrs.control * 0.06;
-    const { reach } = aerial
-      ? aerialContestReach(contest, speed)
-      : {
-          reach:
-            collectSpeed *
-            (designated ? 1.28 : 0.94 + Math.min(0.14, (heightM - 1.7) * 0.35)),
-        };
-    if (contest.distTo(this.ball.x, this.ball.z) < reach && speed < speedCap && this.ball.y < yCap) {
+    if (!aerial || (contest.distTo(this.ball.x, this.ball.z) < aerialContestReach(contest, speed).reach &&
+        speed < 22 + (contest.attrs.jumping ?? contest.attrs.heading ?? 50) * .06 &&
+        this.ball.y < Math.min(3.35, 1.55 + (contest.height || 1.82) * .85))) {
       const wasAerial = aerial || this.incomingAerial;
       const contested = !!duel?.contested || this.opponentsOf(contest).some((o) => o.distTo(this.ball.x, this.ball.z) < 2.6);
       if (
@@ -1518,17 +1524,23 @@ export class Match {
     const ballSpeed = Math.hypot(this.ball.vx, this.ball.vz);
     const near: Player[] = [];
     for (const p of this.allPlayers()) {
-      if (p.kickTimer > 0 || p.sliding || p.slideRecoverTimer > .18 || p.isGK) continue;
+      if (p.sentOff || p.kickTimer > 0 || p.sliding || p.slideRecoverTimer > .18 || p.isGK) continue;
       if (this.offsidePassIds.has(p.id)) continue;
       // Throw-in taker must not reclaim until someone else has touched the ball.
       if (this.throwInOpen && this.throwInTakerId && p.id === this.throwInTakerId) continue;
-      if (this.contestLockSide && p.side === this.contestLockSide && this.contestLockT > 0) continue;
       if (aerial) {
         const { reach, yMax } = aerialContestReach(p, ballSpeed);
         if (p.distTo(this.ball.x, this.ball.z) < reach && this.ball.y < yMax) near.push(p);
       } else {
-        const reach = ballSpeed < 0.85 ? 2.2 : 1.45;
-        if (p.distTo(this.ball.x, this.ball.z) < reach && this.ball.y < 1.7) near.push(p);
+        // Filter before ranking so an unreachable winner cannot veto a valid pickup.
+        if (p.ballControlLockout > 0) continue;
+        const height = p.height || 1.82;
+        const designated = p.id === this.passTargetId;
+        const reach = (ballSpeed < .85 ? 1.55 : 1.42) *
+          (designated ? 1.28 : .94 + Math.min(.14, (height - 1.7) * .35));
+        if (p.distTo(this.ball.x, this.ball.z) < reach &&
+            ballSpeed < (designated ? 13.5 : 10) + p.attrs.control * .06 &&
+            this.ball.y < Math.min(1.72, .55 + height * .55)) near.push(p);
       }
     }
     if (near.length === 0) return null;
@@ -1544,17 +1556,14 @@ export class Match {
     const duel = resolveGroundDuel(near, this.ball, Math.random, this.tuning.groundContestUpsetMultiplier, {
       // Prefer the side that just played the ball so passes aren't instantly flipped.
       favorSide: this.ball.lastTouchSide === "home" || this.ball.lastTouchSide === "away" ? this.ball.lastTouchSide : null,
-      favorBonus: this.pendingPassFrom || this.passTargetId ? 0.55 : 0.28,
+      favorBonus: this.passTargetId || this.longPassLanding ? 0.55 : 0,
       // GK / restart outlets (often LB/RB) must win the claim vs rushing attackers.
       favorPlayerId: this.passTargetId,
       favorPlayerBonus: this.passTargetId ? 1.55 : 0,
     });
     if (!duel) return null;
-    if (duel.contested) {
-      const loserSide = duel.winner.side === "home" ? "away" : "home";
-      this.contestLockSide = loserSide;
-      this.contestLockT = Math.max(this.contestLockT, 0.78 + (1 - clamp(duel.margin, 0, 1.2)) * 0.42);
-    }
+    // Only the beaten challenger needs time to regain balance.
+    if (duel.loser) duel.loser.ballControlLockout = Math.max(duel.loser.ballControlLockout, .18);
     return duel.winner;
   }
 
@@ -1767,6 +1776,9 @@ export class Match {
       });
       player.firstTouchTimer = touch.firstTouchTimer;
       if (touch.lost) {
+        this.releaseDelivery();
+        this.ball.lastTouchId = player.id;
+        this.ball.lastTouchSide = player.side;
         this.ballState = "loose";
         this.stats.looseBalls += 1;
         player.ballControlLockout = Math.max(player.ballControlLockout, 0.28);
@@ -3540,12 +3552,13 @@ export class Match {
         ricochetOffDefender(this.ball, blocker, passer.side, { power: speed });
         this.ball.lastTouchId = blocker.id;
         this.ball.lastTouchSide = blocker.side;
-        this.incomingShot = false;
-        this.clearAftertouch();
+        this.releaseDelivery();
         this.stats.turnovers += 1;
       }
       return;
     }
+    // Loose rebounds are resolved by the same ground contest for both sides.
+    if (!this.passTargetId && !this.longPassLanding && !this.incomingAerial) return;
     const pred = this.ball.x + this.ball.vx * 0.12;
     const predZ = this.ball.z + this.ball.vz * 0.12;
     const thief = interceptCandidate(passer.x, passer.z, pred, predZ, this.ball.y, this.opponentsOf(passer));
@@ -3796,6 +3809,30 @@ export class Match {
       inPenaltyArea(this.ball.x, this.ball.z, "home", this.endsFlipped) ||
       inPenaltyArea(this.ball.x, this.ball.z, "away", this.endsFlipped)
     );
+  }
+
+  private releaseDelivery(): void {
+    this.clearAftertouch();
+    this.passTargetId = null;
+    this.pendingPassFrom = null;
+    this.longPassLanding = null;
+    this.incomingShot = this.incomingAerial = false;
+    this.setPieceDelivery = null;
+  }
+
+  private hasLiveDelivery(): boolean {
+    if (this.possessing) return false;
+    if (this.incomingShot) return true;
+    if (!this.passTargetId && !this.longPassLanding && !this.incomingAerial) return false;
+    // A stranded pass is open to either team. Preserve the original offside snapshot.
+    if (this.ball.y < .55 && this.ball.vy < .35 && Math.hypot(this.ball.vx,this.ball.vz) < 3) {
+      const receiver = this.passTargetId && this.playerById(this.passTargetId);
+      if (!receiver || receiver.distTo(this.ball.x,this.ball.z) > 3) {
+        this.releaseDelivery();
+        return false;
+      }
+    }
+    return true;
   }
 
   private guideReceivers(dt: number, homeSkip: Set<string>, awaySkip: Set<string>): void {
@@ -5296,8 +5333,7 @@ export class Match {
     this.slideTimed.clear();
     this.pendingPassFrom = this.lastPassFrom = this.assistCandidate = null;
     this.recentPassIds = [];
-    this.contestLockSide = null;
-    this.contestLockT = this.aiAct = this.switchLock = this.shootCharge = 0;
+    this.aiAct = this.switchLock = this.shootCharge = 0;
     this.pressingWithPass = this.incomingAerial = this.throwInOpen = false;
     this.setPieceDelivery = this.advantage = null;
     this.pendingThrowStepIn = null;

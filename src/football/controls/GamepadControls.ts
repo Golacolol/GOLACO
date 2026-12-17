@@ -61,7 +61,7 @@ export class GamepadControls {
     }
     this.passLatch = a;
 
-    intent.shouldersHeld = lb || rb;
+    intent.shouldersHeld ||= lb || rb;
     if (b && !this.shootLatch) intent.shootPressed = true;
     if (b) {
       intent.shootHeld = true;

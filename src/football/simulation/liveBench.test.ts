@@ -264,6 +264,71 @@ describe("watching a live fixture", () => {
     },new EventBus());
   }
 
+  it.each(["home","away"] as const)("recovers a rolling rebound after the %s keeper touched it", async side => {
+    const match = await watchFixture();
+    try {
+      match.startPlay();
+      match.state = FootballState.AUTOPLAY;
+      match["clearOwner"]();
+      const defender = match[side].players.find(p => p.slot.includes("CB"))!;
+      const sign = defender.attackSign;
+      for (const p of match.allPlayers()) {
+        if (!p.isGK) p.x = sign*15;
+      }
+      Object.assign(defender,{x:-31*sign,z:5,vx:0,vz:0,kickTimer:0});
+      Object.assign(match.ball,{x:-33*sign,y:.12,z:0,vx:3*sign,vy:0,vz:0,
+        lastTouchSide:side,lastTouchId:match[side].gk().id});
+      const input = new InputIntent();
+      for (let i=0; i<100 && !match.possessing; i++) match.update(1/60,input);
+      expect(match.possessing?.id).toBe(defender.id);
+    } finally { match.dispose(); }
+  });
+
+  it("keeps teammates eligible when a challenger loses a ground duel", async () => {
+    const match = await watchFixture();
+    try {
+      match.startPlay();
+      match["clearOwner"]();
+      Object.assign(match.ball,{x:0,z:0,y:.12,vx:0,vy:0,vz:0});
+      for (const p of match.allPlayers()) p.x = 20;
+      const challengers = [match.home,match.away].map(team => team.players.find(p=>!p.isGK)!);
+      for (const p of challengers) Object.assign(p,{x:.6*p.attackSign,z:0,kickTimer:0});
+      const winner = match["contestForBall"]()!;
+      const loser = challengers.find(p=>p!==winner)!;
+      expect(loser.ballControlLockout).toBeGreaterThan(0);
+      winner.x = 10;
+      const cover = match[loser.side].players.find(p=>!p.isGK && p!==loser)!;
+      Object.assign(cover,{x:1,z:0,kickTimer:0});
+      expect(match["contestForBall"]()?.id).toBe(cover.id);
+    } finally { match.dispose(); }
+  });
+
+  it("hands back watched play after one idle second and allows another intervention", async () => {
+    const match = await watchFixture();
+    try {
+      match.startPlay();
+      match.state = FootballState.AUTOPLAY;
+      const move = Object.assign(new InputIntent(), {moveX:1, anyGameplay:true});
+      const idle = Object.assign(new InputIntent(), {zoomIn:true});
+      for (const fps of [30,60,120]) {
+        match.updateWatchControl(1/fps,move);
+        expect(match.state).toBe(FootballState.PLAYING);
+        for (let i=0;i<fps-1;i++) match.updateWatchControl(1/fps,idle);
+        match.updateWatchControl(1/fps,move);
+        for (let i=0;i<fps-1;i++) match.updateWatchControl(1/fps,idle);
+        expect(match.autoplay).toBe(false);
+        match.updateWatchControl(1/fps,idle);
+        expect(match.autoplay).toBe(true);
+        expect(match.state).toBe(FootballState.AUTOPLAY);
+      }
+      match.state = FootballState.KICK_OFF;
+      match.updateWatchControl(.01, move);
+      match.updateWatchControl(1, idle);
+      expect(match.state).toBe(FootballState.KICK_OFF);
+      expect(match.autoplay).toBe(true);
+    } finally { match.dispose(); }
+  });
+
   it("starts with the previewed strips and custom away shape after switching sides", async () => {
     const db = await GameDatabase.load(new SaveManager());
     const fixture = buildLabFixture(db,"classic_arsenal_2003_04","classic_chelsea_2004_05",180,"watch");
@@ -360,7 +425,7 @@ describe("watching a live fixture", () => {
       match.startPlay();
       match.poseFrame(.5);
       expect(match["sceneRoot"].visible).toBe(true);
-      const positions = match["allPlayers"]().map(p=>[p.mesh!.position.x,p.mesh!.position.z].join(","));
+      const positions = match.allPlayers().map(p=>[p.mesh!.position.x,p.mesh!.position.z].join(","));
       expect(new Set(positions).size).toBe(22);
       expect(match["shadows"].mesh.count).toBeGreaterThan(22);
     } finally { match.dispose(); }
@@ -801,6 +866,8 @@ describe("watching a live fixture", () => {
                carrier.distTo(p.x,p.z)<25 && p.x*carrier.attackSign<20)) continue;
           input.quickPass = action;
           input.shootPressed = !action;
+          input.anyGameplay = true;
+          match.updateWatchControl(1/60,input);
           const before = action ? match.stats.passes : match.stats.shots;
           match.update(1/60,input);
           expect(match.autoplay).toBe(true);

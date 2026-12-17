@@ -106,6 +106,7 @@ export class KeyboardControls {
 
     const quick = this.held(b.quickBack) ? -1 : this.held(b.quickForward) ? 1 : 0;
     if (quick && quick !== this.quickLatch) intent.quickPass = quick;
+    if (quick) intent.shouldersHeld = true;
     this.quickLatch = quick;
     const cross = this.held(b.cross);
     if (cross && !this.crossLatch) intent.cross = true;

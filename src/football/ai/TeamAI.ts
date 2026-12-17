@@ -1,3 +1,4 @@
+import { recoveryRun } from "./LooseBall";
 import { wantsShield } from "../players/Shield";
 import { offsideLineX } from "../rules/Offside";
 import { combinationTarget, type Combination } from "./CombinationPlay";
@@ -22,7 +23,6 @@ import {
 } from "./DefensiveAI";
 import {
   classifyFootballRole,
-  designatePursuers,
   mustChaseLoose,
   roleShapeTarget,
   teamMatchPhase,
@@ -77,6 +77,8 @@ export function updateTeamAI(
     minute01?: number;
     /** Team play-style (route one vs possession). */
     playStyle?: PlayStyleProfile;
+    activeDelivery?: boolean;
+    windZ?: number;
     /** Sticky presser id from the previous tick for this side. */
     previousPressingId?: string | null;
   },
@@ -84,8 +86,7 @@ export function updateTeamAI(
   const us = players.filter((p) => p.side === side);
   const them = players.filter((p) => p.side !== side);
   const looseBall = possessingSide == null;
-  // Our pass / loose ball after our touch stays attacking so support runs form in flight.
-  const inFlightAttack = looseBall && ball.lastTouchSide === side;
+  const inFlightAttack = looseBall && !!extras?.activeDelivery && ball.lastTouchSide === side;
   const defending = possessingSide !== side && !inFlightAttack;
   const autoClosers = extras?.autoClosers !== false;
   const forced = (extras?.forceClosers ?? []).filter(
@@ -140,16 +141,12 @@ export function updateTeamAI(
       if (!have.has(p.id) && closers.length < closerSlots) closers = [...closers, p];
     }
   }
-  // Loose ball: designated pursuers, capped at the closer slots (one unless intentional double).
-  // Skip when this is OUR pass in flight — teammates should offer support, not swarm the ball.
-  if (looseBall && !inFlightAttack && !extras?.kickOff && !extras?.keeperHold && autoClosers) {
-    const pursuers = designatePursuers(us, ball, closerSlots);
-    const ids = new Set(closers.map((p) => p.id));
-    for (const p of pursuers) {
-      if (!ids.has(p.id)) closers = [...closers, p].slice(0, closerSlots);
-    }
-    if (!closers.length) closers = pursuers;
-  }
+  // Recovery is independent of the user's press command. Never steer a skipped player.
+  const free = looseBall && !extras?.activeDelivery && !extras?.kickOff &&
+    !extras?.keeperHold && !extras?.setPiece;
+  const recovery = free ? recoveryRun(us, ball, skipIds, extras?.previousPressingId,
+    extras?.tuning?.ballFrictionMultiplier, extras?.windZ, extras?.tuning?.maxSpeedMultiplier) : null;
+  if (free) closers = recovery ? [recovery.player] : [];
   if (closers.length > closerSlots) closers = closers.slice(0, closerSlots);
   const primaryPursuer = closers[0] ?? null;
   // Second man only on an intentional double-team. Auto "contain support" was still
@@ -327,6 +324,19 @@ export function updateTeamAI(
           drainMul: (moveEx.drainMul ?? 1) * 0.3,
         });
       }
+      continue;
+    }
+    if (recovery?.player === p) {
+      p.desiredX = recovery.x;
+      p.desiredZ = recovery.z;
+      const distance = p.distTo(recovery.x, recovery.z);
+      const wait = distance < .35;
+      movePlayer(p, dt, wait ? 0 : recovery.x-p.x, wait ? 0 : recovery.z-p.z,
+        distance > 2.5, false, {
+          ...moveEx, hasBall: false, pressure: 0,
+          speedMul: (moveEx.speedMul ?? 1)*clamp(distance/1.6,.3,1),
+          facingHints: wait ? [{dirX:ball.x-p.x,dirZ:ball.z-p.z,priority:65}] : undefined,
+        });
       continue;
     }
     let target = { x: p.anchorX, z: p.anchorZ };

@@ -1821,7 +1821,8 @@ export class Game {
       this.ui.appendChild(banner);
     }
     const b = this.input.keyboard.bindings;
-    const legend = `${this.simBannerLabel} · ${codeLabel(b.quickBack)}/${codeLabel(b.quickForward)} PASS BACK/FORWARD · ${codeLabel(b.shoot)} SHOOT · MOVE TO TAKE OVER`;
+    const handback = this.match?.startedInSimulation ? " · IDLE 1s FOR AI" : "";
+    const legend = `${this.simBannerLabel} · ${codeLabel(b.quickBack)}/${codeLabel(b.quickForward)} PASS BACK/FORWARD · ${codeLabel(b.shoot)} SHOOT · MOVE TO TAKE OVER${handback}`;
     if (banner.textContent !== legend) banner.textContent = legend;
     return banner;
   }
@@ -2225,9 +2226,10 @@ export class Game {
         this.renderPause();
         return;
       }
-      if (this.match.autoplay && takesOverSimulation(intent)) {
+      if (this.match.startedInSimulation) {
+        this.match.updateWatchControl(dt, intent);
+      } else if (this.match.autoplay && takesOverSimulation(intent)) {
         this.match.autoplay = false;
-        if (this.watchSim) this.watchSim = false;
         if (this.match.state === FootballState.AUTOPLAY) this.match.state = FootballState.PLAYING;
         void this.audio.retryStadiumIfNeeded();
       } else if (!this.match.autoplay && this.input.idleSeconds() > AUTOPLAY_IDLE_SECONDS) {

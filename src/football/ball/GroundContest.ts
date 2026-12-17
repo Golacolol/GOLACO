@@ -60,7 +60,7 @@ export function resolveGroundDuel(
     favorPlayerId?: string | null;
     favorPlayerBonus?: number;
   },
-): { winner: Player; contested: boolean; margin: number } | null {
+): { winner: Player; loser?: Player; contested: boolean; margin: number } | null {
   if (!challengers.length) return null;
   if (challengers.length === 1) {
     return { winner: challengers[0]!, contested: false, margin: 1.5 };
@@ -103,7 +103,7 @@ export function resolveGroundDuel(
   if (Math.abs(a - b) < 0.45 * upsetMul && rng() < upset) {
     winner = winner === bestHome.p ? bestAway.p : bestHome.p;
   }
-  return { winner, contested: true, margin: Math.abs(a - b) };
+  return { winner, loser: winner === bestHome.p ? bestAway.p : bestHome.p, contested: true, margin: Math.abs(a - b) };
 }
 
 /** Absolute facing delta in radians (shortest path). */
