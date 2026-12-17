@@ -1,6 +1,8 @@
 export interface GoalEvent {
   scoringTeam: "home" | "away";
   scorerId: string;
+  ownGoal?: boolean;
+  period?: 1 | 2;
   scorerName: string;
   scorerNumber: number;
   assistId?: string;
@@ -15,7 +17,8 @@ export function createGoalEvent(partial: GoalEvent): GoalEvent {
   return { ...partial };
 }
 
-export function goalMinuteLabel(elapsed: number, duration: number): string {
-  const mins = Math.max(1, Math.round((elapsed / Math.max(1, duration)) * 90));
+export function goalMinuteLabel(elapsed: number, duration: number, period?: 1 | 2): string {
+  const mins = Math.max(1, Math.ceil((elapsed / Math.max(1, duration)) * 90));
+  if (period && mins > period*45) return `${period*45}+${mins-period*45}'`;
   return `${mins}'`;
 }

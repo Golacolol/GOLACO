@@ -1067,8 +1067,7 @@ function animateTarget(player: Player, dt: number, _time: number): void {
     // Overhead throw-in: both arms up and forward, plant the feet.
     mesh.rotation.z = 0;
     mesh.rotation.x = 0;
-    player.y = 0.04;
-    mesh.position.y = player.y;
+    mesh.position.y = 0;
     poseLimbs({ la: -2.55, ra: -2.55, ll: -0.08, rl: 0.06, lf: 0.2, rf: 0.18, lean: -0.12 });
     rig.leftFore.rotation.x = -0.55;
     rig.rightFore.rotation.x = -0.55;

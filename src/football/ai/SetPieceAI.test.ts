@@ -182,3 +182,33 @@ describe("set pieces", () => {
     expect(Math.abs(cbSpot.x)).toBeGreaterThan(HALF_LENGTH - 20);
   });
 });
+
+it("spreads a five-player wall on both ends, keeps runners onside and excludes dismissals", () => {
+  const slots = ["GK","LB","LCB","RCB","RB","LCM","RCM","LM","RM","LST","RST"];
+  for (const endsFlipped of [false,true]) for (const z of [-8,0,8]) {
+    const dir = endsFlipped ? -1 : 1;
+    const players = (["home","away"] as const).flatMap(side=>slots.map(slot=>{
+      const p=make(side+slot,slot,side);
+      p.attackSign=(side==="home"?dir:-dir) as 1|-1;
+      return p;
+    }));
+    const ballX=dir*(HALF_LENGTH-20);
+    const ctx={kind:"FREE_KICK" as const, takingSide:"home" as const, ballX, ballZ:z, endsFlipped, takerId:"homeLM"};
+    players.find(p=>p.id==="awayRM")!.sentOff=true;
+    const marks=applySetPieceShape(players,ctx);
+    expect(marks.has("awayRM")).toBe(false);
+    const opponents=players.filter(p=>p.side==="away"&&!p.sentOff);
+    const wall=opponents.filter(p=>p.distTo(ballX,z)<9.6);
+    expect(wall).toHaveLength(5);
+    for(const p of opponents) expect(p.distTo(ballX,z)).toBeGreaterThanOrEqual(9.15);
+    const line=opponents.map(p=>p.x*dir).sort((a,b)=>b-a)[1];
+    for(const p of players.filter(p=>p.side==="home")) {
+      expect(p.x*dir).toBeLessThanOrEqual(line);
+      for (const q of wall) expect(p.distTo(q.x,q.z)).toBeGreaterThan(1);
+    }
+    for(const p of wall) {
+      const nearest=Math.min(...wall.filter(q=>q!==p).map(q=>p.distTo(q.x,q.z)));
+      expect(nearest).toBeCloseTo(.68);
+    }
+  }
+});

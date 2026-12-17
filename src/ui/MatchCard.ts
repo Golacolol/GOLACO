@@ -1,6 +1,7 @@
 import type { Match } from "../football/Match";
 import { DEFAULT_KICK_OFF_TIME, MATCH_CARD_FADE_LEAD } from "../football/constants";
 import { goalMinuteLabel } from "../football/GoalEvent";
+import { escapeHtml } from "./playerCardShared";
 import { teamBadgeHtml } from "./Portrait";
 
 export type MatchCardPhase = "kickoff" | "goal" | "half" | "full";
@@ -32,7 +33,7 @@ export class MatchCard {
   }
 
   show(match: Match, phase: MatchCardPhase): void {
-    const key = `${phase}|${match.homeScore}|${match.awayScore}|${match.goals.length}`;
+    const key = `${match.home.record.id}|${match.away.record.id}|${phase}|${match.homeScore}|${match.awayScore}|${match.goals.length}`;
     if (!this.root.hidden && this.shownKey === key) return;
     this.shownKey = key;
     this.root.classList.remove("fade-out");
@@ -40,7 +41,15 @@ export class MatchCard {
     const homeGoals = match.goals.filter((g) => g.scoringTeam === "home");
     const awayGoals = match.goals.filter((g) => g.scoringTeam === "away");
     const duration = match.clock.duration;
-    const scorers = matchCardShowsScorers(phase)
+    this.root.dataset.phase = phase;
+    this.root.setAttribute("role","status");
+    this.root.style.setProperty("--home-strip",match.home.kit.shirt);
+    this.root.style.setProperty("--away-strip",match.away.kit.shirt);
+    const latest = match.lastGoal;
+    const goal = phase === "goal" && latest;
+    const scorers = goal
+      ? `<div class="match-card-scorer"><b>${escapeHtml(goal.scorerName)}</b> ${goal.ownGoal ? " (OG)" : ""} <time>${goalMinuteLabel(goal.gameTime,duration,goal.period)}</time></div>`
+      : matchCardShowsScorers(phase) && match.goals.length
       ? `<div class="match-card-scorers">
             <div>${scorerLines(homeGoals, duration) || "—"}</div>
             <div>${scorerLines(awayGoals, duration) || "—"}</div>
@@ -48,13 +57,14 @@ export class MatchCard {
       : "";
     const home = match.home.record;
     const away = match.away.record;
+    const label = goal ? `GOAL · ${escapeHtml((goal.scoringTeam === "home" ? home : away).name)}` : matchCardLabel(phase);
     this.root.innerHTML = `
-      <div class="match-card-phase">${matchCardLabel(phase)}</div>
+      <div class="match-card-phase">${label}</div>
       <div class="match-card-teams">
         <div class="match-card-club">
           <div class="match-card-club-text">
-            <strong>${home.abbreviation}</strong>
-            <span>${home.name}</span>
+            <strong>${escapeHtml(home.abbreviation)}</strong>
+            <span>${escapeHtml(home.name)}</span>
           </div>
           ${teamBadgeHtml(home, { className: "match-card-crest", size: 52 })}
         </div>
@@ -66,13 +76,14 @@ export class MatchCard {
         <div class="match-card-club away">
           ${teamBadgeHtml(away, { className: "match-card-crest", size: 52 })}
           <div class="match-card-club-text">
-            <strong>${away.abbreviation}</strong>
-            <span>${away.name}</span>
+            <strong>${escapeHtml(away.abbreviation)}</strong>
+            <span>${escapeHtml(away.name)}</span>
           </div>
         </div>
       </div>
-      <div class="match-card-meta">${match.stadium.record.name} · ${match.kickOffTime || DEFAULT_KICK_OFF_TIME}</div>
       ${scorers}
+      ${goal ? (match.autoplay ? "" : '<div class="match-card-meta">Enter / Space to continue</div>') :
+        `<div class="match-card-meta">${escapeHtml(match.stadium.record.name)}${phase === "kickoff" ? " · " + escapeHtml(match.kickOffTime || DEFAULT_KICK_OFF_TIME) : ""}</div>`}
     `;
   }
 
@@ -94,6 +105,6 @@ export class MatchCard {
 
 function scorerLines(goals: Match["goals"], duration: number): string {
   return goals
-    .map((g) => `<span>${g.scorerName} ${goalMinuteLabel(g.gameTime, duration)}</span>`)
+    .map((g) => `<span>${escapeHtml(g.scorerName)} ${g.ownGoal ? "(OG) " : ""}${goalMinuteLabel(g.gameTime, duration, g.period)}</span>`)
     .join("");
 }

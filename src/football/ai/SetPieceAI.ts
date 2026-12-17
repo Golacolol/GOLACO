@@ -19,6 +19,7 @@ export interface SetPieceContext {
   endsFlipped?: boolean;
   /** Optional delivery script — shapes attacking runs. */
   script?: SetPieceScript;
+  marks?: ReadonlyMap<string, Mark>;
   /** After the kick: hold box shape and contest the flight instead of pushing out. */
   phase?: "setup" | "delivery";
   /** Predicted / scripted landing for delivery-phase contests. */
@@ -76,18 +77,114 @@ export function setPieceTarget(player: Player, ctx: SetPieceContext): { x: numbe
   return throwInSpot(player, ctx, attacking);
 }
 
-export function applySetPieceShape(players: Player[], ctx: SetPieceContext, opts?: { soft?: boolean }): void {
+type Mark = {x: number; z: number};
+
+/** Plan the two teams together. Slot hashes alone collide in mirrored formations. */
+export function planSetPieceMarks(players: Player[], ctx: SetPieceContext): Map<string,Mark> {
+  const marks = new Map<string,Mark>();
+  const active = players.filter(p => !p.sentOff && p.id !== ctx.takerId);
+  const attackers = active.filter(p => !p.isGK && p.side === ctx.takingSide);
+  const defenders = active.filter(p => !p.isGK && p.side !== ctx.takingSide);
+  const goal = defendGoalX(ctx.takingSide === "home" ? "away" : "home", !!ctx.endsFlipped);
+  const dir = Math.sign(goal);
+  if (ctx.kind === "PENALTY") {
+    const lineup = [...defenders, ...attackers].sort((a,b)=>a.anchorZ-b.anchorZ || a.id.localeCompare(b.id));
+    lineup.forEach((p,i)=>{
+      const z = (i-(lineup.length-1)/2)*1.82;
+      const arc = Math.sqrt(Math.max(0,9.4**2-z*z));
+      const d = Math.max(PENALTY_AREA_LENGTH+.65,11+arc);
+      marks.set(p.id,{x:goal-dir*d,z});
+    });
+    for (const p of active.filter(p=>p.isGK)) {
+      marks.set(p.id,p.side === ctx.takingSide ? setPieceTarget(p,ctx) : {x:goal,z:0});
+    }
+    return marks;
+  }
+  const side = Math.sign(ctx.ballZ || 1);
+  const depth = (goal-ctx.ballX)*dir;
+  const dist = Math.hypot(depth,ctx.ballZ);
+  const corner = ctx.kind === "CORNER";
+  const fk = ctx.kind === "FREE_KICK";
+  const close = fk && dist <= 36 && depth > 10;
+  const count = !close ? 0 : Math.min(defenders.length, Math.abs(ctx.ballZ)>18 ? 2 : dist<24 ? 5 : dist<30 ? 4 : 3);
+  const rank = (p: Player) => ({mid:0,wide:1,st:2,fb:3,cb:4,gk:5})[setPieceRole(p)];
+  defenders.sort((a,b)=>rank(a)-rank(b) || b.height-a.height || a.id.localeCompare(b.id));
+  const wall = defenders.slice(0,count);
+  const near = side*1.55;
+  const angle = Math.atan2(near-ctx.ballZ,goal-ctx.ballX);
+  const ux = Math.cos(angle), uz = Math.sin(angle);
+  wall.forEach((p,i)=>{
+    const offset = (i-(count-1)*.5)*.68;
+    marks.set(p.id,{x:ctx.ballX+9.32*ux-offset*uz,z:ctx.ballZ+9.32*uz+offset*ux});
+  });
+  const used = [...marks.values(),{x:ctx.ballX,z:ctx.ballZ}];
+  const reserve = (p:Player, target:Mark) => {
+    const minimum = p.side === ctx.takingSide ? 1.65 : fk ? 9.24 : corner ? 10.22 : 2.15;
+    const cx = corner ? Math.sign(ctx.ballX)*HALF_LENGTH : ctx.ballX;
+    const cz = corner ? side*HALF_WIDTH : ctx.ballZ;
+    // Search both sides of the assigned mark, including along the touchline.
+    for (let k=0;k<140;k++) {
+      const radius = k ? 1.45*(1+Math.floor((k-1)/12)) : 0;
+      const x = clamp(target.x + radius*Math.cos(k*Math.PI/6),-HALF_LENGTH+.6,HALF_LENGTH-.6);
+      const z = clamp(target.z + radius*Math.sin(k*Math.PI/6),-HALF_WIDTH+.6,HALF_WIDTH-.6);
+      if (Math.hypot(x-cx,z-cz)<minimum || used.some(m=>Math.hypot(x-m.x,z-m.z)<1.45)) continue;
+      marks.set(p.id,{x,z});
+      used.push({x,z});
+      return;
+    }
+    marks.set(p.id,target);
+  };
+  const order: Record<SetPieceRole,number> = {st:0,cb:1,wide:2,mid:3,fb:4,gk:5};
+  attackers.sort((a,b)=>order[setPieceRole(a)]-order[setPieceRole(b)] || b.height-a.height);
+  const line = clamp(depth-10, 6, 15);
+  const lanes = [4.6,-4.6,8.8,-8.8,13,-13,18,-18,22,-22];
+  const fromGoal = (d:number,z:number) => ({x:goal-dir*d,z:z*side});
+  for (const p of active.filter(p=>p.isGK)) {
+    const keeper = setPieceTarget(p,ctx);
+    if (count && p.side !== ctx.takingSide) keeper.z = clamp(ctx.ballZ*.095-side*.92,-2.2,2.2);
+    reserve(p,keeper);
+  }
+  const box = [[6,3],[8,-4],[10,1],[11,-8],[14,7],[17,-3],[21,0],[39,8],[42,-8]];
+  const cover = [[4,2.7],[5,-4],[8,0],[10,-6],[12,6],[15,-2],[17,5],[10,15],[20,-9],[35,2]];
+  // Centre backs mark the box first. Keep a counter outlet and two covering players.
+  defenders.slice(count).reverse().forEach((p,i)=>{
+    let m = setPieceTarget(p,ctx);
+    if (corner) m = fromGoal(cover[i][0],cover[i][1]);
+    if (close) m = fromGoal(line+(i%2)*.8,lanes[i]);
+    reserve(p,m);
+  });
+  attackers.forEach((p,i)=>{
+    let m = setPieceTarget(p,ctx);
+    if (corner) m = i===5 ? fromGoal(6,HALF_WIDTH-4) : fromGoal(box[i][0],box[i][1]);
+    if (close) {
+      if (i<4) m = fromGoal(line+2.3+(i%2),lanes[i]);
+      else if (i===4) m = fromGoal(depth+1,Math.abs(ctx.ballZ)+4.6);
+      else if (i===5) m = fromGoal(depth+5,Math.abs(ctx.ballZ)-7);
+      else m = fromGoal(depth+9+(i-6)*3,lanes[i-6]*1.7);
+    }
+    reserve(p,m);
+  });
+  return marks;
+}
+
+export function applySetPieceShape(players: Player[], ctx: SetPieceContext, opts?: { soft?: boolean }) {
+  const grouped = ctx.kind !== "GOAL_KICK";
+  const marks = grouped ? planSetPieceMarks(players,ctx) : new Map<string,Mark>();
   for (const p of players) {
-    const t = setPieceTarget(p, ctx);
-    if (ctx.takerId && p.id === ctx.takerId) continue;
+    if (p.sentOff || p.id === ctx.takerId) continue;
+    const t = marks.get(p.id) ?? setPieceTarget(p,ctx);
     p.desiredX = t.x;
     p.desiredZ = t.z;
     if (opts?.soft) continue;
+    p.sliding = false;
+    p.slideTimer = p.slideRecoverTimer = p.throwTimer = p.diveTimer = p.jumpTimer = p.y = 0;
+    p.kickTimer = p.kickDuration = p.pokeTimer = 0;
     p.x = t.x;
     p.z = t.z;
-    p.vx = 0;
-    p.vz = 0;
+    p.vx = p.vz = 0;
+    p.facing = Math.atan2(ctx.ballX-p.x, ctx.ballZ-p.z);
   }
+  return marks;
 }
 
 function cornerSpot(player: Player, ctx: SetPieceContext, attacking: boolean): { x: number; z: number } {

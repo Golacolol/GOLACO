@@ -52,7 +52,7 @@ import {
   type SetPieceKind,
 } from "./ai/SetPieceAI";
 import { Ball } from "./ball/Ball";
-import { clampBallSoft, dribbleBall, headerKick, hitGoalFrame, inGoal, kickBall, outOfPitch, stepBall } from "./ball/BallPhysics";
+import { clampBallSoft, headerKick, hitGoalFrame, inGoal, kickBall, outOfPitch, stepBall } from "./ball/BallPhysics";
 import {
   aiAftertouchStrengthMul,
   aiCurveSide,
@@ -369,6 +369,8 @@ export class Match {
   private idleHoldT = 0;
   private pressingWithPass = false;
   private queuedKick: { id: string; remaining: number; input: InputIntent } | null = null;
+  private wallHold = 0;
+  private restartMarks: SetPieceContext["marks"];
   private restartElapsed = 0;
   private restartSpot: { x: number; z: number } | null = null;
   /**
@@ -1054,24 +1056,8 @@ export class Match {
       p.ballControlLockout = Math.max(0, p.ballControlLockout - dt);
       if (p.kickTimer <= 0) p.handRelease = false;
     }
-    if (this.pendingThrowStepIn) {
-      this.pendingThrowStepIn.t -= dt;
-      if (this.pendingThrowStepIn.t <= 0) {
-        const step = this.playerById(this.pendingThrowStepIn.playerId);
-        if (step) {
-          step.x = this.pendingThrowStepIn.x;
-          step.z = this.pendingThrowStepIn.z;
-          step.desiredX = step.x;
-          step.desiredZ = step.z;
-          step.vx = 0;
-          step.vz = 0;
-        }
-        this.pendingThrowStepIn = null;
-      }
-    }
-
     this.updatePossession();
-    if (isRestartState(this.state)) return;
+    if (isRestartState(this.state) && this.practice !== "spot") return;
     if (this.resolveAdvantage()) return;
     this.applyStillPossessionSteal(dt);
     if (this.teamControl && !this.autoplay && this.switchLock <= 0 && !primaryPresser) {
@@ -1086,6 +1072,17 @@ export class Match {
     const homePoss = this.possessing?.side ?? null;
     const homeSkip = this.userSide === "home" ? new Set(skip) : new Set<string>();
     const awaySkip = this.userSide === "away" ? new Set(skip) : new Set<string>();
+    if (this.wallHold > 0) {
+      this.wallHold -= dt;
+      const shooter = this.playerById(this.ball.lastTouchId ?? "");
+      if (shooter && this.incomingShot) {
+        const sideSkip = shooter.side === "home" ? awaySkip : homeSkip;
+        for (const p of this.opponentsOf(shooter)) {
+          const mark = this.restartMarks?.get(p.id);
+          if (mark && Math.hypot(mark.x-shooter.x,mark.z-shooter.z)<11) sideSkip.add(p.id);
+        }
+      }
+    }
     this.guideReceivers(dt, homeSkip, awaySkip);
     this.steerPassReceiver(dt, homeSkip, awaySkip);
     this.collectReceiverSkip(homeSkip, awaySkip);
@@ -1192,6 +1189,19 @@ export class Match {
     }
     separatePlayers(this.allPlayers());
     for (const p of this.allPlayers()) applyPitchBounds(p);
+    if (this.pendingThrowStepIn) {
+      const wait = this.pendingThrowStepIn;
+      const step = this.playerById(wait.playerId);
+      wait.t -= dt;
+      if (step) {
+        const u = clamp((.32-wait.t)/.32,0,1);
+        step.x = wait.x;
+        step.z = lerp(wait.z, Math.sign(wait.z)*(HALF_WIDTH-.56),u*u);
+        step.vx = step.vz = 0;
+        step.facing = Math.atan2(0,-Math.sign(wait.z));
+      }
+      if (wait.t <= 0) this.pendingThrowStepIn = null;
+    }
 
     this.contestLockT = Math.max(0, this.contestLockT - dt);
     if (this.contestLockT <= 0) this.contestLockSide = null;
@@ -1711,7 +1721,7 @@ export class Match {
     const style = (player.side === "home" ? this.homePlayStyle : this.awayPlayStyle) ?? undefined;
     const approach = receiveApproachAlignment(player.facing, this.ball.vx, this.ball.vz);
     // Always settle paced / contested / aerial receives — not only hard passes.
-    if (!caught && (speed > 2.2 || aerial || this.ball.y > 0.72 || pressure > 0.42)) {
+    if (!caught && !isRestartState(this.state) && (speed > 2.2 || aerial || this.ball.y > 0.72 || pressure > 0.42)) {
       const touch = settleFirstTouch(this.ball, {
         control: player.attrs.control,
         strength: player.attrs.strength,
@@ -3499,6 +3509,7 @@ export class Match {
 
   /** After a throw-in, the taker waits on the pitch for a return or holds a defensive lane — never chases the ball. */
   private steerThrowInTaker(dt: number): void {
+    if (this.pendingThrowStepIn) return;
     if (!this.throwInOpen || !this.throwInTakerId) return;
     const taker = this.playerById(this.throwInTakerId);
     if (!taker || taker.sentOff || taker.sliding) return;
@@ -3978,8 +3989,10 @@ export class Match {
     this.incomingShot = false;
     this.clearOffsidePhase();
     this.setPieceDelivery = null;
+    this.pendingThrowStepIn = null;
     this.throwInOpen = false;
     this.throwInTakerId = null;
+    this.wallHold = 0;
     this.indirectRestart = !!plan.indirect;
     this.indirectTaker = null;
     this.state = plan.type;
@@ -4135,42 +4148,21 @@ export class Match {
 
   /** Plant taker + ball at the restart spot (after any collect / throw-back ceremony). */
   private placeRestartReady(plan: RestartPlan): void {
+    const prepared = this.restartPrep?.takerId ? this.playerById(this.restartPrep.takerId) : null;
     this.restartPrep = null;
     this.restartElapsed = 0;
     this.restartSpot = { x: plan.ballX, z: plan.ballZ };
     this.ball.reset(plan.ballX, plan.ballZ);
-    const taker =
-      plan.type === "GOAL_KICK"
-        ? plan.takingSide === "home"
-          ? this.home.gk()
-          : this.away.gk()
-        : plan.type === "FREE_KICK" || plan.type === "PENALTY"
-          ? selectSetPieceTaker(this.allPlayers(), plan.takingSide, plan.ballX, plan.ballZ)
-          : autoSelectPlayer(this.allPlayers(), plan.takingSide, plan.ballX, plan.ballZ);
-    const inward = plan.type === "THROW_IN" ? -Math.sign(plan.ballZ || 1) : 0;
-    if (plan.type === "THROW_IN") {
-      taker.x = plan.ballX;
-      taker.z = Math.sign(plan.ballZ || 1) * (HALF_WIDTH + 0.18);
-      taker.facing = Math.atan2(0, inward);
-    } else if (plan.type === "CORNER") {
-      const takingDir = plan.takingSide === "home" ? (this.endsFlipped ? -1 : 1) : this.endsFlipped ? 1 : -1;
-      const boxX = takingDir * (HALF_LENGTH - 11);
-      const zSign = Math.sign(plan.ballZ || 1);
-      // Stand just inside the arc, facing the box (safe when ends are flipped).
-      taker.x = plan.ballX - Math.sign(plan.ballX || takingDir) * 0.7;
-      taker.z = plan.ballZ - zSign * 0.55;
-      taker.facing = Math.atan2(boxX - taker.x, 0 - taker.z);
-    } else if (plan.type === "FREE_KICK") {
-      const dir = plan.takingSide === "home" ? (this.endsFlipped ? -1 : 1) : this.endsFlipped ? 1 : -1;
-      taker.x = plan.ballX - dir * 1.15;
-      taker.z = plan.ballZ;
-      taker.facing = dir > 0 ? Math.PI / 2 : -Math.PI / 2;
-    } else if (plan.type === "PENALTY") {
-      const dir = Math.sign(plan.ballX) || 1;
-      taker.x = plan.ballX - dir * 1.2;
-      taker.z = 0;
-      taker.facing = dir > 0 ? Math.PI / 2 : -Math.PI / 2;
-    } else {
+    const taker = prepared && !prepared.sentOff && prepared.side === plan.takingSide ? prepared :
+      plan.type === "GOAL_KICK" ? (plan.takingSide === "home" ? this.home.gk() : this.away.gk()) :
+      plan.type === "FREE_KICK" || plan.type === "PENALTY"
+        ? selectSetPieceTaker(this.allPlayers(), plan.takingSide, plan.ballX, plan.ballZ)
+        : autoSelectPlayer(this.allPlayers(), plan.takingSide, plan.ballX, plan.ballZ);
+    taker.jumpTimer = taker.slideTimer = taker.slideRecoverTimer = taker.kickTimer = taker.throwTimer = taker.y = 0;
+    taker.sliding = false;
+    if (plan.type === "CORNER" || plan.type === "FREE_KICK" || plan.type === "PENALTY") {
+      this.plantRestart(taker,this.restartSpot,plan.type);
+    } else if (plan.type === "GOAL_KICK") {
       const inset = -taker.attackSign * 0.85;
       taker.x = plan.ballX + inset;
       taker.z = plan.ballZ;
@@ -4180,7 +4172,10 @@ export class Match {
     taker.vz = 0;
     this.takePossession(taker);
     taker.firstTouchTimer = 0;
+    this.ball.reset(plan.ballX,plan.ballZ);
+    this.ball.ownerId = taker.id;
     this.ballState = "restart";
+    if (plan.type === "THROW_IN") this.plantRestart(taker,this.restartSpot,plan.type);
     this.arrangeSetPiece(plan.type, plan.takingSide, plan.ballX, plan.ballZ, taker.id);
     // Goal kicks included — user must be able to shape a long ball to the strikers.
     if (!this.autoplay && taker.side === this.userSide) this.controlled = taker;
@@ -4329,13 +4324,38 @@ export class Match {
     this.toast("GOAL KICK");
   }
 
+  /** Aiming must never send a stationary taker through open-play boundary clamping. */
+  private plantRestart(p: Player, spot: {x:number;z:number}, kind: SetPieceKind): void {
+    p.vx = p.vz = p.y = 0;
+    if (kind === "THROW_IN") {
+      const side = Math.sign(spot.z || 1);
+      p.x = spot.x;
+      p.z = side*(HALF_WIDTH+.43);
+      p.facing = Math.atan2(0,-side);
+      p.throwTimer = .18;
+      this.ball.x = p.x;
+      this.ball.z = p.z - side*.13;
+      this.ball.y = p.height + .13;
+      this.ball.vx = this.ball.vy = this.ball.vz = 0;
+    } else if (kind === "CORNER") {
+      Object.assign(p,this.cornerPlantPose(p,spot));
+    } else {
+      const angle = Math.atan2(p.oppGoalX()-spot.x,-spot.z);
+      p.x = spot.x - .91*Math.sin(angle);
+      p.z = spot.z - .91*Math.cos(angle);
+      p.facing = angle;
+    }
+    p.desiredX = p.x;
+    p.desiredZ = p.z;
+  }
+
   /** Corner plant: just outside the flag, facing into the box. */
   private cornerPlantPose(taker: Player, spot: { x: number; z: number }): { x: number; z: number; facing: number } {
     const takingDir = taker.side === "home" ? (this.endsFlipped ? -1 : 1) : this.endsFlipped ? 1 : -1;
     const zSign = Math.sign(spot.z || 1) || 1;
     const xSign = Math.sign(spot.x || takingDir) || 1;
-    const x = spot.x + xSign * 0.95;
-    const z = spot.z + zSign * 0.95;
+    const x = spot.x + xSign * 0.21;
+    const z = zSign * (HALF_WIDTH + .43);
     const boxX = takingDir * (HALF_LENGTH - 11);
     const aimZ = zSign * 4.5;
     return { x, z, facing: Math.atan2(boxX - x, aimZ - z) };
@@ -4589,7 +4609,8 @@ export class Match {
         takingSide: takerSide,
         ballX: spot.x,
         ballZ: spot.z,
-        takerId: this.possessing?.id ?? gk.id,
+        marks: this.restartMarks,
+        takerId: prep?.takerId ?? this.possessing?.id ?? gk.id,
         endsFlipped: this.endsFlipped,
       };
       updateTeamAI(this.allPlayers(), "home", this.ball, takerSide, dt, skip, {
@@ -4612,7 +4633,6 @@ export class Match {
     this.restartElapsed += dt;
     const taker = this.possessing;
     const skip = new Set<string>();
-    const moveEx = this.moveExtras();
     const goalKick = this.state === FootballState.GOAL_KICK;
     const freeKick = this.state === FootballState.FREE_KICK || this.state === FootballState.PENALTY;
     const corner = this.state === FootballState.CORNER;
@@ -4634,82 +4654,10 @@ export class Match {
         }
         this.ball.reset(spot.x, spot.z);
         this.ball.ownerId = taker.id;
-      } else if (corner && spot) {
-        // Plant just outside the flag, facing into the box — never behind the ball on-pitch.
-        const takingDir = taker.side === "home" ? (this.endsFlipped ? -1 : 1) : this.endsFlipped ? 1 : -1;
-        const boxX = takingDir * (HALF_LENGTH - 11);
-        const zSign = Math.sign(spot.z || 1) || 1;
-        const xSign = Math.sign(spot.x || takingDir) || 1;
-        if (!userTake) {
-          taker.x = spot.x + xSign * 0.95;
-          taker.z = spot.z + zSign * 0.95;
-          taker.vx = 0;
-          taker.vz = 0;
-          const aimZ = zSign * 4.5;
-          taker.facing = Math.atan2(boxX - taker.x, aimZ - taker.z);
-        } else {
-          controlPlayer(taker, intent, dt, 0, moveEx);
-          const dist = Math.hypot(taker.x - spot.x, taker.z - spot.z);
-          if (dist > 2.2) {
-            const nx = (spot.x - taker.x) / dist;
-            const nz = (spot.z - taker.z) / dist;
-            taker.x = spot.x - nx * 2.2;
-            taker.z = spot.z - nz * 2.2;
-          }
-          const aim = this.aimDir(intent, taker);
-          if (Math.hypot(aim.x, aim.z) > 0.12) taker.facing = Math.atan2(aim.x, aim.z);
-        }
-        this.ball.reset(spot.x, spot.z);
+      } else if (spot && (corner || freeKick || this.state === FootballState.THROW_IN)) {
+        this.ball.reset(spot.x,spot.z);
         this.ball.ownerId = taker.id;
-      } else if (freeKick && spot) {
-        const dir = taker.attackSign;
-        if (!userTake) {
-          taker.x = spot.x - dir * 1.15;
-          taker.z = spot.z;
-          taker.vx = 0;
-          taker.vz = 0;
-          taker.facing = dir > 0 ? Math.PI / 2 : -Math.PI / 2;
-        } else {
-          controlPlayer(taker, intent, dt, 0, moveEx);
-          const dist = Math.hypot(taker.x - spot.x, taker.z - spot.z);
-          if (dist > 2.4) {
-            const nx = (spot.x - taker.x) / dist;
-            const nz = (spot.z - taker.z) / dist;
-            taker.x = spot.x - nx * 2.4;
-            taker.z = spot.z - nz * 2.4;
-          }
-        }
-        this.ball.reset(spot.x, spot.z);
-        this.ball.ownerId = taker.id;
-      } else if (userTake) {
-        controlPlayer(taker, intent, dt, 0, moveEx);
-        if (this.state === FootballState.THROW_IN) {
-          const side = Math.sign(this.ball.z || 1);
-          taker.z = side * (HALF_WIDTH + 0.18);
-          taker.x = clamp(taker.x, -HALF_LENGTH + 2, HALF_LENGTH - 2);
-          taker.facing = Math.atan2(0, -side);
-        }
-      } else {
-        movePlayer(taker, dt, this.ball.x - taker.x, this.ball.z - taker.z, false, false, moveEx);
-      }
-      if (goalKick && spot) {
-        // Ball already pinned above.
-      } else if (corner && spot) {
-        // Ball already pinned above.
-      } else if (freeKick && spot) {
-        // Ball already pinned above.
-      } else if (this.state === FootballState.THROW_IN) {
-        this.ball.x = taker.x;
-        this.ball.z = Math.sign(this.ball.z || 1) * (HALF_WIDTH - 0.32);
-        this.ball.y = 1.55;
-        this.ball.vx = 0;
-        this.ball.vz = 0;
-        this.ball.vy = 0;
-        // Keep arms up while holding — release extends throwTimer further.
-        taker.throwTimer = Math.max(taker.throwTimer, 0.18);
-        taker.kickTimer = 0;
-      } else {
-        dribbleBall(this.ball, taker.x, taker.z, taker.facing, taker.attrs.control);
+        this.plantRestart(taker,spot,this.state as SetPieceKind);
       }
     }
     const restSkip = new Set(skip);
@@ -4727,6 +4675,7 @@ export class Match {
       takingSide: taker?.side ?? "home",
       ballX: spot?.x ?? this.ball.x,
       ballZ: spot?.z ?? this.ball.z,
+      marks: this.restartMarks,
       takerId: taker?.id ?? null,
       endsFlipped: this.endsFlipped,
     };
@@ -4758,7 +4707,8 @@ export class Match {
     const auto = this.autoplay || !taker || taker.id !== this.controlled.id;
     const userKick = !this.autoplay && taker?.id === this.controlled.id && (intent.pass || intent.shoot || intent.cross || intent.through);
     const close = !taker || taker.distTo(this.ball.x, this.ball.z) < 2.2;
-    if (userKick || (restartDue(this.restartElapsed, auto) && (close || this.restartElapsed >= 4.85))) this.executeRestart(intent);
+    const windingUp = !auto && (intent.shootHeld || intent.passHeld) && this.restartElapsed < 7;
+    if (userKick || (!windingUp && restartDue(this.restartElapsed, auto) && (close || this.restartElapsed >= 4.85))) this.executeRestart(intent);
   }
 
   private executeRestart(intent: InputIntent): void {
@@ -4796,8 +4746,9 @@ export class Match {
       const land = throwInLanding(this.ball.x, this.ball.z, aimX, aimZ, taker.attrs.strength, hold01);
       const landZ = clampInboundZ(land.z, TOUCHLINE_SAFE_MARGIN);
       const kick = throwInKickVector(this.ball.x, this.ball.z, land.x, landZ, taker.attrs.strength, hold01);
-      // Start the overhead throw from chest height so it reads as a hand release.
-      this.ball.y = Math.max(this.ball.y, 1.55);
+      // Start collision checks at the line as the ball leaves the hands.
+      this.ball.z = -inward*(HALF_WIDTH-.02);
+      this.ball.y = taker.height + .13;
       kickBall(this.ball, kick.vx, kick.vz, kick.vy);
       this.passTargetId = target?.id ?? null;
       this.longPassLanding = { x: land.x, z: landZ };
@@ -4807,44 +4758,53 @@ export class Match {
       taker.handRelease = false;
       taker.kickTimer = 0;
       // Delay stepping onto the pitch so the throw pose is visible first.
-      const side = Math.sign(this.ball.z || 1) || 1;
       this.pendingThrowStepIn = {
         playerId: taker.id,
-        x: clamp(taker.x - taker.attackSign * 1.2, -HALF_LENGTH + 3, HALF_LENGTH - 3),
-        z: side * (HALF_WIDTH - 4.8),
-        t: 0.28,
+        x: taker.x, z: taker.z, t: .58,
       };
       taker.vx = 0;
       taker.vz = 0;
     } else if (kind === FootballState.CORNER) {
-      const boxX = taker.oppGoalX() - taker.attackSign * 11;
-      const boxZ = Math.sign(this.ball.z || 1) * 4.5;
-      const target = this.teamOf(taker).players.find((p) => p.slot.includes("ST")) ?? null;
-      // Aim at the penalty spot / near the six-yard line so the delivery clears the box edge.
-      const tx = target ? target.x * 0.25 + boxX * 0.75 : boxX;
-      const tz = target ? target.z * 0.3 + boxZ * 0.7 : boxZ;
-      const kick = passKickVector(this.ball.x, this.ball.z, tx, tz, "cross");
-      const reach = Math.max(1, Math.hypot(tx - this.ball.x, tz - this.ball.z));
-      const speed = Math.hypot(kick.vx, kick.vz);
-      const need = clamp(reach / 1.35, 22, 34);
-      const scale = speed > 0.1 ? need / speed : 1.35;
-      // Hang the delivery for headers — flat corners skipped the aerial contest window.
-      kickBall(this.ball, kick.vx * scale, kick.vz * scale, Math.max(kick.vy * 1.28, 6.6));
-      this.stats.crosses += 1;
-      this.incomingAerial = true;
-      this.longPassLanding = { x: tx, z: tz };
-      this.passTargetId = target?.id ?? null;
-      this.setPieceDelivery = {
-        kind: "CORNER",
-        takingSide: taker.side,
-        ballX: this.ball.x,
-        ballZ: this.ball.z,
-        takerId: taker.id,
-        endsFlipped: this.endsFlipped,
-        phase: "delivery",
-        landing: { x: tx, z: tz },
-        t: 3.35,
-      };
+      const short = intent.pass && !this.autoplay && taker.id === this.controlled.id
+        ? this.teamOf(taker).players.find(p => !p.isGK && !p.sentOff && p !== taker && p.distTo(this.ball.x,this.ball.z)<11)
+        : null;
+      if (short) {
+        const kick = passKickVector(this.ball.x,this.ball.z,short.x,short.z,"short");
+        kickBall(this.ball,kick.vx,kick.vz,kick.vy);
+        this.passTargetId = short.id;
+        this.incomingAerial = false;
+        this.longPassLanding = null;
+        this.stats.passes++;
+      } else {
+        const boxX = taker.oppGoalX() - taker.attackSign * 11;
+        const boxZ = Math.sign(this.ball.z || 1) * 4.5;
+        const target = this.teamOf(taker).players.find((p) => !p.sentOff && p !== taker && p.slot.includes("ST")) ?? null;
+        // Aim at the penalty spot / near the six-yard line so the delivery clears the box edge.
+        const tx = target ? target.x * 0.25 + boxX * 0.75 : boxX;
+        const tz = target ? target.z * 0.3 + boxZ * 0.7 : boxZ;
+        const kick = passKickVector(this.ball.x, this.ball.z, tx, tz, "cross");
+        const reach = Math.max(1, Math.hypot(tx - this.ball.x, tz - this.ball.z));
+        const speed = Math.hypot(kick.vx, kick.vz);
+        const need = clamp(reach / 1.35, 22, 34);
+        const scale = speed > 0.1 ? need / speed : 1.35;
+        // Hang the delivery for headers — flat corners skipped the aerial contest window.
+        kickBall(this.ball, kick.vx * scale, kick.vz * scale, Math.max(kick.vy * 1.28, 6.6));
+        this.stats.crosses += 1;
+        this.incomingAerial = true;
+        this.longPassLanding = { x: tx, z: tz };
+        this.passTargetId = target?.id ?? null;
+        this.setPieceDelivery = {
+          kind: "CORNER",
+          takingSide: taker.side,
+          ballX: this.ball.x,
+          ballZ: this.ball.z,
+          takerId: taker.id,
+          endsFlipped: this.endsFlipped,
+          phase: "delivery",
+          landing: { x: tx, z: tz },
+          t: 3.35,
+        };
+      }
     } else if (kind === FootballState.FREE_KICK) {
       const userTake = !this.autoplay && taker.id === this.controlled.id;
       const fk = decideFreeKick({
@@ -4883,7 +4843,8 @@ export class Match {
       if (shouldShoot) {
         this.executeFreeKickShot(taker, intent, !userTake || this.autoplay);
         this.clearOwner();
-        taker.kickTimer = 0.42;
+        taker.strike(.45);
+        this.wallHold = .33;
         this.ball.lastTouchId = taker.id;
         this.ball.lastTouchSide = taker.side;
         this.assistCandidate = null;
@@ -4903,7 +4864,7 @@ export class Match {
       let target: Player | null = null;
       if (wantCross) {
         target =
-          this.teamOf(taker).players.find((p) => p.slot.includes("ST") || p.slot.includes("CF")) ??
+          this.teamOf(taker).players.find((p) => !p.sentOff && p !== taker && (p.slot.includes("ST") || p.slot.includes("CF"))) ??
           choosePassTarget(
             taker,
             this.teamOf(taker).players,
@@ -4927,6 +4888,10 @@ export class Match {
           Math.max(kick.vy * 1.05, 4.8),
         );
         this.passTargetId = target?.id ?? null;
+        this.setPieceDelivery = {
+          kind: "FREE_KICK", takingSide: taker.side, takerId: taker.id, endsFlipped:this.endsFlipped,
+          ballX:this.ball.x, ballZ:this.ball.z, phase:"delivery", landing:{x:tx,z:tz}, t:2.4,
+        };
         this.longPassLanding = { x: tx, z: tz };
         this.stats.crosses += 1;
         this.incomingAerial = true;
@@ -5157,6 +5122,8 @@ export class Match {
     const ev = createGoalEvent({
       scoringTeam: team,
       scorerId: scorer.id,
+      ownGoal: scorer.side !== team,
+      period: this.clock.period,
       scorerName: scorer.displayName,
       scorerNumber: scorer.shirtNumber,
       assistId: scorer.side === team && this.assistCandidate && this.assistCandidate !== scorer.id &&
@@ -5355,7 +5322,7 @@ export class Match {
       kind === "CORNER" || kind === "FREE_KICK"
         ? chooseSetPieceScript(kind, ballZ, taker?.attrs.vision ?? 55)
         : undefined;
-    applySetPieceShape(
+    this.restartMarks = applySetPieceShape(
       this.allPlayers(),
       {
         kind,
@@ -5414,6 +5381,7 @@ export class Match {
     return {
       kind,
       takingSide: this.userSide,
+      marks: this.restartMarks,
       ballX: this.spotKick.ballX,
       ballZ: this.spotKick.ballZ,
       takerId: this.controlled.id,

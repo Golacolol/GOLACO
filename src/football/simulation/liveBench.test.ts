@@ -1,3 +1,4 @@
+import { HALF_LENGTH, HALF_WIDTH } from "../constants";
 /** @vitest-environment jsdom */
 import { beforeAll, describe, expect, it } from "vitest";
 import * as THREE from "three";
@@ -79,6 +80,46 @@ function installCanvasStub(): void {
 describe("60 Hz match regression", () => {
   beforeAll(() => {
     installCanvasStub();
+  });
+
+  it("keeps AI and human throwers and corner takers outside until release", async () => {
+    const db = await GameDatabase.load(new SaveManager());
+    const fixture = buildLabFixture(db, "classic_arsenal_2003_04", "classic_chelsea_2004_05", 180, "manual");
+    const match = new Match(new THREE.Scene(), new MatchCamera(1), db, {
+      fixture, preferredPlayerId:"", userSide:"home", teamControl:true,
+      autoplay:false, gameplayMode:"REAL", graphicsPreset:"LOW",
+    },new EventBus());
+    try {
+      match.startPlay();
+      for (const side of ["home","away"] as const) for (const z of [-1,1]) {
+        for (const type of ["THROW_IN","CORNER"] as const) {
+          const ballX = type === "THROW_IN" ? 6 : (side==="home"?1:-1)*(HALF_LENGTH-.45);
+          const ballZ = z * (HALF_WIDTH-.42);
+          match.state = type;
+          match["throwInOpen"] = false;
+          match["pendingThrowStepIn"] = null;
+          match["placeRestartReady"]({type, takingSide:side, ballX, ballZ});
+          const p = match.possessing!;
+          const input = new InputIntent();
+          input.moveZ = -z;
+          for (let i=0;i<20;i++) match.update(1/60,input);
+          expect(p.z*z).toBeGreaterThan(HALF_WIDTH+.3);
+          expect(Math.cos(p.facing)*z).toBeLessThan(-.8);
+          if (type==="CORNER") {
+            expect(Math.hypot(HALF_LENGTH-Math.abs(match.ball.x),HALF_WIDTH-Math.abs(match.ball.z))).toBeLessThan(1);
+          } else {
+            expect(p.x).toBeCloseTo(ballX);
+            expect(match.ball.y).toBeGreaterThan(p.height);
+          }
+          match["executeRestart"](input);
+          expect(match.ball.vz*z).toBeLessThan(0);
+          if (type==="THROW_IN") {
+            for (let i=0;i<8;i++) match.update(1/60,input);
+            expect(p.z*z).toBeGreaterThan(HALF_WIDTH);
+          }
+        }
+      }
+    } finally { match.dispose(); }
   });
 
   it("plays a human kickoff once on release and transfers team control to the outlet", async () => {

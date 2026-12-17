@@ -247,11 +247,11 @@ export function updateTeamAI(
       const ctx = extras.setPiece;
       const delivery = ctx.phase === "delivery";
       const land = ctx.landing ?? { x: ball.x, z: ball.z };
-      let spot = setPieceTarget(p, ctx);
+      let spot = ctx.marks?.get(p.id) ?? setPieceTarget(p, ctx);
       const goalKick = ctx.kind === "GOAL_KICK";
       const corner = ctx.kind === "CORNER";
       const attacking = p.side === ctx.takingSide;
-      if (delivery && corner && !p.isGK) {
+      if (delivery && (corner || ctx.kind === "FREE_KICK") && !p.isGK) {
         const role = setPieceRole(p);
         const distLand = Math.hypot(p.x - land.x, p.z - land.z);
         // Crash / hold the flight — do not abandon the box for open-play line height.
@@ -285,11 +285,14 @@ export function updateTeamAI(
       let sprint = !goalKick && ds > (corner && !attacking && !delivery ? 18 : 14);
       let speedMul = goalKick ? 0.58 : 0.85;
       if (corner) speedMul = attacking ? 0.98 : 0.52;
-      if (delivery && corner) {
+      if (delivery && (corner || ctx.kind === "FREE_KICK")) {
         sprint = ds > 2.8;
         speedMul = attacking ? 1.06 : 1.02;
       }
-      if (ds > 0.6) {
+      if (!delivery && ctx.marks?.has(p.id) && ds < .12) {
+        p.vx = p.vz = 0;
+        p.facing = Math.atan2(ctx.ballX-p.x,ctx.ballZ-p.z);
+      } else if (ds > 0.6) {
         movePlayer(p, dt, dxs, dzs, sprint, false, {
           hasBall: p.hasBall,
           pressure: 0,

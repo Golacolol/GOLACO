@@ -23,6 +23,7 @@ export class MatchHUD {
   private homeSubEl!: HTMLElement;
   private awaySubEl!: HTMLElement;
   private lastScore = "";
+  private lastState?: FootballState;
   private shotEl!: HTMLElement;
   private spotEl!: HTMLElement;
   private radarCanvas!: HTMLCanvasElement;
@@ -138,7 +139,8 @@ export class MatchHUD {
   render(match: Match, autoplay: boolean): void {
     if (!this.built) this.build();
     const now = performance.now();
-    if (now - this.lastDom > 70) {
+    if (now - this.lastDom > 70 || this.lastState !== match.state) {
+      this.lastState = match.state;
       this.lastDom = now;
       this.updateDom(match, autoplay);
     }
@@ -147,13 +149,14 @@ export class MatchHUD {
   }
 
   private updateDom(match: Match, autoplay: boolean): void {
-    this.scoreEl.hidden = false;
+    const ceremony = match.state === FootballState.GOAL_CELEBRATION ||
+      match.state === FootballState.HALF_TIME || match.state === FootballState.FULL_TIME;
+    this.scoreEl.hidden = ceremony;
     const score = `
-      <span class="clock">${match.clock.display()}</span>
       <span class="home">${escapeHtml(match.home.record.abbreviation)}</span>
       <strong>${match.homeScore} – ${match.awayScore}</strong>
       <span class="away">${escapeHtml(match.away.record.abbreviation)}</span>
-      <span class="mode">${match.gameplayMode}${match.teamControl ? " · TEAM" : ""} · ${match.env.timeOfDay} ${match.env.weather}</span>
+      <span class="clock">${match.clock.display()}</span>
     `;
     if (score !== this.lastScore) {
       this.scoreEl.innerHTML = score;
@@ -161,22 +164,11 @@ export class MatchHUD {
       this.scoreEl.style.setProperty("--home-strip", match.home.kit.shirt);
       this.scoreEl.style.setProperty("--away-strip", match.away.kit.shirt);
     }
-    let banner = "";
-    if (isRestartState(match.state) && match.practice !== "spot") banner = restartLabel(match.state);
-    else if (match.state === FootballState.FREE_KICK) banner = "FREE KICK";
-    else if (match.state === FootballState.PENALTY) banner = "PENALTY";
-    else if (match.state === FootballState.GOAL_CELEBRATION) {
-      const goal = match.lastGoal;
-      const own = goal && match.allPlayers().find(p => p.id === goal.scorerId)?.side !== goal.scoringTeam;
-      banner = "GOAL!" + (goal ? `  ·  ${goal.scorerName}${own ? " (OG)" : ""}` : "")
-        + (autoplay ? "" : "  ·  Enter / Space to continue");
-    } else if (autoplay && match.state !== FootballState.HALF_TIME && match.state !== FootballState.FULL_TIME) {
-      banner = this.root.parentElement?.querySelector(".attract-banner") ? "" : "AUTO PLAY";
-    }
-    this.bannerEl.hidden = !banner;
-    this.bannerEl.textContent = banner;
-    this.toastEl.hidden = match.cameraToastT <= 0;
+    const restart = isRestartState(match.state) && match.practice !== "spot";
+    this.toastEl.hidden = ceremony || match.cameraToastT <= 0;
     this.toastEl.textContent = match.cameraToast;
+    this.bannerEl.hidden = !restart || !this.toastEl.hidden;
+    this.bannerEl.textContent = isRestartState(match.state) ? restartLabel(match.state) : "";
     this.ftEl.hidden = true;
     this.shotEl.hidden = autoplay || !match.shotTarget || !match.shootCharge;
     if (!this.shotEl.hidden) this.shotEl.textContent =
