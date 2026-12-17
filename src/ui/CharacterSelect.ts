@@ -288,7 +288,8 @@ export function fitPitchCounters(root: ParentNode): void {
     return;
   }
   // ~560px pitch ≈ comfortable for 88px discs at MARKER_MIN_DX spacing.
-  const scale = Math.min(1, Math.max(0.55, w / 560));
+  const h = pitch.clientHeight;
+  const scale = Math.min(1, Math.max(0.55, w / 560), h > 0 ? Math.max(0.32, h / 630) : 1);
   if (scale >= 0.995) {
     pitch.style.removeProperty("--counter-disc");
     pitch.style.removeProperty("--counter-caption");

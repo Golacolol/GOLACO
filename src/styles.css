@@ -3814,7 +3814,7 @@ select.formation-chip.formation-select option {
   .char-select .team-roster {
     container: formation-roster / size;
     display: grid;
-    grid-template-rows: minmax(0, 1fr) clamp(196px, 62%, 350px);
+    grid-template-rows: minmax(0, 1fr) min(100%, clamp(196px, 62%, 350px));
     grid-template-columns: minmax(0, 1fr);
     overflow: hidden;
   }
@@ -3859,8 +3859,7 @@ select.formation-chip.formation-select option {
   }
   @container formation-roster (height < 285px) {
     .char-select .team-roster-card { display: none; }
-    .char-select .team-roster { grid-template-rows: minmax(0, 1fr); padding-block: 3px; }
-    .char-select .team-roster-list { gap: 1px; }
+    .char-select .team-roster-list { grid-row: 1 / -1; gap: 1px; }
     .char-select .team-roster-list .roster-row { flex-basis: calc((100% - 11px) / 11); min-height: 14px; }
   }
 }
@@ -6232,13 +6231,10 @@ table .portrait { width: 36px; height: 36px; margin: 0; }
     margin-bottom: 2px;
     gap: 5px;
   }
-  .char-select .team-roster { padding-inline: 3px; }
+  .char-select .team-roster { padding: 3px; grid-template-rows: minmax(0, 1fr); }
+  .char-select .team-roster-card { display: none; }
   .char-select .roster-row { grid-template-columns: 19px minmax(0, 1fr) auto auto; column-gap: 3px; }
-  .char-select .team-pitch {
-    --counter-disc: clamp(30px, 10dvh, 50px);
-    --counter-caption: 11px;
-    --counter-width: clamp(50px, 15dvh, 76px);
-  }
+
   .char-panel-team .char-modes { margin: 2px 0; }
   .char-panel-team .char-modes button, .char-panel-team .char-nav button { padding-block: 4px; }
   .char-panel-team .char-nav button.char-nav-step { height: 26px; }
