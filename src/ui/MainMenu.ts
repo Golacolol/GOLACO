@@ -392,6 +392,7 @@ export class MainMenu {
     if (this.panel !== "menu") return;
     this.selected = (this.selected + delta + this.items.length) % this.items.length;
     this.paintSelection();
+    this.root.querySelector<HTMLElement>(".menu-item.active")?.scrollIntoView?.({ block: "nearest" });
   }
 
   currentId(): string {
@@ -1167,10 +1168,10 @@ export function fitMenuLabels(root: HTMLElement): void {
   if (line) {
     const meta = line.closest<HTMLElement>(".club-meta");
     const crest = meta?.querySelector<HTMLElement>(".club-crest");
-    const gap = 12;
+    const gap = meta ? parseFloat(getComputedStyle(meta).columnGap) || 12 : 12;
     const stackW = stack?.clientWidth || root.clientWidth || 0;
     // Crest may still be 0×0 before the image lays out — reserve the authored 52px slot.
-    const crestW = crest ? Math.max(crest.offsetWidth, 52) : 0;
+    const crestW = crest ? (crest.offsetWidth || 52) : 0;
     const metaBudget =
       stackW > 0
         ? Math.max(24, stackW - crestW - gap)
@@ -1229,7 +1230,8 @@ export function fitGameplayModeRow(root: HTMLElement): void {
   });
 
   const basePx = parseFloat(getComputedStyle(opts[0] ?? row).fontSize) || 13;
-  const minPx = 11;
+  // The optional fifth (League) mode can otherwise be clipped in a phone column.
+  const minPx = budget < 325 && opts.length >= 5 ? 9 : 11;
   let size = basePx;
   let tracking = 0.06;
   const apply = () => {
@@ -1286,9 +1288,9 @@ function fitFixtureMatchLabels(root: HTMLElement): void {
   }
 }
 
-/** Shrink Club / Opposition dial centres (and ghosts) so long names fit the dial column. */
+/** Shrink team selection dial centres (and ghosts) so long names fit the dial column. */
 function fitTeamDialLabels(root: HTMLElement): void {
-  for (const sel of ["[data-team-spin]", "[data-opposition-spin]"]) {
+  for (const sel of ["[data-team-spin]", "[data-opposition-spin]", "[data-league-spin]", "[data-era-spin]"]) {
     const spin = root.querySelector<HTMLElement>(sel);
     if (!spin) continue;
     const budget = spin.clientWidth || spin.parentElement?.clientWidth || 0;

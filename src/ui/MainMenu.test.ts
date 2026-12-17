@@ -194,6 +194,34 @@ describe("MainMenu LEAGUE mode button", () => {
     vi.restoreAllMocks();
   });
 
+  it("keeps the fifth gameplay mode inside a narrow phone column and restores it on rotation", () => {
+    const menu = paint(true);
+    const panel = menu.root.querySelector<HTMLElement>(".gameplay-fixture")!;
+    const row = panel.querySelector<HTMLElement>(".tod-row")!;
+    const league = row.querySelector<HTMLElement>('[data-mode="LEAGUE"]')!;
+    let width = 250;
+    Object.defineProperty(panel, "clientWidth", { get: () => width });
+    Object.defineProperty(row, "scrollWidth", {
+      get: () => (parseFloat(league.style.fontSize) || 13) * 25,
+    });
+    fitGameplayModeRow(menu.root);
+    expect(row.scrollWidth).toBeLessThanOrEqual(width);
+    width = 400;
+    fitGameplayModeRow(menu.root);
+    expect(parseFloat(league.style.fontSize)).toBe(13);
+    menu.dispose();
+  });
+
+  it("brings the last item into view when navigation wraps on a short screen", () => {
+    const menu = paint(false);
+    const options = menu.root.querySelector<HTMLElement>('[data-id="settings"]')!;
+    options.scrollIntoView = vi.fn();
+    menu.move(-1);
+    expect(menu.currentId()).toBe("settings");
+    expect(options.scrollIntoView).toHaveBeenCalledWith({ block: "nearest" });
+    menu.dispose();
+  });
+
   it("refits Gameplay chips up from an undersize when the panel has room", () => {
     const host = document.createElement("div");
     host.innerHTML = `
