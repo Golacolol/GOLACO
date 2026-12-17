@@ -1,3 +1,4 @@
+import type { ReturnSource } from "./CrowdReturn";
 import { supporters } from "./Supporters";
 import { CrowdFaces } from "./CrowdFaces";
 import * as THREE from "three";
@@ -102,6 +103,14 @@ export class Crowd {
   readonly group = new THREE.Group();
   readonly sections: SectionMesh[] = [];
   private faces: CrowdFaces;
+  // Seat coordinates now determine the length of a dead-ball return.
+  // Use an independent repeatable stream, including during scene setup.
+  private seatSeed: number;
+  private seatRandom() {
+    this.seatSeed = (Math.imul(1664525, this.seatSeed) + 1013904223) >>> 0;
+    return this.seatSeed / 4294967296;
+  }
+  private attendants?: THREE.InstancedMesh;
   private dummy = new THREE.Object3D();
   private time = 0;
   private acc = 0;
@@ -116,6 +125,7 @@ export class Crowd {
     standConfiguration: StandConfiguration = "four",
     private readonly homePark = false,
   ) {
+    this.seatSeed = (homeColor ^ Math.imul(awayColor, 31)) >>> 0;
     this.standConfiguration = standConfiguration;
     for (const rec of records) {
       if (standConfiguration === "none") continue;
@@ -159,10 +169,55 @@ export class Crowd {
     this.faces = new CrowdFaces(this.group, this.sections.map(s => s.mesh));
   }
 
+  /** Pick an occupied seat at the correct end, including split away sections. */
+  returnSource(x:number,z:number,end:boolean): ReturnSource {
+    const side = end ? (x>0 ? "east":"west") : (z>0 ? "south":"north");
+    let best = Infinity;
+    let result: ReturnSource | undefined;
+    for (const section of this.sections) {
+      if (!section.mesh.userData.sides.includes(side)) continue;
+      for (const fan of section.fans) {
+        const score = (fan.x-x)**2 + (fan.z-z)**2 + (fan.sit ? 8 : 0);
+        if (score >= best) continue;
+        best = score;
+        const yaw = fan.facing ?? 0;
+        result = {
+          x:fan.x+Math.sin(yaw)*.22, z:fan.z+Math.cos(yaw)*.22,
+          y:fan.y-(fan.sit ? .28 : 0)+.99*fan.height,
+          pose: amount => section.mesh.userData.thrower.value.set(fan.x,fan.z,amount),
+        };
+      }
+    }
+    if (result) return result;
+    // Uncovered park ends have a pitchside attendant instead of terraces.
+    if (!this.attendants) {
+      this.attendants = supporters(1);
+      this.attendants.name = "Ball attendant";
+      this.attendants.frustumCulled = false;
+      this.attendants.setColorAt(0,new THREE.Color(0xff8637));
+      this.group.add(this.attendants);
+    }
+    const mesh = this.attendants;
+    const ax = end ? Math.sign(x)*(HALF_LENGTH+5) : x;
+    const az = end ? z : Math.sign(z)*(HALF_WIDTH+5);
+    this.dummy.position.set(ax,.74,az);
+    this.dummy.rotation.set(0,Math.atan2(end ? -ax : 0,end ? 0 : -az),0);
+    this.dummy.scale.setScalar(1);
+    this.dummy.updateMatrix();
+    mesh.setMatrixAt(0,this.dummy.matrix);
+    mesh.instanceMatrix.needsUpdate = true;
+    return {x:ax,y:1.74,z:az,pose:amount => mesh.userData.thrower.value.set(ax,az,amount)};
+  }
+
   syncFaces() { this.faces.sync(); }
 
   dispose() {
     this.faces.dispose();
+    if (this.attendants) {
+      this.attendants.geometry.dispose();
+      (this.attendants.material as THREE.Material).dispose();
+      this.attendants.dispose();
+    }
     for (const {mesh} of this.sections) {
       mesh.geometry.dispose();
       (mesh.material as THREE.Material).dispose();
@@ -176,7 +231,7 @@ export class Crowd {
     else if (style < 0.36) shade.setHex(0x1a1f24);
     else if (style < 0.44) shade.setHex(support === "AWAY" ? 0xe8e0d4 : 0xc5a572);
     else if (style < 0.52) shade.setHex(0x2f4a3a);
-    else shade.offsetHSL(0, 0, (Math.random() - 0.35) * 0.28);
+    else shade.offsetHSL(0, 0, (this.seatRandom() - 0.35) * 0.28);
     return shade;
   }
 
@@ -207,9 +262,9 @@ export class Crowd {
       }
       const cluster = 0.94 + 0.06 * Math.sin(row * 0.45 + col * 0.21);
       const occupy = rec.density * density * cluster;
-      if (Math.random() > occupy) continue;
-      const jitterU = (Math.random() - 0.5) * 0.28;
-      const jitterV = (Math.random() - 0.5) * 0.14;
+      if (this.seatRandom() > occupy) continue;
+      const jitterU = (this.seatRandom() - 0.5) * 0.28;
+      const jitterV = (this.seatRandom() - 0.5) * 0.14;
       const x = origin.x + u.x * (col - cols / 2) * colPitch + v.x * row * rowPitch + jitterU;
       const upper = this.homePark && rec.stand === "south" && row >= 8;
       if (upper && Math.abs(x)>35.6) continue;
@@ -220,10 +275,10 @@ export class Crowd {
         x,
         y,
         z,
-        phase: Math.random() * Math.PI * 2,
-        style: Math.random(),
-        sit: Math.random() < 0.08,
-        height: 0.92 + Math.random() * 0.22,
+        phase: this.seatRandom() * Math.PI * 2,
+        style: this.seatRandom(),
+        sit: this.seatRandom() < 0.08,
+        height: 0.92 + this.seatRandom() * 0.22,
       };
       fans.push(seed);
       mesh.setColorAt(placed, this.tintFan(color, rec.support, seed.style));
@@ -260,9 +315,9 @@ export class Crowd {
       for (let col = 0; col < rowCols; col++) {
         if (col % (this.homePark ? 13 : 5) === 0) continue;
         const cluster = 0.94 + 0.06 * Math.sin(row * 0.45 + col * 0.21);
-        if (Math.random() > density * cluster) continue;
+        if (this.seatRandom() > density * cluster) continue;
         const mid = corner.a0 + sweep * ((col + 0.5) / rowCols);
-        const radius = frontR + row * corner.rowDepth + (Math.random() - 0.5) * 0.2;
+        const radius = frontR + row * corner.rowDepth + (this.seatRandom() - 0.5) * 0.2;
         const x = corner.cx + Math.cos(mid) * radius;
         const z = corner.cz + Math.sin(mid) * radius;
         const y = 2.05 + row * corner.rowRise;
@@ -272,10 +327,10 @@ export class Crowd {
           x,
           y,
           z,
-          phase: Math.random() * Math.PI * 2,
-          style: Math.random(),
-          sit: Math.random() < 0.08,
-          height: 0.92 + Math.random() * 0.22,
+          phase: this.seatRandom() * Math.PI * 2,
+          style: this.seatRandom(),
+          sit: this.seatRandom() < 0.08,
+          height: 0.92 + this.seatRandom() * 0.22,
           facing,
         };
         fans.push(seed);

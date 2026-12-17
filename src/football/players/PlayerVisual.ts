@@ -1,13 +1,15 @@
+import { contrastingKitText } from "../../ui/kitContrast";
 import { paintFabric } from "./ShirtFabric";
 import { kitGeometry as geo } from "./FootballerGeometry";
 import * as THREE from "three";
 import { assetUrl } from "../../core/assetUrl";
 import { clamp, hexColor, lerp, stat01 } from "../../core/math";
 import type { TeamKit } from "../../data/schema";
-import { playerInitials } from "../../ui/Portrait";
+import { kitSurnameFromName, usePlayerImages } from "../../ui/Portrait";
 import type { Player } from "./Player";
 import { gaitCadence, gaitFromSpeed, gaitStride } from "./PlayerAnimation";
 import {
+  keeperUpright,
   divePhase,
   diveRoll01,
   firstTouchCushion01,
@@ -497,8 +499,8 @@ function portraitTexture(url: string, fallback?: () => THREE.Texture): THREE.Tex
   return tex;
 }
 
-function badgePortraitTexture(number: number, initials: string, color: string): THREE.CanvasTexture {
-  const key = `badge:${number}:${initials}:${color.toLowerCase()}`;
+function badgePortraitTexture(number: number, surname: string, color: string): THREE.CanvasTexture {
+  const key = `badge:${number}:${surname}:${color.toLowerCase()}`;
   const hit = portraitTextures.get(key);
   if (hit) return hit as THREE.CanvasTexture;
   const canvas = document.createElement("canvas");
@@ -510,14 +512,14 @@ function badgePortraitTexture(number: number, initials: string, color: string): 
   ctx.closePath();
   ctx.fillStyle = color;
   ctx.fill();
-  ctx.fillStyle = "#ffffff";
+  ctx.fillStyle = contrastingKitText(color);
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.font = "bold 110px Arial Black, Impact, sans-serif";
   ctx.fillText(String(number), 128, 108);
   ctx.globalAlpha = 0.92;
   ctx.font = "bold 52px Arial, Helvetica, sans-serif";
-  ctx.fillText(initials, 128, 178);
+  ctx.fillText(surname, 128, 184, 208);
   ctx.globalAlpha = 1;
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -527,8 +529,9 @@ function badgePortraitTexture(number: number, initials: string, color: string): 
 }
 
 function resolvePortraitMap(player: Player, kitColor: string): THREE.Texture {
-  const initials = playerInitials(player.displayName || player.name || "?");
-  const badge = () => badgePortraitTexture(player.shirtNumber, initials, kitColor);
+  const surname = kitSurnameFromName(player.displayName || player.name || "?");
+  const badge = () => badgePortraitTexture(player.shirtNumber, surname, kitColor);
+  if (!usePlayerImages) return badge();
   const url = assetUrl(player.appearance.portraitAsset?.trim() || "");
   if (url) return portraitTexture(url, badge);
   return badge();
@@ -790,6 +793,8 @@ export function createPlayerVisual(player: Player, kit: TeamKit, keeper: boolean
   const portrait = new THREE.Mesh(portraitGeometry, portraitMat);
   portrait.position.set(0, 0.1, 0);
   portrait.rotation.x = -Math.PI / 2;
+  portrait.userData.shirtHex = shirtHex;
+  portrait.userData.images = usePlayerImages;
   portrait.name = "portraitDecal";
   portrait.visible = false;
   portrait.frustumCulled = false;
@@ -895,6 +900,12 @@ export function updatePlayerAnimation(player: Player, dt: number, time: number):
   if (!mesh || mesh.userData.useSkinned) return;
   const rig = asRig(mesh);
   if (!rig) return;
+  rig.head.rotation.y = player.lookYaw;
+  if (Math.abs(player.signal) > .01 && !player.hasBall && !player.celebrating && !player.sliding) {
+    const arm = player.signal > 0 ? rig.rightArm : rig.leftArm;
+    arm.rotation.z += player.signal * 1.98;
+    arm.rotation.x *= 1 - .83*Math.abs(player.signal);
+  }
   if (player.disappointment > 0) {
     const weight = player.disappointment;
     rig.head.rotation.x += .46 * weight;
@@ -1095,17 +1106,41 @@ function animateTarget(player: Player, dt: number, _time: number): void {
     return;
   }
 
+  if (player.getUpTimer > 0) {
+    const side = player.diveDirZ*player.attackSign;
+    const upright = keeperUpright(player);
+    const t = timerProgress(player.getUpTimer,player.getUpDuration);
+    const plant = Math.sin(t*Math.PI);
+    const brace = player.hasBall ? 0 : plant;
+    player.y = mesh.position.y = 0;
+    mesh.rotation.z = side*1.34*(1-upright);
+    mesh.rotation.x = .22*(1-upright);
+    rig.bodyRoot.position.y = -.28*plant;
+    rig.torso.rotation.y = side*.32*plant;
+    rig.leftArm.rotation.z -= side > 0 ? .6*brace : 0;
+    rig.rightArm.rotation.z += side < 0 ? .6*brace : 0;
+    const hug = player.hasBall ? -1.15 : -.44;
+    poseLimbs({la:hug + (side>0 ? .86 : -.28)*brace,ra:hug + (side<0 ? .86 : -.28)*brace,
+      lf:player.hasBall ? 1.28 : .44,rf:player.hasBall ? 1.28 : .44,
+      ll:-.13-(side>0 ? 1.04 : .32)*plant,rl:-.13-(side<0 ? 1.04 : .32)*plant,
+      lc:.24+(side>0 ? .74 : 1.42)*plant,rc:.24+(side<0 ? .74 : 1.42)*plant,
+      lean:.16+.52*plant,headPitch:-.12-.26*plant});
+    return;
+  }
+
   if (player.diveTimer > 0) {
     const side = (player.diveDirZ || 1) * player.attackSign;
     const prog = timerProgress(player.diveTimer, player.diveDuration || DIVE_FALLBACK);
     const phase = divePhase(prog);
     const roll = diveRoll01(prog);
-    mesh.rotation.z = side * lerp(0.35, 1.35, roll);
+    mesh.rotation.z = side * 1.35 * roll;
     mesh.rotation.x = phase === "stretch" ? 0.42 : phase === "land" ? 0.22 : 0.18;
     // Stretch lifts slightly off the turf; land settles low.
-    player.y = phase === "stretch" ? 0.18 : phase === "launch" ? 0.1 : 0.06;
+    player.y = .19 * Math.sin(Math.PI * Math.min(1,prog/.82));
     mesh.position.y = player.y;
-    if (phase === "launch") {
+    if (player.hasBall) {
+      poseLimbs({la:-1.12,ra:-1.12,lf:1.32,rf:1.32,ll:.15,rl:.28,lc:.5,rc:.54,lean:.25,headPitch:.08});
+    } else if (phase === "launch") {
       poseLimbs({
         la: side > 0 ? -1.55 : 0.55,
         ra: side > 0 ? 0.55 : -1.55,
@@ -1378,6 +1413,11 @@ export function setPortraitDecal(
   const decal = mesh?.getObjectByName("portraitDecal") as THREE.Mesh | undefined;
   if (!decal || !mesh) return;
   const mat = decal.material as THREE.MeshBasicMaterial;
+  if (show && decal.userData.images !== usePlayerImages && decal.userData.shirtHex) {
+    mat.map = resolvePortraitMap(player, decal.userData.shirtHex);
+    decal.userData.images = usePlayerImages;
+    mat.needsUpdate = true;
+  }
   const hasMap = !!mat.map;
   const alpha = Number.isFinite(opacity) ? Math.min(1, Math.max(0, opacity)) : 0.85;
   const size = Number.isFinite(scale) ? Math.min(5, Math.max(0.4, scale)) : 1;

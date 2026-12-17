@@ -1,0 +1,59 @@
+import * as THREE from "three";
+import type { Player } from "./Player";
+import type { Ball } from "../ball/Ball";
+
+/** Soft occlusion under the boots and ball, including low graphics presets.
+ * One draw call, with positions taken from the interpolated render frame. */
+export class ContactShadows {
+  private stamp = new THREE.Object3D();
+  private texture: THREE.DataTexture;
+  readonly mesh: THREE.InstancedMesh<THREE.PlaneGeometry,THREE.MeshBasicMaterial>;
+
+  constructor() {
+    const size = 32;
+    const pixels = new Uint8Array(size*size*4);
+    for (let i=0;i<size*size;i++) {
+      const x = (i%size+.5)/16-1, y = (Math.floor(i/size)+.5)/16-1;
+      pixels.set([255,255,255,Math.round(255*Math.max(0,1-x*x-y*y)**2)],4*i);
+    }
+    this.texture = new THREE.DataTexture(pixels,size,size);
+    this.texture.magFilter = this.texture.minFilter = THREE.LinearFilter;
+    this.texture.needsUpdate = true;
+    this.mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1).rotateX(-Math.PI/2),
+      new THREE.MeshBasicMaterial({map:this.texture,color:0x031414,transparent:true,opacity:.48,depthWrite:false}),32);
+    this.mesh.frustumCulled = false;
+    this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.mesh.count = 0;
+  }
+
+  update(players:Player[], ball:Ball) {
+    const m = this.stamp;
+    let i = 0;
+    for (const p of players) {
+      if (!p.mesh || p.sentOff || i>=31) continue;
+      const {x,y,z} = p.mesh.position;
+      const low = p.sliding || p.keeperGrounded;
+      const fade = Math.max(.5,1-y*.68);
+      m.position.set(x,.045,z);
+      m.rotation.y = p.mesh.rotation.y;
+      m.scale.set((p.keeperGrounded ? 2 : 1.28)*fade,1,(low ? 1.6 : .94)*fade);
+      m.updateMatrix();
+      this.mesh.setMatrixAt(i++,m.matrix);
+    }
+    const {x,y,z} = ball.mesh.position;
+    const diameter = Math.max(.22,.53-.08*y);
+    m.position.set(x,.047,z);
+    m.scale.set(diameter,1,diameter);
+    m.updateMatrix();
+    this.mesh.setMatrixAt(i++,m.matrix);
+    this.mesh.count = i;
+    this.mesh.instanceMatrix.needsUpdate = true;
+  }
+
+  dispose() {
+    this.texture.dispose();
+    this.mesh.geometry.dispose();
+    this.mesh.material.dispose();
+    this.mesh.dispose();
+  }
+}

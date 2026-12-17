@@ -1,6 +1,12 @@
 import { assetUrl } from "../core/assetUrl";
 import { resolvePlayerPortraitUrl, resolveTeamCrestUrl } from "../data/AssetPack";
 
+// Shared by HTML markers and Three.js decals. Leave the assigned assets intact.
+export let usePlayerImages = true;
+export function setPlayerImages(enabled: boolean) {
+  usePlayerImages = enabled;
+}
+
 export interface PortraitSource {
   id?: string;
   name?: string;
@@ -35,6 +41,7 @@ export interface KitMarkerOptions {
  * would flash number/name under the formation disc until img.onerror.
  */
 export function portraitAsset(player: PortraitSource | undefined): string | null {
+  if (!usePlayerImages) return null;
   const explicit = player?.appearance?.portraitAsset;
   if (explicit && typeof explicit === "string" && explicit.trim()) return assetUrl(explicit.trim());
   return null;
@@ -401,7 +408,7 @@ export function kitMarkerHtml(
   // Trusted = explicit appearance path. Speculative convention paths only promote on load.
   const trustedSrc = portraitAsset(player);
   const speculativeSrc =
-    !trustedSrc && player.id ? resolvePlayerPortraitUrl(player.id, null) : null;
+    usePlayerImages && !trustedSrc && player.id ? resolvePlayerPortraitUrl(player.id, null) : null;
   const src = trustedSrc ?? speculativeSrc;
   const bench = (options.className ?? "").includes("kit-marker-bench");
   const roster = (options.className ?? "").includes("kit-marker-roster");
@@ -416,7 +423,7 @@ export function kitMarkerHtml(
   // Under PNG: "12. SURNAME". Disc badge (no PNG): surname (formation) or initials (match HUD).
   const caption = `<div class="kit-marker-caption" style="color:${escapePortrait(text)}"><span class="kit-marker-num">${shirtNumber}.</span><span class="kit-marker-name" style="${nameStyle}">${escapePortrait(captionLabel.trim())}</span></div>`;
   const badgeLabel =
-    badgeMode === "initials"
+    usePlayerImages && badgeMode === "initials"
       ? `<span class="ini">${escapePortrait(initials)}</span>`
       : `<span class="sur" style="${surStyle}">${escapePortrait(surname.trim())}</span>`;
   const numSpan = `<span class="num">${shirtNumber}</span>`;
@@ -471,7 +478,7 @@ export function portraitHtml(
   const text = options?.textColor?.trim() || "#ffffff";
   const badgeMode = options?.badgeMode ?? "surname";
   const badgeInner =
-    badgeMode === "initials"
+    usePlayerImages && badgeMode === "initials"
       ? `<span class="num">${fb.number}</span><span class="ini">${escapePortrait(fb.initials)}</span>`
       : `<span class="num">${fb.number}</span><span class="sur" style="font-size:${surSize}px;letter-spacing:${tracking}em">${escapePortrait(surname)}</span>`;
   const badge = `<div class="portrait-badge" style="background:${fb.color};color:${escapePortrait(text)}">${badgeInner}</div>`;

@@ -1,3 +1,4 @@
+import { advanceKeeperPose, keeperUpright, startDive } from "../players/PoseMotion";
 import { describe, expect, it } from "vitest";
 import { Player } from "../players/Player";
 import { Ball } from "../ball/Ball";
@@ -681,4 +682,19 @@ it("can get fingertips under a rising drive and lift it over the bar", () => {
   for (let i=0;i<45 && !outOfPitch(ball);i++) stepBall(ball,1/60);
   expect(outOfPitch(ball)).toBe("home-line");
   expect(ball.y).toBeGreaterThan(2.6);
+});
+
+it("finishes a dive on the turf and recovers before another dive", () => {
+  const keeper = gk();
+  startDive(keeper,1,.6);
+  advanceKeeperPose(keeper,.61);
+  expect(keeperUpright(keeper)).toBeLessThan(.1);
+  expect(keeper.keeperGrounded).toBe(true);
+  startDive(keeper,-1,.7);
+  expect(keeper.diveTimer).toBe(0);
+  advanceKeeperPose(keeper,keeper.getUpTimer/2);
+  expect(keeperUpright(keeper)).toBeCloseTo(.55,1);
+  advanceKeeperPose(keeper,keeper.getUpTimer);
+  expect(keeper.keeperGrounded).toBe(false);
+  expect(keeperUpright(keeper)).toBe(1);
 });

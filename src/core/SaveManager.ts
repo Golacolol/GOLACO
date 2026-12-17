@@ -47,6 +47,7 @@ export interface SavedSettings {
   keyBindings: KeyBindings;
   homeHudRing: boolean;
   awayHudRing: boolean;
+  usePlayerImages: boolean;
   homeShowPortraits: boolean;
   awayShowPortraits: boolean;
   homePortraitOpacity: number;
@@ -160,6 +161,7 @@ export const DEFAULT_SETTINGS: SavedSettings = {
   keyBindings: { ...DEFAULT_KEY_BINDINGS },
   homeHudRing: false,
   awayHudRing: false,
+  usePlayerImages: true,
   homeShowPortraits: false,
   awayShowPortraits: false,
   homePortraitOpacity: 0.85,

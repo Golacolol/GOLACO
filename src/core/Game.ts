@@ -1,3 +1,4 @@
+import { setPlayerImages } from "../ui/Portrait";
 import * as THREE from "three";
 import { AppState } from "./AppState";
 import { AssetManager } from "./AssetManager";
@@ -136,6 +137,7 @@ export class Game {
   private canvas: HTMLCanvasElement;
 
   constructor(canvas: HTMLCanvasElement, ui: HTMLElement) {
+    setPlayerImages(this.save.data.settings.usePlayerImages !== false);
     this.ui = ui;
     this.canvas = canvas;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
@@ -550,6 +552,7 @@ export class Game {
   private saveCurrent(): void {
     if (this.settings.isOpen) {
       this.save.data.settings = { ...this.save.data.settings, ...this.settings.read() };
+      setPlayerImages(this.save.data.settings.usePlayerImages !== false);
       this.save.data.settings.matchDuration = clampMatchDuration(this.save.data.settings.matchDuration);
       this.save.data.settings.keyBindings = mergeKeyBindings(this.save.data.settings.keyBindings);
       this.input.keyboard.setBindings(this.save.data.settings.keyBindings);

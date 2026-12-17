@@ -177,7 +177,7 @@ export function applySetPieceShape(players: Player[], ctx: SetPieceContext, opts
     p.desiredZ = t.z;
     if (opts?.soft) continue;
     p.sliding = false;
-    p.slideTimer = p.slideRecoverTimer = p.throwTimer = p.diveTimer = p.jumpTimer = p.y = 0;
+    p.slideTimer = p.slideRecoverTimer = p.throwTimer = p.getUpTimer = p.diveTimer = p.jumpTimer = p.y = 0;
     p.kickTimer = p.kickDuration = p.pokeTimer = 0;
     p.x = t.x;
     p.z = t.z;

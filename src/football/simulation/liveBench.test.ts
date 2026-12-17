@@ -261,6 +261,44 @@ describe("watching a live fixture", () => {
     },new EventBus());
   }
 
+  it("keeps unpositioned models out of the opening shot", async () => {
+    const match = await watchFixture();
+    try {
+      expect(match["sceneRoot"].visible).toBe(false);
+      match.startPlay();
+      match.poseFrame(.5);
+      expect(match["sceneRoot"].visible).toBe(true);
+      const positions = match["allPlayers"]().map(p=>[p.mesh!.position.x,p.mesh!.position.z].join(","));
+      expect(new Set(positions).size).toBe(22);
+      expect(match["shadows"].mesh.count).toBeGreaterThan(22);
+    } finally { match.dispose(); }
+  });
+
+  it.each([-1,1])("waits for the crowd to catch and return the ball at end %i", async sign => {
+    const match = await watchFixture();
+    try {
+      match.startPlay();
+      match["clearOwner"]();
+      const ball = match.ball;
+      Object.assign(ball,{x:sign*(HALF_LENGTH+.25),z:sign*10,y:.8,vx:sign*18,vz:0,lastTouchSide:"away"});
+      match["checkRestarts"]();
+      const prep = match["restartPrep"]!;
+      expect(prep.kind).toBe(sign>0?"corner":"goal_kick");
+      const plan = prep.retrieval!;
+      const input = new InputIntent();
+      const tick = () => match.update(1/60,input);
+      tick();
+      expect(sign*ball.x).toBeGreaterThan(HALF_LENGTH+.25);
+      for(let i=0;i<180 && prep.t<plan.arrival+.35;i++) tick();
+      expect(ball.x).toBeCloseTo(plan.source.x);
+      expect(ball.z).toBeCloseTo(plan.source.z);
+      for(let i=0;i<90 && prep.t<plan.release+.25;i++) tick();
+      expect(sign*ball.x).toBeLessThan(sign*plan.source.x);
+      for(let i=0;i<1200 && match["restartPrep"];i++) tick();
+      expect(!!match["restartPrep"]).toBe(false);
+    } finally { match.dispose(); }
+  });
+
   it.each(["emirates_stadium", "st_andrews"])("restores stands and supporters at %s", async venue => {
     const match = await watchFixture(venue);
     try {

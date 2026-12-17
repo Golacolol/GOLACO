@@ -28,13 +28,16 @@ function figure() {
 
 export function supporters(seats: number) {
   const mood = { value: 0 }, clock = { value: 0 };
+  const thrower = {value:new THREE.Vector3(0,0,0)};
   const mat = new THREE.MeshLambertMaterial();
   mat.onBeforeCompile = shader => {
+    shader.uniforms.thrower = thrower;
     shader.uniforms.cheer = mood;
     shader.uniforms.clockTime = clock;
     shader.vertexShader = `
       attribute vec2 part;
       uniform float cheer, clockTime;
+      uniform vec3 thrower;
     ` + shader.vertexShader.replace("#include <color_vertex>", `
       #include <color_vertex>
       float seed = fract(sin(dot(vec2(instanceMatrix[3].z,instanceMatrix[0].y + instanceMatrix[1].y),vec2(12.98,78.23))) * 4375.55);
@@ -47,8 +50,16 @@ export function supporters(seats: number) {
       if (part.y != 0.) {
         float a = part.y * (.12 + .09*sin(clockTime*2.+seed*32.) +
           cheer * (2.46 + .38*sin(clockTime*6.+seed*24.)) * smoothstep(.05,.33,seed));
+        float throwing = distance(instanceMatrix[3].xz,thrower.xy) < .18 ? thrower.z : 0.;
         vec2 shoulder = vec2(part.y*.243,.45);
         transformed.xy = shoulder + mat2(cos(a),sin(a),-sin(a),cos(a)) * (position.xy - shoulder);
+        if (throwing > 0.) {
+          float reach = .45-position.y;
+          float pitch = 3.12*throwing;
+          transformed.x = position.x-part.y*reach*.39*throwing;
+          transformed.y = .45-reach*cos(pitch);
+          transformed.z = position.z + reach*sin(pitch) + .14*throwing;
+        }
       }
     `);
   };
@@ -56,6 +67,7 @@ export function supporters(seats: number) {
   // Even empty blocks need the instance colour attribute for shader compilation.
   if (seats) mesh.setColorAt(0,new THREE.Color(0xffffff));
   mesh.name = "supporters";
+  mesh.userData.thrower = thrower;
   mesh.userData.cheer = mood;
   mesh.userData.clock = clock;
   mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);

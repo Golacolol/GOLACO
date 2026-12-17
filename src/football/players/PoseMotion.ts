@@ -40,7 +40,7 @@ export function diveRoll01(progress01: number): number {
   const t = clamp(progress01, 0, 1);
   if (t < 0.22) return (t / 0.22) * 0.55;
   if (t < 0.68) return lerp(0.55, 1, (t - 0.22) / 0.46);
-  return lerp(1, 0.35, (t - 0.68) / 0.32);
+  return lerp(1, .93, (t - 0.68) / 0.32);
 }
 
 export type SlidePosePhase = "launch" | "prone" | "recover";
@@ -92,6 +92,7 @@ export function startJump(player: Player, duration: number): void {
 
 /** Start a GK dive pose toward a lateral sign. */
 export function startDive(player: Player, side: number, duration: number): void {
+  if (player.getUpTimer > 0) return;
   const d = Math.max(0.18, duration);
   player.diveDirZ = Math.sign(side) || player.diveDirZ || 1;
   // Mirror jump anti-rehang: never fully re-arm a dive that's already in flight.
@@ -148,4 +149,29 @@ export function headerLean01(progress01: number): number {
   if (t < 0.5) return lerp(0.35, 1, (t - 0.2) / 0.3);
   if (t < 0.72) return lerp(1, 0.4, (t - 0.5) / 0.22);
   return lerp(0.4, 0.05, (t - 0.72) / 0.28);
+}
+
+/** One clock for reach, landing, plant and rise. Carry fractional time
+ * across the boundary even when a simulation uses longer frames. */
+export function advanceKeeperPose(p: Player, dt: number) {
+  if (p.diveTimer > 0) {
+    const airborne = Math.min(dt, p.diveTimer);
+    p.diveTimer -= airborne;
+    dt -= airborne;
+    if (p.diveTimer > 0) return;
+    const agility = (p.attrs.agility ?? p.attrs.pace)/100;
+    const reflex = (p.attrs.gkReflexes ?? p.attrs.composure)/100;
+    p.getUpDuration = p.getUpTimer = .94 - .26*agility - .23*reflex
+      + .22*(1-p.energy.value) + (p.hasBall ? .15 : 0);
+    p.vx = p.vz = 0;
+  }
+  p.getUpTimer = Math.max(0,p.getUpTimer-dt);
+}
+
+/** Height of the chest above the ground as the keeper rolls onto one knee. */
+export function keeperUpright(p: Player) {
+  if (p.diveTimer > 0) return 1-diveRoll01(timerProgress(p.diveTimer,p.diveDuration));
+  if (!p.getUpTimer) return 1;
+  const t = timerProgress(p.getUpTimer,p.getUpDuration);
+  return .07 + .93*t*t*(3-2*t);
 }

@@ -101,6 +101,11 @@ export class Player {
   /** Goalkeeper dive / stretch save pose. */
   diveTimer = 0;
   keeperReadTime = 0;
+  getUpTimer = 0;
+  getUpDuration = 0;
+  get keeperGrounded(): boolean { return this.isGK && (this.diveTimer > 0 || this.getUpTimer > 0); }
+  lookYaw = 0;
+  signal = 0;
   /** Duration when the current dive started. */
   diveDuration = 0;
   /** Aerial challenge / header jump pose. */

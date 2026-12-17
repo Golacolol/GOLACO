@@ -58,6 +58,7 @@ export class SettingsMenu {
   private ads: AdvertisingBoardRecord[] = [];
   /** Player-facing Options section (tabs). */
   section: OptionsSection = "match";
+  private pending: Partial<SavedSettings> = {};
   private base: SavedSettings | null = null;
   /** Where the active Options UI is painted (overlay card or menu embed host). */
   private contentRoot: HTMLElement;
@@ -115,6 +116,7 @@ export class SettingsMenu {
   ): void {
     this.bindings = mergeKeyBindings(settings.keyBindings);
     this.listening = null;
+    this.pending = {};
     this.base = { ...settings, keyBindings: { ...mergeKeyBindings(settings.keyBindings) } };
     if (ads.length) this.ads = ads.map((a) => ({ ...a }));
     if (opts?.section && OPTIONS_SECTIONS.some((s) => s.id === opts.section)) {
@@ -301,6 +303,12 @@ export class SettingsMenu {
               ${["LOW", "MEDIUM", "HIGH", "VERY_HIGH"].map((g) => `<option ${settings.graphicsPreset === g ? "selected" : ""}>${g}</option>`).join("")}
             </select>
           </label>
+          <label>Player markers
+            <select id="player-images">
+              <option value="photo" ${settings.usePlayerImages !== false ? "selected" : ""}>Player PNGs when available</option>
+              <option value="name" ${settings.usePlayerImages === false ? "selected" : ""}>Name and number only</option>
+            </select>
+          </label>
           <label>Camera view
             <select id="view">
               ${(["CLOSE", "MEDIUM", "WIDE", "BIRD", "BIRD_FAR", "PLAYER"] as const)
@@ -472,6 +480,7 @@ export class SettingsMenu {
 
   private snapshotSettings(): SavedSettings {
     const patch = this.readVisible();
+    Object.assign(this.pending, patch);
     const next = {
       ...(this.base ?? patch),
       ...patch,
@@ -571,6 +580,8 @@ export class SettingsMenu {
     const vol = root.querySelector("#vol") as HTMLInputElement | null;
     if (vol) out.masterVolume = Math.min(1, Math.max(0, Number(vol.value) / 100));
     const gfx = root.querySelector("#gfx") as HTMLSelectElement | null;
+    const images = root.querySelector<HTMLSelectElement>("#player-images");
+    if (images) out.usePlayerImages = images.value === "photo";
     if (gfx) out.graphicsPreset = gfx.value as SavedSettings["graphicsPreset"];
     const view = root.querySelector("#view") as HTMLSelectElement | null;
     if (view) out.viewMode = view.value as SavedSettings["viewMode"];
@@ -633,7 +644,7 @@ export class SettingsMenu {
   }
 
   read(): Partial<SavedSettings> {
-    return this.readVisible();
+    return { ...this.pending, ...this.readVisible() };
   }
 
   hide(): void {
@@ -708,19 +719,19 @@ function teamVisualSection(label: string, side: "home" | "away", settings: Saved
         <div class="settings-team">
           <label class="check"><input id="${side}-ring" type="checkbox" ${ring ? "checked" : ""}/> Team ring on HUD player</label>
           <p class="hint">Ring in this team's colour under the player shown on the matching player-details card.</p>
-          <label class="check"><input id="${side}-portraits" type="checkbox" ${portraits ? "checked" : ""}/> Show player PNG under players</label>
-          <label class="check"><input id="${side}-portrait-upright" type="checkbox" ${upright ? "checked" : ""}/> PNG upright</label>
+          <label class="check"><input id="${side}-portraits" type="checkbox" ${portraits ? "checked" : ""}/> Show markers under players</label>
+          <label class="check"><input id="${side}-portrait-upright" type="checkbox" ${upright ? "checked" : ""}/> Upright markers</label>
           <p class="hint">Off = flat on the pitch (best for bird's-eye). On = standing upright.</p>
-          <label class="settings-range">PNG transparency
+          <label class="settings-range">Marker opacity
             <input id="${side}-portrait-opacity" type="range" min="0" max="100" step="1" value="${opacity}" />
             <span class="settings-range-value">${opacity}%</span>
           </label>
-          <label class="settings-range">PNG size
+          <label class="settings-range">Marker size
             <input id="${side}-portrait-scale" type="range" min="40" max="500" step="5" value="${scale}" />
             <span class="settings-range-value">${scale}%</span>
           </label>
-          <label class="check"><input id="${side}-hide" type="checkbox" ${hide ? "checked" : ""}/> Hide 3D players (PNG only)</label>
-          <p class="hint">Hides the kit models so only each player's assigned portrait shows. Shortcut: ${codeLabel(mergeKeyBindings(settings.keyBindings)[side === "home" ? "homePlayers" : "awayPlayers"])}.</p>
+          <label class="check"><input id="${side}-hide" type="checkbox" ${hide ? "checked" : ""}/> Hide 3D players (markers only)</label>
+          <p class="hint">Hides the kit models so only each player's marker shows. Shortcut: ${codeLabel(mergeKeyBindings(settings.keyBindings)[side === "home" ? "homePlayers" : "awayPlayers"])}.</p>
           <p class="hint" style="margin-top:12px">Unit lines link players in each line (sorted across the pitch).</p>
           ${unitLineRow(side, "def", "Defence", settings)}
           ${unitLineRow(side, "mid", "Midfield", settings)}

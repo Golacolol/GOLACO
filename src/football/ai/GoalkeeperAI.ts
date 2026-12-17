@@ -647,7 +647,7 @@ export function parryBall(gk: Player, ball: Ball, reach = 1.5, punch = false): v
   // Better reflexes recover faster for a second save on the rebound.
   gk.kickTimer = clamp(0.48 - reflexes * 0.28, 0.14, 0.48);
   gk.handRelease = false;
-  if (gk.diveTimer <= 0) startDive(gk, side, DIVE_DURATION_FULL * (0.78 + (1 - reflexes) * 0.2));
+  if (!gk.keeperGrounded && (Math.abs(ball.z-gk.z) > .5 || ball.y > 1.85)) startDive(gk, side, DIVE_DURATION_FULL * (0.78 + (1 - reflexes) * 0.2));
 }
 
 export function updateGoalkeeper(
@@ -661,16 +661,26 @@ export function updateGoalkeeper(
   gk.keeperReadTime = tracking ? gk.keeperReadTime + dt : 0;
   if (gk.hasBall || ball.ownerId === gk.id) return null;
   const reflexesPre = (gk.attrs.gkReflexes ?? gk.attrs.composure) / 100;
-  // Own parry rebound: elite keepers stay live; average gloves need a beat to recover.
-  const reboundLock =
-    ball.lastTouchId === gk.id &&
-    (gk.kickTimer > 0 || (Math.hypot(ball.vx, ball.vz) > 3.2 + reflexesPre * 2.4 && reflexesPre < 0.72));
-  if (reboundLock) return null;
+  // A keeper cannot shuffle, turn around or launch another dive from
+  // the turf. A low rebound within arm's reach can still be smothered.
+  if (gk.getUpTimer > 0) {
+    const up = 1-gk.getUpTimer/gk.getUpDuration;
+    if (up < .35 || ball.ownerId || gk.kickTimer > 0 || ball.y > .62 ||
+        gk.distTo(ball.x,ball.z) > .66 || Math.hypot(ball.vx,ball.vz) > 6 ||
+        !inPenaltyArea(ball.x,ball.z,gk.side,gk.attackSign !== (gk.side === "home" ? 1 : -1))) return null;
+    ball.ownerId = ball.lastTouchId = gk.id;
+    ball.lastTouchSide = gk.side;
+    ball.vx = ball.vy = ball.vz = 0;
+    return "hold";
+  }
+  if (ball.lastTouchId === gk.id && (gk.kickTimer > 0 || gk.diveTimer > 0)) return null;
 
   const aim = goalkeeperTarget(gk, ball, reactionMul, opts);
   if (tracking) {
     // Delay directional commitment. A close drive can still hit a planted keeper.
-    const delay = (.24 - .115 * reflexesPre + Math.min(.06, (opts?.traffic ?? 0) * .014))
+    const reactions = (gk.attrs.reactions ?? gk.attrs.composure)/100;
+    const delay = (.27 - .115 * reflexesPre - .045*reactions + .065*(1-gk.energy.value)
+      + Math.min(.075, (opts?.traffic ?? 0) * .015))
       / clamp(reactionMul, .7, 1.4);
     const t = (gk.x - ball.x) / ball.vx;
     const read = clamp((gk.keeperReadTime - delay) / .13, 0, 1);
@@ -701,7 +711,12 @@ export function updateGoalkeeper(
     speedMul: (allowSprint ? 1.14 : 1.06) * reactBoost,
     accelMul: (allowSprint ? 1.28 : 1.12) * (1 + reflexesPre * 0.22),
   };
-  if (aim.rush && loose && inBoxEarly && !holdPlant) {
+  if (gk.diveTimer > 0) {
+    // Preserve the push-off direction even if the ball changes direction.
+    gk.vx = 0;
+    gk.z = clamp(gk.z + dt*gk.vz,-HALF_WIDTH+.6,HALF_WIDTH-.6);
+    gk.vz *= Math.exp(-dt*4.6);
+  } else if (aim.rush && loose && inBoxEarly && !holdPlant) {
     // Commit onto the ball itself when claiming, not only the cover spot.
     const bx = ball.x + ball.vx * 0.1;
     const bz = ball.z + ball.vz * 0.1;
@@ -710,7 +725,7 @@ export function updateGoalkeeper(
     movePlayer(gk, dt, aim.x - gk.x, aim.z - gk.z, allowSprint, false, moveEx);
   }
   // Face the ball so body shape tracks the play.
-  if (Math.hypot(ball.x - gk.x, ball.z - gk.z) > 0.4) {
+  if (!gk.keeperGrounded && Math.hypot(ball.x - gk.x, ball.z - gk.z) > 0.4) {
     const desired = Math.atan2(ball.x - gk.x, ball.z - gk.z);
     const delta = desired - gk.facing;
     gk.facing += clamp(Math.atan2(Math.sin(delta), Math.cos(delta)), -dt * 10, dt * 10);
@@ -764,7 +779,7 @@ export function updateGoalkeeper(
   const absLat = Math.abs(lateral);
   const liveShot = !!opts?.incomingShot;
   const hotDrive = shotThreat && speed > 13.5 && absLat > 0.7;
-  const wantDive = gk.diveTimer <= 0.05 && absLat > 0.5 && (liveShot || hotDrive) && !softClaim;
+  const wantDive = !gk.keeperGrounded && absLat > 0.5 && (liveShot || hotDrive) && !softClaim;
   if (wantDive) {
     gk.vz = Math.sign(lateral) * Math.min(5.4, absLat * 3.6);
     startDive(gk, Math.sign(lateral) || 1, DIVE_DURATION_FULL * (0.82 + diving * 0.18 + reflexes * 0.1));
@@ -805,7 +820,7 @@ export function updateGoalkeeper(
   ball.lastTouchSide = gk.side;
   gk.handRelease = false;
   gk.facing = gk.attackSign > 0 ? Math.PI / 2 : -Math.PI / 2;
-  if (shotThreat) {
+  if (shotThreat && !gk.keeperGrounded && absLat > .5) {
     startDive(gk, Math.sign(lateral) || gk.diveDirZ || 1, DIVE_DURATION_CLAIM);
   }
   return "hold";
