@@ -466,10 +466,10 @@ async function main() {
   }
   if (existsSync(outFile) && !process.argv.includes("--rebuild")) {
     const { updateCalendar } = await import("./lib/updateCalendar.mjs");
-    const espn = await fetchEspnLeagueMatches(name => resolveTeamLoose(byName, name), { aheadDays: 35 });
+    const espn = fetchEspnLeagueMatches(name => resolveTeamLoose(byName, name), { aheadDays: 35 });
     const previous = JSON.parse(readFileSync(outFile, "utf8"));
-    const incoming = espn.filter(m => ["La Liga", "Serie A"].includes(m.competition));
-    for (const { table, competition } of COMPETITIONS) {
+    const incoming = [];
+    await Promise.all(COMPETITIONS.map(async ({ table, competition }) => {
       for (const [fetchPages, parse] of [[fetchResultPages, parseFishyHtml], [fetchFixturePages, parseFishyFixturesHtml]]) {
         try {
           const rows = parse(await fetchPages(table), competition, byName);
@@ -477,7 +477,8 @@ async function main() {
           incoming.push(...rows);
         } catch (e) { console.warn(competition, e.message); }
       }
-    }
+    }));
+    incoming.push(...await espn);
     for (const [i, div] of ["E0","E1","E2","SP1","I1"].entries()) {
       const competition = [...COMPETITIONS.map(c => c.competition), "La Liga", "Serie A"][i];
       try {
@@ -489,9 +490,11 @@ async function main() {
         for (const line of lines) {
           const [,day,time,h,a,x,y] = line.split(",");
           if (!/^\d{2}\/\d{2}\/20(26|27)$/.test(day) || !/^\d+$/.test(x) || !/^\d+$/.test(y)) continue;
-          if (!resolveTeamLoose(byName,h) || !resolveTeamLoose(byName,a)) console.log("Unknown:",h,a);
+          const homeTeamId = resolveTeamLoose(byName, h);
+          const awayTeamId = resolveTeamLoose(byName, a);
+          if (!homeTeamId || !awayTeamId) { console.warn("Unknown:", h, a); continue; }
           incoming.push({competition, date:day.split("/").reverse().join("-"), time,
-            homeTeamId:resolveTeamLoose(byName,h), awayTeamId:resolveTeamLoose(byName,a),
+            homeTeamId, awayTeamId,
             played:true, homeScore:Number(x), awayScore:Number(y)});
         }
       } catch (e) { console.warn(div, e.message); }

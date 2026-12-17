@@ -3805,7 +3805,7 @@ select.formation-chip.formation-select option {
   max-height: none;
   row-gap: 4px;
 }
-@media (min-width: 761px) {
+@media (min-width: 761px), (min-width: 660px) and (max-height: 500px) {
   .char-select .team-select-head {
     grid-template-columns: minmax(0, 1fr) minmax(55%, min(580px, 65%));
   }
@@ -3859,11 +3859,12 @@ select.formation-chip.formation-select option {
   }
   @container formation-roster (height < 285px) {
     .char-select .team-roster-card { display: none; }
-    .char-select .team-roster-list { grid-row: 1 / -1; }
-    .char-select .team-roster-list .roster-row { min-height: 15px; }
+    .char-select .team-roster { grid-template-rows: minmax(0, 1fr); padding-block: 3px; }
+    .char-select .team-roster-list { gap: 1px; }
+    .char-select .team-roster-list .roster-row { flex-basis: calc((100% - 11px) / 11); min-height: 14px; }
   }
 }
-@media (max-width: 760px) {
+@media (max-width: 659px), (max-width: 760px) and (min-height: 501px) {
   .char-select .team-roster-card {
     display: grid;
     grid-template-columns: repeat(2,minmax(0,1fr));
@@ -3915,7 +3916,7 @@ select.formation-chip.formation-select option {
  * Phones / narrow: pitch first, then action buttons, then substitutes,
  * then player details + squad list. Desktop triad order stays unchanged.
  */
-@media (max-width: 760px) {
+@media (max-width: 659px), (max-width: 760px) and (min-height: 501px) {
   .char-panel-team {
     display: grid;
     grid-template-columns: 1fr;
@@ -6208,4 +6209,37 @@ table .portrait { width: 36px; height: 36px; margin: 0; }
   }
   .fixture-match .opposition-spin .spin-ghost { display: none; }
   .fixture-match .opposition-spin.time-spin strong { font-size: 12px; }
+}
+
+/* Leave room for the full XI on short landscape displays. */
+@media (min-width: 660px) and (max-height: 500px) {
+  .char-select .char-panel-team {
+    height: 98dvh;
+    max-height: 98dvh;
+    padding: 4px 7px;
+  }
+  .char-select .team-select-head {
+    margin-bottom: 4px;
+    column-gap: 5px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 72%);
+  }
+  .char-select .team-select-head .char-team-crest.team-badge {
+    max-width: 30px;
+    max-height: 30px;
+  }
+  .char-select .team-select-body {
+    grid-template-columns: 22% minmax(0, 1fr) 22%;
+    margin-bottom: 2px;
+    gap: 5px;
+  }
+  .char-select .team-roster { padding-inline: 3px; }
+  .char-select .roster-row { grid-template-columns: 19px minmax(0, 1fr) auto auto; column-gap: 3px; }
+  .char-select .team-pitch {
+    --counter-disc: clamp(30px, 10dvh, 50px);
+    --counter-caption: 11px;
+    --counter-width: clamp(50px, 15dvh, 76px);
+  }
+  .char-panel-team .char-modes { margin: 2px 0; }
+  .char-panel-team .char-modes button, .char-panel-team .char-nav button { padding-block: 4px; }
+  .char-panel-team .char-nav button.char-nav-step { height: 26px; }
 }

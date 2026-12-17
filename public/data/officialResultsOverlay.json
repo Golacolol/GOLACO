@@ -1,7 +1,7 @@
 {
   "asOf": "2026-12-15",
   "source": "thefishy+openfootball+espn+football-data.co.uk",
-  "refreshedAt": "2026-12-17T14:09:13.157Z",
+  "refreshedAt": "2026-12-17T14:14:08.546Z",
   "matches": [
     {
       "competition": "Championship",
@@ -226,7 +226,7 @@
     {
       "competition": "La Liga",
       "date": "2026-08-15",
-      "time": "19:30",
+      "time": "20:30",
       "homeTeamId": "sevilla_current",
       "awayTeamId": "rayo_current",
       "homeScore": 2,
@@ -266,7 +266,7 @@
     {
       "competition": "La Liga",
       "date": "2026-08-16",
-      "time": "17:00",
+      "time": "18:00",
       "homeTeamId": "espanyol_current",
       "awayTeamId": "levante_current",
       "homeScore": 3,
@@ -304,22 +304,22 @@
       "played": true
     },
     {
-      "competition": "La Liga",
-      "date": "2026-08-20",
-      "time": "19:00",
-      "homeTeamId": "rayo_current",
-      "awayTeamId": "alaves_current",
-      "homeScore": 1,
-      "awayScore": 1,
-      "played": true
-    },
-    {
       "competition": "League One",
       "date": "2026-08-20",
       "time": "20:00",
       "homeTeamId": "sheffield_wednesday_current",
       "awayTeamId": "bradford_city_current",
       "homeScore": 0,
+      "awayScore": 1,
+      "played": true
+    },
+    {
+      "competition": "La Liga",
+      "date": "2026-08-20",
+      "time": "20:00",
+      "homeTeamId": "rayo_current",
+      "awayTeamId": "alaves_current",
+      "homeScore": 1,
       "awayScore": 1,
       "played": true
     },
@@ -654,16 +654,6 @@
       "played": true
     },
     {
-      "competition": "La Liga",
-      "date": "2026-08-22",
-      "time": "19:30",
-      "homeTeamId": "espanyol_current",
-      "awayTeamId": "realmadrid_current",
-      "homeScore": 1,
-      "awayScore": 2,
-      "played": true
-    },
-    {
       "competition": "Serie A",
       "date": "2026-08-22",
       "time": "19:45",
@@ -681,6 +671,16 @@
       "awayTeamId": "cagliari_current",
       "homeScore": 0,
       "awayScore": 1,
+      "played": true
+    },
+    {
+      "competition": "La Liga",
+      "date": "2026-08-22",
+      "time": "20:30",
+      "homeTeamId": "espanyol_current",
+      "awayTeamId": "realmadrid_current",
+      "homeScore": 1,
+      "awayScore": 2,
       "played": true
     },
     {
@@ -1174,16 +1174,6 @@
       "played": true
     },
     {
-      "competition": "La Liga",
-      "date": "2026-08-29",
-      "time": "17:00",
-      "homeTeamId": "realsociedad_current",
-      "awayTeamId": "espanyol_current",
-      "homeScore": 2,
-      "awayScore": 1,
-      "played": true
-    },
-    {
       "competition": "Premier League",
       "date": "2026-08-29",
       "time": "17:30",
@@ -1221,6 +1211,16 @@
       "awayTeamId": "frosinone_current",
       "homeScore": 0,
       "awayScore": 3,
+      "played": true
+    },
+    {
+      "competition": "La Liga",
+      "date": "2026-08-29",
+      "time": "18:00",
+      "homeTeamId": "realsociedad_current",
+      "awayTeamId": "espanyol_current",
+      "homeScore": 2,
+      "awayScore": 1,
       "played": true
     },
     {
@@ -1384,16 +1384,6 @@
       "played": true
     },
     {
-      "competition": "La Liga",
-      "date": "2026-08-31",
-      "time": "19:30",
-      "homeTeamId": "barcelona_current",
-      "awayTeamId": "rayo_current",
-      "homeScore": 5,
-      "awayScore": 2,
-      "played": true
-    },
-    {
       "competition": "Serie A",
       "date": "2026-08-31",
       "time": "19:45",
@@ -1411,6 +1401,16 @@
       "awayTeamId": "arsenal_current",
       "homeScore": 0,
       "awayScore": 1,
+      "played": true
+    },
+    {
+      "competition": "La Liga",
+      "date": "2026-08-31",
+      "time": "20:30",
+      "homeTeamId": "barcelona_current",
+      "awayTeamId": "rayo_current",
+      "homeScore": 5,
+      "awayScore": 2,
       "played": true
     },
     {
@@ -1984,16 +1984,6 @@
       "played": true
     },
     {
-      "competition": "La Liga",
-      "date": "2026-09-05",
-      "time": "16:30",
-      "homeTeamId": "rayo_current",
-      "awayTeamId": "racing_current",
-      "homeScore": 3,
-      "awayScore": 2,
-      "played": true
-    },
-    {
       "competition": "Serie A",
       "date": "2026-09-05",
       "time": "17:00",
@@ -2011,6 +2001,16 @@
       "awayTeamId": "aston_villa_current",
       "homeScore": 0,
       "awayScore": 0,
+      "played": true
+    },
+    {
+      "competition": "La Liga",
+      "date": "2026-09-05",
+      "time": "17:30",
+      "homeTeamId": "rayo_current",
+      "awayTeamId": "racing_current",
+      "homeScore": 3,
+      "awayScore": 2,
       "played": true
     },
     {
@@ -2134,21 +2134,21 @@
       "played": true
     },
     {
-      "competition": "La Liga",
-      "date": "2026-09-06",
-      "time": "19:00",
-      "homeTeamId": "espanyol_current",
-      "awayTeamId": "sevilla_current",
-      "homeScore": 1,
-      "awayScore": 1,
-      "played": true
-    },
-    {
       "competition": "Serie A",
       "date": "2026-09-06",
       "time": "19:45",
       "homeTeamId": "juventus_current",
       "awayTeamId": "milan_current",
+      "homeScore": 1,
+      "awayScore": 1,
+      "played": true
+    },
+    {
+      "competition": "La Liga",
+      "date": "2026-09-06",
+      "time": "20:00",
+      "homeTeamId": "espanyol_current",
+      "awayTeamId": "sevilla_current",
       "homeScore": 1,
       "awayScore": 1,
       "played": true
@@ -2404,16 +2404,6 @@
       "played": true
     },
     {
-      "competition": "La Liga",
-      "date": "2026-09-12",
-      "time": "14:15",
-      "homeTeamId": "osasuna_current",
-      "awayTeamId": "espanyol_current",
-      "homeScore": 0,
-      "awayScore": 2,
-      "played": true
-    },
-    {
       "competition": "Premier League",
       "date": "2026-09-12",
       "time": "15:00",
@@ -2624,6 +2614,16 @@
       "played": true
     },
     {
+      "competition": "La Liga",
+      "date": "2026-09-12",
+      "time": "15:15",
+      "homeTeamId": "osasuna_current",
+      "awayTeamId": "espanyol_current",
+      "homeScore": 0,
+      "awayScore": 2,
+      "played": true
+    },
+    {
       "competition": "Serie A",
       "date": "2026-09-12",
       "time": "17:00",
@@ -2654,16 +2654,6 @@
       "played": true
     },
     {
-      "competition": "La Liga",
-      "date": "2026-09-12",
-      "time": "19:00",
-      "homeTeamId": "realmadrid_current",
-      "awayTeamId": "rayo_current",
-      "homeScore": 4,
-      "awayScore": 1,
-      "played": true
-    },
-    {
       "competition": "Serie A",
       "date": "2026-09-12",
       "time": "19:45",
@@ -2681,6 +2671,16 @@
       "awayTeamId": "arsenal_current",
       "homeScore": 0,
       "awayScore": 2,
+      "played": true
+    },
+    {
+      "competition": "La Liga",
+      "date": "2026-09-12",
+      "time": "20:00",
+      "homeTeamId": "realmadrid_current",
+      "awayTeamId": "rayo_current",
+      "homeScore": 4,
+      "awayScore": 1,
       "played": true
     },
     {
@@ -2836,7 +2836,7 @@
     {
       "competition": "La Liga",
       "date": "2026-09-15",
-      "time": "17:00",
+      "time": "18:00",
       "homeTeamId": "rayo_current",
       "awayTeamId": "espanyol_current",
       "homeScore": 2,
@@ -2944,16 +2944,6 @@
       "played": true
     },
     {
-      "competition": "La Liga",
-      "date": "2026-09-18",
-      "time": "19:00",
-      "homeTeamId": "espanyol_current",
-      "awayTeamId": "elche_current",
-      "homeScore": 1,
-      "awayScore": 3,
-      "played": true
-    },
-    {
       "competition": "Serie A",
       "date": "2026-09-18",
       "time": "19:45",
@@ -2985,12 +2975,12 @@
     },
     {
       "competition": "La Liga",
-      "date": "2026-09-19",
-      "time": "12:00",
-      "homeTeamId": "osasuna_current",
-      "awayTeamId": "rayo_current",
+      "date": "2026-09-18",
+      "time": "20:00",
+      "homeTeamId": "espanyol_current",
+      "awayTeamId": "elche_current",
       "homeScore": 1,
-      "awayScore": 1,
+      "awayScore": 3,
       "played": true
     },
     {
@@ -3051,6 +3041,16 @@
       "awayTeamId": "mansfield_town_current",
       "homeScore": 2,
       "awayScore": 2,
+      "played": true
+    },
+    {
+      "competition": "La Liga",
+      "date": "2026-09-19",
+      "time": "13:00",
+      "homeTeamId": "osasuna_current",
+      "awayTeamId": "rayo_current",
+      "homeScore": 1,
+      "awayScore": 1,
       "played": true
     },
     {
@@ -3544,21 +3544,21 @@
       "played": true
     },
     {
-      "competition": "La Liga",
-      "date": "2026-10-09",
-      "time": "19:00",
-      "homeTeamId": "malaga_current",
-      "awayTeamId": "espanyol_current",
-      "homeScore": 1,
-      "awayScore": 1,
-      "played": true
-    },
-    {
       "competition": "Championship",
       "date": "2026-10-09",
       "time": "20:00",
       "homeTeamId": "west_ham_united_current",
       "awayTeamId": "queens_park_rangers_current",
+      "homeScore": 1,
+      "awayScore": 1,
+      "played": true
+    },
+    {
+      "competition": "La Liga",
+      "date": "2026-10-09",
+      "time": "20:00",
+      "homeTeamId": "malaga_current",
+      "awayTeamId": "espanyol_current",
       "homeScore": 1,
       "awayScore": 1,
       "played": true
@@ -3626,10 +3626,12 @@
     {
       "competition": "La Liga",
       "date": "2026-10-10",
-      "time": "14:00",
+      "time": "13:00",
       "homeTeamId": "rayo_current",
       "awayTeamId": "athletic_current",
-      "played": false
+      "homeScore": 0,
+      "awayScore": 5,
+      "played": true
     },
     {
       "competition": "Serie A",
@@ -4242,16 +4244,6 @@
       "played": true
     },
     {
-      "competition": "La Liga",
-      "date": "2026-10-17",
-      "time": "12:00",
-      "homeTeamId": "espanyol_current",
-      "awayTeamId": "atletico_current",
-      "homeScore": 0,
-      "awayScore": 1,
-      "played": true
-    },
-    {
       "competition": "Premier League",
       "date": "2026-10-17",
       "time": "12:30",
@@ -4309,6 +4301,16 @@
       "awayTeamId": "burton_albion_current",
       "homeScore": 2,
       "awayScore": 2,
+      "played": true
+    },
+    {
+      "competition": "La Liga",
+      "date": "2026-10-17",
+      "time": "13:00",
+      "homeTeamId": "espanyol_current",
+      "awayTeamId": "atletico_current",
+      "homeScore": 0,
+      "awayScore": 1,
       "played": true
     },
     {
@@ -4712,16 +4714,6 @@
       "played": true
     },
     {
-      "competition": "La Liga",
-      "date": "2026-10-19",
-      "time": "19:00",
-      "homeTeamId": "getafe_current",
-      "awayTeamId": "rayo_current",
-      "homeScore": 1,
-      "awayScore": 1,
-      "played": true
-    },
-    {
       "competition": "Serie A",
       "date": "2026-10-19",
       "time": "19:45",
@@ -4738,6 +4730,16 @@
       "homeTeamId": "tottenham_hotspur_current",
       "awayTeamId": "coventry_city_current",
       "homeScore": 3,
+      "awayScore": 1,
+      "played": true
+    },
+    {
+      "competition": "La Liga",
+      "date": "2026-10-19",
+      "time": "20:00",
+      "homeTeamId": "getafe_current",
+      "awayTeamId": "rayo_current",
+      "homeScore": 1,
       "awayScore": 1,
       "played": true
     },
@@ -4922,16 +4924,6 @@
       "played": true
     },
     {
-      "competition": "La Liga",
-      "date": "2026-10-24",
-      "time": "12:00",
-      "homeTeamId": "rayo_current",
-      "awayTeamId": "elche_current",
-      "homeScore": 0,
-      "awayScore": 3,
-      "played": true
-    },
-    {
       "competition": "Premier League",
       "date": "2026-10-24",
       "time": "12:30",
@@ -4992,6 +4984,16 @@
       "played": true
     },
     {
+      "competition": "La Liga",
+      "date": "2026-10-24",
+      "time": "13:00",
+      "homeTeamId": "rayo_current",
+      "awayTeamId": "elche_current",
+      "homeScore": 0,
+      "awayScore": 3,
+      "played": true
+    },
+    {
       "competition": "Serie A",
       "date": "2026-10-24",
       "time": "14:00",
@@ -5009,16 +5011,6 @@
       "awayTeamId": "sassuolo_current",
       "homeScore": 2,
       "awayScore": 0,
-      "played": true
-    },
-    {
-      "competition": "La Liga",
-      "date": "2026-10-24",
-      "time": "14:15",
-      "homeTeamId": "racing_current",
-      "awayTeamId": "espanyol_current",
-      "homeScore": 2,
-      "awayScore": 1,
       "played": true
     },
     {
@@ -5218,6 +5210,16 @@
       "homeTeamId": "stevenage_current",
       "awayTeamId": "mk_dons_current",
       "homeScore": 0,
+      "awayScore": 1,
+      "played": true
+    },
+    {
+      "competition": "La Liga",
+      "date": "2026-10-24",
+      "time": "15:15",
+      "homeTeamId": "racing_current",
+      "awayTeamId": "espanyol_current",
+      "homeScore": 2,
       "awayScore": 1,
       "played": true
     },
@@ -6222,46 +6224,6 @@
       "played": true
     },
     {
-      "competition": "League One",
-      "date": "2026-11-04",
-      "time": "15:00",
-      "homeTeamId": "doncaster_rovers_current",
-      "awayTeamId": "leyton_orient_current",
-      "played": false
-    },
-    {
-      "competition": "League One",
-      "date": "2026-11-04",
-      "time": "15:00",
-      "homeTeamId": "leicester_city_current",
-      "awayTeamId": "bradford_city_current",
-      "played": false
-    },
-    {
-      "competition": "League One",
-      "date": "2026-11-04",
-      "time": "15:00",
-      "homeTeamId": "luton_town_current",
-      "awayTeamId": "cambridge_united_current",
-      "played": false
-    },
-    {
-      "competition": "League One",
-      "date": "2026-11-04",
-      "time": "15:00",
-      "homeTeamId": "stevenage_current",
-      "awayTeamId": "mansfield_town_current",
-      "played": false
-    },
-    {
-      "competition": "League One",
-      "date": "2026-11-04",
-      "time": "15:00",
-      "homeTeamId": "wycombe_wanderers_current",
-      "awayTeamId": "huddersfield_town_current",
-      "played": false
-    },
-    {
       "competition": "Championship",
       "date": "2026-11-04",
       "time": "19:45",
@@ -6512,6 +6474,16 @@
       "played": true
     },
     {
+      "competition": "La Liga",
+      "date": "2026-11-07",
+      "time": "15:15",
+      "homeTeamId": "espanyol_current",
+      "awayTeamId": "deportivo_current",
+      "homeScore": 0,
+      "awayScore": 0,
+      "played": true
+    },
+    {
       "competition": "Serie A",
       "date": "2026-11-07",
       "time": "17:00",
@@ -6560,13 +6532,6 @@
       "homeScore": 0,
       "awayScore": 3,
       "played": true
-    },
-    {
-      "competition": "La Liga",
-      "date": "2026-11-08",
-      "homeTeamId": "espanyol_current",
-      "awayTeamId": "deportivo_current",
-      "played": false
     },
     {
       "competition": "Serie A",
@@ -6654,7 +6619,9 @@
       "time": "15:15",
       "homeTeamId": "realsociedad_current",
       "awayTeamId": "rayo_current",
-      "played": false
+      "homeScore": 1,
+      "awayScore": 0,
+      "played": true
     },
     {
       "competition": "Premier League",
@@ -6774,6 +6741,16 @@
       "awayTeamId": "sheffield_wednesday_current",
       "homeScore": 1,
       "awayScore": 2,
+      "played": true
+    },
+    {
+      "competition": "La Liga",
+      "date": "2026-11-20",
+      "time": "20:00",
+      "homeTeamId": "athletic_current",
+      "awayTeamId": "espanyol_current",
+      "homeScore": 0,
+      "awayScore": 1,
       "played": true
     },
     {
@@ -7087,6 +7064,16 @@
       "played": true
     },
     {
+      "competition": "La Liga",
+      "date": "2026-11-21",
+      "time": "15:15",
+      "homeTeamId": "rayo_current",
+      "awayTeamId": "valencia_current",
+      "homeScore": 0,
+      "awayScore": 1,
+      "played": true
+    },
+    {
       "competition": "Serie A",
       "date": "2026-11-21",
       "time": "17:00",
@@ -7135,20 +7122,6 @@
       "homeScore": 2,
       "awayScore": 1,
       "played": true
-    },
-    {
-      "competition": "La Liga",
-      "date": "2026-11-22",
-      "homeTeamId": "athletic_current",
-      "awayTeamId": "espanyol_current",
-      "played": false
-    },
-    {
-      "competition": "La Liga",
-      "date": "2026-11-22",
-      "homeTeamId": "rayo_current",
-      "awayTeamId": "valencia_current",
-      "played": false
     },
     {
       "competition": "Serie A",
@@ -7561,6 +7534,16 @@
       "played": true
     },
     {
+      "competition": "La Liga",
+      "date": "2026-11-28",
+      "time": "13:00",
+      "homeTeamId": "betis_current",
+      "awayTeamId": "rayo_current",
+      "homeScore": 0,
+      "awayScore": 1,
+      "played": true
+    },
+    {
       "competition": "Serie A",
       "date": "2026-11-28",
       "time": "14:00",
@@ -7811,20 +7794,6 @@
       "played": true
     },
     {
-      "competition": "La Liga",
-      "date": "2026-11-29",
-      "homeTeamId": "betis_current",
-      "awayTeamId": "rayo_current",
-      "played": false
-    },
-    {
-      "competition": "La Liga",
-      "date": "2026-11-29",
-      "homeTeamId": "espanyol_current",
-      "awayTeamId": "getafe_current",
-      "played": false
-    },
-    {
       "competition": "Serie A",
       "date": "2026-11-29",
       "time": "11:30",
@@ -7992,6 +7961,16 @@
       "awayTeamId": "milan_current",
       "homeScore": 0,
       "awayScore": 1,
+      "played": true
+    },
+    {
+      "competition": "La Liga",
+      "date": "2026-11-30",
+      "time": "20:00",
+      "homeTeamId": "espanyol_current",
+      "awayTeamId": "getafe_current",
+      "homeScore": 0,
+      "awayScore": 0,
       "played": true
     },
     {
@@ -8255,6 +8234,16 @@
       "played": true
     },
     {
+      "competition": "La Liga",
+      "date": "2026-12-04",
+      "time": "20:00",
+      "homeTeamId": "alaves_current",
+      "awayTeamId": "espanyol_current",
+      "homeScore": 2,
+      "awayScore": 2,
+      "played": true
+    },
+    {
       "competition": "Premier League",
       "date": "2026-12-05",
       "time": "12:30",
@@ -8425,6 +8414,16 @@
       "played": true
     },
     {
+      "competition": "La Liga",
+      "date": "2026-12-05",
+      "time": "15:15",
+      "homeTeamId": "rayo_current",
+      "awayTeamId": "levante_current",
+      "homeScore": 2,
+      "awayScore": 1,
+      "played": true
+    },
+    {
       "competition": "Premier League",
       "date": "2026-12-05",
       "time": "16:35",
@@ -8493,20 +8492,6 @@
       "homeScore": 4,
       "awayScore": 1,
       "played": true
-    },
-    {
-      "competition": "La Liga",
-      "date": "2026-12-06",
-      "homeTeamId": "alaves_current",
-      "awayTeamId": "espanyol_current",
-      "played": false
-    },
-    {
-      "competition": "La Liga",
-      "date": "2026-12-06",
-      "homeTeamId": "rayo_current",
-      "awayTeamId": "levante_current",
-      "played": false
     },
     {
       "competition": "Serie A",
@@ -9079,6 +9064,16 @@
       "played": true
     },
     {
+      "competition": "La Liga",
+      "date": "2026-12-12",
+      "time": "15:15",
+      "homeTeamId": "villarreal_current",
+      "awayTeamId": "rayo_current",
+      "homeScore": 2,
+      "awayScore": 0,
+      "played": true
+    },
+    {
       "competition": "Serie A",
       "date": "2026-12-12",
       "time": "17:00",
@@ -9127,20 +9122,6 @@
       "homeScore": 1,
       "awayScore": 1,
       "played": true
-    },
-    {
-      "competition": "La Liga",
-      "date": "2026-12-13",
-      "homeTeamId": "espanyol_current",
-      "awayTeamId": "celta_current",
-      "played": false
-    },
-    {
-      "competition": "La Liga",
-      "date": "2026-12-13",
-      "homeTeamId": "villarreal_current",
-      "awayTeamId": "rayo_current",
-      "played": false
     },
     {
       "competition": "Serie A",
@@ -9313,36 +9294,14 @@
       "played": true
     },
     {
-      "competition": "League One",
-      "date": "2026-12-15",
-      "time": "12:30",
-      "homeTeamId": "sheffield_wednesday_current",
-      "awayTeamId": "luton_town_current",
-      "played": false
-    },
-    {
-      "competition": "League One",
-      "date": "2026-12-15",
-      "time": "15:00",
-      "homeTeamId": "blackpool_current",
-      "awayTeamId": "burton_albion_current",
-      "played": false
-    },
-    {
-      "competition": "League One",
-      "date": "2026-12-15",
-      "time": "15:00",
-      "homeTeamId": "bromley_current",
-      "awayTeamId": "bradford_city_current",
-      "played": false
-    },
-    {
-      "competition": "League One",
-      "date": "2026-12-15",
-      "time": "19:45",
-      "homeTeamId": "cambridge_united_current",
-      "awayTeamId": "stevenage_current",
-      "played": false
+      "competition": "La Liga",
+      "date": "2026-12-14",
+      "time": "20:00",
+      "homeTeamId": "espanyol_current",
+      "awayTeamId": "celta_current",
+      "homeScore": 1,
+      "awayScore": 1,
+      "played": true
     },
     {
       "competition": "League One",
@@ -9375,11 +9334,43 @@
       "played": true
     },
     {
+      "competition": "Serie A",
+      "date": "2026-12-18",
+      "time": "17:30",
+      "homeTeamId": "frosinone_current",
+      "awayTeamId": "lazio_current",
+      "played": false
+    },
+    {
+      "competition": "League One",
+      "date": "2026-12-18",
+      "time": "19:45",
+      "homeTeamId": "cambridge_united_current",
+      "awayTeamId": "stevenage_current",
+      "played": false
+    },
+    {
+      "competition": "Serie A",
+      "date": "2026-12-18",
+      "time": "19:45",
+      "homeTeamId": "lecce_current",
+      "awayTeamId": "inter_current",
+      "played": false
+    },
+    {
       "competition": "Championship",
       "date": "2026-12-18",
       "time": "20:00",
       "homeTeamId": "west_bromwich_albion_current",
       "awayTeamId": "sheffield_united_current",
+      "played": false
+    },
+    {
+      "competition": "Premier League",
+      "date": "2026-12-19",
+      "time": "12:30",
+      "homeTeamId": "brentford_current",
+      "awayTeamId": "newcastle_united_current",
       "played": false
     },
     {
@@ -9423,35 +9414,43 @@
       "played": false
     },
     {
+      "competition": "League One",
+      "date": "2026-12-19",
+      "time": "12:30",
+      "homeTeamId": "sheffield_wednesday_current",
+      "awayTeamId": "luton_town_current",
+      "played": false
+    },
+    {
+      "competition": "League One",
+      "date": "2026-12-19",
+      "time": "12:30",
+      "homeTeamId": "barnsley_current",
+      "awayTeamId": "huddersfield_town_current",
+      "played": false
+    },
+    {
+      "competition": "La Liga",
+      "date": "2026-12-19",
+      "time": "13:00",
+      "homeTeamId": "sevilla_current",
+      "awayTeamId": "racing_current",
+      "played": false
+    },
+    {
+      "competition": "Serie A",
+      "date": "2026-12-19",
+      "time": "14:00",
+      "homeTeamId": "sassuolo_current",
+      "awayTeamId": "parma_current",
+      "played": false
+    },
+    {
       "competition": "Premier League",
       "date": "2026-12-19",
       "time": "15:00",
       "homeTeamId": "leeds_united_current",
       "awayTeamId": "fulham_current",
-      "played": false
-    },
-    {
-      "competition": "Premier League",
-      "date": "2026-12-19",
-      "time": "15:00",
-      "homeTeamId": "brighton_current",
-      "awayTeamId": "ipswich_town_current",
-      "played": false
-    },
-    {
-      "competition": "Premier League",
-      "date": "2026-12-19",
-      "time": "15:00",
-      "homeTeamId": "nottingham_forest_current",
-      "awayTeamId": "everton_current",
-      "played": false
-    },
-    {
-      "competition": "Premier League",
-      "date": "2026-12-19",
-      "time": "15:00",
-      "homeTeamId": "brentford_current",
-      "awayTeamId": "newcastle_united_current",
       "played": false
     },
     {
@@ -9466,40 +9465,8 @@
       "competition": "Premier League",
       "date": "2026-12-19",
       "time": "15:00",
-      "homeTeamId": "sunderland_current",
-      "awayTeamId": "crystal_palace_current",
-      "played": false
-    },
-    {
-      "competition": "Premier League",
-      "date": "2026-12-19",
-      "time": "15:00",
       "homeTeamId": "bournemouth_current",
       "awayTeamId": "coventry_city_current",
-      "played": false
-    },
-    {
-      "competition": "Premier League",
-      "date": "2026-12-19",
-      "time": "15:00",
-      "homeTeamId": "arsenal_current",
-      "awayTeamId": "manchester_united_current",
-      "played": false
-    },
-    {
-      "competition": "Premier League",
-      "date": "2026-12-19",
-      "time": "15:00",
-      "homeTeamId": "liverpool_current",
-      "awayTeamId": "tottenham_hotspur_current",
-      "played": false
-    },
-    {
-      "competition": "Premier League",
-      "date": "2026-12-19",
-      "time": "15:00",
-      "homeTeamId": "chelsea_current",
-      "awayTeamId": "aston_villa_current",
       "played": false
     },
     {
@@ -9554,6 +9521,22 @@
       "competition": "League One",
       "date": "2026-12-19",
       "time": "15:00",
+      "homeTeamId": "blackpool_current",
+      "awayTeamId": "burton_albion_current",
+      "played": false
+    },
+    {
+      "competition": "League One",
+      "date": "2026-12-19",
+      "time": "15:00",
+      "homeTeamId": "bromley_current",
+      "awayTeamId": "bradford_city_current",
+      "played": false
+    },
+    {
+      "competition": "League One",
+      "date": "2026-12-19",
+      "time": "15:00",
       "homeTeamId": "plymouth_argyle_current",
       "awayTeamId": "mansfield_town_current",
       "played": false
@@ -9591,134 +9574,113 @@
       "played": false
     },
     {
-      "competition": "La Liga",
-      "date": "2026-12-20",
-      "homeTeamId": "athletic_current",
-      "awayTeamId": "betis_current",
+      "competition": "League One",
+      "date": "2026-12-19",
+      "time": "15:00",
+      "homeTeamId": "afc_wimbledon_current",
+      "awayTeamId": "oxford_united_current",
+      "played": false
+    },
+    {
+      "competition": "League One",
+      "date": "2026-12-19",
+      "time": "15:00",
+      "homeTeamId": "leyton_orient_current",
+      "awayTeamId": "notts_county_current",
       "played": false
     },
     {
       "competition": "La Liga",
-      "date": "2026-12-20",
-      "homeTeamId": "getafe_current",
-      "awayTeamId": "levante_current",
-      "played": false
-    },
-    {
-      "competition": "La Liga",
-      "date": "2026-12-20",
-      "homeTeamId": "alaves_current",
-      "awayTeamId": "elche_current",
-      "played": false
-    },
-    {
-      "competition": "La Liga",
-      "date": "2026-12-20",
+      "date": "2026-12-19",
+      "time": "15:15",
       "homeTeamId": "valencia_current",
       "awayTeamId": "espanyol_current",
       "played": false
     },
     {
-      "competition": "La Liga",
-      "date": "2026-12-20",
-      "homeTeamId": "osasuna_current",
-      "awayTeamId": "villarreal_current",
-      "played": false
-    },
-    {
-      "competition": "La Liga",
-      "date": "2026-12-20",
-      "homeTeamId": "barcelona_current",
-      "awayTeamId": "realsociedad_current",
-      "played": false
-    },
-    {
-      "competition": "La Liga",
-      "date": "2026-12-20",
-      "homeTeamId": "celta_current",
-      "awayTeamId": "atletico_current",
-      "played": false
-    },
-    {
-      "competition": "La Liga",
-      "date": "2026-12-20",
-      "homeTeamId": "rayo_current",
-      "awayTeamId": "malaga_current",
-      "played": false
-    },
-    {
-      "competition": "La Liga",
-      "date": "2026-12-20",
-      "homeTeamId": "deportivo_current",
-      "awayTeamId": "realmadrid_current",
-      "played": false
-    },
-    {
-      "competition": "La Liga",
-      "date": "2026-12-20",
-      "homeTeamId": "sevilla_current",
-      "awayTeamId": "racing_current",
-      "played": false
-    },
-    {
       "competition": "Serie A",
-      "date": "2026-12-20",
+      "date": "2026-12-19",
+      "time": "17:00",
       "homeTeamId": "milan_current",
       "awayTeamId": "como_current",
       "played": false
     },
     {
-      "competition": "Serie A",
-      "date": "2026-12-20",
-      "homeTeamId": "sassuolo_current",
-      "awayTeamId": "parma_current",
+      "competition": "Premier League",
+      "date": "2026-12-19",
+      "time": "17:30",
+      "homeTeamId": "liverpool_current",
+      "awayTeamId": "tottenham_hotspur_current",
+      "played": false
+    },
+    {
+      "competition": "La Liga",
+      "date": "2026-12-19",
+      "time": "17:30",
+      "homeTeamId": "osasuna_current",
+      "awayTeamId": "villarreal_current",
       "played": false
     },
     {
       "competition": "Serie A",
-      "date": "2026-12-20",
+      "date": "2026-12-19",
+      "time": "19:45",
       "homeTeamId": "roma_current",
       "awayTeamId": "juventus_current",
       "played": false
     },
     {
-      "competition": "Serie A",
-      "date": "2026-12-20",
-      "homeTeamId": "frosinone_current",
-      "awayTeamId": "lazio_current",
+      "competition": "La Liga",
+      "date": "2026-12-19",
+      "time": "20:00",
+      "homeTeamId": "barcelona_current",
+      "awayTeamId": "realsociedad_current",
       "played": false
     },
     {
       "competition": "Serie A",
       "date": "2026-12-20",
-      "homeTeamId": "atalanta_current",
-      "awayTeamId": "napoli_current",
-      "played": false
-    },
-    {
-      "competition": "Serie A",
-      "date": "2026-12-20",
+      "time": "11:30",
       "homeTeamId": "fiorentina_current",
       "awayTeamId": "bologna_current",
       "played": false
     },
     {
-      "competition": "Serie A",
+      "competition": "La Liga",
       "date": "2026-12-20",
-      "homeTeamId": "genoa_current",
-      "awayTeamId": "udinese_current",
+      "time": "13:00",
+      "homeTeamId": "rayo_current",
+      "awayTeamId": "malaga_current",
+      "played": false
+    },
+    {
+      "competition": "Premier League",
+      "date": "2026-12-20",
+      "time": "14:00",
+      "homeTeamId": "brighton_current",
+      "awayTeamId": "ipswich_town_current",
+      "played": false
+    },
+    {
+      "competition": "Premier League",
+      "date": "2026-12-20",
+      "time": "14:00",
+      "homeTeamId": "nottingham_forest_current",
+      "awayTeamId": "everton_current",
+      "played": false
+    },
+    {
+      "competition": "Premier League",
+      "date": "2026-12-20",
+      "time": "14:00",
+      "homeTeamId": "sunderland_current",
+      "awayTeamId": "crystal_palace_current",
       "played": false
     },
     {
       "competition": "Serie A",
       "date": "2026-12-20",
-      "homeTeamId": "lecce_current",
-      "awayTeamId": "inter_current",
-      "played": false
-    },
-    {
-      "competition": "Serie A",
-      "date": "2026-12-20",
+      "time": "14:00",
       "homeTeamId": "torino_current",
       "awayTeamId": "cagliari_current",
       "played": false
@@ -9726,8 +9688,89 @@
     {
       "competition": "Serie A",
       "date": "2026-12-20",
+      "time": "14:00",
       "homeTeamId": "venezia_current",
       "awayTeamId": "monza_current",
+      "played": false
+    },
+    {
+      "competition": "La Liga",
+      "date": "2026-12-20",
+      "time": "15:15",
+      "homeTeamId": "celta_current",
+      "awayTeamId": "atletico_current",
+      "played": false
+    },
+    {
+      "competition": "Premier League",
+      "date": "2026-12-20",
+      "time": "16:30",
+      "homeTeamId": "arsenal_current",
+      "awayTeamId": "manchester_united_current",
+      "played": false
+    },
+    {
+      "competition": "Serie A",
+      "date": "2026-12-20",
+      "time": "17:00",
+      "homeTeamId": "genoa_current",
+      "awayTeamId": "udinese_current",
+      "played": false
+    },
+    {
+      "competition": "La Liga",
+      "date": "2026-12-20",
+      "time": "17:30",
+      "homeTeamId": "getafe_current",
+      "awayTeamId": "levante_current",
+      "played": false
+    },
+    {
+      "competition": "La Liga",
+      "date": "2026-12-20",
+      "time": "17:30",
+      "homeTeamId": "alaves_current",
+      "awayTeamId": "elche_current",
+      "played": false
+    },
+    {
+      "competition": "Serie A",
+      "date": "2026-12-20",
+      "time": "19:45",
+      "homeTeamId": "atalanta_current",
+      "awayTeamId": "napoli_current",
+      "played": false
+    },
+    {
+      "competition": "La Liga",
+      "date": "2026-12-20",
+      "time": "20:00",
+      "homeTeamId": "deportivo_current",
+      "awayTeamId": "realmadrid_current",
+      "played": false
+    },
+    {
+      "competition": "Premier League",
+      "date": "2026-12-21",
+      "time": "20:00",
+      "homeTeamId": "chelsea_current",
+      "awayTeamId": "aston_villa_current",
+      "played": false
+    },
+    {
+      "competition": "La Liga",
+      "date": "2026-12-21",
+      "time": "20:00",
+      "homeTeamId": "athletic_current",
+      "awayTeamId": "betis_current",
+      "played": false
+    },
+    {
+      "competition": "League One",
+      "date": "2026-12-22",
+      "time": "19:45",
+      "homeTeamId": "mansfield_town_current",
+      "awayTeamId": "leyton_orient_current",
       "played": false
     },
     {
@@ -10451,11 +10494,43 @@
       "played": false
     },
     {
+      "competition": "Serie A",
+      "date": "2027-01-02",
+      "time": "11:30",
+      "homeTeamId": "cagliari_current",
+      "awayTeamId": "genoa_current",
+      "played": false
+    },
+    {
       "competition": "Premier League",
       "date": "2027-01-02",
       "time": "12:30",
       "homeTeamId": "brighton_current",
       "awayTeamId": "manchester_united_current",
+      "played": false
+    },
+    {
+      "competition": "La Liga",
+      "date": "2027-01-02",
+      "time": "13:00",
+      "homeTeamId": "rayo_current",
+      "awayTeamId": "atletico_current",
+      "played": false
+    },
+    {
+      "competition": "Serie A",
+      "date": "2027-01-02",
+      "time": "14:00",
+      "homeTeamId": "torino_current",
+      "awayTeamId": "venezia_current",
+      "played": false
+    },
+    {
+      "competition": "Serie A",
+      "date": "2027-01-02",
+      "time": "14:00",
+      "homeTeamId": "fiorentina_current",
+      "awayTeamId": "lazio_current",
       "played": false
     },
     {
@@ -10523,6 +10598,22 @@
       "played": false
     },
     {
+      "competition": "La Liga",
+      "date": "2027-01-02",
+      "time": "15:15",
+      "homeTeamId": "levante_current",
+      "awayTeamId": "valencia_current",
+      "played": false
+    },
+    {
+      "competition": "Serie A",
+      "date": "2027-01-02",
+      "time": "17:00",
+      "homeTeamId": "roma_current",
+      "awayTeamId": "frosinone_current",
+      "played": false
+    },
+    {
       "competition": "Premier League",
       "date": "2027-01-02",
       "time": "17:30",
@@ -10532,142 +10623,42 @@
     },
     {
       "competition": "La Liga",
-      "date": "2027-01-03",
-      "homeTeamId": "realmadrid_current",
-      "awayTeamId": "getafe_current",
-      "played": false
-    },
-    {
-      "competition": "La Liga",
-      "date": "2027-01-03",
+      "date": "2027-01-02",
+      "time": "17:30",
       "homeTeamId": "realsociedad_current",
       "awayTeamId": "osasuna_current",
       "played": false
     },
     {
-      "competition": "La Liga",
-      "date": "2027-01-03",
-      "homeTeamId": "levante_current",
-      "awayTeamId": "valencia_current",
-      "played": false
-    },
-    {
-      "competition": "La Liga",
-      "date": "2027-01-03",
-      "homeTeamId": "racing_current",
-      "awayTeamId": "athletic_current",
-      "played": false
-    },
-    {
-      "competition": "La Liga",
-      "date": "2027-01-03",
-      "homeTeamId": "malaga_current",
-      "awayTeamId": "elche_current",
-      "played": false
-    },
-    {
-      "competition": "La Liga",
-      "date": "2027-01-03",
-      "homeTeamId": "betis_current",
-      "awayTeamId": "alaves_current",
-      "played": false
-    },
-    {
-      "competition": "La Liga",
-      "date": "2027-01-03",
-      "homeTeamId": "celta_current",
-      "awayTeamId": "deportivo_current",
-      "played": false
-    },
-    {
-      "competition": "La Liga",
-      "date": "2027-01-03",
-      "homeTeamId": "espanyol_current",
-      "awayTeamId": "barcelona_current",
-      "played": false
-    },
-    {
-      "competition": "La Liga",
-      "date": "2027-01-03",
-      "homeTeamId": "villarreal_current",
-      "awayTeamId": "sevilla_current",
-      "played": false
-    },
-    {
-      "competition": "La Liga",
-      "date": "2027-01-03",
-      "homeTeamId": "rayo_current",
-      "awayTeamId": "atletico_current",
-      "played": false
-    },
-    {
       "competition": "Serie A",
-      "date": "2027-01-03",
-      "homeTeamId": "udinese_current",
-      "awayTeamId": "atalanta_current",
-      "played": false
-    },
-    {
-      "competition": "Serie A",
-      "date": "2027-01-03",
-      "homeTeamId": "como_current",
-      "awayTeamId": "lecce_current",
-      "played": false
-    },
-    {
-      "competition": "Serie A",
-      "date": "2027-01-03",
-      "homeTeamId": "roma_current",
-      "awayTeamId": "frosinone_current",
-      "played": false
-    },
-    {
-      "competition": "Serie A",
-      "date": "2027-01-03",
-      "homeTeamId": "parma_current",
-      "awayTeamId": "napoli_current",
-      "played": false
-    },
-    {
-      "competition": "Serie A",
-      "date": "2027-01-03",
-      "homeTeamId": "cagliari_current",
-      "awayTeamId": "genoa_current",
-      "played": false
-    },
-    {
-      "competition": "Serie A",
-      "date": "2027-01-03",
-      "homeTeamId": "torino_current",
-      "awayTeamId": "venezia_current",
-      "played": false
-    },
-    {
-      "competition": "Serie A",
-      "date": "2027-01-03",
+      "date": "2027-01-02",
+      "time": "19:45",
       "homeTeamId": "monza_current",
       "awayTeamId": "milan_current",
       "played": false
     },
     {
+      "competition": "La Liga",
+      "date": "2027-01-02",
+      "time": "20:00",
+      "homeTeamId": "espanyol_current",
+      "awayTeamId": "barcelona_current",
+      "played": false
+    },
+    {
       "competition": "Serie A",
       "date": "2027-01-03",
+      "time": "11:30",
       "homeTeamId": "inter_current",
       "awayTeamId": "sassuolo_current",
       "played": false
     },
     {
-      "competition": "Serie A",
+      "competition": "La Liga",
       "date": "2027-01-03",
-      "homeTeamId": "bologna_current",
-      "awayTeamId": "juventus_current",
-      "played": false
-    },
-    {
-      "competition": "Serie A",
-      "date": "2027-01-03",
-      "homeTeamId": "fiorentina_current",
-      "awayTeamId": "lazio_current",
+      "time": "13:00",
+      "homeTeamId": "villarreal_current",
+      "awayTeamId": "sevilla_current",
       "played": false
     },
     {
@@ -10679,11 +10670,99 @@
       "played": false
     },
     {
+      "competition": "Serie A",
+      "date": "2027-01-03",
+      "time": "14:00",
+      "homeTeamId": "udinese_current",
+      "awayTeamId": "atalanta_current",
+      "played": false
+    },
+    {
+      "competition": "Serie A",
+      "date": "2027-01-03",
+      "time": "14:00",
+      "homeTeamId": "como_current",
+      "awayTeamId": "lecce_current",
+      "played": false
+    },
+    {
+      "competition": "La Liga",
+      "date": "2027-01-03",
+      "time": "15:15",
+      "homeTeamId": "realmadrid_current",
+      "awayTeamId": "getafe_current",
+      "played": false
+    },
+    {
       "competition": "Premier League",
       "date": "2027-01-03",
       "time": "16:30",
       "homeTeamId": "manchester_city_current",
       "awayTeamId": "tottenham_hotspur_current",
+      "played": false
+    },
+    {
+      "competition": "Serie A",
+      "date": "2027-01-03",
+      "time": "17:00",
+      "homeTeamId": "parma_current",
+      "awayTeamId": "napoli_current",
+      "played": false
+    },
+    {
+      "competition": "La Liga",
+      "date": "2027-01-03",
+      "time": "17:30",
+      "homeTeamId": "racing_current",
+      "awayTeamId": "athletic_current",
+      "played": false
+    },
+    {
+      "competition": "La Liga",
+      "date": "2027-01-03",
+      "time": "17:30",
+      "homeTeamId": "malaga_current",
+      "awayTeamId": "elche_current",
+      "played": false
+    },
+    {
+      "competition": "Serie A",
+      "date": "2027-01-03",
+      "time": "19:45",
+      "homeTeamId": "bologna_current",
+      "awayTeamId": "juventus_current",
+      "played": false
+    },
+    {
+      "competition": "La Liga",
+      "date": "2027-01-03",
+      "time": "20:00",
+      "homeTeamId": "celta_current",
+      "awayTeamId": "deportivo_current",
+      "played": false
+    },
+    {
+      "competition": "La Liga",
+      "date": "2027-01-04",
+      "time": "20:00",
+      "homeTeamId": "betis_current",
+      "awayTeamId": "alaves_current",
+      "played": false
+    },
+    {
+      "competition": "Serie A",
+      "date": "2027-01-05",
+      "time": "17:30",
+      "homeTeamId": "genoa_current",
+      "awayTeamId": "monza_current",
+      "played": false
+    },
+    {
+      "competition": "Serie A",
+      "date": "2027-01-05",
+      "time": "17:30",
+      "homeTeamId": "venezia_current",
+      "awayTeamId": "roma_current",
       "played": false
     },
     {
@@ -10719,6 +10798,14 @@
       "played": false
     },
     {
+      "competition": "Serie A",
+      "date": "2027-01-05",
+      "time": "19:45",
+      "homeTeamId": "milan_current",
+      "awayTeamId": "fiorentina_current",
+      "played": false
+    },
+    {
       "competition": "Premier League",
       "date": "2027-01-05",
       "time": "20:15",
@@ -10729,48 +10816,7 @@
     {
       "competition": "Serie A",
       "date": "2027-01-06",
-      "homeTeamId": "frosinone_current",
-      "awayTeamId": "bologna_current",
-      "played": false
-    },
-    {
-      "competition": "Serie A",
-      "date": "2027-01-06",
-      "homeTeamId": "sassuolo_current",
-      "awayTeamId": "udinese_current",
-      "played": false
-    },
-    {
-      "competition": "Serie A",
-      "date": "2027-01-06",
-      "homeTeamId": "genoa_current",
-      "awayTeamId": "monza_current",
-      "played": false
-    },
-    {
-      "competition": "Serie A",
-      "date": "2027-01-06",
-      "homeTeamId": "venezia_current",
-      "awayTeamId": "roma_current",
-      "played": false
-    },
-    {
-      "competition": "Serie A",
-      "date": "2027-01-06",
-      "homeTeamId": "napoli_current",
-      "awayTeamId": "cagliari_current",
-      "played": false
-    },
-    {
-      "competition": "Serie A",
-      "date": "2027-01-06",
-      "homeTeamId": "milan_current",
-      "awayTeamId": "fiorentina_current",
-      "played": false
-    },
-    {
-      "competition": "Serie A",
-      "date": "2027-01-06",
+      "time": "11:30",
       "homeTeamId": "juventus_current",
       "awayTeamId": "torino_current",
       "played": false
@@ -10778,22 +10824,25 @@
     {
       "competition": "Serie A",
       "date": "2027-01-06",
-      "homeTeamId": "atalanta_current",
-      "awayTeamId": "como_current",
+      "time": "14:00",
+      "homeTeamId": "frosinone_current",
+      "awayTeamId": "bologna_current",
       "played": false
     },
     {
       "competition": "Serie A",
       "date": "2027-01-06",
-      "homeTeamId": "lazio_current",
-      "awayTeamId": "inter_current",
-      "played": false
-    },
-    {
-      "competition": "Serie A",
-      "date": "2027-01-06",
+      "time": "14:00",
       "homeTeamId": "lecce_current",
       "awayTeamId": "parma_current",
+      "played": false
+    },
+    {
+      "competition": "Serie A",
+      "date": "2027-01-06",
+      "time": "17:00",
+      "homeTeamId": "atalanta_current",
+      "awayTeamId": "como_current",
       "played": false
     },
     {
@@ -10821,11 +10870,35 @@
       "played": false
     },
     {
+      "competition": "Serie A",
+      "date": "2027-01-06",
+      "time": "19:45",
+      "homeTeamId": "lazio_current",
+      "awayTeamId": "inter_current",
+      "played": false
+    },
+    {
       "competition": "Premier League",
       "date": "2027-01-06",
       "time": "20:15",
       "homeTeamId": "leeds_united_current",
       "awayTeamId": "manchester_city_current",
+      "played": false
+    },
+    {
+      "competition": "Serie A",
+      "date": "2027-01-07",
+      "time": "17:30",
+      "homeTeamId": "sassuolo_current",
+      "awayTeamId": "udinese_current",
+      "played": false
+    },
+    {
+      "competition": "Serie A",
+      "date": "2027-01-07",
+      "time": "19:45",
+      "homeTeamId": "napoli_current",
+      "awayTeamId": "cagliari_current",
       "played": false
     },
     {
@@ -10845,6 +10918,14 @@
       "played": false
     },
     {
+      "competition": "La Liga",
+      "date": "2027-01-08",
+      "time": "20:00",
+      "homeTeamId": "elche_current",
+      "awayTeamId": "getafe_current",
+      "played": false
+    },
+    {
       "competition": "League One",
       "date": "2027-01-09",
       "time": "12:30",
@@ -10858,6 +10939,22 @@
       "time": "12:30",
       "homeTeamId": "stevenage_current",
       "awayTeamId": "cambridge_united_current",
+      "played": false
+    },
+    {
+      "competition": "La Liga",
+      "date": "2027-01-09",
+      "time": "13:00",
+      "homeTeamId": "atletico_current",
+      "awayTeamId": "racing_current",
+      "played": false
+    },
+    {
+      "competition": "Serie A",
+      "date": "2027-01-09",
+      "time": "14:00",
+      "homeTeamId": "monza_current",
+      "awayTeamId": "frosinone_current",
       "played": false
     },
     {
@@ -10934,77 +11031,64 @@
     },
     {
       "competition": "La Liga",
-      "date": "2027-01-10",
-      "homeTeamId": "athletic_current",
-      "awayTeamId": "villarreal_current",
-      "played": false
-    },
-    {
-      "competition": "La Liga",
-      "date": "2027-01-10",
-      "homeTeamId": "elche_current",
-      "awayTeamId": "getafe_current",
-      "played": false
-    },
-    {
-      "competition": "La Liga",
-      "date": "2027-01-10",
-      "homeTeamId": "realmadrid_current",
-      "awayTeamId": "levante_current",
-      "played": false
-    },
-    {
-      "competition": "La Liga",
-      "date": "2027-01-10",
-      "homeTeamId": "osasuna_current",
-      "awayTeamId": "barcelona_current",
-      "played": false
-    },
-    {
-      "competition": "La Liga",
-      "date": "2027-01-10",
+      "date": "2027-01-09",
+      "time": "15:15",
       "homeTeamId": "deportivo_current",
       "awayTeamId": "rayo_current",
       "played": false
     },
     {
-      "competition": "La Liga",
-      "date": "2027-01-10",
-      "homeTeamId": "atletico_current",
-      "awayTeamId": "racing_current",
+      "competition": "Serie A",
+      "date": "2027-01-09",
+      "time": "17:00",
+      "homeTeamId": "roma_current",
+      "awayTeamId": "milan_current",
       "played": false
     },
     {
       "competition": "La Liga",
-      "date": "2027-01-10",
-      "homeTeamId": "alaves_current",
-      "awayTeamId": "realsociedad_current",
-      "played": false
-    },
-    {
-      "competition": "La Liga",
-      "date": "2027-01-10",
-      "homeTeamId": "sevilla_current",
-      "awayTeamId": "celta_current",
-      "played": false
-    },
-    {
-      "competition": "La Liga",
-      "date": "2027-01-10",
-      "homeTeamId": "espanyol_current",
-      "awayTeamId": "betis_current",
-      "played": false
-    },
-    {
-      "competition": "La Liga",
-      "date": "2027-01-10",
+      "date": "2027-01-09",
+      "time": "17:30",
       "homeTeamId": "valencia_current",
       "awayTeamId": "malaga_current",
       "played": false
     },
     {
       "competition": "Serie A",
+      "date": "2027-01-09",
+      "time": "19:45",
+      "homeTeamId": "bologna_current",
+      "awayTeamId": "genoa_current",
+      "played": false
+    },
+    {
+      "competition": "La Liga",
+      "date": "2027-01-09",
+      "time": "20:00",
+      "homeTeamId": "realmadrid_current",
+      "awayTeamId": "levante_current",
+      "played": false
+    },
+    {
+      "competition": "Serie A",
       "date": "2027-01-10",
+      "time": "11:30",
+      "homeTeamId": "como_current",
+      "awayTeamId": "lazio_current",
+      "played": false
+    },
+    {
+      "competition": "La Liga",
+      "date": "2027-01-10",
+      "time": "13:00",
+      "homeTeamId": "alaves_current",
+      "awayTeamId": "realsociedad_current",
+      "played": false
+    },
+    {
+      "competition": "Serie A",
+      "date": "2027-01-10",
+      "time": "14:00",
       "homeTeamId": "fiorentina_current",
       "awayTeamId": "lecce_current",
       "played": false
@@ -11012,112 +11096,121 @@
     {
       "competition": "Serie A",
       "date": "2027-01-10",
-      "homeTeamId": "udinese_current",
-      "awayTeamId": "napoli_current",
-      "played": false
-    },
-    {
-      "competition": "Serie A",
-      "date": "2027-01-10",
-      "homeTeamId": "torino_current",
-      "awayTeamId": "atalanta_current",
-      "played": false
-    },
-    {
-      "competition": "Serie A",
-      "date": "2027-01-10",
-      "homeTeamId": "monza_current",
-      "awayTeamId": "frosinone_current",
-      "played": false
-    },
-    {
-      "competition": "Serie A",
-      "date": "2027-01-10",
-      "homeTeamId": "inter_current",
-      "awayTeamId": "juventus_current",
-      "played": false
-    },
-    {
-      "competition": "Serie A",
-      "date": "2027-01-10",
+      "time": "14:00",
       "homeTeamId": "parma_current",
       "awayTeamId": "venezia_current",
       "played": false
     },
     {
-      "competition": "Serie A",
+      "competition": "La Liga",
       "date": "2027-01-10",
-      "homeTeamId": "bologna_current",
-      "awayTeamId": "genoa_current",
+      "time": "15:15",
+      "homeTeamId": "espanyol_current",
+      "awayTeamId": "betis_current",
       "played": false
     },
     {
       "competition": "Serie A",
       "date": "2027-01-10",
+      "time": "17:00",
+      "homeTeamId": "torino_current",
+      "awayTeamId": "atalanta_current",
+      "played": false
+    },
+    {
+      "competition": "La Liga",
+      "date": "2027-01-10",
+      "time": "17:30",
+      "homeTeamId": "athletic_current",
+      "awayTeamId": "villarreal_current",
+      "played": false
+    },
+    {
+      "competition": "Serie A",
+      "date": "2027-01-10",
+      "time": "19:45",
+      "homeTeamId": "inter_current",
+      "awayTeamId": "juventus_current",
+      "played": false
+    },
+    {
+      "competition": "La Liga",
+      "date": "2027-01-10",
+      "time": "20:00",
+      "homeTeamId": "osasuna_current",
+      "awayTeamId": "barcelona_current",
+      "played": false
+    },
+    {
+      "competition": "Serie A",
+      "date": "2027-01-11",
+      "time": "17:30",
       "homeTeamId": "cagliari_current",
       "awayTeamId": "sassuolo_current",
       "played": false
     },
     {
       "competition": "Serie A",
-      "date": "2027-01-10",
-      "homeTeamId": "como_current",
-      "awayTeamId": "lazio_current",
+      "date": "2027-01-11",
+      "time": "19:45",
+      "homeTeamId": "udinese_current",
+      "awayTeamId": "napoli_current",
+      "played": false
+    },
+    {
+      "competition": "La Liga",
+      "date": "2027-01-11",
+      "time": "20:00",
+      "homeTeamId": "sevilla_current",
+      "awayTeamId": "celta_current",
+      "played": false
+    },
+    {
+      "competition": "League One",
+      "date": "2027-01-12",
+      "time": "19:45",
+      "homeTeamId": "notts_county_current",
+      "awayTeamId": "blackpool_current",
       "played": false
     },
     {
       "competition": "Serie A",
-      "date": "2027-01-10",
-      "homeTeamId": "roma_current",
-      "awayTeamId": "milan_current",
+      "date": "2027-01-15",
+      "time": "17:30",
+      "homeTeamId": "parma_current",
+      "awayTeamId": "inter_current",
+      "played": false
+    },
+    {
+      "competition": "Serie A",
+      "date": "2027-01-15",
+      "time": "19:45",
+      "homeTeamId": "atalanta_current",
+      "awayTeamId": "roma_current",
       "played": false
     },
     {
       "competition": "League One",
-      "date": "2027-01-12",
-      "time": "15:00",
-      "homeTeamId": "afc_wimbledon_current",
-      "awayTeamId": "sheffield_wednesday_current",
-      "played": false
-    },
-    {
-      "competition": "League One",
-      "date": "2027-01-12",
-      "time": "15:00",
-      "homeTeamId": "blackpool_current",
-      "awayTeamId": "leyton_orient_current",
-      "played": false
-    },
-    {
-      "competition": "League One",
-      "date": "2027-01-12",
-      "time": "15:00",
+      "date": "2027-01-16",
+      "time": "12:30",
       "homeTeamId": "bromley_current",
       "awayTeamId": "stockport_county_current",
       "played": false
     },
     {
       "competition": "League One",
-      "date": "2027-01-12",
-      "time": "15:00",
-      "homeTeamId": "burton_albion_current",
-      "awayTeamId": "peterborough_united_current",
+      "date": "2027-01-16",
+      "time": "12:30",
+      "homeTeamId": "luton_town_current",
+      "awayTeamId": "mk_dons_current",
       "played": false
     },
     {
-      "competition": "League One",
-      "date": "2027-01-12",
-      "time": "15:00",
-      "homeTeamId": "cambridge_united_current",
-      "awayTeamId": "barnsley_current",
-      "played": false
-    },
-    {
-      "competition": "League One",
-      "date": "2027-01-12",
-      "time": "15:00",
-      "homeTeamId": "doncaster_rovers_current",
-      "awayTeamId": "leicester_city_current",
+      "competition": "Serie A",
+      "date": "2027-01-16",
+      "time": "14:00",
+      "homeTeamId": "cagliari_current",
+      "awayTeamId": "como_current",
       "played": false
     },
     {
@@ -11300,16 +11393,48 @@
       "competition": "League One",
       "date": "2027-01-16",
       "time": "15:00",
-      "homeTeamId": "huddersfield_town_current",
-      "awayTeamId": "plymouth_argyle_current",
+      "homeTeamId": "afc_wimbledon_current",
+      "awayTeamId": "sheffield_wednesday_current",
       "played": false
     },
     {
       "competition": "League One",
       "date": "2027-01-16",
       "time": "15:00",
-      "homeTeamId": "luton_town_current",
-      "awayTeamId": "mk_dons_current",
+      "homeTeamId": "blackpool_current",
+      "awayTeamId": "leyton_orient_current",
+      "played": false
+    },
+    {
+      "competition": "League One",
+      "date": "2027-01-16",
+      "time": "15:00",
+      "homeTeamId": "burton_albion_current",
+      "awayTeamId": "peterborough_united_current",
+      "played": false
+    },
+    {
+      "competition": "League One",
+      "date": "2027-01-16",
+      "time": "15:00",
+      "homeTeamId": "cambridge_united_current",
+      "awayTeamId": "barnsley_current",
+      "played": false
+    },
+    {
+      "competition": "League One",
+      "date": "2027-01-16",
+      "time": "15:00",
+      "homeTeamId": "doncaster_rovers_current",
+      "awayTeamId": "leicester_city_current",
+      "played": false
+    },
+    {
+      "competition": "League One",
+      "date": "2027-01-16",
+      "time": "15:00",
+      "homeTeamId": "huddersfield_town_current",
+      "awayTeamId": "plymouth_argyle_current",
       "played": false
     },
     {
@@ -11345,120 +11470,17 @@
       "played": false
     },
     {
-      "competition": "La Liga",
-      "date": "2027-01-17",
-      "homeTeamId": "malaga_current",
-      "awayTeamId": "realmadrid_current",
-      "played": false
-    },
-    {
-      "competition": "La Liga",
-      "date": "2027-01-17",
-      "homeTeamId": "barcelona_current",
-      "awayTeamId": "elche_current",
-      "played": false
-    },
-    {
-      "competition": "La Liga",
-      "date": "2027-01-17",
-      "homeTeamId": "villarreal_current",
-      "awayTeamId": "alaves_current",
-      "played": false
-    },
-    {
-      "competition": "La Liga",
-      "date": "2027-01-17",
-      "homeTeamId": "racing_current",
-      "awayTeamId": "osasuna_current",
-      "played": false
-    },
-    {
-      "competition": "La Liga",
-      "date": "2027-01-17",
-      "homeTeamId": "levante_current",
-      "awayTeamId": "espanyol_current",
-      "played": false
-    },
-    {
-      "competition": "La Liga",
-      "date": "2027-01-17",
-      "homeTeamId": "celta_current",
-      "awayTeamId": "valencia_current",
-      "played": false
-    },
-    {
-      "competition": "La Liga",
-      "date": "2027-01-17",
-      "homeTeamId": "getafe_current",
-      "awayTeamId": "athletic_current",
-      "played": false
-    },
-    {
-      "competition": "La Liga",
-      "date": "2027-01-17",
-      "homeTeamId": "rayo_current",
-      "awayTeamId": "sevilla_current",
-      "played": false
-    },
-    {
-      "competition": "La Liga",
-      "date": "2027-01-17",
-      "homeTeamId": "betis_current",
-      "awayTeamId": "deportivo_current",
-      "played": false
-    },
-    {
-      "competition": "La Liga",
-      "date": "2027-01-17",
-      "homeTeamId": "atletico_current",
-      "awayTeamId": "realsociedad_current",
+      "competition": "Serie A",
+      "date": "2027-01-16",
+      "time": "17:00",
+      "homeTeamId": "lazio_current",
+      "awayTeamId": "bologna_current",
       "played": false
     },
     {
       "competition": "Serie A",
-      "date": "2027-01-17",
-      "homeTeamId": "milan_current",
-      "awayTeamId": "torino_current",
-      "played": false
-    },
-    {
-      "competition": "Serie A",
-      "date": "2027-01-17",
-      "homeTeamId": "parma_current",
-      "awayTeamId": "inter_current",
-      "played": false
-    },
-    {
-      "competition": "Serie A",
-      "date": "2027-01-17",
-      "homeTeamId": "juventus_current",
-      "awayTeamId": "genoa_current",
-      "played": false
-    },
-    {
-      "competition": "Serie A",
-      "date": "2027-01-17",
-      "homeTeamId": "lecce_current",
-      "awayTeamId": "udinese_current",
-      "played": false
-    },
-    {
-      "competition": "Serie A",
-      "date": "2027-01-17",
-      "homeTeamId": "cagliari_current",
-      "awayTeamId": "como_current",
-      "played": false
-    },
-    {
-      "competition": "Serie A",
-      "date": "2027-01-17",
-      "homeTeamId": "sassuolo_current",
-      "awayTeamId": "monza_current",
-      "played": false
-    },
-    {
-      "competition": "Serie A",
-      "date": "2027-01-17",
+      "date": "2027-01-16",
+      "time": "19:45",
       "homeTeamId": "napoli_current",
       "awayTeamId": "fiorentina_current",
       "played": false
@@ -11466,22 +11488,121 @@
     {
       "competition": "Serie A",
       "date": "2027-01-17",
-      "homeTeamId": "lazio_current",
-      "awayTeamId": "bologna_current",
+      "time": "11:30",
+      "homeTeamId": "lecce_current",
+      "awayTeamId": "udinese_current",
       "played": false
     },
     {
       "competition": "Serie A",
       "date": "2027-01-17",
+      "time": "14:00",
+      "homeTeamId": "sassuolo_current",
+      "awayTeamId": "monza_current",
+      "played": false
+    },
+    {
+      "competition": "Serie A",
+      "date": "2027-01-17",
+      "time": "17:00",
+      "homeTeamId": "milan_current",
+      "awayTeamId": "torino_current",
+      "played": false
+    },
+    {
+      "competition": "Serie A",
+      "date": "2027-01-17",
+      "time": "19:45",
+      "homeTeamId": "juventus_current",
+      "awayTeamId": "genoa_current",
+      "played": false
+    },
+    {
+      "competition": "La Liga",
+      "date": "2027-01-17",
+      "time": "20:00",
+      "homeTeamId": "malaga_current",
+      "awayTeamId": "realmadrid_current",
+      "played": false
+    },
+    {
+      "competition": "La Liga",
+      "date": "2027-01-17",
+      "time": "20:00",
+      "homeTeamId": "barcelona_current",
+      "awayTeamId": "elche_current",
+      "played": false
+    },
+    {
+      "competition": "La Liga",
+      "date": "2027-01-17",
+      "time": "20:00",
+      "homeTeamId": "villarreal_current",
+      "awayTeamId": "alaves_current",
+      "played": false
+    },
+    {
+      "competition": "La Liga",
+      "date": "2027-01-17",
+      "time": "20:00",
+      "homeTeamId": "racing_current",
+      "awayTeamId": "osasuna_current",
+      "played": false
+    },
+    {
+      "competition": "La Liga",
+      "date": "2027-01-17",
+      "time": "20:00",
+      "homeTeamId": "levante_current",
+      "awayTeamId": "espanyol_current",
+      "played": false
+    },
+    {
+      "competition": "La Liga",
+      "date": "2027-01-17",
+      "time": "20:00",
+      "homeTeamId": "celta_current",
+      "awayTeamId": "valencia_current",
+      "played": false
+    },
+    {
+      "competition": "La Liga",
+      "date": "2027-01-17",
+      "time": "20:00",
+      "homeTeamId": "getafe_current",
+      "awayTeamId": "athletic_current",
+      "played": false
+    },
+    {
+      "competition": "La Liga",
+      "date": "2027-01-17",
+      "time": "20:00",
+      "homeTeamId": "rayo_current",
+      "awayTeamId": "sevilla_current",
+      "played": false
+    },
+    {
+      "competition": "La Liga",
+      "date": "2027-01-17",
+      "time": "20:00",
+      "homeTeamId": "betis_current",
+      "awayTeamId": "deportivo_current",
+      "played": false
+    },
+    {
+      "competition": "La Liga",
+      "date": "2027-01-17",
+      "time": "20:00",
+      "homeTeamId": "atletico_current",
+      "awayTeamId": "realsociedad_current",
+      "played": false
+    },
+    {
+      "competition": "Serie A",
+      "date": "2027-01-18",
+      "time": "19:45",
       "homeTeamId": "venezia_current",
       "awayTeamId": "frosinone_current",
-      "played": false
-    },
-    {
-      "competition": "Serie A",
-      "date": "2027-01-17",
-      "homeTeamId": "atalanta_current",
-      "awayTeamId": "roma_current",
       "played": false
     },
     {
@@ -11568,16 +11689,32 @@
       "competition": "League One",
       "date": "2027-01-19",
       "time": "19:45",
+      "homeTeamId": "wycombe_wanderers_current",
+      "awayTeamId": "cambridge_united_current",
+      "played": false
+    },
+    {
+      "competition": "League One",
+      "date": "2027-01-20",
+      "time": "20:00",
       "homeTeamId": "wigan_athletic_current",
       "awayTeamId": "oxford_united_current",
       "played": false
     },
     {
       "competition": "League One",
-      "date": "2027-01-19",
-      "time": "19:45",
-      "homeTeamId": "wycombe_wanderers_current",
-      "awayTeamId": "cambridge_united_current",
+      "date": "2027-01-23",
+      "time": "12:30",
+      "homeTeamId": "sheffield_wednesday_current",
+      "awayTeamId": "doncaster_rovers_current",
+      "played": false
+    },
+    {
+      "competition": "League One",
+      "date": "2027-01-23",
+      "time": "12:30",
+      "homeTeamId": "wigan_athletic_current",
+      "awayTeamId": "huddersfield_town_current",
       "played": false
     },
     {
@@ -11816,32 +11953,8 @@
       "competition": "League One",
       "date": "2027-01-23",
       "time": "15:00",
-      "homeTeamId": "plymouth_argyle_current",
-      "awayTeamId": "cambridge_united_current",
-      "played": false
-    },
-    {
-      "competition": "League One",
-      "date": "2027-01-23",
-      "time": "15:00",
-      "homeTeamId": "sheffield_wednesday_current",
-      "awayTeamId": "doncaster_rovers_current",
-      "played": false
-    },
-    {
-      "competition": "League One",
-      "date": "2027-01-23",
-      "time": "15:00",
       "homeTeamId": "stockport_county_current",
       "awayTeamId": "notts_county_current",
-      "played": false
-    },
-    {
-      "competition": "League One",
-      "date": "2027-01-23",
-      "time": "15:00",
-      "homeTeamId": "wigan_athletic_current",
-      "awayTeamId": "huddersfield_town_current",
       "played": false
     },
     {
@@ -11994,98 +12107,10 @@
     },
     {
       "competition": "League One",
-      "date": "2027-01-26",
-      "time": "12:30",
-      "homeTeamId": "huddersfield_town_current",
-      "awayTeamId": "bradford_city_current",
-      "played": false
-    },
-    {
-      "competition": "League One",
-      "date": "2027-01-26",
-      "time": "15:00",
-      "homeTeamId": "afc_wimbledon_current",
-      "awayTeamId": "stockport_county_current",
-      "played": false
-    },
-    {
-      "competition": "League One",
-      "date": "2027-01-26",
-      "time": "15:00",
-      "homeTeamId": "blackpool_current",
-      "awayTeamId": "sheffield_wednesday_current",
-      "played": false
-    },
-    {
-      "competition": "League One",
-      "date": "2027-01-26",
-      "time": "15:00",
-      "homeTeamId": "bromley_current",
-      "awayTeamId": "wigan_athletic_current",
-      "played": false
-    },
-    {
-      "competition": "League One",
-      "date": "2027-01-26",
-      "time": "15:00",
-      "homeTeamId": "burton_albion_current",
-      "awayTeamId": "wycombe_wanderers_current",
-      "played": false
-    },
-    {
-      "competition": "League One",
-      "date": "2027-01-26",
-      "time": "15:00",
-      "homeTeamId": "cambridge_united_current",
-      "awayTeamId": "leyton_orient_current",
-      "played": false
-    },
-    {
-      "competition": "League One",
-      "date": "2027-01-26",
-      "time": "15:00",
-      "homeTeamId": "doncaster_rovers_current",
-      "awayTeamId": "mk_dons_current",
-      "played": false
-    },
-    {
-      "competition": "League One",
-      "date": "2027-01-26",
-      "time": "15:00",
-      "homeTeamId": "luton_town_current",
-      "awayTeamId": "peterborough_united_current",
-      "played": false
-    },
-    {
-      "competition": "League One",
-      "date": "2027-01-26",
-      "time": "15:00",
-      "homeTeamId": "notts_county_current",
-      "awayTeamId": "mansfield_town_current",
-      "played": false
-    },
-    {
-      "competition": "League One",
-      "date": "2027-01-26",
-      "time": "15:00",
-      "homeTeamId": "oxford_united_current",
-      "awayTeamId": "barnsley_current",
-      "played": false
-    },
-    {
-      "competition": "League One",
-      "date": "2027-01-26",
-      "time": "15:00",
-      "homeTeamId": "reading_current",
-      "awayTeamId": "plymouth_argyle_current",
-      "played": false
-    },
-    {
-      "competition": "League One",
-      "date": "2027-01-26",
-      "time": "15:00",
-      "homeTeamId": "stevenage_current",
-      "awayTeamId": "leicester_city_current",
+      "date": "2027-01-25",
+      "time": "20:00",
+      "homeTeamId": "plymouth_argyle_current",
+      "awayTeamId": "cambridge_united_current",
       "played": false
     },
     {
@@ -12153,6 +12178,14 @@
       "played": false
     },
     {
+      "competition": "League One",
+      "date": "2027-01-26",
+      "time": "19:45",
+      "homeTeamId": "afc_wimbledon_current",
+      "awayTeamId": "stevenage_current",
+      "played": false
+    },
+    {
       "competition": "Championship",
       "date": "2027-01-27",
       "time": "19:45",
@@ -12182,6 +12215,22 @@
       "time": "19:45",
       "homeTeamId": "middlesbrough_current",
       "awayTeamId": "wrexham_current",
+      "played": false
+    },
+    {
+      "competition": "League One",
+      "date": "2027-01-30",
+      "time": "12:30",
+      "homeTeamId": "huddersfield_town_current",
+      "awayTeamId": "bradford_city_current",
+      "played": false
+    },
+    {
+      "competition": "League One",
+      "date": "2027-01-30",
+      "time": "12:30",
+      "homeTeamId": "luton_town_current",
+      "awayTeamId": "peterborough_united_current",
       "played": false
     },
     {
@@ -12361,6 +12410,86 @@
       "played": false
     },
     {
+      "competition": "League One",
+      "date": "2027-01-30",
+      "time": "15:00",
+      "homeTeamId": "afc_wimbledon_current",
+      "awayTeamId": "stockport_county_current",
+      "played": false
+    },
+    {
+      "competition": "League One",
+      "date": "2027-01-30",
+      "time": "15:00",
+      "homeTeamId": "blackpool_current",
+      "awayTeamId": "sheffield_wednesday_current",
+      "played": false
+    },
+    {
+      "competition": "League One",
+      "date": "2027-01-30",
+      "time": "15:00",
+      "homeTeamId": "bromley_current",
+      "awayTeamId": "wigan_athletic_current",
+      "played": false
+    },
+    {
+      "competition": "League One",
+      "date": "2027-01-30",
+      "time": "15:00",
+      "homeTeamId": "burton_albion_current",
+      "awayTeamId": "wycombe_wanderers_current",
+      "played": false
+    },
+    {
+      "competition": "League One",
+      "date": "2027-01-30",
+      "time": "15:00",
+      "homeTeamId": "cambridge_united_current",
+      "awayTeamId": "leyton_orient_current",
+      "played": false
+    },
+    {
+      "competition": "League One",
+      "date": "2027-01-30",
+      "time": "15:00",
+      "homeTeamId": "doncaster_rovers_current",
+      "awayTeamId": "mk_dons_current",
+      "played": false
+    },
+    {
+      "competition": "League One",
+      "date": "2027-01-30",
+      "time": "15:00",
+      "homeTeamId": "notts_county_current",
+      "awayTeamId": "mansfield_town_current",
+      "played": false
+    },
+    {
+      "competition": "League One",
+      "date": "2027-01-30",
+      "time": "15:00",
+      "homeTeamId": "oxford_united_current",
+      "awayTeamId": "barnsley_current",
+      "played": false
+    },
+    {
+      "competition": "League One",
+      "date": "2027-01-30",
+      "time": "15:00",
+      "homeTeamId": "reading_current",
+      "awayTeamId": "plymouth_argyle_current",
+      "played": false
+    },
+    {
+      "competition": "League One",
+      "date": "2027-01-30",
+      "time": "15:00",
+      "homeTeamId": "stevenage_current",
+      "awayTeamId": "leicester_city_current",
+      "played": false
+    },
+    {
       "competition": "La Liga",
       "date": "2027-01-31",
       "homeTeamId": "betis_current",
@@ -12498,6 +12627,22 @@
       "date": "2027-01-31",
       "homeTeamId": "napoli_current",
       "awayTeamId": "inter_current",
+      "played": false
+    },
+    {
+      "competition": "League One",
+      "date": "2027-02-06",
+      "time": "12:30",
+      "homeTeamId": "leicester_city_current",
+      "awayTeamId": "mk_dons_current",
+      "played": false
+    },
+    {
+      "competition": "League One",
+      "date": "2027-02-06",
+      "time": "12:30",
+      "homeTeamId": "reading_current",
+      "awayTeamId": "oxford_united_current",
       "played": false
     },
     {
@@ -12712,14 +12857,6 @@
       "competition": "League One",
       "date": "2027-02-06",
       "time": "15:00",
-      "homeTeamId": "leicester_city_current",
-      "awayTeamId": "mk_dons_current",
-      "played": false
-    },
-    {
-      "competition": "League One",
-      "date": "2027-02-06",
-      "time": "15:00",
       "homeTeamId": "luton_town_current",
       "awayTeamId": "mansfield_town_current",
       "played": false
@@ -12736,14 +12873,6 @@
       "competition": "League One",
       "date": "2027-02-06",
       "time": "15:00",
-      "homeTeamId": "reading_current",
-      "awayTeamId": "oxford_united_current",
-      "played": false
-    },
-    {
-      "competition": "League One",
-      "date": "2027-02-06",
-      "time": "15:00",
       "homeTeamId": "wigan_athletic_current",
       "awayTeamId": "afc_wimbledon_current",
       "played": false
@@ -12754,6 +12883,22 @@
       "time": "15:00",
       "homeTeamId": "wycombe_wanderers_current",
       "awayTeamId": "stockport_county_current",
+      "played": false
+    },
+    {
+      "competition": "League One",
+      "date": "2027-02-06",
+      "time": "15:00",
+      "homeTeamId": "barnsley_current",
+      "awayTeamId": "leyton_orient_current",
+      "played": false
+    },
+    {
+      "competition": "League One",
+      "date": "2027-02-06",
+      "time": "15:00",
+      "homeTeamId": "bradford_city_current",
+      "awayTeamId": "plymouth_argyle_current",
       "played": false
     },
     {
@@ -12950,14 +13095,6 @@
       "competition": "League One",
       "date": "2027-02-09",
       "time": "19:45",
-      "homeTeamId": "plymouth_argyle_current",
-      "awayTeamId": "leicester_city_current",
-      "played": false
-    },
-    {
-      "competition": "League One",
-      "date": "2027-02-09",
-      "time": "19:45",
       "homeTeamId": "sheffield_wednesday_current",
       "awayTeamId": "wycombe_wanderers_current",
       "played": false
@@ -13056,6 +13193,30 @@
       "time": "20:00",
       "homeTeamId": "ipswich_town_current",
       "awayTeamId": "arsenal_current",
+      "played": false
+    },
+    {
+      "competition": "League One",
+      "date": "2027-02-10",
+      "time": "20:00",
+      "homeTeamId": "plymouth_argyle_current",
+      "awayTeamId": "leicester_city_current",
+      "played": false
+    },
+    {
+      "competition": "League One",
+      "date": "2027-02-13",
+      "time": "12:30",
+      "homeTeamId": "mansfield_town_current",
+      "awayTeamId": "bradford_city_current",
+      "played": false
+    },
+    {
+      "competition": "League One",
+      "date": "2027-02-13",
+      "time": "12:30",
+      "homeTeamId": "mk_dons_current",
+      "awayTeamId": "wycombe_wanderers_current",
       "played": false
     },
     {
@@ -13184,22 +13345,6 @@
       "time": "15:00",
       "homeTeamId": "leyton_orient_current",
       "awayTeamId": "luton_town_current",
-      "played": false
-    },
-    {
-      "competition": "League One",
-      "date": "2027-02-13",
-      "time": "15:00",
-      "homeTeamId": "mansfield_town_current",
-      "awayTeamId": "bradford_city_current",
-      "played": false
-    },
-    {
-      "competition": "League One",
-      "date": "2027-02-13",
-      "time": "15:00",
-      "homeTeamId": "mk_dons_current",
-      "awayTeamId": "wycombe_wanderers_current",
       "played": false
     },
     {
@@ -13487,6 +13632,22 @@
       "played": false
     },
     {
+      "competition": "League One",
+      "date": "2027-02-20",
+      "time": "12:30",
+      "homeTeamId": "leicester_city_current",
+      "awayTeamId": "stockport_county_current",
+      "played": false
+    },
+    {
+      "competition": "League One",
+      "date": "2027-02-20",
+      "time": "12:30",
+      "homeTeamId": "wigan_athletic_current",
+      "awayTeamId": "sheffield_wednesday_current",
+      "played": false
+    },
+    {
       "competition": "Premier League",
       "date": "2027-02-20",
       "time": "15:00",
@@ -13706,14 +13867,6 @@
       "competition": "League One",
       "date": "2027-02-20",
       "time": "15:00",
-      "homeTeamId": "leicester_city_current",
-      "awayTeamId": "stockport_county_current",
-      "played": false
-    },
-    {
-      "competition": "League One",
-      "date": "2027-02-20",
-      "time": "15:00",
       "homeTeamId": "luton_town_current",
       "awayTeamId": "stevenage_current",
       "played": false
@@ -13732,14 +13885,6 @@
       "time": "15:00",
       "homeTeamId": "reading_current",
       "awayTeamId": "cambridge_united_current",
-      "played": false
-    },
-    {
-      "competition": "League One",
-      "date": "2027-02-20",
-      "time": "15:00",
-      "homeTeamId": "wigan_athletic_current",
-      "awayTeamId": "sheffield_wednesday_current",
       "played": false
     },
     {
@@ -13907,6 +14052,14 @@
       "played": false
     },
     {
+      "competition": "League One",
+      "date": "2027-02-27",
+      "time": "12:30",
+      "homeTeamId": "oxford_united_current",
+      "awayTeamId": "luton_town_current",
+      "played": false
+    },
+    {
       "competition": "Premier League",
       "date": "2027-02-27",
       "time": "15:00",
@@ -14136,14 +14289,6 @@
       "time": "15:00",
       "homeTeamId": "notts_county_current",
       "awayTeamId": "bromley_current",
-      "played": false
-    },
-    {
-      "competition": "League One",
-      "date": "2027-02-27",
-      "time": "15:00",
-      "homeTeamId": "oxford_united_current",
-      "awayTeamId": "luton_town_current",
       "played": false
     },
     {

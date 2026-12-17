@@ -100,3 +100,13 @@ describe("league schedule", () => {
     expect(midweek.some((f) => f.homeTeamId === "west_ham_united_current" && f.awayTeamId === "wrexham_current")).toBe(true);
   });
 });
+
+it("keeps undated pairings out of the published calendar and next selection", async () => {
+  const { default: overlay } = await import("../../public/data/officialResultsOverlay.json");
+  const fixtures = buildEnglishLeagueFixtures(teams);
+  const published = fixtures.filter(f => f.official);
+  expect(published).toHaveLength(overlay.matches.length);
+  const next = published.find(f => !f.played)!;
+  const placeholder = { ...next, official: false, date: "2026-08-01" };
+  expect(nextFixtureForTeam([placeholder,next], next.homeTeamId, placeholder.date)).toBe(next);
+});
