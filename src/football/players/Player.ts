@@ -59,6 +59,7 @@ export class Player {
   celebrationKind: "arms" | "slide" | "jump" | "team" | "point" | "knee" | "none" = "none";
   celebrationPoseTime = 0;
   celebrationSlot = -1;
+  windUp = 0;
   kickTimer = 0;
   kickDuration = 0;
   /** Only authored strikes trigger the swing. Cooldowns also use kickTimer. */
@@ -72,6 +73,8 @@ export class Player {
   /** Brief window where dribble magnet is off after a poke / heavy touch. */
   ballControlLockout = 0;
   touchTimer = 0.3;
+  readonly preferredFoot?: "L" | "R";
+  reception: import("../ai/PlayerPerception").Reception | null = null;
   tackleCooldown = 0;
   pokeTimer = 0;
   contactLean = 0;
@@ -136,6 +139,7 @@ export class Player {
     position: PositionCode;
     slot: string;
     side: Side;
+    preferredFoot?: "left" | "right" | "L" | "R";
     attrs: PlayerAttributes;
     overall: number;
     appearance?: {
@@ -162,6 +166,7 @@ export class Player {
     this.side = init.side;
     this.attackSign = init.side === "home" ? 1 : -1;
     this.isGK = init.slot === "GK" || init.position === "GK";
+    this.preferredFoot = init.preferredFoot === "left" ? "L" : init.preferredFoot === "right" ? "R" : init.preferredFoot;
     this.attrs = init.attrs;
     this.overall = init.overall;
     this.energy = new PlayerEnergy(init.attrs.stamina);

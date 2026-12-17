@@ -10,10 +10,11 @@ export interface Combination {
   receiver: Player;
   startX: number;
   channel: number;
+  third?: { player: Player; depth: number; z: number };
 }
 
 /** Choose a shoulder once at release so moving markers don't flip the run each frame. */
-export function planCombination(runner: Player, receiver: Player, opponents: Player[]): Combination | null {
+export function planCombination(runner: Player, receiver: Player, opponents: Player[], teammates: Player[] = []): Combination | null {
   const dir = runner.attackSign;
   const depth = runner.x * dir;
   const distance = runner.distTo(receiver.x, receiver.z);
@@ -33,7 +34,28 @@ export function planCombination(runner: Player, receiver: Player, opponents: Pla
     const score = space + Math.min(8, Math.abs(receiver.z - z)) * .25 - Math.abs(offset) * .12;
     if (score > best) { best = score; channel = z; }
   }
-  return { runner, receiver, startX: runner.x, channel };
+  // Pick one supporting runner at release, away from the return lane.
+  // The receiver still chooses the next pass according to live pressure.
+  const play: Combination = { runner, receiver, startX: runner.x, channel };
+  let bestThird = 0;
+  for (const p of teammates) {
+    if (p === runner || p === receiver || p.isGK || p.sentOff || p.sliding || p.slideRecoverTimer > 0 ||
+        p.energy.value < .28 || ["CB","DM","FB"].includes(classifyFootballRole(p))) continue;
+    const ahead = (p.x-receiver.x)*dir;
+    const gap = p.distTo(receiver.x,receiver.z);
+    if (gap < 5 || gap > 19 || ahead < -4 || ahead > 12 || offsideDepthM(p,runner.x,opponents)>0) continue;
+    const z = clamp(p.z+Math.sign(p.z-channel || 1)*2,3-HALF_WIDTH,HALF_WIDTH-3);
+    if (Math.abs(z-channel)<7) continue;
+    const depth = p.x*dir + 5 + stat01(p.attrs.attackingAwareness ?? p.attrs.vision)*4;
+    if (opponents.some(o => !o.sentOff && o.distTo(depth*dir,z)<2.5)) continue;
+    const lane = passingLaneQuality(receiver,depth*dir,z,opponents);
+    const score = lane + stat01(p.attrs.attackingAwareness ?? p.attrs.vision)*.35 - Math.abs(gap-11)*.035;
+    if (lane>.52 && score>bestThird) {
+      play.third = {player:p,depth,z};
+      bestThird = score;
+    }
+  }
+  return play;
 }
 
 export function combinationTarget(play: Combination, opponents: Player[], ballX: number) {

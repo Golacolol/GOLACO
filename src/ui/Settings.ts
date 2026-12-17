@@ -271,7 +271,7 @@ export class SettingsMenu {
         <section class="settings-section">
           <h3>Controls</h3>
           <p class="hint">L2 / LT keeps the ball close. R2 / RT pushes it ahead. In possession, L1 / LB passes back and R1 / RB passes forward. In defence they switch player and tackle.</p>
-          <p class="hint">While watching a simulation, tap either quick pass or shoot to direct the current ball carrier. Move to take control. Stop playing for one second to let the AI take over again.</p>
+          <p class="hint">In simulation, quick passes and shots direct the current carrier. Hold shoot to build power and release to strike. Hold until the meter empties to feint. Move to take control. Stop playing for one second to let the AI take over again.</p>
           <p class="hint">Click a control, then press the new key. Arrow keys always move as well.</p>
           <div class="bind-grid">
             ${BIND_ORDER.map((act) => {

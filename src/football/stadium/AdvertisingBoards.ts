@@ -2,6 +2,8 @@ import * as THREE from "three";
 import type { AdvertisingBoardRecord } from "../../data/schema";
 import { PITCH_LENGTH, PITCH_WIDTH } from "../constants";
 
+export const BOARD = { offset:1.42, height:1.05, centreY:.64, thickness:.28, gap:.35 };
+
 export interface AdSpan {
   x: number;
   z: number;
@@ -9,10 +11,10 @@ export interface AdSpan {
   rot: number;
 }
 
-export function pitchAdSpans(length = PITCH_LENGTH, width = PITCH_WIDTH, gap = 0.35): AdSpan[] {
+export function pitchAdSpans(length = PITCH_LENGTH, width = PITCH_WIDTH, gap: number = BOARD.gap): AdSpan[] {
   const hl = length / 2;
   const hw = width / 2;
-  const offset = 1.42;
+  const offset = BOARD.offset;
   const spans: AdSpan[] = [];
   const addLine = (ax: number, az: number, bx: number, bz: number, rot: number) => {
     const dx = bx - ax;
@@ -57,8 +59,8 @@ export class AdvertisingBoards {
         emissiveMap: tex,
         emissiveIntensity: 0.28,
       });
-      const mesh = new THREE.Mesh(new THREE.BoxGeometry(spec.w, 1.05, 0.28), mat);
-      mesh.position.set(spec.x, 0.64, spec.z);
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(spec.w, BOARD.height, BOARD.thickness), mat);
+      mesh.position.set(spec.x, BOARD.centreY, spec.z);
       mesh.rotation.y = spec.rot;
       mesh.castShadow = true;
       mesh.receiveShadow = true;

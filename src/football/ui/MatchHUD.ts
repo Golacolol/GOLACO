@@ -148,7 +148,7 @@ export class MatchHUD {
     this.drawRadar(match);
   }
 
-  private updateDom(match: Match, autoplay: boolean): void {
+  private updateDom(match: Match, _autoplay: boolean): void {
     const ceremony = match.state === FootballState.GOAL_CELEBRATION ||
       match.state === FootballState.HALF_TIME || match.state === FootballState.FULL_TIME;
     this.scoreEl.hidden = ceremony || this.externalScore;
@@ -170,9 +170,9 @@ export class MatchHUD {
     this.bannerEl.hidden = !restart || !this.toastEl.hidden;
     this.bannerEl.textContent = isRestartState(match.state) ? restartLabel(match.state) : "";
     this.ftEl.hidden = true;
-    this.shotEl.hidden = autoplay || !match.shotTarget || !match.shootCharge;
+    this.shotEl.hidden = !match.shotTarget || !match.shootCharge;
     if (!this.shotEl.hidden) this.shotEl.textContent =
-      `SHOT  ·  ${Math.round(100 * match.shootCharge)}%${match.shootCharge > 1 ? "  ·  OVER" : ""}`;
+      `SHOT  ·  ${Math.round(100 * match.shootCharge)}%${match.shotFading ? "  ·  FADING" : ""}`;
     this.spotEl.hidden = match.practice !== "spot";
     const kind = this.spotEl.querySelector("[data-spot-kind]");
     if (kind) kind.textContent = match.spotKick?.kind === "PENALTY" ? "PENALTY" : "FREE KICK";

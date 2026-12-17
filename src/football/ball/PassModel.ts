@@ -106,9 +106,9 @@ export function longPassLift(distance: number, hold01: number, longPassing: numb
 
 export function passFlightTime(distance: number, passType: PassType): number {
   // Crosses hang longer so attackers can challenge headers in the box.
-  if (passType === "cross") return clamp(1.18 + distance / 20, 1.25, 2.65);
-  if (passType === "long") return clamp(1.05 + distance / 22, 1.15, 2.45);
-  if (passType === "chip") return clamp(0.72 + distance / 30, 0.7, 1.55);
+  if (passType === "cross") return clamp(0.96 + distance / 58, 1.04, 1.88);
+  if (passType === "long") return clamp(0.68 + distance / 44, 0.85, 1.94);
+  if (passType === "chip") return clamp(0.66 + distance / 48, 0.75, 1.38);
   if (passType === "through") return clamp(0.55 + distance / 38, 0.58, 1.22);
   return clamp(0.42 + distance / 34, 0.44, 1.08);
 }
@@ -139,14 +139,11 @@ export function passLoftVy(distance: number, passType: PassType, flightT: number
     // Weightable through along the grass — clears studs without hanging.
     return clamp(ballistic * 0.4, 1.55, 3.55);
   }
-  if (passType === "chip") {
-    return clamp(ballistic * 1.45 + distance * 0.04, 4.8, 11.5);
-  }
-  if (passType === "cross") {
-    return clamp(ballistic * 1.38 + distance * 0.055, 7.0, 14.5);
-  }
-  // long
-  return clamp(ballistic * 1.28 + distance * 0.05, 6.2, 14.2);
+  // The flight time already accounts for range. Stacking a distance bonus
+  // and a loft multiplier here used to send even routine passes to the cap.
+  if (passType === "chip") return clamp(ballistic, 5.6, 10.2);
+  if (passType === "cross") return clamp(ballistic, 8, 13.6);
+  return clamp(ballistic, 6.4, 13.2);
 }
 
 /** Simulate how far a kick travels along +X before speed drops near arrival or time expires. */

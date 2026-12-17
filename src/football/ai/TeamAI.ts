@@ -695,6 +695,13 @@ export function updateTeamAI(
     const breakForward = play && play.runner === p && !defending && !extras?.setPiece &&
       p.giveAndGoTimer > 0 && !p.hasBall && !wideAttack;
     if (breakForward) target = combinationTarget(play, them, ball.x);
+    const third = play?.third;
+    const thirdRun = play && third?.player === p && play.runner.giveAndGoTimer > .3 &&
+      !defending && !wideAttack && !extras?.setPiece && !p.hasBall;
+    if (thirdRun) {
+      const limit = Math.max(0,offsideLineX(them,attackSign)*attackSign,ball.x*attackSign);
+      target = {x:attackSign*Math.min(third.depth,limit-1.25), z:third.z};
+    }
     let boxRun = false;
     if (wideAttack && !p.hasBall && !extras?.setPiece) {
       const role = classifyFootballRole(p);
@@ -714,7 +721,7 @@ export function updateTeamAI(
     // Trail a progressive pass in a separate lane while the receiver turns.
     // Leave the holding midfielder and centre-backs behind the play.
     const follow = p.followPass;
-    const joining = follow && !breakForward && !boxRun && !defending && !p.hasBall &&
+    const joining = follow && !breakForward && !thirdRun && !boxRun && !defending && !p.hasBall &&
       !["CB","DM","GK"].includes(classifyFootballRole(p)) && p.energy.value > .2;
     if (joining) {
       const depth = Math.max(0,offsideLineX(them,attackSign)*attackSign,ball.x*attackSign);
@@ -724,6 +731,9 @@ export function updateTeamAI(
       target.x = attackSign*Math.min(depth-1.1,Math.max(target.x*attackSign,support));
       const shoulder = Math.sign(follow.z-ball.z || follow.z || 1);
       target.z = .35*target.z + .65*(follow.z + shoulder*3);
+    }
+    if (p.hasBall && p.reception && p.firstTouchTimer > 0 && !extras?.setPiece) {
+      target = {x:p.x+p.reception.x*2.4, z:p.z+p.reception.z*2.4};
     }
     const mark = marks?.get(p);
     if (mark) {
@@ -812,7 +822,7 @@ export function updateTeamAI(
     const overlapEnergyOk = dropRole === "FB" ? p.energy.value > 0.06 : p.energy.value > 0.12;
     const wantSprint =
       (energyOk &&
-        (((boxRun || breakForward || joining) && dist > 4 && (target.x - p.x) * attackSign > 0) ||
+        (((boxRun || breakForward || thirdRun || joining) && dist > 4 && (target.x - p.x) * attackSign > 0) ||
           urgent || (recovering && dist > 3) || (mark && dist > 4.5) ||
           (far && defending) ||
           wideDrop ||

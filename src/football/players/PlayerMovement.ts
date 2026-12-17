@@ -98,6 +98,7 @@ export function movePlayer(
   if (wantBoost && hasIntent) max *= SPEED_BURST_SPEED_MUL;
   // L2 stays available for close touches. Only leaning into contact
   // costs additional pace and energy, with a short recovery between efforts.
+  if (player.hasBall && player.windUp>0) max *= .75-.55*player.windUp;
   const close = player.jockeying && (extras?.hasBall ?? player.hasBall);
   const bracing = close && Math.abs(player.shieldSide)>.08 && player.shieldCooldown<=0;
   if (close) {

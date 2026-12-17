@@ -1,3 +1,4 @@
+import { tendencies, readPlay } from "./PlayerPerception";
 import { clamp, stat01 } from "../../core/math";
 import { GOAL_WIDTH, HALF_LENGTH, HALF_WIDTH, PENALTY_AREA_LENGTH, PENALTY_AREA_WIDTH } from "../constants";
 import type { Player } from "../players/Player";
@@ -702,6 +703,20 @@ export function decideAttack(ctx: AttackContext): AttackDecision {
     passScore *= 0.88;
   }
   if (!shortT && longT) longPassScoreAdj += 0.18;
+
+  // Read the space a runner is entering. A closing channel should lose
+  // appeal even when the pass to the runner's current feet looks clear.
+  const traits = tendencies(carrier);
+  if (throughT && throughT.vx*carrier.attackSign > 1.5 && throughBallScore > .1) {
+    const {horizon,read} = readPlay(carrier);
+    const x = throughT.x+throughT.vx*horizon, z = throughT.z+throughT.vz*horizon;
+    const clear = !opponents.some(o => !o.sentOff &&
+      Math.hypot(o.x+o.vx*horizon-x,o.z+o.vz*horizon-z) < 2.5);
+    throughBallScore *= clear ? 1+read*(.1+.16*traits.creator) : 1-.42*read;
+  }
+  if (shortT && lane>.55 && pressure>.4) passScore *= 1+.13*traits.target;
+  if (distGoal<17 && !longShot.blocked) shotScore *= 1+.13*traits.poacher;
+  if (longT && Math.abs(longT.z-carrier.z)>16) longPassScoreAdj *= 1+.18*traits.creator;
 
   // Final floor: clear / open chances must outrank recycle/pass.
   if (clearChance.quality > 0.48 && possessionTime > 0.28) {

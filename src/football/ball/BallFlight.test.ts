@@ -50,6 +50,28 @@ function make(id: string, x: number, z: number, heading = 80): Player {
 }
 
 describe("ball flight physics", () => {
+  it.each([
+    ["chip",12,1,2.2],
+    ["long",24,2,3.5],
+    ["cross",30,3.2,4.7],
+    ["long",42,3.5,5.6],
+  ] as const)("keeps a %s over %i m playable", (kind,distance,min,max)=>{
+    const ball=new Ball();
+    ball.reset(0,0);
+    ball.y=.28;
+    const kick=passKickVector(0,0,distance,0,kind);
+    kickBall(ball,kick.vx,kick.vz,kick.vy);
+    let peak=0, frames=0;
+    while(ball.y>BALL_RADIUS && frames<180) {
+      stepBall(ball,1/60);
+      peak=Math.max(peak,ball.y);
+      frames++;
+    }
+    expect(peak).toBeGreaterThan(min);
+    expect(peak).toBeLessThan(max);
+    expect(Math.abs(ball.x-distance)).toBeLessThan(2.2);
+  });
+
   it("keeps a short pass low along the grass with light lift", () => {
     const ball = new Ball();
     ball.reset(0, 0);

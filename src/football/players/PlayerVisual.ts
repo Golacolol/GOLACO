@@ -1325,6 +1325,17 @@ function animateTarget(player: Player, dt: number, _time: number): void {
     rig.rightArm.rotation.z += Math.max(0, shoulder)*.88;
 
   }
+  if (player.hasBall && player.windUp > 0 && !player.sliding && player.kickTimer <= 0) {
+    const lift = player.windUp;
+    const right = player.preferredFoot !== "L";
+    poseLimbs({
+      la:.48*lift, ra:-.44*lift,
+      ll:(right ? -.2 : .65)*lift, rl:(right ? .65 : -.2)*lift,
+      lf:(right ? .2 : .48)*lift, rf:(right ? .48 : .2)*lift,
+      lc:(right ? .16 : .86)*lift, rc:(right ? .86 : .16)*lift,
+      lean:.15*lift, headPitch:-.05*lift,
+    });
+  }
   if (player.kickTimer > 0 && (player.kickDuration > 0 || player.handRelease)) {
     if (player.handRelease) {
       // Underarm roll / hand throw from the keeper.

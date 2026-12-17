@@ -11,6 +11,7 @@ export type TouchResult = "keep" | "loose";
 export interface DribbleOpts {
   pressure: number;
   opponents?: Player[];
+  receive?: {x:number;z:number;lead:number} | null;
   dt: number;
   /** 1 = legacy sticky follow; lower = ball freer between / at touches (REAL ~0.5). */
   magnetMul?: number;
@@ -101,8 +102,12 @@ export function stepDribble(ball: Ball, player: Player, pressureOrOpts: number |
   player.shieldSide = lerp(player.shieldSide, side, 1-Math.exp(-dt*14));
   // Move the next touch across the body to the protected foot.
   const offset = player.shieldSide * (.23 + control * .16);
-  const tx = player.x + stride.x * ahead - fz * offset;
-  const tz = player.z + stride.z * ahead + fx * offset;
+  // Blend a planned first touch with the actual stride. Poor control and
+  // contact still affect the normal scatter, reach and loose-ball checks.
+  const receive = opts.receive;
+  const blend = receive ? (.45+.55*control)*(1-.35*pressure) : 0;
+  const tx = player.x + lerp(stride.x*ahead-fz*offset,receive ? receive.x*receive.lead : 0,blend);
+  const tz = player.z + lerp(stride.z*ahead+fx*offset,receive ? receive.z*receive.lead : 0,blend);
   // Collect reach; retain hysteresis is larger so a carry does not drop mid-stride.
   // Dash pushes the ball further out — easier for a defender to nick.
   const reach = 1.65 + (1 - control) * 0.22 + (close ? 0.12 : 0) - dash * 0.28;

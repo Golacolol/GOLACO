@@ -265,6 +265,60 @@ describe("watching a live fixture", () => {
     },new EventBus());
   }
 
+  it("scans during a ground pass and keeps the planned touch on receipt",async()=>{
+    await withSeededMathRandom(82,async()=>{
+      const match=await watchFixture();
+      try {
+        match.startPlay();
+        match.state=FootballState.AUTOPLAY;
+        match["clearOwner"]();
+        const [passer,receiver]=match.home.players.filter(p=>!p.isGK);
+        for(const p of match.allPlayers()) if(!p.isGK) Object.assign(p,{x:20,z:23});
+        Object.assign(passer,{x:-17,z:0,facing:Math.PI/2,kickTimer:0});
+        Object.assign(receiver,{x:-7,z:0,facing:-Math.PI/2,kickTimer:0});
+        Object.assign(match.ball,{x:-16.5,z:0,y:.12,vx:0,vy:0,vz:0});
+        match["takePossession"](passer);
+        passer.firstTouchTimer=0;
+        const idle=new InputIntent();
+        match["executePass"](passer,receiver,idle,"short",{x:1,z:0});
+        for(let i=0;i<100 && !match.possessing;i++) match.update(1/60,idle);
+        expect(match.possessing?.id).toBe(receiver.id);
+        expect(receiver.reception?.x).toBeGreaterThan(0);
+      } finally {match.dispose();}
+    });
+  });
+
+  it("contests box deliveries from both flanks",async()=>{
+    let shots=0, clearances=0;
+    for(let n=0;n<12;n++) await withSeededMathRandom(100+n, async()=>{
+      const match=await watchFixture();
+      try {
+        const end=n%2?1:-1, flank=n%4<2?1:-1;
+        match.startPlay();
+        match["clearOwner"]();
+        Object.assign(match.ball,{x:end*(HALF_LENGTH+.25),z:flank*10,y:.8,vx:end*18,vz:0,lastTouchSide:end>0?"away":"home"});
+        match["checkRestarts"]();
+        const idle=new InputIntent();
+        for(let i=0;i<1500 && match["restartPrep"];i++) match.update(1/60,idle);
+        match["executeRestart"](idle);
+        const b=match.ball, id=b.lastTouchId;
+        let peak=0;
+        for(let i=0;i<240;i++) {
+          match.update(1/60,idle);
+          peak=Math.max(peak,b.y);
+          if(b.lastTouchId!==id || b.ownerId || match["restartPrep"] || i===239) {
+            expect(peak).toBeLessThan(7);
+            if (match["shotKind"]==="header" && match.stats.shots) shots++;
+            else if (b.lastTouchSide===(end>0?"away":"home") && match.allPlayers().some(p=>p.headerCooldown>0)) clearances++;
+            break;
+          }
+        }
+      } finally { match.dispose(); }
+    });
+    console.log("Corner sample",{shots,clearances});
+    expect(shots).toBeGreaterThan(0);
+    expect(clearances).toBeGreaterThan(0);
+  },30000);
   it.each(["home","away"] as const)("recovers a rolling rebound after the %s keeper touched it", async side => {
     const match = await watchFixture();
     try {
@@ -520,21 +574,48 @@ describe("watching a live fixture", () => {
       } finally { match.dispose(); }
     });
 
+  it.each([.65,16])("collects a low %i m/s exit without a crowd throw",async speed => {
+    const match=await watchFixture();
+    try {
+      match.startPlay();
+      match["clearOwner"]();
+      Object.assign(match.ball,{x:HALF_LENGTH+.16,y:.11,z:11,vx:speed,vy:0,vz:0,lastTouchSide:"away"});
+      match["checkRestarts"]();
+      const prep=match["restartPrep"]!;
+      expect(prep.kind).toBe("corner");
+      let rebound=false;
+      const idle=new InputIntent();
+      for(let i=0;i<1500 && match["restartPrep"];i++) {
+        match.update(1/60,idle);
+        expect(prep.retrieval).toBeUndefined();
+        if(prep.phase==="return") {
+          expect(match.ball.y).toBeLessThan(.15);
+          if(match.ball.vx<0) rebound=true;
+        }
+      }
+      expect(rebound).toBe(speed>1);
+      expect(match["restartPrep"]).toBeNull();
+      expect(match.state).toBe(FootballState.CORNER);
+    } finally {match.dispose();}
+  });
+
   it.each([-1,1])("waits for the crowd to catch and return the ball at end %i", async sign => {
     const match = await watchFixture();
     try {
       match.startPlay();
       match["clearOwner"]();
       const ball = match.ball;
-      Object.assign(ball,{x:sign*(HALF_LENGTH+.25),z:sign*10,y:.8,vx:sign*18,vz:0,lastTouchSide:"away"});
+      Object.assign(ball,{x:sign*(HALF_LENGTH+.25),z:sign*10,y:2.15,vy:2,vx:sign*18,vz:0,lastTouchSide:"away"});
       match["checkRestarts"]();
       const prep = match["restartPrep"]!;
       expect(prep.kind).toBe(sign>0?"corner":"goal_kick");
-      const plan = prep.retrieval!;
       const input = new InputIntent();
       const tick = () => match.update(1/60,input);
       tick();
       expect(sign*ball.x).toBeGreaterThan(HALF_LENGTH+.25);
+      for(let i=0;i<180 && !prep.retrieval;i++) tick();
+      const plan = prep.retrieval!;
+      expect(plan).toBeDefined();
       for(let i=0;i<180 && prep.t<plan.arrival+.35;i++) tick();
       expect(ball.x).toBeCloseTo(plan.source.x);
       expect(ball.z).toBeCloseTo(plan.source.z);
@@ -912,6 +993,55 @@ describe("watching a live fixture", () => {
     } finally { match.dispose(); }
   });
 
+  it("discards a held shot when the ball changes hands",async()=>{
+    const match=await watchFixture();
+    try {
+      match.startPlay();
+      match.state=FootballState.AUTOPLAY;
+      const carrier=match.home.players.find(p=>!p.isGK)!;
+      match["takePossession"](carrier);
+      match["readShotButton"](Object.assign(new InputIntent(),{shootHeld:true,shootPressed:true,shootHold:.8}));
+      expect(carrier.windUp).toBeGreaterThan(0);
+      match["takePossession"](match.away.players.find(p=>!p.isGK)!);
+      const release=match["readShotButton"](Object.assign(new InputIntent(),{shoot:true,shootHold:.8}));
+      expect(release.shoot).toBe(false);
+      expect(carrier.windUp).toBe(0);
+    } finally {match.dispose();}
+  });
+
+  it.each([true,false])("charges on hold, releases once and cancels an overhold, autoplay %s",async auto=>{
+    const match=await watchFixture();
+    try {
+      match.startPlay();
+      match.autoplay=auto;
+      match.state=auto ? FootballState.AUTOPLAY : FootballState.PLAYING;
+      const p=match.home.players.find(p=>!p.isGK)!;
+      match.controlled=p;
+      match["takePossession"](p);
+      p.firstTouchTimer=p.kickTimer=0;
+      const press=(t:number,held=true)=>{
+        const input=Object.assign(new InputIntent(),{shootHeld:held,shoot:!held,shootPressed:t===.05,shootHold:t});
+        match["handleActions"](match["readShotButton"](input),1/60);
+      };
+      press(.05);
+      press(1.15);
+      expect(match.shootCharge).toBeCloseTo(1);
+      press(1.55);
+      expect(match.shootCharge).toBeCloseTo(.5);
+      expect(p.windUp).toBeCloseTo(.5);
+      expect(match.stats.shots).toBe(0);
+      press(2);
+      press(2,false);
+      expect(match.stats.shots).toBe(0);
+      expect(match.shootCharge).toBe(0);
+      press(.05);
+      press(.7);
+      press(.7,false);
+      expect(match.stats.shots).toBe(1);
+      expect(p.windUp).toBe(0);
+    } finally {match.dispose();}
+  });
+
   it("cancels a queued shot on a turnover and recalls a failed advantage", async () => {
     const match = await watchFixture();
     try {
@@ -925,7 +1055,8 @@ describe("watching a live fixture", () => {
       carrier.firstTouchTimer = .3;
       match.possessing = carrier;
       const input = new InputIntent();
-      input.shootPressed = true;
+      input.shoot = true;
+      input.shootHold = .65;
       expect(match["playSuggestion"](carrier,input)).toBe(true);
       input.resetEdges();
       expect(match["playSuggestion"](defender,input)).toBe(false);
@@ -954,7 +1085,8 @@ describe("watching a live fixture", () => {
           if (action && !team.some(p => !p.isGK && (p.x-carrier.x)*carrier.attackSign*action > 2 &&
                carrier.distTo(p.x,p.z)<25 && p.x*carrier.attackSign<20)) continue;
           input.quickPass = action;
-          input.shootPressed = !action;
+          input.shoot = !action;
+          input.shootHold = action ? 0 : .65;
           input.anyGameplay = true;
           match.updateWatchControl(1/60,input);
           const before = action ? match.stats.passes : match.stats.shots;

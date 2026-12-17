@@ -464,7 +464,8 @@ export function assignCentreBacks(backs: Player[], opponents: Player[], lineX: n
 
 export function trackForward(cb: Player, striker: Player, ball: Ball, lineX: number, released = false) {
   const dir = -cb.attackSign;
-  const anticipation = .14 + .26 * awareness01(cb);
+  const anticipation = (.08 + .27*awareness01(cb) + .13*reactions01(cb)) *
+    (.8+.2*cb.energy.value);
   const goalSide = striker.x * dir + 1.45 + clamp(striker.vx * dir * anticipation, -.5, 2);
   const line = lineX * dir;
   // Hold the line against a dropping nine. Cover a run into the box.

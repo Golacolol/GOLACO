@@ -27,6 +27,12 @@ export function updateAttention(p: Player, ball: Ball, carrier: Player | null,
         tz = lerp(dz/distance,(o.z-p.z)/Math.max(.1,d),glance);
       }
     }
+    if (target && p.reception && distance > 4) {
+      const age = time - p.reception.scannedAt;
+      const turn = age >= 0 && age < .2 ? Math.sin(Math.PI*age/.2) * .78 : 0;
+      tx = lerp(dx/distance,p.reception.x,turn);
+      tz = lerp(dz/distance,p.reception.z,turn);
+    }
     const delta = Math.atan2(tx,tz)-p.facing;
     if (distance > 1 && !p.hasBall) {
       const interest = target || p.isGK || offering ? 1 : p.speed < 3 ? .78 : .35 + .45*glance;
