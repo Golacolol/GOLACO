@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { computeCameraTarget, supportsViewZoom, ZOOMABLE_VIEWS } from "./MatchCamera";
+import type { Ball } from "../ball/Ball";
+import type { Player } from "../players/Player";
+import { MatchCamera, computeCameraTarget, supportsViewZoom, ZOOMABLE_VIEWS } from "./MatchCamera";
 import { FootballState } from "../FootballState";
 
 describe("match camera tracking", () => {
@@ -126,4 +128,35 @@ describe("match camera tracking", () => {
     expect(framed.lookY).toBeCloseTo(framed.targetY);
     expect(framed.lookY).toBeGreaterThan(1.4);
   });
+});
+
+it("blends every view from the displayed pose even during another transition", () => {
+  const rig = new MatchCamera(16 / 9);
+  const ball = { x: 10, y: .11, z: -6, vx: 0, vz: 0 } as Ball;
+  const player = { x: 10, z: -6, facing: 1.57, hasBall: true, attackSign: 1 } as Player;
+  const step = () => {
+    rig.snapshot();
+    rig.update(1 / 60, ball, player, FootballState.PLAYING);
+  };
+  rig.establish();
+  for (const mode of ["BIRD", "BIRD_FAR", "PLAYER", "CLOSE", "WIDE", "MEDIUM", "BIRD"] as const) {
+    const before = rig.camera.clone();
+    rig.setViewMode(mode);
+    step();
+    rig.pose(0);
+    expect(rig.camera.position.distanceTo(before.position)).toBeLessThan(.0001);
+    expect(rig.camera.quaternion.angleTo(before.quaternion)).toBeLessThan(.0001);
+    expect(rig.camera.fov).toBeCloseTo(before.fov);
+    rig.pose(1);
+    expect(rig.camera.quaternion.angleTo(before.quaternion)).toBeLessThan(.01);
+    expect(Math.abs(rig.camera.fov - before.fov)).toBeLessThan(.1);
+    for (let i = 0; i < (mode === "BIRD_FAR" ? 15 : 80); i++) {
+      const rotation = rig.camera.quaternion.clone();
+      step();
+      rig.pose(.5);
+      expect(rig.camera.quaternion.angleTo(rotation)).toBeLessThan(.1);
+    }
+  }
+  expect(rig.camera.quaternion.x).toBeCloseTo(-Math.SQRT1_2);
+  expect(rig.camera.fov).toBeCloseTo(48);
 });

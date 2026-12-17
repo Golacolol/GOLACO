@@ -224,10 +224,13 @@ export class MatchCamera {
   viewZoom = 1;
   private look = new THREE.Vector3();
   private pos = new THREE.Vector3(0, 28, 42);
-  private prevPos = new THREE.Vector3(0, 28, 42);
-  private prevLook = new THREE.Vector3();
-  private posePos = new THREE.Vector3();
-  private poseLook = new THREE.Vector3();
+  // Tracking runs independently of the pose shown during a view change.
+  private previous = new THREE.PerspectiveCamera();
+  private current = new THREE.PerspectiveCamera();
+  private source = new THREE.PerspectiveCamera();
+  private transitionTime = 0;
+  private transitionDuration = 0;
+  private seedView = false;
   private softBallX = 0;
   private softBallZ = 0;
   private softBallVx = 0;
@@ -236,18 +239,12 @@ export class MatchCamera {
   private softReady = false;
   private broadcastPace = 0;
   private aerialLatch = false;
-  private diveActive = false;
-  private diveT = 0;
-  private diveFromPos = new THREE.Vector3();
-  private diveFromLook = new THREE.Vector3();
-  private diveFromBird = false;
-  private diveUp = new THREE.Vector3();
-  private diveTargetPos = new THREE.Vector3();
-  private diveTargetLook = new THREE.Vector3();
-
   constructor(aspect: number) {
     this.camera = new THREE.PerspectiveCamera(42, aspect, 0.1, 420);
     this.camera.position.copy(this.pos);
+    this.camera.lookAt(this.look);
+    this.capture(this.current, this.camera);
+    this.snapshot();
   }
 
   setAspect(aspect: number): void {
@@ -255,22 +252,28 @@ export class MatchCamera {
     this.camera.updateProjectionMatrix();
   }
 
-  /** Change view; diving in from bird's-eye when entering player perspective. */
+  private capture(to: THREE.PerspectiveCamera, from: THREE.PerspectiveCamera): void {
+    to.position.copy(from.position);
+    to.quaternion.copy(from.quaternion);
+    to.up.copy(from.up);
+    to.fov = from.fov;
+  }
+
   setViewMode(mode: ViewMode): void {
     if (mode === this.viewMode) return;
-    const from = this.viewMode;
-    if (mode === "PLAYER" && (isBirdView(from) || from !== "PLAYER")) {
-      this.diveActive = true;
-      this.diveT = 0;
-      this.diveFromPos.copy(this.pos);
-      this.diveFromLook.copy(this.look);
-      if (this.diveFromLook.lengthSq() < 0.01) {
-        this.diveFromLook.set(this.pos.x, 0, this.pos.z);
-      }
-      this.diveFromBird = isBirdView(from);
-    } else {
-      this.diveActive = false;
-    }
+    this.beginTransition(mode);
+  }
+
+  private beginTransition(mode: ViewMode): void {
+    // Start at the displayed frame, even halfway through a previous switch.
+    this.capture(this.source, this.camera);
+    this.capture(this.current, this.source);
+    this.snapshot();
+    this.transitionTime = 0;
+    this.transitionDuration = mode === "PLAYER" ? PLAYER_DIVE_SECONDS
+      : this.viewMode === "PLAYER" || isBirdView(mode) !== isBirdView(this.viewMode) ? .95 : .62;
+    this.softReady = false;
+    this.seedView = true;
     this.viewMode = mode;
   }
 
@@ -308,16 +311,27 @@ export class MatchCamera {
     state: FootballState,
     extras?: { landing?: { x: number; z: number } | null },
   ): void {
-    const framing = VIEW[this.viewMode] ?? VIEW.MEDIUM;
-    const nextFov = lerp(this.camera.fov, framing.fov, Math.min(1, dt * (this.diveActive ? 2.2 : 3)));
-    if (Math.abs(nextFov - this.camera.fov) > 0.04) {
-      this.camera.fov = nextFov;
-      this.camera.updateProjectionMatrix();
-    } else if (Math.abs(this.camera.fov - framing.fov) > 0.001) {
-      this.camera.fov = framing.fov;
-      this.camera.updateProjectionMatrix();
+    this.track(dt, ball, focus, state, extras);
+    this.seedView = false;
+    const targetFov = VIEW[this.viewMode].fov;
+    if (this.transitionDuration > 0) {
+      this.transitionTime += dt;
+      const t = Math.min(1, this.transitionTime / this.transitionDuration);
+      const mix = t * t * (3 - 2 * t);
+      this.camera.position.lerp(this.source.position, 1 - mix);
+      this.camera.quaternion.slerp(this.source.quaternion, 1 - mix);
+      this.camera.up.lerp(this.source.up, 1 - mix).normalize();
+      this.camera.fov = lerp(this.source.fov, targetFov, mix);
+      if (t === 1) this.transitionDuration = 0;
+    } else {
+      this.camera.fov = lerp(this.current.fov, targetFov, 1 - Math.exp(-3 * dt));
     }
+    this.camera.updateProjectionMatrix();
+    this.capture(this.current, this.camera);
+  }
 
+  private track(dt: number, ball: Ball, focus: Player | null, state: FootballState,
+    extras?: { landing?: { x: number; z: number } | null }): void {
     const bird = isBirdView(this.viewMode);
     const playerView = isPlayerView(this.viewMode);
     const aerialLive = ball.y > (this.aerialLatch ? 0.9 : 1.25);
@@ -333,6 +347,10 @@ export class MatchCamera {
       viewZoom: this.viewZoom,
     });
 
+    if (this.seedView) {
+      this.pos.set(framed.targetX, framed.targetY, framed.targetZ);
+      this.look.set(framed.lookX, framed.lookY, framed.lookZ);
+    }
     if (bird) {
       const snap = this.viewMode === "BIRD_FAR" ? 4.2 : 5.5;
       this.pos.x = lerp(this.pos.x, framed.targetX, Math.min(1, dt * snap));
@@ -349,28 +367,6 @@ export class MatchCamera {
       const jump = Math.hypot(framed.targetX - this.pos.x, framed.targetZ - this.pos.z);
       const posSnap = jump > 22 ? 11 : jump > 10 ? 6.5 : 3.8;
       const lookSnap = jump > 22 ? 10 : jump > 10 ? 6.2 : 4.2;
-
-      if (this.diveActive) {
-        this.diveT += dt;
-        const u = Math.min(1, this.diveT / PLAYER_DIVE_SECONDS);
-        const e = u * u * (3 - 2 * u);
-        this.diveTargetPos.set(framed.targetX, framed.targetY, framed.targetZ);
-        this.diveTargetLook.set(framed.lookX, framed.lookY, framed.lookZ);
-        this.pos.lerpVectors(this.diveFromPos, this.diveTargetPos, e);
-        this.look.lerpVectors(this.diveFromLook, this.diveTargetLook, e);
-        this.look.y = lerp(this.diveFromLook.y, framed.lookY, e);
-        this.camera.position.copy(this.pos);
-        if (this.diveFromBird) {
-          this.diveUp.lerpVectors(BIRD_UP, WORLD_UP, e);
-          this.diveUp.normalize();
-          this.camera.up.copy(this.diveUp);
-        } else {
-          this.camera.up.copy(WORLD_UP);
-        }
-        this.camera.lookAt(this.look);
-        if (u >= 1) this.diveActive = false;
-        return;
-      }
 
       this.pos.x = lerp(this.pos.x, framed.targetX, Math.min(1, dt * posSnap));
       this.pos.y = lerp(this.pos.y, framed.targetY, Math.min(1, dt * 5.5));
@@ -473,32 +469,23 @@ export class MatchCamera {
     this.camera.up.copy(WORLD_UP);
     this.camera.position.set(Math.sin(t * 0.18) * 16, 26, 56);
     this.camera.lookAt(0, 3.5, -6);
+    // The last intro frame is the starting pose for kick-off.
+    this.beginTransition(this.viewMode);
   }
 
   snapshot(): void {
-    this.prevPos.copy(this.pos);
-    this.prevLook.copy(this.look);
+    this.capture(this.previous, this.current);
   }
 
   pose(alpha: number): void {
     const t = Math.min(1, Math.max(0, alpha));
-    this.posePos.lerpVectors(this.prevPos, this.pos, t);
-    this.poseLook.lerpVectors(this.prevLook, this.look, t);
-    this.camera.position.copy(this.posePos);
-    const bird = isBirdView(this.viewMode);
-    if (bird) {
-      this.camera.up.copy(BIRD_UP);
-      this.camera.lookAt(this.posePos.x, 0, this.posePos.z);
-    } else if (this.diveActive && this.diveFromBird) {
-      const u = Math.min(1, this.diveT / PLAYER_DIVE_SECONDS);
-      const e = u * u * (3 - 2 * u);
-      this.diveUp.lerpVectors(BIRD_UP, WORLD_UP, e);
-      this.diveUp.normalize();
-      this.camera.up.copy(this.diveUp);
-      this.camera.lookAt(this.poseLook);
-    } else {
-      this.camera.up.copy(WORLD_UP);
-      this.camera.lookAt(this.poseLook);
+    this.camera.position.lerpVectors(this.previous.position, this.current.position, t);
+    this.camera.quaternion.slerpQuaternions(this.previous.quaternion, this.current.quaternion, t);
+    this.camera.up.lerpVectors(this.previous.up, this.current.up, t).normalize();
+    const fov = lerp(this.previous.fov, this.current.fov, t);
+    if (this.camera.fov !== fov) {
+      this.camera.fov = fov;
+      this.camera.updateProjectionMatrix();
     }
   }
 
@@ -507,12 +494,13 @@ export class MatchCamera {
     this.camera.position.set(0, 26, 56);
     this.camera.lookAt(0, 3.5, -6);
     this.pos.copy(this.camera.position);
-    this.prevPos.copy(this.pos);
     this.look.set(0, 3.5, -6);
-    this.prevLook.copy(this.look);
+    this.capture(this.current, this.camera);
+    this.snapshot();
     this.softReady = false;
     this.aerialLatch = false;
-    this.diveActive = false;
+    this.transitionDuration = 0;
+    this.seedView = false;
   }
 }
 
