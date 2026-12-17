@@ -1,5 +1,5 @@
 /**
- * ESPN site API scoreboard harvest for La Liga / Serie A.
+ * ESPN site API scoreboard harvest for the five domestic leagues.
  * Used to fill played results (and near-term fixtures) when openfootball lags.
  */
 
@@ -10,6 +10,9 @@ const ESPN_HEADERS = {
 
 /** @type {{ slug: string, competition: string, seasonStart: string }[]} */
 export const ESPN_LEAGUES = [
+  { slug: "eng.1", competition: "Premier League", seasonStart: "2026-08-01" },
+  { slug: "eng.2", competition: "Championship", seasonStart: "2026-08-01" },
+  { slug: "eng.3", competition: "League One", seasonStart: "2026-08-01" },
   { slug: "esp.1", competition: "La Liga", seasonStart: "2026-08-15" },
   { slug: "ita.1", competition: "Serie A", seasonStart: "2026-08-22" },
 ];
@@ -31,11 +34,7 @@ function addDaysIso(iso, days) {
   return ymd(d);
 }
 
-function kickoffTime(isoDate) {
-  // ESPN returns e.g. 2026-10-25T17:30Z
-  const m = String(isoDate || "").match(/T(\d{2}):(\d{2})/);
-  return m ? `${m[1]}:${m[2]}` : undefined;
-}
+const ukTime = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/London", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 
 /**
  * @param {(name: string) => string | null} resolveTeamId
@@ -47,15 +46,15 @@ export async function fetchEspnLeagueMatches(resolveTeamId, opts = {}) {
   const out = [];
 
   for (const league of ESPN_LEAGUES) {
-    const end = addDaysIso(throughDate, aheadDays);
+    const end = [addDaysIso(throughDate, aheadDays), "2027-05-31"].sort()[0];
     process.stdout.write(`  ESPN ${league.slug} (${league.competition})… `);
     let played = 0;
     let upcoming = 0;
     let missed = 0;
     try {
-      for (let cursor = league.seasonStart; cursor <= end; cursor = addDaysIso(cursor, 1)) {
-        const url = `https://site.api.espn.com/apis/site/v2/sports/soccer/${league.slug}/scoreboard?dates=${ymdCompact(cursor)}`;
-        const res = await fetch(url, { headers: ESPN_HEADERS });
+      for (let cursor = league.seasonStart; cursor <= end; cursor = addDaysIso(cursor, 21)) {
+        const url = `https://site.api.espn.com/apis/site/v2/sports/soccer/${league.slug}/scoreboard?dates=${ymdCompact(cursor)}-${ymdCompact([end, addDaysIso(cursor, 20)].sort()[0])}&limit=200`;
+        const res = await fetch(url, { headers: ESPN_HEADERS, signal: AbortSignal.timeout(9000) });
         if (!res.ok) continue;
         const json = await res.json();
         for (const event of json.events ?? []) {
@@ -72,7 +71,8 @@ export async function fetchEspnLeagueMatches(resolveTeamId, opts = {}) {
             continue;
           }
           const date = String(event.date || cursor).slice(0, 10);
-          const time = kickoffTime(event.date);
+          if (date < league.seasonStart || date > end || !event.date) continue;
+          const time = ukTime.format(new Date(event.date));
           const completed =
             !!event.status?.type?.completed ||
             /final|full.?time|status_full_time/i.test(String(event.status?.type?.name || ""));
@@ -86,7 +86,7 @@ export async function fetchEspnLeagueMatches(resolveTeamId, opts = {}) {
             String(as) !== "" &&
             Number.isFinite(Number(hs)) &&
             Number.isFinite(Number(as));
-          if (hasScore) {
+          if (hasScore && date <= throughDate) {
             played += 1;
             out.push({
               competition: league.competition,
@@ -98,7 +98,7 @@ export async function fetchEspnLeagueMatches(resolveTeamId, opts = {}) {
               awayScore: Number(as),
               played: true,
             });
-          } else {
+          } else if (date >= throughDate && event.status?.type?.name === "STATUS_SCHEDULED") {
             upcoming += 1;
             out.push({
               competition: league.competition,

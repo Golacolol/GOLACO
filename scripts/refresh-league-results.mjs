@@ -454,6 +454,14 @@ async function main() {
     if (team.teamType !== "CURRENT_TEAM" || !team.league) continue;
     byName.set(normalizeClubName(team.name), team.id);
   }
+  if (process.argv.includes("--calendar")) {
+    const { updateCalendar } = await import("./lib/updateCalendar.mjs");
+    const espn = await fetchEspnLeagueMatches(name => resolveTeamLoose(byName, name), { aheadDays: 365 });
+    const previous = JSON.parse(readFileSync(outFile, "utf8"));
+    const updated = updateCalendar(previous, espn, teams, todayIso());
+    if (updated !== previous) writeFileSync(outFile, JSON.stringify(updated, null, 2) + "\n");
+    return;
+  }
   const collected = [];
   let source = "thefishy";
   let fishyOk = false;
