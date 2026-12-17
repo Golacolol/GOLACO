@@ -4,13 +4,15 @@ import { todayIso } from "../data/leagueSchedule";
 import { competitionForLeague, LEAGUE_TABS } from "../football/league/Standings";
 import { fixtureDates, pickWeekDate } from "../football/league/Simulate";
 
+const listed = (fixture: FixtureRecord) => fixture.official !== false || fixture.played;
+
 export function resolveFixtureDate(db: GameDatabase, league: EnglishLeague, current: string): string {
-  const dates = fixtureDates(db.fixtures, competitionForLeague(league));
+  const dates = fixtureDates(db.fixtures.filter(listed), competitionForLeague(league));
   return dates.includes(current) ? current : pickWeekDate(dates, todayIso());
 }
 
 export function stepFixtureDate(db: GameDatabase, league: EnglishLeague, current: string, dir: "prev" | "next"): string {
-  const dates = fixtureDates(db.fixtures, competitionForLeague(league));
+  const dates = fixtureDates(db.fixtures.filter(listed), competitionForLeague(league));
   const date = dates.includes(current) ? current : pickWeekDate(dates, todayIso());
   const i = dates.indexOf(date);
   const next = dir === "next" ? i + 1 : i - 1;
@@ -25,9 +27,9 @@ export function fixturePanelHtml(
   predictionIds: Set<string> = new Set(),
 ): string {
   const competition = competitionForLeague(league);
-  const dates = fixtureDates(db.fixtures, competition);
+  const dates = fixtureDates(db.fixtures.filter(listed), competition);
   const week = db.fixtures
-    .filter((f) => f.competition === competition && f.date === date)
+    .filter((f) => listed(f) && f.competition === competition && f.date === date)
     .sort((a, b) => a.id.localeCompare(b.id));
   const label = LEAGUE_TABS.find((t) => t.id === league)?.label ?? "League One";
   return `

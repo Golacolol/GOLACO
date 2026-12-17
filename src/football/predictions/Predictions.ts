@@ -167,7 +167,7 @@ export function scorePrediction(
 export function fixturesInWindow(fixtures: FixtureRecord[], weekStart: string): FixtureRecord[] {
   const end = predictionWeekEnd(weekStart);
   return fixtures
-    .filter((f) => isEnglishLeagueCompetition(f.competition) && f.date >= weekStart && f.date <= end)
+    .filter((f) => f.official !== false && isEnglishLeagueCompetition(f.competition) && f.date >= weekStart && f.date <= end)
     .sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
 }
 

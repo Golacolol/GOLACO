@@ -22,7 +22,7 @@ const stadium = (id: string, name: string): StadiumRecord =>
   ({ id, name, capacity: 18000 }) as unknown as StadiumRecord;
 
 describe("MainMenu LEAGUE mode button", () => {
-  function paint(showLeague: boolean): MainMenu {
+  function paint(showLeague: boolean, extra: TeamRecord[] = []): MainMenu {
     const home = team("home", "Home", "HOM");
     const away = team("away", "Away", "AWY");
     const ground = stadium("ground", "Home Park");
@@ -54,9 +54,44 @@ describe("MainMenu LEAGUE mode button", () => {
       matchDuration: 600,
       kitChoice: "home",
     };
-    menu.render(fixture, home, away, view, { team: home, homeGround: ground, matchGround: ground, teams: [home, away] }, db);
+    menu.render(fixture, home, away, view, { team: home, homeGround: ground, matchGround: ground, teams: [home, away, ...extra] }, db);
     return menu;
   }
+
+  it("offers 45 minutes total and full 45 minute halves", () => {
+    const menu = paint(false);
+    const change = vi.fn();
+    menu.onHalf = change;
+    const half = menu.root.querySelector<HTMLElement>("[data-half-spin]")!;
+    for (let step = 0; step < 9; step++) half.click();
+    expect(change).toHaveBeenCalledWith(2700);
+    expect(change).toHaveBeenLastCalledWith(5400);
+  });
+
+  it("filters opponents by league and commits only the last club selected", () => {
+    vi.useFakeTimers();
+    try {
+      const menu = paint(false, [
+        { ...team("alpha", "Alpha", "ALP"), league: "LA_LIGA" },
+        { ...team("beta", "Beta", "BET"), league: "LA_LIGA" },
+      ]);
+      menu.unlockTeamSelect();
+      const change = vi.fn();
+      menu.onOppositionChange = change;
+      const league = menu.root.querySelector<HTMLElement>("[data-opposition-league]")!;
+      const club = menu.root.querySelector<HTMLElement>("[data-opposition-spin]")!;
+      league.click();
+      expect(league.getAttribute("aria-label")).toMatch(/La Liga/i);
+      club.click();
+      vi.advanceTimersByTime(300);
+      expect(change).toHaveBeenCalledTimes(1);
+      expect(change).toHaveBeenCalledWith("beta");
+      league.click();
+      club.click();
+      vi.advanceTimersByTime(300);
+      expect(change).toHaveBeenLastCalledWith("away");
+    } finally { vi.useRealTimers(); }
+  });
 
   it("hides LEAGUE before the first Play Next Fixture", () => {
     const menu = paint(false);

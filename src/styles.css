@@ -185,7 +185,7 @@ html, body, #app { margin: 0; height: 100%; overflow: hidden; background: #04110
   font-weight: 800;
   font-size: 12px;
 }
-.hud-sub-meta .num { color: #bfd3df; font-variant-numeric: tabular-nums; }
+.hud-sub-meta .num { color: var(--gold); font-variant-numeric: tabular-nums; }
 .hud-sub-meta .name { grid-area: 2 / 1 / 3 / -1; overflow-wrap: anywhere; }
 .hud-sub-meta .dir { font-size: 10px; letter-spacing: .08em; }
 .hud-sub-row.off .dir { color: #ffa8a8; }
@@ -860,33 +860,27 @@ html.club-name-glow-off .club-line {
   opacity: 0.12;
 }
 .fixture-match .opposition-dial-field {
-  flex: 0 0 auto;
-  min-width: 6.75rem;
-  max-width: 8.5rem;
-  width: auto;
-  align-self: stretch;
-  align-items: stretch;
-  justify-content: center;
-  min-height: calc(var(--menu-fixture-height) - 12px);
+  display: grid;
+  grid-template-columns: minmax(0, .95fr) minmax(0, 1.1fr);
+  width: 100%;
+  gap: 6px;
+  min-width: 0;
 }
 .fixture-match .opposition-spin.time-spin {
   width: 100%;
-  max-width: none;
+  min-width: 0;
   height: 100%;
-  min-height: calc(var(--menu-fixture-height) - 12px);
   justify-content: center;
-  gap: 3px;
+  gap: 2px;
 }
 .fixture-match .opposition-spin.time-spin strong {
-  font-size: 16px;
-  letter-spacing: 0.04em;
+  font-size: 14px;
+  letter-spacing: .02em;
   line-height: 1.15;
 }
-.fixture-match .opposition-spin .spin-ghost {
-  font-size: 11px;
-  line-height: 1.1;
-  opacity: 0.34;
-}
+.fixture-match .opposition-spin .spin-ghost { font-size: 10px; opacity: .34; }
+.fixture-match [data-opposition-league] strong { color: var(--gold); }
+.fixture-match .opposition-spin:focus-visible { outline: 1px solid var(--gold); outline-offset:-1px; }
 /*
  * Lighting: title + chips in a left stack; match-time dial after the chips,
  * vertically centred on the panel (not horizontally centred under them).
@@ -1093,26 +1087,15 @@ html.club-name-glow-off .club-line {
 .fixture-match-main {
   display: flex;
   flex-direction: column;
-  /* Size to next-match content — opposition follows immediately after. */
-  flex: 0 1 auto;
+  flex: 1 1 0;
   min-width: 0;
-  width: auto;
-  max-width: calc(100% - 9rem);
   overflow: hidden;
-  gap: 0;
 }
 .fixture-match-dials {
   display: flex;
-  flex-direction: row;
-  flex-wrap: nowrap;
-  align-items: stretch;
   align-self: stretch;
-  flex: 0 0 auto;
-  gap: 10px;
-  min-width: 6.75rem;
-  width: auto;
-  max-width: 8.5rem;
-  margin-left: 0;
+  min-width: 0;
+  flex: 0 0 48%;
   overflow: hidden;
 }
 .fixture-teams-row {
@@ -3827,46 +3810,67 @@ select.formation-chip.formation-select option {
     grid-template-columns: minmax(0, 1fr) minmax(55%, min(580px, 65%));
   }
   .char-select .team-select-body { grid-template-rows: minmax(0, 1fr); }
+  /* The XI owns its own grid track. Neither the PNG nor the stats can resize it. */
   .char-select .team-roster {
     container: formation-roster / size;
-    overflow-y: auto;
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) clamp(196px, 62%, 350px);
+    grid-template-columns: minmax(0, 1fr);
+    overflow: hidden;
   }
-  .char-select .team-roster-card { flex: none; padding: 0 2px 4px; }
-  .char-select .team-roster-card h3 { margin: 3px 0; }
-  .char-select .team-roster-card .char-meta { margin-bottom: 2px; }
+  .char-select .team-roster-card {
+    display: grid;
+    grid-template-columns: minmax(0, 46fr) minmax(0, 54fr);
+    grid-template-rows: minmax(0, 1fr) auto auto;
+    align-items: center;
+    min-height: 0;
+    padding: 0 0 4px;
+    overflow: hidden;
+  }
+  .char-select .team-roster-card h3, .char-select .team-roster-card .char-meta {
+    grid-column: 1 / -1;
+    margin: 2px 0;
+  }
   .char-select .team-roster-card .kit-marker-roster {
-    --roster-marker: clamp(98px, calc(100cqh - 482px), 144px);
-    margin-bottom: 3px;
+    --roster-marker: min(44cqw, max(40px, 38cqh - 68px));
+    margin: auto;
   }
-  .char-select .team-roster-card .portrait-badge-kit .num {
-    font-size: calc(var(--roster-marker) * .44);
+  .char-select .team-roster-card .portrait-badge-kit { padding: 2px; }
+  .char-select .team-roster-card .portrait-badge-kit .num { font-size: calc(var(--roster-marker) * .43); }
+  .char-select .team-roster-card .profile-stats {
+    grid-area: 1 / 2;
+    max-width: 100%;
+    max-height: 100%;
+    margin: auto;
   }
-  /* Eleven rows and ten gaps. Extra squad members scroll below the XI. */
-  .char-select .team-roster-list { gap: 2px; min-height: 218px; }
+  .char-select .team-roster-card .profile-hex-svg { width: 100%; height: 100%; }
+  .char-select .team-roster-card .profile-detail-bars { padding: 0; gap: 0; }
+  .char-select .team-roster-card .profile-detail-bars.char-stats div { font-size: 8px; padding-bottom: 3px; }
+  .char-select .team-roster-list { gap: 2px; min-height: 0; }
   .char-select .team-roster-list .roster-row {
-    flex: 0 0 clamp(18px, calc((100% - 20px) / 11), 30px);
+    flex: 0 0 calc((100% - 21px) / 11);
+    min-height: 0;
     padding-block: 0;
     line-height: 1.1;
   }
-  @container formation-roster (height < 530px) {
-    .team-roster-card {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) 54%;
-      align-items: center;
-    }
-    .char-select .team-roster-card .kit-marker-roster {
-      --roster-marker: min(40cqw, 80px);
-    }
-    .team-roster-card .profile-stats {
-      grid-area: 1 / 2;
-      max-width: 100%;
-      max-height: 100cqw;
-    }
-    .team-roster-card .profile-hex-svg { width: 100%; height: auto; }
-    .team-roster-card h3, .team-roster-card .char-meta { grid-column: 1 / -1; }
-    .team-roster-card .profile-detail-bars { padding: 0; }
-    .team-roster-card .profile-detail-bars.char-stats div { font-size: 8px; }
+  @container formation-roster (height < 350px) {
+    .char-select .team-roster-card .char-meta { display: none; }
+    .char-select .team-roster-card h3 { font-size: 14px !important; }
   }
+  @container formation-roster (height < 285px) {
+    .char-select .team-roster-card { display: none; }
+    .char-select .team-roster-list { grid-row: 1 / -1; }
+    .char-select .team-roster-list .roster-row { min-height: 15px; }
+  }
+}
+@media (max-width: 760px) {
+  .char-select .team-roster-card {
+    display: grid;
+    grid-template-columns: repeat(2,minmax(0,1fr));
+    align-items: center;
+  }
+  .char-select .team-roster-card .profile-stats { grid-area: 1 / 2; max-width: 100%; }
+  .char-select .team-roster-card h3, .char-select .team-roster-card .char-meta { grid-column: 1 / -1; }
 }
 
 /* Mid widths: keep the desktop triad (roster | pitch | bench), just tighter. */
@@ -4689,7 +4693,14 @@ table .portrait { width: 36px; height: 36px; margin: 0; }
   }
 }
 
-.match-card, .hud-sub, .char-select .team-bench {
+.hud-sub {
+  background: linear-gradient(120deg,#123324f7,#07140dfa 65%,#102b1cf7);
+  border-radius: 10px;
+  box-shadow: 0 6px 20px #00150855, inset 0 0 0 1px #c5a57255;
+  color: var(--paper);
+  text-align: center;
+}
+.match-card {
   background: linear-gradient(120deg,#0e2735f7,#071621fa 60%,#102d37f7);
   box-shadow: 0 16px 50px #00122173, inset 0 1px #ffffff29;
   border-radius: 12px;
@@ -4697,11 +4708,8 @@ table .portrait { width: 36px; height: 36px; margin: 0; }
   text-align: center;
   font-family: system-ui,sans-serif;
 }
-.char-select .team-bench { padding-top: 0; border: 0; }
-.char-select .bench-card { background: #081c29cc; border-color: #ffffff29; color: inherit; }
-.char-select .bench-card:hover { background: #153849; }
-.char-select .bench-card.on { background: #16434a; border-color: #85f2cc; }
-.char-select .bench-card.drag-over { outline-color: #85f2cc; }
+.char-select .team-bench { padding-top: 0; }
+.char-select .bench-card:hover { border-color: var(--gold); }
 .match-card {
   position: absolute;
   z-index: 6;
@@ -4716,7 +4724,7 @@ table .portrait { width: 36px; height: 36px; margin: 0; }
 }
 .match-card[hidden] { display:none; }
 .match-card.fade-out { opacity:0; }
-.match-card-phase, .hud-sub-tag, .char-select .team-bench-title {
+.match-card-phase {
   display:inline-block;
   background:#85f2cc;
   color:#071e29;
@@ -4730,7 +4738,13 @@ table .portrait { width: 36px; height: 36px; margin: 0; }
   margin-bottom:14px;
 }
 .hud-sub-tag, .char-select .team-bench-title {
+  display: inline-block;
   align-self: center;
+  color: #07140d;
+  background: var(--gold);
+  border-radius: 0 0 6px 6px;
+  font-weight: 800;
+  letter-spacing: .13em;
   font-size: 10px;
   padding: 4px 10px;
   margin-bottom: 4px;
@@ -6040,7 +6054,7 @@ table .portrait { width: 36px; height: 36px; margin: 0; }
   .menu-hero .menu-fixture .fixture-section-label,
   .menu-hero .menu-fixture.lighting-fixture .lighting-length-label { font-size: 11px; }
   .menu-hero .fixture-match-main { flex: 1; max-width: none; }
-  .menu-hero .fixture-match-dials { width: 34%; min-width: 0; }
+  .menu-hero .fixture-match-dials { flex-basis: 39%; min-width: 0; }
   .menu-hero .opposition-dial-field { min-width: 0; width: 100%; }
   .menu-hero .fixture-teams { gap: 3px; }
   .menu-hero .fixture-teams > strong { font-size: 12px; }
@@ -6183,4 +6197,15 @@ table .portrait { width: 36px; height: 36px; margin: 0; }
 @media (orientation: portrait) {
   .touch-football { --lift: max(94px, calc(env(safe-area-inset-bottom) + 80px)); }
   .touch-tools { top: auto; bottom: calc(var(--lift) + 2 * var(--key) + 23px); }
+}
+
+@media (max-width: 960px), (max-height: 580px) {
+  .menu-hero .fixture-match-dials { flex-basis: 39%; }
+  .fixture-match .opposition-dial-field {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+    gap: 0;
+  }
+  .fixture-match .opposition-spin .spin-ghost { display: none; }
+  .fixture-match .opposition-spin.time-spin strong { font-size: 12px; }
 }

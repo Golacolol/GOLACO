@@ -11,6 +11,7 @@ import { AdvertisingBoards } from "./AdvertisingBoards";
 import { Crowd, ONE_STAND_CROWD_INSET, DELUXE_BOWL_RADIUS } from "./Crowd";
 import { Dugouts } from "./Dugouts";
 import { createGoals } from "./Goals";
+import { createSky } from "./Sky";
 import { applyLighting } from "./Lighting";
 import { Scoreboard } from "./Scoreboard";
 import { Precipitation } from "../environment/Precipitation";
@@ -29,6 +30,7 @@ export class Stadium {
   readonly group = new THREE.Group();
   readonly crowd: Crowd;
   readonly scoreboard: Scoreboard;
+  readonly sky = createSky();
   readonly ads: AdvertisingBoards;
   readonly record: StadiumRecord;
   readonly precip = new Precipitation();
@@ -58,7 +60,7 @@ export class Stadium {
     if (this.club.getHSL({h:0,s:0,l:0}).l > .78) this.club.multiplyScalar(.64);
     this.scene = scene;
     this.lights = applyLighting(scene, record, env);
-    this.group.add(this.lights);
+    this.group.add(this.lights, this.sky.mesh);
     this.pitch = createPitch(record.pitchLength, record.pitchWidth, {
       park: record.environment === "park",
     });
@@ -118,6 +120,7 @@ export class Stadium {
   }
 
   applyEnvironment(env: EnvironmentPreset, graphics: "LOW" | "MEDIUM" | "HIGH" | "VERY_HIGH" = "HIGH"): void {
+    this.sky.configure(env);
     applyPitchWeather(this.pitch, env);
     this.scoreboard.setEmissive(env.scoreboardEmissive);
     this.precip.configure(env, graphics);
@@ -137,6 +140,7 @@ export class Stadium {
   }
 
   update(dt: number, cam?: THREE.Vector3): void {
+    this.sky.update(dt);
     this.crowd.update(dt);
     this.dugouts?.update(dt);
     if (cam) {

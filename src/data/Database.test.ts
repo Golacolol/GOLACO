@@ -46,9 +46,10 @@ describe("classic next fixture", () => {
 });
 
 describe("match duration limits", () => {
-  it("defaults to two 5-minute halves and allows up to 45 minutes", () => {
+  it("defaults to two 5-minute halves and allows two full 45-minute halves", () => {
     expect(DEFAULT_MATCH_DURATION).toBe(600);
-    expect(MAX_MATCH_DURATION).toBe(2700);
+    expect(MAX_MATCH_DURATION).toBe(5400);
+    expect(clampMatchDuration(6000)).toBe(5400);
     expect(clampMatchDuration(45 * 60)).toBe(2700);
     expect(clampMatchDuration(10)).toBe(120);
   });

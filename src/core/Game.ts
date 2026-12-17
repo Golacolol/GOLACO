@@ -733,8 +733,6 @@ export class Game {
   private paintMainMenu(): void {
     const f = this.listedFixture();
     const saved = this.save.data.settings;
-    saved.kickOffTime = DEFAULT_KICK_OFF_TIME;
-    f.time = DEFAULT_KICK_OFF_TIME;
     const club = this.db.getTeam(this.defaultClubId());
     this.save.data.predictions = ensurePredictionWeek(this.save.data.predictions, this.db.fixtures);
     this.save.data.predictions = ensurePredictionWeek(
@@ -748,7 +746,7 @@ export class Game {
       gameplayMode: saved.gameplayMode,
       playMode: saved.leagueProgression ? "LEAGUE" : saved.gameplayMode,
       showLeague: this.hasUserLeagueProgress(),
-      kickOffTime: saved.kickOffTime,
+      kickOffTime: f.time || DEFAULT_KICK_OFF_TIME,
       matchDuration: clampMatchDuration(saved.matchDuration),
       kitChoice: saved.menuKitChoice === "away" ? "away" : "home",
     }, {
@@ -1066,6 +1064,7 @@ export class Game {
 
   private clearWorld(): void {
     if (this.menuStadium) {
+      this.menuStadium.sky.dispose();
       this.menuStadium.crowd.dispose();
       this.scene.remove(this.menuStadium.group);
       this.menuStadium = null;
@@ -1749,8 +1748,8 @@ export class Game {
       {
         fixture: {
           ...fixture,
-          durationSeconds: clampMatchDuration(fixture.durationSeconds || saved.matchDuration),
-          time: DEFAULT_KICK_OFF_TIME,
+          durationSeconds: clampMatchDuration(saved.matchDuration),
+          time: fixture.time || DEFAULT_KICK_OFF_TIME,
         },
         preferredPlayerId: this.preferredPlayerId,
         userSide,
@@ -2183,8 +2182,8 @@ export class Game {
     if (intent.pause && this.dismissOverlay()) return;
 
     if (this.appState === AppState.MAIN_MENU) {
-      this.menuStadium?.update(dt);
       this.camera.preMatch(performance.now() / 1000);
+      this.menuStadium?.update(dt, this.camera.camera.position);
       const listed = this.listedFixture();
       this.menu.setKickOffCountdown(kickOffRemainingSeconds(listed.date, listed.time || DEFAULT_KICK_OFF_TIME));
       if (this.menu.panel !== "menu") {

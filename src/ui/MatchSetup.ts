@@ -109,9 +109,9 @@ export class MatchSetup {
           </select>
         </label>
         <label>Match length (seconds, two halves)
-          <input id="ms-dur" type="number" min="120" max="2700" step="30" value="${seed.durationSeconds}" />
+          <input id="ms-dur" type="number" min="120" max="5400" step="30" value="${seed.durationSeconds}" />
         </label>
-        <p class="hint">Two halves. Default 600 = 5 minutes each. Maximum 2700 (45 minutes).</p>
+        <p class="hint">Two halves. Default 600 = 5 minutes each. Maximum 5400 (two 45-minute halves).</p>
         <div class="row-btns">
           <button data-setup="go">Continue</button>
           <button data-act="back">Back</button>

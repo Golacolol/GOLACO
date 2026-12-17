@@ -35,7 +35,7 @@ export const DEFAULT_MATCH_DURATION = DEFAULT_HALF_SECONDS * 2;
 export const DEFAULT_KICK_OFF_TIME = "15:00";
 export const DEFAULT_TEAM_ID = "plymouth_argyle_current";
 export const MIN_MATCH_DURATION = 2 * 60;
-export const MAX_MATCH_DURATION = 45 * 60;
+export const MAX_MATCH_DURATION = 90 * 60;
 export const HALF_TIME_PAUSE = 5;
 export const PRE_MATCH_CARD_SECONDS = 5;
 export const MATCH_CARD_FADE_SECONDS = 0.9;
@@ -63,7 +63,7 @@ export const HALF_LENGTH_CHOICES: { minutes: number; seconds: number }[] = [
   { minutes: 5, seconds: 5 * 60 * 2 },
   { minutes: 10, seconds: 10 * 60 * 2 },
   { minutes: 15, seconds: 15 * 60 * 2 },
-  { minutes: 20, seconds: 20 * 60 * 2 },
+  ...[20, 22.5, 25, 30, 35, 40, 45].map(minutes => ({ minutes, seconds: minutes * 120 })),
 ];
 
 export function kickOffTimeChoices(): string[] {

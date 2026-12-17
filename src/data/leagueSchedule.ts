@@ -63,7 +63,8 @@ export function nextFixtureForTeam(
   const pool = options?.skipPlayed ? involving.filter((f) => !f.played) : involving;
   if (!pool.length) return null;
   const upcoming = pool.filter((f) => f.date >= asOf).sort(byDateThenId);
-  if (options?.skipPlayed) return upcoming[0] ?? [...pool].sort(byDateThenId)[0] ?? null;
+  const listed = upcoming.find(f => f.official && !f.played);
+  if (listed) return listed;
   return upcoming[0] ?? [...pool].sort(byDateThenId)[0] ?? null;
 }
 
@@ -245,6 +246,7 @@ function makeFixture(
   const slug = `${homeId}_${awayId}_${date}`.replace(/_current/g, "");
   return {
     id: `fix_${round}_${slug}`,
+    official: false,
     homeTeamId: homeId,
     awayTeamId: awayId,
     venueId: home?.defaultStadiumId ?? template?.venueId ?? "home_park",

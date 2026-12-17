@@ -468,7 +468,7 @@ export class MatchCamera {
   preMatch(t: number): void {
     this.camera.up.copy(WORLD_UP);
     this.camera.position.set(Math.sin(t * 0.18) * 16, 26, 56);
-    this.camera.lookAt(0, 3.5, -6);
+    this.camera.lookAt(0, 13, -8);
     // The last intro frame is the starting pose for kick-off.
     this.beginTransition(this.viewMode);
   }

@@ -83,7 +83,7 @@ export class MainMenu {
   private leagueSpinWheel = createSpinWheel();
   private eraSpinWheel = createSpinWheel();
   private kitSpinWheel = createSpinWheel();
-  private oppositionSpinWheel = createSpinWheel();
+  private oppositionPool: MenuTeamOption[] = [];
   private teamOptions: MenuTeamOption[] = [];
   private oppositionOptions: MenuTeamOption[] = [];
   private oppositionIndex = 0;
@@ -153,9 +153,11 @@ export class MainMenu {
     const leagueIdx = Math.max(0, MENU_TEAM_GROUPS.indexOf(this.teamGroup));
     const leagueDialLabel = MENU_TEAM_GROUP_LABEL[this.teamGroup];
     const showEra = this.teamGroup === "CLASSIC";
-    this.oppositionOptions = oppositionRollOptions(this.teamOptions, club.team.id);
+    this.oppositionPool = oppositionRollOptions(this.teamOptions, club.team.id);
     const listedOppositionId =
       fixture.homeTeamId === club.team.id ? fixture.awayTeamId : fixture.homeTeamId;
+    const listedGroup = this.oppositionPool.find(t => t.id === listedOppositionId)?.group ?? this.oppositionPool[0]?.group;
+    this.oppositionOptions = this.oppositionPool.filter(t => t.group === listedGroup);
     this.oppositionIndex = oppositionRollIndex(this.oppositionOptions, listedOppositionId);
     this.root.innerHTML = `
       <div class="menu-shell ${embed ? "panel-open" : ""}">
@@ -248,6 +250,7 @@ export class MainMenu {
               </div>
               <div class="fixture-match-dials">
                 <span class="team-dial-field opposition-dial-field">
+                  <span class="time-spin opposition-spin" data-opposition-league tabindex="0" role="button" aria-label="Opposition league"></span>
                   ${oppositionSpinHtml(this.oppositionOptions, this.oppositionIndex)}
                 </span>
               </div>
@@ -746,27 +749,44 @@ export class MainMenu {
   }
 
   private bindOppositionSpin(): void {
-    const spin = this.root.querySelector<HTMLElement>("[data-opposition-spin]");
-    if (!spin || spin.dataset.bound === "1") return;
-    spin.dataset.bound = "1";
-    this.oppositionSpinWheel = createSpinWheel();
-    spin.addEventListener(
-      "wheel",
-      (e) => {
+    const leagues = MENU_TEAM_GROUPS.filter(group => this.oppositionPool.some(t => t.group === group));
+    const league = this.root.querySelector<HTMLElement>("[data-opposition-league]");
+    const club = this.root.querySelector<HTMLElement>("[data-opposition-spin]");
+    if (!league || !club || !leagues.length) return;
+    let current = leagues.indexOf(this.oppositionOptions[0]!.group);
+    const label = (offset: number) => MENU_TEAM_GROUP_LABEL[leagues[(current + offset + leagues.length) % leagues.length]!];
+    const paint = () => {
+      league.innerHTML = spinTriplet(label(-1), label(0), label(1));
+      league.setAttribute("aria-label", "Opposition league " + label(0));
+    };
+    paint();
+    const bind = (spin: HTMLElement, step: (delta: number) => void) => {
+      const wheel = createSpinWheel();
+      spin.addEventListener("wheel", e => {
         e.preventDefault();
-        const dir = consumeSpinWheel(this.oppositionSpinWheel, e.deltaY, {
-          threshold: 52,
-          cooldownMs: 95,
-          eventCap: 48,
-        });
-        if (dir) this.stepOpposition(dir);
-      },
-      { passive: false },
-    );
-    spin.addEventListener("click", (e) => {
-      e.preventDefault();
-      this.stepOpposition(1);
+        const dir = consumeSpinWheel(wheel, e.deltaY, { threshold: 52, cooldownMs: 95, eventCap: 48 });
+        if (dir) step(dir);
+      }, { passive: false });
+      spin.addEventListener("click", e => {
+        e.preventDefault();
+        step(e.shiftKey || (e.target as HTMLElement) === spin.firstElementChild ? -1 : 1);
+      });
+      spin.addEventListener("keydown", e => {
+        if (!["ArrowUp","ArrowDown","Enter"," "].includes(e.key)) return;
+        e.preventDefault();
+        e.stopPropagation();
+        step(e.key === "ArrowUp" ? -1 : 1);
+      });
+    };
+    bind(league, delta => {
+      if (this.teamSelectLocked || leagues.length < 2) return;
+      current = (current + delta + leagues.length) % leagues.length;
+      this.oppositionOptions = this.oppositionPool.filter(t => t.group === leagues[current]);
+      this.oppositionIndex = 0;
+      paint();
+      this.stepOpposition(0);
     });
+    bind(club, delta => this.stepOpposition(delta));
   }
 
   private stepOpposition(delta: number): void {
@@ -1005,7 +1025,7 @@ function halfIndex(durationSeconds: number): number {
 function halfLabelAt(index: number, delta: number): string {
   const n = HALF_LENGTH_CHOICES.length;
   const choice = HALF_LENGTH_CHOICES[(index + delta + n * 8) % n];
-  return `${choice.minutes} min`;
+  return `${choice.minutes === 22.5 ? "22½" : choice.minutes} min`;
 }
 
 function halfSpinInner(durationSeconds: number): string {
@@ -1290,7 +1310,7 @@ function fitFixtureMatchLabels(root: HTMLElement): void {
 
 /** Shrink team selection dial centres (and ghosts) so long names fit the dial column. */
 function fitTeamDialLabels(root: HTMLElement): void {
-  for (const sel of ["[data-team-spin]", "[data-opposition-spin]", "[data-league-spin]", "[data-era-spin]"]) {
+  for (const sel of ["[data-team-spin]", "[data-opposition-spin]", "[data-opposition-league]", "[data-league-spin]", "[data-era-spin]"]) {
     const spin = root.querySelector<HTMLElement>(sel);
     if (!spin) continue;
     const budget = spin.clientWidth || spin.parentElement?.clientWidth || 0;

@@ -194,9 +194,9 @@ export class SettingsMenu {
           <h3>Match Settings</h3>
           <p class="hint">Persistent defaults for new fixtures. Match Setup can override a single game without changing these.</p>
           <label>Match length (seconds, two halves)
-            <input id="dur" type="number" min="120" max="2700" step="30" value="${settings.matchDuration}" />
+            <input id="dur" type="number" min="120" max="5400" step="30" value="${settings.matchDuration}" />
           </label>
-          <p class="hint">Default 600 = two 5-minute halves. Max 2700.</p>
+          <p class="hint">Default 600 = two 5-minute halves. Max 5400 = two 45-minute halves.</p>
           <label>Time of day
             <select id="tod">
               ${(["DAY", "EVENING", "NIGHT"] as const).map((t) => `<option value="${t}" ${settings.timeOfDay === t ? "selected" : ""}>${t}</option>`).join("")}
