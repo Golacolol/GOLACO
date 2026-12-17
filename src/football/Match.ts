@@ -405,6 +405,7 @@ export class Match {
   /** After a throw-in, the thrower may not touch until another player does. */
   private throwInOpen = false;
   private throwInTakerId: string | null = null;
+  private cornerFollowThrough: { player: Player; x: number; z: number; t: number } | null = null;
   /** Delay stepping the thrower onto the pitch so the throw pose reads. */
   private pendingThrowStepIn: { playerId: string; x: number; z: number; t: number } | null = null;
   private periodWhistleGrace = 0;
@@ -1116,6 +1117,8 @@ export class Match {
     const homePoss = this.possessing?.side ?? null;
     const homeSkip = this.userSide === "home" ? new Set(skip) : new Set<string>();
     const awaySkip = this.userSide === "away" ? new Set(skip) : new Set<string>();
+    const follow = this.cornerFollowThrough;
+    if (follow) (follow.player.side === "home" ? homeSkip : awaySkip).add(follow.player.id);
     if (this.wallHold > 0) {
       this.wallHold -= dt;
       const shooter = this.playerById(this.ball.lastTouchId ?? "");
@@ -1142,6 +1145,8 @@ export class Match {
       tuning: this.tuning,
       grip: this.env.playerGripMultiplier,
       kickOff: aiKickOff, activeDelivery, windZ: this.env.windZ,
+      receiverId: !this.incomingShot ? this.passTargetId : null,
+      offsideAtRelease: this.offsidePassIds,
       combination: this.combination,
       keeperHold: !!this.possessing?.isGK,
       setPiece: this.activeSetPieceContext(),
@@ -1160,6 +1165,8 @@ export class Match {
       tuning: this.tuning,
       grip: this.env.playerGripMultiplier,
       kickOff: aiKickOff, activeDelivery, windZ: this.env.windZ,
+      receiverId: !this.incomingShot ? this.passTargetId : null,
+      offsideAtRelease: this.offsidePassIds,
       combination: this.combination,
       keeperHold: !!this.possessing?.isGK,
       setPiece: this.activeSetPieceContext(),
@@ -1234,6 +1241,17 @@ export class Match {
     }
     separatePlayers(this.allPlayers());
     for (const p of this.allPlayers()) applyPitchBounds(p);
+    if (follow) {
+      const p = follow.player;
+      const u = clamp((follow.t += dt)/.42,0,1);
+      const stride = u*u*(3-2*u);
+      const dx = -Math.sign(follow.x)*.65, dz = -Math.sign(follow.z)*1.16;
+      p.x = follow.x + dx*stride;
+      p.z = follow.z + dz*stride;
+      p.vx = dx*6*u*(1-u)/.42;
+      p.vz = dz*6*u*(1-u)/.42;
+      if (u >= 1) this.cornerFollowThrough = null;
+    }
     if (this.pendingThrowStepIn) {
       const wait = this.pendingThrowStepIn;
       const step = this.playerById(wait.playerId);
@@ -4095,6 +4113,7 @@ export class Match {
     this.incomingShot = false;
     this.clearOffsidePhase();
     this.setPieceDelivery = null;
+    this.cornerFollowThrough = null;
     this.pendingThrowStepIn = null;
     this.throwInOpen = false;
     this.throwInTakerId = null;
@@ -4451,40 +4470,43 @@ export class Match {
       const plant = this.cornerPlantPose(taker, spot);
       const dx = plant.x - taker.x;
       const dz = plant.z - taker.z;
-      movePlayer(taker, dt, dx, dz, false, false, moveEx);
-      const fx = Math.sin(taker.facing);
-      const fz = Math.cos(taker.facing);
-      this.ball.x = taker.x + fx * 0.35;
-      this.ball.z = taker.z + fz * 0.35;
-      this.ball.y = 0.22;
-      this.ball.vx = 0;
-      this.ball.vz = 0;
-      this.ball.vy = 0;
+      // The plant lies outside the normal soft walls. Travel along a single
+      // approach with bounded acceleration and brake to a stop at the flag.
+      const distance = Math.hypot(dx,dz);
+      const speed = Math.min(taker.speed + 6*dt, 4.8, Math.sqrt(10*distance));
+      const fraction = distance > 0 ? Math.min(1, speed*dt/distance) : 1;
+      taker.desiredX = plant.x;
+      taker.desiredZ = plant.z;
+      taker.vx = dx*fraction/Math.max(dt,.0001);
+      taker.vz = dz*fraction/Math.max(dt,.0001);
+      taker.x += dx*fraction;
+      taker.z += dz*fraction;
+      const turn = clamp(1-distance/1.7,0,1);
+      const heading = lerpAngle(Math.atan2(dx,dz),plant.facing,turn);
+      taker.facing = lerpAngle(taker.facing,heading,1-Math.exp(-12*dt));
+      const carry = 1-Math.exp(-14*dt);
+      this.ball.x = lerp(this.ball.x,taker.x + Math.sin(taker.facing)*.35,carry);
+      this.ball.z = lerp(this.ball.z,taker.z + Math.cos(taker.facing)*.35,carry);
+      this.ball.y = lerp(this.ball.y,.22,carry);
+      this.ball.vx = this.ball.vz = this.ball.vy = 0;
       this.ball.ownerId = taker.id;
-      if (Math.hypot(dx, dz) < 1.2 || prep.t > 5.8) {
-        taker.x = plant.x;
-        taker.z = plant.z;
-        taker.vx = 0;
-        taker.vz = 0;
-        taker.facing = plant.facing;
+      if (fraction >= 1) {
+        taker.vx = taker.vz = 0;
         prep.phase = "place";
         prep.t = 0;
       }
       return;
     }
 
-    // place — set the ball on the corner arc
+    const remaining = Math.max(.0001,.48-prep.t);
     prep.t += dt;
-    const placeU = clamp(prep.t / 0.48, 0, 1);
+    const placeU = clamp(prep.t / .48, 0, 1);
     const plant = this.cornerPlantPose(taker, spot);
-    taker.x = plant.x;
-    taker.z = plant.z;
-    taker.vx = 0;
-    taker.vz = 0;
-    taker.facing = plant.facing;
-    this.ball.x = spot.x;
-    this.ball.z = spot.z;
-    this.ball.y = lerp(0.22, BALL_RADIUS, placeU);
+    const step = Math.min(1,dt/remaining);
+    taker.facing = lerpAngle(taker.facing,plant.facing,step);
+    this.ball.x = lerp(this.ball.x,spot.x,step);
+    this.ball.z = lerp(this.ball.z,spot.z,step);
+    this.ball.y = lerp(this.ball.y,BALL_RADIUS,step);
     this.ball.vx = 0;
     this.ball.vz = 0;
     this.ball.vy = 0;
@@ -4801,6 +4823,7 @@ export class Match {
       taker.vx = 0;
       taker.vz = 0;
     } else if (kind === FootballState.CORNER) {
+      this.cornerFollowThrough = {player:taker,x:taker.x,z:taker.z,t:0};
       const short = intent.pass && !this.autoplay && taker.id === this.controlled.id
         ? this.teamOf(taker).players.find(p => !p.isGK && !p.sentOff && p !== taker && p.distTo(this.ball.x,this.ball.z)<11)
         : null;
@@ -5336,6 +5359,7 @@ export class Match {
     this.aiAct = this.switchLock = this.shootCharge = 0;
     this.pressingWithPass = this.incomingAerial = this.throwInOpen = false;
     this.setPieceDelivery = this.advantage = null;
+    this.cornerFollowThrough = null;
     this.pendingThrowStepIn = null;
     this.home.resetKickoff(side === "home");
     this.away.resetKickoff(side === "away");

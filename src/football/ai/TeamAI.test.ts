@@ -167,3 +167,47 @@ describe("live offside line and marking", () => {
     expect(right.desiredX).toBeGreaterThan(b.x);
   });
 });
+
+describe("coordinated defending", () => {
+  it.each([1,-1])("tracks a legal midfield run beyond the line after release, direction %i", dir => {
+    const runner = make("runner",34*dir,7,"CAM");
+    runner.vx = 6*dir;
+    const cb = make("cb",29*dir,5,"CB","away");
+    const keeper = make("keeper",50*dir,0,"GK","away");
+    cb.attackSign = keeper.attackSign = -dir;
+    cb.anchorX = cb.x;
+    runner.attackSign = dir;
+    const ball = Object.assign(new Ball(),{x:17*dir,z:15,vx:15*dir,lastTouchSide:"home" as const});
+    const run = (flagged:boolean) => {
+      updateTeamAI([cb,keeper,runner],"away",ball,null,1/60,new Set(),{
+        activeDelivery:true, receiverId:runner.id, autoClosers:false,
+        offsideAtRelease:new Set(flagged?[runner.id]:[]),
+      });
+      return cb.desiredX*dir;
+    };
+    const legal = run(false);
+    expect(legal).toBeGreaterThan(34);
+    expect(run(true)).toBeLessThan(legal-2);
+    // A reachable ball through the inside channel should be cut out instead.
+    ball.z = 6;
+    const cut = run(false);
+    expect(cut).toBeGreaterThan(21);
+    expect(cut).toBeLessThan(30);
+    expect(cb.desiredZ).toBeCloseTo(6);
+  });
+
+  it("leaves a central covering back and a midfield screen after a turnover", () => {
+    const front = make("front",22,8,"RCB","away");
+    const cover = make("cover",23,-7,"LCB","away");
+    const dm = make("dm",13,0,"DM","away");
+    const carrier = make("carrier",21,8,"ST");
+    carrier.hasBall = true;
+    const ball = Object.assign(new Ball(),{x:21,z:8,ownerId:carrier.id});
+    updateTeamAI([front,cover,dm,carrier],"away",ball,"home",1/60,new Set(),
+      {forceClosers:[front],possessionChangeAge:0});
+    expect(cover.desiredX-front.x).toBeCloseTo(3,1);
+    expect(Math.abs(cover.desiredZ)).toBeLessThan(7);
+    expect(dm.desiredX).toBeCloseTo(28);
+    expect(dm.desiredZ).toBeCloseTo(4.4);
+  });
+});

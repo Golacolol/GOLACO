@@ -432,21 +432,29 @@ void dist2;
 
 /** Assign each covering centre-back one forward. Do not chase a player
  * beyond the live line until the ball has been released. */
-export function assignCentreBacks(backs: Player[], opponents: Player[], lineX: number, ball: Ball) {
+export function assignCentreBacks(backs: Player[], opponents: Player[], lineX: number, ball: Ball,
+  flight?: { receiverId: string; offside?: ReadonlySet<string> }) {
   const marks = new Map<Player, Player>();
   if (!backs.length) return marks;
   const dir = -backs[0]!.attackSign;
   const limit = Math.max(0, lineX * dir, ball.x * dir);
-  const threats = opponents.filter(p => !p.sentOff && !p.hasBall && !p.isGK &&
-    (p.slot.includes("ST") || p.position === "ST" || p.slot === "CF") &&
-    p.x * dir <= limit + .5 && Math.abs(p.z) < 23)
-    .sort((a,b) => (b.x - a.x) * dir + .25 * (Math.abs(a.z) - Math.abs(b.z)));
+  const danger = (p: Player) => p.x*dir + clamp(p.vx*dir,0,8)*.55 -
+    Math.abs(p.z + .35*p.vz)*.25 + (p.id === flight?.receiverId ? 5 : 0);
+  const threats = opponents.filter(p => {
+    if (p.sentOff || p.hasBall || p.isGK || p.celebrating || Math.abs(p.z) >= 23) return false;
+    if (flight ? flight.offside?.has(p.id) : p.x*dir > limit + .5) return false;
+    if (p.slot.includes("ST") || p.position === "ST" || p.slot === "CF") return true;
+    // Pick up a late central run without following a winger to the touchline.
+    return p.x*dir > 9 && Math.abs(p.z + .45*p.vz) < 16 &&
+      (p.vx*dir > 2.1 || p.id === flight?.receiverId) && p.x*dir > lineX*dir - 9;
+  }).sort((a,b) => danger(b) - danger(a));
   for (const striker of threats) {
     let nearest: Player | undefined;
     let cost = 18;
     for (const cb of backs) {
       if (marks.has(cb) || cb.sentOff || cb.sliding || cb.slideRecoverTimer > 0) continue;
-      const gap = cb.distTo(striker.x, striker.z) + .16 * Math.abs(cb.anchorZ - striker.z);
+      const gap = cb.distTo(striker.x + .3*striker.vx, striker.z + .3*striker.vz)
+        + .22 * Math.abs(cb.anchorZ - striker.z);
       if (gap < cost) { nearest = cb; cost = gap; }
     }
     if (nearest) marks.set(nearest, striker);
@@ -454,13 +462,13 @@ export function assignCentreBacks(backs: Player[], opponents: Player[], lineX: n
   return marks;
 }
 
-export function trackForward(cb: Player, striker: Player, ball: Ball, lineX: number) {
+export function trackForward(cb: Player, striker: Player, ball: Ball, lineX: number, released = false) {
   const dir = -cb.attackSign;
   const anticipation = .14 + .26 * awareness01(cb);
   const goalSide = striker.x * dir + 1.45 + clamp(striker.vx * dir * anticipation, -.5, 2);
   const line = lineX * dir;
   // Hold the line against a dropping nine. Cover a run into the box.
-  const depth = clamp(goalSide, line - 6, Math.max(line + 3, ball.x * dir + 1));
+  const depth = clamp(goalSide, line - 6, Math.max(line + 3, ball.x * dir + 1, released ? goalSide : line));
   const shade = clamp((ball.z - striker.z) * .08, -1, 1);
   return { x: dir * depth, z: striker.z + striker.vz * anticipation + shade };
 }

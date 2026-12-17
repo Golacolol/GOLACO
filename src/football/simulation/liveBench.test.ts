@@ -431,6 +431,43 @@ describe("watching a live fixture", () => {
     } finally { match.dispose(); }
   });
 
+  it.each([[1,1,60],[1,-1,30],[-1,1,30],[-1,-1,60]])(
+    "approaches corner %i/%i continuously at %i Hz", async (end,flank,hz) => {
+      const match = await watchFixture();
+      try {
+        match.startPlay();
+        match["clearOwner"]();
+        Object.assign(match.ball,{x:end*(HALF_LENGTH+.25),z:flank*10,y:.8,vx:end*18,vz:0,
+          lastTouchSide:end>0?"away":"home"});
+        match["checkRestarts"]();
+        const prep = match["restartPrep"]!;
+        expect(prep.kind).toBe("corner");
+        const taker = match.allPlayers().find(p=>p.id===prep.takerId)!;
+        const input = new InputIntent();
+        const tick = () => match.update(1/hz,input);
+        let steps = 0;
+        for (let i=0;i<25*hz && match["restartPrep"];i++) {
+          const {x,z} = taker;
+          const carrying = prep.phase==="carry";
+          tick();
+          if (!carrying) continue;
+          steps++;
+          expect(taker.distTo(x,z)).toBeLessThanOrEqual(4.81/hz);
+          expect((taker.z-z)*flank).toBeGreaterThanOrEqual(-1e-6);
+        }
+        expect(steps).toBeGreaterThan(2);
+        expect(match["restartPrep"]).toBeNull();
+        expect(taker.z*flank).toBeGreaterThan(HALF_WIDTH);
+        match["executeRestart"](input);
+        for(let i=0;i<Math.ceil(hz*.42);i++) {
+          const {x,z} = taker;
+          tick();
+          expect(taker.distTo(x,z)).toBeLessThan(5/hz);
+        }
+        expect(taker.z*flank).toBeLessThan(HALF_WIDTH);
+      } finally { match.dispose(); }
+    });
+
   it.each([-1,1])("waits for the crowd to catch and return the ball at end %i", async sign => {
     const match = await watchFixture();
     try {

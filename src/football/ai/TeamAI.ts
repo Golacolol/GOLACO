@@ -78,6 +78,8 @@ export function updateTeamAI(
     /** Team play-style (route one vs possession). */
     playStyle?: PlayStyleProfile;
     activeDelivery?: boolean;
+    receiverId?: string | null;
+    offsideAtRelease?: ReadonlySet<string>;
     windZ?: number;
     /** Sticky presser id from the previous tick for this side. */
     previousPressingId?: string | null;
@@ -147,6 +149,30 @@ export function updateTeamAI(
   const recovery = free ? recoveryRun(us, ball, skipIds, extras?.previousPressingId,
     extras?.tuning?.ballFrictionMultiplier, extras?.windZ, extras?.tuning?.maxSpeedMultiplier) : null;
   if (free) closers = recovery ? [recovery.player] : [];
+  const openDefence = defending && !extras?.setPiece && !extras?.keeperHold && !extras?.kickOff;
+  const flight = openDefence && looseBall && extras?.activeDelivery && extras.receiverId
+    ? { receiverId: extras.receiverId, offside: extras.offsideAtRelease } : undefined;
+  const towardsGoal = -attackSign;
+  const receiver = flight && them.find(p => p.id === flight.receiverId);
+  const liveLine = openDefence && (!looseBall || flight) ? offsideLineX(us, towardsGoal) : 0;
+  const through = flight && receiver && ball.vx*towardsGoal > 6 && ball.y < 1.3 &&
+    receiver.x*towardsGoal > 10 && (receiver.x-liveLine)*towardsGoal > -6 &&
+    (receiver.x-ball.x)*towardsGoal > 1 &&
+    !flight.offside?.has(flight.receiverId) && !forced.length;
+  // Only break formation if someone can actually meet the pass before the receiver.
+  const cut = through ? recoveryRun(us,ball,skipIds,extras?.previousPressingId,
+    extras?.tuning?.ballFrictionMultiplier, extras?.windZ, extras?.tuning?.maxSpeedMultiplier) : null;
+  const intercept = cut && cut.score < 1.6 && receiver &&
+    (cut.x-receiver.x)*towardsGoal < 1.5 + Math.max(0,receiver.vx*towardsGoal)*cut.score ? cut : null;
+  if (intercept) closers = [intercept.player];
+  else if (through) closers = closers.filter(p => !p.slot.includes("CB"));
+  // Keep the last line intact. If a centre-back steps out, leave the
+  // midfielder free to screen instead of dragging both towards the carrier.
+  if (openDefence && forced.length < 2 && closers.length > 1) {
+    closers = closers[0]!.slot.includes("CB") ? closers.slice(0,1)
+      : closers.filter((p,i) => !i || !p.slot.includes("CB"));
+  }
+  const pursuit = recovery ?? intercept;
   if (closers.length > closerSlots) closers = closers.slice(0, closerSlots);
   const primaryPursuer = closers[0] ?? null;
   // Second man only on an intentional double-team. Auto "contain support" was still
@@ -163,7 +189,7 @@ export function updateTeamAI(
           .sort((a, b) => a.distTo(ball.x, ball.z) - b.distTo(ball.x, ball.z))[0] ?? null
       : null);
   const markedIds = new Set<string>();
-  const coveringCbs = us.filter((p) => p.slot.includes("CB") && !closerIds.has(p.id) && !p.celebrating);
+  const coveringCbs = us.filter((p) => p.slot.includes("CB") && !closerIds.has(p.id) && !p.celebrating && !p.sentOff && !p.sliding && p.slideRecoverTimer <= 0);
   const cbLineX = defending ? centreBackLineX(coveringCbs, ball.x, { blockDepth }) : null;
   // Buckland support-spot refresh (~3 Hz) when we have the ball.
   const supportSpot =
@@ -189,11 +215,18 @@ export function updateTeamAI(
   const width = clamp((Math.abs(ball.z) - 14 + 9 * penetration) / 5, 0, 1);
   const wideAttack = onBall && !onBall.isGK && ball.x * attackSign > 24 && width > 0;
   const line = onBall ? offsideLineX(them, attackSign) * attackSign : HALF_LENGTH;
-  const liveLine = defending && !looseBall ? offsideLineX(us, -attackSign) : 0;
-  const marks = defending && !looseBall && !extras?.setPiece && !extras?.keeperHold && !extras?.kickOff
-    ? assignCentreBacks(coveringCbs.filter(p => !skipIds.has(p.id)), them, liveLine, ball)
-    : null;
+  const tracking = openDefence && (!looseBall || !!flight);
+  const available = coveringCbs.filter(p => !skipIds.has(p.id));
+  const marks = tracking ? assignCentreBacks(available, them, liveLine, ball, flight) : null;
   marks?.forEach(p => markedIds.add(p.id));
+  const stepped = tracking && closers.find(p => p.slot.includes("CB"));
+  const coverBack = stepped && available.filter(p => !marks?.has(p))
+    .sort((a,b) => a.distTo(stepped.x,stepped.z) - b.distTo(stepped.x,stepped.z))[0];
+  const transition = openDefence && counterPress ? clamp(1-(extras?.possessionChangeAge ?? 99)/2.4,0,1) : 0;
+  const screen = transition && us.filter(p => !skipIds.has(p.id) && !closerIds.has(p.id) &&
+    !p.sentOff && !p.sliding && !p.celebrating && p.slideRecoverTimer <= 0 &&
+    ["DM","CM"].includes(classifyFootballRole(p)))
+    .sort((a,b) => a.distTo(ball.x+7*towardsGoal,ball.z*.55)-b.distTo(ball.x+7*towardsGoal,ball.z*.55))[0];
   const central = wideAttack ? us.filter(p => p !== onBall && !p.sentOff && classifyFootballRole(p) === "CF")
     .sort((a, b) => (b.anchorZ - a.anchorZ) * Math.sign(ball.z)) : [];
 
@@ -326,12 +359,12 @@ export function updateTeamAI(
       }
       continue;
     }
-    if (recovery?.player === p) {
-      p.desiredX = recovery.x;
-      p.desiredZ = recovery.z;
-      const distance = p.distTo(recovery.x, recovery.z);
+    if (pursuit?.player === p) {
+      p.desiredX = pursuit.x;
+      p.desiredZ = pursuit.z;
+      const distance = p.distTo(pursuit.x, pursuit.z);
       const wait = distance < .35;
-      movePlayer(p, dt, wait ? 0 : recovery.x-p.x, wait ? 0 : recovery.z-p.z,
+      movePlayer(p, dt, wait ? 0 : pursuit.x-p.x, wait ? 0 : pursuit.z-p.z,
         distance > 2.5, false, {
           ...moveEx, hasBall: false, pressure: 0,
           speedMul: (moveEx.speedMul ?? 1)*clamp(distance/1.6,.3,1),
@@ -678,11 +711,23 @@ export function updateTeamAI(
     }
     const mark = marks?.get(p);
     if (mark) {
-      const track = trackForward(p, mark, ball, liveLine);
-      const weight = .63 + .28 * aw;
+      const track = trackForward(p, mark, ball, liveLine, !!flight);
+      const weight = flight || mark.vx*towardsGoal > 2 ? .9 + .09*aw : .63 + .28*aw;
       target.x += (track.x - target.x) * weight;
       target.z += (track.z - target.z) * weight;
     }
+    if (p === coverBack && stepped) {
+      const depth = Math.max(stepped.x*towardsGoal + 3, liveLine*towardsGoal - 1);
+      target.x = towardsGoal*Math.max(depth, target.x*towardsGoal);
+      target.z += (clamp(stepped.z*.4,-7,7)-target.z)*.65;
+    }
+    if (p === screen) {
+      const depth = Math.min(ball.x*towardsGoal+7, HALF_LENGTH-12);
+      target.x += (towardsGoal*depth-target.x)*transition;
+      target.z += (ball.z*.55-target.z)*transition;
+    }
+    const urgent = defending && (target.x-p.x)*towardsGoal > 2.4 &&
+      (!!flight || transition > .25 || p === coverBack || (mark && mark.vx*towardsGoal > 2));
     // Apply after every support/shape blend. Once the pass leaves the
     // boot, the snapshot in Match owns offside and free runs continue.
     let recovering = false;
@@ -752,7 +797,7 @@ export function updateTeamAI(
     const wantSprint =
       (energyOk &&
         (((boxRun || breakForward) && dist > 4 && (target.x - p.x) * attackSign > 0) ||
-          (recovering && dist > 3) || (mark && dist > 4.5) ||
+          urgent || (recovering && dist > 3) || (mark && dist > 4.5) ||
           (far && defending) ||
           wideDrop ||
           (p.hasBall && dist > 14) ||
