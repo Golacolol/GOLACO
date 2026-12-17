@@ -122,6 +122,13 @@ const NAME_ALIASES = {
   ipswich: "Ipswich Town",
   coventry: "Coventry City",
   // La Liga (+ ESPN short labels)
+  "ath bilbao": "Athletic Club",
+  "ath madrid": "Club Atlético de Madrid",
+  "la coruna": "RC Deportivo La Coruña",
+  "santander": "Real Racing Club de Santander",
+  "sociedad": "Real Sociedad de Fútbol",
+  "man united": "Manchester United",
+  "sheffield weds": "Sheffield Wednesday",
   athletic: "Athletic Club",
   "athletic club": "Athletic Club",
   "athletic bilbao": "Athletic Club",
@@ -458,7 +465,7 @@ async function main() {
     const { updateCalendar } = await import("./lib/updateCalendar.mjs");
     const espn = await fetchEspnLeagueMatches(name => resolveTeamLoose(byName, name), { aheadDays: 365 });
     const previous = JSON.parse(readFileSync(outFile, "utf8"));
-    const incoming = [...espn];
+    const incoming = espn.filter(m => ["La Liga", "Serie A"].includes(m.competition));
     for (const { table, competition } of COMPETITIONS) {
       for (const [fetchPages, parse] of [[fetchResultPages, parseFishyHtml], [fetchFixturePages, parseFishyFixturesHtml]]) {
         try {
@@ -479,13 +486,15 @@ async function main() {
         for (const line of lines) {
           const [,day,time,h,a,x,y] = line.split(",");
           if (!/^\d{2}\/\d{2}\/20(26|27)$/.test(day) || !/^\d+$/.test(x) || !/^\d+$/.test(y)) continue;
+          if (!resolveTeamLoose(byName,h) || !resolveTeamLoose(byName,a)) console.log("Unknown:",h,a);
           incoming.push({competition, date:day.split("/").reverse().join("-"), time,
             homeTeamId:resolveTeamLoose(byName,h), awayTeamId:resolveTeamLoose(byName,a),
             played:true, homeScore:Number(x), awayScore:Number(y)});
         }
       } catch (e) { console.warn(div, e.message); }
     }
-    const updated = updateCalendar(previous, incoming, teams, todayIso());
+    const unique = new Map(incoming.map(m => [m.competition + "/" + m.homeTeamId + "/" + m.awayTeamId, m]));
+    const updated = updateCalendar(previous, [...unique.values()], teams, todayIso());
     if (updated !== previous) writeFileSync(outFile, JSON.stringify(updated, null, 2) + "\n");
     return;
   }

@@ -24,15 +24,24 @@ export function updateCalendar(previous, incoming, teams, today) {
       rows.set(key(m), m);
       changes.push(m);
     }
-    const busy = new Set();
+    const busy = new Map();
+    const stale = new Set();
     let valid = true;
     for (const m of rows.values()) {
       for (const id of [m.homeTeamId, m.awayTeamId]) {
         const slot = m.date + "/" + id;
-        if (busy.has(slot)) valid = false;
-        busy.add(slot);
+        const other = busy.get(slot);
+        if (other) {
+          console.warn("Calendar clash", slot, key(other), key(m));
+          if (other.played === m.played) valid = false;
+          else stale.add(key(other.played ? m : other));
+        }
+        busy.set(slot, m);
       }
     }
+    for (const id of stale) rows.delete(id);
+    for (const m of changes) console.log("Fixture:", index, m.date, m.time, m.homeTeamId, m.awayTeamId,
+      m.played ? m.homeScore + "-" + m.awayScore : "scheduled");
     if (!valid) {
       console.warn(competition + ": rejected conflicting match dates");
       matches.push(...baseline);
@@ -41,8 +50,6 @@ export function updateCalendar(previous, incoming, teams, today) {
     matches.push(...rows.values());
     changed += changes.length;
     console.log(competition, rows.size, "matches,", changes.length, "changes");
-    for (const m of changes) console.log("Fixture:", index, m.date, m.time, m.homeTeamId, m.awayTeamId,
-      m.played ? m.homeScore + "-" + m.awayScore : "scheduled");
   }
   if (!changed) return previous;
   matches.sort((a,b) => a.date.localeCompare(b.date) || String(a.time ?? "").localeCompare(String(b.time ?? "")));

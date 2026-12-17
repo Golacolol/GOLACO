@@ -1,5 +1,5 @@
 /**
- * ESPN site API scoreboard harvest for the five domestic leagues.
+ * ESPN site API scoreboard harvest for the Spanish and Italian leagues.
  * Used to fill played results (and near-term fixtures) when openfootball lags.
  */
 
@@ -10,9 +10,6 @@ const ESPN_HEADERS = {
 
 /** @type {{ slug: string, competition: string, seasonStart: string }[]} */
 export const ESPN_LEAGUES = [
-  { slug: "eng.1", competition: "Premier League", seasonStart: "2026-08-01" },
-  { slug: "eng.2", competition: "Championship", seasonStart: "2026-08-01" },
-  { slug: "eng.3", competition: "League One", seasonStart: "2026-08-01" },
   { slug: "esp.1", competition: "La Liga", seasonStart: "2026-08-15" },
   { slug: "ita.1", competition: "Serie A", seasonStart: "2026-08-22" },
 ];
@@ -52,8 +49,8 @@ export async function fetchEspnLeagueMatches(resolveTeamId, opts = {}) {
     let upcoming = 0;
     let missed = 0;
     try {
-      for (let cursor = league.seasonStart; cursor <= end; cursor = addDaysIso(cursor, 21)) {
-        const url = `https://site.api.espn.com/apis/site/v2/sports/soccer/${league.slug}/scoreboard?dates=${ymdCompact(cursor)}-${ymdCompact([end, addDaysIso(cursor, 20)].sort()[0])}&limit=200`;
+      for (let cursor = league.seasonStart; cursor <= end; cursor = addDaysIso(cursor, 7)) {
+        const url = `https://site.api.espn.com/apis/site/v2/sports/soccer/${league.slug}/scoreboard?dates=${ymdCompact(cursor)}-${ymdCompact([end, addDaysIso(cursor, 6)].sort()[0])}`;
         const res = await fetch(url, { headers: ESPN_HEADERS, signal: AbortSignal.timeout(9000) });
         if (!res.ok) { console.warn("HTTP", res.status); break; }
         const json = await res.json();
