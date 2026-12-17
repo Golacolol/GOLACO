@@ -421,6 +421,7 @@ export class PlayerDatabaseEditor {
     player.primaryPosition = edit.primaryPosition;
     if (!player.appearance) player.appearance = {};
     player.appearance.portraitAsset = edit.portraitAsset;
+    Object.assign(player.appearance, edit.look);
     if (edit.heightCm == null) delete player.heightCm;
     else player.heightCm = edit.heightCm;
     if (edit.weightKg == null) delete player.weightKg;

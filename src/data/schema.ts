@@ -49,7 +49,9 @@ export interface AppearanceData {
   fullBodyAsset?: string | null;
   modelId?: string;
   skinTone?: number;
-  hairStyle?: "short" | "fade" | "curl" | "long" | "bald";
+  customLook?: boolean;
+  hairStyle?: "short" | "fade" | "curl" | "long" | "bald" | "swept" | "waves" | "coils";
+  beard?: "stubble" | "full";
   hairColor?: string;
   bootStyle?: string;
   sleeveStyle?: "short" | "long";
@@ -135,6 +137,8 @@ export interface RatingOverride extends Partial<PlayerAttributes> {
 }
 
 export interface TeamKit {
+  /** Authored fabric pattern. Skip older generated PNGs for these strips. */
+  pattern?: string;
   shirt: string;
   shorts: string;
   socks: string;

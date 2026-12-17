@@ -3061,9 +3061,11 @@ select.formation-chip.formation-select option {
   background: rgba(0, 0, 0, 0.35);
   color: var(--paper);
 }
+.player-card-edit-row input, .player-card-edit-row select { width: 100%; min-width: 0; }
+.player-card-edit-row input[type="color"] { padding: 1px; }
 .player-card-edit-row {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0,1fr));
   gap: 6px;
 }
 .player-card-stat-group {

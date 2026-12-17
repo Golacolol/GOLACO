@@ -1,3 +1,4 @@
+import { appearanceFields, readAppearance } from "./AppearanceFields";
 /**
  * Shared player sports-card markup (Formation PLAYER SELECT + Player Database).
  */
@@ -110,6 +111,7 @@ export type SquadPlayerEdit = {
   portraitAsset: string | null;
   heightCm: number | null;
   weightKg: number | null;
+  look?: ReturnType<typeof readAppearance>;
   stats: Partial<Record<EditStatKey, number | null>>;
 };
 
@@ -355,6 +357,7 @@ function editPanelHtml(sp: SquadPlayer, team: PlayerCardTeamContext, imagePaths:
         <label>Height (cm) <input data-edit-field="heightCm" type="number" min="150" max="220" value="${sp.player.heightCm ?? ""}" placeholder="auto" /></label>
         <label>Weight (kg) <input data-edit-field="weightKg" type="number" min="50" max="120" value="${sp.player.weightKg ?? ""}" placeholder="auto" /></label>
       </div>
+      ${appearanceFields(sp.player.appearance)}
     </div>
   </section>`;
   const stats = `<section class="player-card-edit-section">
@@ -422,6 +425,7 @@ export function readSquadPlayerEditFromHost(
     shirtNumber: Math.max(1, Math.min(99, Math.round(numOrNull(read("shirtNumber")) ?? sp.shirtNumber))),
     primaryPosition,
     portraitAsset: read("portraitAsset") || null,
+    look: readAppearance(read),
     heightCm: heightRaw === null ? null : Math.max(150, Math.min(220, Math.round(heightRaw))),
     weightKg: weightRaw === null ? null : Math.max(50, Math.min(120, Math.round(weightRaw))),
     stats,

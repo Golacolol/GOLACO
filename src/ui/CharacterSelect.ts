@@ -1,3 +1,4 @@
+import { appearanceFields, readAppearance } from "./AppearanceFields";
 import type { GameDatabase, SquadPlayer } from "../core/Database";
 import type { SaveManager } from "../core/SaveManager";
 import {
@@ -162,6 +163,7 @@ export type SquadPlayerEdit = {
   portraitAsset: string | null;
   heightCm: number | null;
   weightKg: number | null;
+  look?: ReturnType<typeof readAppearance>;
   /** Full attribute snapshot; `null` clears an optional field. */
   stats: Partial<Record<EditStatKey, number | null>>;
 };
@@ -1901,6 +1903,7 @@ export class CharacterSelect {
           <label>Height (cm) <input data-edit-field="heightCm" type="number" min="150" max="220" value="${sp.player.heightCm ?? ""}" placeholder="auto" /></label>
           <label>Weight (kg) <input data-edit-field="weightKg" type="number" min="50" max="120" value="${sp.player.weightKg ?? ""}" placeholder="auto" /></label>
         </div>
+        ${appearanceFields(sp.player.appearance)}
       </div>
     </section>`;
     const stats = `<section class="player-card-edit-section">
@@ -2814,6 +2817,7 @@ export class CharacterSelect {
       shirtNumber: Math.max(1, Math.min(99, Math.round(numOrNull(read("shirtNumber")) ?? sp.shirtNumber))),
       primaryPosition,
       portraitAsset: read("portraitAsset") || null,
+      look: readAppearance(read),
       heightCm: heightRaw === null ? null : Math.max(150, Math.min(220, Math.round(heightRaw))),
       weightKg: weightRaw === null ? null : Math.max(50, Math.min(120, Math.round(weightRaw))),
       stats,
@@ -2831,6 +2835,7 @@ export class CharacterSelect {
       sp.player.primaryPosition = edit.primaryPosition;
       if (!sp.player.appearance) sp.player.appearance = {};
       sp.player.appearance.portraitAsset = edit.portraitAsset;
+      Object.assign(sp.player.appearance, edit.look);
       if (edit.heightCm == null) delete sp.player.heightCm;
       else sp.player.heightCm = edit.heightCm;
       if (edit.weightKg == null) delete sp.player.weightKg;

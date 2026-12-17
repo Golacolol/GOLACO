@@ -1,0 +1,2304 @@
+{
+  "plymouth_argyle_current": {
+    "home": {
+      "shirt": "#005241",
+      "shorts": "#FAFAF8",
+      "socks": "#FAFAF8",
+      "trim": "#FAFAF8",
+      "pattern": "Pinstripes",
+      "colors": "Green / White",
+      "source": "https://www.footballkitarchive.com/plymouth-argyle-2026-27-home-kit-480775/",
+      "stripSource": "https://www.footballshirtculture.com/new-kits/plymouth-argyle-jersey-26-27-home-puma.html?ml=1"
+    },
+    "away": {
+      "shirt": "#F5FAFF",
+      "shorts": "#1453B4",
+      "socks": "#1453B4",
+      "trim": "#8BC8EE",
+      "pattern": "Water",
+      "colors": "White / Navy / Purple",
+      "source": "https://www.footballkitarchive.com/plymouth-argyle-2026-27-away-kit-494586/",
+      "stripSource": "https://www.footballshirtculture.com/new-kits/plymouth-argyle-jersey-26-27-away-puma.html"
+    }
+  },
+  "barnsley_current": {
+    "home": {
+      "shirt": "#D71C30",
+      "shorts": "#FAFAF8",
+      "socks": "#D71C30",
+      "trim": "#FAFAF8",
+      "pattern": "Plain",
+      "colors": "Red / White",
+      "source": "https://www.footballkitarchive.com/barnsley-fc-2026-27-home-kit-494727/"
+    },
+    "away": {
+      "shirt": "#122342",
+      "shorts": "#122342",
+      "socks": "#122342",
+      "trim": "#1453B4",
+      "pattern": "Graphic",
+      "colors": "Navy / Blue / White",
+      "source": "https://www.footballkitarchive.com/barnsley-fc-2026-27-away-kit-501581/",
+      "stripSource": "https://www.footyheadlines.com/4143649468/barnsley-26-27-away-kit-released.html"
+    }
+  },
+  "arsenal_current": {
+    "home": {
+      "shirt": "#E70E24",
+      "shorts": "#FAFAF8",
+      "socks": "#D71C30",
+      "trim": "#FAFAF8",
+      "pattern": "Contrasting sleeves",
+      "colors": "Red / White / Navy",
+      "source": "https://www.footballkitarchive.com/arsenal-fc-2026-27-home-kit-441205/",
+      "stripSource": "https://www.footyheadlines.com/2025/08/arsenal-26-27-home-kit.html?BdD3O=TzHd4"
+    },
+    "away": {
+      "shirt": "#122040",
+      "shorts": "#122040",
+      "socks": "#122040",
+      "trim": "#F6D12D",
+      "pattern": "Zigzag",
+      "colors": "Navy / Yellow / Red",
+      "source": "https://www.footballkitarchive.com/arsenal-fc-2026-27-away-kit-441204/"
+    }
+  },
+  "aston_villa_current": {
+    "home": {
+      "shirt": "#72153D",
+      "shorts": "#82C9EF",
+      "socks": "#82C9EF",
+      "trim": "#82C9EF",
+      "pattern": "Plain",
+      "colors": "Claret / Sky blue",
+      "source": "https://www.footballkitarchive.com/aston-villa-2026-27-home-kit-441200/",
+      "stripSource": "https://www.footyheadlines.com/2025/11/aston-villa-26-27-home-kit.html"
+    },
+    "away": {
+      "shirt": "#15171C",
+      "shorts": "#15171C",
+      "socks": "#15171C",
+      "trim": "#DCAD53",
+      "pattern": "Graphic",
+      "colors": "Black / Gold / Claret",
+      "source": "https://www.footballkitarchive.com/aston-villa-2026-27-away-kit-441199/",
+      "stripSource": "https://www.footyheadlines.com/2025/11/aston-villa-26-27-away-kit.html"
+    }
+  },
+  "bournemouth_current": {
+    "home": {
+      "shirt": "#D71C30",
+      "shorts": "#15171C",
+      "socks": "#15171C",
+      "trim": "#15171C",
+      "pattern": "Stripes",
+      "colors": "Red / Black / Gold",
+      "source": "https://www.footballkitarchive.com/afc-bournemouth-2026-27-home-kit-494718/",
+      "stripSource": "https://www.footballshirtculture.com/new-kits/bournemouth-jersey-26-27-home-hummel.html?ml=1"
+    },
+    "away": {
+      "shirt": "#673093",
+      "shorts": "#673093",
+      "socks": "#673093",
+      "trim": "#FAFAF8",
+      "pattern": "Graphic",
+      "colors": "Purple / White",
+      "source": "https://www.footballkitarchive.com/afc-bournemouth-2026-27-away-kit-501048/",
+      "stripSource": "https://www.footyheadlines.com/8363495290/no-more-umbro-hummel-bournemouth-26-27-away-kit-released.html"
+    }
+  },
+  "brentford_current": {
+    "home": {
+      "shirt": "#D71C30",
+      "shorts": "#15171C",
+      "socks": "#15171C",
+      "trim": "#FAFAF8",
+      "pattern": "Stripes",
+      "colors": "Red / White / Yellow",
+      "source": "https://www.footballkitarchive.com/brentford-fc-2026-27-home-kit-496164/",
+      "stripSource": "https://www.footyheadlines.com/2026/04/brentford-fc-26-27-home-kit.html"
+    },
+    "away": {
+      "shirt": "#122342",
+      "shorts": "#122342",
+      "socks": "#122342",
+      "trim": "#FAFAF8",
+      "pattern": "Pinstripes",
+      "colors": "Navy / White",
+      "source": "https://www.footballkitarchive.com/brentford-fc-2026-27-away-kit-500660/",
+      "stripSource": "https://www.footyheadlines.com/5949360180/brentford-fc-26-27-away-kit-released.html"
+    }
+  },
+  "brighton_current": {
+    "home": {
+      "shirt": "#0752AF",
+      "shorts": "#1453B4",
+      "socks": "#FAFAF8",
+      "trim": "#FAFAF8",
+      "pattern": "Pinstripes",
+      "colors": "Blue / White",
+      "source": "https://www.footballkitarchive.com/brighton-hove-albion-2026-27-home-kit-493924/"
+    },
+    "away": {
+      "shirt": "#FAFAF8",
+      "shorts": "#FAFAF8",
+      "socks": "#FAFAF8",
+      "trim": "#1453B4",
+      "pattern": "Pinstripes",
+      "colors": "White / Blue",
+      "source": "https://www.footballkitarchive.com/brighton-hove-albion-2026-27-away-kit-493923/"
+    }
+  },
+  "chelsea_current": {
+    "home": {
+      "shirt": "#0643A5",
+      "shorts": "#0643A5",
+      "socks": "#FAFAF8",
+      "trim": "#FFDA24",
+      "pattern": "Plain",
+      "colors": "Blue / Yellow",
+      "source": "https://www.footballkitarchive.com/chelsea-fc-2026-27-home-kit-514369/",
+      "stripSource": "https://www.footyheadlines.com/2025/07/nike-chelsea-26-27-home-kit.html"
+    },
+    "away": {
+      "shirt": "#15171C",
+      "shorts": "#15171C",
+      "socks": "#FFDA24",
+      "trim": "#FFDA24",
+      "pattern": "Pinstripes",
+      "colors": "Black / Yellow",
+      "source": "https://www.footballkitarchive.com/chelsea-fc-2026-27-away-kit-514557/",
+      "stripSource": "https://www.footyheadlines.com/2025/11/chelsea-26-27-away-kit.html"
+    }
+  },
+  "coventry_city_current": {
+    "home": {
+      "shirt": "#7DC7EA",
+      "shorts": "#122342",
+      "socks": "#82C9EF",
+      "trim": "#B1E4F4",
+      "pattern": "Stripes",
+      "colors": "Blue / White / Navy",
+      "source": "https://www.footballkitarchive.com/coventry-city-2026-27-home-kit-490990/",
+      "stripSource": "https://www.footballshirtculture.com/new-kits/coventry-city-jersey-26-27-home-hummel.html"
+    },
+    "away": {
+      "shirt": "#F4EAD6",
+      "shorts": "#F4EAD6",
+      "socks": "#F4EAD6",
+      "trim": "#1453B4",
+      "pattern": "Plain",
+      "colors": "Off-white / Blue / Orange",
+      "source": "https://www.footballkitarchive.com/coventry-city-2026-27-away-kit-498731/",
+      "stripSource": "https://www.footballshirtculture.com/new-kits/coventry-city-jersey-26-27-away-hummel.html"
+    }
+  },
+  "crystal_palace_current": {
+    "home": {
+      "shirt": "#FAFAF8",
+      "shorts": "#FAFAF8",
+      "socks": "#FAFAF8",
+      "trim": "#E22637",
+      "pattern": "Double sash",
+      "colors": "White / Red / Blue",
+      "source": "https://www.footballkitarchive.com/crystal-palace-2026-27-home-kit-496731/",
+      "stripSource": "https://www.footyheadlines.com/8420100691/crystal-palace-26-27-home-kit-released.html"
+    },
+    "away": {
+      "shirt": "#15171C",
+      "shorts": "#15171C",
+      "socks": "#15171C",
+      "trim": "#D71C30",
+      "pattern": "Graphic",
+      "colors": "Black / Red / Blue",
+      "source": "https://www.footballkitarchive.com/crystal-palace-2026-27-away-kit-500373/",
+      "stripSource": "https://www.footballshirtculture.com/new-kits/crystal-palace-jersey-26-27-away-macron.html?ml=1"
+    }
+  },
+  "everton_current": {
+    "home": {
+      "shirt": "#153DA5",
+      "shorts": "#FAFAF8",
+      "socks": "#153DA5",
+      "trim": "#FAFAF8",
+      "pattern": "Plain",
+      "colors": "Blue / White / Yellow",
+      "source": "https://www.footballkitarchive.com/everton-fc-2026-27-home-kit-491885/",
+      "stripSource": "https://www.footyheadlines.com/7014237293/breaking-everton-26-27-home-kit-leaked.html"
+    },
+    "away": {
+      "shirt": "#FAFAF8",
+      "shorts": "#1453B4",
+      "socks": "#FAFAF8",
+      "trim": "#122342",
+      "pattern": "Pinstripes",
+      "colors": "White / Navy / Yellow",
+      "source": "https://www.footballkitarchive.com/everton-fc-2026-27-away-kit-495535/",
+      "stripSource": "https://www.footyheadlines.com/8991850713/everton-26-27-away-kit-released.html"
+    }
+  },
+  "fulham_current": {
+    "home": {
+      "shirt": "#FAFAF8",
+      "shorts": "#15171C",
+      "socks": "#FAFAF8",
+      "trim": "#15171C",
+      "pattern": "Plain",
+      "colors": "White / Black / Red",
+      "source": "https://www.footballkitarchive.com/fulham-fc-2026-27-home-kit-498502/",
+      "stripSource": "https://www.footballshirtculture.com/new-kits/fulham-jersey-26-27-home-adidas.html?jpage=1"
+    },
+    "away": {
+      "shirt": "#15171C",
+      "shorts": "#D71C30",
+      "socks": "#D71C30",
+      "trim": "#D71C30",
+      "pattern": "Checkers",
+      "colors": "Black / Red / White",
+      "source": "https://www.footballkitarchive.com/fulham-fc-2026-27-away-kit-503075/",
+      "stripSource": "https://footballshirtculture.com/new-kits/fulham-jersey-26-27-away-adidas.html"
+    }
+  },
+  "hull_city_current": {
+    "home": {
+      "shirt": "#F7A51D",
+      "shorts": "#FAFAF8",
+      "socks": "#F7AA23",
+      "trim": "#15171C",
+      "pattern": "Stripes",
+      "colors": "Orange / Black / White",
+      "source": "https://www.footballkitarchive.com/hull-city-afc-2026-27-home-kit-488251/",
+      "stripSource": "https://www.footballshirtculture.com/new-kits/hull-city-jersey-26-27-home-oxen.html?jpage=11"
+    },
+    "away": {
+      "shirt": "#FAFAF8",
+      "shorts": "#15171C",
+      "socks": "#FAFAF8",
+      "trim": "#F58220",
+      "pattern": "Plain",
+      "colors": "White / Orange / Black",
+      "source": "https://www.footballkitarchive.com/hull-city-afc-2026-27-away-kit-498641/",
+      "stripSource": "https://footballshirtculture.com/new-kits/hull-city-jersey-26-27-away-oxen-sports.html"
+    }
+  },
+  "ipswich_town_current": {
+    "home": {
+      "shirt": "#0849A6",
+      "shorts": "#FAFAF8",
+      "socks": "#0849A6",
+      "trim": "#FAFAF8",
+      "pattern": "Graphic",
+      "colors": "Blue / White",
+      "source": "https://www.footballkitarchive.com/ipswich-town-2026-27-home-kit-492588/",
+      "stripSource": "https://www.footballshirtculture.com/new-kits/ipswich-town-jersey-26-27-home-umbro.html"
+    },
+    "away": {
+      "shirt": "#F4EAD6",
+      "shorts": "#15171C",
+      "socks": "#15171C",
+      "trim": "#15171C",
+      "pattern": "Pinstripes",
+      "colors": "Off-white / Black / Red",
+      "source": "https://www.footballkitarchive.com/ipswich-town-2026-27-away-kit-492586/",
+      "stripSource": "https://www.footballshirtculture.com/new-kits/ipswich-town-jersey-26-27-away-umbro.html?ml=1"
+    }
+  },
+  "leeds_united_current": {
+    "home": {
+      "shirt": "#FAFAF8",
+      "shorts": "#FAFAF8",
+      "socks": "#FAFAF8",
+      "trim": "#1453B4",
+      "pattern": "Pinstripes",
+      "colors": "White / Blue / Yellow",
+      "source": "https://www.footballkitarchive.com/leeds-united-2026-27-home-kit-472892/",
+      "stripSource": "https://www.footyheadlines.com/2025/12/adidas-leeds-united-26-27-home-kit.html"
+    },
+    "away": {
+      "shirt": "#FFDA24",
+      "shorts": "#122342",
+      "socks": "#FFDA24",
+      "trim": "#122342",
+      "pattern": "Plain",
+      "colors": "Yellow / Navy / White",
+      "source": "https://www.footballkitarchive.com/leeds-united-2026-27-away-kit-441202/",
+      "stripSource": "https://www.footyheadlines.com/2025/12/new-adidas-leeds-united-26-27-away-kit.html"
+    }
+  },
+  "liverpool_current": {
+    "home": {
+      "shirt": "#AB1429",
+      "shorts": "#AB1429",
+      "socks": "#AB1429",
+      "trim": "#FAFAF8",
+      "pattern": "Graphic",
+      "colors": "Red / White",
+      "source": "https://www.footballkitarchive.com/liverpool-fc-2026-27-home-kit-448385/",
+      "stripSource": "https://www.footyheadlines.com/2025/09/liverpool-26-27-home-kit.html"
+    },
+    "away": {
+      "shirt": "#FAFAF8",
+      "shorts": "#D71C30",
+      "socks": "#FAFAF8",
+      "trim": "#D71C30",
+      "pattern": "Plain",
+      "colors": "White / Red",
+      "source": "https://www.footballkitarchive.com/liverpool-fc-2026-27-away-kit-449840/",
+      "stripSource": "https://www.footyheadlines.com/2025/09/liverpool-26-27-away-kit.html?NMEbw=ZRRtp"
+    }
+  },
+  "manchester_city_current": {
+    "home": {
+      "shirt": "#74BDE8",
+      "shorts": "#74BDE8",
+      "socks": "#74BDE8",
+      "trim": "#FAFAF8",
+      "pattern": "Gradient",
+      "colors": "Sky blue / White",
+      "source": "https://www.footballkitarchive.com/manchester-city-2026-27-home-kit-441641/",
+      "stripSource": "https://www.footyheadlines.com/2025/12/mc-26-27-home-kit.html"
+    },
+    "away": {
+      "shirt": "#15171C",
+      "shorts": "#15171C",
+      "socks": "#15171C",
+      "trim": "#DCAD53",
+      "pattern": "Plain",
+      "colors": "Black / Gold",
+      "source": "https://www.footballkitarchive.com/manchester-city-2026-27-away-kit-486529/",
+      "stripSource": "https://www.footyheadlines.com/4927205669/manchester-city-26-27-away-kit-unveiled-early-in-hong-kong.html"
+    }
+  },
+  "manchester_united_current": {
+    "home": {
+      "shirt": "#DB1D25",
+      "shorts": "#FAFAF8",
+      "socks": "#15171C",
+      "trim": "#FAFAF8",
+      "pattern": "Plain",
+      "colors": "Red / White / Black",
+      "source": "https://www.footballkitarchive.com/manchester-united-2026-27-home-kit-441195/",
+      "stripSource": "https://www.footyheadlines.com/2025/10/man-united-26-27-home-kit.html"
+    },
+    "away": {
+      "shirt": "#1453B4",
+      "shorts": "#1453B4",
+      "socks": "#1453B4",
+      "trim": "#FAFAF8",
+      "pattern": "Plain",
+      "colors": "Blue / White / Red",
+      "source": "https://www.footballkitarchive.com/manchester-united-2026-27-away-kit-441196/",
+      "stripSource": "https://www.footyheadlines.com/2025/10/man-united-26-27-away-kit.html?fIAFF=ftThz"
+    }
+  },
+  "newcastle_united_current": {
+    "home": {
+      "shirt": "#15171C",
+      "shorts": "#15171C",
+      "socks": "#15171C",
+      "trim": "#FAFAF8",
+      "pattern": "Stripes",
+      "colors": "Black / White / Sky blue",
+      "source": "https://www.footballkitarchive.com/newcastle-united-2026-27-home-kit-441288/",
+      "stripSource": "https://www.footyheadlines.com/2025/09/nufc-26-27-home-kit.html"
+    },
+    "away": {
+      "shirt": "#122342",
+      "shorts": "#122342",
+      "socks": "#122342",
+      "trim": "#FAFAF8",
+      "pattern": "Graphic",
+      "colors": "Navy / White / Sky blue",
+      "source": "https://www.footballkitarchive.com/newcastle-united-2026-27-away-kit-494128/",
+      "stripSource": "https://www.footyheadlines.com/2025/11/nufc-26-27-away-kit.html?AjL3w=iZNO1"
+    }
+  },
+  "nottingham_forest_current": {
+    "home": {
+      "shirt": "#D71C30",
+      "shorts": "#FAFAF8",
+      "socks": "#D71C30",
+      "trim": "#FAFAF8",
+      "pattern": "Graphic",
+      "colors": "Red / White",
+      "source": "https://www.footballkitarchive.com/nottingham-forest-2026-27-home-kit-510152/",
+      "stripSource": "https://www.footyheadlines.com/2026/04/forest-26-27-home-kit.html?VHeBs=AL2YZ"
+    },
+    "away": {
+      "shirt": "#104735",
+      "shorts": "#104735",
+      "socks": "#104735",
+      "trim": "#D71C30",
+      "pattern": "Plain",
+      "colors": "Green / Red / White",
+      "source": "https://www.footballkitarchive.com/nottingham-forest-2026-27-away-kit-510153/",
+      "stripSource": "https://www.footballshirtculture.com/new-kits/nottingham-forest-jersey-26-27-away-adidas.html?jpage=2"
+    }
+  },
+  "sunderland_current": {
+    "home": {
+      "shirt": "#FAFAF8",
+      "shorts": "#15171C",
+      "socks": "#15171C",
+      "trim": "#D71C30",
+      "pattern": "Stripes",
+      "colors": "White / Red",
+      "source": "https://www.footballkitarchive.com/sunderland-afc-2026-27-home-kit-492704/",
+      "stripSource": "https://www.footballshirtculture.com/new-kits/sunderland-jersey-26-27-home.html"
+    },
+    "away": {
+      "shirt": "#F49AB8",
+      "shorts": "#15171C",
+      "socks": "#15171C",
+      "trim": "#15171C",
+      "pattern": "Contrasting sleeves",
+      "colors": "Pink / Black",
+      "source": "https://www.footballkitarchive.com/sunderland-afc-2026-27-away-kit-490451/"
+    }
+  },
+  "tottenham_hotspur_current": {
+    "home": {
+      "shirt": "#FAFAF8",
+      "shorts": "#122342",
+      "socks": "#FAFAF8",
+      "trim": "#122342",
+      "pattern": "Plain",
+      "colors": "White / Navy",
+      "source": "https://www.footballkitarchive.com/tottenham-hotspur-2026-27-home-kit-470195/",
+      "stripSource": "https://www.footyheadlines.com/2025/08/tottenham-26-27-home-kit.html"
+    },
+    "away": {
+      "shirt": "#122342",
+      "shorts": "#122342",
+      "socks": "#122342",
+      "trim": "#673093",
+      "pattern": "Graphic",
+      "colors": "Navy / Purple / Orange",
+      "source": "https://www.footballkitarchive.com/tottenham-hotspur-2026-27-away-kit-469492/",
+      "stripSource": "https://www.footballshirtculture.com/new-kits/spurs-jersey-26-27-away-nike.html"
+    }
+  },
+  "birmingham_city_current": {
+    "home": {
+      "shirt": "#1453B4",
+      "shorts": "#FAFAF8",
+      "socks": "#FAFAF8",
+      "trim": "#FAFAF8",
+      "pattern": "Plain",
+      "colors": "Blue / White",
+      "source": "https://www.footballkitarchive.com/birmingham-city-2026-27-home-kit-500320/"
+    },
+    "away": {
+      "shirt": "#FFDA24",
+      "shorts": "#1453B4",
+      "socks": "#FFDA24",
+      "trim": "#1453B4",
+      "pattern": "Plain",
+      "colors": "Yellow / Blue",
+      "source": "https://www.footballkitarchive.com/birmingham-city-2026-27-away-kit-508003/",
+      "stripSource": "https://footballshirtculture.com/new-kits/birmingham-city-jersey-26-27-away-nike.html"
+    }
+  },
+  "blackburn_rovers_current": {
+    "home": {
+      "shirt": "#1453B4",
+      "shorts": "#1453B4",
+      "socks": "#1453B4",
+      "trim": "#FAFAF8",
+      "pattern": "Half-and-half",
+      "colors": "Blue / White / Red",
+      "source": "https://www.footballkitarchive.com/blackburn-rovers-2026-27-home-kit-494735/",
+      "stripSource": "https://www.footballshirtculture.com/new-kits/blackburn-rovers-jersey-26-27-home-umbro.html?ml=1"
+    },
+    "away": {
+      "shirt": "#FAFAF8",
+      "shorts": "#FAFAF8",
+      "socks": "#FAFAF8",
+      "trim": "#D71C30",
+      "pattern": "Single stripe",
+      "colors": "White / Red / Blue",
+      "source": "https://www.footballkitarchive.com/blackburn-rovers-2026-27-away-kit-504493/",
+      "stripSource": "https://www.footyheadlines.com/1591393307/umbro-blackburn-rovers-26-27-away-kit-released-no-more-macron.html"
+    }
+  },
+  "bolton_wanderers_current": {
+    "home": {
+      "shirt": "#FAFAF8",
+      "shorts": "#FAFAF8",
+      "socks": "#FAFAF8",
+      "trim": "#122342",
+      "pattern": "Plain",
+      "colors": "White / Navy / Red",
+      "source": "https://www.footballkitarchive.com/bolton-wanderers-2026-27-home-kit-485903/",
+      "stripSource": "https://www.footballshirtculture.com/new-kits/bolton-wanderers-jersey-26-27-home-macron.html?ml=1"
+    },
+    "away": {
+      "shirt": "#761B39",
+      "shorts": "#15171C",
+      "socks": "#761B39",
+      "trim": "#DCAD53",
+      "pattern": "Plain",
+      "colors": "Claret / Gold / Black",
+      "source": "https://www.footballkitarchive.com/bolton-wanderers-2026-27-away-kit-485902/",
+      "stripSource": "https://www.footballshirtculture.com/new-kits/bolton-wanderers-jersey-26-27-away-macron.html?ml=1"
+    }
+  },
+  "bristol_city_current": {
+    "home": {
+      "shirt": "#D71C30",
+      "shorts": "#41454A",
+      "socks": "#41454A",
+      "trim": "#FAFAF8",
+      "pattern": "Plain",
+      "colors": "Red / White",
+      "source": "https://www.footballkitarchive.com/bristol-city-2026-27-home-kit-494837/",
+      "stripSource": "https://www.footballshirtculture.com/new-kits/bristol-city-jersey-26-27-home-oneills.html?ml=1"
+    },
+    "away": {
+      "shirt": "#737881",
+      "shorts": "#737881",
+      "socks": "#737881",
+      "trim": "#15171C",
+      "pattern": "Plain",
+      "colors": "Gray / Black",
+      "source": "https://www.footballkitarchive.com/bristol-city-2026-27-away-kit-491756/",
+      "stripSource": "https://www.footyheadlines.com/2026/07/bristol-city-26-27-away-kit.html"
+    }
+  },
+  "burnley_current": {
+    "home": {
+      "shirt": "#761B39",
+      "shorts": "#FAFAF8",
+      "socks": "#761B39",
+      "trim": "#82C9EF",
+      "pattern": "Plain",
+      "colors": "Claret / Sky blue",
+      "source": "https://www.footballkitarchive.com/burnley-fc-2026-27-home-kit-511447/",
+      "stripSource": "https://www.footballshirtculture.com/new-kits/burnley-jersey-26-27-home-castore.html?ml=1"
+    },
+    "away": {
+      "shirt": "#F4EAD6",
+      "shorts": "#761B39",
+      "socks": "#F4EAD6",
+      "trim": "#761B39",
+      "pattern": "Pinstripes",
+      "colors": "Off-white / Claret / Green",
+      "source": "https://www.footballkitarchive.com/burnley-fc-2026-27-away-kit-511958/",
+      "stripSource": "https://www.footyheadlines.com/2113660836/burnley-26-27-away-kit-released.html"
+    }
+  },
+  "cardiff_city_current": {
+    "home": {
+      "shirt": "#1453B4",
+      "shorts": "#FAFAF8",
+      "socks": "#1453B4",
+      "trim": "#FAFAF8",
+      "pattern": "Plain",
+      "colors": "Blue / White",
+      "source": "https://www.footballkitarchive.com/cardiff-city-2026-27-home-kit-489593/"
+    },
+    "away": {
+      "shirt": "#F4EAD6",
+      "shorts": "#F4EAD6",
+      "socks": "#F4EAD6",
+      "trim": "#122342",
+      "pattern": "Plain",
+      "colors": "Off-white / Navy / Claret",
+      "source": "https://www.footballkitarchive.com/cardiff-city-2026-27-away-kit-494053/"
+    }
+  },
+  "charlton_athletic_current": {
+    "home": {
+      "shirt": "#D71C30",
+      "shorts": "#FAFAF8",
+      "socks": "#D71C30",
+      "trim": "#FAFAF8",
+      "pattern": "Pinstripes",
+      "colors": "Red / White",
+      "source": "https://www.footballkitarchive.com/charlton-athletic-2026-27-home-v2-kit-535135/",
+      "stripSource": "https://www.footyheadlines.com/1548392840/charlton-athletic-26-27-home-kit-released.html"
+    },
+    "away": {
+      "shirt": "#F4EAD6",
+      "shorts": "#761B39",
+      "socks": "#F4EAD6",
+      "trim": "#761B39",
+      "pattern": "Plain",
+      "colors": "Off-white / Claret / Red",
+      "source": "https://www.footballkitarchive.com/charlton-athletic-2026-27-away-kit-500181/",
+      "stripSource": "https://www.footyheadlines.com/8748513731/charlton-athletic-26-27-away-kit-released.html"
+    }
+  },
+  "derby_county_current": {
+    "home": {
+      "shirt": "#FAFAF8",
+      "shorts": "#15171C",
+      "socks": "#FAFAF8",
+      "trim": "#15171C",
+      "pattern": "Graphic",
+      "colors": "White / Black",
+      "source": "https://www.footballkitarchive.com/derby-county-2026-27-home-kit-485851/",
+      "stripSource": "https://www.footyheadlines.com/5088567578/derby-county-26-27-home-kit-released.html"
+    },
+    "away": {
+      "shirt": "#F49AB8",
+      "shorts": "#F49AB8",
+      "socks": "#F49AB8",
+      "trim": "#FAFAF8",
+      "pattern": "Graphic",
+      "colors": "Pink / White / Black",
+      "source": "https://www.footballkitarchive.com/derby-county-2026-27-away-kit-500357/",
+      "stripSource": "https://www.footballshirtculture.com/new-kits/derby-county-jersey-26-27-away-puma.html?jpage=9"
+    }
+  },
+  "lincoln_city_current": {
+    "home": {
+      "shirt": "#D71C30",
+      "shorts": "#15171C",
+      "socks": "#FAFAF8",
+      "trim": "#FAFAF8",
+      "pattern": "Stripes",
+      "colors": "Red / White / Black",
+      "source": "https://www.footballkitarchive.com/lincoln-city-2026-27-home-kit-492441/"
+    },
+    "away": {
+      "shirt": "#15171C",
+      "shorts": "#15171C",
+      "socks": "#15171C",
+      "trim": "#FFDA24",
+      "pattern": "Graphic",
+      "colors": "Black / Yellow",
+      "source": "https://www.footballkitarchive.com/lincoln-city-2026-27-away-kit-498646/"
+    }
+  },
+  "middlesbrough_current": {
+    "home": {
+      "shirt": "#D71C30",
+      "shorts": "#FAFAF8",
+      "socks": "#D71C30",
+      "trim": "#DCAD53",
+      "pattern": "Plain",
+      "colors": "Red / Gold",
+      "source": "https://www.footballkitarchive.com/middlesbrough-fc-2026-27-home-kit-493362/"
+    },
+    "away": {
+      "shirt": "#FAFAF8",
+      "shorts": "#FAFAF8",
+      "socks": "#FAFAF8",
+      "trim": "#122342",
+      "pattern": "Plain",
+      "colors": "White / Navy",
+      "source": "https://www.footballkitarchive.com/middlesbrough-fc-2026-27-away-kit-493363/"
+    }
+  },
+  "millwall_current": {
+    "home": {
+      "shirt": "#112548",
+      "shorts": "#122342",
+      "socks": "#122342",
+      "trim": "#1453B4",
+      "pattern": "Stripes",
+      "colors": "Navy / Blue / White",
+      "source": "https://www.footballkitarchive.com/millwall-fc-2026-27-home-kit-485881/",
+      "stripSource": "https://www.footballshirtculture.com/new-kits/millwall-jersey-26-27-home-errea.html?ml=1"
+    },
+    "away": {
+      "shirt": "#FAFAF8",
+      "shorts": "#FAFAF8",
+      "socks": "#FAFAF8",
+      "trim": "#122342",
+      "pattern": "Plain",
+      "colors": "White / Navy / Yellow",
+      "source": "https://www.footballkitarchive.com/millwall-fc-2026-27-away-kit-494450/",
+      "stripSource": "https://www.footballshirtculture.com/new-kits/millwall-jersey-26-27-away-errea.html?ml=1"
+    }
+  },
+  "norwich_city_current": {
+    "home": {
+      "shirt": "#FFDA24",
+      "shorts": "#087447",
+      "socks": "#FFDA24",
+      "trim": "#087447",
+      "pattern": "Contrasting sleeves",
+      "colors": "Yellow / Green",
+      "source": "https://www.footballkitarchive.com/norwich-city-2026-27-home-kit-492473/",
+      "stripSource": "https://www.footyheadlines.com/7746931249/norwich-city-26-27-home-kit-released.html"
+    },
+    "away": {
+      "shirt": "#15171C",
+      "shorts": "#15171C",
+      "socks": "#15171C",
+      "trim": "#087447",
+      "pattern": "Pinstripes",
+      "colors": "Black / Green",
+      "source": "https://www.footballkitarchive.com/norwich-city-2026-27-away-kit-496675/",
+      "stripSource": "https://www.footyheadlines.com/1545112332/norwich-city-26-27-away-kit-released.html"
+    }
+  },
+  "portsmouth_current": {
+    "home": {
+      "shirt": "#1453B4",
+      "shorts": "#FAFAF8",
+      "socks": "#D71C30",
+      "trim": "#DCAD53",
+      "pattern": "Plain",
+      "colors": "Blue / Gold / White",
+      "source": "https://www.footballkitarchive.com/portsmouth-fc-2026-27-home-kit-490228/",
+      "stripSource": "https://www.footyheadlines.com/7929062680/portsmouth-26-27-home-kit-released.html"
+    },
+    "away": {
+      "shirt": "#FFDA24",
+      "shorts": "#1453B4",
+      "socks": "#FAFAF8",
+      "trim": "#1453B4",
+      "pattern": "Graphic",
+      "colors": "Yellow / Blue",
+      "source": "https://www.footballkitarchive.com/portsmouth-fc-2026-27-away-kit-500785/",
+      "stripSource": "https://www.footyheadlines.com/0703469377/portsmouth-26-27-away-kit-released.html"
+    }
+  },
+  "preston_north_end_current": {
+    "home": {
+      "shirt": "#FAFAF8",
+      "shorts": "#122342",
+      "socks": "#FAFAF8",
+      "trim": "#122342",
+      "pattern": "Plain",
+      "colors": "White / Navy / Yellow",
+      "source": "https://www.footballkitarchive.com/preston-north-end-2026-27-home-kit-488143/",
+      "stripSource": "https://www.footballshirtculture.com/new-kits/preston-north-end-jersey-26-27-home-castore.html"
+    },
+    "away": {
+      "shirt": "#1453B4",
+      "shorts": "#1453B4",
+      "socks": "#1453B4",
+      "trim": "#FFDA24",
+      "pattern": "Plain",
+      "colors": "Blue / Yellow",
+      "source": "https://www.footballkitarchive.com/preston-north-end-2026-27-away-kit-491778/"
+    }
+  },
+  "queens_park_rangers_current": {
+    "home": {
+      "shirt": "#1453B4",
+      "shorts": "#FAFAF8",
+      "socks": "#FAFAF8",
+      "trim": "#FAFAF8",
+      "pattern": "Hoops",
+      "colors": "Blue / White / Yellow",
+      "source": "https://www.footballkitarchive.com/queens-park-rangers-2026-27-home-kit-488671/",
+      "stripSource": "https://www.footballshirtculture.com/new-kits/qpr-jersey-26-27-home-errea.html?jpage=3"
+    },
+    "away": {
+      "shirt": "#673093",
+      "shorts": "#1453B4",
+      "socks": "#1453B4",
+      "trim": "#1453B4",
+      "pattern": "Hoops",
+      "colors": "Purple / Blue / White",
+      "source": "https://www.footballkitarchive.com/queens-park-rangers-2026-27-away-kit-488651/",
+      "stripSource": "https://www.footballshirtculture.com/new-kits/qpr-jersey-26-27-away-errea.html?ml=1"
+    }
+  },
+  "sheffield_united_current": {
+    "home": {
+      "shirt": "#D71C30",
+      "shorts": "#15171C",
+      "socks": "#D71C30",
+      "trim": "#FAFAF8",
+      "pattern": "Stripes",
+      "colors": "Red / White / Black",
+      "source": "https://www.footballkitarchive.com/sheffield-united-2026-27-home-kit-492659/",
+      "stripSource": "https://www.footballshirtculture.com/new-kits/sheffield-united-jersey-26-27-home-adidas.html"
+    },
+    "away": {
+      "shirt": "#FAFAF8",
+      "shorts": "#15171C",
+      "socks": "#FAFAF8",
+      "trim": "#15171C",
+      "pattern": "Sash",
+      "colors": "White / Black / Red",
+      "source": "https://www.footballkitarchive.com/sheffield-united-2026-27-away-kit-496555/",
+      "stripSource": "https://www.footballshirtculture.com/new-kits/sheffield-united-jersey-26-27-away-adidas.html?jpage=2"
+    }
+  },
+  "stoke_city_current": {
+    "home": {
+      "shirt": "#D71C30",
+      "shorts": "#FAFAF8",
+      "socks": "#D71C30",
+      "trim": "#FAFAF8",
+      "pattern": "Stripes",
+      "colors": "Red / White",
+      "source": "https://www.footballkitarchive.com/stoke-city-2026-27-home-kit-490787/",
+      "stripSource": "https://www.footballshirtculture.com/new-kits/stoke-city-jersey-26-27-home-macron.html?ml=1"
+    },
+    "away": {
+      "shirt": "#495440",
+      "shorts": "#41454A",
+      "socks": "#41454A",
+      "trim": "#82664E",
+      "pattern": "Graphic",
+      "colors": "Green / Brown / Red",
+      "source": "https://www.footballkitarchive.com/stoke-city-2026-27-away-kit-496811/",
+      "stripSource": "https://www.footballshirtculture.com/new-kits/stoke-city-jersey-26-27-away-macron.html?ml=1"
+    }
+  },
+  "swansea_city_current": {
+    "home": {
+      "shirt": "#FAFAF8",
+      "shorts": "#FAFAF8",
+      "socks": "#FAFAF8",
+      "trim": "#15171C",
+      "pattern": "Pinstripes",
+      "colors": "White / Black / Orange",
+      "source": "https://www.footballkitarchive.com/swansea-city-2026-27-home-kit-501312/",
+      "stripSource": "https://www.footyheadlines.com/1866678880/swansea-city-26-27-home-kit-released.html"
+    },
+    "away": {
+      "shirt": "#D71C30",
+      "shorts": "#D71C30",
+      "socks": "#D71C30",
+      "trim": "#1453B4",
+      "pattern": "Stripes",
+      "colors": "Red / Blue / White",
+      "source": "https://www.footballkitarchive.com/swansea-city-2026-27-away-kit-504412/"
+    }
+  },
+  "watford_current": {
+    "home": {
+      "shirt": "#FFDA24",
+      "shorts": "#15171C",
+      "socks": "#FFDA24",
+      "trim": "#15171C",
+      "pattern": "Chest band",
+      "colors": "Yellow / Black / Red",
+      "source": "https://www.footballkitarchive.com/watford-fc-2026-27-home-kit-494787/",
+      "stripSource": "https://www.footballshirtculture.com/new-kits/watford-jersey-26-27-home-kelme.html?jpage=1"
+    },
+    "away": {
+      "shirt": "#15171C",
+      "shorts": "#D71C30",
+      "socks": "#15171C",
+      "trim": "#D71C30",
+      "pattern": "Stripes",
+      "colors": "Black / Red / White",
+      "source": "https://www.footballkitarchive.com/watford-fc-2026-27-away-kit-500816/",
+      "stripSource": "https://www.footyheadlines.com/6925532556/watford-26-27-away-kit-released.html"
+    }
+  },
+  "west_bromwich_albion_current": {
+    "home": {
+      "shirt": "#10284A",
+      "shorts": "#FAFAF8",
+      "socks": "#122342",
+      "trim": "#FAFAF8",
+      "pattern": "Stripes",
+      "colors": "Blue / White / Red",
+      "source": "https://www.footballkitarchive.com/west-bromwich-albion-2026-27-home-kit-494127/",
+      "stripSource": "https://www.footyheadlines.com/6946334104/west-bromwich-albion-26-27-home-kit-released.html"
+    },
+    "away": {
+      "shirt": "#D71C30",
+      "shorts": "#D71C30",
+      "socks": "#D71C30",
+      "trim": "#15171C",
+      "pattern": "Plain",
+      "colors": "Red / Black / White",
+      "source": "https://www.footballkitarchive.com/west-bromwich-albion-2026-27-away-kit-494052/",
+      "stripSource": "https://www.footyheadlines.com/8544455780/west-bromwich-albion-26-27-away-kit-released.html"
+    }
+  },
+  "west_ham_united_current": {
+    "home": {
+      "shirt": "#761B39",
+      "shorts": "#FAFAF8",
+      "socks": "#FAFAF8",
+      "trim": "#82C9EF",
+      "pattern": "Contrasting sleeves",
+      "colors": "Claret / Sky blue / White",
+      "source": "https://www.footballkitarchive.com/west-ham-united-2026-27-home-kit-492141/",
+      "stripSource": "https://www.footyheadlines.com/6659918139/no-more-umbro-new-balance-west-ham-26-27-home-kit-released.html"
+    },
+    "away": {
+      "shirt": "#FAFAF8",
+      "shorts": "#761B39",
+      "socks": "#761B39",
+      "trim": "#761B39",
+      "pattern": "Plain",
+      "colors": "White / Claret / Sky blue",
+      "source": "https://www.footballkitarchive.com/west-ham-united-2026-27-away-kit-494284/",
+      "stripSource": "https://www.footballshirtculture.com/new-kits/west-ham-united-jersey-26-27-away-new-balance.html?ml=1"
+    }
+  },
+  "wolverhampton_wanderers_current": {
+    "home": {
+      "shirt": "#F5A21B",
+      "shorts": "#F5A21B",
+      "socks": "#F5A21B",
+      "trim": "#15171C",
+      "pattern": "Graphic",
+      "colors": "Orange / Black",
+      "source": "https://www.footballkitarchive.com/wolverhampton-wanderers-2026-27-home-kit-487058/",
+      "stripSource": "https://www.footyheadlines.com/2026/05/wolves-26-27-home-kit.html"
+    },
+    "away": {
+      "shirt": "#FAFAF8",
+      "shorts": "#15171C",
+      "socks": "#FAFAF8",
+      "trim": "#15171C",
+      "pattern": "Pinstripes",
+      "colors": "White / Black / Orange",
+      "source": "https://www.footballkitarchive.com/wolverhampton-wanderers-2026-27-away-kit-501388/",
+      "stripSource": "https://www.footyheadlines.com/9627669649/wolves-26-27-away-kit-revealed.html"
+    }
+  },
+  "wrexham_current": {
+    "home": {
+      "shirt": "#D71C30",
+      "shorts": "#FAFAF8",
+      "socks": "#FAFAF8",
+      "trim": "#FAFAF8",
+      "pattern": "Plain",
+      "colors": "Red / White",
+      "source": "https://www.footballkitarchive.com/wrexham-afc-2026-27-home-kit-497630/",
+      "stripSource": "https://mail.footballshirtculture.com/new-kits/wrexham-jersey-26-27-home-macron.html?ml=1"
+    },
+    "away": {
+      "shirt": "#15171C",
+      "shorts": "#15171C",
+      "socks": "#15171C",
+      "trim": "#D71C30",
+      "pattern": "Graphic",
+      "colors": "Black / Red / White",
+      "source": "https://www.footballkitarchive.com/wrexham-afc-2026-27-away-kit-494990/",
+      "stripSource": "https://www.footballshirtculture.com/new-kits/wrexham-jersey-26-27-away-macron.html"
+    }
+  },
+  "southampton_current": {
+    "home": {
+      "shirt": "#D71C30",
+      "shorts": "#15171C",
+      "socks": "#15171C",
+      "trim": "#FAFAF8",
+      "pattern": "Stripes",
+      "colors": "Red / White / Black",
+      "source": "https://www.footballkitarchive.com/southampton-fc-2026-27-home-kit-484982/",
+      "stripSource": "https://www.footballshirtculture.com/new-kits/southampton-jersey-26-27-home-puma.html?ml=1"
+    },
+    "away": {
+      "shirt": "#1453B4",
+      "shorts": "#1453B4",
+      "socks": "#1453B4",
+      "trim": "#F49AB8",
+      "pattern": "Graphic",
+      "colors": "Blue / Pink / Silver",
+      "source": "https://www.footballkitarchive.com/southampton-fc-2026-27-away-kit-497065/"
+    }
+  },
+  "afc_wimbledon_current": {
+    "home": {
+      "shirt": "#122D70",
+      "shorts": "#122342",
+      "socks": "#122342",
+      "trim": "#FFDA24",
+      "pattern": "Plain",
+      "colors": "Navy / Yellow",
+      "source": "https://www.footballkitarchive.com/afc-wimbledon-2026-27-home-kit-492592/"
+    },
+    "away": {
+      "shirt": "#D71C30",
+      "shorts": "#D71C30",
+      "socks": "#D71C30",
+      "trim": "#DCAD53",
+      "pattern": "Plain",
+      "colors": "Red / Gold",
+      "source": "https://www.footballkitarchive.com/afc-wimbledon-2026-27-away-kit-492754/",
+      "stripSource": "https://www.footballshirtculture.com/new-kits/afc-wimbledon-jersey-26-27-away-lotto.html?ml=1"
+    }
+  },
+  "blackpool_current": {
+    "home": {
+      "shirt": "#F58220",
+      "shorts": "#FAFAF8",
+      "socks": "#F58220",
+      "trim": "#FAFAF8",
+      "pattern": "Contrasting sleeves",
+      "colors": "Orange / White",
+      "source": "https://www.footballkitarchive.com/blackpool-fc-2026-27-home-kit-488074/"
+    },
+    "away": {
+      "shirt": "#122342",
+      "shorts": "#122342",
+      "socks": "#122342",
+      "trim": "#82C9EF",
+      "pattern": "Stripes",
+      "colors": "Navy / Sky blue / Orange",
+      "source": "https://www.footballkitarchive.com/blackpool-fc-2026-27-away-kit-486444/",
+      "stripSource": "https://www.footyheadlines.com/1379117203/blackpool-fc-26-27-away-kit-released.html"
+    }
+  },
+  "bradford_city_current": {
+    "home": {
+      "shirt": "#761B39",
+      "shorts": "#15171C",
+      "socks": "#15171C",
+      "trim": "#FFDA24",
+      "pattern": "Stripes",
+      "colors": "Claret / Yellow / Black",
+      "source": "https://www.footballkitarchive.com/bradford-city-2026-27-home-kit-483523/",
+      "stripSource": "https://www.footballshirtculture.com/new-kits/bradford-city-jersey-26-27-home-macron.html"
+    },
+    "away": {
+      "shirt": "#FAFAF8",
+      "shorts": "#761B39",
+      "socks": "#FAFAF8",
+      "trim": "#761B39",
+      "pattern": "Plain",
+      "colors": "White / Claret / Yellow",
+      "source": "https://www.footballkitarchive.com/bradford-city-2026-27-away-kit-493876/",
+      "stripSource": "https://www.footballshirtculture.com/new-kits/bradford-city-jersey-26-27-away-macron.html"
+    }
+  },
+  "bromley_current": {
+    "home": {
+      "shirt": "#FAFAF8",
+      "shorts": "#15171C",
+      "socks": "#FAFAF8",
+      "trim": "#15171C",
+      "pattern": "Pinstripes",
+      "colors": "White / Black / Gold",
+      "source": "https://www.footballkitarchive.com/bromley-fc-2026-27-home-kit-480007/"
+    },
+    "away": {
+      "shirt": "#D71C30",
+      "shorts": "#D71C30",
+      "socks": "#D71C30",
+      "trim": "#15171C",
+      "pattern": "Stripes",
+      "colors": "Red / Black",
+      "source": "https://www.footballkitarchive.com/bromley-fc-2026-27-away-kit-480006/"
+    }
+  },
+  "burton_albion_current": {
+    "home": {
+      "shirt": "#FFDA24",
+      "shorts": "#15171C",
+      "socks": "#FFDA24",
+      "trim": "#15171C",
+      "pattern": "Stripes",
+      "colors": "Yellow / Black",
+      "source": "https://www.footballkitarchive.com/burton-albion-2026-27-home-kit-494901/"
+    },
+    "away": {
+      "shirt": "#122342",
+      "shorts": "#122342",
+      "socks": "#122342",
+      "trim": "#F4EAD6",
+      "pattern": "Plain",
+      "colors": "Navy / Off-white",
+      "source": "https://www.footballkitarchive.com/burton-albion-2026-27-away-kit-500669/",
+      "stripSource": "https://www.footballshirtculture.com/new-kits/burton-albion-jersey-26-27-away-admiral.html?jpage=9"
+    }
+  },
+  "cambridge_united_current": {
+    "home": {
+      "shirt": "#F2AB19",
+      "shorts": "#15171C",
+      "socks": "#15171C",
+      "trim": "#15171C",
+      "pattern": "Plain",
+      "colors": "Gold / Black",
+      "source": "https://www.footballkitarchive.com/cambridge-united-2026-27-home-kit-489255/",
+      "stripSource": "https://www.footballshirtculture.com/new-kits/cambridge-united-jersey-26-27-home-umbro.html?ml=1"
+    },
+    "away": {
+      "shirt": "#82C9EF",
+      "shorts": "#82C9EF",
+      "socks": "#82C9EF",
+      "trim": "#122342",
+      "pattern": "Plain",
+      "colors": "Sky blue / Navy / Gold",
+      "source": "https://www.footballkitarchive.com/cambridge-united-2026-27-away-kit-490270/",
+      "stripSource": "https://footballshirtculture.com/new-kits/cambridge-united-jersey-26-27-away-umbro.html"
+    }
+  },
+  "doncaster_rovers_current": {
+    "home": {
+      "shirt": "#D71C30",
+      "shorts": "#D71C30",
+      "socks": "#D71C30",
+      "trim": "#FAFAF8",
+      "pattern": "Hoops",
+      "colors": "Red / White / Gold",
+      "source": "https://www.footballkitarchive.com/doncaster-rovers-2026-27-home-kit-486692/",
+      "stripSource": "https://www.footyheadlines.com/3395652026/doncaster-rovers-26-27-home-kit-revealed.html"
+    },
+    "away": {
+      "shirt": "#1453B4",
+      "shorts": "#1453B4",
+      "socks": "#1453B4",
+      "trim": "#DCAD53",
+      "pattern": "Plain",
+      "colors": "Blue / Gold / Black",
+      "source": "https://www.footballkitarchive.com/doncaster-rovers-2026-27-away-kit-492608/"
+    }
+  },
+  "huddersfield_town_current": {
+    "home": {
+      "shirt": "#82C9EF",
+      "shorts": "#FAFAF8",
+      "socks": "#15171C",
+      "trim": "#FAFAF8",
+      "pattern": "Stripes",
+      "colors": "Sky blue / White / Red",
+      "source": "https://www.footballkitarchive.com/huddersfield-town-2026-27-home-kit-488149/",
+      "stripSource": "https://www.footyheadlines.com/2993809116/huddersfield-town-26-27-home-kit-released.html"
+    },
+    "away": {
+      "shirt": "#D71C30",
+      "shorts": "#15171C",
+      "socks": "#D71C30",
+      "trim": "#15171C",
+      "pattern": "Stripes",
+      "colors": "Red / Black",
+      "source": "https://www.footballkitarchive.com/huddersfield-town-2026-27-away-kit-491767/",
+      "stripSource": "https://www.footyheadlines.com/0212557789/huddersfield-town-26-27-away-kit-released.html"
+    }
+  },
+  "leicester_city_current": {
+    "home": {
+      "shirt": "#1453B4",
+      "shorts": "#1453B4",
+      "socks": "#1453B4",
+      "trim": "#FAFAF8",
+      "pattern": "Graphic",
+      "colors": "Blue / White",
+      "source": "https://www.footballkitarchive.com/leicester-city-2026-27-home-kit-538655/",
+      "stripSource": "https://www.footballshirtculture.com/new-kits/leicester-city-jersey-26-27-home-adidas.html"
+    },
+    "away": {
+      "shirt": "#761B39",
+      "shorts": "#F4EAD6",
+      "socks": "#761B39",
+      "trim": "#FAFAF8",
+      "pattern": "Graphic",
+      "colors": "Claret / White / Gold",
+      "source": "https://www.footballkitarchive.com/leicester-city-2026-27-away-kit-538654/",
+      "stripSource": "https://www.footballshirtculture.com/new-kits/leicester-city-jersey-26-27-away-adidas.html?ml=1"
+    }
+  },
+  "leyton_orient_current": {
+    "home": {
+      "shirt": "#D71C30",
+      "shorts": "#D71C30",
+      "socks": "#D71C30",
+      "trim": "#FAFAF8",
+      "pattern": "Single stripe",
+      "colors": "Red / White",
+      "source": "https://www.footballkitarchive.com/leyton-orient-2026-27-home-kit-501883/"
+    },
+    "away": {
+      "shirt": "#FAFAF8",
+      "shorts": "#FAFAF8",
+      "socks": "#FAFAF8",
+      "trim": "#D71C30",
+      "pattern": "Graphic",
+      "colors": "White / Red",
+      "source": "https://www.footballkitarchive.com/leyton-orient-2026-27-away-kit-491782/",
+      "stripSource": "https://www.footyheadlines.com/4750750211/leyton-orient-26-27-away-kit-released.html"
+    }
+  },
+  "luton_town_current": {
+    "home": {
+      "shirt": "#F58220",
+      "shorts": "#122342",
+      "socks": "#F58220",
+      "trim": "#122342",
+      "pattern": "Contrasting sleeves",
+      "colors": "Orange / Navy / White",
+      "source": "https://www.footballkitarchive.com/luton-town-2026-27-home-kit-498313/"
+    },
+    "away": {
+      "shirt": "#FAFAF8",
+      "shorts": "#FAFAF8",
+      "socks": "#122342",
+      "trim": "#15171C",
+      "pattern": "Plain",
+      "colors": "White / Black / Orange",
+      "source": "https://www.footballkitarchive.com/luton-town-2026-27-away-kit-492893/",
+      "stripSource": "https://www.footballshirtculture.com/new-kits/luton-town-jersey-26-27-away-reflo.html?ml=1"
+    }
+  },
+  "mansfield_town_current": {
+    "home": {
+      "shirt": "#F7AC14",
+      "shorts": "#F7AA23",
+      "socks": "#F7AA23",
+      "trim": "#1453B4",
+      "pattern": "Graphic",
+      "colors": "Yellow / Blue",
+      "source": "https://www.footballkitarchive.com/mansfield-town-2026-27-home-kit-486683/",
+      "stripSource": "https://www.footballshirtculture.com/new-kits/mansfield-town-jersey-26-27-home-errea.html"
+    },
+    "away": {
+      "shirt": "#FAFAF8",
+      "shorts": "#FAFAF8",
+      "socks": "#FAFAF8",
+      "trim": "#122342",
+      "pattern": "Graphic",
+      "colors": "White / Navy / Sky blue",
+      "source": "https://www.footballkitarchive.com/mansfield-town-2026-27-away-kit-492307/"
+    }
+  },
+  "mk_dons_current": {
+    "home": {
+      "shirt": "#FAFAF8",
+      "shorts": "#FAFAF8",
+      "socks": "#FAFAF8",
+      "trim": "#DCAD53",
+      "pattern": "Graphic",
+      "colors": "White / Gold",
+      "source": "https://www.footballkitarchive.com/mk-dons-2026-27-home-kit-498268/",
+      "stripSource": "https://www.footballshirtculture.com/new-kits/milton-keynes-dons-jersey-26-27-home-reebok.html?ml=1"
+    },
+    "away": {
+      "shirt": "#15171C",
+      "shorts": "#15171C",
+      "socks": "#15171C",
+      "trim": "#D71C30",
+      "pattern": "Graphic",
+      "colors": "Black / Red / White",
+      "source": "https://www.footballkitarchive.com/mk-dons-2026-27-away-kit-505198/",
+      "stripSource": "https://www.footballshirtculture.com/new-kits/milton-keynes-dons-jersey-26-27-away-reebok.html?jpage=3"
+    }
+  },
+  "notts_county_current": {
+    "home": {
+      "shirt": "#15171C",
+      "shorts": "#15171C",
+      "socks": "#15171C",
+      "trim": "#FAFAF8",
+      "pattern": "Stripes",
+      "colors": "Black / White",
+      "source": "https://www.footballkitarchive.com/notts-county-2026-27-home-kit-496759/"
+    },
+    "away": {
+      "shirt": "#F49AB8",
+      "shorts": "#F49AB8",
+      "socks": "#F49AB8",
+      "trim": "#15171C",
+      "pattern": "Plain",
+      "colors": "Pink / Black",
+      "source": "https://www.footballkitarchive.com/notts-county-2026-27-away-kit-513645/"
+    }
+  },
+  "oxford_united_current": {
+    "home": {
+      "shirt": "#FFDA24",
+      "shorts": "#122342",
+      "socks": "#FFDA24",
+      "trim": "#122342",
+      "pattern": "Chest band",
+      "colors": "Yellow / Navy",
+      "source": "https://www.footballkitarchive.com/oxford-united-2026-27-home-kit-495601/",
+      "stripSource": "https://www.footballshirtculture.com/new-kits/oxford-united-jersey-26-27-home-macron.html?ml=1"
+    },
+    "away": {
+      "shirt": "#FAFAF8",
+      "shorts": "#FAFAF8",
+      "socks": "#FAFAF8",
+      "trim": "#FFDA24",
+      "pattern": "Hoops",
+      "colors": "White / Yellow / Navy",
+      "source": "https://www.footballkitarchive.com/oxford-united-2026-27-away-kit-503602/",
+      "stripSource": "https://www.footyheadlines.com/8798984149/oxford-united-26-27-away-kit-released.html"
+    }
+  },
+  "peterborough_united_current": {
+    "home": {
+      "shirt": "#1453B4",
+      "shorts": "#1453B4",
+      "socks": "#1453B4",
+      "trim": "#FAFAF8",
+      "pattern": "Plain",
+      "colors": "Blue / White",
+      "source": "https://www.footballkitarchive.com/peterborough-united-2026-27-home-kit-486543/",
+      "stripSource": "https://www.footballshirtculture.com/new-kits/peterborough-united-jersey-26-27-home-puma.html?ml=1"
+    },
+    "away": {
+      "shirt": "#15171C",
+      "shorts": "#15171C",
+      "socks": "#15171C",
+      "trim": "#F49AB8",
+      "pattern": "Plain",
+      "colors": "Black / Pink",
+      "source": "https://www.footballkitarchive.com/peterborough-united-2026-27-away-kit-492868/",
+      "stripSource": "https://www.footballshirtculture.com/new-kits/peterborough-united-jersey-26-27-away-puma.html"
+    }
+  },
+  "reading_current": {
+    "home": {
+      "shirt": "#FAFAF8",
+      "shorts": "#FAFAF8",
+      "socks": "#1453B4",
+      "trim": "#1453B4",
+      "pattern": "Hoops",
+      "colors": "White / Blue / Red",
+      "source": "https://www.footballkitarchive.com/reading-fc-2026-27-home-kit-500667/",
+      "stripSource": "https://www.footyheadlines.com/9016850386/reading-26-27-home-kit-released.html"
+    },
+    "away": {
+      "shirt": "#122342",
+      "shorts": "#122342",
+      "socks": "#122342",
+      "trim": "#087447",
+      "pattern": "Plain",
+      "colors": "Navy / Green",
+      "source": "https://www.footballkitarchive.com/reading-fc-2026-27-away-kit-505177/",
+      "stripSource": "https://www.footballshirtculture.com/new-kits/reading-jersey-26-27-away-macron.html?ml=1"
+    }
+  },
+  "sheffield_wednesday_current": {
+    "home": {
+      "shirt": "#1453B4",
+      "shorts": "#15171C",
+      "socks": "#1453B4",
+      "trim": "#FAFAF8",
+      "pattern": "Stripes",
+      "colors": "Blue / White / Yellow",
+      "source": "https://www.footballkitarchive.com/sheffield-wednesday-2026-27-home-kit-494391/",
+      "stripSource": "https://www.footballshirtculture.com/new-kits/sheffield-wednesday-jersey-26-27-home-umbro.html?ml=1"
+    },
+    "away": {
+      "shirt": "#FFDA24",
+      "shorts": "#FFDA24",
+      "socks": "#FFDA24",
+      "trim": "#15171C",
+      "pattern": "Stripes",
+      "colors": "Yellow / Black / White",
+      "source": "https://www.footballkitarchive.com/sheffield-wednesday-2026-27-away-kit-500824/",
+      "stripSource": "https://www.footballshirtculture.com/new-kits/sheffield-wednesday-jersey-26-27-away-umbro.html?ml=1"
+    }
+  },
+  "stevenage_current": {
+    "home": {
+      "shirt": "#FAFAF8",
+      "shorts": "#FAFAF8",
+      "socks": "#D71C30",
+      "trim": "#D71C30",
+      "pattern": "Graphic",
+      "colors": "White / Red / Gray",
+      "source": "https://www.footballkitarchive.com/stevenage-fc-2026-27-home-kit-491777/"
+    },
+    "away": {
+      "shirt": "#15171C",
+      "shorts": "#15171C",
+      "socks": "#15171C",
+      "trim": "#82C9EF",
+      "pattern": "Plain",
+      "colors": "Black / Sky blue / Gray",
+      "source": "https://www.footballkitarchive.com/stevenage-fc-2026-27-away-kit-499233/"
+    }
+  },
+  "stockport_county_current": {
+    "home": {
+      "shirt": "#1453B4",
+      "shorts": "#FAFAF8",
+      "socks": "#1453B4",
+      "trim": "#D71C30",
+      "pattern": "Graphic",
+      "colors": "Blue / Red",
+      "source": "https://www.footballkitarchive.com/stockport-county-2026-27-home-kit-493087/"
+    },
+    "away": {
+      "shirt": "#15171C",
+      "shorts": "#15171C",
+      "socks": "#15171C",
+      "trim": "#737881",
+      "pattern": "Plain",
+      "colors": "Black / Gray",
+      "source": "https://www.footballkitarchive.com/stockport-county-2026-27-away-kit-499719/",
+      "stripSource": "https://www.footyheadlines.com/0075207177/stockport-county-26-27-away-kit-released.html"
+    }
+  },
+  "wigan_athletic_current": {
+    "home": {
+      "shirt": "#1260AA",
+      "shorts": "#1453B4",
+      "socks": "#1453B4",
+      "trim": "#55ABE1",
+      "pattern": "Stripes",
+      "colors": "Blue / Blue / White",
+      "source": "https://www.footballkitarchive.com/wigan-athletic-2026-27-home-kit-492442/",
+      "stripSource": "https://www.footyheadlines.com/2026/07/wigan-26-27-home-kit.html"
+    },
+    "away": {
+      "shirt": "#737881",
+      "shorts": "#15171C",
+      "socks": "#15171C",
+      "trim": "#15171C",
+      "pattern": "Graphic",
+      "colors": "Gray / Black",
+      "source": "https://www.footballkitarchive.com/wigan-athletic-2026-27-away-kit-496191/",
+      "stripSource": "https://www.footyheadlines.com/4235527308/no-more-puma-o-neills-wigan-athletic-26-27-away-kit-released.html"
+    }
+  },
+  "wycombe_wanderers_current": {
+    "home": {
+      "shirt": "#82C9EF",
+      "shorts": "#122342",
+      "socks": "#82C9EF",
+      "trim": "#122342",
+      "pattern": "Quarters",
+      "colors": "Sky blue / Navy",
+      "source": "https://www.footballkitarchive.com/wycombe-wanderers-2026-27-home-kit-479071/",
+      "stripSource": "https://www.footyheadlines.com/1353533950/wycombe-wanderers-26-27-home-away-kits-released.html"
+    },
+    "away": {
+      "shirt": "#F49AB8",
+      "shorts": "#122342",
+      "socks": "#122342",
+      "trim": "#122342",
+      "pattern": "Plain",
+      "colors": "Pink / Navy",
+      "source": "https://www.footballkitarchive.com/wycombe-wanderers-2026-27-away-kit-485270/"
+    }
+  },
+  "athletic_current": {
+    "home": {
+      "shirt": "#D71C30",
+      "shorts": "#15171C",
+      "socks": "#15171C",
+      "trim": "#FAFAF8",
+      "pattern": "Stripes",
+      "colors": "Red / White / Black",
+      "source": "https://www.footballkitarchive.com/athletic-club-2026-27-home-kit-484446/",
+      "stripSource": "https://www.footballshirtculture.com/new-kits/athletic-club-jersey-26-27-home-castore.html?jpage=3"
+    },
+    "away": {
+      "shirt": "#15171C",
+      "shorts": "#15171C",
+      "socks": "#15171C",
+      "trim": "#D71C30",
+      "pattern": "Plain",
+      "colors": "Black / Red / White",
+      "source": "https://www.footballkitarchive.com/athletic-club-2026-27-away-kit-488145/"
+    }
+  },
+  "osasuna_current": {
+    "home": {
+      "shirt": "#D71C30",
+      "shorts": "#1453B4",
+      "socks": "#15171C",
+      "trim": "#1453B4",
+      "pattern": "Plain",
+      "colors": "Red / Blue",
+      "source": "https://www.footballkitarchive.com/ca-osasuna-2026-27-home-kit-492549/",
+      "stripSource": "https://www.footyheadlines.com/9482991806/osasuna-26-27-home-kit-released.html"
+    },
+    "away": {
+      "shirt": "#FAFAF8",
+      "shorts": "#FAFAF8",
+      "socks": "#FAFAF8",
+      "trim": "#82C9EF",
+      "pattern": "Chest band",
+      "colors": "White / Sky blue / Navy",
+      "source": "https://www.footballkitarchive.com/ca-osasuna-2026-27-away-kit-496421/"
+    }
+  },
+  "atletico_current": {
+    "home": {
+      "shirt": "#D71C30",
+      "shorts": "#1453B4",
+      "socks": "#1453B4",
+      "trim": "#FAFAF8",
+      "pattern": "Stripes",
+      "colors": "Red / White / Blue",
+      "source": "https://www.footballkitarchive.com/atletico-madrid-2026-27-home-kit-490215/",
+      "stripSource": "https://www.footyheadlines.com/2026/02/new-atletico-madrid-26-27-home-kit.html"
+    },
+    "away": {
+      "shirt": "#15171C",
+      "shorts": "#15171C",
+      "socks": "#15171C",
+      "trim": "#087447",
+      "pattern": "Plain",
+      "colors": "Black / Green",
+      "source": "https://www.footballkitarchive.com/atletico-madrid-2026-27-away-kit-470453/",
+      "stripSource": "https://www.footyheadlines.com/2025/08/atm-26-27-away-kit.html"
+    }
+  },
+  "alaves_current": {
+    "home": {
+      "shirt": "#1453B4",
+      "shorts": "#1453B4",
+      "socks": "#FAFAF8",
+      "trim": "#FAFAF8",
+      "pattern": "Stripes",
+      "colors": "Blue / White",
+      "source": "https://www.footballkitarchive.com/deportivo-alaves-2026-27-home-kit-491731/"
+    },
+    "away": {
+      "shirt": "#15171C",
+      "shorts": "#15171C",
+      "socks": "#15171C",
+      "trim": "#F49AB8",
+      "pattern": "Graphic",
+      "colors": "Black / Pink",
+      "source": "https://www.footballkitarchive.com/deportivo-alaves-2026-27-away-kit-492205/"
+    }
+  },
+  "elche_current": {
+    "home": {
+      "shirt": "#FAFAF8",
+      "shorts": "#FAFAF8",
+      "socks": "#FAFAF8",
+      "trim": "#087447",
+      "pattern": "Chest band",
+      "colors": "White / Green / Black",
+      "source": "https://www.footballkitarchive.com/elche-cf-2026-27-home-kit-515546/"
+    },
+    "away": {
+      "shirt": "#673093",
+      "shorts": "#673093",
+      "socks": "#673093",
+      "trim": "#A782E5",
+      "pattern": "Graphic",
+      "colors": "Purple / Purple / Gold",
+      "source": "https://www.footballkitarchive.com/elche-cf-2026-27-away-kit-506869/",
+      "stripSource": "https://www.footyheadlines.com/5168214644/elche-26-27-away-kit-released.html"
+    }
+  },
+  "barcelona_current": {
+    "home": {
+      "shirt": "#113889",
+      "shorts": "#113889",
+      "socks": "#113889",
+      "trim": "#A01340",
+      "pattern": "Stripes",
+      "colors": "Blue / Red / Yellow",
+      "source": "https://www.footballkitarchive.com/fc-barcelona-2026-27-home-kit-426971/"
+    },
+    "away": {
+      "shirt": "#15171C",
+      "shorts": "#673093",
+      "socks": "#673093",
+      "trim": "#673093",
+      "pattern": "Gradient",
+      "colors": "Black / Purple",
+      "source": "https://www.footballkitarchive.com/fc-barcelona-2026-27-away-kit-471864/",
+      "stripSource": "https://www.footyheadlines.com/2025/08/new-fc-barcelona-26-27-away-kit.html"
+    }
+  },
+  "getafe_current": {
+    "home": {
+      "shirt": "#1453B4",
+      "shorts": "#1453B4",
+      "socks": "#1453B4",
+      "trim": "#122342",
+      "pattern": "Plain",
+      "colors": "Blue / Navy",
+      "source": "https://www.footballkitarchive.com/getafe-cf-2026-27-home-kit-489561/"
+    },
+    "away": {
+      "shirt": "#761B39",
+      "shorts": "#761B39",
+      "socks": "#761B39",
+      "trim": "#FAFAF8",
+      "pattern": "Plain",
+      "colors": "Claret / White",
+      "source": "https://www.footballkitarchive.com/getafe-cf-2026-27-away-kit-489558/"
+    }
+  },
+  "levante_current": {
+    "home": {
+      "shirt": "#D71C30",
+      "shorts": "#122342",
+      "socks": "#122342",
+      "trim": "#122342",
+      "pattern": "Stripes",
+      "colors": "Red / Navy / White",
+      "source": "https://www.footballkitarchive.com/levante-ud-2026-27-home-kit-494770/",
+      "stripSource": "https://www.footballshirtculture.com/new-kits/levante-jersey-26-27-home-macron.html?jpage=6"
+    },
+    "away": {
+      "shirt": "#FAFAF8",
+      "shorts": "#F4EAD6",
+      "socks": "#F4EAD6",
+      "trim": "#15171C",
+      "pattern": "Stripes",
+      "colors": "White / Black / Claret",
+      "source": "https://www.footballkitarchive.com/levante-ud-2026-27-away-kit-494771/",
+      "stripSource": "https://www.footballshirtculture.com/new-kits/levante-jersey-26-27-away-macron.html?jpage=1"
+    }
+  },
+  "malaga_current": {
+    "home": {
+      "shirt": "#FAFAF8",
+      "shorts": "#82C9EF",
+      "socks": "#82C9EF",
+      "trim": "#82C9EF",
+      "pattern": "Stripes",
+      "colors": "White / Sky blue / Navy",
+      "source": "https://www.footballkitarchive.com/malaga-cf-2026-27-home-kit-485098/",
+      "stripSource": "https://www.footballshirtculture.com/new-kits/malaga-jersey-26-27-home-hummel.html?jpage=9"
+    },
+    "away": {
+      "shirt": "#F49AB8",
+      "shorts": "#F49AB8",
+      "socks": "#F49AB8",
+      "trim": "#F4EAD6",
+      "pattern": "Contrasting sleeves",
+      "colors": "Pink / Off-white",
+      "source": "https://www.footballkitarchive.com/malaga-cf-2026-27-away-kit-493238/"
+    }
+  },
+  "celta_current": {
+    "home": {
+      "shirt": "#82C9EF",
+      "shorts": "#FAFAF8",
+      "socks": "#82C9EF",
+      "trim": "#F4EAD6",
+      "pattern": "Plain",
+      "colors": "Sky blue / Off-white / Red",
+      "source": "https://www.footballkitarchive.com/rc-celta-de-vigo-2026-27-home-kit-491716/"
+    },
+    "away": {
+      "shirt": "#122342",
+      "shorts": "#122342",
+      "socks": "#122342",
+      "trim": "#F4EAD6",
+      "pattern": "Plain",
+      "colors": "Navy / Off-white / Red",
+      "source": "https://www.footballkitarchive.com/rc-celta-de-vigo-2026-27-away-kit-491717/"
+    }
+  },
+  "deportivo_current": {
+    "home": {
+      "shirt": "#1453B4",
+      "shorts": "#1453B4",
+      "socks": "#FAFAF8",
+      "trim": "#FAFAF8",
+      "pattern": "Stripes",
+      "colors": "Blue / White / Silver",
+      "source": "https://www.footballkitarchive.com/deportivo-de-a-coruna-2026-27-home-kit-492312/"
+    },
+    "away": {
+      "shirt": "#15171C",
+      "shorts": "#15171C",
+      "socks": "#15171C",
+      "trim": "#1453B4",
+      "pattern": "Plain",
+      "colors": "Black / Blue",
+      "source": "https://www.footballkitarchive.com/deportivo-de-a-coruna-2026-27-away-kit-495875/"
+    }
+  },
+  "espanyol_current": {
+    "home": {
+      "shirt": "#1453B4",
+      "shorts": "#1453B4",
+      "socks": "#FAFAF8",
+      "trim": "#FAFAF8",
+      "pattern": "Stripes",
+      "colors": "Blue / White / Black",
+      "source": "https://www.footballkitarchive.com/rcd-espanyol-2026-27-home-kit-511420/"
+    },
+    "away": {
+      "shirt": "#D71C30",
+      "shorts": "#D71C30",
+      "socks": "#D71C30",
+      "trim": "#FAFAF8",
+      "pattern": "Plain",
+      "colors": "Red / White / Blue",
+      "source": "https://www.footballkitarchive.com/rcd-espanyol-2026-27-away-kit-515529/"
+    }
+  },
+  "rayo_current": {
+    "home": {
+      "shirt": "#FAFAF8",
+      "shorts": "#FAFAF8",
+      "socks": "#FAFAF8",
+      "trim": "#D71C30",
+      "pattern": "Sash",
+      "colors": "White / Red / Black",
+      "source": "https://www.footballkitarchive.com/rayo-vallecano-2026-27-home-kit-505132/"
+    },
+    "away": {
+      "shirt": "#D71C30",
+      "shorts": "#D71C30",
+      "socks": "#D71C30",
+      "trim": "#15171C",
+      "pattern": "Sash",
+      "colors": "Red / Black / White",
+      "source": "https://www.footballkitarchive.com/rayo-vallecano-2026-27-away-kit-506902/",
+      "stripSource": "https://www.footyheadlines.com/6136278618/rayo-vallecano-26-27-away-kit-released.html"
+    }
+  },
+  "betis_current": {
+    "home": {
+      "shirt": "#FAFAF8",
+      "shorts": "#FAFAF8",
+      "socks": "#087447",
+      "trim": "#087447",
+      "pattern": "Stripes",
+      "colors": "White / Green / Black",
+      "source": "https://www.footballkitarchive.com/real-betis-2026-27-home-kit-484993/",
+      "stripSource": "https://www.footballshirtculture.com/new-kits/real-betis-jersey-26-27-home-hummel.html"
+    },
+    "away": {
+      "shirt": "#087447",
+      "shorts": "#087447",
+      "socks": "#087447",
+      "trim": "#DCAD53",
+      "pattern": "Half-and-half",
+      "colors": "Green / Gold",
+      "source": "https://www.footballkitarchive.com/real-betis-2026-27-away-kit-496530/"
+    }
+  },
+  "realmadrid_current": {
+    "home": {
+      "shirt": "#FAFAF8",
+      "shorts": "#FAFAF8",
+      "socks": "#FAFAF8",
+      "trim": "#087447",
+      "pattern": "Plain",
+      "colors": "White / Green / Pink",
+      "source": "https://www.footballkitarchive.com/real-madrid-2026-27-home-kit-439615/",
+      "stripSource": "https://www.footyheadlines.com/2025/08/new-real-madrid-26-27-home-kit.html"
+    },
+    "away": {
+      "shirt": "#134B3C",
+      "shorts": "#134B3C",
+      "socks": "#134B3C",
+      "trim": "#F4EAD6",
+      "pattern": "Plain",
+      "colors": "Green / Off-white",
+      "source": "https://www.footballkitarchive.com/real-madrid-2026-27-away-kit-440291/",
+      "stripSource": "https://www.footyheadlines.com/2025/08/adidas-real-madrid-26-27-away-kit.html"
+    }
+  },
+  "racing_current": {
+    "home": {
+      "shirt": "#FAFAF8",
+      "shorts": "#15171C",
+      "socks": "#087447",
+      "trim": "#087447",
+      "pattern": "Pinstripes",
+      "colors": "White / Green / Black",
+      "source": "https://www.footballkitarchive.com/racing-de-santander-2026-27-home-kit-498096/"
+    },
+    "away": {
+      "shirt": "#087447",
+      "shorts": "#087447",
+      "socks": "#087447",
+      "trim": "#DCAD53",
+      "pattern": "Pinstripes",
+      "colors": "Green / Gold",
+      "source": "https://www.footballkitarchive.com/racing-de-santander-2026-27-away-kit-498097/"
+    }
+  },
+  "realsociedad_current": {
+    "home": {
+      "shirt": "#1453B4",
+      "shorts": "#FAFAF8",
+      "socks": "#FAFAF8",
+      "trim": "#FAFAF8",
+      "pattern": "Stripes",
+      "colors": "Blue / White / Gold",
+      "source": "https://www.footyheadlines.com/8267800034/no-more-macron-real-sociedad-26-27-home-kit-released-first-by-joma.html"
+    },
+    "away": {
+      "shirt": "#15171C",
+      "shorts": "#15171C",
+      "socks": "#15171C",
+      "trim": "#FAFAF8",
+      "pattern": "Plain",
+      "colors": "Black / White",
+      "source": "https://www.footyheadlines.com/0929880080/joma-real-sociedad-26-27-away-kit-released-no-more-macron.html"
+    }
+  },
+  "sevilla_current": {
+    "home": {
+      "shirt": "#FAFAF8",
+      "shorts": "#FAFAF8",
+      "socks": "#15171C",
+      "trim": "#D71C30",
+      "pattern": "Plain",
+      "colors": "White / Red / Gold",
+      "source": "https://www.footballkitarchive.com/sevilla-fc-2026-27-home-kit-474407/",
+      "stripSource": "https://www.footballshirtculture.com/new-kits/sevilla-jersey-26-27-home-adidas.html?ml=1"
+    },
+    "away": {
+      "shirt": "#D71C30",
+      "shorts": "#D71C30",
+      "socks": "#D71C30",
+      "trim": "#FAFAF8",
+      "pattern": "Plain",
+      "colors": "Red / White / Black",
+      "source": "https://www.footballkitarchive.com/sevilla-fc-2026-27-away-kit-516823/",
+      "stripSource": "https://www.footyheadlines.com/2026/04/sevilla-26-27-away-kit.html"
+    }
+  },
+  "valencia_current": {
+    "home": {
+      "shirt": "#FAFAF8",
+      "shorts": "#15171C",
+      "socks": "#15171C",
+      "trim": "#761B39",
+      "pattern": "Plain",
+      "colors": "White / Claret",
+      "source": "https://www.footballkitarchive.com/valencia-cf-2026-27-home-kit-481603/",
+      "stripSource": "https://www.footyheadlines.com/2026/05/new-valencia-26-27-home-kit.html"
+    },
+    "away": {
+      "shirt": "#122342",
+      "shorts": "#122342",
+      "socks": "#122342",
+      "trim": "#F58220",
+      "pattern": "Plain",
+      "colors": "Navy / Orange",
+      "source": "https://www.footballkitarchive.com/valencia-cf-2026-27-away-kit-481787/"
+    }
+  },
+  "villarreal_current": {
+    "home": {
+      "shirt": "#FFDA24",
+      "shorts": "#FFDA24",
+      "socks": "#FFDA24",
+      "trim": "#122342",
+      "pattern": "Chevron",
+      "colors": "Yellow / Navy",
+      "source": "https://www.footballkitarchive.com/villarreal-cf-2026-27-home-kit-487860/",
+      "stripSource": "https://www.footyheadlines.com/2026/06/villarreal-26-27-home-kit.html"
+    },
+    "away": {
+      "shirt": "#737881",
+      "shorts": "#737881",
+      "socks": "#737881",
+      "trim": "#1453B4",
+      "pattern": "Contrasting sleeves",
+      "colors": "Gray / Blue / Yellow",
+      "source": "https://www.footballkitarchive.com/villarreal-cf-2026-27-away-kit-496469/"
+    }
+  },
+  "milan_current": {
+    "home": {
+      "shirt": "#141418",
+      "shorts": "#15171C",
+      "socks": "#15171C",
+      "trim": "#D71C30",
+      "pattern": "Stripes",
+      "colors": "Black / Red",
+      "source": "https://www.footballkitarchive.com/ac-milan-2026-27-home-kit-441608/",
+      "stripSource": "https://www.footyheadlines.com/2025/11/milan-26-27-home-kit.html"
+    },
+    "away": {
+      "shirt": "#FAFAF8",
+      "shorts": "#FAFAF8",
+      "socks": "#FAFAF8",
+      "trim": "#15171C",
+      "pattern": "Plain",
+      "colors": "White / Black / Red",
+      "source": "https://www.footballkitarchive.com/ac-milan-2026-27-away-kit-444078/",
+      "stripSource": "https://www.footballshirtculture.com/new-kits/ac-milan-jersey-26-27-away-puma.html?ml=1"
+    }
+  },
+  "monza_current": {
+    "home": {
+      "shirt": "#D71C30",
+      "shorts": "#D71C30",
+      "socks": "#D71C30",
+      "trim": "#FAFAF8",
+      "pattern": "Plain",
+      "colors": "Red / White",
+      "source": "https://www.footballkitarchive.com/ac-monza-2026-27-home-kit-519619/"
+    },
+    "away": {
+      "shirt": "#FAFAF8",
+      "shorts": "#FAFAF8",
+      "socks": "#FAFAF8",
+      "trim": "#D71C30",
+      "pattern": "Plain",
+      "colors": "White / Red",
+      "source": "https://www.footballkitarchive.com/ac-monza-2026-27-away-kit-519841/"
+    }
+  },
+  "fiorentina_current": {
+    "home": {
+      "shirt": "#673093",
+      "shorts": "#673093",
+      "socks": "#673093",
+      "trim": "#FAFAF8",
+      "pattern": "Plain",
+      "colors": "Purple / White",
+      "source": "https://www.footballkitarchive.com/acf-fiorentina-2026-27-home-kit-493382/",
+      "stripSource": "https://www.footballshirtculture.com/new-kits/fiorentina-jersey-26-27-home-joma.html?ml=1"
+    },
+    "away": {
+      "shirt": "#FAFAF8",
+      "shorts": "#FAFAF8",
+      "socks": "#FAFAF8",
+      "trim": "#673093",
+      "pattern": "Plain",
+      "colors": "White / Purple",
+      "source": "https://www.footballkitarchive.com/acf-fiorentina-2026-27-away-kit-493381/",
+      "stripSource": "https://www.footballshirtculture.com/new-kits/fiorentina-jersey-26-27-away-joma.html"
+    }
+  },
+  "roma_current": {
+    "home": {
+      "shirt": "#8C1D2B",
+      "shorts": "#8C1D2B",
+      "socks": "#8C1D2B",
+      "trim": "#F2AD38",
+      "pattern": "Plain",
+      "colors": "Red / Claret / Yellow",
+      "source": "https://www.footballkitarchive.com/as-roma-2026-27-home-kit-429595/",
+      "stripSource": "https://www.footyheadlines.com/2025/09/as-roma-26-27-home-kit.html?V4GIR=mdP8A"
+    },
+    "away": {
+      "shirt": "#F4EAD6",
+      "shorts": "#F4EAD6",
+      "socks": "#F4EAD6",
+      "trim": "#FFDA24",
+      "pattern": "Chest band",
+      "colors": "Off-white / Yellow / Claret",
+      "source": "https://www.footballkitarchive.com/as-roma-2026-27-away-kit-429188/"
+    }
+  },
+  "atalanta_current": {
+    "home": {
+      "shirt": "#15171C",
+      "shorts": "#15171C",
+      "socks": "#15171C",
+      "trim": "#1453B4",
+      "pattern": "Stripes",
+      "colors": "Black / Blue / White",
+      "source": "https://www.footballkitarchive.com/atalanta-bc-2026-27-home-kit-496447/",
+      "stripSource": "https://www.footyheadlines.com/7302337265/atalanta-26-27-home-kit-released-new-logo.html"
+    },
+    "away": {
+      "shirt": "#FAFAF8",
+      "shorts": "#FAFAF8",
+      "socks": "#FAFAF8",
+      "trim": "#1453B4",
+      "pattern": "Graphic",
+      "colors": "White / Blue / Navy",
+      "source": "https://www.footballkitarchive.com/atalanta-bc-2026-27-away-kit-498248/",
+      "stripSource": "https://www.footyheadlines.com/8709806937/atalanta-26-27-away-kit-released.html"
+    }
+  },
+  "bologna_current": {
+    "home": {
+      "shirt": "#122342",
+      "shorts": "#FAFAF8",
+      "socks": "#122342",
+      "trim": "#D71C30",
+      "pattern": "Stripes",
+      "colors": "Navy / Red",
+      "source": "https://www.footballkitarchive.com/bologna-fc-2026-27-home-kit-484539/",
+      "stripSource": "https://www.footballshirtculture.com/new-kits/bologna-jersey-26-27-home-macron.html?jpage=4"
+    },
+    "away": {
+      "shirt": "#FAFAF8",
+      "shorts": "#FAFAF8",
+      "socks": "#FAFAF8",
+      "trim": "#122342",
+      "pattern": "Plain",
+      "colors": "White / Navy / Red",
+      "source": "https://www.footballkitarchive.com/bologna-fc-2026-27-away-kit-494463/"
+    }
+  },
+  "cagliari_current": {
+    "home": {
+      "shirt": "#D71C30",
+      "shorts": "#122342",
+      "socks": "#122342",
+      "trim": "#1453B4",
+      "pattern": "Half-and-half",
+      "colors": "Red / Blue",
+      "source": "https://www.footballkitarchive.com/cagliari-calcio-2026-27-home-kit-499635/",
+      "stripSource": "https://www.footyheadlines.com/4832275499/cagliari-26-27-home-kit-released.html"
+    },
+    "away": {
+      "shirt": "#FAFAF8",
+      "shorts": "#FAFAF8",
+      "socks": "#FAFAF8",
+      "trim": "#122342",
+      "pattern": "Contrasting sleeves",
+      "colors": "White / Navy / Red",
+      "source": "https://www.footballkitarchive.com/cagliari-calcio-2026-27-away-kit-483351/"
+    }
+  },
+  "como_current": {
+    "home": {
+      "shirt": "#1453B4",
+      "shorts": "#FAFAF8",
+      "socks": "#1453B4",
+      "trim": "#FAFAF8",
+      "pattern": "Pinstripes",
+      "colors": "Blue / White / Red",
+      "source": "https://www.footballkitarchive.com/como-1907-2026-27-home-kit-472869/",
+      "stripSource": "https://www.footballshirtculture.com/new-kits/como-jersey-26-27-home-adidas.html?jpage=11"
+    },
+    "away": {
+      "shirt": "#FAFAF8",
+      "shorts": "#122342",
+      "socks": "#FAFAF8",
+      "trim": "#122342",
+      "pattern": "Plain",
+      "colors": "White / Navy",
+      "source": "https://www.footballkitarchive.com/como-1907-2026-27-away-kit-505609/",
+      "stripSource": "https://www.footballshirtculture.com/new-kits/como-jersey-26-27-away-adidas.html?jpage=4"
+    }
+  },
+  "inter_current": {
+    "home": {
+      "shirt": "#15171C",
+      "shorts": "#15171C",
+      "socks": "#15171C",
+      "trim": "#1453B4",
+      "pattern": "Stripes",
+      "colors": "Black / Blue / Yellow",
+      "source": "https://www.footballkitarchive.com/inter-milan-2026-27-home-kit-441194/",
+      "stripSource": "https://www.footyheadlines.com/2025/08/inter-milan-26-27-home-kit.html"
+    },
+    "away": {
+      "shirt": "#FAFAF8",
+      "shorts": "#FAFAF8",
+      "socks": "#FAFAF8",
+      "trim": "#122342",
+      "pattern": "Pinstripes",
+      "colors": "White / Navy",
+      "source": "https://www.footballkitarchive.com/inter-milan-2026-27-away-kit-441371/",
+      "stripSource": "https://www.footballshirtculture.com/new-kits/inter-milan-jersey-26-27-away-nike.html?jpage=8"
+    }
+  },
+  "frosinone_current": {
+    "home": {
+      "shirt": "#FFDA24",
+      "shorts": "#FFDA24",
+      "socks": "#FFDA24",
+      "trim": "#1453B4",
+      "pattern": "Plain",
+      "colors": "Yellow / Blue",
+      "source": "https://www.footballkitarchive.com/frosinone-calcio-2026-27-home-kit-506314/"
+    },
+    "away": {
+      "shirt": "#FAFAF8",
+      "shorts": "#FAFAF8",
+      "socks": "#FAFAF8",
+      "trim": "#122342",
+      "pattern": "Plain",
+      "colors": "White / Navy / Yellow",
+      "source": "https://www.footballkitarchive.com/frosinone-calcio-2026-27-away-kit-506313/"
+    }
+  },
+  "genoa_current": {
+    "home": {
+      "shirt": "#D71C30",
+      "shorts": "#122342",
+      "socks": "#122342",
+      "trim": "#122342",
+      "pattern": "Half-and-half",
+      "colors": "Red / Navy",
+      "source": "https://www.footballkitarchive.com/genoa-cfc-2026-27-home-kit-495842/"
+    },
+    "away": {
+      "shirt": "#F4EAD6",
+      "shorts": "#F4EAD6",
+      "socks": "#F4EAD6",
+      "trim": "#D71C30",
+      "pattern": "Plain",
+      "colors": "Off-white / Red / Navy",
+      "source": "https://www.footballkitarchive.com/genoa-cfc-2026-27-away-kit-501573/"
+    }
+  },
+  "juventus_current": {
+    "home": {
+      "shirt": "#FAFAF8",
+      "shorts": "#FAFAF8",
+      "socks": "#FAFAF8",
+      "trim": "#15171C",
+      "pattern": "Stripes",
+      "colors": "White / Black / Gold",
+      "source": "https://www.footballkitarchive.com/juventus-fc-2026-27-home-kit-441206/",
+      "stripSource": "https://www.footyheadlines.com/2025/08/juventus-26-27-home-kit.html?kIJwo=IeDHk"
+    },
+    "away": {
+      "shirt": "#F49AB8",
+      "shorts": "#F49AB8",
+      "socks": "#F49AB8",
+      "trim": "#15171C",
+      "pattern": "Plain",
+      "colors": "Pink / Black / White",
+      "source": "https://www.footballkitarchive.com/juventus-fc-2026-27-away-kit-441207/"
+    }
+  },
+  "parma_current": {
+    "home": {
+      "shirt": "#FAFAF8",
+      "shorts": "#FAFAF8",
+      "socks": "#FAFAF8",
+      "trim": "#15171C",
+      "pattern": "Cross",
+      "colors": "White / Black / Yellow",
+      "source": "https://www.footballkitarchive.com/parma-calcio-2026-27-home-kit-487285/"
+    },
+    "away": {
+      "shirt": "#FFDA24",
+      "shorts": "#FFDA24",
+      "socks": "#FFDA24",
+      "trim": "#1453B4",
+      "pattern": "Hoops",
+      "colors": "Yellow / Blue",
+      "source": "https://www.footballkitarchive.com/parma-calcio-2026-27-away-kit-496571/"
+    }
+  },
+  "lazio_current": {
+    "home": {
+      "shirt": "#82C9EF",
+      "shorts": "#FAFAF8",
+      "socks": "#FAFAF8",
+      "trim": "#FAFAF8",
+      "pattern": "Plain",
+      "colors": "Sky blue / White",
+      "source": "https://www.footballkitarchive.com/ss-lazio-2026-27-home-kit-503336/",
+      "stripSource": "https://www.footballshirtculture.com/new-kits/lazio-jersey-26-27-home-mizuno.html?jpage=11"
+    },
+    "away": {
+      "shirt": "#FAFAF8",
+      "shorts": "#FAFAF8",
+      "socks": "#FAFAF8",
+      "trim": "#82C9EF",
+      "pattern": "Graphic",
+      "colors": "White / Sky blue / Navy",
+      "source": "https://www.footballkitarchive.com/ss-lazio-2026-27-away-kit-495862/"
+    }
+  },
+  "napoli_current": {
+    "home": {
+      "shirt": "#169CE2",
+      "shorts": "#FAFAF8",
+      "socks": "#169CE2",
+      "trim": "#FAFAF8",
+      "pattern": "Plain",
+      "colors": "Sky blue / White / Gold",
+      "source": "https://www.footballkitarchive.com/ssc-napoli-2026-27-home-kit-493194/"
+    },
+    "away": {
+      "shirt": "#FAFAF8",
+      "shorts": "#FAFAF8",
+      "socks": "#FAFAF8",
+      "trim": "#82C9EF",
+      "pattern": "Pinstripes",
+      "colors": "White / Sky blue",
+      "source": "https://www.footballkitarchive.com/ssc-napoli-2026-27-away-kit-498538/",
+      "stripSource": "https://www.footballshirtculture.com/new-kits/napoli-jersey-26-27-away-ea7.html"
+    }
+  },
+  "torino_current": {
+    "home": {
+      "shirt": "#761B39",
+      "shorts": "#FAFAF8",
+      "socks": "#15171C",
+      "trim": "#FAFAF8",
+      "pattern": "Graphic",
+      "colors": "Claret / White",
+      "source": "https://www.footballkitarchive.com/torino-fc-2026-27-home-kit-492540/",
+      "stripSource": "https://www.footyheadlines.com/1193346114/torino-fc-26-27-120th-anniversary-home-kit-released.html"
+    },
+    "away": {
+      "shirt": "#FAFAF8",
+      "shorts": "#FAFAF8",
+      "socks": "#FAFAF8",
+      "trim": "#D71C30",
+      "pattern": "Sash",
+      "colors": "White / Red",
+      "source": "https://www.footballkitarchive.com/torino-fc-2026-27-away-v2-kit-543593/"
+    }
+  },
+  "lecce_current": {
+    "home": {
+      "shirt": "#FFDA24",
+      "shorts": "#122342",
+      "socks": "#1453B4",
+      "trim": "#D71C30",
+      "pattern": "Stripes",
+      "colors": "Yellow / Red / Navy",
+      "source": "https://www.footballkitarchive.com/us-lecce-2026-27-home-kit-495737/"
+    },
+    "away": {
+      "shirt": "#FAFAF8",
+      "shorts": "#FAFAF8",
+      "socks": "#FAFAF8",
+      "trim": "#D71C30",
+      "pattern": "Chest band",
+      "colors": "White / Red / Yellow",
+      "source": "https://www.footballkitarchive.com/us-lecce-2026-27-away-kit-497077/"
+    }
+  },
+  "sassuolo_current": {
+    "home": {
+      "shirt": "#087447",
+      "shorts": "#15171C",
+      "socks": "#15171C",
+      "trim": "#15171C",
+      "pattern": "Stripes",
+      "colors": "Green / Black / White",
+      "source": "https://www.footballkitarchive.com/us-sassuolo-calcio-2026-27-home-kit-496740/"
+    },
+    "away": {
+      "shirt": "#FAFAF8",
+      "shorts": "#FAFAF8",
+      "socks": "#FAFAF8",
+      "trim": "#087447",
+      "pattern": "Graphic",
+      "colors": "White / Green / Black",
+      "source": "https://www.footballkitarchive.com/us-sassuolo-calcio-2026-27-away-kit-501416/"
+    }
+  },
+  "udinese_current": {
+    "home": {
+      "shirt": "#15171C",
+      "shorts": "#15171C",
+      "socks": "#15171C",
+      "trim": "#FAFAF8",
+      "pattern": "Stripes",
+      "colors": "Black / White / Gold",
+      "source": "https://www.footballkitarchive.com/udinese-calcio-2026-27-home-kit-496303/"
+    },
+    "away": {
+      "shirt": "#1453B4",
+      "shorts": "#1453B4",
+      "socks": "#1453B4",
+      "trim": "#122342",
+      "pattern": "Graphic",
+      "colors": "Blue / Navy / Yellow",
+      "source": "https://www.footballkitarchive.com/udinese-calcio-2026-27-away-kit-504723/"
+    }
+  },
+  "venezia_current": {
+    "home": {
+      "shirt": "#15171C",
+      "shorts": "#15171C",
+      "socks": "#15171C",
+      "trim": "#EB7222",
+      "pattern": "Chest band",
+      "colors": "Black / Orange / Green",
+      "source": "https://www.footballkitarchive.com/venezia-fc-2026-27-home-kit-500262/",
+      "stripSource": "https://www.footyheadlines.com/6713722634/venezia-26-27-home-kit-released.html"
+    },
+    "away": {
+      "shirt": "#F4EAD6",
+      "shorts": "#F4EAD6",
+      "socks": "#F4EAD6",
+      "trim": "#F58220",
+      "pattern": "Contrasting sleeves",
+      "colors": "Off-white / Orange / Green",
+      "source": "https://www.footballkitarchive.com/venezia-fc-2026-27-away-kit-508159/",
+      "stripSource": "https://www.footyheadlines.com/0029176233/venezia-26-27-away-kit-released.html"
+    }
+  }
+}

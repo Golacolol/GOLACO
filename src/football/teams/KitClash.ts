@@ -38,7 +38,7 @@ export function kitsClash(homeKit: TeamKit, awayHomeKit: TeamKit, threshold = 95
 
 /** Attach conventional kit PNG path for wrap textures (loader falls back if missing). */
 export function withKitShirtAsset(team: TeamRecord, kit: TeamKit, variant: "home" | "away"): TeamKit {
-  if (kit.shirtAsset?.trim()) return kit;
+  if (kit.pattern || kit.shirtAsset?.trim()) return kit;
   const url = resolveTeamKitUrl(team.id, variant, null);
   return url ? { ...kit, shirtAsset: url } : kit;
 }
@@ -86,7 +86,7 @@ function invertLightDark(hex: string): string {
   return lum > 0.55 ? "#111111" : "#ffffff";
 }
 
-function contrastNumber(hex: string): string {
+export function contrastNumber(hex: string): string {
   const c = parseHex(hex);
   if (!c) return "#ffffff";
   const lum = (0.299 * c.r + 0.587 * c.g + 0.114 * c.b) / 255;

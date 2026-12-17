@@ -1,3 +1,4 @@
+import { paintFabric } from "./ShirtFabric";
 import { kitGeometry as geo } from "./FootballerGeometry";
 import * as THREE from "three";
 import { assetUrl } from "../../core/assetUrl";
@@ -80,12 +81,13 @@ function luminance(hex: string): number {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
-function paintProceduralKitBase(ctx: CanvasRenderingContext2D, shirt: string, trim?: string): void {
+function paintProceduralKitBase(ctx: CanvasRenderingContext2D, shirt: string, trim?: string, pattern?: string): void {
   ctx.fillStyle = shirt;
   ctx.fillRect(0, 0, 512, 512);
 
   const trimCol = trim && trim.toLowerCase() !== shirt.toLowerCase() ? trim : null;
-  if (trimCol) {
+  if (trimCol && pattern) paintFabric(ctx, shirt, trimCol, pattern);
+  else if (trimCol) {
     const contrast = Math.abs(luminance(shirt) - luminance(trimCol));
     if (contrast > 0.12) {
       ctx.fillStyle = trimCol;
@@ -412,9 +414,10 @@ function kitShirtTexture(
   trim?: string,
   shirtAsset?: string | null,
   onBaseColor?: (hex: string) => void,
+  pattern?: string,
 ): THREE.CanvasTexture {
   const asset = assetUrl(shirtAsset?.trim() || "");
-  const key = `shirt|v8|${shirt}|${trim ?? ""}|${numberColor}|${num}|${asset}`;
+  const key = `shirt|v9|${pattern}|${shirt}|${trim ?? ""}|${numberColor}|${num}|${asset}`;
   const hit = kitShirtTextures.get(key);
   if (hit) {
     if (onBaseColor) {
@@ -430,7 +433,7 @@ function kitShirtTexture(
   canvas.width = 512;
   canvas.height = 512;
   const ctx = canvas.getContext("2d")!;
-  paintProceduralKitBase(ctx, shirt, trim);
+  paintProceduralKitBase(ctx, shirt, trim, pattern);
   paintKitNumberOnBackCentered(ctx, num, numberInk(shirt, numberColor));
 
   const tex = new THREE.CanvasTexture(canvas);
@@ -601,7 +604,8 @@ export function createPlayerVisual(player: Player, kit: TeamKit, keeper: boolean
   const numberCol = kit.numberColor ?? "#ffffff";
   const trimHex = kit.trim ?? numberCol;
   // Texture contains the full shirt colour. A white multiplier avoids double tinting.
-  const shirtSolidMat = std(hexColor(shirtHex), { roughness: 0.78, metalness: 0 });
+  const contrastSleeves = kit.pattern === "Contrasting sleeves";
+  const shirtSolidMat = std(hexColor(contrastSleeves ? trimHex : shirtHex), { roughness: 0.78, metalness: 0 });
   const shirtMap = kitShirtTexture(
     player.shirtNumber,
     numberCol,
@@ -613,6 +617,7 @@ export function createPlayerVisual(player: Player, kit: TeamKit, keeper: boolean
           shirtSolidMat.color.setHex(hexColor(hex));
         }
       : undefined,
+    kit.pattern,
   );
   const shirtWrapMat = std(0xffffff, {
     roughness: 0.78,
@@ -656,10 +661,39 @@ export function createPlayerVisual(player: Player, kit: TeamKit, keeper: boolean
   if (style !== "bald") {
     const cap = part(head, "hair", geo.hair, hairMat);
     cap.rotation.x = -.18;
+    if (style === "swept") {
+      const fringe = part(head, "quiff", geo.detail, hairMat, .008, .106, .041);
+      fringe.scale.set(.086,.046,.066);
+      fringe.rotation.z = .22;
+    }
+    if (style === "waves") {
+      cap.scale.set(.99,.96,.99);
+      for (let i=-2; i<=2; i++) {
+        part(head,"ridge",geo.detail,hairMat,i*.031,.126-i*i*.008,-.007).scale.set(.012,.012,.068);
+      }
+    }
+    if (style === "coils") {
+      cap.scale.set(1.04,1.24,1.06);
+      for (let i=0; i<9; i++) {
+        const a = i*2*Math.PI/9;
+        part(head,"coil",geo.detail,hairMat,.062*Math.sin(a),.13+.008*Math.sin(3*a),.071*Math.cos(a)).scale.set(.04,.048,.04);
+      }
+    }
     if (style === "curl") cap.scale.set(1.14,1.21,1.12);
     if (style === "fade") cap.scale.set(.98,.96,.99);
     part(head, "nape", geo.detail, hairMat, 0, .023, -.057).scale.set(.086,.091,.056);
     if (style === "long") part(head, "ponytail", geo.detail, hairMat, 0, -.082, -.112).scale.set(.044,.14,.047);
+  }
+
+  if (player.appearance.beard) {
+    const full = player.appearance.beard === "full";
+    const beardMat = std(hairMat.color.clone().lerp(skinMat.color, full ? .12 : .52).getHex());
+    part(head,"chin",geo.detail,beardMat,0,-.099,.051).scale.set(.059,full ? .039 : .027,.044);
+    for (const side of [-1,1]) {
+      const jaw = part(head,"jaw",geo.detail,beardMat,side*.054,-.076,.046);
+      jaw.scale.set(.024,full ? .055 : .04,.046);
+      jaw.rotation.z = -side*.44;
+    }
   }
 
   const makeArm = (side: number) => {
@@ -820,7 +854,7 @@ function attachSkinnedBody(
       const ud = shirtMap.userData as { kitBaseWaiters?: Array<(hex: string) => void>; kitBaseColor?: string };
       if (ud.kitBaseColor) applyWrap();
       else (ud.kitBaseWaiters ??= []).push(() => applyWrap());
-    } else if (kit.shirtAsset && skinned.kitMaterials.shirt.length > 0) {
+    } else if ((kit.pattern || kit.shirtAsset) && skinned.kitMaterials.shirt.length > 0) {
       const hasDedicatedShirt = skinned.kitMaterials.shirt.some((m) =>
         /shirt|jersey|cloth|outfit|gear/i.test(m.name || ""),
       );

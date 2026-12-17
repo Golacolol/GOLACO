@@ -227,7 +227,7 @@ export class Dugouts {
         dummyPlayer(side+"-sub"+i,12+i,side,"CM");
       const kind = p.isGK || i>=3 ? "sit" : i===2 ? "stretch" : "jog";
       const bib = side==="home" ? "#fbb833" : "#54deef";
-      const training = {...kit,shirt:kind==="sit"?"#253342":bib,trim:kit.shirt,shirtAsset:null,numberColor:"#142536"};
+      const training = {...kit,shirt:kind==="sit"?"#253342":bib,trim:kit.shirt,pattern:undefined,shirtAsset:null,numberColor:"#142536"};
       p.appearance.sleeveStyle = "long";
       p.mesh = createPlayerVisual(p,training,false).group;
       p.mesh.name = side+" reserve "+p.id;

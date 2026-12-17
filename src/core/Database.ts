@@ -36,6 +36,7 @@ import { CLASSIC_TEAM_DEFINITIONS, buildClassicTeamArtifacts } from "../data/cla
 import { buildEnglishLeagueFixtures, nextFixtureForTeam, todayIso } from "../data/leagueSchedule";
 import { applyTacticsToLineup, type TeamTacticsSave } from "../football/teams/TeamTactics";
 import { loadAssetPackManifest, resolvePlayerPortraitUrl } from "../data/AssetPack";
+import { seasonTeam, seasonPlayer, mergeSavedPlayer, mergeSavedTeam } from "../data/SeasonDetails";
 import playersData from "../../public/data/players.json";
 import teamsData from "../../public/data/teams.json";
 import membershipsData from "../../public/data/teamMemberships.json";
@@ -70,8 +71,8 @@ export class GameDatabase {
 
   static async load(save: SaveManager): Promise<GameDatabase> {
     const db = new GameDatabase();
-    const players = playersData as PlayerRecord[];
-    const teams = teamsData as TeamRecord[];
+    const players = (playersData as PlayerRecord[]).map(seasonPlayer);
+    const teams = (teamsData as TeamRecord[]).map(seasonTeam);
     const memberships = membershipsData as TeamMembership[];
     const lineups = lineupsData as LineupRecord[];
     const fixtures = fixturesData as FixtureRecord[];
@@ -248,11 +249,19 @@ export class GameDatabase {
   }
 
   private applySave(save: SaveManager): void {
+    const originals = new Map((playersData as PlayerRecord[]).map(p => [p.id, p]));
+    const clubs = new Map((teamsData as TeamRecord[]).map(t => [t.id, t]));
     for (const p of save.data.players as PlayerRecord[]) {
-      if (p?.id) this.players.set(p.id, { ...(this.players.get(p.id) ?? p), ...p });
+      if (!p?.id) continue;
+      const old = originals.get(p.id);
+      const current = this.players.get(p.id);
+      this.players.set(p.id, old && current ? mergeSavedPlayer(old, current, p) : { ...current, ...p });
     }
     for (const t of save.data.teams as TeamRecord[]) {
-      if (t?.id) this.teams.set(t.id, { ...(this.teams.get(t.id) ?? t), ...t });
+      if (!t?.id) continue;
+      const old = clubs.get(t.id);
+      const current = this.teams.get(t.id);
+      this.teams.set(t.id, old && current ? mergeSavedTeam(old, current, t) : { ...current, ...t });
     }
     if (save.data.memberships.length) {
       // Overlay saved memberships onto authored squads so shirt/role edits persist.

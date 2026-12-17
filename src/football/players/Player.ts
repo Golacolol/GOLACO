@@ -23,6 +23,7 @@ export class Player {
   readonly appearance: {
     skinTone: number;
     hairStyle: string;
+    beard?: string;
     hairColor: string;
     heightScale: number;
     bodyType: string;
@@ -127,6 +128,7 @@ export class Player {
     appearance?: {
       skinTone?: number;
       hairStyle?: string;
+      beard?: string;
       hairColor?: string;
       heightScale?: number;
       bodyType?: string;
@@ -152,6 +154,7 @@ export class Player {
     this.energy = new PlayerEnergy(init.attrs.stamina);
     this.appearance = {
       skinTone: init.appearance?.skinTone ?? 0.55,
+      beard: init.appearance?.beard,
       hairStyle: init.appearance?.hairStyle ?? "short",
       hairColor: init.appearance?.hairColor ?? "#1a140f",
       heightScale: init.appearance?.heightScale ?? 1,

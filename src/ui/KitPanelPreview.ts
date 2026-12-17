@@ -5,6 +5,7 @@ import * as THREE from "three";
 import type { SquadPlayer } from "../core/Database";
 import type { TeamKit } from "../data/schema";
 import { createPlayerVisual } from "../football/players/PlayerVisual";
+import { applyPhysicalToAppearance } from "../football/players/PlayerStats";
 import { Player } from "../football/players/Player";
 
 export class KitPanelPreview {
@@ -72,7 +73,8 @@ export class KitPanelPreview {
 
   showPlayer(sp: SquadPlayer, kit: TeamKit, side: "home" | "away" = "home"): void {
     if (!this.scene || !this.renderer) return;
-    const key = `${sp.player.id}|${kit.shirt}|${kit.shorts}|${kit.socks}|${kit.shirtAsset ?? ""}|${sp.shirtNumber}`;
+    const appearance = applyPhysicalToAppearance({...sp.player.appearance}, sp.player.heightCm, sp.player.weightKg);
+    const key = JSON.stringify([sp.player.id, kit, sp.shirtNumber, appearance]);
     if (this.root && this.kitKey === key) return;
     this.kitKey = key;
 
@@ -91,7 +93,7 @@ export class KitPanelPreview {
       side,
       attrs: sp.attrs,
       overall: sp.overall,
-      appearance: sp.player.appearance,
+      appearance,
     });
     const vis = createPlayerVisual(p, kit, p.isGK);
     vis.group.position.set(0, 0, 0);
