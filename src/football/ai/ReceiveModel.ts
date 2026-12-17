@@ -90,3 +90,26 @@ export function receiveIsAerialOwned(ball: Ball, incomingAerial: boolean, _hasLa
   if (incomingAerial && (ball.y > 0.85 || ball.vy > 1.15)) return true;
   return false;
 }
+
+/** Open the free shoulder as a pass arrives. Keep chasing balls played into space. */
+export function receiveStance(p: Player, ball: Ball, aim: ReceiveAim, opponents: Player[]) {
+  const speed = Math.hypot(ball.vx, ball.vz);
+  const distance = p.distTo(ball.x, ball.z);
+  if (aim.sprint || speed < 2 || p.speed > 3.6 || p.distTo(aim.x, aim.z) > 1.85 ||
+      distance > speed * (.24 + p.attrs.vision * .003) + .8 ||
+      (p.x - ball.x) * ball.vx + (p.z - ball.z) * ball.vz <= 0) return null;
+  const x = -ball.vx / speed, z = -ball.vz / speed;
+  // Score the two half-turns in the plane perpendicular to the incoming pass.
+  let bias = -z * p.attackSign * .9 + (p.z > 0 ? -1 : 1) * x * .25;
+  let room = 5;
+  for (const d of opponents) {
+    if (d.sentOff || d.sliding) continue;
+    const dx = d.x + .2 * d.vx - p.x, dz = d.z + .2 * d.vz - p.z;
+    const gap = Math.hypot(dx, dz);
+    if (gap >= 5) continue;
+    room = Math.min(room, gap);
+    bias -= (dz * x - dx * z) * (5 - gap) / Math.max(1, gap);
+  }
+  const turn = clamp(bias * 2, -1, 1) * clamp((room - .6) / 3, .16, 1);
+  return { dirX: x - z * turn, dirZ: z + x * turn };
+}

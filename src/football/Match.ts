@@ -44,7 +44,8 @@ import { isPlayStyleId, resolvePlayStyle, type PlayStyleId, type PlayStyleProfil
 import { decisionTelemetry } from "./ai/DecisionTelemetry";
 import { decideFreeKick } from "./ai/FreeKickDecision";
 import { AI_CELEBRATION_SECONDS, chooseKickOffReceiver, KICK_OFF_PASS_DELAY, USER_CELEBRATION_MAX } from "./ai/KickOff";
-import { planReceiveRun, receiveIsAerialOwned } from "./ai/ReceiveModel";
+import { planCombination, canReturn, releaseDelay, type Combination } from "./ai/CombinationPlay";
+import { receiveStance, planReceiveRun, receiveIsAerialOwned } from "./ai/ReceiveModel";
 import {
   applySetPieceShape,
   chooseSetPieceScript,
@@ -90,6 +91,7 @@ import {
   applyFacingHints,
   idleBallFacingHint,
   receiveFacingHint,
+  FACING_PRIORITY,
   turnFacingToward,
 } from "./players/FacingControl";
 import { ballSpeed, isLegalStationary, isOutOfWorld, predictLanding } from "./ball/StuckBall";
@@ -364,6 +366,7 @@ export class Match {
   private landMarker: THREE.Mesh;
   private aiAct = 0;
   private pendingPassFrom: string | null = null;
+  private combination: Combination | null = null;
   private lastPassFrom: string | null = null;
   private recentPassIds: string[] = [];
   private idleHoldT = 0;
@@ -1097,6 +1100,7 @@ export class Match {
       tuning: this.tuning,
       grip: this.env.playerGripMultiplier,
       kickOff: aiKickOff,
+      combination: this.combination,
       keeperHold: !!this.possessing?.isGK,
       setPiece: this.activeSetPieceContext(),
       forceClosers: userSide === "home" ? forceClosers : undefined,
@@ -1114,6 +1118,7 @@ export class Match {
       tuning: this.tuning,
       grip: this.env.playerGripMultiplier,
       kickOff: aiKickOff,
+      combination: this.combination,
       keeperHold: !!this.possessing?.isGK,
       setPiece: this.activeSetPieceContext(),
       forceClosers: userSide === "away" ? forceClosers : undefined,
@@ -1320,10 +1325,11 @@ export class Match {
         }
       }
     }
-    // Facing is part of simulation, not rendering. Only turn to receive
-    // within touching distance. A runner chasing a through pass looks ahead.
+    // Ground receivers already turned once in steerPassReceiver.
     for (const p of this.allPlayers()) {
       if (p.isGK || p.sliding || p.slideRecoverTimer > 0 || p.kickTimer > 0 || aiKickOff) continue;
+      if (!this.possessing && this.passTargetId === p.id &&
+          !receiveIsAerialOwned(this.ball, this.incomingAerial)) continue;
       const slow = p.speed < 1.35;
       const receiving = !this.possessing && this.passTargetId === p.id && p.distTo(this.ball.x, this.ball.z) < 2.4;
       const hint = receiving && slow ? receiveFacingHint(this.ball.vx, this.ball.vz)
@@ -1646,6 +1652,7 @@ export class Match {
   }
 
   private clearOwner(): void {
+    this.combination = null;
     if (this.possessing && this.possessionTime > 0.05) this.stats.possessionDurations.push(this.possessionTime);
     if (this.possessing) this.possessing.hasBall = false;
     for (const p of this.allPlayers()) p.hasBall = false;
@@ -1712,6 +1719,7 @@ export class Match {
       this.recentPassIds = [];
       this.assistCandidate = null;
     }
+    const play = this.combination;
     this.idleHoldT = 0;
     this.clearOwner();
     this.clearAftertouch();
@@ -1747,6 +1755,9 @@ export class Match {
         (0.08 + (1 - stat01(player.attrs.control)) * 0.1) * (0.85 + (style?.receivePatience ?? 0.45) * 0.35),
       );
     }
+    if (play && play.receiver === player && play.runner === from && !aerial && !caught) {
+      this.combination = play;
+    }
     this.possessing = player;
     player.hasBall = true;
     player.ballControlLockout = 0;
@@ -1770,7 +1781,7 @@ export class Match {
 
   private passForbidIds(passer: Player): string[] {
     const ids = this.recentPassIds.filter((id) => id !== passer.id);
-    // Always block an immediate bounce-back to the teammate who just passed it in.
+    // Keep stationary rebounds blocked, including both copies in recentPassIds.
     if (this.lastPassFrom && this.lastPassFrom !== passer.id && !ids.includes(this.lastPassFrom)) {
       ids.push(this.lastPassFrom);
     }
@@ -1780,7 +1791,10 @@ export class Match {
       // Only hard-block deeply offside mates — stretchers stay passable (risk → flag).
       if (offsideDepthM(mate, passer.x, opponents) > 2.8 && !ids.includes(mate.id)) ids.push(mate.id);
     }
-    return [...new Set(ids)];
+    const play = this.combination;
+    const allowed = play && play.receiver === passer && canReturn(play, opponents, this.ball.x)
+      ? play.runner.id : null;
+    return [...new Set(ids.filter(id => id !== allowed))];
   }
 
   private applyStillPossessionSteal(dt: number): void {
@@ -2194,6 +2208,8 @@ export class Match {
     // Thin safety gates only — scoring (incl. clear chances) lives in decideAttack.
     const passLike = action === "PASS" || action === "THROUGH" || action === "LONG_PASS" || action === "CROSS";
     const forbid = this.passForbidIds(passer);
+    const quickReturn = this.combination?.receiver === passer && this.combination.runner === passTarget &&
+      action === "PASS" && !forbid.includes(passTarget.id);
     if (passLike && !passTarget) action = "RUN";
     if (passLike && passTarget?.isGK) {
       passTarget = null;
@@ -2242,7 +2258,7 @@ export class Match {
       const vision = stat01(passer.attrs.vision);
       const patience = stallStyle?.receivePatience ?? 0.45;
       const openGrass = this.pressure < 0.34 && decision.space.score > 1.3 && decision.space.kind !== "back";
-      const dwell = openGrass
+      const dwell = quickReturn ? releaseDelay(passer) : openGrass
         ? clamp(1.85 + (1 - composure) * 0.3 + stat01(passer.attrs.pace) * 0.25 + patience * 0.4, 1.55, 2.65)
         : this.pressure > 0.55
           ? clamp(0.85 + (1 - composure) * 0.22 - patience * 0.02, 0.65, 1.2)
@@ -2458,6 +2474,7 @@ export class Match {
     ) {
       return;
     }
+    if (quickReturn && this.combination?.runner === passTarget && passType === "short") fakeBase.quickPass = 1;
     if (boxPass) fakeBase.quickPass = wideDelivery ? -1 : 1;
     this.executePass(passer, passTarget, fakeBase, passType, dir);
     if (passTarget && isBackwardPass(passer, passTarget.x, passTarget.z)) {
@@ -2933,7 +2950,9 @@ export class Match {
     if (this.recentPassIds.length > 3) this.recentPassIds.splice(0, this.recentPassIds.length - 3);
     const returnDist = target ? passer.distTo(target.x, target.z) : 99;
     // Avoid one-two loops between two close players — only invite a return if they spread.
-    passer.giveAndGoTimer = returnDist >= 10 ? 1.55 : 0.35;
+    this.combination = !openingKick && delivery === "short" && target
+      ? planCombination(passer, target, this.opponentsOf(passer)) : null;
+    passer.giveAndGoTimer = this.combination ? 2.6 : returnDist >= 10 ? 1.55 : 0.35;
     this.longPassLanding = { x: destX, z: destZ };
     this.passVector = normalize2(kick.vx, kick.vz);
     this.passTargetId = target?.id ?? null;
@@ -3824,10 +3843,12 @@ export class Match {
       frictionMul: this.tuning.ballFrictionMultiplier,
       speedMul: (moveEx.speedMul ?? 1) * (offsideTarget ? 1.08 : 1),
     });
+    const stance = !offsideTarget && receiveStance(target, this.ball, plan, this.opponentsOf(target));
     target.desiredX = plan.x;
     target.desiredZ = plan.z;
     movePlayer(target, dt, plan.x - target.x, plan.z - target.z, plan.sprint || offsideTarget, false, {
       ...moveEx,
+      facingHints: stance ? [{ ...stance, priority: FACING_PRIORITY.RECEIVE }] : undefined,
       speedMul: plan.speedMul,
       accelMul: (moveEx.accelMul ?? 1) * plan.accelMul,
     });

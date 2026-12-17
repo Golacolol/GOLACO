@@ -3,7 +3,8 @@ import type { PlayerAttributes } from "../../data/schema";
 import { Ball } from "../ball/Ball";
 import { Player } from "../players/Player";
 import { topSpeedFromPace } from "../players/PlayerMovement";
-import { planReceiveRun, receiveIsAerialOwned, receiveLeadSeconds } from "./ReceiveModel";
+import { planCombination, combinationTarget, canReturn, releaseDelay } from "./CombinationPlay";
+import { receiveStance, planReceiveRun, receiveIsAerialOwned, receiveLeadSeconds } from "./ReceiveModel";
 
 const attrs: PlayerAttributes = {
   pace: 72,
@@ -119,4 +120,57 @@ it.each([1, -1])("leads a legal run beyond the back line in direction %i", sign 
   const aim = throughBallAim(passer, runner, [back, cover]);
   expect(sign * aim.x).toBeGreaterThan(20);
   expect(sign * aim.x).toBeLessThan(38);
+});
+
+describe("Preparing a combination", () => {
+  it("opens away from pressure without turning a through-ball chase around", () => {
+    const p = makeReceiver(), defender = makeReceiver(), ball = new Ball();
+    ball.x = -3;
+    ball.vx = 12;
+    const aim = planReceiveRun(p, ball);
+    defender.z = 2;
+    expect(receiveStance(p, ball, aim, [defender])!.dirZ).toBeLessThan(0);
+    defender.z = -2;
+    expect(receiveStance(p, ball, aim, [defender])!.dirZ).toBeGreaterThan(0);
+    expect(receiveStance(p, ball, { ...aim, sprint: true }, [])).toBeNull();
+    ball.x = 1;
+    expect(receiveStance(p, ball, aim, [])).toBeNull();
+  });
+
+  it.each([1, -1])("times the run and rejects blocked or offside returns, direction %i", dir => {
+    const runner = makeReceiver(), receiver = makeReceiver(), back = makeReceiver(), keeper = makeReceiver();
+    runner.attackSign = receiver.attackSign = dir;
+    runner.giveAndGoTimer = 2;
+    receiver.z = 10;
+    keeper.x = 50 * dir;
+    back.x = 10 * dir;
+    back.z = 15;
+    const opponents = [back, keeper];
+    const play = planCombination(runner, receiver, opponents)!;
+    runner.vx = 4 * dir;
+    const waiting = combinationTarget(play, opponents, 0);
+    receiver.hasBall = true;
+    const ready = combinationTarget(play, opponents, 0);
+    expect(ready.x * dir).toBeGreaterThan(waiting.x * dir);
+    expect(ready.x * dir).toBeLessThan(10);
+    expect(canReturn(play, opponents, 0)).toBe(false);
+    runner.x = 6 * dir;
+    expect(canReturn(play, opponents, 0)).toBe(true);
+    const marker = makeReceiver();
+    marker.x = 3.5 * dir;
+    marker.z = 5;
+    expect(canReturn(play, [...opponents, marker], 0)).toBe(false);
+    back.x = 5 * dir;
+    expect(canReturn(play, opponents, 0)).toBe(false);
+    expect(canReturn(play, opponents, 7 * dir)).toBe(true);
+    runner.giveAndGoTimer = 0;
+    expect(canReturn(play, opponents, 7 * dir)).toBe(false);
+  });
+
+  it("gives a tired receiver longer to read the return", () => {
+    const p = makeReceiver();
+    const fresh = releaseDelay(p);
+    p.energy.value = .2;
+    expect(releaseDelay(p)).toBeGreaterThan(fresh);
+  });
 });

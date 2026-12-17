@@ -1,3 +1,4 @@
+import { combinationTarget, type Combination } from "./CombinationPlay";
 import { clamp } from "../../core/math";
 import type { Player } from "../players/Player";
 import { attackingSupport } from "./AttackingAI";
@@ -49,6 +50,7 @@ export function updateTeamAI(
   dt: number,
   skipIds: Set<string>,
   extras?: {
+    combination?: Combination | null;
     tuning?: GameplayTuning;
     grip?: number;
     setPiece?: SetPieceContext | null;
@@ -627,6 +629,10 @@ export function updateTeamAI(
         if (Math.abs(target.z) < Math.abs(floorZ)) target.z = target.z * 0.25 + floorZ * 0.75;
       }
     }
+    const play = extras?.combination;
+    const breakForward = play && play.runner === p && !defending && !extras?.setPiece &&
+      p.giveAndGoTimer > 0 && !p.hasBall && !wideAttack;
+    if (breakForward) target = combinationTarget(play, them, ball.x);
     let boxRun = false;
     if (wideAttack && !p.hasBall && !extras?.setPiece) {
       const role = classifyFootballRole(p);
@@ -697,7 +703,7 @@ export function updateTeamAI(
     const overlapEnergyOk = dropRole === "FB" ? p.energy.value > 0.06 : p.energy.value > 0.12;
     const wantSprint =
       (energyOk &&
-        ((boxRun && dist > 4 && (target.x - p.x) * attackSign > 0) ||
+        (((boxRun || breakForward) && dist > 4 && (target.x - p.x) * attackSign > 0) ||
           (far && defending) ||
           wideDrop ||
           (p.hasBall && dist > 14) ||

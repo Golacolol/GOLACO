@@ -260,7 +260,9 @@ export function coverTarget(
       if (ahead < 1.5 && (ahead < -5 || Math.abs(towardGoal) < 3)) continue;
       const gap = player.distTo(r.x, r.z);
       if (gap > 18) continue;
-      const threat = Math.max(0, ahead) * .35 + Math.max(0, towardGoal) * .8
+      // Recognise a runner accelerating past the ball before he gets goal-side.
+      const breaking = towardGoal > 2 && ahead > -3 && ahead < 8 && gap < 12;
+      const threat = (breaking ? aw * 2.4 : 0) + Math.max(0, ahead) * .35 + Math.max(0, towardGoal) * .8
         + (14 - gap) * .15 + (Math.abs(r.z) < 10 ? 1.8 : 0);
       if (threat > bestThreat) {
         bestThreat = threat;

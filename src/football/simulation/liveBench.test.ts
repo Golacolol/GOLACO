@@ -172,6 +172,7 @@ describe("60 Hz match regression", () => {
         "fidelity_probe",
       );
 
+      let combinations = 0, returns = 0, completedReturns = 0;
       let attempts = 0, goals = 0, passes = 0, completed = 0;
       for (const seed of [42, 7, 2026, 81]) await withSeededMathRandom(seed, async () => {
         const match = new Match(
@@ -194,11 +195,26 @@ describe("60 Hz match regression", () => {
         const target = 180;
         let sim = 0;
         let guard = 0;
+        let returnTarget: string | null = null;
         while (sim < target && match.state !== FootballState.FULL_TIME && guard < 15000) {
           intent.resetEdges();
           if (match.state === FootballState.HALF_TIME) match.update(30, intent);
           else {
+            const before = match["combination"];
+            const passesBefore = match.stats.passes;
             match.update(step, intent);
+            if (returnTarget && (match.possessing || match.passTargetId !== returnTarget)) {
+              if (match.possessing?.id === returnTarget) completedReturns++;
+              returnTarget = null;
+            }
+            if (match.stats.passes > passesBefore) {
+              if (match["combination"]) combinations++;
+              if (before && match.passTargetId === before.runner.id &&
+                  match.ball.lastTouchId === before.receiver.id) {
+                returns++;
+                returnTarget = before.runner.id;
+              }
+            }
             sim += step;
           }
           guard += 1;
@@ -211,7 +227,9 @@ describe("60 Hz match regression", () => {
         expect(match.stats.passes).toBeGreaterThan(0);
         match.dispose();
       });
-      console.log("Live 60 Hz sample", { attempts, goals, passes, completed });
+      console.log("Live 60 Hz sample", { attempts, goals, passes, completed, combinations, returns, completedReturns });
+      expect(completedReturns).toBeGreaterThan(0);
+      expect(returns).toBeLessThan(combinations);
       expect(attempts).toBeGreaterThan(0);
       expect(attempts).toBeLessThan(90);
       expect(completed / passes).toBeGreaterThan(0.5);
@@ -446,6 +464,36 @@ describe("watching a live fixture", () => {
       expect(leader.y).toBe(0);
       match["endCelebration"]();
       expect(match.allPlayers().some(p=>p.celebrating)).toBe(false);
+    } finally { match.dispose(); }
+  });
+
+  it("allows the previous passer back into play only after a clear forward run", async () => {
+    const match = await watchFixture();
+    try {
+      match.startPlay();
+      match.state = FootballState.PLAYING;
+      const runner = match.home.players.find(p => p.position === "ST")!;
+      const receiver = match.home.players.find(p => !p.isGK && p !== runner)!;
+      for (const p of match.away.players) { p.x = 28; p.z = 20; }
+      runner.x = runner.z = receiver.x = 0;
+      receiver.z = 10;
+      match.ball.x = match.ball.z = 0;
+      match["takePossession"](runner);
+      match["executePass"](runner, receiver, new InputIntent(), "short", { x: 0, z: 1 });
+      expect(match["combination"]?.runner.id).toBe(runner.id);
+      match.ball.z = 10;
+      match.ball.vx = match.ball.vz = 0;
+      match["takePossession"](receiver);
+      expect(match["passForbidIds"](receiver)).toContain(runner.id);
+      runner.x = 7;
+      runner.vx = 5;
+      expect(match["passForbidIds"](receiver)).not.toContain(runner.id);
+      const defender = match.away.players.find(p => !p.isGK)!;
+      defender.x = 4;
+      defender.z = 5;
+      expect(match["passForbidIds"](receiver)).toContain(runner.id);
+      match["takePossession"](defender);
+      expect(match["combination"]).toBeNull();
     } finally { match.dispose(); }
   });
 
