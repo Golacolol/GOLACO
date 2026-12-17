@@ -4705,9 +4705,10 @@ table .portrait { width: 36px; height: 36px; margin: 0; }
 .match-card {
   position: absolute;
   z-index: 6;
-  top: 45%;
+  top: max(12px,env(safe-area-inset-top));
   left: 50%;
-  transform: translate(-50%,-50%);
+  transform: translateX(-50%);
+  box-sizing:border-box;
   width: min(660px, 94vw);
   padding: 0 clamp(12px,3vw,28px) 16px;
   background: linear-gradient(120deg,#0e2735f7,#071621fa 60%,#102d37f7);
@@ -4788,9 +4789,46 @@ table .portrait { width: 36px; height: 36px; margin: 0; }
 .match-card-scorer { font-size:clamp(15px,2vw,19px); margin-top:9px; }
 .match-card-scorer time { color:#85f2cc; margin-left:7px; font-weight:700; }
 .match-card-scorer + .match-card-meta { font-size:10px; margin-top:4px; }
+/* The score stays centred while its two club columns fold in. */
+.match-card-clock {
+  position:absolute; top:100%; left:50%; transform:translateX(-50%);
+  padding:0 12px; background:#081c29ef; color:#8cf7d0; border-radius:0 0 6px 6px;
+  white-space:nowrap; font:700 12px/21px system-ui,sans-serif; opacity:0;
+}
+.match-card.compact {
+  width:min(244px,94vw); padding:0; border-radius:6px;
+  background:#081c29f5; box-shadow:0 4px 14px #0016244d;
+}
+.match-card.compact .match-card-clock { opacity:1; }
+.match-card.compact .match-card-teams { gap:0; }
+.match-card.compact .match-card-score {
+  font-size:19px; line-height:34px; background:#f6fbfc; color:#081c29; padding:0 13px;
+}
+.match-card.compact .match-card-sep { color:inherit; }
+.match-card.compact .match-card-club {
+  justify-content:center; padding:0; min-height:34px; border:0;
+  border-left:6px solid var(--home-strip); border-radius:6px 0 0 6px;
+}
+.match-card.compact .match-card-club.away {
+  border:0; border-right:6px solid var(--away-strip); border-radius:0 6px 6px 0;
+}
+.match-card.compact .match-card-club strong { font-size:15px; }
+.match-card.compact :is(.match-card-phase,.match-card-meta,.match-card-scorer,.match-card-scorers),
+.match-card.compact .match-card-club-text span, .match-card.compact .match-card-crest { display:none; }
 @media (prefers-reduced-motion:no-preference) {
-  .match-card:not([hidden]) .match-card-teams { animation:score-reveal .34s ease-out; }
-  .match-card-scorer { animation:score-reveal .36s .1s backwards; }
+  .match-card { transition:width .42s cubic-bezier(.22,.8,.24,1),padding .4s,border-radius .4s; }
+  .match-card-score,.match-card-club strong { transition:font-size .32s; }
+  .match-card-clock { transition:opacity .2s .22s; }
+  .match-card:not(.compact) :is(.match-card-phase,.match-card-meta,.match-card-scorer,.match-card-scorers,.match-card-crest,.match-card-club-text span) {
+    animation:score-reveal .26s .17s backwards;
+  }
+}
+@media(max-width:520px),(max-height:450px) {
+  .match-card.compact { width:min(192px,94vw); }
+  .match-card.compact .match-card-score { font-size:15px; line-height:26px; padding:0 8px; }
+  .match-card.compact .match-card-club { min-height:26px; }
+  .match-card.compact .match-card-club strong { font-size:12px; }
+  .match-card.compact .match-card-clock { font-size:10px; line-height:16px; }
 }
 @keyframes score-reveal { from { opacity:0; transform:translateY(-7px); } }
 @media (max-width:520px), (max-height:450px) {

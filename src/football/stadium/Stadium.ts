@@ -1,3 +1,4 @@
+import { playersTunnel } from "./PlayersTunnel";
 import { ARGYLE_GREEN, hiddenSides, homeCorner, parkSurrounds, mayflowerDetails, standSign, type StandSide } from "./HomePark";
 import type { Team } from "../teams/Team";
 import { dressStand } from "./StandDetails";
@@ -34,6 +35,8 @@ export class Stadium {
   readonly dugouts: Dugouts | null;
   private cuts: { object: THREE.Object3D; sides: StandSide[] }[] = [];
   private viewKey = "";
+  private readonly sightlines = new Map<StandSide, THREE.Plane>();
+  private readonly roofs = new Map<THREE.Object3D, StandSide[]>();
   private readonly benchCamera = new THREE.Vector3();
   private readonly club: THREE.Color;
   private pitch: THREE.Group;
@@ -110,6 +113,7 @@ export class Stadium {
         if (sides.length) this.cuts.push({object,sides});
       }
     }
+    this.prepareSightlines();
     if (record.environment === "park") this.buildPark();
     this.applyEnvironment(env);
     scene.add(this.group);
@@ -143,7 +147,33 @@ export class Stadium {
     }
   }
 
-  /** Cull the whole camera-side structure, including supporters and signs. */
+  /** Share a plane across every finish and crowd instance on a terrace.
+   * Materials reused on another stand need independent clipping uniforms. */
+  private prepareSightlines() {
+    const copies = new Map<string,THREE.Material>();
+    for (const {object,sides} of this.cuts) {
+      const planes = sides.map(side => {
+        if (!this.sightlines.has(side)) this.sightlines.set(side,new THREE.Plane(new THREE.Vector3(0,1,0),100));
+        return this.sightlines.get(side)!;
+      });
+      object.traverse(child => {
+        if (!(child instanceof THREE.Mesh)) return;
+        if (child.name === "standRoof") this.roofs.set(child,sides);
+        const clip = (mat:THREE.Material) => {
+          const key = mat.uuid + sides.join("/");
+          const cached = copies.get(key);
+          if (cached) return cached;
+          const result = mat.clippingPlanes ? mat.clone() : mat;
+          result.clippingPlanes = planes;
+          copies.set(key,result);
+          return result;
+        };
+        child.material = Array.isArray(child.material) ? child.material.map(clip) : clip(child.material);
+      });
+    }
+  }
+
+  /** Keep the lower terraces below the ray from the lens to the near touchline. */
   syncRoofVisibility(cam: THREE.Vector3): void {
     this.dugouts?.setCamera(this.benchCamera.set(-cam.x,cam.y,-cam.z));
     const hidden = hiddenSides(cam);
@@ -153,10 +183,20 @@ export class Stadium {
     const edgeZ = Math.abs(cam.z) - HALF_WIDTH;
     const hideEnds = edgeX > 1 && cam.y < edgeX * 1.1;
     const hideSides = edgeZ > 1 && cam.y < edgeZ * 1.1;
+    for (const [side,plane] of this.sightlines) {
+      if (!hidden.has(side)) {
+        plane.setComponents(0,1,0,100);
+        continue;
+      }
+      const end = side === "east" || side === "west";
+      const slope = Math.max(0,cam.y - 1.2) / Math.max(1,end ? edgeX : edgeZ);
+      const axis = side === "east" || side === "south" ? slope : -slope;
+      plane.setComponents(end ? axis : 0,-1,end ? 0 : axis,-slope*(end ? HALF_LENGTH : HALF_WIDTH)-.45).normalize();
+    }
     const key = [...hidden].join(",") + [hideEnds,hideSides,cam.x>0,cam.z>0].join("/");
     if (this.viewKey === key) return;
     this.viewKey = key;
-    for (const {object,sides} of this.cuts) object.visible = !sides.some(side => hidden.has(side));
+    for (const [roof,sides] of this.roofs) roof.visible = !sides.some(side => hidden.has(side));
     for (const ad of this.ads.group.children) {
       const {x,z} = ad.position;
       const end = Math.abs(x) > HALF_LENGTH;
@@ -339,11 +379,10 @@ export class Stadium {
     }
 
     if (record.tunnel) {
-      const tun = new THREE.Mesh(new THREE.BoxGeometry(6.6, 3.2, 8.5), conc);
-      tun.position.set(0, 1.6, -HALF_WIDTH - 9.2);
-      const mouth = new THREE.Mesh(new THREE.BoxGeometry(3.8, 2.4, 0.35), dark);
-      mouth.position.set(0, 1.25, -HALF_WIDTH - 4.9);
-      this.group.add(tun, mouth);
+      const tun = playersTunnel(this.club);
+      tun.position.set(0,0,-HALF_WIDTH - 4.9);
+      tun.rotation.y = Math.PI;
+      this.group.add(tun);
     }
   }
 
@@ -407,13 +446,11 @@ export class Stadium {
     terracedStand(sideLen, northRows, 0, -HALF_WIDTH - R, Math.PI, premiumSeat, opts);
     terracedStand(endLen, endRows, HALF_LENGTH + R, 0, Math.PI / 2, premiumSeat, opts);
     terracedStand(endLen, endRows, -HALF_LENGTH - R, 0, -Math.PI / 2, premiumSeat, opts);
-    // Camera sits on +Z — omit the near (south) roof so the lens never clips through it.
+    // The near roof returns for opposite and pitch-level views.
     terracedStand(sideLen, southRows, 0, HALF_WIDTH + R, 0, premiumSeat, {
       ...opts,
       rowRise: southRise,
       rowDepth: southDepth,
-      omitRoof: true,
-      cameraNearRoof: true,
     });
 
     const cornerMats = { seat: premiumSeat, aisle: whiteAcc, cladding, roof: roofMetal, fascia: goldTrim };
@@ -459,13 +496,10 @@ export class Stadium {
     }
 
     if (record.tunnel) {
-      const tun = new THREE.Mesh(new THREE.BoxGeometry(8.2, 3.6, 10), cladding);
-      tun.position.set(0, 1.8, -HALF_WIDTH - R - 1.2);
-      const mouth = new THREE.Mesh(new THREE.BoxGeometry(4.4, 2.6, 0.4), mats.dark);
-      mouth.position.set(0, 1.35, -HALF_WIDTH - R + 3.6);
-      const trim = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.28, 0.35), goldTrim);
-      trim.position.set(0, 2.85, -HALF_WIDTH - R + 3.55);
-      this.group.add(tun, mouth, trim);
+      const tun = playersTunnel(this.club);
+      tun.position.set(0,0,-HALF_WIDTH - R + 3.6);
+      tun.rotation.y = Math.PI;
+      this.group.add(tun);
     }
   }
 

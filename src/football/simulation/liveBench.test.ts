@@ -271,11 +271,14 @@ describe("watching a live fixture", () => {
       const south = stadium.crowd.sections.filter(s => s.mesh.userData.sides.includes("south"));
       expect(south.length).toBeGreaterThan(0);
       stadium.syncRoofVisibility(new THREE.Vector3(0, 13, 60));
-      expect(south.every(s => !s.mesh.visible)).toBe(true);
+      expect(south.every(s => s.mesh.visible)).toBe(true);
+      const nearPlane = stadium["sightlines"].get("south")!;
+      expect(nearPlane.distanceToPoint(new THREE.Vector3(0,2,44))).toBeGreaterThan(0);
+      expect(nearPlane.distanceToPoint(new THREE.Vector3(0,14,44))).toBeLessThan(0);
       expect(sign.parent!.visible).toBe(true);
       stadium.syncRoofVisibility(new THREE.Vector3(0, 13, -60));
       expect(south.every(s => s.mesh.visible)).toBe(true);
-      expect(sign.parent!.visible).toBe(false);
+      expect(sign.parent!.getObjectByName("standRoof")!.visible).toBe(false);
       stadium.syncRoofVisibility(new THREE.Vector3(0, 20, 0));
       expect(stadium.crowd.sections.every(s => s.mesh.visible)).toBe(true);
       expect(sign.parent!.visible).toBe(true);
@@ -577,21 +580,23 @@ describe("watching a live fixture", () => {
         stadium.group.updateMatrixWorld(true);
         names.forEach((name,i)=>{
           const stand = stadium.group.getObjectByName(name)!;
-          expect(stand.visible).toBe(!hidden.some(n=>n===i));
-          if (!stand.visible) return;
-          const bounds = new THREE.Box3().setFromObject(stand);
-          for (const tx of [-52,0,52]) for (const tz of [-34,0,34]) {
-            const target = new THREE.Vector3(tx, .11, tz);
-            const ray = new THREE.Ray(camera,target.clone().sub(camera).normalize());
-            const hit = ray.intersectBox(bounds,new THREE.Vector3());
-            expect(!hit || hit.distanceTo(camera) > target.distanceTo(camera)).toBe(true);
-          }
+          expect(stand.visible).toBe(true);
+          expect(stand.getObjectByName("standRoof")!.visible).toBe(!hidden.some(n=>n===i));
         });
+        expect(stadium.group.getObjectByName("Players' tunnel")!.children.length).toBeGreaterThan(12);
         for (const section of stadium.crowd.sections) {
-          if (!section.mesh.visible) continue;
-          const fan = section.fans[0];
-          if (z>40) expect(fan.z).toBeLessThan(40);
-          if (x>60) expect(fan.x).toBeLessThan(60);
+          expect(section.mesh.visible).toBe(true);
+          const mat = section.mesh.material as THREE.Material;
+          for (const side of section.mesh.userData.sides) {
+            const plane = stadium["sightlines"].get(side)!;
+            expect(mat.clippingPlanes).toContain(plane);
+            if (plane.normal.y >= 0) continue;
+            // Every point on a camera-to-pitch ray must be outside the retained half-space.
+            expect(plane.distanceToPoint(camera)).toBeLessThan(0);
+            for (const tx of [-52,0,52]) for (const tz of [-34,0,34]) {
+              expect(plane.distanceToPoint(new THREE.Vector3(tx,.11,tz))).toBeLessThan(0);
+            }
+          }
         }
       }
     } finally { match.dispose(); }

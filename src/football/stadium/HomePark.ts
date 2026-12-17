@@ -1,3 +1,4 @@
+import { playersTunnel } from "./PlayersTunnel";
 import * as THREE from "three";
 import { HALF_LENGTH, HALF_WIDTH } from "../constants";
 
@@ -99,9 +100,9 @@ export function mayflowerDetails(group: THREE.Group) {
   group.add(strip);
   for (const x of [-33,-11,11,33]) box(x,12.2,8.3,.18,9,.18,steel);
   // Players' entrance in the gap beside the two-tier grandstand.
-  box(48,1.66,2,5.6,3.32,8,green);
-  box(48,1.45,-2.04,4.85,2.9,.14,glass);
-  box(48,3.23,-2.13,5.7,.2,.3,steel);
+  const entrance = playersTunnel(green.color);
+  entrance.position.set(48,0,-2.1);
+  group.add(entrance);
 }
 
 /** Distant planting and service buildings seen through the open south corners. */

@@ -23,10 +23,17 @@ it("shows one live score, isolates the latest goal and restores both scorer list
   const score=parent.querySelector<HTMLElement>(".hud-score")!;
   expect(score.hidden).toBe(false);
   expect(score.querySelector(".clock")?.textContent).toContain("+2");
+  card.show(match,"kickoff");
+  const numbers = card.root.querySelector(".match-card-score");
+  card.compact(match);
+  expect(card.root.classList.contains("compact")).toBe(true);
+  expect(card.root.querySelector(".match-card-score")).toBe(numbers);
+  expect(card.root.querySelector(".match-card-clock")?.textContent).toContain("+2");
   match.state=FootballState.GOAL_CELEBRATION;
   hud["updateDom"](match,false);
   card.show(match,"goal");
   expect(score.hidden).toBe(true);
+  expect(card.root.classList.contains("compact")).toBe(false);
   expect(card.root.textContent).toContain("A. <Walker>");
   expect(card.root.textContent).toContain("(OG)");
   expect(card.root.textContent).toContain("45+1'");

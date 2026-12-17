@@ -27,7 +27,14 @@ export class CrowdFaces {
     const seats = sampleSeats(sources.flatMap(source =>
       Array.from({ length: source.count }, (_,index) => ({ source, index }))), files.length);
     const images = sampleSeats(files, seats.length);
-    void this.load(group, seats, images);
+    // A portrait page uses the same clipping planes as its stand.
+    for (const source of sources) {
+      const local: Seat[] = [], files: string[] = [];
+      seats.forEach((seat,i) => {
+        if (seat.source === source) { local.push(seat); files.push(images[i]!); }
+      });
+      if (local.length) void this.load(group, local, files);
+    }
   }
 
   private async load(group: THREE.Group, seats: Seat[], images: string[]) {
@@ -63,6 +70,8 @@ export class CrowdFaces {
       });
       geo.setAttribute("portraitCell", new THREE.InstancedBufferAttribute(offsets,2));
       const mat = new THREE.MeshBasicMaterial({ map, alphaTest: .5 });
+      const source = batch[0]!.source.material;
+      if (!Array.isArray(source)) mat.clippingPlanes = source.clippingPlanes;
       mat.customProgramCacheKey = () => "portraits" + side;
       mat.onBeforeCompile = shader => {
         shader.vertexShader = "attribute vec2 portraitCell;\n" + shader.vertexShader.replace("#include <uv_vertex>",

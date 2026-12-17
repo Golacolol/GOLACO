@@ -24,6 +24,7 @@ export function shouldFadeMatchCard(secondsLeft: number, lead = MATCH_CARD_FADE_
 export class MatchCard {
   readonly root: HTMLElement;
   private shownKey = "";
+  private clock?: HTMLElement;
 
   constructor(parent: HTMLElement) {
     this.root = document.createElement("div");
@@ -34,7 +35,9 @@ export class MatchCard {
 
   show(match: Match, phase: MatchCardPhase): void {
     const key = `${match.home.record.id}|${match.away.record.id}|${phase}|${match.homeScore}|${match.awayScore}|${match.goals.length}`;
-    if (!this.root.hidden && this.shownKey === key) return;
+    if (!this.root.hidden && this.shownKey === key && !this.root.classList.contains("compact")) return;
+    const previousHeight = this.root.hidden ? 0 : this.root.offsetHeight;
+    this.root.classList.remove("compact");
     this.shownKey = key;
     this.root.classList.remove("fade-out");
     this.root.hidden = false;
@@ -59,6 +62,7 @@ export class MatchCard {
     const away = match.away.record;
     const label = goal ? `GOAL · ${escapeHtml((goal.scoringTeam === "home" ? home : away).name)}` : matchCardLabel(phase);
     this.root.innerHTML = `
+      <time class="match-card-clock"></time>
       <div class="match-card-phase">${label}</div>
       <div class="match-card-teams">
         <div class="match-card-club">
@@ -85,6 +89,37 @@ export class MatchCard {
       ${goal ? (match.autoplay ? "" : '<div class="match-card-meta">Enter / Space to continue</div>') :
         `<div class="match-card-meta">${escapeHtml(match.stadium.record.name)}${phase === "kickoff" ? " · " + escapeHtml(match.kickOffTime || DEFAULT_KICK_OFF_TIME) : ""}</div>`}
     `;
+    this.clock = this.root.querySelector<HTMLElement>(".match-card-clock")!;
+    this.root.dataset.score = match.homeScore + "-" + match.awayScore;
+    if (previousHeight) this.fold(previousHeight);
+  }
+
+  /** Measure the final layout once per phase change, without stretching text. */
+  private fold(previousHeight: number): void {
+    if (!previousHeight || !this.root.animate || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const target = this.root.cloneNode(true) as HTMLElement;
+    target.style.cssText += ";visibility:hidden;transition:none;animation:none;";
+    this.root.after(target);
+    const height = target.offsetHeight;
+    target.remove();
+    this.root.animate([
+      { height: previousHeight + "px", overflow: "hidden" },
+      { height: height + "px", overflow: "hidden" },
+    ], { duration: 400, easing: "cubic-bezier(.22,.8,.24,1)" });
+  }
+
+  /** Keep the same score and club nodes mounted while the panel changes size. */
+  compact(match: Match): void {
+    if (this.root.hidden || !this.clock || this.root.dataset.score !== match.homeScore + "-" + match.awayScore) {
+      this.show(match, "kickoff");
+    }
+    if (!this.root.classList.contains("compact")) {
+      const previousHeight = this.root.offsetHeight;
+      this.root.classList.add("compact");
+      this.fold(previousHeight);
+    }
+    const value = match.clock.display();
+    if (this.clock && this.clock.textContent !== value) this.clock.textContent = value;
   }
 
   fadeOut(): void {
@@ -94,7 +129,7 @@ export class MatchCard {
 
   hide(): void {
     this.root.hidden = true;
-    this.root.classList.remove("fade-out");
+    this.root.classList.remove("fade-out", "compact");
     this.shownKey = "";
   }
 

@@ -51,7 +51,7 @@ import { PauseMenu } from "../ui/PauseMenu";
 import { SettingsMenu } from "../ui/Settings";
 import { TeamEditor } from "../ui/TeamEditor";
 import { PlayerDatabaseEditor } from "../ui/PlayerDatabaseEditor";
-import { MatchCard, shouldFadeMatchCard } from "../ui/MatchCard";
+import { MatchCard } from "../ui/MatchCard";
 import {
   buildMenuTeamOptions,
   oppositionRollOptions,
@@ -139,6 +139,7 @@ export class Game {
     this.ui = ui;
     this.canvas = canvas;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+    this.renderer.localClippingEnabled = true;
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     this.renderer.setSize(innerWidth, innerHeight);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -251,10 +252,7 @@ export class Game {
       this.queueMiTeamNextFixture();
     });
     this.events.on("HALF_TIME", () => this.audio.whistle());
-    this.events.on("KICKOFF", () => {
-      this.audio.whistle();
-      if (this.appState !== AppState.PRE_MATCH) this.matchCard.hide();
-    });
+    this.events.on("KICKOFF", () => this.audio.whistle());
     if (!this.save.data.settings.leagueProgression) {
       this.catchUpLeague(false);
     } else if (!this.save.data.fixtures.length) {
@@ -1285,7 +1283,7 @@ export class Game {
 
   private attachHud(): void {
     this.hud?.dispose();
-    this.hud = new MatchHUD(this.ui);
+    this.hud = new MatchHUD(this.ui, true);
     this.hud.setBindings(this.save.data.settings.keyBindings);
   }
 
@@ -1812,7 +1810,7 @@ export class Game {
 
   private launchMatch(): void {
     if (!this.match) return;
-    this.matchCard.hide();
+    this.matchCard.compact(this.match);
     this.appState = AppState.MATCH;
     this.simBannerPlayT = 0;
     this.syncSimulatorBanner(0);
@@ -1864,7 +1862,7 @@ export class Game {
       state === FootballState.HALF_TIME ||
       state === FootballState.FULL_TIME ||
       state === FootballState.GOAL_CELEBRATION;
-    const cardUp = !this.matchCard.root.hidden;
+    const cardUp = !this.matchCard.root.hidden && !this.matchCard.root.classList.contains("compact");
     const show =
       this.simBannerPlayT >= SIM_BANNER_DELAY_SECONDS && !ceremonial && !cardUp;
     if (show) {
@@ -1882,22 +1880,21 @@ export class Game {
     const state = this.match.state;
     if (state === FootballState.GOAL_CELEBRATION) {
       this.matchCard.show(this.match, "goal");
-      if (shouldFadeMatchCard(this.match.celebrationTime)) this.matchCard.fadeOut();
       return;
     }
     if (state === FootballState.HALF_TIME) {
       this.matchCard.show(this.match, "half");
-      if (shouldFadeMatchCard(this.match.halfTimeLeft)) this.matchCard.fadeOut();
       return;
     }
     if (state === FootballState.FULL_TIME) {
       this.matchCard.show(this.match, "full");
       return;
     }
-    this.matchCard.hide();
+    this.matchCard.compact(this.match);
   }
 
   private clearMatch(): void {
+    this.matchCard.hide();
     this.unitLines.dispose(this.scene);
     this.match?.dispose();
     this.match = null;
@@ -2004,6 +2001,7 @@ export class Game {
 
   private renderPause(): void {
     this.pause.audioEnabled = this.save.data.settings.audioEnabled !== false;
+    this.matchCard.hide();
     this.hud?.hide();
     this.tableMatch?.hud.hide();
     this.flickMatch?.hud.hide();

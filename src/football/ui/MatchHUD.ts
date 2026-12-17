@@ -36,7 +36,7 @@ export class MatchHUD {
   private homeSheetUntil = 0;
   private awaySheetUntil = 0;
 
-  constructor(parent: HTMLElement) {
+  constructor(parent: HTMLElement, private readonly externalScore = false) {
     this.root = document.createElement("div");
     this.root.className = "hud";
     this.root.hidden = true;
@@ -151,14 +151,14 @@ export class MatchHUD {
   private updateDom(match: Match, autoplay: boolean): void {
     const ceremony = match.state === FootballState.GOAL_CELEBRATION ||
       match.state === FootballState.HALF_TIME || match.state === FootballState.FULL_TIME;
-    this.scoreEl.hidden = ceremony;
+    this.scoreEl.hidden = ceremony || this.externalScore;
     const score = `
       <span class="home">${escapeHtml(match.home.record.abbreviation)}</span>
       <strong>${match.homeScore} – ${match.awayScore}</strong>
       <span class="away">${escapeHtml(match.away.record.abbreviation)}</span>
       <span class="clock">${match.clock.display()}</span>
     `;
-    if (score !== this.lastScore) {
+    if (!this.externalScore && score !== this.lastScore) {
       this.scoreEl.innerHTML = score;
       this.lastScore = score;
       this.scoreEl.style.setProperty("--home-strip", match.home.kit.shirt);
