@@ -75,3 +75,26 @@ describe("offside", () => {
     expect(playersOffsideAtPass(passer, [passer, onside, off], defenders, passer.x)).toEqual(["st"]);
   });
 });
+
+describe("offside boundaries", () => {
+  it.each([1,-1])("uses the ball, halfway and the second active opponent facing %i", sign => {
+    const run = make("run","home",sign * 31,0,"ST");
+    run.attackSign = sign;
+    const back = make("back","away",sign * 31,4,"CB");
+    const keeper = make("keeper","away",sign * 24,3,"GK");
+    const last = make("last","away",sign * 36,7,"LB");
+    const red = make("red","away",sign * 48,1,"CB");
+    red.sentOff = true;
+    const opponents = [last,red,keeper,back];
+    expect(isInOffsidePosition(run,0,opponents)).toBe(false);
+    run.x += .05*sign;
+    expect(isInOffsidePosition(run,0,opponents)).toBe(true);
+    expect(isInOffsidePosition(run,run.x,opponents)).toBe(false);
+    run.x = 0;
+    expect(isInOffsidePosition(run,-sign,[])).toBe(false);
+    run.x = .1*sign;
+    expect(isInOffsidePosition(run,-sign,[])).toBe(true);
+    run.sentOff = true;
+    expect(isInOffsidePosition(run,0,[])).toBe(false);
+  });
+});

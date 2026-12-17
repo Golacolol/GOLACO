@@ -21,6 +21,17 @@ import { AnimationAction, BufferAttribute, BufferGeometry, CanvasTexture, MeshSt
 import type { TeamKit } from "../../data/schema";
 
 describe("PlayerModelLoader", () => {
+  it("keeps the shooting clip through follow-through and ignores tackle cooldowns", () => {
+    const player = { gait: "RUN", kickTimer: 0.12, kickDuration: 0.48 } as Player;
+    expect(desiredSkinnedClip(player)).toBe("kick");
+    player.kickDuration = 0.36;
+    expect(desiredSkinnedClip(player)).toBe("pass");
+    player.kickDuration = 0;
+    player.slideRecoverTimer = 0.25;
+    player.slideDuration = 0;
+    expect(desiredSkinnedClip(player)).toBe("run");
+  });
+
   it("maps gait to clip keys", () => {
     expect(gaitToClip("IDLE")).toBe("idle");
     expect(gaitToClip("WALK")).toBe("walk");

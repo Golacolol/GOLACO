@@ -208,10 +208,17 @@ export function goalkeeperTarget(gk: Player, ball: Ball, reactionMul = 1, opts?:
       x = goalX < boxEdge ? clamp(x, goalX, softEdge) : clamp(x, softEdge, goalX);
     }
     // Wide/byline threats: step further out to shrink the near-post window.
-    const rushDepth = clamp((x - goalX) * gk.attackSign + (wideByline ? 1.4 : 0), 1.4, 9.5);
+    // Cover the near post on wide carries. Only commit beyond the six
+    // when racing a loose through ball, never simply mirror the carrier.
+    if (opponentBall) {
+      const width = clamp((Math.abs(readZ) - 4) / 9, 0, 1);
+      const step = clamp(ballDepth * .32, 1.2, 4.4);
+      x = goalX + gk.attackSign * (step + (1.55 - step) * width);
+    }
+    const rushDepth = clamp((x - goalX) * gk.attackSign, 1.4, 9.5);
     const cover = keeperAngleStand(readX, readZ, goalX, gk.attackSign, rushDepth);
     const wide = Math.abs(readZ) > 8;
-    const zMix = wide ? 0.48 : 0.58;
+    const zMix = opponentBall ? .045 : wide ? .48 : .58;
     return {
       x,
       z: clamp(readZ * zMix + cover.z * (1 - zMix), -GOAL_WIDTH / 2 - (wide ? 2.4 : 1.4), GOAL_WIDTH / 2 + (wide ? 2.4 : 1.4)),
@@ -617,7 +624,9 @@ export function parryBall(gk: Player, ball: Ball): void {
   const away = gk.attackSign;
   const reflexes = (gk.attrs.gkReflexes ?? gk.attrs.composure) / 100;
   // Parry wide of the goal, not straight into the corridor of the pitch.
-  const side = Math.abs(ball.z) > 1.2 ? Math.sign(ball.z) : Math.random() > 0.5 ? 1 : -1;
+  const side = Math.abs(ball.z) > 1.2 ? Math.sign(ball.z)
+    : Math.abs(ball.z - gk.z) > .25 ? Math.sign(ball.z - gk.z)
+    : Math.abs(ball.vz) > .6 ? Math.sign(ball.vz) : Math.random() > .5 ? 1 : -1;
   ball.vx = away * speed * (0.28 + Math.random() * 0.18);
   ball.vz = side * (6.5 + speed * 0.22) + (Math.random() - 0.5) * 2.2;
   ball.vy = 1.35 + Math.min(3.2, speed * 0.07);
@@ -655,9 +664,12 @@ export function updateGoalkeeper(
     const t = (gk.x - ball.x) / ball.vx;
     const read = clamp((gk.keeperReadTime - delay) / .13, 0, 1);
     const lateral = ball.z + ball.vz * clamp(t, 0, .7) - gk.z;
+    // Set the feet at the existing depth once a shot is struck. Racing
+    // backwards here made a keeper turn away during the save window.
+    aim.x = gk.x;
     aim.rush = false;
     aim.z = clamp(gk.z + lateral * read, -GOAL_WIDTH / 2, GOAL_WIDTH / 2);
-    if (read > .35 && t > 0 && t < .23 && Math.abs(lateral) > .95 &&
+    if (read > .35 && t > 0 && t < .25 && Math.abs(lateral) > .95 &&
         Math.abs(gk.z + lateral) < GOAL_WIDTH / 2 + .65 && gk.diveTimer <= 0) {
       startDive(gk, lateral, DIVE_DURATION_FULL);
       gk.vz = Math.sign(lateral) * (2.6 + reflexesPre * 1.6);
@@ -688,7 +700,9 @@ export function updateGoalkeeper(
   }
   // Face the ball so body shape tracks the play.
   if (Math.hypot(ball.x - gk.x, ball.z - gk.z) > 0.4) {
-    gk.facing = Math.atan2(ball.x - gk.x, ball.z - gk.z);
+    const desired = Math.atan2(ball.x - gk.x, ball.z - gk.z);
+    const delta = desired - gk.facing;
+    gk.facing += clamp(Math.atan2(Math.sin(delta), Math.cos(delta)), -dt * 10, dt * 10);
   }
 
   const handling = (gk.attrs.gkHandling ?? gk.attrs.composure) / 100;
@@ -715,7 +729,9 @@ export function updateGoalkeeper(
     (aim.rush && softClaim ? 0.1 : 0);
   // Reaching back against a committed dive is limited by body position.
   const wrongFoot = tracking && gk.diveTimer > 0 && (ball.z - gk.z) * gk.diveDirZ < -.25;
-  const stretch = wrongFoot ? .06 : tracking && gk.keeperReadTime < .13 ? .19 : .48;
+  // Reach grows with the actual dive instead of appearing in one frame.
+  const extension = gk.diveTimer > 0 ? clamp((gk.diveDuration - gk.diveTimer) / .19, 0, 1) : 0;
+  const stretch = wrongFoot ? .06 : tracking ? .19 + .34 * extension : .48;
   const catchRange = shotThreat && !softClaim
     ? 0.64 + diveReach * stretch + handling * 0.12 : gatherRange;
   if (shotThreat && !softClaim) {

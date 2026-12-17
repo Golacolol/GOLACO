@@ -602,8 +602,12 @@ export function gaitToClip(gait: Gait): PlayerAnimClipKey {
 
 /** Preferred clip for the current pose, before falling back to aliases. */
 export function desiredSkinnedClip(player: Player): PlayerAnimClipKey {
-  if (player.sliding || player.slideRecoverTimer > 0) return "slide";
-  if (player.kickTimer > 0 && !player.handRelease) return player.kickTimer > 0.35 ? "kick" : "pass";
+  if (player.sliding || (player.slideDuration > 0 && player.slideRecoverTimer > 0)) return "slide";
+  if (player.pokeTimer > 0) return "pass";
+  // A cooldown alone isn't a strike. Keep the selected clip through follow-through.
+  if (player.kickDuration > 0 && player.kickTimer > 0 && !player.handRelease) {
+    return player.kickDuration >= 0.4 ? "kick" : "pass";
+  }
   // Receive cushion only while on the ball — a stuck firstTouch off-ball froze Idle forever.
   if (player.hasBall && player.firstTouchTimer > 0.08) return "receive";
   return gaitToClip(player.gait);

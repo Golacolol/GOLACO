@@ -9,6 +9,7 @@ export type PitchExit = "sideline" | "home-line" | "away-line";
 
 export interface RestartPlan {
   type: RestartType;
+  indirect?: boolean;
   takingSide: Side;
   ballX: number;
   ballZ: number;
@@ -30,9 +31,10 @@ export function goalKickSpot(takingSide: Side, exitZ: number, endsFlipped = fals
 export function planOffsideFreeKick(defendingSide: Side, foulX: number, foulZ: number): RestartPlan {
   return {
     type: "FREE_KICK",
+    indirect: true,
     takingSide: defendingSide,
-    ballX: clamp(foulX, -HALF_LENGTH + 2, HALF_LENGTH - 2),
-    ballZ: clamp(foulZ, -HALF_WIDTH + 2, HALF_WIDTH - 2),
+    ballX: clamp(foulX, -HALF_LENGTH, HALF_LENGTH),
+    ballZ: clamp(foulZ, -HALF_WIDTH, HALF_WIDTH),
   };
 }
 

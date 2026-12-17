@@ -17,7 +17,7 @@ export function chooseKickOffReceiver(
   const back = -kicker.attackSign;
   const scored: { player: Player; weight: number }[] = [];
   for (const mate of teammates) {
-    if (mate.id === kicker.id || mate.isGK) continue;
+    if (mate.id === kicker.id || mate.isGK || mate.sentOff) continue;
     const distance = mate.distTo(kicker.x, kicker.z);
     // Allow the partner striker (~3–6 m) — old 4.5 m floor excluded them and forced a long soft tap.
     if (distance < 2.15 || distance > 26) continue;
@@ -31,8 +31,8 @@ export function chooseKickOffReceiver(
     if (weight >= 0.4) scored.push({ player: mate, weight });
   }
   if (!scored.length) {
-    return teammates.find((p) => p.id !== kicker.id && !p.isGK && setPieceRole(p) !== "cb")
-      ?? teammates.find((p) => p.id !== kicker.id && !p.isGK)
+    return teammates.find((p) => p.id !== kicker.id && !p.isGK && !p.sentOff && setPieceRole(p) !== "cb")
+      ?? teammates.find((p) => p.id !== kicker.id && !p.isGK && !p.sentOff)
       ?? null;
   }
   scored.sort((a, b) => b.weight - a.weight);
@@ -43,13 +43,23 @@ export function chooseKickOffReceiver(
 
 export function applyKickOffShape(players: Player[], kicking: boolean): void {
   const own = -(players[0]?.attackSign ?? 1);
-  const strikers = players.filter((p) => !p.isGK && p.slot.includes("ST"));
+  const eligible = players.filter(p => !p.sentOff && !p.isGK);
+  const strikers = eligible.filter(p => p.slot.includes("ST")).slice(0, 2);
+  if (!strikers.length && eligible.length) {
+    strikers.push(eligible.sort((a,b) => a.distTo(0,0) - b.distTo(0,0))[0]!);
+  }
   const circle = CENTRE_CIRCLE_RADIUS + 1.35;
 
   for (const p of players) {
     p.vx = 0;
     p.vz = 0;
-    p.hasBall = false;
+    p.hasBall = p.sliding = p.sprinting = p.boosting = p.jockeying = false;
+    p.touchTimer = 0.3;
+    p.pokeTimer = p.contactLean = p.slideDuration = 0;
+    p.slideTimer = p.slideRecoverTimer = p.slideRecoverMax = p.tackleCooldown = 0;
+    p.kickTimer = p.kickDuration = p.ballControlLockout = p.firstTouchTimer = 0;
+    p.jumpTimer = p.diveTimer = p.throwTimer = p.headerCooldown = p.keeperReadTime = 0;
+    p.runTargetX = p.runTargetZ = p.giveAndGoTimer = p.y = 0;
     if (p.isGK) continue;
     if (kicking && strikers.includes(p)) continue;
     if (p.x * own < 1.2) p.x = own * Math.max(Math.abs(p.x), 4);
@@ -60,6 +70,9 @@ export function applyKickOffShape(players: Player[], kicking: boolean): void {
     if (!kicking && p.x * own < circle) p.x = own * (circle + 1.5);
   }
 
+  for (const p of players) {
+    if (p.x || p.z) p.facing = Math.atan2(-p.x, -p.z);
+  }
   if (!kicking) return;
   const [first, second] = strikers;
   if (first) {

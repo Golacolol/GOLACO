@@ -16,7 +16,6 @@ import {
   kickPlant01,
   kickSwing01,
   slideFlat01,
-  slidePhase,
   timerProgress,
 } from "./PoseMotion";
 import {
@@ -541,6 +540,7 @@ export interface PlayerRig {
 }
 
 interface InternalRig {
+  bodyRoot: THREE.Object3D;
   leftArm: THREE.Object3D;
   rightArm: THREE.Object3D;
   leftFore: THREE.Object3D;
@@ -762,6 +762,7 @@ export function createPlayerVisual(player: Player, kit: TeamKit, keeper: boolean
   group.add(portrait);
 
   const rig: InternalRig = {
+    bodyRoot,
     leftArm: leftA.arm,
     rightArm: rightA.arm,
     leftFore: leftA.fore,
@@ -860,10 +861,10 @@ export function updatePlayerAnimation(player: Player, dt: number, time: number):
   const rig = asRig(mesh);
   if (!rig) return;
   let previous = poseHistory.get(rig);
-  const urgent = player.kickDuration > 0 || player.diveTimer > 0 || player.sliding;
+  const urgent = player.kickDuration > 0 || player.diveTimer > 0 || player.sliding || player.pokeTimer > 0;
   const blend = previous ? 1 - Math.exp(-dt * (urgent ? 48 : player.speed > 4 ? 32 : 21)) : 1;
   if (!previous) {
-    previous = new Float32Array(joints.length + 2);
+    previous = new Float32Array(joints.length + 7);
     poseHistory.set(rig, previous);
   }
   for (let i = 0; i < joints.length; i++) {
@@ -871,10 +872,18 @@ export function updatePlayerAnimation(player: Player, dt: number, time: number):
     previous[i] = rotation.x = lerp(previous[i], rotation.x, blend);
   }
   const yaw = player.facing - player.prevFacing;
-  const lean = player.sliding || player.diveTimer > 0 || player.celebrating ? 0
-    : clamp(-Math.sin(yaw) * player.speed / Math.max(.001, dt) * .008,-.19,.19);
+  const lean = player.sliding || player.slideRecoverTimer > 0 ? rig.torso.rotation.z : player.diveTimer > 0 || player.celebrating ? 0
+    : clamp(player.contactLean - Math.sin(yaw) * player.speed / Math.max(.001, dt) * .008,-.29,.29);
   previous[10] = rig.torso.rotation.z = lerp(previous[10], lean, blend*.56);
   previous[11] = rig.torso.rotation.y = lerp(previous[11], rig.torso.rotation.y, blend);
+  // Tilt the body inside the facing transform, leaving control rings level.
+  const rootBlend = 1 - Math.exp(-dt * (player.sliding || player.diveTimer > 0 ? 28 : 17));
+  previous[12] = rig.bodyRoot.rotation.x = lerp(previous[12],mesh.rotation.x,rootBlend);
+  previous[13] = rig.bodyRoot.rotation.z = lerp(previous[13],mesh.rotation.z,rootBlend);
+  previous[14] = rig.bodyRoot.position.y = lerp(previous[14],rig.bodyRoot.position.y,rootBlend);
+  previous[15] = rig.leftArm.rotation.z = lerp(previous[15],rig.leftArm.rotation.z,blend);
+  previous[16] = rig.rightArm.rotation.z = lerp(previous[16],rig.rightArm.rotation.z,blend);
+  mesh.rotation.x = mesh.rotation.z = 0;
 }
 
 function animateTarget(player: Player, dt: number, _time: number): void {
@@ -904,6 +913,10 @@ function animateTarget(player: Player, dt: number, _time: number): void {
 
   const rig = asRig(mesh);
   if (!rig) return;
+  rig.bodyRoot.position.y = 0;
+  rig.leftArm.rotation.z = -.16;
+  rig.rightArm.rotation.z = .16;
+  rig.torso.rotation.y = rig.torso.rotation.z = 0;
   const cadence = gait === "IDLE" ? gaitCadence(gait) : Math.min(14, 3.9 + player.speed * 0.98);
   const amp = gaitStride(gait);
 
@@ -933,131 +946,86 @@ function animateTarget(player: Player, dt: number, _time: number): void {
   };
 
   if (player.celebrating) {
+    const t = player.celebrationPoseTime;
     const pose = player.celebrationKind;
-    player.stridePhase += dt * (pose === "slide" ? 1.4 : pose === "jump" ? 10 : Math.max(cadence, 8));
-    const swing = Math.sin(player.stridePhase) * Math.max(amp, gait === "IDLE" ? 0.42 : amp);
-    if (pose === "jump") player.y = Math.abs(Math.sin(player.stridePhase * 8)) * 0.38;
-    else if (pose !== "slide" && gait !== "IDLE") {
-      player.y = Math.abs(Math.sin(player.stridePhase)) * (gait === "SPRINT" || player.boosting ? 0.08 : 0.04);
-    } else if (pose === "slide") {
-      player.y = 0.06;
-    }
-    if (pose === "slide") {
-      // Knee-slide: flat, arms wide for the cameras.
-      mesh.rotation.z = 1.15;
-      mesh.rotation.x = 0.42;
-      poseLimbs({
-        la: 1.15,
-        ra: 1.05,
-        ll: 0.75,
-        rl: 0.2,
-        lean: 0.28,
-        lc: 0.45,
-        rc: 0.2,
-        lf: 0.35,
-        rf: 0.25,
-        headPitch: 0.18,
-      });
+    const smooth = (v: number) => { const u = clamp(v,0,1); return u*u*(3-2*u); };
+    mesh.rotation.x = mesh.rotation.z = 0;
+    player.stridePhase += dt * cadence;
+    const swing = t > 0 ? 0 : Math.sin(player.stridePhase) * amp;
+    player.y = Math.abs(swing) * .04;
+    const wave = Math.sin(t * 4.2);
+    if (!t) {
+      // Keep running until the jump or slide actually begins.
+      rig.leftArm.rotation.z = -1.18;
+      rig.rightArm.rotation.z = 1.18;
+      poseLimbs({la:-.3+swing*.3,ra:-.3-swing*.3,ll:-swing,rl:swing,lean:.13});
+    } else if (pose === "slide" || pose === "knee") {
+      const down = smooth(t/.26) * (1-smooth((t-(pose === "slide" ? 1.16 : 1.8))/.62));
+      rig.bodyRoot.position.y = -.398 * down;
+      rig.leftArm.rotation.z = -1.42 * down;
+      rig.rightArm.rotation.z = 1.42 * down;
+      poseLimbs({la:-2.45*(1-down)-.22*down,ra:-2.36*(1-down)-.22*down,
+        ll:-.12*down,rl:-.12*down,lc:1.64*down,rc:1.64*down,
+        lean:-.27*down,headPitch:-.12});
     } else if (pose === "jump") {
-      mesh.rotation.z = 0;
-      mesh.rotation.x = -0.06;
-      poseLimbs({
-        la: -2.65,
-        ra: -2.55,
-        ll: -0.85,
-        rl: -0.75,
-        lf: 0.55,
-        rf: 0.5,
-        lean: 0.12,
-        headPitch: -0.2,
-      });
+      const air = clamp((t-.18)/.56,0,1);
+      player.y = 4 * .385 * air * (1-air);
+      const load = Math.sin(Math.PI*clamp(t/.18,0,1)) + Math.sin(Math.PI*clamp((t-.74)/.24,0,1));
+      rig.bodyRoot.position.y = -.1*load;
+      const punch = smooth(t/.26);
+      poseLimbs({la:-.9-.6*punch,ra:-.6-2.3*punch,ll:-player.y*2.3-.48*load,
+        rl:-.48*load,lc:.94*load+.45,rc:.94*load+player.y*1.6,lean:.24*load,headPitch:-.15});
+    } else if (pose === "point") {
+      poseLimbs({la:-.5,ra:-1.83+.06*wave,ll:-.16,rl:.1,lf:.85,rf:.04,lean:.07});
     } else if (pose === "team") {
-      // Hug lean-in toward the pack — arms forward-low, short stride.
-      mesh.rotation.z = 0;
-      mesh.rotation.x = 0.08;
-      poseLimbs({
-        la: -1.35,
-        ra: -1.45,
-        ll: -swing * 0.55,
-        rl: swing * 0.55,
-        lf: 0.45,
-        rf: 0.45,
-        lean: 0.22,
-        headPitch: 0.12,
-      });
+      rig.leftArm.rotation.z = -.84;
+      rig.rightArm.rotation.z = .84;
+      poseLimbs({la:-1.45,ra:-1.45,ll:-.08,rl:.08,lean:.13,lf:.5,rf:.5});
     } else {
-      // Arms aloft (default / "arms").
-      mesh.rotation.z = 0;
-      mesh.rotation.x = 0;
-      poseLimbs({
-        la: -2.45,
-        ra: -2.35,
-        ll: -swing,
-        rl: swing,
-        lf: 0.4,
-        rf: 0.4,
-        lean: 0.08,
-        headPitch: -0.1,
-      });
+      poseLimbs({la:-2.52+.18*wave,ra:-2.52-.18*wave,ll:-.09,rl:.09,lf:.38,rf:.38,headPitch:-.14});
     }
     mesh.position.y = player.y;
     return;
   }
 
   if (player.sliding || player.slideRecoverTimer > 0) {
-    const slideProg = timerProgress(player.slideTimer, player.slideDuration || SLIDE_FALLBACK);
-    const recoverProg =
-      player.slideRecoverMax > 0.05
-        ? 1 - player.slideRecoverTimer / player.slideRecoverMax
-        : player.sliding
-          ? 0
-          : 1;
-    const flat = slideFlat01(player.sliding, slideProg, clamp(recoverProg, 0, 1));
-    const phase = slidePhase(player.sliding, slideProg, recoverProg);
-    player.y = lerp(0.02, 0.08, flat * 0.5);
-    mesh.position.y = player.y;
-    // Lead with the sliding foot — roll onto the hip, not a static 90° tip.
-    const lead = Math.sign(player.slideDirZ || player.diveDirZ || 1) || 1;
-    mesh.rotation.z = lead * lerp(0.25, 1.22, flat);
-    mesh.rotation.x = lerp(0.05, 0.55, flat);
-    if (phase === "launch") {
-      poseLimbs({
-        la: 0.85,
-        ra: -0.35,
-        ll: 0.95,
-        rl: -0.45,
-        lean: 0.55,
-        lc: 0.55,
-        rc: 0.2,
-        lf: 0.35,
-        rf: 0.25,
-      });
-    } else if (phase === "prone") {
-      poseLimbs({
-        la: 0.65,
-        ra: 0.25,
-        ll: 1.05,
-        rl: 0.15,
-        lean: 0.62,
-        lc: 0.55,
-        rc: 0.25,
-        lf: 0.4,
-        rf: 0.2,
-      });
-    } else {
-      // Recover — plant free hand, tuck trail leg, rise.
-      const up = clamp(recoverProg, 0, 1);
-      poseLimbs({
-        la: lerp(0.55, 0.2, up),
-        ra: lerp(0.35, 0.15, up),
-        ll: lerp(0.85, 0.1, up),
-        rl: lerp(0.25, -0.05, up),
-        lean: lerp(0.5, 0.08, up),
-        lc: lerp(0.45, 0.1, up),
-        rc: lerp(0.2, 0.08, up),
-      });
-      mesh.rotation.x = lerp(0.45, 0.02, up);
+    const progress = timerProgress(player.slideTimer, player.slideDuration || SLIDE_FALLBACK);
+    const recovery = player.sliding ? 0 : timerProgress(player.slideRecoverTimer, player.slideRecoverMax);
+    const flat = player.slideDuration > 0 ? slideFlat01(player.sliding, progress, recovery) : 0;
+    player.y = mesh.position.y = 0;
+    mesh.rotation.z = mesh.rotation.x = 0;
+    if (!player.slideDuration) {
+      // Stumble after contact or a cancelled tackle, without a full slide.
+      const buckle = 1 - recovery;
+      rig.bodyRoot.position.y = -.12 * buckle;
+      poseLimbs({la:-.9*buckle,ra:.5*buckle,ll:-.64*buckle,rl:.25*buckle,lc:buckle,lean:.51*buckle});
+      return;
     }
+    // Lower the pelvis, extend the leading boot forwards (+Z) and brace on
+    // the opposite hand. The tucked foot plants before the player rises.
+    const right = player.slideFoot > 0;
+    const plant = Math.sin(Math.PI * recovery);
+    rig.bodyRoot.position.y = -.68 * flat;
+    rig.torso.rotation.y = player.slideFoot * .32 * flat;
+    rig.torso.rotation.z = player.slideFoot * .24 * flat;
+    const lead = -1.38 * flat, trail = -1.84 * flat;
+    poseLimbs({la:(right ? .74 : -.88)*flat,ra:(right ? -.88 : .74)*flat,
+      ll:right ? trail : lead,rl:right ? lead : trail,
+      lc:(right ? 1.55 : .08)*flat + .52*plant,rc:(right ? .08 : 1.55)*flat + .52*plant,
+      lean:-.66*flat + .58*plant, headPitch:.37*flat});
+    return;
+  }
+
+  if (player.pokeTimer > 0) {
+    const reach = Math.sin(Math.PI * (1-player.pokeTimer/.32));
+    const right = player.kickSwingRight;
+    player.y = mesh.position.y = 0;
+    mesh.rotation.z = mesh.rotation.x = 0;
+    rig.bodyRoot.position.y = -.105 * reach;
+    rig.torso.rotation.y = (right ? -1 : 1) * .38 * reach;
+    poseLimbs({la:-.8*reach,ra:.55*reach,ll:(right ? -.5 : -1.04)*reach,
+      rl:(right ? -1.04 : -.5)*reach,lc:(right ? .94 : .15)*reach,
+      rc:(right ? .15 : .94)*reach,lean:.38*reach});
     return;
   }
 

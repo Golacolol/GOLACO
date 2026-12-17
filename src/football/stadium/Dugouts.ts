@@ -95,14 +95,14 @@ export class Dugouts {
   constructor(homeKit: TeamKit, awayKit: TeamKit, homeColor: string, awayColor: string,
     teams?: {home:Team;away:Team}) {
     this.group.add(this.shelters);
-    this.buildShelter("home",homeColor);
-    this.buildShelter("away",awayColor);
+    this.buildShelter("home",homeColor,teams?.home.record.name ?? "Home");
+    this.buildShelter("away",awayColor,teams?.away.record.name ?? "Away");
     this.spawnSide("home",homeKit,homeColor,teams?.home);
     this.spawnSide("away",awayKit,awayColor,teams?.away);
     this.update(0);
   }
 
-  private buildShelter(side: Side, color: string) {
+  private buildShelter(side: Side, color: string, club: string) {
     const cx = side === "home" ? HOME_DUGOUT_X : AWAY_DUGOUT_X;
     const group = new THREE.Group();
     group.name = side + " technical area";
@@ -129,7 +129,30 @@ export class Dugouts {
     box(seat,0,.57,5.76,12.7,1.06,.12);
     box(glass,0,1.34,5.77,12.7,.56,.06);
     box(dark,0,2.52,3.9,12.92,.11,1.95);
-    box(seat,0,2.47,2.9,12.96,.23,.12);
+    box(seat,0,2.55,2.9,12.96,.4,.12);
+    const fascia = document.createElement("canvas");
+    fascia.width = 1024;
+    fascia.height = 64;
+    const ctx = fascia.getContext("2d")!;
+    ctx.fillStyle = "#11202a";
+    ctx.fillRect(0,0,1024,64);
+    ctx.fillStyle = "#fafafa";
+    ctx.font = "bold 46px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(club.toUpperCase(),512,48,965);
+    const map = new THREE.CanvasTexture(fascia);
+    map.colorSpace = THREE.SRGBColorSpace;
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(6.4,.4),new THREE.MeshBasicMaterial({map}));
+    sign.position.set(0,2.55,2.83);
+    sign.rotation.y = Math.PI;
+    sign.name = side + " bench fascia";
+    group.add(sign);
+    for (const end of [-1,1]) {
+      box(trim,end*6.39,1.33,4.36,.11,.11,2.78);
+      box(seat,end*6.39,.6,4.36,.12,.84,2.66);
+      box(white,end*6.39,1.06,4.36,.125,.055,2.66);
+      box(white,end*4.75,2.29,3.43,2.24,.05,.22);
+    }
     box(white,0,2.35,2.9,12.96,.033,.13);
     // Glazed rolled canopy with transverse ribs.
     for (let i=0;i<6;i++) {

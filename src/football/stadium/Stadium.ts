@@ -34,6 +34,7 @@ export class Stadium {
   readonly dugouts: Dugouts | null;
   private cuts: { object: THREE.Object3D; sides: StandSide[] }[] = [];
   private viewKey = "";
+  private readonly benchCamera = new THREE.Vector3();
   private readonly club: THREE.Color;
   private pitch: THREE.Group;
   private scene: THREE.Scene;
@@ -79,10 +80,13 @@ export class Stadium {
       const homeKit = kits?.home ?? { shirt: homeColor, shorts: "#1a1a1a", socks: homeColor };
       const awayKit = kits?.away ?? { shirt: awayColor, shorts: "#1a1a1a", socks: awayColor };
       this.dugouts = new Dugouts(homeKit, awayKit, homeColor, awayColor,teams);
+      // Face the benches towards the broadcast camera on the far touchline.
+      // Keep one stable world position when the camera cuts or changes ends.
+      this.dugouts.group.rotation.y = Math.PI;
       // Keep the technical boxes and the fourth official's lane open.
       for (const ad of this.ads.group.children) {
-        if (ad.position.z > HALF_WIDTH && Math.abs(ad.position.x) < 40) {
-          ad.position.z = HALF_WIDTH + 7.08;
+        if (Math.abs(ad.position.z) > HALF_WIDTH && Math.abs(ad.position.x) < 40) {
+          ad.position.z = Math.sign(ad.position.z) * (HALF_WIDTH + 7.08);
         }
       }
       this.group.add(this.dugouts.group);
@@ -141,7 +145,7 @@ export class Stadium {
 
   /** Cull the whole camera-side structure, including supporters and signs. */
   syncRoofVisibility(cam: THREE.Vector3): void {
-    this.dugouts?.setCamera(cam);
+    this.dugouts?.setCamera(this.benchCamera.set(-cam.x,cam.y,-cam.z));
     const hidden = hiddenSides(cam);
     // Sightlines to the nearest touchline are the shallowest. Test
     // advertising and technical areas even when the lens is high up.

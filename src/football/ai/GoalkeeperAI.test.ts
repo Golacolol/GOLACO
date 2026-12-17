@@ -625,3 +625,19 @@ it("reads a drive before committing to a dive and resets between shots", () => {
   updateGoalkeeper(keeper, ball, 1 / 60, 1, { incomingShot: false });
   expect(keeper.keeperReadTime).toBe(0);
 });
+
+it("holds the near post for a wide carrier and steps out for a central one", () => {
+  const keeper = gk("home");
+  const ball = new Ball();
+  ball.ownerId = "striker";
+  ball.lastTouchSide = "away";
+  ball.x = -HALF_LENGTH + 12;
+  ball.z = 14;
+  const wide = goalkeeperTarget(keeper,ball);
+  ball.z = 0;
+  const central = goalkeeperTarget(keeper,ball);
+  expect(wide.x).toBeLessThan(central.x);
+  expect(wide.z).toBeGreaterThan(1);
+  expect(wide.z).toBeLessThan(4.5);
+  expect(central.z).toBeCloseTo(0);
+});

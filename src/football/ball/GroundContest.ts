@@ -218,6 +218,8 @@ export function tryDefenderDisturbance(
   ball.y = Math.max(ball.y, 0.18);
   // Cooldown so the same defender cannot re-poke every frame.
   def.kickTimer = Math.max(def.kickTimer, 0.55);
+  def.pokeTimer = .32;
+  def.kickSwingRight = (ball.x - def.x) * Math.cos(def.facing) - (ball.z - def.z) * Math.sin(def.facing) >= 0;
 
   const spill =
     pokeRate > 1.05 ||

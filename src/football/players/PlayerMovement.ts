@@ -57,6 +57,7 @@ export function movePlayer(
 ): void {
   if (player.sentOff) return;
   if (player.sliding) return;
+  if (player.sliding) return;
   if (player.slideRecoverTimer > 0) {
     player.slideRecoverTimer = Math.max(0, player.slideRecoverTimer - dt);
     player.vx *= Math.pow(0.12, dt);
@@ -133,12 +134,23 @@ export function movePlayer(
       // Coasting: keep hips on travel so skinned run clips don't skate sideways.
       hints.push(moveFacingHint(player.vx, player.vz));
     }
+    // Brake into a reversal until the hips catch up. A jockey can still
+    // backpedal while watching the ball.
     const facingBefore = player.facing;
     if (hints.length) {
       applyFacingHints(player, hints, dt, {
-        turnMul: extras?.turnMul,
+        turnMul: (extras?.turnMul ?? 1) * (hasIntent && !player.jockeying &&
+          intent.x * Math.sin(facingBefore) + intent.z * Math.cos(facingBefore) < .35 ? 1.85 : 1),
         jockeying: player.jockeying,
       });
+    }
+    if (hasIntent && !player.isGK && !player.jockeying && player.speed > 1.5) {
+      const forward = player.vx * Math.sin(player.facing) + player.vz * Math.cos(player.facing);
+      if (forward < 0) {
+        const brake = Math.exp(-dt * 8);
+        player.vx *= brake;
+        player.vz *= brake;
+      }
     }
     const delta = player.facing - facingBefore;
     const turned = Math.abs(Math.atan2(Math.sin(delta), Math.cos(delta)));
@@ -231,6 +243,12 @@ export function separatePlayers(players: Player[]): void {
         if (!a.sliding && !b.sliding) {
           const closing = Math.max(0, (a.vx - b.vx) * nx + (a.vz - b.vz) * nz);
           const impulse = closing * .86 / total;
+          if (a.side !== b.side && closing > 1.2) {
+            // Shoulder compression depends on the lateral component of contact.
+            const hit = Math.min(.24, closing * .038);
+            a.contactLean = hit * (nx * Math.cos(a.facing) - nz * Math.sin(a.facing)) * bMass / aMass;
+            b.contactLean = -hit * (nx * Math.cos(b.facing) - nz * Math.sin(b.facing)) * aMass / bMass;
+          }
           a.vx -= nx * impulse * bMass;
           a.vz -= nz * impulse * bMass;
           b.vx += nx * impulse * aMass;

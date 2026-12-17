@@ -7,15 +7,10 @@ import type { Player } from "../players/Player";
  * Uses attack direction so half-time end swaps stay correct.
  */
 export function offsideLineX(opponents: Player[], attackSign: number): number {
-  if (!opponents.length) return 0;
-  const xs = opponents.map((p) => p.x).sort((a, b) => a - b);
-  // Attacking +X → 2nd-largest opponent x; attacking −X → 2nd-smallest.
-  if (attackSign >= 0) {
-    if (xs.length === 1) return xs[0];
-    return xs[xs.length - 2];
-  }
-  if (xs.length === 1) return xs[0];
-  return xs[1];
+  const active = opponents.filter(p => !p.sentOff);
+  if (active.length < 2) return 0;
+  const depths = active.map(p => p.x * attackSign).sort((a,b) => b-a);
+  return depths[1]! * attackSign;
 }
 
 /** Metres beyond the offside line in the attack direction (0 if onside / N/A). */
@@ -24,12 +19,12 @@ export function offsideDepthM(
   ballX: number,
   opponents: Player[],
 ): number {
-  if (attacker.isGK) return 0;
+  if (attacker.sentOff) return 0;
   const dir = attacker.attackSign;
-  if (attacker.x * dir <= 0.25) return 0;
-  if ((attacker.x - ballX) * dir <= 0.15) return 0;
-  const line = offsideLineX(opponents, dir);
-  return Math.max(0, (attacker.x - line) * dir);
+  // All positions are simulation centres. Level with any of the three
+  // boundaries is onside, including when the goalkeeper has come out.
+  const limit = Math.max(0, ballX * dir, offsideLineX(opponents, dir) * dir);
+  return Math.max(0, attacker.x * dir - limit);
 }
 
 /** True if the attacker is in an offside position relative to the ball and defenders. */
@@ -38,7 +33,7 @@ export function isInOffsidePosition(
   ballX: number,
   opponents: Player[],
 ): boolean {
-  return offsideDepthM(attacker, ballX, opponents) > 0.22;
+  return offsideDepthM(attacker, ballX, opponents) > 1e-6;
 }
 
 export function playersOffsideAtPass(
@@ -49,7 +44,7 @@ export function playersOffsideAtPass(
 ): string[] {
   const ids: string[] = [];
   for (const t of teammates) {
-    if (t.id === passer.id || t.isGK) continue;
+    if (t.id === passer.id || t.sentOff) continue;
     if (isInOffsidePosition(t, ballX, opponents)) ids.push(t.id);
   }
   return ids;

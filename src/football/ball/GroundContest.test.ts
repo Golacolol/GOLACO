@@ -136,3 +136,20 @@ describe("dribble retain / over-turn", () => {
     expect(chance).toBeGreaterThan(0.08);
   });
 });
+
+it.each([30,60,120])("keeps a straight unopposed sprint in stride at %i Hz", hz => {
+  const player = make("carry","home",-30,0,{pace:85,dribbling:77,control:80});
+  player.facing = player.prevFacing = Math.PI/2;
+  player.sprinting = true;
+  player.vx = 9;
+  player.touchTimer = 0;
+  const ball = new Ball();
+  ball.x = player.x+1.3;
+  ball.vx = 9;
+  for (let i=0;i<5*hz;i++) {
+    player.x += 9/hz;
+    expect(stepDribble(ball,player,{dt:1/hz,pressure:0,magnetMul:.5,rng:()=>.5})).toBe("keep");
+    expect(ball.x-player.x).toBeGreaterThan(0);
+    expect(ball.x-player.x).toBeLessThan(2.5);
+  }
+});

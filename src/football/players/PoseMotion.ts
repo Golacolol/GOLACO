@@ -58,7 +58,8 @@ export function slideFlat01(sliding: boolean, slideProgress01: number, recoverPr
     return lerp(0.7, 1, clamp((slideProgress01 - 0.28) / 0.4, 0, 1));
   }
   // Recover: get up quickly from prone.
-  return lerp(1, 0.15, clamp(recoverProgress01, 0, 1));
+  const up = clamp((recoverProgress01 - .12) / .88, 0, 1);
+  return 1 - up * up * (3 - 2 * up);
 }
 
 /** Progress 0→1 while a countdown timer runs (duration is the start value). */

@@ -84,6 +84,8 @@ export function aiShotAimIntent(opts: {
   shooterX: number;
   goalX: number;
   gkZ?: number;
+  gkX?: number;
+  gkVz?: number;
   longShot?: boolean;
   powerBias?: number;
   /** Shooter facing (rad). When set, alignment uses real hips vs goal, not geometry guess. */
@@ -93,14 +95,23 @@ export function aiShotAimIntent(opts: {
   // Prefer the post away from the keeper.
   const farPost = Math.abs(gkZ) > 0.45 ? -Math.sign(gkZ) : -Math.sign(opts.shooterZ || 1);
   const nearPost = -farPost;
-  const postPick = Math.abs(gkZ) < 0.45 && Math.abs(opts.shooterZ) < 1.2 ? (Math.random() < 0.5 ? farPost : nearPost) : farPost;
+  let postPick = Math.abs(gkZ) < 0.45 && Math.abs(opts.shooterZ) < 1.2 ? (Math.random() < 0.5 ? farPost : nearPost) : farPost;
+  // Compare the two shot lines at keeper depth, including lateral momentum.
+  // A keeper still crossing the goal can be beaten back at the near post.
+  const depth = opts.goalX - opts.shooterX;
+  if (opts.gkX != null && Math.abs(depth) < 15 && Math.abs(depth) > .2) {
+    const fraction = clamp((opts.gkX - opts.shooterX) / depth, 0, 1);
+    const centre = opts.shooterZ * (1 - fraction);
+    const gloves = gkZ + (opts.gkVz ?? 0) * Math.min(.22, Math.abs(depth) * fraction / 22);
+    if (Math.abs(centre - gloves) > .38) postPick = Math.sign(centre - gloves);
+  }
   const aimX = clamp(postPick * (0.66 + Math.random() * 0.30), -1, 1);
   const dist = Math.abs(opts.goalX - opts.shooterX);
   const power = opts.powerBias ?? (opts.longShot ? 0.85 : 0.45);
   // Long / powerful efforts climb; close finishes stay lower.
   const aimY = opts.longShot
     ? clamp(0.35 + power * 0.55 + Math.random() * 0.25, 0.2, 1)
-    : dist < 16 ? -0.8 + Math.random() * 1.27 : -0.25 + Math.random() * 0.94;
+    : dist < 11 ? -.8 + Math.random() * .64 : dist < 16 ? -0.8 + Math.random() * 1.27 : -0.25 + Math.random() * 0.94;
   const toGoalX = opts.goalX - opts.shooterX;
   const toGoalZ = clamp(aimX * 3.15, -3.2, 3.2) - opts.shooterZ;
   let bodyAlignment: number;

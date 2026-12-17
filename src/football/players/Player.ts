@@ -54,7 +54,9 @@ export class Player {
   jockeying = false;
   hasBall = false;
   celebrating = false;
-  celebrationKind: "arms" | "slide" | "jump" | "team" | "none" = "none";
+  celebrationKind: "arms" | "slide" | "jump" | "team" | "point" | "knee" | "none" = "none";
+  celebrationPoseTime = 0;
+  celebrationSlot = -1;
   kickTimer = 0;
   kickDuration = 0;
   /** Only authored strikes trigger the swing. Cooldowns also use kickTimer. */
@@ -69,6 +71,10 @@ export class Player {
   ballControlLockout = 0;
   touchTimer = 0.3;
   tackleCooldown = 0;
+  pokeTimer = 0;
+  contactLean = 0;
+  slideStartDistance = 0;
+  slideFoot = 1;
   /** After a header — blocks chain-heading the same flight / immediate re-headers. */
   headerCooldown = 0;
   /** Active slide challenge toward the ball. */

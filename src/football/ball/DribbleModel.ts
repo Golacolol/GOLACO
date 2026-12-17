@@ -67,12 +67,17 @@ export function stepDribble(ball: Ball, player: Player, pressureOrOpts: number |
   const close = player.jockeying;
   const fx = Math.sin(player.facing);
   const fz = Math.cos(player.facing);
-  const ahead =
+  // Sprint touches must remain reachable at the next stride. Keep the
+  // longer exposed lead without making straight-line runs self-destruct.
+  const ahead = Math.min(1.96,
     dribbleAhead(player.speed, control * 100, player.sprinting) *
     (close ? .74 : 1) *
-    (1 + dash * .32);
-  const tx = player.x + fx * ahead;
-  const tz = player.z + fz * ahead;
+    (1 + dash * .32));
+  const motion = clamp((player.speed - 2) / 4, 0, 1) * (close ? .2 : .65);
+  const stride = normalize2(fx * (1-motion) + motion * player.vx / Math.max(1,player.speed),
+    fz * (1-motion) + motion * player.vz / Math.max(1,player.speed));
+  const tx = player.x + stride.x * ahead;
+  const tz = player.z + stride.z * ahead;
   // Collect reach; retain hysteresis is larger so a carry does not drop mid-stride.
   // Dash pushes the ball further out — easier for a defender to nick.
   const reach = 1.65 + (1 - control) * 0.22 + (close ? 0.12 : 0) - dash * 0.28;
@@ -108,7 +113,9 @@ export function stepDribble(ball: Ball, player: Player, pressureOrOpts: number |
     // Short steps for close control, longer unprotected strides on a burst.
     player.touchTimer = close ? .16 + (1 - drib) * .06
       : touchInterval(player.speed) * .92 * (1 + dash * .19);
-    if (player.distTo(ball.x, ball.z) > reach + 0.35) return "loose";
+    const aheadDistance = (ball.x-player.x)*stride.x + (ball.z-player.z)*stride.z;
+    const nextReach = aheadDistance > 0 ? Math.max(reach + .35, ahead + .34) : reach + .35;
+    if (player.distTo(ball.x, ball.z) > nextReach) return "loose";
 
     // Sticky carry: pull the ball onto the stride and match player velocity.
     const scatter =
@@ -130,7 +137,7 @@ export function stepDribble(ball: Ball, player: Player, pressureOrOpts: number |
 
     const pressSoft = pressure > 0.55 ? 0.7 : 0.45;
     const looseChance = clamp(
-      (pressure * 0.09 * pressSoft + dash * 0.16) *
+      (pressure * (0.09 * pressSoft + dash * 0.16)) *
         (1.1 - drib) *
         (1.05 - player.energy.value * 0.3) *
         (close ? 0.28 : 1) *
@@ -138,13 +145,21 @@ export function stepDribble(ball: Ball, player: Player, pressureOrOpts: number |
       0,
       0.28,
     );
-    if ((pressure > 0.48 || dash > 0.55) && rng() < looseChance) return "loose";
+    if (pressure > .2 && (pressure > 0.48 || dash > 0.55) && rng() < looseChance) return "loose";
   } else {
     // Between touches: keep the ball glued under the stride while running.
     // Dash: weak follow so the ball sits ahead for a challenge.
     const follow =
       lerp(0.32, 0.68, control) * magnetMul * (close ? 1.25 : 1) * (1 - dash * 0.65);
     const dist = player.distTo(ball.x, ball.z);
+    const behind = (ball.x-player.x)*stride.x + (ball.z-player.z)*stride.z < 0;
+    if (behind && dist > .85 && player.speed > 3) {
+      // Brake to recover a trailing touch instead of running away from it.
+      const brake = Math.exp(-dt * 6);
+      player.vx *= brake;
+      player.vz *= brake;
+      player.touchTimer = Math.min(player.touchTimer, .05);
+    }
     if (follow > 0.01 && dist < reach + 0.75) {
       const pull = Math.min(1, follow * dt * 12);
       ball.x += (tx - ball.x) * pull;

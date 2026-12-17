@@ -52,3 +52,12 @@ describe("match contacts", () => {
     }
   });
 });
+
+it("can finish back across a moving keeper from close range", () => {
+  const from = {shooterX:42.5,shooterZ:0,goalX:52.5,gkX:50,gkZ:0};
+  for (const side of [-1,1]) {
+    const aim = aiShotAimIntent({...from,gkVz:side*4});
+    expect(aim.aimX * side).toBeLessThan(0);
+    expect(aim.aimY).toBeLessThan(0);
+  }
+});

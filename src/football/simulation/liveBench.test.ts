@@ -5,6 +5,7 @@ import { GameDatabase } from "../../core/Database";
 import { SaveManager } from "../../core/SaveManager";
 import { EventBus } from "../../core/EventBus";
 import { MatchCamera } from "../camera/MatchCamera";
+import { updatePlayerAnimation } from "../players/PlayerVisual";
 import { boxCarry } from "../ai/BoxCarry";
 import { Match } from "../Match";
 import { FootballState } from "../FootballState";
@@ -282,6 +283,128 @@ describe("watching a live fixture", () => {
       expect(match.passTargetId).toBeNull();
       match["registerGoal"]("home");
       expect(match.lastGoal).toMatchObject({ scorerId:p!.id, assistId:provider!.id, shotType:"header" });
+    } finally { match.dispose(); }
+  });
+
+  it("restarts with the conceding team, then the original visitors after half time", async () => {
+    const match = await watchFixture();
+    try {
+      const scorer = match.home.players.find(p=>!p.isGK)!;
+      match.ball.lastTouchId = scorer.id;
+      match["registerGoal"]("home");
+      match["endCelebration"]();
+      expect(match.possessing?.side).toBe("away");
+      for (const p of match.away.players) if (p.slot.includes("ST")) p.sentOff = true;
+      match["beginSecondHalf"]();
+      const kicker = match.possessing!;
+      expect(kicker.side).toBe("away");
+      expect(kicker.sentOff).toBe(false);
+      expect(kicker.distTo(0,0)).toBe(0);
+      expect(match.ball.ownerId).toBe(kicker.id);
+      for (const p of match.allPlayers()) {
+        if (p !== kicker) expect(p.x*p.attackSign).toBeLessThan(0);
+        if (p.side === "home") expect(p.distTo(0,0)).toBeGreaterThanOrEqual(9.15);
+      }
+      for (let i=0;i<40;i++) match.update(1/60,new InputIntent());
+      expect(match.stats.passes).toBe(1);
+      expect(match.ball.x*kicker.attackSign).toBeLessThan(0);
+    } finally { match.dispose(); }
+  });
+
+  it("keeps the offside snapshot after a save and flags involvement at the new spot", async () => {
+    const match = await watchFixture();
+    try {
+      const [passer, runner] = match.home.players.filter(p=>!p.isGK);
+      for (const p of match.away.players) { p.x=22; p.z=14; }
+      for (const p of match.home.players) p.x=10;
+      runner!.x = 30;
+      runner!.z = 0;
+      match.ball.x = 12;
+      match["recordOffsidePhase"](passer!);
+      match["clearOwner"]();
+      match.ball.lastTouchId = match.away.gk().id;
+      match.ball.lastTouchSide = "away";
+      match.ball.x = 16;
+      match.ball.z = 0;
+      runner!.x = 17.3;
+      expect(match["offsidePlayerInReceiveRange"](1.42,4)).toBeNull();
+      runner!.x = 16.15;
+      match["updatePossession"]();
+      expect(match.stats.offsides).toBe(1);
+      expect(match.state).toBe(FootballState.FREE_KICK);
+      expect(match["indirectRestart"]).toBe(true);
+      expect(match["restartSpot"]?.x).toBeCloseTo(16.15);
+    } finally { match.dispose(); }
+  });
+
+  it("keeps the broadcast dugouts on the far side, with clear fronts", async () => {
+    const match = await watchFixture();
+    try {
+      const stadium = match.stadium;
+      stadium.syncRoofVisibility(new THREE.Vector3(0,24,40));
+      stadium.group.updateMatrixWorld(true);
+      for (const side of ["home","away"]) {
+        const fascia = stadium.group.getObjectByName(side+" bench fascia")!;
+        const stand = fascia.getWorldPosition(new THREE.Vector3());
+        expect(stand.z).toBeLessThan(-34);
+        expect(fascia.getWorldDirection(new THREE.Vector3()).z).toBeGreaterThan(.99);
+        fascia.traverseAncestors(parent=>expect(parent.visible).toBe(true));
+        expect(stadium.group.getObjectByName(side+" manager")!.visible).toBe(true);
+      }
+    } finally { match.dispose(); }
+  });
+
+  it("leads with the boot, cannot slide through a high ball and recovers", async () => {
+    const match = await watchFixture();
+    try {
+      match.startPlay();
+      match.state = FootballState.AUTOPLAY;
+      match["clearOwner"]();
+      const p = match.home.players.find(p=>!p.isGK)!;
+      p.x = -2; p.z = 0;
+      match.ball.y = 1.5;
+      match["beginSlideChallenge"](p,true);
+      expect(p.sliding).toBe(false);
+      match.ball.y = .11;
+      match["beginSlideChallenge"](p,true);
+      expect(p.sliding).toBe(true);
+      match.ball.y = 2;
+      const rig = p.mesh!.userData.rig;
+      for(let i=0;i<12;i++) {
+        match["updateSlides"](1/60);
+        updatePlayerAnimation(p,1/60,i/60);
+      }
+      expect(rig.bodyRoot.position.y).toBeLessThan(-.32);
+      expect(Math.min(rig.leftLeg.rotation.x,rig.rightLeg.rotation.x)).toBeLessThan(-1);
+      for(let i=0;i<160;i++) {
+        match["updateSlides"](1/60);
+        updatePlayerAnimation(p,1/60,i/60);
+      }
+      expect(p.sliding).toBe(false);
+      expect(p.slideRecoverTimer).toBe(0);
+      expect(match.possessing).toBeNull();
+      expect(rig.bodyRoot.position.y).toBeCloseTo(0);
+    } finally { match.dispose(); }
+  });
+
+  it("celebrates an own goal with the scoring team and lands a single jump", async () => {
+    const match = await watchFixture();
+    try {
+      const defender = match.away.players.find(p=>!p.isGK)!;
+      match.ball.lastTouchId = defender.id;
+      match["registerGoal"]("home");
+      const leader = match["celebrationLeader"]!;
+      expect(leader.side).toBe("home");
+      expect(defender.celebrating).toBe(false);
+      leader.celebrationKind = "jump";
+      leader.celebrationPoseTime = .46;
+      updatePlayerAnimation(leader,1/60,0);
+      expect(leader.y).toBeGreaterThan(.35);
+      leader.celebrationPoseTime = 2.5;
+      updatePlayerAnimation(leader,1/60,2);
+      expect(leader.y).toBe(0);
+      match["endCelebration"]();
+      expect(match.allPlayers().some(p=>p.celebrating)).toBe(false);
     } finally { match.dispose(); }
   });
 

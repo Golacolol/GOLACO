@@ -79,8 +79,8 @@ export function celebrationStaysPut(routine: CelebrationRoutine): boolean {
 }
 
 function defaultPose(routine: CelebrationRoutine): Player["celebrationKind"] {
-  if (routine === "slide" || routine === "knee") return "slide";
-  if (routine === "byline" || routine === "point") return "jump";
+  if (routine === "slide" || routine === "knee" || routine === "point") return routine;
+  if (routine === "byline") return "jump";
   if (routine === "channel" || routine === "group") return "team";
   return "arms";
 }
@@ -93,6 +93,8 @@ export function celebrateAI(
   const routine = pickCelebrationRoutine(rng);
   const target = celebrationTarget(scorer, routine);
   scorer.celebrating = true;
+  scorer.celebrationSlot = -1;
+  scorer.celebrationPoseTime = 0;
   scorer.runTargetX = target.x;
   scorer.runTargetZ = target.z;
   scorer.desiredX = target.x;
@@ -100,21 +102,33 @@ export function celebrateAI(
   scorer.celebrationKind = defaultPose(routine);
 
   const pack = teammates
-    .filter((p) => p.id !== scorer.id && !p.isGK && p.distTo(scorer.x, scorer.z) < 30)
+    .filter((p) => p.id !== scorer.id && !p.sentOff && !p.isGK && p.distTo(scorer.x, scorer.z) < 30)
     .sort((a, b) => a.distTo(scorer.x, scorer.z) - b.distTo(scorer.x, scorer.z))
     .slice(0, routine === "group" ? 7 : 5);
 
   for (let i = 0; i < pack.length; i++) {
     const p = pack[i];
     p.celebrating = true;
+    p.celebrationSlot = i;
+    p.celebrationPoseTime = 0;
     p.celebrationKind = i % 3 === 0 ? "arms" : i % 3 === 1 ? "team" : "jump";
-    const t = 0.28 + i * 0.1;
-    p.desiredX = scorer.x * (1 - t) + target.x * t + (Math.random() - 0.5) * 3.2;
-    p.desiredZ = scorer.z * (1 - t) + target.z * t + (Math.random() - 0.5) * 3.2;
+    const spot = celebrationSpot(scorer, i);
+    p.desiredX = spot.x;
+    p.desiredZ = spot.z;
     p.runTargetX = p.desiredX;
     p.runTargetZ = p.desiredZ;
   }
   return routine;
+}
+
+/** A fan of teammates behind the scorer, with space for a second row. */
+export function celebrationSpot(scorer: Player, slot: number) {
+  const angle = Math.atan2(-scorer.z, -scorer.x) + ([0, -.86, .86, -1.65, 1.65, -.44, .44][slot] ?? 0);
+  const radius = slot >= 5 ? 2.45 : 1.28;
+  return {
+    x: clamp(scorer.x + radius * Math.cos(angle), -HALF_LENGTH + .5, HALF_LENGTH - .5),
+    z: clamp(scorer.z + radius * Math.sin(angle), -HALF_WIDTH + .5, HALF_WIDTH - .5),
+  };
 }
 
 export function concedeReaction(players: Player[]): void {
@@ -129,5 +143,7 @@ export function clearCelebration(players: Player[]): void {
   for (const p of players) {
     p.celebrating = false;
     p.celebrationKind = "none";
+    p.celebrationPoseTime = 0;
+    p.celebrationSlot = -1;
   }
 }
