@@ -172,3 +172,31 @@ it("uses the protected foot and braces only against side or rear contact", async
   p.sprinting = true;
   expect(shieldPressure(p,[marker])).toBe(0);
 });
+
+it("charges for shielding, limits repeated protection and rewards elite technique at speed",async()=>{
+  const { movePlayer, contactResistance } = await import("../players/PlayerMovement");
+  const { wantsShield } = await import("../players/Shield");
+  const { shieldPressure } = await import("./DribbleModel");
+  const defender = make("cb","home",0,0,{strength:95,defending:95,dribbling:57});
+  const technician = make("ten","home",0,0,{strength:62,dribbling:98,balance:97,control:99});
+  const ordinary = make("mid","home",0,0);
+  const marker = make("marker","away",.91,0);
+  for (const p of [defender,technician,ordinary]) {
+    p.facing=0;
+    p.hasBall=true;
+    expect(shieldPressure(p,[marker])).toBe(0);
+    expect(wantsShield(p,[marker])).toBe(true);
+    p.jockeying=true;
+  }
+  expect(contactResistance(defender,1,0)).toBeGreaterThan(contactResistance(ordinary,1,0));
+  defender.shieldSide=technician.shieldSide=1;
+  for(let i=0;i<27;i++) for(const p of [defender,technician,ordinary])
+    movePlayer(p,1/60,0,1,false,true,{hasBall:true});
+  expect(technician.speed).toBeGreaterThan(defender.speed+1.5);
+  expect(defender.energy.value).toBeLessThan(ordinary.energy.value);
+  for(let i=0;i<25;i++) movePlayer(defender,1/60,0,1,false,true,{hasBall:true});
+  expect(defender.shieldCooldown).toBeGreaterThan(0);
+  marker.z=defender.z;
+  expect(wantsShield(defender,[marker])).toBe(false);
+  expect(shieldPressure(defender,[marker])).toBe(0);
+});

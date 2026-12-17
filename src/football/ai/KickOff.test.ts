@@ -60,6 +60,20 @@ describe("kick-off shape", () => {
     expect(cm.x).toBeLessThan(-4);
   });
 
+  it("keeps wide attackers ahead of their own midfield and full-backs at both ends", () => {
+    for (const sign of [1,-1] as const) {
+      const backs = make("rb",-28*sign,22,"RB");
+      const mid = make("rm",6*sign,22,"RM");
+      const wing = make("rw",31*sign,22,"RW");
+      const players = [backs,mid,wing];
+      for (const p of players) p.attackSign = sign;
+      applyKickOffShape(players,false);
+      expect(backs.x*sign).toBeLessThan(mid.x*sign);
+      expect(mid.x*sign).toBeLessThan(wing.x*sign);
+      expect(wing.x*sign).toBeLessThan(0);
+    }
+  });
+
   it("opens to midfield or a winger instead of dumping the ball to a centre-back", () => {
     const kicker = make("st", 0, 0, "LST");
     const cm = make("cm", -10, 4, "LCM");

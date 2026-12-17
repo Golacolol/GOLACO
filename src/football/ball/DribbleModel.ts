@@ -1,3 +1,4 @@
+import { shielding } from "../players/Shield";
 import { BALL_RADIUS } from "../constants";
 import { clamp, lerp, normalize2, stat01 } from "../../core/math";
 import type { Player } from "../players/Player";
@@ -53,20 +54,20 @@ export function touchInterval(speed: number): number {
 /** Shield against a nearby shoulder or rear challenge. A head-on
  * defender still has a clear route to the ball. */
 export function shieldPressure(p: Player, opponents: Player[]): number {
-  if (p.sprinting || p.boosting || p.speed > 5.2) return 0;
+  if (!p.jockeying || p.sprinting || p.boosting || p.shieldCooldown>0 || p.speed > shielding(p).mobility+1.2) return 0;
   const fx = Math.sin(p.facing), fz = Math.cos(p.facing);
   let strongest = 0;
   for (const d of opponents) {
     if (d.sentOff || d.sliding || d.slideRecoverTimer > 0 || d.isGK) continue;
     const dx = d.x-p.x, dz = d.z-p.z;
     const gap = Math.hypot(dx,dz);
-    if (gap > 1.9 || gap < .01) continue;
+    if (gap > 1.38 || gap < .01) continue;
     const front = (dx*fx + dz*fz)/gap;
     const side = clamp((dx*fz - dz*fx)/gap * 2,-1,1);
-    const weight = side * clamp((1.9-gap)/.95,0,1) * clamp((.55-front)*1.7,0,1);
+    const weight = side * clamp((1.38-gap)/.48,0,1) * clamp((.55-front)*1.7,0,1);
     if (Math.abs(weight)>Math.abs(strongest)) strongest = weight;
   }
-  return strongest * (p.jockeying ? 1 : .43);
+  return strongest;
 }
 
 export function stepDribble(ball: Ball, player: Player, pressureOrOpts: number | DribbleOpts, maybeDt?: number): TouchResult {

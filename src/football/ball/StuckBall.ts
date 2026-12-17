@@ -1,3 +1,4 @@
+import { motionCopy, stepBall } from "./BallPhysics";
 import { BALL_GRAVITY, BALL_RADIUS } from "../constants";
 import { FootballState } from "../FootballState";
 import type { Ball } from "./Ball";
@@ -30,6 +31,15 @@ export function isOutOfWorld(ball: Ball): boolean {
 }
 
 export function predictLanding(ball: Ball): { x: number; z: number; t: number } {
+  if (Math.abs(ball.spinY)>.02 && (ball.y>BALL_RADIUS || ball.vy>0)) {
+    const flight = motionCopy(ball);
+    let t = 0;
+    do {
+      stepBall(flight,1/40);
+      t += 1/40;
+    } while (flight.y>BALL_RADIUS && t<3);
+    return {x:flight.x,z:flight.z,t};
+  }
   const g = BALL_GRAVITY;
   const y0 = Math.max(ball.y, BALL_RADIUS);
   const a = 0.5 * g;

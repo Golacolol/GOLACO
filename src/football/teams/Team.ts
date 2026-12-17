@@ -23,13 +23,14 @@ export class Team {
 
   constructor(record: TeamRecord, lineup: LineupRecord, side: Side, squad: SquadPlayer[], fullSquad: SquadPlayer[] = [], kit?: TeamKit) {
     this.record = record;
-    this.lineup = lineup;
+    // Match-day substitutions must not mutate the database or the next fixture.
+    this.lineup = { ...lineup, starters: lineup.starters.map(row => ({ ...row })) };
     this.side = side;
     this.kit = kit ?? record.defaultKit;
     this.roster = fullSquad.length ? fullSquad : squad;
     const formation = getFormation(lineup.formation);
     lineup.starters.forEach((slot, i) => {
-      const sp = squad[i] ?? squad.find((s) => s.player.id === slot.playerId);
+      const sp = squad.find((s) => s.player.id === slot.playerId) ?? squad[i];
       if (!sp) return;
       const form = formation.find((f) => f.id === slot.slot) ?? formation[i];
       const p = this.makePlayer(sp, slot.slot);
@@ -69,7 +70,7 @@ export class Team {
     const incoming = this.bench.find((s) => s.player.id === onId);
     if (offIdx < 0 || !incoming) return null;
     const off = this.players[offIdx];
-    if (off.isGK !== (incoming.player.primaryPosition === "GK")) return null;
+    if (off.sentOff || off.isGK !== (incoming.player.primaryPosition === "GK")) return null;
     const next = this.makePlayer(incoming, off.slot);
     next.attackSign = off.attackSign;
     next.x = off.x;
@@ -82,7 +83,8 @@ export class Team {
     // Subbed-off players leave the match — do not return them to the bench.
     this.subbedOffIds.add(offId);
     this.subsUsed += 1;
-    this.lineup.starters = this.players.map((p) => ({ playerId: p.id, slot: p.slot }));
+    this.lineup.starters = this.lineup.starters.map(row =>
+      row.playerId === offId ? { ...row, playerId: next.id } : row);
     return { off, on: next };
   }
 
@@ -110,13 +112,13 @@ export class Team {
     this.lineup.starters = this.players.map((p) => ({ playerId: p.id, slot: p.slot }));
   }
 
-  placeAnchor(player: Player, nx: number, nz: number): void {
+  placeAnchor(player: Player, nx: number, nz: number, orient = true): void {
     const dir = this.endsFlipped ? (this.side === "home" ? -1 : 1) : this.side === "home" ? 1 : -1;
-    const xFromOwn = (nx - 0.5) * HALF_LENGTH * 2;
+    const xFromOwn = (Math.max(.015, Math.min(.985, nx)) - 0.5) * HALF_LENGTH * 2;
     player.anchorX = dir * xFromOwn;
     // Full pitch width (nz is ±0.5-ish formation lateral); do not half-squeeze shape.
-    player.anchorZ = dir * nz * HALF_WIDTH * 2;
-    player.facing = dir > 0 ? Math.PI / 2 : -Math.PI / 2;
+    player.anchorZ = dir * Math.max(-.49,Math.min(.49,nz)) * HALF_WIDTH * 2;
+    if (orient) player.facing = dir > 0 ? Math.PI / 2 : -Math.PI / 2;
     player.attackSign = dir;
   }
 

@@ -54,6 +54,7 @@ export function applyKickOffShape(players: Player[], kicking: boolean): void {
     p.vx = 0;
     p.vz = 0;
     p.hasBall = p.sliding = p.sprinting = p.boosting = p.jockeying = false;
+    p.shieldSide = p.shieldTime = p.shieldCooldown = p.keeperReset = 0;
     p.touchTimer = 0.3;
     p.pokeTimer = p.contactLean = p.slideDuration = 0;
     p.slideTimer = p.slideRecoverTimer = p.slideRecoverMax = p.tackleCooldown = 0;
@@ -62,12 +63,13 @@ export function applyKickOffShape(players: Player[], kicking: boolean): void {
     p.runTargetX = p.runTargetZ = p.giveAndGoTimer = p.y = 0;
     if (p.isGK) continue;
     if (kicking && strikers.includes(p)) continue;
-    if (p.x * own < 1.2) p.x = own * Math.max(Math.abs(p.x), 4);
-    const fromCentre = Math.hypot(p.x, p.z);
-    if (fromCentre < circle) {
-      p.x = own * Math.max(circle, Math.abs(p.x));
-    }
-    if (!kicking && p.x * own < circle) p.x = own * (circle + 1.5);
+    // Compress the formation into the own half without reversing its
+    // depth order. A high winger must still start ahead of the full-back.
+    const depth = p.x * own;
+    const compressed = depth > 24 ? depth : Math.max(2, 15 + depth*.375);
+    const clearCircle = Math.sqrt(Math.max(0,circle*circle-p.z*p.z));
+    p.x = own * Math.max(compressed, clearCircle);
+
   }
 
   for (const p of players) {

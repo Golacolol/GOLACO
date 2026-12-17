@@ -184,6 +184,9 @@ describe("character select", () => {
     const bId = b.player.player.id;
     const aSlot = a.slot;
     const bSlot = b.slot;
+    const keeper = view.xi.find(row=>row.slot==="GK")!.player;
+    view.placePlayerOnSlot(aId,"GK");
+    expect(view.xi.find(row=>row.slot==="GK")!.player).toBe(keeper);
     view.placePlayerOnSlot(aId, bSlot);
     expect(view.xi.find((x) => x.slot === bSlot)?.player.player.id).toBe(aId);
     expect(view.xi.find((x) => x.slot === aSlot)?.player.player.id).toBe(bId);
@@ -813,8 +816,8 @@ describe("character select", () => {
     expect(view.root.querySelector(".char-panel-kit")).toBeTruthy();
     expect(view.root.querySelector(".team-pitch")).toBeNull();
     expect(view.root.querySelector(".kit-preview-host")).toBeTruthy();
-    const title = view.root.querySelector(".char-team-title");
-    expect(title?.querySelector(".kit-name-chips")).toBeTruthy();
+    const title = view.root.querySelector(".kit-cards");
+    expect(view.root.querySelectorAll("[data-angle]")).toHaveLength(3);
     expect(title?.querySelector('[data-kit="home"]')).toBeTruthy();
     expect(title?.querySelector('[data-kit="away"]')).toBeTruthy();
     expect(view.root.querySelectorAll(".kit-card").length).toBe(3);
@@ -926,6 +929,11 @@ describe("character select", () => {
     expect(view.root.querySelector('[data-char="form-side"][data-side="home"]')?.classList.contains("on")).toBe(false);
     expect(view.root.querySelector('[data-char="form-side"][data-side="away"]')?.classList.contains("on")).toBe(true);
     expect(view.xi.some((row) => row.player.player.id === "a_st")).toBe(true);
+    expect(view.kitModels().map(m=>m.side)).toEqual(["home","away"]);
+    // These two home shirts fall inside the clash threshold.
+    expect(view.kitModels().map(m=>m.kit.shirt)).toEqual(["#007A3D","#ffffff"]);
+    expect(view.kitModels()[0].sp.player.id).toMatch(/^h_/);
+    expect(view.kitModels()[1].sp.player.id).toMatch(/^a_/);
     view.setPlayStyle("direct");
     const edits = view.getEditedLineups();
     expect(edits.home?.formation).toBe("4-3-3");

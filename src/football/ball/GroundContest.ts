@@ -1,3 +1,4 @@
+import { shielding } from "../players/Shield";
 import { clamp, normalize2, stat01 } from "../../core/math";
 import type { Ball } from "./Ball";
 import type { Player } from "../players/Player";
@@ -166,11 +167,14 @@ export function tryDefenderDisturbance(
     // Dash carries leave the ball further out — allow a longer poke reach.
     if (dist > 0.95 + dash * 0.85) continue;
     const toCarrier = def.distTo(carrier.x, carrier.z);
+    const brace = carrier.jockeying && carrier.shieldCooldown<=0 &&
+      (def.x-carrier.x)*Math.sin(carrier.facing)+(def.z-carrier.z)*Math.cos(carrier.facing)<.2
+      ? shielding(carrier).strength : 0;
     // The defender cannot reach through the carrier's planted body.
     const bx = ball.x - def.x, bz = ball.z - def.z;
     const along = ((carrier.x - def.x) * bx + (carrier.z - def.z) * bz) / Math.max(.001, dist * dist);
     if (along > 0 && along < 1 && carrier.distTo(def.x + along * bx, def.z + along * bz) <
-        (carrier.jockeying ? .44 : .30)) continue;
+        (.30+.16*brace)) continue;
     if (toCarrier > 1.75 + dash * 0.7) continue;
     const w =
       (1.15 - dist) +
@@ -180,7 +184,7 @@ export function tryDefenderDisturbance(
       clamp(def.speed / 8, 0, 1) * 0.15 -
       stat01(carrier.attrs.control) * (0.35 - dash * 0.28) -
       stat01(carrier.attrs.dribbling) * (0.25 - dash * 0.18) -
-      (carrier.jockeying ? 0.22 : 0) +
+      (.23*brace) +
       dash * 0.85;
     if (!best || w > best.weight) best = { def, dist, weight: w };
   }

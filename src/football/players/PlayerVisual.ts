@@ -648,9 +648,9 @@ export function createPlayerVisual(player: Player, kit: TeamKit, keeper: boolean
   part(torso, "jersey", geo.shirt, shirtWrapMat);
   part(torso, "collar", geo.collar, trimMat);
   part(bodyRoot, "waist", geo.pelvis, shortMat, 0, .89);
-  part(torso, "neck", geo.neck, skinMat, 0, .637, .01);
+  part(torso, "neck", geo.neck, skinMat, 0, .614, .01);
   const head = new THREE.Group();
-  head.position.set(0, .787, .02);
+  head.position.set(0, .741, .02);
   torso.add(head);
   part(head, "face", geo.head, skinMat);
   part(head, "nose", geo.detail, skinMat, 0, -.024, .103).scale.set(.014,.025,.019);
@@ -921,7 +921,7 @@ export function updatePlayerAnimation(player: Player, dt: number, time: number):
   const urgent = player.kickDuration > 0 || player.diveTimer > 0 || player.sliding || player.pokeTimer > 0;
   const blend = previous ? 1 - Math.exp(-dt * (urgent ? 48 : player.speed > 4 ? 32 : 21)) : 1;
   if (!previous) {
-    previous = new Float32Array(joints.length + 7);
+    previous = new Float32Array(joints.length + 9);
     poseHistory.set(rig, previous);
   }
   for (let i = 0; i < joints.length; i++) {
@@ -940,6 +940,16 @@ export function updatePlayerAnimation(player: Player, dt: number, time: number):
   previous[14] = rig.bodyRoot.position.y = lerp(previous[14],rig.bodyRoot.position.y,rootBlend);
   previous[15] = rig.leftArm.rotation.z = lerp(previous[15],rig.leftArm.rotation.z,blend);
   previous[16] = rig.rightArm.rotation.z = lerp(previous[16],rig.rightArm.rotation.z,blend);
+  // Split-step and push laterally when facing play. The planted foot
+  // stays wider than the trailing foot, including during a change of side.
+  const ready = (player.jockeying || (player.isGK && !player.hasBall && player.speed<3)) &&
+    !urgent && !player.getUpTimer && !player.jumpTimer && !player.celebrating && !player.slideRecoverTimer;
+  const lateral = player.vx*Math.cos(player.facing)-player.vz*Math.sin(player.facing);
+  const reach = ready ? clamp(lateral*.055,-.17,.17) : 0;
+  const beat = Math.sin(player.stridePhase);
+  const spread = ready ? .095 + Math.abs(reach)*.56 : 0;
+  previous[17] = rig.leftLeg.rotation.z = lerp(previous[17],-spread+reach*beat,blend);
+  previous[18] = rig.rightLeg.rotation.z = lerp(previous[18],spread-reach*beat,blend);
   mesh.rotation.x = mesh.rotation.z = 0;
 }
 
@@ -1277,7 +1287,9 @@ function animateTarget(player: Player, dt: number, _time: number): void {
       lean: 0.08,
     });
   } else if (gait === "IDLE") {
-    const idle = Math.sin(player.stridePhase * 0.35) * 0.04;
+    const idle = Math.sin(player.stridePhase * .35 + player.shirtNumber*1.46) * .04;
+    rig.torso.rotation.y += idle*.76;
+    rig.bodyRoot.position.y -= .009+idle*.2;
     poseLimbs({
       la: 0.12 + idle,
       ra: 0.1 - idle,

@@ -9,6 +9,9 @@ import { MatchCamera } from "../camera/MatchCamera";
 import { updatePlayerAnimation } from "../players/PlayerVisual";
 import { boxCarry } from "../ai/BoxCarry";
 import { Match } from "../Match";
+import { CharacterSelect } from "../../ui/CharacterSelect";
+import { getFormation } from "../teams/Formation";
+import { applyTacticsToLineup } from "../teams/TeamTactics";
 import { FootballState } from "../FootballState";
 import { InputIntent } from "../controls/InputIntent";
 import { buildLabFixture, withSeededMathRandom } from "./MatchSimulationLab";
@@ -260,6 +263,95 @@ describe("watching a live fixture", () => {
       fixture,preferredPlayerId:"",userSide:"home",autoplay:true,gameplayMode:"REAL",graphicsPreset:"LOW",
     },new EventBus());
   }
+
+  it("starts with the previewed strips and custom away shape after switching sides", async () => {
+    const db = await GameDatabase.load(new SaveManager());
+    const fixture = buildLabFixture(db,"classic_arsenal_2003_04","classic_chelsea_2004_05",180,"watch");
+    const view = new CharacterSelect(document.createElement("div"));
+    const home = db.getLineup(fixture.homeLineupId,fixture.homeTeamId);
+    const away = db.getLineup(fixture.awayLineupId,fixture.awayTeamId);
+    const config = (line: typeof home) => ({
+      teamName:db.getTeam(line.teamId).name, team:db.getTeam(line.teamId),
+      starters:db.getStartingSquad(line),formation:line.formation,starterSlots:line.starters.map(s=>s.slot),
+    });
+    view.setDualFormationSides({home:config(home),away:config(away)},"away",{userIsAwaySide:true});
+    view.setFormation("4-4-2");
+    view.nudgeSlot("LB",.04,.055);
+    view.setKitChoice("away");
+    view.toggleFormationSide();
+    const models = view.kitModels();
+    const edit = view.getEditedLineups().away!;
+    applyTacticsToLineup(away,{formation:"4-4-2",selection:"USER",starters:edit.starters});
+    const match = new Match(new THREE.Scene(),new MatchCamera(1),db,{
+      fixture,preferredPlayerId:"",userSide:"away",autoplay:true,gameplayMode:"REAL",
+      graphicsPreset:"LOW",awayKitChoice:view.kitChoice,
+    },new EventBus());
+    try {
+      match.startPlay();
+      expect(models[0].kit).toEqual(match.away.kit);
+      expect(models[1].kit).toEqual(match.home.kit);
+      const lb = match.away.players.find(p=>p.slot==="LB")!;
+      const mark = getFormation("4-4-2").find(f=>f.id==="LB")!;
+      expect(lb.id).toBe(edit.starters.find(row=>row.slot==="LB")!.playerId);
+      expect(lb.anchorX).toBeCloseTo(-(mark.x+.04-.5)*HALF_LENGTH*2);
+      expect(lb.anchorZ).toBeCloseTo(-(mark.z+.055)*HALF_WIDTH*2);
+    } finally { match.dispose(); view.dispose(); }
+  });
+
+  it.each(["home","away"] as const)("carries %s board edits through pause, substitution and ends changing", async side => {
+    const match = await watchFixture();
+    const view = new CharacterSelect(document.createElement("div"));
+    try {
+      match.startPlay();
+      match.state = FootballState.AUTOPLAY;
+      const team = match[side];
+      const original = match["db"].getLineup(team.lineup.id,team.record.id);
+      const saved = JSON.stringify(original);
+      const config = (t: typeof team) => ({
+        teamName:t.record.name, team:t.record, formation:t.lineup.formation,
+        starters:t.players.map(p=>t.roster.find(sp=>sp.player.id===p.id)!),
+        starterSlots:t.players.map(p=>p.slot), roster:t.availableRoster(),pauseSubsRemaining:5,
+      });
+      match.enterPause();
+      view.setContext("pause");
+      view.setDualFormationSides({home:config(match.home),away:config(match.away)},side);
+      expect(view.getEditedLineups(true)).toEqual({});
+      view.setFormation("4-3-3");
+      const reserve = team.bench.find(sp=>sp.player.primaryPosition!=="GK")!;
+      view.placePlayerOnSlot(reserve.player.id,"RB");
+      view.nudgeSlot("RB",.055,-.04);
+      view.setPlayStyle("counter");
+      view.toggleFormationSide();
+      const edits = view.getEditedLineups(true);
+      expect(Object.keys(edits)).toEqual([side]);
+      const edit = edits[side]!;
+      const positions = () => team.players.map(p=>[p.x,p.z,p.vx,p.vz,p.facing]);
+      const before = positions();
+      const result = match.applyTacticalEdit(edit,side);
+      expect(result.rejection).toBeUndefined();
+      expect(result.subsQueued).toBe(1);
+      expect(team.lineup.playStyle).toBe("counter");
+      expect(positions()).toEqual(before);
+      expect(match.plannedStarters(side).find(s=>s.slot==="RB")?.playerId).toBe(reserve.player.id);
+      expect(match.applyTacticalEdit(edit,side).subsQueued).toBe(1);
+      match.leavePause();
+      expect(team.players.some(p=>p.id===reserve.player.id)).toBe(false);
+      match.state = FootballState.THROW_IN;
+      match.tryFlushPendingSubs();
+      const rb = team.players.find(p=>p.id===reserve.player.id)!;
+      expect(rb.slot).toBe("RB");
+      const base = getFormation("4-3-3").find(f=>f.id==="RB")!;
+      const sign = side==="home" ? 1 : -1;
+      expect(rb.anchorX).toBeCloseTo(sign*(base.x+.055-.5)*HALF_LENGTH*2);
+      expect(rb.anchorZ).toBeCloseTo(sign*(base.z-.04)*HALF_WIDTH*2);
+      const startX = rb.anchorX, startZ = rb.anchorZ;
+      team.flipEnds();
+      team.resetKickoff(false);
+      expect(rb.anchorX).toBeCloseTo(-startX);
+      expect(rb.anchorZ).toBeCloseTo(-startZ);
+      expect(JSON.stringify(original)).toBe(saved);
+    } finally { view.dispose(); match.dispose(); }
+  });
 
   it("keeps unpositioned models out of the opening shot", async () => {
     const match = await watchFixture();

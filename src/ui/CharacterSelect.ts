@@ -38,7 +38,7 @@ import {
   type PlayStyleChoice,
   type PlayStyleId,
 } from "../football/ai/PlayStyle";
-import { kitsClash, pickTeamKit, teamHomeKit, teamResolvedAwayKit } from "../football/teams/KitClash";
+import { kitsClash, resolveMatchKits, pickTeamKit, teamHomeKit, teamResolvedAwayKit } from "../football/teams/KitClash";
 import {
   applyPhysicalToAppearance,
   deriveOverall,
@@ -566,6 +566,7 @@ export type FormationSideDraft = {
 
 /** Input for seeding one side of the dual formation editor. */
 export type FormationSideConfig = {
+  liveStarterIds?: string[];
   teamName: string;
   starters: SquadPlayer[];
   teamColor?: string;
@@ -944,6 +945,7 @@ export class CharacterSelect {
     this.flushActiveDraft();
     const away = this.buildSideDraft(config);
     this.sideDrafts.away = away;
+    this.opponentHomeKit = away.team?.defaultKit ?? null;
     this.oppositionTeamId = oppositionTeamId;
     if (this.formationSide === "away") this.applySideDraft(away);
     else if (this.sideDrafts.home) this.applySideDraft(this.sideDrafts.home);
@@ -1023,7 +1025,7 @@ export class CharacterSelect {
       });
     }
     const pauseOriginalStarterIds =
-      this.context === "pause" ? new Set(xi.map((row) => row.player.player.id)) : null;
+      this.context === "pause" ? new Set(config.liveStarterIds ?? xi.map((row) => row.player.player.id)) : null;
     return {
       teamId: config.team?.id?.trim() || "",
       teamName,
@@ -1238,6 +1240,11 @@ export class CharacterSelect {
   }
 
   move(delta: number): void {
+    if (this.controlMode==="KIT") {
+      const kits: KitChoice[] = ["home","away","auto"];
+      this.setKitChoice(kits[(kits.indexOf(this.kitChoice)+delta+kits.length)%kits.length]);
+      return;
+    }
     if (!this.players.length) return;
     this.index = (this.index + delta + this.players.length) % this.players.length;
   }
@@ -1321,31 +1328,41 @@ export class CharacterSelect {
     this.syncKitMarkerColors();
   }
 
-  /** Kit the user side will wear for the upcoming match (respects AUTO clash). */
-  selectedMatchKit(): TeamKit | null {
-    const kitTeam = this.userMatchTeam ?? this.teamRecord;
-    if (!kitTeam) return null;
-    const clash = !!this.opponentHomeKit && kitsClash(this.opponentHomeKit, kitTeam.defaultKit);
-    const forceAway = this.userIsAwaySide && clash;
-    return pickTeamKit(kitTeam, this.kitChoice, forceAway);
+  /** Use the match engine's actual pairing, also when editing the other side. */
+  kitPair(choice = this.kitChoice) {
+    const home = this.sideDrafts.home?.team, away = this.sideDrafts.away?.team;
+    if (!home || !away) return null;
+    if (this.context === "pause") return {home:home.defaultKit, away:away.defaultKit};
+    return resolveMatchKits(home,away,this.userIsAwaySide ? {awayChoice:choice} : {homeChoice:choice});
+  }
+
+  selectedMatchKit(choice = this.kitChoice): TeamKit | null {
+    const pair = this.kitPair(choice);
+    if (pair) return this.userIsAwaySide ? pair.away : pair.home;
+    const team = this.userMatchTeam ?? this.teamRecord;
+    if (!team) return null;
+    return pickTeamKit(team,choice,this.userIsAwaySide && !!this.opponentHomeKit &&
+      kitsClash(this.opponentHomeKit,team.defaultKit));
+  }
+
+  kitModels() {
+    this.flushActiveDraft();
+    const side: FormationSide = this.userIsAwaySide ? "away" : "home";
+    const other: FormationSide = this.userIsAwaySide ? "home" : "away";
+    const pair = this.kitPair();
+    const model = (which: FormationSide, kit?: TeamKit | null) => {
+      const draft = this.sideDrafts[which];
+      const sp = (draft?.xi ?? this.xi).find(row=>row.slot!=="GK")?.player;
+      return kit && sp ? [{side:which,kit,sp}] : [];
+    };
+    return [...model(side,this.selectedMatchKit()), ...model(other,pair?.[other])];
   }
 
   private syncKitMarkerColors(): void {
-    // Pitch markers follow the side on screen. Only the user's club uses kit-choice clash rules.
-    const viewingUserClub =
-      !!this.userMatchTeam && this.teamRecord?.id === this.userMatchTeam.id;
-    if (viewingUserClub) {
-      const kit = this.selectedMatchKit();
-      if (kit) {
-        this.teamColor = kit.shirt;
-        this.teamSecondaryColor = kit.trim || kit.numberColor || this.teamSecondaryColor;
-        return;
-      }
-    }
-    const sideKit = this.teamRecord?.defaultKit;
-    if (sideKit) {
-      this.teamColor = sideKit.shirt;
-      this.teamSecondaryColor = sideKit.trim || sideKit.numberColor || this.teamSecondaryColor;
+    const kit = this.kitPair()?.[this.formationSide] ?? this.selectedMatchKit();
+    if (kit) {
+      this.teamColor = kit.shirt;
+      this.teamSecondaryColor = kit.trim || kit.numberColor || this.teamSecondaryColor;
     }
   }
 
@@ -1353,51 +1370,20 @@ export class CharacterSelect {
     return this.context === "select" && this.purpose === "match" && !!(this.userMatchTeam ?? this.teamRecord);
   }
 
-  /** HOME / AWAY / AUTO — shown on the kit panel team-name line. */
-  private kitChoiceChipsHtml(): string {
-    const kitTeam = this.userMatchTeam ?? this.teamRecord;
-    if (!this.showKitUi() || !kitTeam) return "";
-    const home = teamHomeKit(kitTeam);
-    const away = teamResolvedAwayKit(kitTeam);
-    const clash = !!this.opponentHomeKit && kitsClash(this.opponentHomeKit, kitTeam.defaultKit);
-    const forceAway = this.userIsAwaySide && clash;
-    const autoKit = pickTeamKit(kitTeam, "auto", forceAway);
-    const chip = (id: KitChoice, label: string, kit: TeamKit) => {
-      const on = this.kitChoice === id ? "on" : "";
-      const src = kit.shirtAsset?.trim() || "";
-      const thumb = src
-        ? `<img class="kit-chip-thumb" alt="" src="${escapeHtml(src)}" onerror="this.remove()"/>`
-        : `<span class="kit-chip-swatch" style="background:${escapeHtml(kit.shirt)};box-shadow:inset 0 0 0 1px ${escapeHtml(kit.trim || kit.numberColor || "#fff")}"></span>`;
-      return `<button type="button" class="kit-chip ${on}" data-char="kit" data-kit="${id}"${titleAttr(label)}>${thumb}<span>${label}</span></button>`;
-    };
-    return `
-      <div class="kit-name-chips" role="group" aria-label="Kit choice">
-        ${chip("home", "HOME", home)}
-        ${chip("away", "AWAY", away)}
-        ${chip("auto", "AUTO", autoKit)}
-      </div>
-    `;
-  }
-
-  private kitCardHtml(id: KitChoice, label: string, kit: TeamKit): string {
-    const on = this.kitChoice === id ? "on" : "";
-    const src = kit.shirtAsset?.trim() || "";
-    const art = src
-      ? `<img class="kit-card-art" alt="" src="${escapeHtml(src)}" onerror="this.classList.add('missing')"/>`
-      : `<div class="kit-card-art kit-card-art-swatch" style="background:${escapeHtml(kit.shirt)};border-color:${escapeHtml(kit.trim || kit.numberColor || "#c5a572")}"></div>`;
-    const strip = (name: string, color: string) =>
-      `<span class="kit-card-strip"><i style="background:${escapeHtml(color)}"></i>${name}</span>`;
-    return `
-      <button type="button" class="kit-card ${on}" data-char="kit" data-kit="${id}" aria-pressed="${on ? "true" : "false"}">
-        <div class="kit-card-label">${label}</div>
-        ${art}
-        <div class="kit-card-strips">
-          ${strip("Shirt", kit.shirt)}
-          ${strip("Shorts", kit.shorts)}
-          ${strip("Socks", kit.socks)}
-        </div>
-      </button>
-    `;
+  /** Strip selectors stay readable even when an optional wrap is missing. */
+  private kitCardHtml(id: KitChoice, label: string, kit: TeamKit, detail: string): string {
+    const on = this.kitChoice === id;
+    const shirt = escapeHtml(kit.shirt), trim = escapeHtml(kit.trim || kit.numberColor || kit.shorts);
+    return `<button type="button" class="kit-card ${on?"on":""}" data-char="kit" data-kit="${id}" aria-pressed="${on}">
+      <svg viewBox="0 0 68 72" aria-hidden="true" stroke-linejoin="round">
+        <path fill="${shirt}" stroke="#ffffff55" d="M24 5Q34 13 44 5L55 9 66 25 54 32 50 26V49H18V26L14 32 2 25 13 9Z"/>
+        <path fill="none" stroke="${trim}" stroke-width="3" d="M24 6Q34 20 44 6M4 23l11 6m38 0 11-6"/>
+        <path fill="${escapeHtml(kit.shorts)}" stroke="#ffffff55" d="M18 50H50L53 66 36 68 34 61 32 68 15 66Z"/>
+      </svg>
+      <span><strong>${label}</strong><small>${escapeHtml(detail)}</small>
+        <span class="kit-thread">${[kit.shirt,kit.shorts,kit.socks].map(c=>`<i style="background:${escapeHtml(c)}"></i>`).join("")}</span>
+      </span><span class="kit-check" aria-hidden="true">${on?"✓":""}</span>
+    </button>`;
   }
 
   setContext(context: CharacterSelectContext, options?: { subsRemaining?: number | null }): void {
@@ -1521,7 +1507,7 @@ export class CharacterSelect {
   }
 
   /** Flush the active board and return edits for every seeded fixture side. */
-  getEditedLineups(): Partial<Record<FormationSide, EditedLineup>> {
+  getEditedLineups(changedOnly = false): Partial<Record<FormationSide, EditedLineup>> {
     this.flushActiveDraft();
     if (!this.sideDrafts.home && !this.sideDrafts.away) {
       return { [this.formationSide]: this.getEditedLineup() };
@@ -1529,12 +1515,13 @@ export class CharacterSelect {
     const out: Partial<Record<FormationSide, EditedLineup>> = {};
     for (const side of ["home", "away"] as FormationSide[]) {
       const draft = this.sideDrafts[side];
+      if (changedOnly && draft && this.fingerprintDraft(draft) === this.pauseBaselines[side]) continue;
       if (draft) out[side] = this.editedLineupFromDraft(draft);
     }
     return out;
   }
 
-  /** Test/helper: set a clamped offset from the formation default for a slot. */
+  /** Save a custom position using the same path for pointer and keyboard edits. */
   nudgeSlot(slotId: string, dx: number, dz: number): void {
     this.slotOffsets.set(slotId, {
       dx: clamp(dx, -MAX_OFFSET_X, MAX_OFFSET_X),
@@ -1705,7 +1692,7 @@ export class CharacterSelect {
     this.fitObserver.observe(pitch);
   }
 
-  private teamTitleHtml(label?: string, opts?: { withKitChips?: boolean }): string {
+  private teamTitleHtml(label?: string): string {
     const text = label ?? this.teamName;
     const badge = this.teamBadge
       ? teamBadgeHtml(
@@ -1720,8 +1707,7 @@ export class CharacterSelect {
           { className: "char-team-crest", size: 44 },
         )
       : "";
-    const chips = opts?.withKitChips ? this.kitChoiceChipsHtml() : "";
-    return `<div class="char-team-title">${badge}<div class="eyebrow">${escapeHtml(text)}</div>${chips}</div>`;
+    return `<div class="char-team-title">${badge}<div class="eyebrow">${escapeHtml(text)}</div></div>`;
   }
 
   private playerCardFlipNavHtml(_sp: SquadPlayer): string {
@@ -2296,53 +2282,43 @@ export class CharacterSelect {
   }
 
   private renderKit(): void {
-    const kitTeam = this.userMatchTeam ?? this.teamRecord;
-    if (!kitTeam) {
-      this.renderTeam();
-      return;
-    }
-    const home = teamHomeKit(kitTeam);
-    const away = teamResolvedAwayKit(kitTeam);
-    const clash = !!this.opponentHomeKit && kitsClash(this.opponentHomeKit, kitTeam.defaultKit);
-    const forceAway = this.userIsAwaySide && clash;
-    const autoKit = pickTeamKit(kitTeam, "auto", forceAway);
-    const hint = forceAway
-      ? "Colour clash — AUTO wears your away strip for this fixture."
-      : clash && !this.userIsAwaySide
-        ? "Colour clash — the opposition will wear their away strip."
-        : "Pick HOME or AWAY, or leave AUTO to switch only when colours clash.";
-    const selected = this.selectedMatchKit() ?? autoKit;
-    const kitTitle = kitTeam.name || this.teamName;
+    const team = this.userMatchTeam ?? this.teamRecord;
+    if (!team) return this.renderTeam();
+    const home = teamHomeKit(team), away = teamResolvedAwayKit(team);
+    const auto = this.selectedMatchKit("auto")!;
+    const selected = this.selectedMatchKit()!;
+    const other = this.userIsAwaySide ? "home" : "away";
+    const opponent = this.sideDrafts[other]?.team;
+    const rival = this.kitPair()?.[other] ?? this.opponentHomeKit;
+    const similar = rival && kitsClash(selected,rival);
+    const badge = (club:TeamRecord,kit:TeamKit) => `<span class="kit-club">
+      ${teamBadgeHtml(club,{size:30})}<b>${escapeHtml(club.name)}</b>
+      <i style="background:${escapeHtml(kit.shirt)}"></i></span>`;
     this.root.innerHTML = `
       <div class="char-panel char-panel-kit">
-        <div class="kit-select-head">
-          ${this.teamTitleHtml(kitTitle, { withKitChips: true })}
-        </div>
         <div class="kit-select-body">
           <div class="kit-select-main">
-            <div class="kit-cards" role="listbox" aria-label="Match kits">
-              ${this.kitCardHtml("home", "HOME", home)}
-              ${this.kitCardHtml("away", "AWAY", away)}
-              ${this.kitCardHtml("auto", "AUTO", autoKit)}
+            <div class="kit-select-head">MATCH KIT <span class="kit-select-summary-choice">${this.kitChoice.toUpperCase()}</span></div>
+            <div class="kit-cards" role="group" aria-label="Match kits">
+              ${this.kitCardHtml("home","Home",home,home.pattern || "First strip")}
+              ${this.kitCardHtml("away","Away",away,away.pattern || "Change strip")}
+              ${this.kitCardHtml("auto","Auto",auto,auto.shirt===home.shirt?"Home selected":"Away selected")}
             </div>
-            <div class="kit-select-summary">
-              <div class="kit-select-summary-label">MATCH KIT</div>
-              <div class="kit-select-summary-choice">${
-                this.kitChoice === "home" ? "HOME" : this.kitChoice === "away" ? "AWAY" : "AUTO"
-              }</div>
-              <div class="kit-select-summary-strips">
-                <span><i style="background:${escapeHtml(selected.shirt)}"></i>Shirt</span>
-                <span><i style="background:${escapeHtml(selected.shorts)}"></i>Shorts</span>
-                <span><i style="background:${escapeHtml(selected.socks)}"></i>Socks</span>
-              </div>
-              <p class="kit-select-hint">${hint}</p>
+            <p class="kit-status ${similar?"warning":""}" role="status">${similar ? "Similar shirts · try another strip" :
+              opponent ? "Distinct shirt colours" : "Shirt · Shorts · Socks"}</p>
+          </div>
+          <div class="kit-studio">
+            <div class="kit-clubs">${badge(team,selected)}${opponent && rival ? badge(opponent,rival) : ""}</div>
+            <div class="kit-preview-host" role="img" aria-label="Match kits on players. Drag to rotate."></div>
+            <div class="kit-angles" role="group" aria-label="Preview angle">
+              <button type="button" data-char="kit-angle" data-angle="front" aria-pressed="true">Front</button>
+              <button type="button" data-char="kit-angle" data-angle="back" aria-pressed="false">Back</button>
+              <button type="button" data-char="kit-angle" data-angle="spin" aria-pressed="false">Rotate</button>
             </div>
           </div>
-          <div class="kit-preview-host" role="img" aria-label="Kit preview on player"></div>
         </div>
         ${this.modeNavHtml("KIT")}
-      </div>
-    `;
+      </div>`;
   }
 
   private renderTeam(): void {
@@ -2876,6 +2852,7 @@ export class CharacterSelect {
             : `<p class="hint pause-form-note">${left} substitution${left === 1 ? "" : "s"} remaining</p>`;
       return `
       ${subNote}
+      ${pending ? `<span class="hint">${pending} scheduled for the next stoppage</span>` : ""}
       <div class="char-nav">
         <button type="button" data-char="pause-back">BACK</button>
         <button type="button" data-char="pause-apply" class="${this.dirtyApply ? "needs-apply" : ""}">APPLY</button>
@@ -3066,8 +3043,9 @@ export class CharacterSelect {
         this.selectPlayerId(n.playerId);
         structureChanged = true;
       } else {
-        this.markDirtyIfNeeded();
-        structureChanged = true; // slot offsets / chalk positions need a layout pass
+        const offset = this.slotOffsets.get(n.slotId);
+        if (offset) this.nudgeSlot(n.slotId,offset.dx,offset.dz);
+        structureChanged = true;
       }
     }
     this.nudge = null;
@@ -3153,6 +3131,9 @@ export class CharacterSelect {
 
     if (fromXi >= 0) {
       const moving = this.xi[fromXi];
+      // The match treats the keeper as a specialist. Do not create an XI
+      // with a second keeper by dropping an outfielder onto the GK spot.
+      if ((moving.slot==="GK") !== (toSlot==="GK")) return;
       this.xi[fromXi] = { slot: moving.slot, player: target.player };
       this.xi[targetIdx] = { slot: toSlot, player: moving.player };
       this.userBoardDirty = true;

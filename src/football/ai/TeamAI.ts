@@ -1,3 +1,4 @@
+import { wantsShield } from "../players/Shield";
 import { offsideLineX } from "../rules/Offside";
 import { combinationTarget, type Combination } from "./CombinationPlay";
 import { clamp } from "../../core/math";
@@ -707,7 +708,12 @@ export function updateTeamAI(
           ...moveEx,
         });
       } else {
-        movePlayer(p, dt, 0, 0, false, false, { hasBall: p.hasBall, pressure: 0, ...moveEx });
+        // Stay open to play when settled into shape instead of looking
+        // away from the ball after a recovery run.
+        const watch = p.distTo(ball.x,ball.z) > 1 && p.speed < 2.4;
+        movePlayer(p, dt, 0, 0, false, !!mark, { hasBall:false, pressure:0, ...moveEx,
+          facingHints: watch ? [{dirX:ball.x-p.x,dirZ:ball.z-p.z,priority:55}] : undefined,
+        });
       }
       continue;
     }
@@ -748,9 +754,7 @@ export function updateTeamAI(
     // Distance-scaled catch-up: overlaps were aiming high but never arriving (drift ~25m).
     const fbCatch =
       fbLag > 8 ? 1 + clamp(fbLag / 125, 0, 0.12) : fbOverlap && dropRole === "FB" ? 1.08 : 1;
-    const shield = p.hasBall && !wantSprint && p.x * attackSign < HALF_LENGTH - 11 &&
-      them.some(d => !d.sentOff && !d.sliding && d.distTo(p.x,p.z) < 1.55 &&
-        (d.x-p.x)*Math.sin(p.facing) + (d.z-p.z)*Math.cos(p.facing) < .3);
+    const shield = !wantSprint && p.x*attackSign < HALF_LENGTH-11 && wantsShield(p,them);
     // Side-step while tracking a nearby forward. Turn and sprint on a break.
     const jockey = !!mark && dist < 4.5 && !wantSprint && p.speed < 5;
     movePlayer(p, dt, dx, dz, wantSprint || fbLag > 10, shield || jockey, {

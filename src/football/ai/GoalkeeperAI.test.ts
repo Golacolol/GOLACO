@@ -698,3 +698,38 @@ it("finishes a dive on the turf and recovers before another dive", () => {
   expect(keeper.keeperGrounded).toBe(false);
   expect(keeperUpright(keeper)).toBe(1);
 });
+
+it.each(["home","away"] as const)("recovers the %s goal after a wide parry and a distant second shot", side=>{
+  const keeper = gk(side);
+  const sign = keeper.attackSign;
+  const goal = keeper.ownGoalX();
+  const ball = new Ball();
+  keeper.x = goal + sign*5;
+  keeper.z = 3.2;
+  Object.assign(ball,{x:keeper.x,z:4.3,y:.9,vx:-sign*20});
+  parryBall(keeper,ball);
+  expect(keeper.keeperReset).toBeGreaterThan(0);
+  advanceKeeperPose(keeper,2);
+  keeper.kickTimer = 0;
+  Object.assign(ball,{x:goal+sign*21,z:2,vx:-sign*20,vz:0,vy:0,lastTouchId:"st",
+    lastTouchSide:side==="home"?"away":"home"});
+  for(let i=0;i<40;i++) updateGoalkeeper(keeper,ball,1/60,1,{incomingShot:true});
+  expect(Math.abs(keeper.x-goal)).toBeLessThan(3);
+  expect(Math.abs(keeper.z)).toBeLessThan(3);
+});
+
+it.each(["home","away"] as const)("only attacks reachable corners in the %s goalmouth", side=>{
+  const keeper = gk(side);
+  const sign = keeper.attackSign;
+  const goal = keeper.ownGoalX();
+  const ball = new Ball();
+  Object.assign(ball,{x:goal+sign*9,z:12,y:3,vx:sign*2,vz:-15,vy:1});
+  const far = goalkeeperTarget(keeper,ball,1,{corner:true,traffic:2});
+  expect(far.rush).toBe(false);
+  expect(Math.abs(far.x-goal)).toBeLessThan(1.5);
+  expect(Math.abs(far.z)).toBeLessThan(1.5);
+  Object.assign(ball,{x:goal+sign*2,z:4,y:2.9,vx:0,vz:-11,vy:-1});
+  const near = goalkeeperTarget(keeper,ball,1,{corner:true});
+  expect(near.rush).toBe(true);
+  expect(Math.abs(near.z)).toBeLessThan(2);
+});

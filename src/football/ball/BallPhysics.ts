@@ -132,6 +132,30 @@ export function kickBall(
   ball.spinY = opts?.sidespin ?? 0;
 }
 
+/** Shape a kick around its intended line. Use the same drag, lift and
+ * spin decay as live play to aim outside the target before curling back. */
+export function shapeFlight(ball: BallMotion, spin: number, distance: number) {
+  if (distance<7 || ball.vy<1.1 || Math.abs(spin)<.02) return;
+  const speed = Math.hypot(ball.vx,ball.vz);
+  if (speed<5) return;
+  ball.spinY = clamp(spin,-1.25,1.25);
+  const flight = motionCopy(ball);
+  for (let i=0;i<100;i++) {
+    stepBall(flight,1/60);
+    if (Math.hypot(flight.x-ball.x,flight.z-ball.z)>=distance || flight.y<=BALL_RADIUS) break;
+  }
+  const dx = flight.x-ball.x, dz = flight.z-ball.z;
+  const angle = Math.atan2(dx*ball.vz-dz*ball.vx,dx*ball.vx+dz*ball.vz);
+  const c = Math.cos(angle), s = Math.sin(angle);
+  const vx = ball.vx;
+  ball.vx = c*vx-s*ball.vz;
+  ball.vz = s*vx+c*ball.vz;
+}
+
+export function motionCopy({x,y,z,vx,vy,vz,spinX,spinY}: BallMotion): BallMotion {
+  return {x,y,z,vx,vy,vz,spinX,spinY};
+}
+
 /**
  * Header contact impulse — lower power than a kick, with hang / downward nod options.
  */

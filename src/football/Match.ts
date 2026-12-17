@@ -56,7 +56,7 @@ import {
   type SetPieceKind,
 } from "./ai/SetPieceAI";
 import { Ball } from "./ball/Ball";
-import { clampBallSoft, headerKick, hitGoalFrame, inGoal, kickBall, outOfPitch, stepBall } from "./ball/BallPhysics";
+import { clampBallSoft, headerKick, hitGoalFrame, inGoal, kickBall, outOfPitch, stepBall, shapeFlight } from "./ball/BallPhysics";
 import {
   aiAftertouchStrengthMul,
   aiCurveSide,
@@ -561,7 +561,7 @@ export class Match {
       playStyle?: PlayStyleId | "auto" | null;
     },
     side: "home" | "away" = this.userTeam().side,
-  ): { subsMade: number; formationChanged: boolean; subsQueued: number } {
+  ): { rejection?: string; subsMade: number; formationChanged: boolean; subsQueued: number } {
     const team = side === "home" ? this.home : this.away;
     const formationChanged = edit.formation !== team.lineup.formation;
     const currentIds = team.players.map((p) => p.id);
@@ -583,36 +583,34 @@ export class Match {
       pairs.push({ offId: off.id, onId: match.player.id });
     }
 
-    let queued = 0;
-    for (const pair of pairs) {
-      if (this.queueSubstitution(team.side, pair.offId, pair.onId)) queued += 1;
-    }
-
-    team.lineup.formation = edit.formation;
     const form = getFormation(edit.formation);
-    const onPitch = new Set(team.players.map((p) => p.id));
-    const pendingOff = new Set(this.pendingSubs.filter((s) => s.side === team.side).map((s) => s.offId));
-    for (const row of edit.starters) {
-      if (!onPitch.has(row.playerId) || pendingOff.has(row.playerId)) continue;
-      const player = team.players.find((p) => p.id === row.playerId);
-      const slot = form.find((f) => f.id === row.slot);
-      if (!player || !slot) continue;
+    const invalid = nextSet.size !== team.players.length || nextIds.length !== nextSet.size ||
+      new Set(edit.starters.map(row=>row.slot)).size !== nextIds.length ||
+      pairs.length !== outs.length || pairs.length + team.subsUsed > Team.MAX_SUBS ||
+      outs.some(p=>p.sentOff) || edit.starters.some(row=>{
+        const player = team.players.find(p=>p.id===row.playerId);
+        const keeper = player?.isGK ?? (ins.find(sp=>sp.player.id===row.playerId)?.player.primaryPosition==="GK");
+        return !form.some(slot=>slot.id===row.slot) || keeper !== (row.slot==="GK");
+      });
+    if (invalid) return { rejection:"Check player positions and remaining substitutions", subsMade:0,
+      formationChanged:false, subsQueued:this.pendingCount(side) };
+
+    // The board represents the complete intended XI, including any changes
+    // already queued. Replace only this side's requests on a second edit.
+    this.pendingSubs = this.pendingSubs.filter(sub=>sub.side!==side);
+    for (const pair of pairs) this.queueSubstitution(side,pair.offId,pair.onId);
+    team.lineup.formation = edit.formation;
+    team.lineup.starters = team.players.map(player => {
+      const id = pairs.find(pair=>pair.offId===player.id)?.onId ?? player.id;
+      const row = edit.starters.find(r=>r.playerId===id)!;
+      const slot = form.find(f=>f.id===row.slot)!;
+      // Change the destination, never the live position of a ball carrier.
+      // A substitute inherits this exact assignment at the stoppage.
       player.slot = row.slot;
-      team.placeAnchor(player, slot.x + (row.offsetX ?? 0), slot.z + (row.offsetZ ?? 0));
-      player.x = player.anchorX;
-      player.z = player.anchorZ;
-      player.vx = 0;
-      player.vz = 0;
-    }
-    team.lineup.starters = team.players.map((p) => {
-      const fromEdit = edit.starters.find((s) => s.playerId === p.id);
-      return {
-        playerId: p.id,
-        slot: p.slot,
-        ...(fromEdit?.offsetX || fromEdit?.offsetZ
-          ? { offsetX: fromEdit.offsetX, offsetZ: fromEdit.offsetZ }
-          : {}),
-      };
+      team.placeAnchor(player,slot.x+(row.offsetX??0),slot.z+(row.offsetZ??0),false);
+      player.desiredX = player.anchorX;
+      player.desiredZ = player.anchorZ;
+      return { ...row, playerId:player.id };
     });
 
     if (edit.playStyle !== undefined) {
@@ -643,6 +641,13 @@ export class Match {
     return { subsMade, formationChanged, subsQueued: stillQueued };
   }
 
+  plannedStarters(side: "home" | "away") {
+    const team = side==="home" ? this.home : this.away;
+    return team.lineup.starters.map(row=>({
+      ...row, playerId:this.pendingSubs.find(sub=>sub.side===side && sub.offId===row.playerId)?.onId ?? row.playerId,
+    }));
+  }
+
   pendingCount(side: "home" | "away"): number {
     return this.pendingSubs.filter((s) => s.side === side).length;
   }
@@ -658,7 +663,7 @@ export class Match {
     if (team.subbedOffIds.has(onId) || team.subbedOffIds.has(offId)) return false;
     const off = team.players.find((p) => p.id === offId);
     const incoming = team.bench.find((s) => s.player.id === onId);
-    if (!off || !incoming) return false;
+    if (!off || off.sentOff || !incoming) return false;
     if (off.isGK !== (incoming.player.primaryPosition === "GK")) return false;
     if (this.pendingSubs.some((s) => s.side === side && (s.offId === offId || s.onId === onId))) return false;
     this.pendingSubs.push({ side, offId, onId });
@@ -1058,7 +1063,8 @@ export class Match {
     else this.possessionTime = 0;
     for (const p of this.allPlayers()) {
       p.pokeTimer = Math.max(0, p.pokeTimer - dt);
-      if (!p.hasBall) p.shieldSide = 0;
+      p.shieldCooldown = Math.max(0,p.shieldCooldown-dt);
+      if (!p.hasBall) p.shieldSide = p.shieldTime = 0;
       p.contactLean *= Math.exp(-dt * 8);
       p.kickTimer = Math.max(0, p.kickTimer - dt);
       if (!p.kickTimer) p.kickDuration = 0;
@@ -1160,6 +1166,7 @@ export class Match {
       ).length;
     const homeSave = updateGoalkeeper(this.home.gk(), this.ball, dt, this.tuning.keeperReactionMultiplier, {
       ...gkOpts.home,
+      corner: this.setPieceDelivery?.kind==="CORNER" && this.setPieceDelivery.takingSide==="away",
       traffic: boxTraffic("home"),
       incomingShot: this.incomingShot,
       diveReachMul: this.tuning.keeperDiveReachMultiplier,
@@ -1167,6 +1174,7 @@ export class Match {
     });
     const awaySave = updateGoalkeeper(this.away.gk(), this.ball, dt, this.tuning.keeperReactionMultiplier, {
       ...gkOpts.away,
+      corner: this.setPieceDelivery?.kind==="CORNER" && this.setPieceDelivery.takingSide==="home",
       traffic: boxTraffic("away"),
       incomingShot: this.incomingShot,
       diveReachMul: this.tuning.keeperDiveReachMultiplier,
@@ -1241,7 +1249,9 @@ export class Match {
         this.possessing.sprinting && this.possessing.speed > 6.0
           ? clamp((this.possessing.speed - 5.5) / 4.5, 0, 1)
           : 0;
-      const secureNeed = dash > .35 ? .45 : this.possessing.jockeying ? 1.15 : .78;
+      const braced = this.possessing.jockeying && this.possessing.shieldCooldown<=0 &&
+        Math.abs(this.possessing.shieldSide)>.15;
+      const secureNeed = dash > .35 ? .45 : braced ? .92 : .78;
       if (this.possessionTime > secureNeed) {
         const disturb = tryDefenderDisturbance(
           this.ball,
@@ -2780,6 +2790,11 @@ export class Match {
   }
 
   /** Prefer the foot on the same side as the kick lateral relative to hips. */
+  private spinSign(player: Player) {
+    const foot = this.teamOf(player).roster.find(sp=>sp.player.id===player.id)?.player.preferredFoot;
+    return foot==="L" || foot==="left" ? -1 : 1;
+  }
+
   private preferRightKickFoot(player: Player, dirX: number, dirZ: number): boolean {
     const len = Math.hypot(dirX, dirZ) || 1;
     const fx = Math.sin(player.facing);
@@ -2912,6 +2927,11 @@ export class Match {
     if (this.ball.y < 0.25) this.ball.y = 0.28;
     const loftVy = kick.vy * execScale;
     kickBall(this.ball, kick.vx * execScale * modeNudge, kick.vz * execScale * modeNudge, loftVy);
+    if (delivery==="cross" || delivery==="long") {
+      const quality = stat01(passer.attrs.crossing ?? passer.attrs.longPassing);
+      const spin = delivery==="cross" ? .48+.55*quality : .16+.24*quality;
+      shapeFlight(this.ball,this.spinSign(passer)*spin,Math.hypot(destX-this.ball.x,destZ-this.ball.z));
+    }
     this.stats.passApexSamples.push(BALL_RADIUS + (loftVy * loftVy) / (2 * BALL_GRAVITY));
     if (this.stats.passApexSamples.length > 800) {
       this.stats.passApexSamples.splice(0, this.stats.passApexSamples.length - 800);
@@ -3080,6 +3100,11 @@ export class Match {
     if (this.assistCandidate === passer.id) this.assistCandidate = null;
     kickBall(this.ball, (dx / dist) * power, (dz / dist) * power, lift);
     this.pendingPassFrom = null;
+    if (!isHeader) {
+      const technique = stat01(placed ? passer.attrs.finishing : passer.attrs.longShots);
+      const spin = (placed ? .86 : .62)*technique*clamp((dist-6)/13,0,1);
+      shapeFlight(this.ball,this.spinSign(passer)*spin,dist);
+    }
     this.shotKind = isHeader ? "header" : "open";
     this.incomingShot = true;
     // Gate aerial from real loft — flat lasers with lift~1–3 must not use header/air collect.
@@ -4763,6 +4788,7 @@ export class Match {
         const scale = speed > 0.1 ? need / speed : 1.35;
         // Hang the delivery for headers — flat corners skipped the aerial contest window.
         kickBall(this.ball, kick.vx * scale, kick.vz * scale, Math.max(kick.vy * 1.28, 6.6));
+        shapeFlight(this.ball,this.spinSign(taker)*(.65+.5*stat01(taker.attrs.crossing ?? taker.attrs.passing)),reach);
         this.stats.crosses += 1;
         this.incomingAerial = true;
         this.longPassLanding = { x: tx, z: tz };
@@ -5014,7 +5040,7 @@ export class Match {
     const aim = ai
       ? aimOnGoal((Math.random() - 0.5) * (1.1 - setTech * 0.55), 0.15 + Math.random() * 0.35, false)
       : aimOnGoal(intent.aimX, intent.aimY, this.invertShotY);
-    const curl = ai ? (Math.random() - 0.5) * (1.8 - setTech) : intent.aimX * (2.4 - setTech * 1.1);
+    const curl = ai ? 0 : intent.aimX * (2.4 - setTech * 1.1);
     const result = computeShot({
       distance: taker.distTo(goalX, 0),
       pressure: 0.08,
@@ -5030,7 +5056,7 @@ export class Match {
     const errScale = (1.15 - setTech * 0.55) * this.tuning.shotErrorMultiplier;
     result.dx *= errScale * 0.72;
     result.dy *= errScale * 0.85;
-    const targetZ = aim.x + result.dx + curl;
+    const targetZ = aim.x + result.dx;
     const targetY = aim.y + result.dy;
     const dx = goalX - this.ball.x;
     const dz = targetZ - this.ball.z;
@@ -5042,6 +5068,8 @@ export class Match {
     const lift = clamp(aimH / flightT + 0.5 * BALL_GRAVITY * flightT * 0.68, 3.4, 9.5);
     if (this.ball.y < 0.25) this.ball.y = 0.28;
     kickBall(this.ball, (dx / dist) * power, (dz / dist) * power, lift);
+    const bend = !ai && Math.abs(curl)>.12 ? Math.sign(curl)*taker.attackSign : this.spinSign(taker);
+    shapeFlight(this.ball,bend*(.55+.66*setTech),dist);
     this.shotTarget = null;
     this.shootCharge = 0;
     this.stats.shots += 1;

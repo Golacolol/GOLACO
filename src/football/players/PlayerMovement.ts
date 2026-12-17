@@ -1,3 +1,4 @@
+import { shielding } from "./Shield";
 import { normalize2, stat01 } from "../../core/math";
 import { HALF_LENGTH, HALF_WIDTH, SPEED_BURST_DRAIN, SPEED_BURST_MIN_ENERGY, SPEED_BURST_SPEED_MUL } from "../constants";
 import { applyFacingHints, moveFacingHint, type FacingHint } from "./FacingControl";
@@ -95,8 +96,22 @@ export function movePlayer(
   max *= extras?.speedMul ?? 1;
   max *= extras?.grip ?? 1;
   if (wantBoost && hasIntent) max *= SPEED_BURST_SPEED_MUL;
-  // Close control (jockey + ball): slight extra speed cost for tighter stickiness.
-  if (player.jockeying && (extras?.hasBall ?? player.hasBall)) max *= 0.9;
+  // L2 stays available for close touches. Only leaning into contact
+  // costs additional pace and energy, with a short recovery between efforts.
+  const close = player.jockeying && (extras?.hasBall ?? player.hasBall);
+  const bracing = close && Math.abs(player.shieldSide)>.08 && player.shieldCooldown<=0;
+  if (close) {
+    const profile = shielding(player);
+    max *= bracing ? profile.mobility / topSpeedFromPace(pace,false,true) : .9;
+    if (bracing) {
+      player.shieldTime += dt;
+      if (player.shieldTime >= profile.duration) {
+        player.shieldCooldown = 1.45-.45*profile.skill;
+        player.shieldTime = 0;
+      }
+    }
+  }
+  if (!bracing) player.shieldTime = Math.max(0,player.shieldTime-dt*.55);
 
   const accel =
     accelFromAttrs(pace, acceleration, player.jockeying) *
@@ -167,6 +182,7 @@ export function movePlayer(
   applyPitchBounds(player);
 
   let intensity = energyIntensity(player, extras?.hasBall ?? player.hasBall, extras?.pressure ?? 0) * (extras?.drainMul ?? 1);
+  if (bracing) intensity += .68 + .09*player.speed;
   if (wantBoost) intensity = SPEED_BURST_DRAIN * (extras?.drainMul ?? 1);
   player.energy.update(dt, intensity, wantBoost ? 0.08 : 0.12, extras?.matchDrainScale ?? 1);
   player.tackleCooldown = Math.max(0, player.tackleCooldown - dt);
@@ -228,8 +244,8 @@ export function contactResistance(p: Player, nx: number, nz: number): number {
   const base = .64 + .32 * stat01(p.attrs.strength) + .22 * balance;
   const size = Math.max(.88,Math.min(1.12,(p.appearance.bodyWidth ?? 1)*p.appearance.heightScale));
   const front = nx*Math.sin(p.facing)+nz*Math.cos(p.facing);
-  const braced = p.hasBall && p.jockeying && front < .45 && p.speed < 4.5;
-  return base * size * (.89 + .11*p.energy.value) * (braced ? 1.15+.14*balance : 1);
+  const braced = p.hasBall && p.jockeying && front < .35 && p.shieldCooldown<=0;
+  return base * size * (.89 + .11*p.energy.value) * (braced ? 1+.42*shielding(p).strength : 1);
 }
 
 export function separatePlayers(players: Player[]): void {

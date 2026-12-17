@@ -23,6 +23,16 @@ function kitPlayer(keeper: boolean, shirt: string) {
 }
 
 describe("default footballer", () => {
+  it("keeps the chin just above the collar and the neck tucked into the shirt", () => {
+    const mesh = kitPlayer(false,"#143221").mesh!;
+    mesh.updateMatrixWorld(true);
+    const bounds = (name:string) => new THREE.Box3().setFromObject(mesh.getObjectByName(name)!);
+    const neck = bounds("neck"), face = bounds("face"), collar = bounds("collar");
+    expect(neck.min.y).toBeLessThan(collar.max.y);
+    expect(neck.max.y).toBeGreaterThan(face.min.y);
+    expect(face.min.y-collar.max.y).toBeGreaterThan(0);
+    expect(face.min.y-collar.max.y).toBeLessThan(.035);
+  });
   it("keeps shirt, trim, sleeve, shorts, socks and keeper gloves independent", () => {
     const player = kitPlayer(false, "#125839");
     const keeper = kitPlayer(true, "#ff7700");

@@ -23,7 +23,7 @@ import { FormationDebug } from "../football/ui/FormationDebug";
 import { UnitLines, type UnitLineSettings } from "../football/ui/UnitLines";
 import { resolveMatchKits } from "../football/teams/KitClash";
 import { USER_FORMATION } from "../football/teams/Formation";
-import { normalizeFormationName } from "../football/teams/TeamTactics";
+import { applyTacticsToLineup, normalizeFormationName } from "../football/teams/TeamTactics";
 import { Stadium } from "../football/stadium/Stadium";
 import { createPlayerVisual } from "../football/players/PlayerVisual";
 import { DEFAULT_PLAYER_MODEL, preloadPlayerModels } from "../football/players/PlayerModelLoader";
@@ -479,6 +479,10 @@ export class Game {
             this.chars.setPlayStyle(style);
             this.chars.render();
           }
+        }
+        if (char === "kit-angle") {
+          this.kitPreview.angle(btn.dataset.angle ?? "front");
+          return;
         }
         if (char === "kit") {
           const kit = btn.getAttribute("data-kit");
@@ -1615,13 +1619,7 @@ export class Game {
       return;
     }
     this.kitPreview.mount(host);
-    const team = this.db.getTeam(this.charTeamId);
-    const side = this.pendingFixture ? this.userSideFor(this.pendingFixture) : "home";
-    // Prefer an outfielder so HOME/AWAY shirt wraps are visible (not GK kit).
-    const sp =
-      this.chars.players.find((p) => p.player.primaryPosition !== "GK") ?? this.chars.current();
-    const kit = this.chars.selectedMatchKit() ?? team.defaultKit;
-    this.kitPreview.showPlayer(sp, kit, side);
+    this.kitPreview.showPlayers(this.chars.kitModels());
   }
 
   private writeLineupEdit(
@@ -1631,15 +1629,8 @@ export class Game {
   ): void {
     if (!edit.starters.length) return;
     const lineup = this.db.getLineup(lineupId, teamId);
-    lineup.formation = edit.formation;
-    lineup.starters = edit.starters.map((s) => ({
-      playerId: s.playerId,
-      slot: s.slot,
-      ...(s.offsetX || s.offsetZ ? { offsetX: s.offsetX, offsetZ: s.offsetZ } : {}),
-    }));
-    if (edit.playStyle === "auto") delete lineup.playStyle;
-    else lineup.playStyle = edit.playStyle;
     this.persistTeamTactics(teamId, edit);
+    applyTacticsToLineup(lineup,this.save.data.teamTactics[teamId]);
   }
 
   private persistTeamTactics(
@@ -1741,14 +1732,7 @@ export class Game {
     const fixture = this.pendingFixture ?? this.listedFixture();
     const saved = this.save.data.settings;
     const userSide = this.userSideFor(fixture);
-    const userKitChoice =
-      this.practice === "spot"
-        ? "auto"
-        : this.chars.kitChoice === "auto"
-          ? this.save.data.settings.menuKitChoice === "away"
-            ? "away"
-            : "home"
-          : this.chars.kitChoice;
+    const userKitChoice = this.practice === "spot" ? "auto" : this.chars.kitChoice;
     this.match = new Match(
       this.scene,
       this.camera,
@@ -2031,16 +2015,8 @@ export class Game {
     const tactics = this.save.data.teamTactics[team.record.id];
     const available = team.availableRoster();
     const byId = new Map(available.map((s) => [s.player.id, s]));
-    const starters = team.players
-      .map((p) => byId.get(p.id))
-      .filter((s): s is NonNullable<typeof s> => !!s);
-    if (starters.length < team.players.length) {
-      for (const p of team.players) {
-        if (byId.has(p.id)) continue;
-        const synth = available.find((s) => s.player.id === p.id) ?? team.roster.find((s) => s.player.id === p.id);
-        if (synth) starters.push(synth);
-      }
-    }
+    const planned = match.plannedStarters(side);
+    const starters = planned.map(row=>byId.get(row.playerId)!);
     return {
       teamName: team.record.name,
       starters,
@@ -2049,15 +2025,16 @@ export class Game {
       formationSelection: tactics?.selection ?? team.lineup.formation,
       // Exclude already-subbed-off players so they cannot be dragged back on.
       roster: available,
-      starterSlots: team.players.map((p) => p.slot),
+      starterSlots: planned.map(row=>row.slot),
       secondaryColor: team.record.secondaryColor,
-      team: team.record,
+      team: { ...team.record, defaultKit: team.kit },
       playStyle: team.lineup.playStyle ?? null,
       slotOffsets: team.lineup.starters
         .filter((row) => row.offsetX || row.offsetZ)
         .map((row) => ({ slot: row.slot, dx: row.offsetX ?? 0, dz: row.offsetZ ?? 0 })),
       userTactics: tactics?.user ?? null,
-      pauseSubsRemaining: match.subsRemaining(side),
+      pauseSubsRemaining: match.subsRemaining(side) + match.pendingCount(side),
+      liveStarterIds: team.players.map(p=>p.id),
     };
   }
 
@@ -2096,14 +2073,18 @@ export class Game {
   private closePauseFormation(apply: boolean): void {
     if (!this.pauseFormationOpen) return;
     if (apply && this.match) {
-      const edits = this.chars.getEditedLineups();
-      if (edits.home) {
-        this.match.applyTacticalEdit(edits.home, "home");
-        this.writeLineupEdit(this.match.home.record.id, this.match.home.lineup.id, edits.home);
-      }
-      if (edits.away) {
-        this.match.applyTacticalEdit(edits.away, "away");
-        this.writeLineupEdit(this.match.away.record.id, this.match.away.lineup.id, edits.away);
+      const edits = this.chars.getEditedLineups(true);
+      for (const side of ["home","away"] as const) {
+        const edit = edits[side];
+        if (!edit) continue;
+        const result = this.match.applyTacticalEdit(edit,side);
+        if (result.rejection) {
+          const note = this.chars.root.querySelector(".pause-form-note");
+          if (note) note.textContent = result.rejection;
+          return;
+        }
+        const team = this.match[side];
+        this.writeLineupEdit(team.record.id,team.lineup.id,edit);
       }
     }
     this.chars.setContext("select");
