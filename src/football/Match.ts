@@ -1151,7 +1151,7 @@ export class Match {
     });
     if (homeSave === "hold" && this.possessing !== this.home.gk()) {
       const wasShot = this.incomingShot;
-      this.takePossession(this.home.gk());
+      this.takePossession(this.home.gk(), false, true);
       this.faceKeeperToPlay(this.home.gk());
       this.incomingShot = false;
       if (wasShot) {
@@ -1162,7 +1162,7 @@ export class Match {
     }
     if (awaySave === "hold" && this.possessing !== this.away.gk()) {
       const wasShot = this.incomingShot;
-      this.takePossession(this.away.gk());
+      this.takePossession(this.away.gk(), false, true);
       this.faceKeeperToPlay(this.away.gk());
       this.incomingShot = false;
       if (wasShot) {
@@ -1172,6 +1172,10 @@ export class Match {
       }
     }
     if (homeSave === "parry" || awaySave === "parry") {
+      this.clearAftertouch();
+      this.passTargetId = null;
+      this.pendingPassFrom = null;
+      this.longPassLanding = null;
       this.incomingShot = false;
       this.toast("SAVE");
       this.stadium.crowd.setReaction(homeSave === "parry" ? "HOME" : "AWAY", "cheer", 0.72);
@@ -1628,7 +1632,7 @@ export class Match {
     this.longPassLanding = null;
   }
 
-  private takePossession(player: Player, aerial = false): void {
+  private takePossession(player: Player, aerial = false, caught = false): void {
     this.incomingShot = false;
     const fromId = this.pendingPassFrom;
     const from = fromId ? this.playerById(fromId) : null;
@@ -1647,7 +1651,7 @@ export class Match {
     }
     if (this.offsidePassIds.size) this.clearOffsidePhase();
     const prev = this.possessing;
-    if (prev && prev.side !== player.side) {
+    if ((prev && prev.side !== player.side) || (from && from.side !== player.side) || caught) {
       this.lastPassFrom = null;
       this.recentPassIds = [];
       this.assistCandidate = null;
@@ -1660,7 +1664,7 @@ export class Match {
     const style = (player.side === "home" ? this.homePlayStyle : this.awayPlayStyle) ?? undefined;
     const approach = receiveApproachAlignment(player.facing, this.ball.vx, this.ball.vz);
     // Always settle paced / contested / aerial receives — not only hard passes.
-    if (speed > 2.2 || aerial || this.ball.y > 0.72 || pressure > 0.42) {
+    if (!caught && (speed > 2.2 || aerial || this.ball.y > 0.72 || pressure > 0.42)) {
       const touch = settleFirstTouch(this.ball, {
         control: player.attrs.control,
         strength: player.attrs.strength,
@@ -2063,6 +2067,42 @@ export class Match {
       passer.runTargetX = passer.x + attackDir * (gkCloseEarly ? 1.2 : 2.4);
       passer.runTargetZ = clamp(passer.z * 0.35, -8, 8);
     }
+    // A runner in behind can take the ball closer. Reassess the corridor
+    // every frame so a covering defender or a rushing keeper ends the carry.
+    const goalDepth = (goalX - passer.x) * attackDir;
+    const driveZ = clamp(passer.z * .28, -3, 3);
+    const openRun = goalDepth > 8.5 && distGoal < 26 && Math.abs(passer.z) < 14 &&
+      !gkCloseEarly && this.pressure < .45 && this.possessionTime < 3.8 &&
+      !this.opponentsOf(passer).some(o => {
+        if (o.sentOff) return false;
+        const ahead = (o.x - passer.x) * attackDir;
+        const laneZ = passer.z + (driveZ - passer.z) * ahead / (goalDepth - 3);
+        return ahead > -.6 && ahead < 5.5 && Math.abs(o.z + o.vz * .25 - laneZ) < 2.15;
+      });
+    if (openRun) {
+      passer.runTargetX = goalX - attackDir * 3;
+      passer.runTargetZ = driveZ;
+    }
+    // Look upfield while settling a midfield pass. Use the first few
+    // strides to take free ground even when planning a lateral release.
+    if (Math.abs(passer.x) < HALF_LENGTH / 3 && this.pressure < .42 &&
+        this.possessionTime < 2.2 && passer.firstTouchTimer < .18) {
+      const defenders = this.opponentsOf(passer);
+      const forward = 7 * attackDir;
+      for (const offset of [0, -Math.sign(passer.z || 1) * 3.5, Math.sign(passer.z || 1) * 3.5]) {
+        if (Math.abs(passer.z + offset) > HALF_WIDTH - 2) continue;
+        const blocked = defenders.some(o => {
+          if (o.sentOff) return false;
+          const ahead = (o.x + .32 * o.vx - passer.x) * attackDir;
+          return ahead > 0 && ahead < 7 &&
+            Math.abs(o.z + .32 * o.vz - passer.z - offset * ahead / 7) < 2;
+        });
+        if (blocked) continue;
+        passer.runTargetX = passer.x + forward;
+        passer.runTargetZ = passer.z + offset;
+        break;
+      }
+    }
     this.aiAct += dt;
     // Slower AI cadence in build-up so possession recirculates instead of forced shots.
     // Box finish window ticks faster so we don't wait a full AI beat while oscillating.
@@ -2256,6 +2296,23 @@ export class Match {
           passTarget = option;
         }
       }
+    }
+    if (action === "SHOT" || action === "LONG_SHOT") {
+      // Prefer a square ball to a free, onside finisher over a tight angle.
+      if (goalDepth < 17 && Math.abs(passer.z) > 7 && !gkClose) {
+        const opponents = this.opponentsOf(passer);
+        const free = this.teamOf(passer).players.filter(p =>
+          !p.isGK && !p.sentOff && !p.sliding && Math.abs(p.z) < 6 &&
+          (p.x - this.ball.x) * attackDir <= 0 && p.distTo(goalX, 0) < Math.min(14, distGoal - 2) &&
+          !opponents.some(o => !o.sentOff && o.distTo(p.x, p.z) < 2.4) &&
+          passingLaneQuality(passer, p.x, p.z, opponents) > .68
+        ).sort((a,b) => a.distTo(goalX,0) - b.distTo(goalX,0))[0];
+        if (free) {
+          action = "PASS";
+          passTarget = free;
+        }
+      }
+      if (action !== "PASS" && openRun) action = "RUN";
     }
     this.lastDecision = { ...decision, action, passTarget };
     const gk = this.opponentsOf(passer).find((p) => p.isGK);
@@ -2902,7 +2959,7 @@ export class Match {
     passer.firstTouchTimer = Math.max(passer.firstTouchTimer, 0.1);
     this.shotTarget = null;
     this.stats.shots += 1;
-    if (longShot) this.stats.longShots += 1;
+    if (distGoal > 23) this.stats.longShots += 1;
     this.events.emit("SHOT", { playerId: passer.id, power });
     this.shootCharge = 0;
     this.stadium.crowd.setReaction(passer.side === "home" ? "HOME" : "AWAY", "cheer", distGoal < 18 ? .67 : .35);
@@ -4995,7 +5052,8 @@ export class Match {
       scorerId: scorer.id,
       scorerName: scorer.displayName,
       scorerNumber: scorer.shirtNumber,
-      assistId: this.assistCandidate && this.assistCandidate !== scorer.id ? this.assistCandidate : undefined,
+      assistId: scorer.side === team && this.assistCandidate && this.assistCandidate !== scorer.id &&
+        this.playerById(this.assistCandidate)?.side === team ? this.assistCandidate : undefined,
       gameTime: this.clock.elapsed,
       homeScore: this.homeScore,
       awayScore: this.awayScore,

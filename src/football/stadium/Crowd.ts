@@ -119,15 +119,13 @@ export class Crowd {
     this.standConfiguration = standConfiguration;
     for (const rec of records) {
       if (standConfiguration === "none") continue;
-      // Home Park keeps the camera sideline open; deluxe Prem bowls fill a lower near stand.
+      // Keep the Mayflower home allocation and split the east end at Home Park.
       if (rec.stand === "south" && this.homePark) {
         this.sections.push(this.buildSection({...rec, support:"HOME"}, density, homeColor));
         continue;
       }
-      if (rec.stand === "south" && standConfiguration !== "deluxe") continue;
-      // The broadcast side of Home Park is open. Split the far end so
-      // visiting supporters still have a visible allocation.
-      const away = standConfiguration === "four" && rec.stand === "east" &&
+      if (rec.stand === "south" && standConfiguration === "one") continue;
+      const away = this.homePark && standConfiguration === "four" && rec.stand === "east" &&
         records.some(r => r.stand === "south" && r.support === "AWAY");
       if (away && rec.support === "HOME") {
         this.sections.push(this.buildSection(rec, density, homeColor, "home"));
@@ -248,6 +246,7 @@ export class Crowd {
     const { cols, rows } = deluxeCornerCrowdGrid(corner);
     const seats = (this.homePark ? 44 : cols) * rows;
     const mesh = supporters(seats);
+    mesh.userData.sides = [corner.cx > 0 ? "east" : "west",corner.cz > 0 ? "south" : "north"];
     mesh.castShadow = false;
     mesh.receiveShadow = false;
     mesh.frustumCulled = false;

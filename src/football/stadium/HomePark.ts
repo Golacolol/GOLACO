@@ -28,12 +28,12 @@ export function whiteSeat(side: StandSide, col: number, row: number, cols: numbe
   return !!letter && y >= 0 && y < 7 && x % 7 < 5 && !!(letters[letter][y] & (16 >> (x % 7)));
 }
 
-export function standSign(label: string, width: number) {
+export function standSign(label: string, width: number, background = "#053d31") {
   const canvas = document.createElement("canvas");
   canvas.width = 2048;
   canvas.height = 96;
   const ctx = canvas.getContext("2d")!;
-  ctx.fillStyle = "#053d31";
+  ctx.fillStyle = background;
   ctx.fillRect(0,0,2048,96);
   ctx.fillStyle = "#f5f6ed";
   ctx.fillRect(0,3,2048,3);

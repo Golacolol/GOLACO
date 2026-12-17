@@ -89,12 +89,22 @@ export class Stadium {
     } else {
       this.dugouts = null;
     }
+    const shellStart = this.group.children.length;
     this.buildShell(record);
+    for (const {mesh} of this.crowd.sections) this.cuts.push({object:mesh, sides:mesh.userData.sides});
     if (record.id === "home_park") {
-      for (const {mesh} of this.crowd.sections) this.cuts.push({object:mesh, sides:mesh.userData.sides});
       this.scoreboard.mesh.position.set(48,18.8,-50);
       this.scoreboard.mesh.rotation.y = -.66;
       this.cuts.push({object:this.scoreboard.mesh,sides:["north","east"]});
+    } else {
+      // Index stand groups, lamps, tunnels and screen supports once at construction.
+      for (const object of [this.scoreboard.mesh,...this.group.children.slice(shellStart)]) {
+        const {x,z} = object.position;
+        const sides: StandSide[] = [];
+        if (Math.abs(x) > HALF_LENGTH) sides.push(x > 0 ? "east" : "west");
+        if (Math.abs(z) > HALF_WIDTH) sides.push(z > 0 ? "south" : "north");
+        if (sides.length) this.cuts.push({object,sides});
+      }
     }
     if (record.environment === "park") this.buildPark();
     this.applyEnvironment(env);
@@ -129,52 +139,32 @@ export class Stadium {
     }
   }
 
-  /**
-   * Deluxe bowls: keep the camera-side (south) roof / cladding permanently clear, and
-   * hide any other roof panel the lens is under so broadcast / wide angles never clip.
-   */
+  /** Cull the whole camera-side structure, including supporters and signs. */
   syncRoofVisibility(cam: THREE.Vector3): void {
     this.dugouts?.setCamera(cam);
-    if (this.record.id === "home_park") {
-      const hidden = hiddenSides(cam);
-      // Sightlines to the nearest touchline are the shallowest. Test
-      // advertising and technical areas even when the lens is high up.
-      const edgeX = Math.abs(cam.x) - HALF_LENGTH;
-      const edgeZ = Math.abs(cam.z) - HALF_WIDTH;
-      const hideEnds = edgeX > 1 && cam.y < edgeX * 1.1;
-      const hideSides = edgeZ > 1 && cam.y < edgeZ * 1.1;
-      const key = [...hidden].join(",") + [hideEnds,hideSides,cam.x>0,cam.z>0].join("/");
-      if (this.viewKey === key) return;
-      this.viewKey = key;
-      for (const {object,sides} of this.cuts) object.visible = !sides.some(side => hidden.has(side));
-      for (const ad of this.ads.group.children) {
-        const {x,z} = ad.position;
-        const end = Math.abs(x) > HALF_LENGTH;
-        ad.visible = end ? !(hideEnds && cam.x*x > 0) : !(hideSides && cam.z*z > 0);
-      }
-      this.crowd.syncFaces();
-      return;
+    const hidden = hiddenSides(cam);
+    // Sightlines to the nearest touchline are the shallowest. Test
+    // advertising and technical areas even when the lens is high up.
+    const edgeX = Math.abs(cam.x) - HALF_LENGTH;
+    const edgeZ = Math.abs(cam.z) - HALF_WIDTH;
+    const hideEnds = edgeX > 1 && cam.y < edgeX * 1.1;
+    const hideSides = edgeZ > 1 && cam.y < edgeZ * 1.1;
+    const key = [...hidden].join(",") + [hideEnds,hideSides,cam.x>0,cam.z>0].join("/");
+    if (this.viewKey === key) return;
+    this.viewKey = key;
+    for (const {object,sides} of this.cuts) object.visible = !sides.some(side => hidden.has(side));
+    for (const ad of this.ads.group.children) {
+      const {x,z} = ad.position;
+      const end = Math.abs(x) > HALF_LENGTH;
+      ad.visible = end ? !(hideEnds && cam.x*x > 0) : !(hideSides && cam.z*z > 0);
     }
-    if (this.record.standConfiguration !== "deluxe") return;
-    const _wp = Stadium._roofWorld;
-    this.group.traverse((obj) => {
-      if (obj.userData.cameraNear) {
-        obj.visible = false;
-        return;
-      }
-      if (obj.name !== "standRoof") return;
-      obj.getWorldPosition(_wp);
-      const under = cam.y < _wp.y + 1.35 && Math.hypot(cam.x - _wp.x, cam.z - _wp.z) < 32;
-      obj.visible = !under;
-    });
+    this.crowd.syncFaces();
   }
-
-  private static readonly _roofWorld = new THREE.Vector3();
 
   private buildShell(record: StadiumRecord): void {
     const conc = new THREE.MeshStandardMaterial({ color: 0xd5cec2, roughness: 0.88 });
     const dark = new THREE.MeshStandardMaterial({ color: 0x2a2f33, roughness: 0.62, metalness: 0.08 });
-    const greenSeat = new THREE.MeshStandardMaterial({ color: 0x0f5c34, roughness: 0.7 });
+    const greenSeat = new THREE.MeshStandardMaterial({ color: this.club, roughness: 0.7 });
     const whiteAcc = new THREE.MeshStandardMaterial({ color: 0xf2f4f0, roughness: 0.55 });
     const steel = new THREE.MeshStandardMaterial({ color: 0x3a4046, roughness: 0.4, metalness: 0.3 });
     if (record.standConfiguration === "none") return;
@@ -235,7 +225,15 @@ export class Stadium {
         g.add(roof);
         const fascia = new THREE.Mesh(new THREE.BoxGeometry(w * 0.42, 1.05, 0.22), fasciaMat);
         fascia.position.set(0, rows * rowRise + 5.2, -0.55);
-        if (record.id !== "home_park") g.add(fascia);
+        if (record.id !== "home_park") {
+          g.add(fascia);
+          if (rot === Math.PI) {
+            const tint = this.club.clone().multiplyScalar(.48);
+            const sign = standSign(record.name.toUpperCase(), Math.min(w * .39, 32), "#" + tint.getHexString());
+            sign.position.set(0, rows * rowRise + 5.1, -2.62);
+            g.add(sign);
+          }
+        }
       }
       dressStand(g, record, w, rows, rowDepth, rowRise, rot, this.club, !opts?.omitRoof);
       g.position.set(x, 0, z);
@@ -300,7 +298,7 @@ export class Stadium {
       return;
     }
 
-    // Camera sits on +Z. Keep that sideline open so the near touchline stays visible.
+    terracedStand(94, 14, 0, HALF_WIDTH + 8.6, 0, greenSeat);
     terracedStand(98, 18, 0, -HALF_WIDTH - 8.4, Math.PI, greenSeat);
     terracedStand(64, 16, HALF_LENGTH + 8.4, 0, Math.PI / 2, greenSeat);
     terracedStand(64, 16, -HALF_LENGTH - 8.4, 0, -Math.PI / 2, greenSeat);
@@ -375,7 +373,7 @@ export class Stadium {
   ): void {
     const cladding = new THREE.MeshStandardMaterial({ color: 0x1a2228, roughness: 0.48, metalness: 0.22 });
     const roofMetal = new THREE.MeshStandardMaterial({ color: 0x12161a, roughness: 0.35, metalness: 0.55 });
-    const premiumSeat = new THREE.MeshStandardMaterial({ color: 0x0b4a2c, roughness: 0.62 });
+    const premiumSeat = new THREE.MeshStandardMaterial({ color: this.club.clone().multiplyScalar(.76), roughness: 0.62 });
     const whiteAcc = new THREE.MeshStandardMaterial({ color: 0xf2f4f0, roughness: 0.55 });
     const glass = new THREE.MeshStandardMaterial({
       color: 0x8ec8e8,
@@ -493,25 +491,29 @@ export class Stadium {
     const steps = 16;
     const g = new THREE.Group();
 
+    this.cuts.push({object:g,sides:[cx > 0 ? "east" : "west",cz > 0 ? "south" : "north"]});
+    // Shared geometry and one draw per material for the curved terrace.
+    const unit = new THREE.BoxGeometry();
+    const aisleRows = Math.floor(rows / 6);
+    const seats = new THREE.InstancedMesh(unit, mats.seat, (rows - aisleRows) * steps);
+    const aisles = new THREE.InstancedMesh(unit, mats.aisle, aisleRows * steps);
+    seats.receiveShadow = aisles.receiveShadow = true;
+    seats.count = aisles.count = 0;
+    const deck = new THREE.Object3D();
     for (let r = 0; r < rows; r++) {
-      // Match terracedStand row centres: front row sits on the bowl radius R.
       const radius = frontR + r * rowDepth;
-      const y = 1.15 + r * rowRise;
       const aisle = r % 6 === 5;
-      const chord = (Math.abs(sweep) / steps) * radius * 1.18;
+      const batch = aisle ? aisles : seats;
+      deck.scale.set(Math.abs(sweep) * radius * 1.18 / steps, aisle ? .18 : .38, rowDepth * .94);
       for (let i = 0; i < steps; i++) {
-        const mid = a0 + sweep * ((i + 0.5) / steps);
-        const deck = new THREE.Mesh(
-          new THREE.BoxGeometry(chord, aisle ? 0.18 : 0.38, rowDepth * 0.94),
-          aisle ? mats.aisle : mats.seat,
-        );
-        deck.position.set(cx + Math.cos(mid) * radius, y, cz + Math.sin(mid) * radius);
-        // Local +Z faces outward along the arc normal so rows stack away from the pitch.
+        const mid = a0 + sweep * ((i + .5) / steps);
+        deck.position.set(cx + Math.cos(mid) * radius, 1.15 + r * rowRise, cz + Math.sin(mid) * radius);
         deck.rotation.y = Math.PI / 2 - mid;
-        deck.receiveShadow = true;
-        g.add(deck);
+        deck.updateMatrix();
+        batch.setMatrixAt(batch.count++, deck.matrix);
       }
     }
+    g.add(seats, aisles);
 
     const backR = frontR + rows * rowDepth + 1.6;
     const backH = rows * rowRise + 5.2;

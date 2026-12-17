@@ -175,19 +175,71 @@ describe("60 Hz match regression", () => {
     }, 180000);
 });
 
-describe("watching a live Home Park fixture", () => {
+describe("watching a live fixture", () => {
   beforeAll(installCanvasStub);
-  async function homePark() {
+  async function watchFixture(venueId = "home_park") {
     const db = await GameDatabase.load(new SaveManager());
     const fixture = buildLabFixture(db,"classic_arsenal_2003_04","classic_chelsea_2004_05",180,"watch");
-    fixture.venueId = "home_park";
+    fixture.venueId = venueId;
     return new Match(new THREE.Scene(),new MatchCamera(1),db,{
       fixture,preferredPlayerId:"",userSide:"home",autoplay:true,gameplayMode:"REAL",graphicsPreset:"LOW",
     },new EventBus());
   }
 
+  it.each(["emirates_stadium", "st_andrews"])("restores stands and supporters at %s", async venue => {
+    const match = await watchFixture(venue);
+    try {
+      const stadium = match.stadium;
+      expect(stadium.record.id).toBe(venue);
+      const sign = stadium.group.getObjectByName(stadium.record.name.toUpperCase())!;
+      expect(sign).toBeDefined();
+      const south = stadium.crowd.sections.filter(s => s.mesh.userData.sides.includes("south"));
+      expect(south.length).toBeGreaterThan(0);
+      stadium.syncRoofVisibility(new THREE.Vector3(0, 13, 60));
+      expect(south.every(s => !s.mesh.visible)).toBe(true);
+      expect(sign.parent!.visible).toBe(true);
+      stadium.syncRoofVisibility(new THREE.Vector3(0, 13, -60));
+      expect(south.every(s => s.mesh.visible)).toBe(true);
+      expect(sign.parent!.visible).toBe(false);
+      stadium.syncRoofVisibility(new THREE.Vector3(0, 20, 0));
+      expect(stadium.crowd.sections.every(s => s.mesh.visible)).toBe(true);
+      expect(sign.parent!.visible).toBe(true);
+    } finally { match.dispose(); }
+  });
+
+  it("takes space in behind and finishes when the keeper closes", async () => {
+    const match = await watchFixture();
+    try {
+      match.startPlay();
+      const p = match.home.players.find(player => !player.isGK)!;
+      const gk = match.away.gk();
+      const goal = p.oppGoalX();
+      for (const opponent of match.away.players) opponent.z = 25;
+      p.x = goal - 15 * p.attackSign;
+      p.z = 0;
+      p.facing = Math.atan2(0, p.attackSign);
+      p.firstTouchTimer = 0;
+      match.ball.x = p.x;
+      match.ball.z = 0;
+      match.possessing = p;
+      match.possessionTime = 2;
+      gk.z = 0;
+      gk.x = goal - p.attackSign;
+      match["thinkAttack"](p, .25);
+      expect(match.stats.shots).toBe(0);
+      expect((p.runTargetX - p.x) * p.attackSign).toBeGreaterThan(5);
+      gk.x = p.x + 3 * p.attackSign;
+      match["thinkAttack"](p, .25);
+      expect(match.stats.shots).toBe(1);
+      match.ball.y = 1.05;
+      match["takePossession"](gk, false, true);
+      expect(match.ball.ownerId).toBe(gk.id);
+      expect(match.possessing).toBe(gk);
+    } finally { match.dispose(); }
+  });
+
   it("cuts foreground architecture and restores it when the camera moves", async () => {
-    const match = await homePark();
+    const match = await watchFixture();
     try {
       const stadium = match.stadium;
       const names = ["LYNDHURST ROAD STAND","DEVONPORT END","BARN PARK END","MAYFLOWER GRANDSTAND"];
@@ -218,7 +270,7 @@ describe("watching a live Home Park fixture", () => {
   });
 
   it("keeps the technical area clear and removes a substitute from the sideline", async () => {
-    const match = await homePark();
+    const match = await watchFixture();
     try {
       const {dugouts,ads} = match.stadium;
       expect(dugouts).toBeTruthy();
@@ -244,7 +296,7 @@ describe("watching a live Home Park fixture", () => {
   });
 
   it("cancels a queued shot on a turnover and recalls a failed advantage", async () => {
-    const match = await homePark();
+    const match = await watchFixture();
     try {
       match.startPlay();
       match.state = FootballState.AUTOPLAY;
@@ -272,7 +324,7 @@ describe("watching a live Home Park fixture", () => {
 
   it.each([-1,1,0] as const)("executes a single suggestion (%i) without manual takeover", async action => {
     return withSeededMathRandom(407, async () => {
-      const match = await homePark();
+      const match = await watchFixture();
       try {
         match.startPlay();
         const input = new InputIntent();

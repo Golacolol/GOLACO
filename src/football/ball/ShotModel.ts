@@ -100,7 +100,7 @@ export function aiShotAimIntent(opts: {
   // Long / powerful efforts climb; close finishes stay lower.
   const aimY = opts.longShot
     ? clamp(0.35 + power * 0.55 + Math.random() * 0.25, 0.2, 1)
-    : clamp(0.08 + (dist > 16 ? 0.35 : 0.12) + Math.random() * 0.2, -0.15, 0.85);
+    : dist < 16 ? -0.8 + Math.random() * 1.27 : -0.25 + Math.random() * 0.94;
   const toGoalX = opts.goalX - opts.shooterX;
   const toGoalZ = clamp(aimX * 3.15, -3.2, 3.2) - opts.shooterZ;
   let bodyAlignment: number;

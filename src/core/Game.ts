@@ -2463,7 +2463,7 @@ export class Game {
         : this.camera.camera;
     // Visibility must follow the interpolated camera, including replays and the menu.
     const stadium = this.match?.stadium ?? this.menuStadium;
-    if (stadium?.record.id === "home_park") stadium.syncRoofVisibility(cam.position);
+    stadium?.syncRoofVisibility(cam.position);
     this.renderer.render(this.scene, cam);
   };
 
