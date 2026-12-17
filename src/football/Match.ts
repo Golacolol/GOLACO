@@ -753,7 +753,7 @@ export class Match {
       onNumber: on.shirtNumber,
       offPortrait: off.appearance.portraitAsset,
       onPortrait: on.appearance.portraitAsset,
-      teamColor: team.record.primaryColor,
+      teamColor: team.kit.shirt,
       age: 0,
     });
   }

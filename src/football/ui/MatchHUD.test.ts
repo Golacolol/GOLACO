@@ -1,0 +1,42 @@
+/** @vitest-environment jsdom */
+import { expect, it } from "vitest";
+import { MatchHUD } from "./MatchHUD";
+import { setPlayerImages } from "../../ui/Portrait";
+import type { SubAnnouncement } from "../Substitution";
+
+it("keeps both substitution cards stable during the fade and honours the PNG switch", () => {
+  const hud = new MatchHUD(document.createElement("div"));
+  const home = hud.root.querySelector<HTMLElement>('[data-sub="home"]')!;
+  const away = hud.root.querySelector<HTMLElement>('[data-sub="away"]')!;
+  const sub: SubAnnouncement = {
+    side: "home", teamColor: "#ffffff", age: 0,
+    offName: "A. Smith", offPortrait: "/smith.png", offNumber: 11,
+    onName: "B. <West>", onPortrait: null, onNumber: 23,
+  };
+  const update = (el: HTMLElement, ann: SubAnnouncement | null) => hud["syncSubBanner"](el, ann);
+  try {
+    update(home, sub);
+    update(away, { ...sub, side: "away", teamColor: "#007A3D" });
+    expect(away.style.getPropertyValue("--sub-strip")).toBe("#007A3D");
+    expect(home.querySelector(".on .name")?.textContent).toBe(sub.onName);
+    expect(home.querySelector(".off .dir")?.textContent).toContain("OFF");
+    const img = home.querySelector("img");
+    expect(img).toBeTruthy();
+    sub.age = 4.2;
+    update(home, sub);
+    expect(home.classList.contains("fade-out")).toBe(true);
+    expect(home.querySelector("img")).toBe(img);
+    setPlayerImages(false);
+    update(home, sub);
+    expect(home.querySelector("img")).toBeNull();
+    expect(home.querySelector(".off .num")?.textContent).toBe("11");
+    update(home, { ...sub, age: 0, onName: "C. Brown" });
+    expect(home.classList.contains("fade-out")).toBe(false);
+    expect(home.querySelector(".on .name")?.textContent).toBe("C. Brown");
+    update(home, null);
+    expect(home.hidden).toBe(true);
+    expect(away.hidden).toBe(false);
+  } finally {
+    setPlayerImages(true);
+  }
+});

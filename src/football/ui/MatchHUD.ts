@@ -1,7 +1,7 @@
 import type { Match } from "../Match";
 import { FootballState } from "../FootballState";
 import { isRestartState, restartLabel } from "../Restarts";
-import { portraitHtml } from "../../ui/Portrait";
+import { portraitHtml, usePlayerImages } from "../../ui/Portrait";
 import { contrastingKitText } from "../../ui/kitContrast";
 import type { Player } from "../players/Player";
 import { hudFocusPlayers } from "./HudFocus";
@@ -20,6 +20,7 @@ export class MatchHUD {
   private awayEl!: HTMLElement;
   private homeSheet!: HTMLElement;
   private awaySheet!: HTMLElement;
+  private subCards = new WeakMap<HTMLElement, { announcement: SubAnnouncement; images: boolean }>();
   private homeSubEl!: HTMLElement;
   private awaySubEl!: HTMLElement;
   private lastScore = "";
@@ -57,8 +58,8 @@ export class MatchHUD {
   private build(): void {
     this.root.innerHTML = `
       <div class="hud-score" hidden></div>
-      <div class="hud-sub hud-sub-home" data-sub="home" hidden></div>
-      <div class="hud-sub hud-sub-away" data-sub="away" hidden></div>
+      <div role="status" class="hud-sub hud-sub-home" data-sub="home" hidden></div>
+      <div role="status" class="hud-sub hud-sub-away" data-sub="away" hidden></div>
       <div class="hud-auto" hidden></div>
       <div class="hud-toast hud-auto" hidden></div>
       <div class="hud-ft" hidden>FULL TIME</div>
@@ -188,33 +189,35 @@ export class MatchHUD {
 
   private syncSubBanner(el: HTMLElement, ann: SubAnnouncement | null): void {
     if (!ann) {
+      if (el.hidden) return;
       el.hidden = true;
       el.classList.remove("fade-out");
-      el.innerHTML = "";
+      el.replaceChildren();
+      this.subCards.delete(el);
       return;
     }
     el.hidden = false;
     el.classList.toggle("fade-out", subAnnounceFading(ann.age));
-    const off = portraitHtml(
-      { displayName: ann.offName, appearance: { portraitAsset: ann.offPortrait } },
-      ann.offNumber,
-      ann.teamColor,
-    );
-    const on = portraitHtml(
-      { displayName: ann.onName, appearance: { portraitAsset: ann.onPortrait } },
-      ann.onNumber,
-      ann.teamColor,
-    );
+    const current = this.subCards.get(el);
+    if (current?.announcement === ann && current.images === usePlayerImages) return;
+    this.subCards.set(el, { announcement: ann, images: usePlayerImages });
+    el.style.setProperty("--sub-strip", ann.teamColor);
+    const row = (direction: "off" | "on", name: string, number: number, portraitAsset: string | null) => {
+      const portrait = portraitHtml({ displayName: name, appearance: { portraitAsset } },
+        number, ann.teamColor, { textColor: contrastingKitText(ann.teamColor) });
+      return `<div class="hud-sub-row ${direction}">
+        <div aria-hidden="true">${portrait}</div>
+        <div class="hud-sub-meta">
+          <span class="num">${number}</span>
+          <span class="dir">${direction === "off" ? "↓ OFF" : "↑ ON"}</span>
+          <span class="name">${escapeHtml(name)}</span>
+        </div>
+      </div>`;
+    };
     el.innerHTML = `
       <div class="hud-sub-tag">SUBSTITUTION</div>
-      <div class="hud-sub-row off">
-        ${off}
-        <div class="hud-sub-meta"><span class="num">${ann.offNumber}</span><span class="name">${ann.offName}</span><span class="dir">OFF</span></div>
-      </div>
-      <div class="hud-sub-row on">
-        ${on}
-        <div class="hud-sub-meta"><span class="num">${ann.onNumber}</span><span class="name">${ann.onName}</span><span class="dir">ON</span></div>
-      </div>
+      ${row("off", ann.offName, ann.offNumber, ann.offPortrait)}
+      ${row("on", ann.onName, ann.onNumber, ann.onPortrait)}
     `;
   }
 
