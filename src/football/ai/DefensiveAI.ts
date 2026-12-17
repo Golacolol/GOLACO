@@ -429,3 +429,38 @@ export function pressTrapTarget(
 }
 
 void dist2;
+
+/** Assign each covering centre-back one forward. Do not chase a player
+ * beyond the live line until the ball has been released. */
+export function assignCentreBacks(backs: Player[], opponents: Player[], lineX: number, ball: Ball) {
+  const marks = new Map<Player, Player>();
+  if (!backs.length) return marks;
+  const dir = -backs[0]!.attackSign;
+  const limit = Math.max(0, lineX * dir, ball.x * dir);
+  const threats = opponents.filter(p => !p.sentOff && !p.hasBall && !p.isGK &&
+    (p.slot.includes("ST") || p.position === "ST" || p.slot === "CF") &&
+    p.x * dir <= limit + .5 && Math.abs(p.z) < 23)
+    .sort((a,b) => (b.x - a.x) * dir + .25 * (Math.abs(a.z) - Math.abs(b.z)));
+  for (const striker of threats) {
+    let nearest: Player | undefined;
+    let cost = 18;
+    for (const cb of backs) {
+      if (marks.has(cb) || cb.sentOff || cb.sliding || cb.slideRecoverTimer > 0) continue;
+      const gap = cb.distTo(striker.x, striker.z) + .16 * Math.abs(cb.anchorZ - striker.z);
+      if (gap < cost) { nearest = cb; cost = gap; }
+    }
+    if (nearest) marks.set(nearest, striker);
+  }
+  return marks;
+}
+
+export function trackForward(cb: Player, striker: Player, ball: Ball, lineX: number) {
+  const dir = -cb.attackSign;
+  const anticipation = .14 + .26 * awareness01(cb);
+  const goalSide = striker.x * dir + 1.45 + clamp(striker.vx * dir * anticipation, -.5, 2);
+  const line = lineX * dir;
+  // Hold the line against a dropping nine. Cover a run into the box.
+  const depth = clamp(goalSide, line - 6, Math.max(line + 3, ball.x * dir + 1));
+  const shade = clamp((ball.z - striker.z) * .08, -1, 1);
+  return { x: dir * depth, z: striker.z + striker.vz * anticipation + shade };
+}

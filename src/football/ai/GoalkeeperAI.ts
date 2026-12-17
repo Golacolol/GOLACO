@@ -619,7 +619,7 @@ export function decideKeeperDistribution(opts: {
   return { action: "wait" };
 }
 
-export function parryBall(gk: Player, ball: Ball): void {
+export function parryBall(gk: Player, ball: Ball, reach = 1.5, punch = false): void {
   const speed = Math.max(8, Math.hypot(ball.vx, ball.vz));
   const away = gk.attackSign;
   const reflexes = (gk.attrs.gkReflexes ?? gk.attrs.composure) / 100;
@@ -627,9 +627,20 @@ export function parryBall(gk: Player, ball: Ball): void {
   const side = Math.abs(ball.z) > 1.2 ? Math.sign(ball.z)
     : Math.abs(ball.z - gk.z) > .25 ? Math.sign(ball.z - gk.z)
     : Math.abs(ball.vz) > .6 ? Math.sign(ball.vz) : Math.random() > .5 ? 1 : -1;
-  ball.vx = away * speed * (0.28 + Math.random() * 0.18);
+  // A square palm reverses a drive. At full extension the fingertips
+  // redirect it across the face of the glove, retaining inward momentum.
+  const inward = -ball.vx * away;
+  const high = Math.max(0, ball.y - 1.5);
+  const extension = Math.hypot(ball.z - gk.z, high) / Math.max(.6, reach);
+  const glance = punch ? 0 : clamp((extension - .42) / .52, 0, 1)
+    * clamp((inward - 5) / 9, 0, 1);
+  const block = speed * (.28 + Math.random() * .18);
+  ball.vx = away * (block * (1 - glance) - inward * .42 * glance);
   ball.vz = side * (6.5 + speed * 0.22) + (Math.random() - 0.5) * 2.2;
   ball.vy = 1.35 + Math.min(3.2, speed * 0.07);
+  const tipUp = glance * clamp(high / .8, 0, 1);
+  ball.vy += tipUp * speed * .23;
+  ball.vz *= 1 - tipUp * .55;
   ball.ownerId = null;
   ball.lastTouchId = gk.id;
   ball.lastTouchSide = gk.side;
@@ -778,9 +789,9 @@ export function updateGoalkeeper(
         diveReachMul: opts?.diveReachMul,
       });
   if (!forceHold && (punch || kind !== "hold")) {
-    parryBall(gk, ball);
+    parryBall(gk, ball, catchRange, punch && !liveShot);
     // Crowded high crosses: punch further upfield.
-    if (punch && ball.y > 1.7) {
+    if (punch && !liveShot && ball.y > 1.7) {
       ball.vx += gk.attackSign * (2.5 + (1 - handling) * 2);
       ball.vy = Math.max(ball.vy, 2.4 + (1 - handling) * 1.2);
     }

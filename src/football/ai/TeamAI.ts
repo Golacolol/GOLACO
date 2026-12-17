@@ -1,9 +1,12 @@
+import { offsideLineX } from "../rules/Offside";
 import { combinationTarget, type Combination } from "./CombinationPlay";
 import { clamp } from "../../core/math";
 import type { Player } from "../players/Player";
 import { attackingSupport } from "./AttackingAI";
 import {
   awareness01,
+  assignCentreBacks,
+  trackForward,
   blockLineDepth,
   centreBackLineX,
   closeDownTarget,
@@ -187,8 +190,12 @@ export function updateTeamAI(
   const penetration = clamp((ball.x * attackSign - 29) / 12, 0, 1);
   const width = clamp((Math.abs(ball.z) - 14 + 9 * penetration) / 5, 0, 1);
   const wideAttack = onBall && !onBall.isGK && ball.x * attackSign > 24 && width > 0;
-  const line = wideAttack ? them.filter(p => !p.sentOff).map(p => p.x * attackSign)
-    .sort((a, b) => b - a)[1] ?? HALF_LENGTH : HALF_LENGTH;
+  const line = onBall ? offsideLineX(them, attackSign) * attackSign : HALF_LENGTH;
+  const liveLine = defending && !looseBall ? offsideLineX(us, -attackSign) : 0;
+  const marks = defending && !looseBall && !extras?.setPiece && !extras?.keeperHold && !extras?.kickOff
+    ? assignCentreBacks(coveringCbs.filter(p => !skipIds.has(p.id)), them, liveLine, ball)
+    : null;
+  marks?.forEach(p => markedIds.add(p.id));
   const central = wideAttack ? us.filter(p => p !== onBall && !p.sentOff && classifyFootballRole(p) === "CF")
     .sort((a, b) => (b.anchorZ - a.anchorZ) * Math.sign(ball.z)) : [];
 
@@ -413,7 +420,7 @@ export function updateTeamAI(
         });
         continue;
       }
-      const cover = coverTarget(p, ball.x, ball.z, them, {
+      const cover = coverTarget(p, ball.x, ball.z, marks?.has(p) ? [] : them, {
         teammates: us,
         closerIds,
         markedIds,
@@ -649,6 +656,22 @@ export function updateTeamAI(
         target.z += (side * runZ - target.z) * weight;
       }
     }
+    const mark = marks?.get(p);
+    if (mark) {
+      const track = trackForward(p, mark, ball, liveLine);
+      const weight = .63 + .28 * aw;
+      target.x += (track.x - target.x) * weight;
+      target.z += (track.z - target.z) * weight;
+    }
+    // Apply after every support/shape blend. Once the pass leaves the
+    // boot, the snapshot in Match owns offside and free runs continue.
+    let recovering = false;
+    if (onBall && !onBall.isGK && !p.hasBall && !extras?.setPiece && classifyFootballRole(p) === "CF") {
+      const limit = Math.max(0, line, ball.x * attackSign);
+      recovering = p.x * attackSign > limit;
+      const buffer = recovering ? 2.4 : .95 + clamp(p.vx * attackSign * .2, 0, 1.6);
+      target.x = attackSign * Math.min(target.x * attackSign, limit - buffer);
+    }
     target = pitchClamp(target.x, target.z, 2.2);
     p.desiredX = target.x;
     p.desiredZ = target.z;
@@ -704,6 +727,7 @@ export function updateTeamAI(
     const wantSprint =
       (energyOk &&
         (((boxRun || breakForward) && dist > 4 && (target.x - p.x) * attackSign > 0) ||
+          (recovering && dist > 3) || (mark && dist > 4.5) ||
           (far && defending) ||
           wideDrop ||
           (p.hasBall && dist > 14) ||

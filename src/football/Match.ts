@@ -422,6 +422,7 @@ export class Match {
   private switchLock = 0;
   private shotLock = false;
   private celebrationLeader: Player | null = null;
+  private celebrationElapsed = 0;
   private celebrationSteered = false;
   private celebrationRoutine: CelebrationRoutine = "corner";
   private spotResetT = 0;
@@ -5165,6 +5166,7 @@ export class Match {
     }
     this.state = FootballState.GOAL_CELEBRATION;
     const userGoal = team === this.userSide && !this.autoplay;
+    this.celebrationElapsed = 0;
     this.celebrationTime = userGoal ? USER_CELEBRATION_MAX : AI_CELEBRATION_SECONDS * this.tuning.celebrationDurationMultiplier;
     this.celebrationSteered = false;
     this.kickoffSide = team === "home" ? "away" : "home";
@@ -5177,7 +5179,8 @@ export class Match {
     for (const p of this.allPlayers()) {
       p.sliding = false;
       p.slideRecoverTimer = p.diveTimer = p.jumpTimer = p.kickTimer = p.kickDuration = p.pokeTimer = 0;
-      p.vx = p.vz = 0;
+      p.vx *= .72;
+      p.vz *= .72;
     }
     this.celebrationRoutine = celebrateAI(this.celebrationLeader, scorers);
     concedeReaction(conceders);
@@ -5191,6 +5194,7 @@ export class Match {
 
   private updateCelebration(dt: number, intent: InputIntent): void {
     this.celebrationTime -= dt;
+    this.celebrationElapsed += dt;
     const scorer = this.celebrationLeader;
     if (!scorer) { this.endCelebration(); return; }
     const user = scorer.side === this.userSide && !this.autoplay;
@@ -5200,17 +5204,48 @@ export class Match {
       const pose = intent.celebrateA || intent.pass ? "arms" : intent.celebrateB || intent.shoot ? "slide"
         : intent.celebrateX || intent.cross ? "jump" : intent.celebrateY || intent.through ? "team" : null;
       if (pose && pose !== scorer.celebrationKind) {
+        scorer.celebrating = true;
         scorer.celebrationKind = pose;
         scorer.celebrationPoseTime = 0;
         this.celebrationSteered = true;
       }
     }
-    const moveEx = this.moveExtras();
+    const moveEx = { ...this.moveExtras(), drainMul: 0 };
+    const elapsed = this.celebrationElapsed;
+    const regroup = (p: Player) => {
+      const conceded = p.side !== scorer.side;
+      const delay = .4 + (p.shirtNumber % 5) * .24;
+      const keeper = p.isGK;
+      const forward = p.slot.includes("ST") || p.position === "ST";
+      const x = keeper ? p.ownGoalX() + p.attackSign * (conceded ? 1.2 : 7)
+        : forward ? -p.attackSign * (conceded ? 1 : 11)
+        : -p.attackSign * Math.max(5, Math.abs(p.anchorX));
+      const z = keeper ? (conceded ? clamp(this.ball.z, -3, 3) : 0)
+        : forward ? Math.sign(p.anchorZ || 1) * 2 : p.anchorZ;
+      const gap = p.distTo(x, z);
+      const waiting = elapsed < delay;
+      p.disappointment = conceded ? clamp((delay + 2.6 - elapsed) / 1.6, 0, 1) : 0;
+      const moving = !waiting && gap > .65;
+      movePlayer(p, dt, moving ? x-p.x : 0, moving ? z-p.z : 0, false, false, {
+        ...moveEx, speedMul: clamp(gap / 5, .2, 1) * (keeper ? .31 : conceded && elapsed < 3 ? .34 : .64),
+      });
+      if (!moving) {
+        const look = waiting && conceded ? this.ball : { x: 0, z: 0 };
+        turnFacingToward(p, look.x-p.x, look.z-p.z, dt);
+      }
+    };
     const stay = celebrationStaysPut(this.celebrationRoutine);
     const distance = scorer.distTo(scorer.runTargetX, scorer.runTargetZ);
     const sliding = scorer.celebrationKind === "slide";
-    const arrived = scorer.celebrationPoseTime > 0 || stay || this.celebrationSteered || distance < (sliding ? 3.2 : 1.3);
-    if (steering) {
+    const arrived = scorer.celebrationPoseTime > 0 || (stay && elapsed > 1.25) ||
+      this.celebrationSteered || distance < (sliding ? 3.2 : 1.3);
+    const returning = !this.celebrationSteered && (this.celebrationTime < 2.6 ||
+      scorer.celebrationPoseTime > 2.9 || !scorer.celebrating);
+    if (returning) {
+      scorer.celebrating = false;
+      regroup(scorer);
+    } else if (steering) {
+      scorer.celebrating = true;
       scorer.celebrationPoseTime = 0;
       controlPlayer(scorer, intent, dt, 0, moveEx);
     } else if (!arrived) {
@@ -5230,12 +5265,18 @@ export class Match {
       }
     }
     for (const p of this.allPlayers()) {
-      if (!p.celebrating || p === scorer) continue;
+      if (p === scorer || p.sentOff) continue;
+      if (!p.celebrating || returning || p.celebrationPoseTime > 2 + .19 * p.celebrationSlot ||
+          this.celebrationTime < 2.2 + .13 * p.celebrationSlot) {
+        p.celebrating = false;
+        regroup(p);
+        continue;
+      }
       const spot = celebrationSpot(scorer, p.celebrationSlot);
       const dx = spot.x - p.x, dz = spot.z - p.z;
       const gap = Math.hypot(dx,dz);
       if (gap > .38) {
-        if (gap > 2) p.celebrationPoseTime = 0;
+        p.celebrationPoseTime = 0;
         movePlayer(p,dt,dx,dz,gap > 3,false,moveEx);
       } else {
         p.vx = p.vz = 0;

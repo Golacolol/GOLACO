@@ -894,6 +894,17 @@ export function updatePlayerAnimation(player: Player, dt: number, time: number):
   if (!mesh || mesh.userData.useSkinned) return;
   const rig = asRig(mesh);
   if (!rig) return;
+  if (player.disappointment > 0) {
+    const weight = player.disappointment;
+    rig.head.rotation.x += .46 * weight;
+    rig.torso.rotation.x += .13 * weight;
+    if (player.isGK || player.shirtNumber % 3 === 0) {
+      rig.leftArm.rotation.z -= .82 * weight;
+      rig.rightArm.rotation.z += .82 * weight;
+      rig.leftFore.rotation.x -= .55 * weight;
+      rig.rightFore.rotation.x -= .55 * weight;
+    }
+  }
   let previous = poseHistory.get(rig);
   const urgent = player.kickDuration > 0 || player.diveTimer > 0 || player.sliding || player.pokeTimer > 0;
   const blend = previous ? 1 - Math.exp(-dt * (urgent ? 48 : player.speed > 4 ? 32 : 21)) : 1;

@@ -55,6 +55,7 @@ export class Player {
   jockeying = false;
   hasBall = false;
   celebrating = false;
+  disappointment = 0;
   celebrationKind: "arms" | "slide" | "jump" | "team" | "point" | "knee" | "none" = "none";
   celebrationPoseTime = 0;
   celebrationSlot = -1;

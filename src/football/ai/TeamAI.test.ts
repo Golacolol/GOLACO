@@ -128,3 +128,42 @@ describe("support after the winger cuts inside", () => {
     expect(Math.abs(late.desiredZ)).toBeLessThan(2);
   });
 });
+
+describe("live offside line and marking", () => {
+  it.each([1, -1])("brings a stranded striker back onside before release, direction %i", dir => {
+    const passer = make("cm", 14*dir, 1, "CM");
+    const striker = make("nine", 34*dir, 3, "ST");
+    const back = make("cb", 29*dir, 2, "CB", "away");
+    const keeper = make("gk", 50*dir, 0, "GK", "away");
+    passer.attackSign = striker.attackSign = dir;
+    keeper.attackSign = back.attackSign = -dir;
+    const ball = new Ball();
+    passer.hasBall = true;
+    ball.ownerId = passer.id;
+    ball.x = passer.x;
+    ball.z = passer.z;
+    for (let i=0; i<120; i++) {
+      updateTeamAI([passer,striker,back,keeper],"home",ball,"home",1/60,new Set([passer.id]));
+    }
+    expect(striker.x * dir).toBeLessThan(29);
+  });
+
+  it("splits central runners between backs while the midfielder presses", () => {
+    const ball = new Ball();
+    const cm = make("cm", 15, 0, "CM");
+    ball.x = cm.x;
+    cm.hasBall = true;
+    ball.ownerId = cm.id;
+    const press = make("dm", 19, 1, "DM", "away");
+    const left = make("l", 30, -3, "LCB", "away");
+    const right = make("r", 30, 3, "RCB", "away");
+    const keeper = make("gk", 50, 0, "GK", "away");
+    const a = make("a", 28, -9, "LST"), b = make("b", 28, 9, "RST");
+    left.anchorX = right.anchorX = 28;
+    updateTeamAI([cm,a,b,right,left,keeper,press],"away",ball,"home",1/60,new Set(),{forceClosers:[press]});
+    expect(left.desiredZ).toBeLessThan(-5);
+    expect(right.desiredZ).toBeGreaterThan(5);
+    expect(left.desiredX).toBeGreaterThan(a.x);
+    expect(right.desiredX).toBeGreaterThan(b.x);
+  });
+});

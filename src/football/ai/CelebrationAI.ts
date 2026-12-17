@@ -95,6 +95,8 @@ export function celebrateAI(
   scorer.celebrating = true;
   scorer.celebrationSlot = -1;
   scorer.celebrationPoseTime = 0;
+  // Even a short salute needs a few strides before the pose.
+  if (scorer.distTo(target.x, target.z) < 3) target.x = scorer.x - scorer.attackSign * 4;
   scorer.runTargetX = target.x;
   scorer.runTargetZ = target.z;
   scorer.desiredX = target.x;
@@ -133,8 +135,7 @@ export function celebrationSpot(scorer: Player, slot: number) {
 
 export function concedeReaction(players: Player[]): void {
   for (const p of players) {
-    p.vx *= 0.3;
-    p.vz *= 0.3;
+    p.disappointment = 1;
     p.celebrating = false;
   }
 }
@@ -142,6 +143,7 @@ export function concedeReaction(players: Player[]): void {
 export function clearCelebration(players: Player[]): void {
   for (const p of players) {
     p.celebrating = false;
+    p.disappointment = 0;
     p.celebrationKind = "none";
     p.celebrationPoseTime = 0;
     p.celebrationSlot = -1;

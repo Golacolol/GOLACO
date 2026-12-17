@@ -172,6 +172,7 @@ describe("60 Hz match regression", () => {
         "fidelity_probe",
       );
 
+      let parries = 0, saveCorners = 0, offsides = 0;
       let combinations = 0, returns = 0, completedReturns = 0;
       let attempts = 0, goals = 0, passes = 0, completed = 0;
       for (const seed of [42, 7, 2026, 81]) await withSeededMathRandom(seed, async () => {
@@ -195,14 +196,26 @@ describe("60 Hz match regression", () => {
         const target = 180;
         let sim = 0;
         let guard = 0;
+        const keepers = new Set([match.home.gk().id, match.away.gk().id]);
+        let parriedBy: string | null = null;
         let returnTarget: string | null = null;
         while (sim < target && match.state !== FootballState.FULL_TIME && guard < 15000) {
           intent.resetEdges();
           if (match.state === FootballState.HALF_TIME) match.update(30, intent);
           else {
+            const previousState = match.state;
+            const wasShot = match["incomingShot"];
             const before = match["combination"];
             const passesBefore = match.stats.passes;
             match.update(step, intent);
+            const touch = match.ball.lastTouchId;
+            if (wasShot && !match["incomingShot"] && !match.possessing && touch && keepers.has(touch)) {
+              parries++;
+              parriedBy = touch;
+            }
+            if (parriedBy && previousState !== FootballState.CORNER && match.state === FootballState.CORNER &&
+                touch === parriedBy) saveCorners++;
+            if (touch !== parriedBy || match.possessing || previousState !== match.state) parriedBy = null;
             if (returnTarget && (match.possessing || match.passTargetId !== returnTarget)) {
               if (match.possessing?.id === returnTarget) completedReturns++;
               returnTarget = null;
@@ -219,6 +232,7 @@ describe("60 Hz match regression", () => {
           }
           guard += 1;
         }
+        offsides += match.stats.offsides;
         attempts += match.stats.shots;
         goals += match.homeScore + match.awayScore;
         passes += match.stats.passes;
@@ -227,7 +241,7 @@ describe("60 Hz match regression", () => {
         expect(match.stats.passes).toBeGreaterThan(0);
         match.dispose();
       });
-      console.log("Live 60 Hz sample", { attempts, goals, passes, completed, combinations, returns, completedReturns });
+      console.log("Live 60 Hz sample", { attempts, goals, passes, completed, combinations, returns, completedReturns, parries, saveCorners, offsides });
       expect(completedReturns).toBeGreaterThan(0);
       expect(returns).toBeLessThan(combinations);
       expect(attempts).toBeGreaterThan(0);
@@ -443,6 +457,30 @@ describe("watching a live fixture", () => {
       expect(p.slideRecoverTimer).toBe(0);
       expect(match.possessing).toBeNull();
       expect(rig.bodyRoot.position.y).toBeCloseTo(0);
+    } finally { match.dispose(); }
+  });
+
+  it("moves the scorer, brings defenders back and hands restart to the conceding side", async () => {
+    const match = await watchFixture();
+    try {
+      match.startPlay();
+      const scorer = match.home.players.find(p => !p.isGK)!;
+      const defender = match.away.players.find(p => !p.isGK)!;
+      scorer.x = 40;
+      scorer.z = 4;
+      defender.x = 43;
+      defender.z = -6;
+      match.ball.lastTouchId = scorer.id;
+      match["registerGoal"]("home");
+      const input = new InputIntent();
+      for (let i=0;i<150;i++) match["updateCelebration"](1/60,input);
+      expect(scorer.distTo(40,4)).toBeGreaterThan(1);
+      expect(defender.distTo(43,-6)).toBeGreaterThan(1);
+      expect(defender.celebrating).toBe(false);
+      for (let i=0;i<1200 && match.celebrationTime>0;i++) match["updateCelebration"](1/60,input);
+      expect(match.state).toBe(FootballState.KICK_OFF);
+      expect(match.possessing?.side).toBe("away");
+      expect(match.allPlayers().every(p => !p.celebrating && !p.disappointment)).toBe(true);
     } finally { match.dispose(); }
   });
 

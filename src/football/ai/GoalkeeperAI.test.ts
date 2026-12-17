@@ -18,11 +18,13 @@ import {
   keeperRestartReady,
   keeperDiveReach,
   keeperSaveKind,
+  parryBall,
   KEEPER_DISTRIBUTE_MAX,
   updateGoalkeeper,
 } from "../ai/GoalkeeperAI";
 import { passKickVector } from "../ball/PassModel";
-import { kickBall, stepBall } from "../ball/BallPhysics";
+import { planRestart } from "../Restarts";
+import { hitGoalFrame, inGoal, outOfPitch, kickBall, stepBall } from "../ball/BallPhysics";
 import { inPenaltyArea, inSixYardArea } from "../pitch/PitchZones";
 import { movePlayer } from "../players/PlayerMovement";
 import { TOUCHLINE_SAFE_MARGIN } from "../ThrowIn";
@@ -640,4 +642,43 @@ it("holds the near post for a wide carrier and steps out for a central one", () 
   expect(wide.z).toBeGreaterThan(1);
   expect(wide.z).toBeLessThan(4.5);
   expect(central.z).toBeCloseTo(0);
+});
+
+it.each(["home", "away"] as const)("lets a stretched %s parry travel outside the post for a corner", side => {
+  const keeper = gk(side);
+  const dir = keeper.attackSign;
+  keeper.x = keeper.ownGoalX() + dir * 2;
+  keeper.z = 1.6;
+  const ball = new Ball();
+  ball.x = keeper.x + dir * .35;
+  ball.z = 3.05;
+  ball.vx = -dir * 22;
+  ball.y = 1;
+  ball.lastTouchSide = side === "home" ? "away" : "home";
+  keeper.diveTimer = .4;
+  keeper.diveDuration = .7;
+  keeper.diveDirZ = 1;
+  expect(updateGoalkeeper(keeper, ball, 1/60, 1, { incomingShot: true })).toBe("parry");
+  for (let i=0;i<60 && !outOfPitch(ball);i++) {
+    const { x,y,z } = ball;
+    stepBall(ball,1/60);
+    hitGoalFrame(ball,x,y,z,1/60);
+  }
+  expect(inGoal(ball,side)).toBe(false);
+  expect(outOfPitch(ball)).toBe(side+"-line");
+  const restart = planRestart(outOfPitch(ball)!,ball.lastTouchSide,ball.x,ball.z);
+  expect(restart.type).toBe("CORNER");
+  expect(restart.takingSide).not.toBe(side);
+});
+
+it("can get fingertips under a rising drive and lift it over the bar", () => {
+  const keeper = gk();
+  const ball = new Ball();
+  ball.x = keeper.ownGoalX() + 1.5;
+  ball.y = 2.25;
+  ball.vx = -22;
+  parryBall(keeper,ball,.8);
+  for (let i=0;i<45 && !outOfPitch(ball);i++) stepBall(ball,1/60);
+  expect(outOfPitch(ball)).toBe("home-line");
+  expect(ball.y).toBeGreaterThan(2.6);
 });
