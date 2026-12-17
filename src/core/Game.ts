@@ -184,6 +184,10 @@ export class Game {
     };
     this.menu.onPredictionsRefresh = () => this.paintMainMenu();
     this.chars = new CharacterSelect(this.ui);
+    this.chars.onPlayerImagesChange = (enabled) => {
+      this.save.data.settings.usePlayerImages = enabled;
+      this.save.save();
+    };
     this.chars.onSquadPlayerSave = (edit) => this.persistSquadPlayerEdit(edit);
     this.chars.onTabletopSettingsChange = () => this.persistTabletopSettingsFromFormation();
     this.chars.onOppositionChange = (teamId) => this.onQuickOppositionChange(teamId);

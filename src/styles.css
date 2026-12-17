@@ -3792,6 +3792,59 @@ select.formation-chip.formation-select option {
   font-size: 15px;
   text-align: center;
 }
+/* Let the toolbar wrap before any team or image controls are clipped. */
+.char-select .formation-toolbar {
+  flex-wrap: wrap;
+  max-height: none;
+  row-gap: 4px;
+}
+@media (min-width: 761px) {
+  .char-select .team-select-head {
+    grid-template-columns: minmax(0, 1fr) minmax(55%, min(580px, 65%));
+  }
+  .char-select .team-select-body { grid-template-rows: minmax(0, 1fr); }
+  .char-select .team-roster {
+    container: formation-roster / size;
+    overflow-y: auto;
+  }
+  .char-select .team-roster-card { flex: none; padding: 0 2px 4px; }
+  .char-select .team-roster-card h3 { margin: 3px 0; }
+  .char-select .team-roster-card .char-meta { margin-bottom: 2px; }
+  .char-select .team-roster-card .kit-marker-roster {
+    --roster-marker: clamp(98px, calc(100cqh - 482px), 144px);
+    margin-bottom: 3px;
+  }
+  .char-select .team-roster-card .portrait-badge-kit .num {
+    font-size: calc(var(--roster-marker) * .44);
+  }
+  /* Eleven rows and ten gaps. Extra squad members scroll below the XI. */
+  .char-select .team-roster-list { gap: 2px; min-height: 218px; }
+  .char-select .team-roster-list .roster-row {
+    flex: 0 0 clamp(18px, calc((100% - 20px) / 11), 30px);
+    padding-block: 0;
+    line-height: 1.1;
+  }
+  @container formation-roster (height < 530px) {
+    .team-roster-card {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 54%;
+      align-items: center;
+    }
+    .char-select .team-roster-card .kit-marker-roster {
+      --roster-marker: min(40cqw, 80px);
+    }
+    .team-roster-card .profile-stats {
+      grid-area: 1 / 2;
+      max-width: 100%;
+      max-height: 100cqw;
+    }
+    .team-roster-card .profile-hex-svg { width: 100%; height: auto; }
+    .team-roster-card h3, .team-roster-card .char-meta { grid-column: 1 / -1; }
+    .team-roster-card .profile-detail-bars { padding: 0; }
+    .team-roster-card .profile-detail-bars.char-stats div { font-size: 8px; }
+  }
+}
+
 /* Mid widths: keep the desktop triad (roster | pitch | bench), just tighter. */
 @media (max-width: 1180px) {
   .char-panel-team {
@@ -3937,6 +3990,15 @@ select.formation-chip.formation-select option {
     position: relative;
     z-index: 1;
     margin: 4px auto 0;
+  }
+  .char-select .team-roster-list {
+    flex: none;
+    height: 338px;
+    max-height: none;
+  }
+  .char-select .team-roster-list .roster-row {
+    flex: 0 0 28px;
+    padding-block: 0;
   }
   .team-roster-list {
     max-height: min(28vh, 220px);

@@ -52,6 +52,8 @@ import {
   kitSurnameFromName,
   portraitAsset,
   portraitHtml,
+  setPlayerImages,
+  usePlayerImages,
   teamBadgeHtml,
 } from "./Portrait";
 import { contrastingKitText } from "./kitContrast";
@@ -707,6 +709,7 @@ export class CharacterSelect {
   showOverlays = false;
   /** Formation chalk board — draw thick lines on the pitch under player counters. */
   private chalkMode = false;
+  onPlayerImagesChange?: (enabled: boolean) => void;
   /** Normalized 0–1 stroke polylines relative to the pitch box. */
   private chalkStrokes: { x: number; y: number }[][] = [];
   private chalkDraft: { x: number; y: number }[] | null = null;
@@ -753,6 +756,15 @@ export class CharacterSelect {
       this.onRosterContextMenu(e);
     });
     this.root.addEventListener("click", (e) => {
+      const png = (e.target as HTMLElement).closest<HTMLElement>("[data-char='png']");
+      if (png && this.root.contains(png)) {
+        e.stopPropagation();
+        setPlayerImages(!usePlayerImages);
+        this.onPlayerImagesChange?.(usePlayerImages);
+        this.render();
+        this.root.querySelector<HTMLElement>("[data-char='png']")?.focus({ preventScroll: true });
+        return;
+      }
       const chalkBtn = (e.target as HTMLElement).closest<HTMLElement>("[data-char='chalk']");
       if (chalkBtn && this.root.contains(chalkBtn)) {
         e.preventDefault();
@@ -1048,6 +1060,9 @@ export class CharacterSelect {
   }
 
   private applySideDraft(draft: FormationSideDraft): void {
+    // A new squad starts at the XI even if the previous side was scrolled to its bench.
+    const list = this.root.querySelector<HTMLElement>(".team-roster-list");
+    if (list) list.scrollTop = 0;
     this.teamName = draft.teamName;
     this.teamId = draft.teamId;
     this.teamColor = draft.teamColor;
@@ -1623,7 +1638,7 @@ export class CharacterSelect {
         })}
         <h3>${selected.shirtNumber}. ${escapeHtml(kitHeadingName(selected.player))}</h3>
         <div class="char-meta">${selected.player.primaryPosition} · OVR ${selected.overall}</div>
-        ${profileStatsBlock(a, { compact: true, mode: this.profileView, size: 168 })}
+        ${profileStatsBlock(a, { compact: true, mode: this.profileView, size: 132 })}
       `;
     }
     const pitchCard = this.root.querySelector(".player-pitch-select");
@@ -1667,9 +1682,9 @@ export class CharacterSelect {
     if (this.controlMode === "KIT") this.renderKit();
     else if (this.controlMode === "MITEAM") this.renderMiTeamSettings();
     else this.renderTeam();
+    const restored = this.root.querySelector<HTMLElement>(".team-roster-list");
+    if (restored && rosterScroll > 0) restored.scrollTop = rosterScroll;
     requestAnimationFrame(() => {
-      const restored = this.root.querySelector<HTMLElement>(".team-roster-list");
-      if (restored && rosterScroll > 0) restored.scrollTop = rosterScroll;
       this.observePitchFit();
       fitKitSurnameElements(this.root);
       fitFormationHeaderChips(this.root);
@@ -2423,7 +2438,8 @@ export class CharacterSelect {
             ${
               overlayMode
                 ? ""
-                : `<button type="button" class="formation-chip chalk-chip ${this.chalkMode ? "on" : ""}" data-char="chalk"${titleAttr("Chalk — draw on the pitch. Right-click to wipe.")} aria-pressed="${this.chalkMode ? "true" : "false"}">Chalk</button>`
+                : `<button type="button" class="formation-chip chalk-chip ${this.chalkMode ? "on" : ""}" data-char="chalk"${titleAttr("Chalk — draw on the pitch. Right-click to wipe.")} aria-pressed="${this.chalkMode ? "true" : "false"}">Chalk</button>
+                  <button type="button" class="formation-chip ${usePlayerImages ? "on" : ""}" data-char="png" aria-pressed="${usePlayerImages}" aria-label="PNG player images"${titleAttr("Toggle player PNGs or names and shirt numbers")}>PNG</button>`
             }
             <label class="formation-select-wrap">
               <span class="visually-hidden">Play style</span>
@@ -2463,7 +2479,7 @@ export class CharacterSelect {
               })()}
               <h3>${selected.shirtNumber}. ${escapeHtml(kitHeadingName(selected.player))}</h3>
               <div class="char-meta">${selected.player.primaryPosition} · OVR ${selected.overall}</div>
-              ${profileStatsBlock(selected.attrs, { compact: true, mode: this.profileView, size: 168 })}
+              ${profileStatsBlock(selected.attrs, { compact: true, mode: this.profileView, size: 132 })}
             </div>
             <div class="team-roster-list">
               ${this.players
@@ -3164,6 +3180,7 @@ export class CharacterSelect {
   }
 
   private syncPlayersList(): void {
+    const curId = this.players[this.index]?.player.id;
     const form = getFormation(this.formation);
     const slotById = new Map(this.xi.map((row) => [row.player.player.id, row.slot]));
     const formBySlot = new Map(form.map((slot) => [slot.id, slot]));
@@ -3199,7 +3216,6 @@ export class CharacterSelect {
 
     this.bench = [...this.bench].sort(byLine);
     this.players = [...this.xi.map((x) => x.player), ...this.bench].sort(byLine);
-    const curId = this.players[this.index]?.player.id;
     const next = curId ? this.players.findIndex((p) => p.player.id === curId) : -1;
     this.index = next >= 0 ? next : 0;
   }

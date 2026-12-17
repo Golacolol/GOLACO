@@ -16,6 +16,7 @@ import {
   kitInitialSurnameLabel,
   kitMarkerHtml,
   kitSurnameFromName,
+  setPlayerImages,
 } from "./Portrait";
 import type { SquadPlayer } from "../core/Database";
 import type { PlayerRecord } from "../data/schema";
@@ -60,6 +61,33 @@ function squad(): SquadPlayer[] {
 }
 
 describe("character select", () => {
+  it("switches PNGs beside Chalk without changing the lineup or selection", () => {
+    const view = new CharacterSelect(document.createElement("div"));
+    const starters = squad();
+    starters[0]!.player.appearance = { portraitAsset: "/keeper.png" };
+    const saved: boolean[] = [];
+    view.onPlayerImagesChange = enabled => saved.push(enabled);
+    view.setSquad("Argyle", starters, "#007A3D", { starterSlots: ["GK", "CAM", "ST"] });
+    view.selectPlayerId("gk");
+    view.render();
+    const before = view.getEditedLineup();
+    const png = () => view.root.querySelector<HTMLButtonElement>('[data-char="chalk"] + [data-char="png"]')!;
+    const photo = () => view.root.querySelector('.team-roster-card img[src*="keeper.png"]');
+    try {
+      expect(photo()).toBeTruthy();
+      png().click();
+      expect(png().getAttribute("aria-pressed")).toBe("false");
+      expect(photo()).toBeNull();
+      expect(view.root.querySelector(".team-roster-card .sur")?.textContent).toMatch(/keeper/i);
+      png().click();
+      expect(photo()).toBeTruthy();
+      expect(saved).toEqual([false, true]);
+      expect(view.getEditedLineup()).toEqual(before);
+    } finally {
+      setPlayerImages(true);
+    }
+  });
+
   it("defaults to team select with a formation pitch", () => {
     const host = document.createElement("div");
     const view = new CharacterSelect(host);
@@ -164,7 +192,9 @@ describe("character select", () => {
     const target = view.xi.find((x) => x.player.player.id === "p1") ?? view.xi[1];
     expect(target).toBeTruthy();
     const outId = target.player.player.id;
+    view.selectPlayerId("b1");
     view.placePlayerOnSlot("b1", target.slot);
+    expect(view.current().player.id).toBe("b1");
     expect(view.xi.find((x) => x.slot === target.slot)?.player.player.id).toBe("b1");
     expect(view.bench.some((p) => p.player.id === outId)).toBe(true);
   });
@@ -920,8 +950,10 @@ describe("character select", () => {
     expect([...formSelect!.options].map((o) => o.value)).toContain("4-4-2");
     expect(view.root.querySelector(".char-team-title")?.textContent).toContain("Home FC");
     view.setFormation("4-3-3");
+    view.root.querySelector<HTMLElement>(".team-roster-list")!.scrollTop = 120;
     view.toggleFormationSide();
     view.render();
+    expect(view.root.querySelector<HTMLElement>(".team-roster-list")!.scrollTop).toBe(0);
     expect(view.formationSide).toBe("away");
     expect(view.formation).toBe("4-4-2");
     expect(view.playStyle).toBe("counter");
