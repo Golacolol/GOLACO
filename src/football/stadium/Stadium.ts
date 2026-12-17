@@ -1,5 +1,5 @@
 import { playersTunnel } from "./PlayersTunnel";
-import { ARGYLE_GREEN, hiddenSides, homeCorner, parkSurrounds, mayflowerDetails, standSign, type StandSide } from "./HomePark";
+import { ARGYLE_GREEN, hiddenSides, homeCorner, homeScreenMount, parkSurrounds, mayflowerDetails, standSign, type StandSide } from "./HomePark";
 import type { Team } from "../teams/Team";
 import { dressStand } from "./StandDetails";
 import * as THREE from "three";
@@ -76,7 +76,7 @@ export class Stadium {
       record.id === "home_park",
     );
     this.group.add(this.crowd.group);
-    this.scoreboard = new Scoreboard(record.scoreboard);
+    this.scoreboard = new Scoreboard(record.scoreboard, record.id === "home_park" ? homeScreenMount : undefined);
     this.group.add(this.scoreboard.mesh);
     this.group.add(this.precip.group);
     if (record.benches) {
@@ -100,8 +100,6 @@ export class Stadium {
     this.buildShell(record);
     for (const {mesh} of this.crowd.sections) this.cuts.push({object:mesh, sides:mesh.userData.sides});
     if (record.id === "home_park") {
-      this.scoreboard.mesh.position.set(48,18.8,-50);
-      this.scoreboard.mesh.rotation.y = -.66;
       this.cuts.push({object:this.scoreboard.mesh,sides:["north","east"]});
     } else {
       // Index stand groups, lamps, tunnels and screen supports once at construction.

@@ -24,7 +24,7 @@ export class Scoreboard {
   readonly type: ScoreboardConfig["type"];
   private lastKey = "";
 
-  constructor(config: ScoreboardConfig) {
+  constructor(config: ScoreboardConfig, mount?: (screen: THREE.Mesh, steel: THREE.Material) => void) {
     this.type = config.type;
     this.canvas = document.createElement("canvas");
     this.canvas.width = config.type === "LED_VIDEO_SCREEN" ? 1024 : 512;
@@ -53,11 +53,15 @@ export class Scoreboard {
       new THREE.BoxGeometry(config.width + 0.15, config.height + 0.15, 0.08),
       new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.4 }),
     );
-    bezel.position.z = -0.02;
+    bezel.position.z = -0.05; // Keep the front of the bezel behind the live display.
     this.mesh.add(bezel);
     if (config.type === "LED_VIDEO_SCREEN") {
-      const legGeo = new THREE.BoxGeometry(0.28, 6.5, 0.28);
       const steel = new THREE.MeshStandardMaterial({ color: 0x2a2e32, roughness: 0.45, metalness: 0.35 });
+      if (mount) {
+        mount(this.mesh, steel);
+        return;
+      }
+      const legGeo = new THREE.BoxGeometry(0.28, 6.5, 0.28);
       for (const x of [-config.width * 0.38, config.width * 0.38]) {
         const leg = new THREE.Mesh(legGeo, steel);
         leg.position.set(x, -config.height * 0.5 - 3.1, -0.5);

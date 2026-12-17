@@ -1,3 +1,5 @@
+import * as THREE from "three";
+import { homeScreenMount } from "./HomePark";
 import { describe, expect, it } from "vitest";
 import type { StadiumRecord } from "../../data/schema";
 import stadiumsData from "../../../public/data/stadiums.json";
@@ -34,4 +36,23 @@ describe("park pitch layout", () => {
     });
     expect([...xs].sort((a, b) => a - b)).toEqual([-50, 50]);
   });
+});
+
+it("suspends Home Park's display below the corner roof facing the pitch", () => {
+  const cfg = (stadiumsData as StadiumRecord[]).find(s => s.id === "home_park")!.scoreboard;
+  const screen = new THREE.Mesh(new THREE.PlaneGeometry(cfg.width, cfg.height));
+  screen.position.set(...cfg.position);
+  screen.rotation.set(...cfg.rotation);
+  homeScreenMount(screen, new THREE.MeshBasicMaterial());
+  expect(screen.position.x).toBeGreaterThan(52.5);
+  expect(screen.position.z).toBeLessThan(-34);
+  expect(screen.getWorldDirection(new THREE.Vector3()).dot(screen.position.clone().normalize())).toBeLessThan(-.9);
+  expect(screen.position.y + cfg.height / 2 + .5).toBeLessThan(14.6);
+  const supports = screen.children.slice(1);
+  expect(supports).toHaveLength(2);
+  for (const support of supports) {
+    const top = new THREE.Box3().setFromObject(support).max.y;
+    expect(top).toBeGreaterThan(15.4);
+    expect(top).toBeLessThan(16.5);
+  }
 });

@@ -50,6 +50,25 @@ export function standSign(label: string, width: number, background = "#053d31") 
   return sign;
 }
 
+const cornerRoofHeight = (angle: number) => 15.4 + Math.cos(angle) * 1.1;
+
+/** Suspend the screen from the sloping Lyndhurst / Barn Park canopy. */
+export function homeScreenMount(screen: THREE.Mesh, steel: THREE.Material) {
+  const { width, height } = (screen.geometry as THREE.PlaneGeometry).parameters;
+  const rail = new THREE.Mesh(new THREE.BoxGeometry(width + .3, .2, .52), steel);
+  rail.position.set(0, height / 2 + .4, -.32);
+  screen.add(rail);
+  for (const sign of [-1, 1]) {
+    const x = sign * width * .36;
+    const world = screen.localToWorld(new THREE.Vector3(x, 0, rail.position.z));
+    const angle = Math.atan2(world.x - HALF_LENGTH, -world.z - HALF_WIDTH);
+    const rise = cornerRoofHeight(angle) - screen.position.y - rail.position.y;
+    const hanger = new THREE.Mesh(new THREE.BoxGeometry(.22, rise, .26), steel);
+    hanger.position.set(x, rail.position.y + rise / 2, rail.position.z);
+    screen.add(hanger);
+  }
+}
+
 /** Fan-shaped north corners continue the roof and rake between the ends. */
 export function homeCorner(sign: number) {
   const group = new THREE.Group();
@@ -74,7 +93,7 @@ export function homeCorner(sign: number) {
     radial(7.3,14.32+Math.cos(angle)*1.1,.15,.12,0xabb3ac);
     radial(21,14.32+Math.cos(angle)*1.1,.15,.12,0xabb3ac);
     radial(8.6,.64,1,1.28,ARGYLE_GREEN);
-    radial(15,15.4+Math.cos(angle)*1.1,19.6,.36,0xb1bcb9);
+    radial(15,cornerRoofHeight(angle),19.6,.36,0xb1bcb9);
     radial(5.4,15+Math.cos(angle)*1.1,.21,.68,ARGYLE_GREEN);
     radial(5.4,14.6+Math.cos(angle)*1.1,.18,.1,0xfaf5df);
   }
