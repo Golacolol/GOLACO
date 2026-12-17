@@ -1,3 +1,4 @@
+import * as THREE from "three";
 /** @vitest-environment jsdom */
 import { describe, expect, it } from "vitest";
 import { CENTRE_CIRCLE_RADIUS, HALF_LENGTH, PENALTY_AREA_LENGTH, PENALTY_SPOT } from "../constants";
@@ -25,6 +26,23 @@ describe("penalty arcs", () => {
 });
 
 describe("createPitch markings", () => {
+  it("keeps every painted corner vertex inside both boundaries", () => {
+    for (const [length,width] of [[105,68],[100,64]]) {
+      const pitch = createPitch(length,width);
+      pitch.updateMatrixWorld(true);
+      const arcs = pitch.children.filter(c=>c.name==="corner-arc") as THREE.Mesh[];
+      expect(arcs).toHaveLength(4);
+      for (const arc of arcs) {
+        const attr = arc.geometry.getAttribute("position");
+        for (let i=0;i<attr.count;i++) {
+          const v = new THREE.Vector3().fromBufferAttribute(attr,i).applyMatrix4(arc.matrixWorld);
+          expect(Math.abs(v.x)).toBeLessThanOrEqual(length/2+1e-5);
+          expect(Math.abs(v.z)).toBeLessThanOrEqual(width/2+1e-5);
+        }
+      }
+    }
+  });
+
   function cornerPositions(length: number, width: number) {
     const pitch = createPitch(length, width, { park: true });
     return pitch.children

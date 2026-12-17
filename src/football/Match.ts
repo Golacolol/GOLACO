@@ -4583,7 +4583,7 @@ export class Match {
         takingSide: takerSide,
         ballX: spot.x,
         ballZ: spot.z,
-        marks: this.restartMarks,
+        marks: this.restartMarks, setupTime: this.time,
         takerId: prep?.takerId ?? this.possessing?.id ?? gk.id,
         endsFlipped: this.endsFlipped,
       };
@@ -4649,7 +4649,7 @@ export class Match {
       takingSide: taker?.side ?? "home",
       ballX: spot?.x ?? this.ball.x,
       ballZ: spot?.z ?? this.ball.z,
-      marks: this.restartMarks,
+      marks: this.restartMarks, setupTime: this.time,
       takerId: taker?.id ?? null,
       endsFlipped: this.endsFlipped,
     };
@@ -5395,7 +5395,7 @@ export class Match {
     return {
       kind,
       takingSide: this.userSide,
-      marks: this.restartMarks,
+      marks: this.restartMarks, setupTime: this.time,
       ballX: this.spotKick.ballX,
       ballZ: this.spotKick.ballZ,
       takerId: this.controlled.id,

@@ -116,11 +116,11 @@ export function createPitch(
     arc.name = "corner-arc";
     group.add(arc);
   };
-  // θ=0 is +X on RingGeometry; arcs open onto the pitch from each corner flag.
-  addCorner(halfL, halfW, Math.PI);
-  addCorner(halfL, -halfW, Math.PI / 2);
-  addCorner(-halfL, halfW, -Math.PI / 2);
-  addCorner(-halfL, -halfW, 0);
+  // The -90° rotation maps local +Y to world -Z.
+  addCorner(halfL, halfW, Math.PI / 2);
+  addCorner(halfL, -halfW, Math.PI);
+  addCorner(-halfL, halfW, 0);
+  addCorner(-halfL, -halfW, -Math.PI / 2);
 
   const surround = new THREE.Mesh(
     new THREE.PlaneGeometry(surroundLen, surroundWid),

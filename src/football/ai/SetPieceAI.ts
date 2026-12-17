@@ -19,6 +19,7 @@ export interface SetPieceContext {
   endsFlipped?: boolean;
   /** Optional delivery script — shapes attacking runs. */
   script?: SetPieceScript;
+  setupTime?: number;
   marks?: ReadonlyMap<string, Mark>;
   /** After the kick: hold box shape and contest the flight instead of pushing out. */
   phase?: "setup" | "delivery";
@@ -77,7 +78,35 @@ export function setPieceTarget(player: Player, ctx: SetPieceContext): { x: numbe
   return throwInSpot(player, ctx, attacking);
 }
 
-type Mark = {x: number; z: number};
+type Mark = {x: number; z: number; wall?: boolean};
+
+/** Check away and come back to the line. Markers follow a nearby runner
+ * with a short delay. The base marks stay fixed throughout the routine. */
+export function freeKickMovement(p: Player, ctx: SetPieceContext, players: Player[], base: Mark): Mark {
+  if (base.wall || p.isGK || p.id===ctx.takerId || ctx.setupTime == null) return base;
+  const attacking = p.side===ctx.takingSide;
+  let runner = p;
+  if (!attacking) {
+    let nearest = 6;
+    for (const q of players) {
+      if (q.side!==ctx.takingSide || q.sentOff || q.isGK || q.id===ctx.takerId) continue;
+      const target = ctx.marks?.get(q.id);
+      if (!target) continue;
+      const d = Math.hypot(base.x-target.x,base.z-target.z);
+      if (d<nearest) { runner=q; nearest=d; }
+    }
+  }
+  const phase = (ctx.setupTime-(attacking ? 0 : .22))*2.6 + runner.shirtNumber*1.73 + runner.anchorZ*.12;
+  const width = attacking ? 1.04 : runner===p ? .47 : .84;
+  // Check back from the line, never add depth beyond the planned run.
+  const x = clamp(base.x-(attacking ? p.attackSign*.42*(1-Math.cos(phase)) : 0),-HALF_LENGTH+.5,HALF_LENGTH-.5);
+  const z = clamp(base.z+width*Math.sin(phase),-HALF_WIDTH+.5,HALF_WIDTH-.5);
+  if (Math.hypot(x-ctx.ballX,z-ctx.ballZ)<(attacking ? 1.6 : 9.24)) return base;
+  for (const [id,m] of ctx.marks ?? []) {
+    if (id!==p.id && Math.hypot(x-m.x,z-m.z)<(m.wall ? 1.22 : 1.04)) return base;
+  }
+  return {x,z};
+}
 
 /** Plan the two teams together. Slot hashes alone collide in mirrored formations. */
 export function planSetPieceMarks(players: Player[], ctx: SetPieceContext): Map<string,Mark> {
@@ -115,7 +144,7 @@ export function planSetPieceMarks(players: Player[], ctx: SetPieceContext): Map<
   const ux = Math.cos(angle), uz = Math.sin(angle);
   wall.forEach((p,i)=>{
     const offset = (i-(count-1)*.5)*.68;
-    marks.set(p.id,{x:ctx.ballX+9.32*ux-offset*uz,z:ctx.ballZ+9.32*uz+offset*ux});
+    marks.set(p.id,{wall:true,x:ctx.ballX+9.32*ux-offset*uz,z:ctx.ballZ+9.32*uz+offset*ux});
   });
   const used = [...marks.values(),{x:ctx.ballX,z:ctx.ballZ}];
   const reserve = (p:Player, target:Mark) => {

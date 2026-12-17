@@ -1,3 +1,5 @@
+import { Ball } from "../ball/Ball";
+import { updateTeamAI } from "./TeamAI";
 import { describe, expect, it } from "vitest";
 import type { PlayerAttributes } from "../../data/schema";
 import { HALF_LENGTH, HALF_WIDTH } from "../constants";
@@ -10,9 +12,9 @@ const attrs: PlayerAttributes = {
   shooting: 50, finishing: 50, shotPower: 55, longShots: 45, defending: 60, strength: 70, stamina: 80, composure: 70,
 };
 
-function make(id: string, slot: string, side: "home" | "away"): Player {
+function make(id: string, slot: string, side: "home" | "away", shirtNumber = 8): Player {
   const p = new Player({
-    id, name: id, displayName: id, shirtNumber: 8,
+    id, name: id, displayName: id, shirtNumber,
     position: slot.includes("ST") ? "ST" : slot === "GK" ? "GK" : "CM",
     slot, side, attrs, overall: 70,
   });
@@ -211,4 +213,32 @@ it("spreads a five-player wall on both ends, keeps runners onside and excludes d
       expect(nearest).toBeCloseTo(.68);
     }
   }
+});
+
+it("moves receivers and markers during the run-up while the wall stays planted", () => {
+  const slots = ["GK","LB","LCB","RCB","RB","LCM","RCM","LM","RM","LST","RST"];
+  const players = (["home","away"] as const).flatMap(side=>slots.map((slot,i)=>{
+    return make(side+slot,slot,side,i+1);
+  }));
+  const ball = new Ball();
+  ball.x=HALF_LENGTH-20;
+  ball.z=3;
+  const ctx={kind:"FREE_KICK" as const,takingSide:"home" as const,ballX:ball.x,ballZ:ball.z,takerId:"homeLM"};
+  const marks=applySetPieceShape(players,ctx);
+  const moving = new Set<string>();
+  for (let i=0;i<120;i++) {
+    for (const side of ["home","away"] as const) {
+      updateTeamAI(players,side,ball,"home",1/60,new Set([ctx.takerId]),{
+        setPiece:{...ctx,marks,setupTime:i/60},
+      });
+    }
+    for (const p of players) {
+      const m=marks.get(p.id);
+      if (!m) continue;
+      if (m.wall) expect(p.distTo(m.x,m.z)).toBeLessThan(.01);
+      if (p.side==="away") expect(p.distTo(ball.x,ball.z)).toBeGreaterThanOrEqual(9.15);
+      if (p.distTo(m.x,m.z)>.2) moving.add(p.side);
+    }
+  }
+  expect(moving).toEqual(new Set(["home","away"]));
 });
