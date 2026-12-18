@@ -33,6 +33,7 @@ export class InputIntent {
   celebrateB = false;
   celebrateX = false;
   celebrateY = false;
+  skipCollection = false;
   skip = false;
   anyGameplay = false;
   passHold = 0;
@@ -62,6 +63,7 @@ export class InputIntent {
     this.celebrateB = false;
     this.celebrateX = false;
     this.celebrateY = false;
+    this.skipCollection = false;
     this.skip = false;
     this.anyGameplay = false;
     this.tackle = false;

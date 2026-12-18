@@ -2165,7 +2165,8 @@ export class Game {
     this.touch?.sync(!!live && live.state !== FootballState.FULL_TIME &&
       live.state !== FootballState.HALF_TIME && live.state !== FootballState.GOAL_CELEBRATION,
       !!live && (live.possessing?.side ?? live.ball.lastTouchSide) !== live.userSide);
-    const intent = this.input.update(dt, this.touch);
+    const intent = this.input.update(dt, this.touch, !!this.match?.collectingEndBall &&
+      (this.appState === AppState.MATCH || this.appState === AppState.ATTRACT));
     this.menuNav = Math.max(0, this.menuNav - dt);
     this.fpsT += dt;
     this.frames += 1;
@@ -2300,16 +2301,7 @@ export class Game {
       this.debug.render(this.match, this.fps);
       this.formDebug.update(this.scene, this.match, this.save.data.settings.formationDebug);
       this.unitLines.update(this.scene, this.match, this.unitLineSettings());
-      if (this.match.autoplay && this.match.state === FootballState.FULL_TIME) {
-        if (this.fixtureSim) {
-          this.attractHold = 0;
-        } else {
-          this.attractHold += dt;
-          if (this.attractHold >= AUTOPLAY_NEXT_MATCH_HOLD) this.returnToMenuAfterSimulator();
-        }
-      } else if (this.match.state !== FootballState.FULL_TIME) {
-        this.attractHold = 0;
-      }
+      this.tickSimulatorExit(dt);
     }
 
     if (this.appState === AppState.PAUSED) {
@@ -2345,12 +2337,7 @@ export class Game {
       this.debug.render(this.match, this.fps);
       this.formDebug.update(this.scene, this.match, this.save.data.settings.formationDebug);
       this.unitLines.update(this.scene, this.match, this.unitLineSettings());
-      if (this.match.state === FootballState.FULL_TIME) {
-        this.attractHold += dt;
-        if (this.attractHold >= AUTOPLAY_NEXT_MATCH_HOLD) this.returnToMenuAfterSimulator();
-      } else {
-        this.attractHold = 0;
-      }
+      this.tickSimulatorExit(dt);
     }
   };
 
@@ -2389,6 +2376,16 @@ export class Game {
   }
 
   /** After FT, return to the main menu so the 60s idle countdown can start another sim. */
+  private tickSimulatorExit(dt: number): void {
+    const m = this.match;
+    if (m?.state !== FootballState.FULL_TIME || !(this.fixtureSim || m.startedInSimulation || m.autoplay)) {
+      this.attractHold = 0;
+      return;
+    }
+    this.attractHold += dt;
+    if (this.attractHold >= AUTOPLAY_NEXT_MATCH_HOLD) this.returnToMenuAfterSimulator();
+  }
+
   private returnToMenuAfterSimulator(): void {
     this.attractHold = 0;
     this.simBannerPlayT = 0;

@@ -252,7 +252,8 @@ export function updateTeamAI(
 
   for (const p of us) {
     if (skipIds.has(p.id) || p.celebrating || p.sentOff || p.sliding || p.slideRecoverTimer > 0) continue;
-    if (p.isGK) continue;
+    if (p.isGK && (extras?.setPiece?.kind !== "FREE_KICK" ||
+        extras.setPiece.phase === "delivery" || p.keeperGrounded)) continue;
     if (p.followPass && (defending || p.hasBall || extras?.kickOff || extras?.setPiece ||
         (p.followPass.remaining -= dt) <= 0)) p.followPass = null;
     p.giveAndGoTimer = Math.max(0, p.giveAndGoTimer - dt);
@@ -354,7 +355,7 @@ export function updateTeamAI(
         sprint = ds > 2.8;
         speedMul = attacking ? 1.06 : 1.02;
       }
-      if (mobile && ds < 2) {
+      if (!delivery && ctx.kind === "FREE_KICK" && ds < 2) {
         const step = ds>.09;
         movePlayer(p,dt,step ? dxs : 0,step ? dzs : 0,false,true,{
           ...moveEx, hasBall:false, pressure:0, speedMul:Math.min(.82,ds*1.65),

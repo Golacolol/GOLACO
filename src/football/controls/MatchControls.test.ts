@@ -10,6 +10,17 @@ describe("live match input", () => {
     vi.unstubAllGlobals();
   });
 
+  it("consumes Space through release when skipping a collection", () => {
+    manager = new InputManager();
+    window.dispatchEvent(new KeyboardEvent("keydown", {code:"Space"}));
+    expect(manager.update(1/60,undefined,true)).toMatchObject({skipCollection:true,passHeld:false,anyGameplay:false});
+    expect(manager.update(1/60)).toMatchObject({skipCollection:false,passHeld:false});
+    window.dispatchEvent(new KeyboardEvent("keyup", {code:"Space"}));
+    expect(manager.update(1/60).pass).toBe(false);
+    window.dispatchEvent(new KeyboardEvent("keydown", {code:"Space"}));
+    expect(manager.update(1/60).passHeld).toBe(true);
+  });
+
   it("fires a short tap once and avoids a second pass after a through ball", () => {
     manager = new InputManager();
     const key = (code: string, down: boolean) =>

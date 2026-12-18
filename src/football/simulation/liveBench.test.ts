@@ -179,6 +179,8 @@ describe("60 Hz match regression", () => {
       );
 
       let parries = 0, saveCorners = 0, offsides = 0;
+      // First contact after a loose save, including clearances and first-time finishes.
+      const rebounds = { keeper:0, defender:0, attacker:0, centralAttacker:0, otherExit:0 };
       let combinations = 0, returns = 0, completedReturns = 0;
       let attempts = 0, goals = 0, passes = 0, completed = 0;
       for (const seed of [42, 7, 2026, 81]) await withSeededMathRandom(seed, async () => {
@@ -219,9 +221,26 @@ describe("60 Hz match regression", () => {
               parries++;
               parriedBy = touch;
             }
-            if (parriedBy && previousState !== FootballState.CORNER && match.state === FootballState.CORNER &&
-                touch === parriedBy) saveCorners++;
-            if (touch !== parriedBy || match.possessing || previousState !== match.state) parriedBy = null;
+            if (parriedBy) {
+              const nextId = match.possessing?.id ?? (touch !== parriedBy ? touch : null);
+              const next = nextId && match.allPlayers().find(p=>p.id===nextId);
+              if (next) {
+                const defending = parriedBy === match.home.gk().id ? "home" : "away";
+                if (next.id === parriedBy) rebounds.keeper++;
+                else if (next.side === defending) rebounds.defender++;
+                else {
+                  rebounds.attacker++;
+                  if (Math.abs(match.ball.z)<5 && HALF_LENGTH-Math.abs(match.ball.x)<12) {
+                    rebounds.centralAttacker++;
+                  }
+                }
+                parriedBy = null;
+              } else if (previousState !== match.state) {
+                if (match.state === FootballState.CORNER && touch === parriedBy) saveCorners++;
+                else rebounds.otherExit++;
+                parriedBy = null;
+              }
+            }
             if (returnTarget && (match.possessing || match.passTargetId !== returnTarget)) {
               if (match.possessing?.id === returnTarget) completedReturns++;
               returnTarget = null;
@@ -247,7 +266,7 @@ describe("60 Hz match regression", () => {
         expect(match.stats.passes).toBeGreaterThan(0);
         match.dispose();
       });
-      console.log("Live 60 Hz sample", { attempts, goals, passes, completed, combinations, returns, completedReturns, parries, saveCorners, offsides });
+      console.log("Live 60 Hz sample", { attempts, goals, passes, completed, combinations, returns, completedReturns, parries, saveCorners, rebounds, offsides });
       expect(completedReturns).toBeGreaterThan(0);
       expect(returns).toBeLessThan(combinations);
       expect(attempts).toBeGreaterThan(0);
@@ -559,6 +578,67 @@ describe("watching a live fixture", () => {
     } finally { match.dispose(); }
   });
 
+  it.each(["GOAL_KICK","CORNER"] as const)("skips only collection for %s", async type => {
+    const m = await watchFixture();
+    try {
+      m.startPlay();
+      m.ball.reset(HALF_LENGTH+1,12);
+      const ballX = type === "CORNER" ? HALF_LENGTH-.4 : HALF_LENGTH-5.5;
+      const ballZ = type === "CORNER" ? HALF_WIDTH-.4 : 6;
+      m["beginRestart"]({type, takingSide:type === "CORNER" ? "home" : "away",ballX,ballZ});
+      if (type === "GOAL_KICK") m.away.gk().getUpTimer = .8;
+      expect(m.cameraToast).toContain("SPACE");
+      const id = m["restartPrep"]!.takerId;
+      m.update(1/60,Object.assign(new InputIntent(),{skipCollection:true}));
+      expect(m.collectingEndBall).toBe(false);
+      expect(m.possessing?.keeperGrounded).toBe(false);
+      expect(m.ball).toMatchObject({ownerId:id,x:ballX,z:ballZ,vx:0,vz:0});
+      expect(m.state).toBe(type);
+      expect(m.autoplay).toBe(true);
+    } finally { m.dispose(); }
+  });
+
+  it.each([true,false])("takes a quick free kick without snapping defenders into position, watch %s", async auto => {
+    const m = await watchFixture();
+    try {
+      m.startPlay();
+      m.autoplay = auto;
+      m.ball.reset(29,2);
+      for (const p of m.home.players) if (!p.isGK) { p.x=28; p.z=2; }
+      m["beginRestart"]({type:"FREE_KICK",takingSide:"home",ballX:29,ballZ:2});
+      const wall = m.away.players.filter(p=>m["restartMarks"]?.get(p.id)?.wall);
+      expect(wall.length).toBeGreaterThan(0);
+      const defender = wall[0]!;
+      const start = {x:defender.x,z:defender.z};
+      const idle = new InputIntent();
+      for(let i=0;i<100 && m["restartPrep"]?.phase!=="place";i++) m.update(1/60,idle);
+      expect(m["restartPrep"]?.phase).toBe("place");
+      expect(m.cameraToast).toContain("X TO SHOOT");
+      m.update(1/60,Object.assign(new InputIntent(),{shoot:true,shootHold:.65}));
+      expect(m.stats.shots).toBe(0);
+      for(let i=0;i<40 && m["restartPrep"];i++) m.update(1/60,idle);
+      expect(m.stats.shots).toBe(1);
+      expect(m.autoplay).toBe(auto);
+      expect(defender.distTo(start.x,start.z)).toBeGreaterThan(.2);
+      expect(defender.distTo(start.x,start.z)).toBeLessThan(10);
+    } finally { m.dispose(); }
+  });
+
+  it("collects a displaced ball and sets an indirect kick at the touchline",async()=>{
+    const m = await watchFixture();
+    try {
+      m.startPlay();
+      m.ball.reset(15,HALF_WIDTH-4);
+      m["beginRestart"]({type:"FREE_KICK",takingSide:"away",ballX:15,ballZ:HALF_WIDTH,indirect:true});
+      const idle = new InputIntent();
+      for(let i=0;i<600 && m["restartPrep"];i++) m.update(1/30,idle);
+      expect(m["restartPrep"]).toBeNull();
+      expect(m.ball.z).toBeCloseTo(HALF_WIDTH);
+      m.update(1/30,Object.assign(new InputIntent(),{shoot:true}));
+      expect(m.stats.shots).toBe(0);
+    } finally { m.dispose(); }
+  });
+
   it.each([FootballState.HALF_TIME,FootballState.FULL_TIME])("walks towards the tunnel at %s", async state => {
     const match = await watchFixture();
     try {
@@ -570,6 +650,12 @@ describe("watching a live fixture", () => {
       const before = distance();
       for(let i=0;i<120;i++) match.update(1/60,new InputIntent());
       expect(distance()).toBeLessThan(before-20);
+      const speeds = match.allPlayers().map(p=>p.speed);
+      expect(Math.max(...speeds)-Math.min(...speeds)).toBeGreaterThan(.6);
+      const bends = match.allPlayers().map(p=>
+        ((tunnel.x-p.x)*p.vz-(tunnel.z-p.z)*p.vx)/Math.max(1,p.distTo(tunnel.x,tunnel.z)));
+      expect(Math.min(...bends)).toBeLessThan(-.2);
+      expect(Math.max(...bends)).toBeGreaterThan(.2);
       expect(match.possessing).toBeNull();
       expect(match.state).toBe(state);
     } finally { match.dispose(); }

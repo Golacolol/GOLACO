@@ -10,7 +10,7 @@ export class InputManager {
   readonly gamepad = new GamepadControls();
   lastInputAt = performance.now();
 
-  update(dt: number, touch?: TouchControls): InputIntent {
+  update(dt: number, touch?: TouchControls, collecting = false): InputIntent {
     const prevHoldPass = this.intent.passHold;
     const prevHoldShoot = this.intent.shootHold;
     this.intent.resetEdges();
@@ -29,7 +29,7 @@ export class InputManager {
     this.intent.zoomOut = false;
     this.intent.passHold = prevHoldPass;
     this.intent.shootHold = prevHoldShoot;
-    this.keyboard.poll(this.intent, dt);
+    this.keyboard.poll(this.intent, dt, collecting);
     this.gamepad.poll(this.intent, dt);
     touch?.poll(this.intent, dt);
     // Keep analogue travel below full deflection. Only cap diagonals.

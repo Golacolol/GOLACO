@@ -44,12 +44,23 @@ export class KeyboardControls {
   };
 
   private held(code: string): boolean {
+    if (code === "Space" && this.skippingCollection) return false;
     if (code === "ShiftLeft" || code === "ShiftRight") return this.keys.has("ShiftLeft") || this.keys.has("ShiftRight");
     if (code === "ControlLeft" || code === "ControlRight") return this.keys.has("ControlLeft") || this.keys.has("ControlRight");
     return this.keys.has(code);
   }
 
-  poll(intent: InputIntent, dt: number): void {
+  private spaceDown = false;
+  private skippingCollection = false;
+
+  poll(intent: InputIntent, dt: number, collecting = false): void {
+    const downNow = this.keys.has("Space");
+    if (collecting && downNow && !this.spaceDown) {
+      this.skippingCollection = true;
+      intent.skipCollection = true;
+    }
+    this.spaceDown = downNow;
+    if (!downNow) this.skippingCollection = false;
     const b = this.bindings;
     const up = this.held(b.up) || this.keys.has("ArrowUp");
     const down = this.held(b.down) || this.keys.has("ArrowDown");

@@ -3681,7 +3681,9 @@ select.formation-chip.formation-select option {
   margin-bottom: 6px;
   text-align: center;
 }
+.team-bench-list::-webkit-scrollbar { display: none; }
 .team-bench-list {
+  scrollbar-width: none;
   display: flex;
   flex-direction: column;
   gap: 5px;
