@@ -909,7 +909,7 @@ describe("character select", () => {
           starters: homeSquad,
           teamColor: "#007A3D",
           formation: "4-2-3-1",
-          roster: homeSquad,
+          roster: [...homeSquad,makePlayer("h_sub","H. Sub","ST",19)],
           starterSlots: ["GK", "CAM", "ST"],
           team: homeTeam,
         },
@@ -918,7 +918,7 @@ describe("character select", () => {
           starters: awaySquad,
           teamColor: "#1a3a7a",
           formation: "4-4-2",
-          roster: awaySquad,
+          roster: [...awaySquad,makePlayer("a_sub","A. Sub","CM",17)],
           starterSlots: ["GK", "LCM", "ST"],
           team: awayTeam,
           playStyle: "counter",
@@ -968,6 +968,35 @@ describe("character select", () => {
     expect(view.kitModels().map(m=>m.kit.shirt)).toEqual(["#007A3D","#ffffff"]);
     expect(view.kitModels()[0].sp.player.id).toMatch(/^h_/);
     expect(view.kitModels()[1].sp.player.id).toMatch(/^a_/);
+    const before = view.getEditedLineups();
+    const shown: string[][] = [];
+    view.onKitRendered = models => shown.push(models.map(m=>m.sp.player.id));
+    view.setControlMode("KIT");
+    view.render();
+    const pick = (id:string) => {
+      const host = view.root.querySelector(".kit-preview-host");
+      view.selectPlayerId(id);
+      view.refreshTeamSelection();
+      expect(view.root.querySelector(".kit-preview-host")).toBe(host);
+      expect(view.root.querySelector('[data-char="pick"].on')?.getAttribute("data-id")).toBe(id);
+    };
+    pick("a_st");
+    expect(shown.at(-1)?.[1]).toBe("a_st");
+    pick("a_sub");
+    view.toggleFormationSide();
+    view.render();
+    pick("h_gk");
+    expect(shown.at(-1)).toEqual(["h_gk","a_sub"]);
+    pick("h_sub");
+    expect(view.root.querySelector(".kit-club small")?.textContent).toContain("19");
+    view.setKitChoice("away");
+    view.render();
+    view.toggleFormationSide();
+    view.render();
+    expect(view.current().player.id).toBe("a_sub");
+    expect(shown.at(-1)).toEqual(["h_sub","a_sub"]);
+    expect(view.getEditedLineups()).toEqual(before);
+    view.setControlMode("TEAM");
     view.setPlayStyle("direct");
     const edits = view.getEditedLineups();
     expect(edits.home?.formation).toBe("4-3-3");

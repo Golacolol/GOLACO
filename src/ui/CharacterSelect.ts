@@ -547,6 +547,7 @@ interface SlotOffset {
 
 /** Snapshot of one fixture side while HOME/AWAY formation editing is open. */
 export type FormationSideDraft = {
+  selectedPlayerId?: string;
   teamId: string;
   teamName: string;
   teamColor: string;
@@ -650,7 +651,7 @@ export class CharacterSelect {
   oppositionOptions: { id: string; label: string }[] = [];
   oppositionTeamId = "";
   onOppositionChange: ((teamId: string) => void) | null = null;
-  onKitRendered?: () => void;
+  onKitRendered?: (models: ReturnType<CharacterSelect["kitModels"]>) => void;
   /** Prematch only — AUTO follows clash rules; HOME/AWAY force the strip. */
   kitChoice: KitChoice = "auto";
   /** Opponent home kit for clash preview on the Kit Select row. */
@@ -1089,15 +1090,13 @@ export class CharacterSelect {
     }
     this.syncKitMarkerColors();
     this.syncPlayersList();
-    this.index = Math.max(
-      0,
-      this.players.findIndex((p) => p.player.primaryPosition !== "GK"),
-    );
-    if (this.index < 0) this.index = 0;
+    const selected = this.players.findIndex(p=>p.player.id===draft.selectedPlayerId);
+    this.index = selected>=0 ? selected : Math.max(0,this.players.findIndex(p=>p.player.primaryPosition!=="GK"));
   }
 
   private snapshotLiveDraft(): FormationSideDraft {
     return {
+      selectedPlayerId: this.current()?.player.id,
       teamId: this.teamId,
       teamName: this.teamName,
       teamColor: this.teamColor,
@@ -1369,7 +1368,11 @@ export class CharacterSelect {
     const pair = this.kitPair();
     const model = (which: FormationSide, kit?: TeamKit | null) => {
       const draft = this.sideDrafts[which];
-      const sp = (draft?.xi ?? this.xi).find(row=>row.slot!=="GK")?.player;
+      // The two mannequins follow their own squad selection, including substitutes.
+      const sp = !draft || which===this.formationSide ? this.current() :
+        draft.xi.find(row=>row.player.player.id===draft.selectedPlayerId)?.player ??
+        draft.bench.find(p=>p.player.id===draft.selectedPlayerId) ??
+        draft.xi.find(row=>row.player.player.primaryPosition!=="GK")?.player ?? draft.xi[0]?.player;
       return kit && sp ? [{side:which,kit,sp}] : [];
     };
     return [...model(side,this.selectedMatchKit()), ...model(other,pair?.[other])];
@@ -1603,7 +1606,7 @@ export class CharacterSelect {
    */
   refreshTeamSelection(): void {
     // Full rebuild while the card editor is open so Details/Stats track the selected row.
-    if (this.cardEditing || this.controlMode !== "TEAM") {
+    if (this.cardEditing || (this.controlMode !== "TEAM" && this.controlMode !== "KIT")) {
       this.render();
       return;
     }
@@ -1643,6 +1646,7 @@ export class CharacterSelect {
         ${profileStatsBlock(a, { compact: true, mode: this.profileView, size: 132 })}
       `;
     }
+    if (this.controlMode==="KIT") this.refreshKitModels();
     const pitchCard = this.root.querySelector(".player-pitch-select");
     if (pitchCard) {
       pitchCard.innerHTML = this.playerSelectPitchInnerHtml(selected);
@@ -1681,7 +1685,7 @@ export class CharacterSelect {
     this.root.hidden = false;
     if (this.controlMode === "MITEAM") this.renderMiTeamSettings();
     else this.renderTeam();
-    if (this.controlMode === "KIT") this.onKitRendered?.();
+    if (this.controlMode === "KIT") this.refreshKitModels();
     const restored = this.root.querySelector<HTMLElement>(".team-roster-list");
     if (restored && rosterScroll > 0) restored.scrollTop = rosterScroll;
     requestAnimationFrame(() => {
@@ -2296,6 +2300,16 @@ export class CharacterSelect {
     return false;
   }
 
+  private refreshKitModels(): void {
+    const models = this.kitModels();
+    const names = this.root.querySelectorAll<HTMLElement>(".kit-club small");
+    models.forEach(({sp},index)=>{
+      const label = names[index];
+      if (label) label.textContent = sp.shirtNumber+" · "+kitHeadingName(sp.player);
+    });
+    this.onKitRendered?.(models);
+  }
+
   private kitPitchHtml(): string {
     const team = this.userMatchTeam ?? this.teamRecord;
     if (!team) return "";
@@ -2307,7 +2321,7 @@ export class CharacterSelect {
     const rival = this.kitPair()?.[other] ?? this.opponentHomeKit;
     const similar = rival && kitsClash(selected,rival);
     const badge = (club:TeamRecord,kit:TeamKit) => `<span class="kit-club">
-      ${teamBadgeHtml(club,{size:30})}<b>${escapeHtml(club.name)}</b>
+      ${teamBadgeHtml(club,{size:30})}<b>${escapeHtml(club.name)}<small></small></b>
       <i style="background:${escapeHtml(kit.shirt)}"></i></span>`;
     return `
       <div class="team-pitch team-pitch-panel kit-pitch" aria-label="Kit select">

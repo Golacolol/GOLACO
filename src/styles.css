@@ -2006,6 +2006,11 @@ html.club-name-glow-off .club-line {
 .kit-angles button[aria-pressed=true] { background:#dfc48c; color:#10241f; }
 .kit-pitch .kit-club { padding:6px 3px; gap:4px; }
 .kit-pitch .kit-club b { font-size:clamp(10px,3cqw,14px); }
+.kit-pitch .kit-club b { min-width:0; }
+.kit-pitch .kit-club small {
+  display:block; margin-top:2px; color:var(--gold); font-size: .9em;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
 .kit-pitch .kit-angles { padding:3px; }
 .kit-pitch .kit-angles button { font-size:12px; padding:5px 2.5cqw; }
 .kit-pitch .kit-status { text-align:center; font-size:11px; }

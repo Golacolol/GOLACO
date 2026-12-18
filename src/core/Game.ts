@@ -191,7 +191,7 @@ export class Game {
     };
     this.menu.onPredictionsRefresh = () => this.paintMainMenu();
     this.chars = new CharacterSelect(this.ui);
-    this.chars.onKitRendered = () => this.refreshKitPanelPreview();
+    this.chars.onKitRendered = models => this.refreshKitPanelPreview(models);
     this.chars.onPlayerImagesChange = (enabled) => {
       this.save.data.settings.usePlayerImages = enabled;
       this.save.save();
@@ -1638,14 +1638,14 @@ export class Game {
     this.spawnPreview();
   }
 
-  private refreshKitPanelPreview(): void {
+  private refreshKitPanelPreview(models: ReturnType<CharacterSelect["kitModels"]>): void {
     const host = this.chars.root.querySelector<HTMLElement>(".kit-preview-host");
     if (!host) {
       this.kitPreview.dispose();
       return;
     }
     this.kitPreview.mount(host);
-    this.kitPreview.showPlayers(this.chars.kitModels());
+    this.kitPreview.showPlayers(models);
   }
 
   private writeLineupEdit(

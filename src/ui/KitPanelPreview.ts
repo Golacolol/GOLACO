@@ -27,6 +27,7 @@ export class KitPanelPreview {
 
   /** Attach to `.kit-preview-host` (creates canvas if needed). */
   mount(host: HTMLElement): void {
+    if (this.host===host && this.renderer) return;
     this.host = host;
     const canvas = this.renderer?.domElement ?? document.createElement("canvas");
     canvas.className = "kit-preview-canvas";
@@ -89,7 +90,10 @@ export class KitPanelPreview {
 
   showPlayers(entries: {sp: SquadPlayer; kit: TeamKit; side:"home"|"away"}[]) {
     if (!this.scene || !this.renderer) return;
-    const key = JSON.stringify(entries.map(({sp,kit,side})=>[sp.player.id,kit,side,sp.shirtNumber,sp.player.appearance]));
+    const key = JSON.stringify(entries.map(({sp,kit,side})=>[
+      sp.player.id,kit,side,sp.shirtNumber,sp.player.appearance,sp.player.heightCm,sp.player.weightKg,
+      sp.player.name,sp.player.displayName,sp.player.primaryPosition,
+    ]));
     if (key===this.kitKey) return;
     this.clearModels();
     this.kitKey = key;
