@@ -48,14 +48,11 @@ export class MatchCard {
     this.root.setAttribute("role","status");
     this.root.style.setProperty("--home-strip",match.home.kit.shirt);
     this.root.style.setProperty("--away-strip",match.away.kit.shirt);
-    const latest = match.lastGoal;
-    const goal = phase === "goal" && latest;
-    const scorers = goal
-      ? `<div class="match-card-scorer"><b>${escapeHtml(goal.scorerName)}</b> ${goal.ownGoal ? " (OG)" : ""} <time>${goalMinuteLabel(goal.gameTime,duration,goal.period)}</time></div>`
-      : matchCardShowsScorers(phase) && match.goals.length
+    const goal = phase === "goal" ? match.goals.at(-1) : undefined;
+    const scorers = matchCardShowsScorers(phase) && match.goals.length
       ? `<div class="match-card-scorers">
-            <div>${scorerLines(homeGoals, duration) || "—"}</div>
-            <div>${scorerLines(awayGoals, duration) || "—"}</div>
+            <div>${scorerLines(homeGoals, duration, goal) || "—"}</div>
+            <div>${scorerLines(awayGoals, duration, goal) || "—"}</div>
           </div>`
       : "";
     const home = match.home.record;
@@ -138,8 +135,25 @@ export class MatchCard {
   }
 }
 
-function scorerLines(goals: Match["goals"], duration: number): string {
-  return goals
-    .map((g) => `<span>${escapeHtml(g.scorerName)} ${g.ownGoal ? "(OG) " : ""}${goalMinuteLabel(g.gameTime, duration, g.period)}</span>`)
-    .join("");
+function scorerLines(goals: Match["goals"], duration: number, latest?: Match["goals"][number]): string {
+  // Group within each side by player identity, even when two players share a name.
+  const groups = new Map<string, Match["goals"]>();
+  for (const goal of goals) {
+    const entries = groups.get(goal.scorerId) ?? [];
+    entries.push(goal);
+    groups.set(goal.scorerId, entries);
+  }
+  const lines: string[] = [];
+  for (const entries of groups.values()) {
+    const current = latest && entries.includes(latest);
+    const times = entries.map(g => {
+      const minute = goalMinuteLabel(g.gameTime, duration, g.period);
+      return `<time${g === latest ? ' class="latest"' : ""}>${minute}${g.ownGoal ? " (OG)" : ""}</time>`;
+    });
+    const row = `<span${current ? ' class="latest-scorer"' : ""}>${escapeHtml(entries[0].scorerName)} ${times.join(", ")}</span>`;
+    // Keep the latest scorer visible even if the list needs scrolling.
+    if (current) lines.unshift(row);
+    else lines.push(row);
+  }
+  return lines.join("");
 }

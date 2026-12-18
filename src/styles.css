@@ -4809,9 +4809,11 @@ table .portrait { width: 36px; height: 36px; margin: 0; }
 }
 .match-card[data-phase="goal"] .match-card-score { font-size:clamp(26px,5vw,42px); }
 .match-card[data-phase="goal"] .match-card-phase { margin-bottom:8px; }
-.match-card-scorer { font-size:clamp(15px,2vw,19px); margin-top:9px; }
-.match-card-scorer time { color:#85f2cc; margin-left:7px; font-weight:700; }
-.match-card-scorer + .match-card-meta { font-size:10px; margin-top:4px; }
+.match-card-scorers time { white-space:nowrap; font-variant-numeric:tabular-nums; color:#bfd3df; }
+.match-card-scorers .latest-scorer { color:#fff; font-weight:700; }
+.match-card-scorers time.latest { color:#85f2cc; }
+.match-card[data-phase="goal"] .match-card-scorers { margin-top:8px; padding-top:4px; }
+.match-card[data-phase="goal"] .match-card-meta { font-size:10px; margin-top:4px; }
 /* The score stays centred while its two club columns fold in. */
 .match-card-clock {
   position:absolute; top:100%; left:50%; transform:translateX(-50%);
@@ -4836,13 +4838,13 @@ table .portrait { width: 36px; height: 36px; margin: 0; }
   border:0; border-right:6px solid var(--away-strip); border-radius:0 6px 6px 0;
 }
 .match-card.compact .match-card-club strong { font-size:15px; }
-.match-card.compact :is(.match-card-phase,.match-card-meta,.match-card-scorer,.match-card-scorers),
+.match-card.compact :is(.match-card-phase,.match-card-meta,.match-card-scorers),
 .match-card.compact .match-card-club-text span, .match-card.compact .match-card-crest { display:none; }
 @media (prefers-reduced-motion:no-preference) {
   .match-card { transition:width .42s cubic-bezier(.22,.8,.24,1),padding .4s,border-radius .4s; }
   .match-card-score,.match-card-club strong { transition:font-size .32s; }
   .match-card-clock { transition:opacity .2s .22s; }
-  .match-card:not(.compact) :is(.match-card-phase,.match-card-meta,.match-card-scorer,.match-card-scorers,.match-card-crest,.match-card-club-text span) {
+  .match-card:not(.compact) :is(.match-card-phase,.match-card-meta,.match-card-scorers,.match-card-crest,.match-card-club-text span) {
     animation:score-reveal .26s .17s backwards;
   }
 }

@@ -18,7 +18,7 @@ export function createGoalEvent(partial: GoalEvent): GoalEvent {
 }
 
 export function goalMinuteLabel(elapsed: number, duration: number, period?: 1 | 2): string {
-  const mins = Math.max(1, Math.ceil((elapsed / Math.max(1, duration)) * 90));
+  const mins = Math.max(1, Math.ceil(elapsed * 90 / Math.max(1, duration) - 1e-9));
   if (period && mins > period*45) return `${period*45}+${mins-period*45}'`;
   return `${mins}'`;
 }
