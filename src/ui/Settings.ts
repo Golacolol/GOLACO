@@ -1,3 +1,5 @@
+import { bindTimeWeatherSelects, weatherOptionsHtml } from "./MatchSetup";
+import { clampWeatherForTime, type Weather } from "../football/environment/Environment";
 import type { SavedSettings } from "../core/SaveManager";
 import type { AdvertisingBoardRecord } from "../data/schema";
 import { clampMatchDuration } from "../football/constants";
@@ -204,7 +206,7 @@ export class SettingsMenu {
           </label>
           <label>Weather
             <select id="weather">
-              ${(["SUNNY", "MILD", "RAINY", "SNOWY"] as const).map((w) => `<option value="${w}" ${settings.weather === w ? "selected" : ""}>${w}</option>`).join("")}
+              ${weatherOptionsHtml(settings.timeOfDay,settings.weather)}
             </select>
           </label>
         </section>`;
@@ -399,6 +401,9 @@ export class SettingsMenu {
 
   private bindPaintHandlers(_settings: SavedSettings): void {
     const root = this.contentRoot;
+    const time = root.querySelector<HTMLSelectElement>("#tod");
+    const weather = root.querySelector<HTMLSelectElement>("#weather");
+    if (time && weather) bindTimeWeatherSelects(time,weather);
     root.querySelector("#title-font")?.addEventListener("change", (e) => {
       applyTitleFont((e.target as HTMLSelectElement).value);
     });
@@ -522,8 +527,8 @@ export class SettingsMenu {
       out.timeOfDay = tod.value;
     }
     const weather = root.querySelector("#weather") as HTMLSelectElement | null;
-    if (weather && (weather.value === "SUNNY" || weather.value === "MILD" || weather.value === "RAINY" || weather.value === "SNOWY")) {
-      out.weather = weather.value;
+    if (weather && out.timeOfDay) {
+      out.weather = clampWeatherForTime(out.timeOfDay,weather.value as Weather);
     }
     const gplay = root.querySelector("#gplay") as HTMLSelectElement | null;
     if (

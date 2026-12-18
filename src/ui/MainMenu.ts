@@ -1,5 +1,5 @@
 import type { StadiumRecord, TeamRecord, FixtureRecord, EnglishLeague } from "../data/schema";
-import type { TimeOfDay } from "../football/environment/Environment";
+import { clampWeatherForTime, weatherAllowedAt, type TimeOfDay, type Weather } from "../football/environment/Environment";
 import type { GameplayMode } from "../football/gameplay/GameplayTuning";
 import type { GameDatabase } from "../core/Database";
 import { DEFAULT_KICK_OFF_TIME, HALF_LENGTH_CHOICES, formatKickCountdown, kickOffRemainingSeconds, type KickCountdownPhase } from "../football/constants";
@@ -43,6 +43,7 @@ export type MenuPlayMode = GameplayMode | "LEAGUE";
 
 export interface MainMenuView {
   timeOfDay: TimeOfDay;
+  weather?: Weather;
   gameplayMode: GameplayMode;
   playMode: MenuPlayMode;
   /** Only show LEAGUE once the user has career matches saved. */
@@ -78,7 +79,8 @@ export class MainMenu {
   predictionsViewWeek = predictionWeekStart();
   private predAdminDraft = new Set<string>();
   private predSpinAcc = new Map<string, number>();
-  private halfSpinWheel = createSpinWheel();
+  private weather: Weather = "MILD";
+  onEnvironment: ((time:TimeOfDay, weather:Weather)=>void) | null = null;
   private teamSpinWheel = createSpinWheel();
   private leagueSpinWheel = createSpinWheel();
   private eraSpinWheel = createSpinWheel();
@@ -130,13 +132,12 @@ export class MainMenu {
   ): void {
     this.root.hidden = false;
     this.timeOfDay = view.timeOfDay;
+    this.weather = clampWeatherForTime(this.timeOfDay,view.weather ?? "MILD");
     this.gameplayMode = view.gameplayMode;
     this.kickOffTime = DEFAULT_KICK_OFF_TIME;
     this.matchDuration = view.matchDuration;
     this.kitChoice = view.kitChoice === "away" ? "away" : "home";
     const secs = Math.max(0, Math.ceil(this.countdown));
-    const tod = (id: TimeOfDay, label: string) =>
-      `<button type="button" class="tod-opt ${view.timeOfDay === id ? "on" : ""}" data-tod="${id}">${label}</button>`;
     const mode = (id: MenuPlayMode, label: string) =>
       `<button type="button" class="tod-opt ${view.playMode === id ? "on" : ""}" data-mode="${id}">${label}</button>`;
     const simHint = `${club.team.abbreviation} vs a random side · autoplay`;
@@ -215,13 +216,11 @@ export class MainMenu {
             <div class="menu-fixture menu-fixture-labeled lighting-fixture">
               <div class="lighting-main">
                 <span class="meta fixture-section-label">Lighting</span>
-                <span class="tod-row">
-                  ${tod("DAY", "DAY")}
-                  <span class="vs">·</span>
-                  ${tod("EVENING", "EVENING")}
-                  <span class="vs">·</span>
-                  ${tod("NIGHT", "NIGHT")}
-                </span>
+                <span class="time-spin" data-lighting-spin tabindex="0" role="button"></span>
+              </div>
+              <div class="lighting-weather">
+                <span class="meta fixture-section-label">Weather</span>
+                <span class="time-spin" data-weather-spin tabindex="0" role="button"></span>
               </div>
               <div class="lighting-length-group">
                 <span class="lighting-length-label">Length</span>
@@ -275,7 +274,7 @@ export class MainMenu {
     `;
     this.fadePanel = false;
     this.bindPointer();
-    this.bindDurationSpin();
+    this.bindMatchDials();
     this.bindTeamSelectSpin();
     this.bindOppositionSpin();
     if (this.teamSelectLocked) {
@@ -605,28 +604,62 @@ export class MainMenu {
     });
   }
 
-  private bindDurationSpin(): void {
+  private bindMatchDials(): void {
+    const light = this.root.querySelector<HTMLElement>("[data-lighting-spin]");
+    const weather = this.root.querySelector<HTMLElement>("[data-weather-spin]");
     const half = this.root.querySelector<HTMLElement>("[data-half-spin]");
-    if (!half) return;
-    this.halfSpinWheel = createSpinWheel();
-    half.addEventListener(
-      "wheel",
-      (e) => {
+    if (!light || !weather || !half) return;
+    const times: TimeOfDay[] = ["DAY","EVENING","NIGHT"];
+    const paint = (el:HTMLElement, label:string, list:string[], value:string) => {
+      el.setAttribute("aria-label",label+" "+value);
+      el.innerHTML = '<span class="spin-ghost">'+cycleValue(list,value,-1)+'</span>'+
+        '<strong>'+value+'</strong><span class="spin-ghost">'+cycleValue(list,value,1)+'</span>';
+    };
+    const refresh = () => {
+      paint(light,"Lighting",times,this.timeOfDay);
+      paint(weather,"Weather",weatherAllowedAt(this.timeOfDay),this.weather);
+    };
+    refresh();
+    for (const el of [light,weather,half]) {
+      const wheel = createSpinWheel();
+      const step = (direction:number) => {
+        if (el===half) return this.stepHalf(direction);
+        if (el===light) {
+          this.timeOfDay=cycleValue(times,this.timeOfDay,direction);
+          this.weather=clampWeatherForTime(this.timeOfDay,this.weather);
+        } else {
+          this.weather=cycleValue(weatherAllowedAt(this.timeOfDay),this.weather,direction);
+        }
+        refresh();
+        this.onEnvironment?.(this.timeOfDay,this.weather);
+      };
+      el.addEventListener("wheel", e=>{
         e.preventDefault();
-        // Match length has few steps — need a high threshold + cooldown for trackpads.
-        const dir = consumeSpinWheel(this.halfSpinWheel, e.deltaY, {
-          threshold: 110,
-          cooldownMs: 140,
-          eventCap: 70,
-        });
-        if (dir) this.stepHalf(dir);
-      },
-      { passive: false },
-    );
-    half.addEventListener("click", (e) => {
-      e.preventDefault();
-      this.stepHalf(1);
-    });
+        const dir=consumeSpinWheel(wheel,e.deltaY,{threshold:110,cooldownMs:140,eventCap:70});
+        if (dir) step(dir);
+      },{passive:false});
+      let startY=0, dragged=false;
+      el.addEventListener("pointerdown",e=>{
+        startY=e.clientY;
+        dragged=false;
+        el.setPointerCapture(e.pointerId);
+      });
+      el.addEventListener("pointerup",e=>{
+        const dy=e.clientY-startY;
+        dragged=Math.abs(dy)>12;
+        if (dragged) step(dy<0 ? 1 : -1);
+      });
+      el.addEventListener("click",e=>{
+        e.preventDefault();
+        if (!dragged || !e.detail) step(e.shiftKey ? -1 : 1);
+      });
+      el.addEventListener("keydown",e=>{
+        if (!["ArrowUp","ArrowDown","Enter"," "].includes(e.key)) return;
+        e.preventDefault();
+        e.stopPropagation();
+        step(e.key==="ArrowUp" ? -1 : 1);
+      });
+    }
   }
 
   private bindTeamSelectSpin(): void {

@@ -52,6 +52,30 @@ describe("AudioManager stadium bed", () => {
     );
   });
 
+  it("builds pressure once per attack and lets the goal override other reactions",async()=>{
+    const audio=new AudioManager();
+    await audio.startStadiumAmbience();
+    const effects=audio["effects"];
+    audio.updateCrowd(17,false);
+    expect(effects.get("chant")?.paused).toBe(false);
+    for(let i=0;i<600;i++) audio.updateCrowd(1/60,true);
+    expect(effects.get("swell")!.play).toHaveBeenCalledTimes(1);
+    audio.crowdReaction("gasp");
+    expect(effects.get("swell")!.paused).toBe(true);
+    audio.whistle();
+    expect(effects.get("gasp")!.paused).toBe(false);
+    audio.crowdReaction("applause");
+    expect(effects.has("applause")).toBe(false);
+    audio.updateCrowd(3,false);
+    audio.crowdReaction("applause");
+    expect(effects.get("applause")!.paused).toBe(false);
+    audio.goal("HOME");
+    expect(effects.get("applause")!.paused).toBe(true);
+    audio.pauseStadiumAmbience();
+    audio.updateCrowd(60,false);
+    expect(effects.get("chant")!.play).toHaveBeenCalledTimes(1);
+  });
+
   it("layers home and away cheers with match whistles without seeking the music",async()=>{
     const audio=new AudioManager();
     await audio.startStadiumAmbience();

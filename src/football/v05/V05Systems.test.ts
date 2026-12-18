@@ -522,6 +522,20 @@ describe("environment", () => {
     expect(resolveEnvironment("NIGHT", "SNOWY").highContrastBall).toBe(true);
   });
 
+  it("keeps night mist lighter than fog and drizzle lighter than rain",()=>{
+    const mild=resolveEnvironment("NIGHT","MILD");
+    const fog=resolveEnvironment("NIGHT","FOGGY");
+    const drizzle=resolveEnvironment("DAY","DRIZZLE");
+    const rain=resolveEnvironment("DAY","RAINY");
+    expect(mild.fogNear).toBeLessThan(50);
+    expect(fog.fogNear).toBeLessThan(mild.fogNear);
+    expect(fog.fogFar).toBeGreaterThan(150);
+    expect(fog.fogFar).toBeLessThan(mild.fogFar);
+    expect(drizzle.precipitation).toBe("rain");
+    expect(drizzle.precipDensity).toBeLessThan(rain.precipDensity);
+    expect(drizzle.ballFrictionMultiplier).toBeGreaterThan(rain.ballFrictionMultiplier);
+  });
+
   it("drops SUNNY at night and turns the sun off", () => {
     expect(clampWeatherForTime("NIGHT", "SUNNY")).toBe("MILD");
     const nightSun = resolveEnvironment("NIGHT", "SUNNY");

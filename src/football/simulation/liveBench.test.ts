@@ -503,6 +503,21 @@ describe("watching a live fixture", () => {
     expect(shots).toBeGreaterThan(0);
     expect(clearances).toBeGreaterThan(0);
   },30000);
+  it.each([[4.2,true,1],[9,true,0],[4.2,false,0]] as const)(
+    "reacts to close shots only, z=%s shot=%s",async(z,shot,count)=>{
+      const m=await watchFixture();
+      try {
+        m.startPlay();
+        m["clearOwner"]();
+        let reactions=0;
+        m["events"].on("NEAR_MISS",()=>reactions++);
+        m["incomingShot"]=shot;
+        Object.assign(m.ball,{x:HALF_LENGTH+.3,y:1,z,vx:23,lastTouchSide:"home"});
+        m["checkRestarts"]();
+        expect(reactions).toBe(count);
+      } finally { m.dispose(); }
+    });
+
   it.each([-1,1])("carries a goal into the net at end %i without scoring twice", async end => {
     const match = await watchFixture();
     try {
@@ -537,9 +552,12 @@ describe("watching a live fixture", () => {
       Object.assign(m.ball,{x:keeper.x+.6*sign,z:.1,y:.48,vx:-16*sign,vz:0,vy:0,
         lastTouchId:striker.id,lastTouchSide:other,ownerId:null});
       m["incomingShot"]=true;
+      const saves:string[]=[];
+      m["events"].on("SAVE",e=>saves.push(e.keeperId));
       const input=new InputIntent();
       m.update(1/60,input);
       expect(m.ball.lastTouchId).toBe(keeper.id);
+      expect(saves).toEqual([keeper.id]);
       expect(m.possessing).toBeNull();
       for(let i=0;i<60 && !m.possessing;i++) m.update(1/60,input);
       expect(m.ball.ownerId).toBe(keeper.id);

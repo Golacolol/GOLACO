@@ -36,7 +36,7 @@ export interface SavedSettings {
   /** Main menu Team Select kit dial — HOME or AWAY for the user club. */
   menuKitChoice: "home" | "away";
   timeOfDay: "DAY" | "EVENING" | "NIGHT";
-  weather: "SUNNY" | "MILD" | "RAINY" | "SNOWY";
+  weather: import("../football/environment/Environment").Weather;
   kickOffTime: string;
   defaultTeamId: string;
   titleFont: string;

@@ -1,7 +1,12 @@
 const STADIUM_SRC = `${import.meta.env.BASE_URL}audio/stadium.mp3`;
-const EFFECTS = {
+const WHISTLES = {
   restart:["whistle",.27], kickoff:["whistle",.72], half:["whistle-half",.78],
-  full:["whistle-full",.82], goal:["goal-roar",.68],
+  full:["whistle-full",.82],
+} as const;
+const EFFECTS = {
+  ...WHISTLES,
+  chant:["chant",.28], swell:["swell",.34], gasp:["gasp",.47], applause:["applause",.51],
+  goal:["goal-roar",.68],
 } as const;
 type Effect = keyof typeof EFFECTS;
 
@@ -9,6 +14,9 @@ export class AudioManager {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
   private readonly effects = new Map<Effect,HTMLAudioElement>();
+  private chantIn = 16;
+  private swellCooldown = 0;
+  private reactionCooldown = 0;
   private goalLevel = 1;
   private stadium: HTMLAudioElement | null = null;
   private stadiumReady: Promise<void> | null = null;
@@ -154,6 +162,8 @@ export class AudioManager {
   }
 
   stopStadiumAmbience(): void {
+    this.chantIn=16;
+    this.swellCooldown=this.reactionCooldown=0;
     this.matchAmbienceActive = false;
     this.stadiumSuspended = false;
     this.haltStadiumElement();
@@ -182,21 +192,54 @@ export class AudioManager {
       el = new Audio(import.meta.env.BASE_URL+"audio/"+file+".mp3");
       this.effects.set(key,el);
     }
-    if (key !== "goal") {
-      for (const [other,sample] of this.effects) if (other !== "goal" && !sample.paused) sample.pause();
+    if (key in WHISTLES) {
+      for (const [other,sample] of this.effects) if (other in WHISTLES && !sample.paused) sample.pause();
     }
     el.volume = gain*this.volume*(key==="goal" ? this.goalLevel : 1);
     el.currentTime = 0;
     void el.play().catch(()=>{
-      if (key !== "goal" && this.enabled && !this.stadiumSuspended && el.error) this.blip(1850,.35,.1);
+      if (key in WHISTLES && this.enabled && !this.stadiumSuspended && el.error) this.blip(1850,.35,.1);
     });
   }
 
-  whistle(phase: Exclude<Effect,"goal"> = "restart"): void {
+  private quietTerraces(): void {
+    for (const [key,el] of this.effects) if (!(key in WHISTLES) && key!=="goal" && !el.paused) el.pause();
+  }
+
+  // Count live seconds only. A sustained attack earns one swell, not one per touch.
+  updateCrowd(dt:number, danger:boolean): void {
+    if (!this.matchAmbienceActive || !this.enabled || this.stadiumSuspended) return;
+    this.reactionCooldown = Math.max(0,this.reactionCooldown-dt);
+    this.swellCooldown = Math.max(0,this.swellCooldown-dt);
+    this.chantIn -= dt;
+    if (this.reactionCooldown>0) return;
+    if (danger) {
+      if (!this.swellCooldown) this.playEffect("swell");
+      this.swellCooldown=7;
+    } else if (this.chantIn<=0 && this.swellCooldown<3) {
+      this.playEffect("chant");
+      this.chantIn=46;
+    }
+  }
+
+  crowdReaction(key:"gasp"|"applause"): void {
+    if (!this.matchAmbienceActive || !this.enabled || this.stadiumSuspended || this.reactionCooldown>0) return;
+    this.quietTerraces();
+    this.playEffect(key);
+    this.reactionCooldown=2.4;
+    this.swellCooldown=6;
+    this.chantIn=Math.max(this.chantIn,10);
+  }
+
+  whistle(phase: keyof typeof WHISTLES = "restart"): void {
+    if (phase==="half" || phase==="full") this.quietTerraces();
     this.playEffect(phase);
   }
 
   goal(section: "HOME" | "AWAY"): void {
+    this.quietTerraces();
+    this.reactionCooldown=4;
+    this.chantIn=18;
     this.goalLevel = section==="HOME" ? 1 : .64;
     this.playEffect("goal");
   }

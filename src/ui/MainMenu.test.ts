@@ -116,29 +116,48 @@ describe("MainMenu LEAGUE mode button", () => {
     expect(menu.root.querySelector('[data-mode="MITEAM"]')).toBeNull();
   });
 
+  it("rolls weather and lighting together without offering sunshine at night",()=>{
+    const menu=paint(false);
+    const change=vi.fn();
+    menu.onEnvironment=change;
+    const light=menu.root.querySelector<HTMLElement>("[data-lighting-spin]")!;
+    const weather=menu.root.querySelector<HTMLElement>("[data-weather-spin]")!;
+    weather.dispatchEvent(new KeyboardEvent("keydown",{key:"ArrowUp"}));
+    expect(change).toHaveBeenLastCalledWith("EVENING","SUNNY");
+    light.click();
+    expect(change).toHaveBeenLastCalledWith("NIGHT","MILD");
+    weather.click();
+    expect(change).toHaveBeenLastCalledWith("NIGHT","FOGGY");
+    weather.click();
+    expect(change).toHaveBeenLastCalledWith("NIGHT","DRIZZLE");
+    light.click();
+    expect(change).toHaveBeenLastCalledWith("DAY","DRIZZLE");
+    menu.dispose();
+  });
+
   it("shows KIT dial after Team Select and Gameplay / Lighting section labels", () => {
     const menu = paint(false);
     expect(menu.root.querySelector("[data-kit-spin]")?.textContent).toMatch(/Home/);
     expect(menu.root.querySelector(".fixture-section-label")?.textContent).toBe("Gameplay");
     const labels = [...menu.root.querySelectorAll(".fixture-section-label")].map((el) => el.textContent);
-    expect(labels).toEqual(["Gameplay", "Lighting"]);
+    expect(labels).toEqual(["Gameplay", "Lighting", "Weather"]);
     expect(menu.root.querySelector(".lighting-length-label")?.textContent).toBe("Length");
     expect(menu.root.querySelector(".fixture-match [data-opposition-spin]")).toBeTruthy();
-    expect(menu.root.querySelector(".lighting-fixture .lighting-main .tod-row [data-tod='DAY']")).toBeTruthy();
-    expect(menu.root.querySelector(".lighting-fixture .lighting-main .tod-row [data-tod='EVENING']")).toBeTruthy();
-    expect(menu.root.querySelector(".lighting-fixture .lighting-main .tod-row [data-tod='NIGHT']")).toBeTruthy();
+    expect(menu.root.querySelector("[data-lighting-spin] strong")?.textContent).toBe("EVENING");
+    expect(menu.root.querySelector("[data-weather-spin] strong")?.textContent).toBe("MILD");
     expect(menu.root.querySelector(".lighting-fixture .lighting-length-group [data-half-spin]")).toBeTruthy();
     expect(menu.root.querySelector(".fixture-match [data-half-spin]")).toBeNull();
     expect(menu.root.querySelector(".fixture-teams-row [data-half-spin]")).toBeNull();
     const lightingKids = [...menu.root.querySelector(".lighting-fixture")!.children].map((el) => el.className);
     expect(lightingKids[0]).toContain("lighting-main");
-    expect(lightingKids[1]).toContain("lighting-length-group");
+    expect(lightingKids[1]).toContain("lighting-weather");
+    expect(lightingKids[2]).toContain("lighting-length-group");
     const lengthKids = [...menu.root.querySelector(".lighting-length-group")!.children].map((el) => el.className);
     expect(lengthKids[0]).toContain("lighting-length-label");
     expect(lengthKids[1]).toContain("lighting-half-slot");
     const mainKids = [...menu.root.querySelector(".lighting-main")!.children].map((el) => el.className);
     expect(mainKids[0]).toContain("fixture-section-label");
-    expect(mainKids[1]).toContain("tod-row");
+    expect(mainKids[1]).toContain("time-spin");
     const matchKids = [...menu.root.querySelector(".fixture-match")!.children];
     expect(matchKids[0]?.classList.contains("fixture-match-main")).toBe(true);
     expect(matchKids[1]?.classList.contains("fixture-match-dials")).toBe(true);

@@ -1,7 +1,7 @@
 import type { GameplayTuning } from "../gameplay/GameplayTuning";
 
 export type TimeOfDay = "DAY" | "EVENING" | "NIGHT";
-export type Weather = "SUNNY" | "MILD" | "RAINY" | "SNOWY";
+export type Weather = "SUNNY" | "MILD" | "RAINY" | "SNOWY" | "FOGGY" | "DRIZZLE";
 
 export interface EnvironmentPreset {
   timeOfDay: TimeOfDay;
@@ -53,9 +53,9 @@ const TIME: Record<TimeOfDay, Partial<EnvironmentPreset>> = {
   },
   NIGHT: {
     skyColor: "#070b16",
-    fogColor: 0x070b16,
-    fogNear: 95,
-    fogFar: 230,
+    fogColor: 0x495977,
+    fogNear: 37,
+    fogFar: 247,
     ambientIntensity: 0.32,
     sunIntensity: 0,
     floodlightIntensity: 0.68,
@@ -89,6 +89,18 @@ const WEATHER: Record<Weather, Partial<EnvironmentPreset>> = {
     windZ: 0.55,
     highContrastBall: false,
   },
+  FOGGY: {
+    fogNear: 21, fogFar: 184,
+    pitchWetness: .18, pitchTint: -.05, pitchRoughness: .77,
+    windZ: .09,
+  },
+  DRIZZLE: {
+    precipitation: "rain", precipDensity: .42,
+    fogNear: 38, fogFar: 218,
+    pitchWetness: .38, pitchTint: -.1, pitchRoughness: .58,
+    ballFrictionMultiplier: .94, playerGripMultiplier: .97, firstTouchExtra: .05,
+    windZ: .8,
+  },
   RAINY: {
     precipitation: "rain",
     precipDensity: 1,
@@ -120,8 +132,7 @@ const WEATHER: Record<Weather, Partial<EnvironmentPreset>> = {
 };
 
 export function weatherAllowedAt(timeOfDay: TimeOfDay): Weather[] {
-  if (timeOfDay === "NIGHT") return ["MILD", "RAINY", "SNOWY"];
-  return ["SUNNY", "MILD", "RAINY", "SNOWY"];
+  return (Object.keys(WEATHER) as Weather[]).filter(w => timeOfDay !== "NIGHT" || w !== "SUNNY");
 }
 
 export function clampWeatherForTime(timeOfDay: TimeOfDay, weather: Weather): Weather {
@@ -133,7 +144,10 @@ export function resolveEnvironment(timeOfDay: TimeOfDay = "EVENING", weather: We
   weather = clampWeatherForTime(timeOfDay, weather);
   const t = TIME[timeOfDay];
   const w = WEATHER[weather];
-  const sky =
+  const mist = weather==="FOGGY";
+  const drizzle = weather==="DRIZZLE";
+  const haze = timeOfDay==="DAY" ? 0xbecdd5 : timeOfDay==="EVENING" ? 0x8591a3 : 0x64748c;
+  const sky = mist || drizzle ? (timeOfDay==="DAY" ? "#aebfc9" : "#293647") :
     weather === "RAINY"
       ? timeOfDay === "DAY"
         ? "#6b8498"
@@ -151,11 +165,11 @@ export function resolveEnvironment(timeOfDay: TimeOfDay = "EVENING", weather: We
     timeOfDay,
     weather,
     skyColor: sky,
-    fogColor: (w.fogNear ? (weather === "SNOWY" ? 0xb8c8d6 : 0x4a5a68) : t.fogColor) as number,
-    fogNear: w.fogNear ?? t.fogNear ?? 110,
+    fogColor: mist || drizzle ? haze : (w.fogNear ? (weather === "SNOWY" ? 0xb8c8d6 : 0x4a5a68) : t.fogColor) as number,
+    fogNear: Math.min(w.fogNear ?? Infinity,t.fogNear ?? 110),
     fogFar: w.fogFar ?? t.fogFar ?? 260,
     ambientIntensity: (t.ambientIntensity ?? 0.55) * (weather === "RAINY" ? 0.82 : 1),
-    sunIntensity: night ? 0 : (t.sunIntensity ?? 0.7) * sunBoost * (weather === "RAINY" ? 0.45 : 1),
+    sunIntensity: night ? 0 : (t.sunIntensity ?? 0.7) * sunBoost * (weather === "RAINY" ? 0.45 : mist ? .36 : drizzle ? .68 : 1),
     floodlightIntensity: t.floodlightIntensity ?? 0.8,
     exposure: t.exposure ?? 0.85,
     precipitation: w.precipitation ?? "none",

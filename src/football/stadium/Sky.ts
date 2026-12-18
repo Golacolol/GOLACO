@@ -76,6 +76,14 @@ export function createSky() {
       u.night.value = Number(env.timeOfDay === "NIGHT");
       u.direction.value.set(-.48, env.timeOfDay === "DAY" ? .47 : env.timeOfDay === "NIGHT" ? .17 : .065, -1).normalize();
       u.cloudCover.value = env.precipitation !== "none" ? .32 : env.weather === "SUNNY" ? -.1 : .02;
+      if (env.weather==="FOGGY" || env.weather==="DRIZZLE") {
+        const fog = env.weather==="FOGGY";
+        const haze = new THREE.Color(env.fogColor);
+        u.horizon.value.lerp(haze,fog ? .94 : .6);
+        u.zenith.value.lerp(haze,fog ? .47 : .22);
+        u.lightTint.value.lerp(haze,fog ? .85 : .44);
+        u.cloudCover.value=fog ? .4 : .25;
+      }
       speed = .011 + env.windZ * .014;
     },
     update(dt: number) { u.drift.value += speed * dt; },

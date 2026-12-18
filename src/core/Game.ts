@@ -70,7 +70,7 @@ import {
   type SimulationLabOptions,
 } from "../football/simulation/MatchSimulationLab";
 import type { EnglishLeague, FixtureRecord } from "../data/schema";
-import { clampWeatherForTime, resolveEnvironment, type TimeOfDay, type Weather } from "../football/environment/Environment";
+import { weatherAllowedAt, clampWeatherForTime, resolveEnvironment, type TimeOfDay, type Weather } from "../football/environment/Environment";
 import { defaultSpotKick } from "../football/practice/SpotKick";
 import { todayIso } from "../data/leagueSchedule";
 import { isEnglishLeagueCompetition, leagueForTeam } from "../football/league/Standings";
@@ -175,6 +175,7 @@ export class Game {
     }
     if (models.size) await preloadPlayerModels([...models]);
     this.menu = new MainMenu(this.ui);
+    this.menu.onEnvironment = (time,weather) => this.setMenuEnvironment(time,weather);
     this.menu.onHalf = (seconds) => this.setMenuHalfLength(seconds);
     this.menu.onKitChange = (choice) => {
       this.save.data.settings.menuKitChoice = choice;
@@ -255,6 +256,8 @@ export class Game {
       this.audio.whistle();
       this.audio.goal(e.scoringTeam === "home" ? "HOME" : "AWAY");
     });
+    this.events.on("SAVE", () => this.audio.crowdReaction("applause"));
+    this.events.on("NEAR_MISS", () => this.audio.crowdReaction("gasp"));
     this.events.on("SHOT", () => this.audio.kick());
     // Restarts (foul FK/pen, throw, corner, GK) — one blast via Match.beginRestart.
     this.events.on("REFEREE_WHISTLE", () => this.audio.whistle());
@@ -298,7 +301,6 @@ export class Game {
       this.input.lastInputAt = performance.now();
       const act = btn.getAttribute("data-act");
       const id = btn.getAttribute("data-id");
-      const tod = btn.getAttribute("data-tod");
       const mode = btn.getAttribute("data-mode");
       const clubId = btn.getAttribute("data-club-id");
       if (act === "spot-reset") {
@@ -307,10 +309,6 @@ export class Game {
       }
       if (this.appState === AppState.MAIN_MENU && clubId) {
         this.setDefaultClub(clubId);
-        return;
-      }
-      if (this.appState === AppState.MAIN_MENU && (tod === "DAY" || tod === "EVENING" || tod === "NIGHT")) {
-        this.setMenuTimeOfDay(tod);
         return;
       }
       if (
@@ -759,6 +757,7 @@ export class Game {
     );
     this.menu.render(f, this.db.getTeam(f.homeTeamId), this.db.getTeam(f.awayTeamId), {
       timeOfDay: saved.timeOfDay,
+      weather: saved.weather,
       gameplayMode: saved.gameplayMode,
       playMode: saved.leagueProgression ? "LEAGUE" : saved.gameplayMode,
       showLeague: this.hasUserLeagueProgress(),
@@ -797,13 +796,12 @@ export class Game {
     this.lastExposure = env.exposure;
   }
 
-  private setMenuTimeOfDay(time: TimeOfDay): void {
+  private setMenuEnvironment(time: TimeOfDay, weather: Weather): void {
     const saved = this.save.data.settings;
     saved.timeOfDay = time;
-    saved.weather = clampWeatherForTime(time, saved.weather);
+    saved.weather = clampWeatherForTime(time, weather);
     this.save.save();
     this.applyMenuEnvironment();
-    this.paintMainMenu();
     this.resetMenuIdleTimer();
   }
 
@@ -1357,7 +1355,7 @@ export class Game {
     const time = q.get("time") as TimeOfDay | null;
     if (time === "DAY" || time === "EVENING" || time === "NIGHT") this.save.data.settings.timeOfDay = time;
     const weather = q.get("weather") as Weather | null;
-    if (weather === "SUNNY" || weather === "MILD" || weather === "RAINY" || weather === "SNOWY") this.save.data.settings.weather = weather;
+    if (weather && weatherAllowedAt("DAY").includes(weather)) this.save.data.settings.weather = weather;
     this.save.data.settings.weather = clampWeatherForTime(this.save.data.settings.timeOfDay, this.save.data.settings.weather);
     if (q.get("autoplay") === "1") this.startAttract();
   }
@@ -2293,6 +2291,7 @@ export class Game {
       }
       if (intent.anyGameplay) void this.audio.retryStadiumIfNeeded();
       this.match.update(dt, intent);
+      this.updateCrowdAudio(this.match,dt);
       this.match.showPassDebug = this.save.data.settings.debug;
       decisionTelemetry.configure({
         enabled: !!(this.save.data.settings.debug && this.save.data.settings.aiAnalysisTelemetry),
@@ -2346,6 +2345,7 @@ export class Game {
       }
       this.match.autoplay = true;
       this.match.update(dt, intent);
+      this.updateCrowdAudio(this.match,dt);
       this.hud?.render(this.match, true);
       this.syncMatchCard();
       this.syncSimulatorBanner(dt);
@@ -2406,6 +2406,12 @@ export class Game {
     this.attractHold = 0;
     this.simBannerPlayT = 0;
     this.goMenu();
+  }
+
+  private updateCrowdAudio(match:Match, dt:number): void {
+    if (match.state!==FootballState.PLAYING && match.state!==FootballState.AUTOPLAY) return;
+    const carrier=match.possessing;
+    this.audio.updateCrowd(dt, !!carrier && !carrier.isGK && carrier.distTo(carrier.oppGoalX(),0)<24);
   }
 
   private spawnAutoplayMatch(): void {

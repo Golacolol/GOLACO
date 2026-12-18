@@ -2,6 +2,7 @@ export type AppEventMap = {
   MATCH_STARTED: { fixtureId: string };
   KICKOFF: { kickingTeam: "home" | "away" };
   SHOT: { playerId: string; power: number };
+  NEAR_MISS: Record<string, never>;
   SAVE: { keeperId: string };
   GOAL: { scoringTeam: "home" | "away"; scorerId: string };
   FOUL: { playerId: string; card?: "none" | "yellow" | "red" };

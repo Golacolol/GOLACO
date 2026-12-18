@@ -1,3 +1,4 @@
+import { weatherAllowedAt } from "../football/environment/Environment";
 import type {
   AdvertisingBoardRecord,
   FixtureRecord,
@@ -618,7 +619,7 @@ export class GameDatabase {
     const awayId = rest[Math.floor(Math.random() * rest.length)] ?? base.awayTeamId;
     const home = this.getTeam(homeId);
     const timeOfDay = (["DAY", "EVENING", "NIGHT"] as const)[Math.floor(Math.random() * 3)];
-    const weatherPool = timeOfDay === "NIGHT" ? (["MILD", "RAINY", "SNOWY"] as const) : (["MILD", "RAINY", "SNOWY", "SUNNY"] as const);
+    const weatherPool = weatherAllowedAt(timeOfDay);
     return {
       ...base,
       id: `sim_${awayId}_${Date.now()}`,

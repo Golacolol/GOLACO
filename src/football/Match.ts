@@ -108,6 +108,7 @@ import { MatchCamera, isBirdView, isPlayerView, nextTrack, nextView, supportsVie
 import {
   BALL_GRAVITY,
   BALL_RADIUS,
+  GOAL_HEIGHT,
   GOAL_WIDTH,
   HALF_LENGTH,
   HALF_TIME_PAUSE,
@@ -1283,6 +1284,7 @@ export class Match {
       this.faceKeeperToPlay(this.home.gk());
       this.incomingShot = false;
       if (wasShot) {
+        this.events.emit("SAVE", { keeperId: this.home.gk().id });
         this.toast("SAVE");
         this.stadium.crowd.setReaction("HOME", "cheer", 0.78);
         this.stadium.crowd.setReaction("AWAY", "down", 0.35);
@@ -1294,12 +1296,16 @@ export class Match {
       this.faceKeeperToPlay(this.away.gk());
       this.incomingShot = false;
       if (wasShot) {
+        this.events.emit("SAVE", { keeperId: this.away.gk().id });
         this.toast("SAVE");
         this.stadium.crowd.setReaction("AWAY", "cheer", 0.78);
         this.stadium.crowd.setReaction("HOME", "down", 0.35);
       }
     }
     if (homeSave === "parry" || awaySave === "parry") {
+      if (this.incomingShot) this.events.emit("SAVE", {
+        keeperId: (homeSave==="parry" ? this.home : this.away).gk().id,
+      });
       this.releaseDelivery();
       this.toast("SAVE");
       this.stadium.crowd.setReaction(homeSave === "parry" ? "HOME" : "AWAY", "cheer", 0.72);
@@ -1440,6 +1446,7 @@ export class Match {
       stepBall(this.ball, dt, this.tuning.ballFrictionMultiplier, this.env.windZ);
       if (this.incomingShot) this.handleInterceptions();
       if (hitGoalFrame(this.ball, x, y, z, dt)) {
+        this.events.emit("NEAR_MISS", {});
         this.releaseDelivery();
         this.toast("WOODWORK");
       }
@@ -4344,6 +4351,10 @@ export class Match {
     }
     const out = outOfPitch(this.ball);
     if (!out) return;
+    if (this.incomingShot && Math.abs(this.ball.x)>=HALF_LENGTH &&
+        Math.hypot(Math.max(0,Math.abs(this.ball.z)-GOAL_WIDTH/2),Math.max(0,this.ball.y-GOAL_HEIGHT))<1.65) {
+      this.events.emit("NEAR_MISS", {});
+    }
     this.beginRestart(planRestart(out, this.ball.lastTouchSide, this.ball.x, this.ball.z, this.endsFlipped));
   }
 
