@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { PlayerAttributes, PlayerRecord } from "../../data/schema";
 import { Ball } from "../ball/Ball";
 import { computePassError } from "../ball/PassModel";
@@ -160,58 +160,25 @@ describe("attribute model V1", () => {
     expect(throughHi?.id ?? mate.id).toBe(mate.id);
     expect(throughLo?.id ?? mate.id).toBe(mate.id);
 
-    const errLoPas = Math.abs(
-      computePassError({
-        distance: 18,
-        pressure: 0.2,
-        bodyAlignment: 1,
-        energy: 1,
-        attrs: highVis.attrs,
-        passType: "short",
-        hold01: 0.4,
-      }).angleError,
-    );
-    const errHiPas = Math.abs(
-      computePassError({
-        distance: 18,
-        pressure: 0.2,
-        bodyAlignment: 1,
-        energy: 1,
-        attrs: highPas.attrs,
-        passType: "short",
-        hold01: 0.4,
-      }).angleError,
-    );
-    // Average many samples — high passing should have lower mean absolute error.
-    let sumLo = 0;
-    let sumHi = 0;
-    for (let i = 0; i < 40; i++) {
-      sumLo += Math.abs(
-        computePassError({
-          distance: 18,
-          pressure: 0.25,
-          bodyAlignment: 1,
-          energy: 1,
-          attrs: highVis.attrs,
-          passType: "short",
-          hold01: 0.4,
-        }).angleError,
-      );
-      sumHi += Math.abs(
-        computePassError({
-          distance: 18,
-          pressure: 0.25,
-          bodyAlignment: 1,
-          energy: 1,
-          attrs: highPas.attrs,
-          passType: "short",
-          hold01: 0.4,
-        }).angleError,
-      );
+    // Pair the same 40 noise samples so only execution skill differs.
+    const random = vi.spyOn(Math,"random");
+    const meanError = (attrs: PlayerAttributes) => {
+      let sum = 0;
+      for (let i=0;i<40;i++) {
+        random.mockReturnValue((i+.5)/40);
+        sum += Math.abs(computePassError({
+          distance:18, pressure:.25, bodyAlignment:1, energy:1,
+          attrs, passType:"short", hold01:.4,
+        }).angleError);
+      }
+      return sum/40;
+    };
+    try {
+      expect(meanError(highPas.attrs)).toBeLessThan(meanError(highVis.attrs));
+      expect(meanError({...highPas.attrs,vision:95})).toBe(meanError(highPas.attrs));
+    } finally {
+      random.mockRestore();
     }
-    expect(sumHi / 40).toBeLessThan(sumLo / 40);
-    void errLoPas;
-    void errHiPas;
   });
 
   it("C: attacking awareness affects run evaluation depth", () => {
