@@ -38,6 +38,11 @@ describe("MainMenu LEAGUE mode button", () => {
     } as FixtureRecord;
     const db = {
       fixtures: [fixture],
+      stadiums: new Map([
+        ["san_siro",stadium("san_siro","San Siro")],
+        ["wembley",stadium("wembley","Wembley")],
+        ["stadio_olimpico",stadium("stadio_olimpico","Stadio Olimpico")],
+      ]),
       teams: new Map([
         [home.id, home],
         [away.id, away],
@@ -57,6 +62,14 @@ describe("MainMenu LEAGUE mode button", () => {
     menu.render(fixture, home, away, view, { team: home, homeGround: ground, matchGround: ground, teams: [home, away, ...extra] }, db);
     return menu;
   }
+
+  it("offers the fixture venue and three guest grounds on the match row",()=>{
+    const picker=paint(false).root.querySelector<HTMLSelectElement>(".fixture-detail-row #fixture-venue")!;
+    expect(picker.value).toBe("");
+    expect(Array.from(picker.options,o=>o.textContent)).toEqual([
+      "Home Park","San Siro","Wembley","Stadio Olimpico",
+    ]);
+  });
 
   it("offers 45 minutes total and full 45 minute halves", () => {
     const menu = paint(false);

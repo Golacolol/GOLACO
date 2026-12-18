@@ -6076,8 +6076,6 @@ export class Match {
   dispose(): void {
     this.shadows.dispose();
     this.scene.remove(this.sceneRoot);
-    this.stadium.sky.dispose();
-    this.stadium.crowd.dispose();
-    this.scene.remove(this.stadium.group);
+    this.stadium.dispose();
   }
 }

@@ -1,3 +1,4 @@
+import { venueArchitecture } from "./VenueArchitecture";
 import { playersTunnel } from "./PlayersTunnel";
 import { ARGYLE_GREEN, hiddenSides, homeCorner, homeScreenMount, parkSurrounds, mayflowerDetails, standSign, type StandSide } from "./HomePark";
 import type { Team } from "../teams/Team";
@@ -43,6 +44,7 @@ export class Stadium {
   readonly precip = new Precipitation();
   readonly dugouts: Dugouts | null;
   private cuts: { object: THREE.Object3D; sides: StandSide[] }[] = [];
+  private readonly architecture: ReturnType<typeof venueArchitecture>;
   private viewKey = "";
   private readonly sightlines = new Map<StandSide, THREE.Plane>();
   private readonly roofs = new Map<THREE.Object3D, StandSide[]>();
@@ -61,6 +63,7 @@ export class Stadium {
     env: EnvironmentPreset = resolveEnvironment("EVENING", "MILD"),
     kits?: { home: TeamKit; away: TeamKit },
     teams?: {home: Team; away: Team},
+    host = teams?.home.record,
   ) {
     this.record = record;
     this.club = new THREE.Color(record.id === "home_park" ? ARGYLE_GREEN : hexColor(homeColor));
@@ -85,6 +88,7 @@ export class Stadium {
       record.standConfiguration,
       record.id === "home_park",
     );
+    if (host) this.crowd.flyHomeFlags(host);
     this.group.add(this.crowd.group);
     this.scoreboard = new Scoreboard(record.scoreboard, record.id === "home_park" ? homeScreenMount : undefined);
     this.group.add(this.scoreboard.mesh);
@@ -121,10 +125,27 @@ export class Stadium {
         if (sides.length) this.cuts.push({object,sides});
       }
     }
+    this.architecture = venueArchitecture(record.id);
+    for (const feature of this.architecture) {
+      this.group.add(feature.object);
+      if (feature.sides.length) this.cuts.push(feature);
+    }
     this.prepareSightlines();
     if (record.environment === "park") this.buildPark();
     this.applyEnvironment(env);
     scene.add(this.group);
+  }
+
+  dispose(): void {
+    this.sky.dispose();
+    this.crowd.dispose();
+    for(const {object} of this.architecture) object.traverse(child=>{
+      if(child instanceof THREE.Mesh) {
+        child.geometry.dispose();
+        child.material.dispose();
+      }
+    });
+    this.group.removeFromParent();
   }
 
   applyEnvironment(env: EnvironmentPreset, graphics: "LOW" | "MEDIUM" | "HIGH" | "VERY_HIGH" = "HIGH"): void {
@@ -427,7 +448,10 @@ export class Stadium {
   ): void {
     const cladding = new THREE.MeshStandardMaterial({ color: 0x1a2228, roughness: 0.48, metalness: 0.22 });
     const roofMetal = new THREE.MeshStandardMaterial({ color: 0x12161a, roughness: 0.35, metalness: 0.55 });
-    const premiumSeat = new THREE.MeshStandardMaterial({ color: this.club.clone().multiplyScalar(.76), roughness: 0.62 });
+    const venueSeats:Record<string,number> = {wembley:0xbc2635,stadio_olimpico:0x407ab3,san_siro:0xd36c31};
+    const premiumSeat = new THREE.MeshStandardMaterial({
+      color:venueSeats[record.id] ?? this.club.clone().multiplyScalar(.76),roughness:.62,
+    });
     const whiteAcc = new THREE.MeshStandardMaterial({ color: 0xf2f4f0, roughness: 0.55 });
     const glass = new THREE.MeshStandardMaterial({
       color: 0x8ec8e8,
@@ -436,7 +460,8 @@ export class Stadium {
       transparent: true,
       opacity: 0.42,
     });
-    const goldTrim = new THREE.MeshStandardMaterial({ color: 0xc5a572, roughness: 0.45, metalness: 0.35 });
+    const fascia:Record<string,number> = {wembley:0xbc152a,stadio_olimpico:0x1862ad,san_siro:0xab151c};
+    const goldTrim = new THREE.MeshStandardMaterial({ color: fascia[record.id] ?? 0xc5a572, roughness: 0.45, metalness: 0.35 });
     const opts = { rowDepth: 0.9, rowRise: 0.62, fascia: goldTrim, cladding, roofMetal };
 
     // Front of the bowl sits on a rounded-rectangle path: straights meet quarter-circle corners.

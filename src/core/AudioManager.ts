@@ -1,16 +1,17 @@
 const STADIUM_SRC = `${import.meta.env.BASE_URL}audio/stadium.mp3`;
-const WHISTLE_SRC = `${import.meta.env.BASE_URL}audio/whistle.mp3`;
-/** Quiet under the stadium bed — short single blow, not a blast. */
-const WHISTLE_VOL = 0.16;
+const EFFECTS = {
+  restart:["whistle",.27], kickoff:["whistle",.72], half:["whistle-half",.78],
+  full:["whistle-full",.82], goal:["goal-roar",.68],
+} as const;
+type Effect = keyof typeof EFFECTS;
 
 export class AudioManager {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
-  private home: GainNode | null = null;
-  private away: GainNode | null = null;
+  private readonly effects = new Map<Effect,HTMLAudioElement>();
+  private goalLevel = 1;
   private stadium: HTMLAudioElement | null = null;
   private stadiumReady: Promise<void> | null = null;
-  private whistleEl: HTMLAudioElement | null = null;
   private fadeToken = 0;
   /** True while a match session wants a stadium bed (even if currently paused/silent). */
   private matchAmbienceActive = false;
@@ -62,6 +63,9 @@ export class AudioManager {
   setVolume(v: number): void {
     this.volume = Math.max(0, Math.min(1, v));
     this.targetStadiumVol = 0.48 * this.volume;
+    for (const [key,el] of this.effects) {
+      el.volume = EFFECTS[key][1]*this.volume*(key==="goal" ? this.goalLevel : 1);
+    }
     if (this.master && this.enabled) this.master.gain.value = this.volume;
     if (
       this.stadium &&
@@ -170,45 +174,31 @@ export class AudioManager {
     this.blip(180, 0.09, 0.2);
   }
 
-  whistle(): void {
-    if (!this.enabled) return;
-    this.ensureContext();
-    const el = this.ensureWhistle();
-    el.volume = WHISTLE_VOL * this.volume;
-    try {
-      el.currentTime = 0;
-    } catch {
-      /* ignore seek race */
+  private playEffect(key: Effect): void {
+    if (!this.enabled || this.stadiumSuspended) return;
+    const [file,gain] = EFFECTS[key];
+    let el = this.effects.get(key);
+    if (!el) {
+      el = new Audio(import.meta.env.BASE_URL+"audio/"+file+".mp3");
+      this.effects.set(key,el);
     }
-    void el.play().catch(() => {
-      // Fallback soft chirp if the sample can't start (autoplay / missing file).
-      this.blip(1400, 0.22, 0.05);
+    if (key !== "goal") {
+      for (const [other,sample] of this.effects) if (other !== "goal" && !sample.paused) sample.pause();
+    }
+    el.volume = gain*this.volume*(key==="goal" ? this.goalLevel : 1);
+    el.currentTime = 0;
+    void el.play().catch(()=>{
+      if (key !== "goal" && this.enabled && !this.stadiumSuspended && el.error) this.blip(1850,.35,.1);
     });
   }
 
-  private ensureWhistle(): HTMLAudioElement {
-    if (this.whistleEl) return this.whistleEl;
-    const el = new Audio(WHISTLE_SRC);
-    el.preload = "auto";
-    el.volume = WHISTLE_VOL;
-    this.whistleEl = el;
-    return el;
+  whistle(phase: Exclude<Effect,"goal"> = "restart"): void {
+    this.playEffect(phase);
   }
 
   goal(section: "HOME" | "AWAY"): void {
-    if (!this.enabled) return;
-    const node = section === "HOME" ? this.home : this.away;
-    if (!this.ctx || !node) return;
-    const osc = this.ctx.createOscillator();
-    const g = this.ctx.createGain();
-    osc.frequency.value = 220;
-    g.gain.value = 0.0001;
-    osc.connect(g);
-    g.connect(node);
-    g.gain.exponentialRampToValueAtTime(0.18, this.ctx.currentTime + 0.08);
-    g.gain.exponentialRampToValueAtTime(0.0001, this.ctx.currentTime + 1.4);
-    osc.start();
-    osc.stop(this.ctx.currentTime + 1.5);
+    this.goalLevel = section==="HOME" ? 1 : .64;
+    this.playEffect("goal");
   }
 
   ui(): void {
@@ -227,15 +217,10 @@ export class AudioManager {
     this.master = ctx.createGain();
     this.master.gain.value = this.enabled ? this.volume : 0;
     this.master.connect(ctx.destination);
-    this.home = ctx.createGain();
-    this.away = ctx.createGain();
-    this.home.gain.value = 0.4;
-    this.away.gain.value = 0.28;
-    this.home.connect(this.master);
-    this.away.connect(this.master);
   }
 
   private haltStadiumElement(): void {
+    for (const el of this.effects.values()) if (!el.paused) el.pause();
     this.fadeToken += 1;
     if (this.stadium && !this.stadium.paused) this.stadium.pause();
   }

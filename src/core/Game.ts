@@ -126,6 +126,7 @@ export class Game {
   private practice: "none" | "spot" = "none";
   private preMatchT = 0;
   private pendingFixture: FixtureRecord | null = null;
+  private menuVenue: string | null = null;
   /** Menu opposition dial override — null means use the listed/career fixture opponent. */
   private menuOppositionId: string | null = null;
   private leagueFixtureId: string | null = null;
@@ -258,12 +259,12 @@ export class Game {
     // Restarts (foul FK/pen, throw, corner, GK) — one blast via Match.beginRestart.
     this.events.on("REFEREE_WHISTLE", () => this.audio.whistle());
     this.events.on("FULL_TIME", (e) => {
-      this.audio.whistle();
+      this.audio.whistle("full");
       this.recordLeagueResult(e.home, e.away);
       this.queueMiTeamNextFixture();
     });
-    this.events.on("HALF_TIME", () => this.audio.whistle());
-    this.events.on("KICKOFF", () => this.audio.whistle());
+    this.events.on("HALF_TIME", () => this.audio.whistle("half"));
+    this.events.on("KICKOFF", () => this.audio.whistle("kickoff"));
     if (!this.save.data.settings.leagueProgression) {
       this.catchUpLeague(false);
     } else if (!this.save.data.fixtures.length) {
@@ -280,6 +281,16 @@ export class Game {
   }
 
   private bindUi(): void {
+    this.ui.addEventListener("change",e=>{
+      const select=e.target;
+      if (this.appState!==AppState.MAIN_MENU || !(select instanceof HTMLSelectElement) ||
+          select.id!=="fixture-venue") return;
+      this.menuVenue=this.db.stadiums.has(select.value) ? select.value : null;
+      this.buildMenuWorld();
+      this.applyMenuEnvironment();
+      this.paintMainMenu();
+      this.resetMenuIdleTimer();
+    });
     this.ui.addEventListener("click", (e) => {
       const btn = (e.target as HTMLElement).closest("button");
       if (!btn) return;
@@ -676,6 +687,11 @@ export class Game {
     return id && this.db.teams.has(id) ? id : DEFAULT_TEAM_ID;
   }
 
+  // A session-only venue selection must never edit the league calendar.
+  private atMenuVenue(f:FixtureRecord): FixtureRecord {
+    return this.menuVenue ? {...f,venueId:this.menuVenue} : f;
+  }
+
   private listedFixture(): FixtureRecord {
     const clubId = this.defaultClubId();
     if (
@@ -683,9 +699,9 @@ export class Game {
       this.db.teams.has(this.menuOppositionId) &&
       this.menuOppositionId !== clubId
     ) {
-      return this.db.friendlyVs(clubId, this.menuOppositionId);
+      return this.atMenuVenue(this.db.friendlyVs(clubId, this.menuOppositionId));
     }
-    return this.db.nextFixture(clubId, true);
+    return this.atMenuVenue(this.db.nextFixture(clubId, true));
   }
 
   private userSideFor(fixture: FixtureRecord): "home" | "away" {
@@ -753,6 +769,7 @@ export class Game {
       team: club,
       homeGround: this.db.getStadium(club.defaultStadiumId),
       matchGround: this.db.getStadium(f.venueId),
+      venueOverride: this.menuVenue,
       teams: [...this.db.teams.values()],
     }, this.db, this.save.data.predictions);
     if (this.menu.panel === "options" && this.menu.optionsSection) {
@@ -1058,15 +1075,14 @@ export class Game {
       away.primaryColor,
       this.menuEnvironment(),
       { home: kits.home, away: kits.away },
+      undefined, home,
     );
     this.camera.establish();
   }
 
   private clearWorld(): void {
     if (this.menuStadium) {
-      this.menuStadium.sky.dispose();
-      this.menuStadium.crowd.dispose();
-      this.scene.remove(this.menuStadium.group);
+      this.menuStadium.dispose();
       this.menuStadium = null;
     }
     if (this.preview) {
@@ -1315,7 +1331,7 @@ export class Game {
       awayId =
         [...this.db.teams.keys()].find((id) => id !== homeId && this.db.getSquad(id).length >= 11) ?? homeId;
     }
-    this.pendingFixture = this.db.friendlyVs(homeId, awayId);
+    this.pendingFixture = this.atMenuVenue(this.db.friendlyVs(homeId, awayId));
     this.leagueFixtureId = null;
     this.openCharacterSelect(homeId, { quickMatch: true });
   }
@@ -1325,7 +1341,7 @@ export class Game {
     const homeId = this.defaultClubId();
     if (awayTeamId === homeId) return;
     this.menuOppositionId = awayTeamId;
-    this.pendingFixture = this.db.friendlyVs(homeId, awayTeamId);
+    this.pendingFixture = this.atMenuVenue(this.db.friendlyVs(homeId, awayTeamId));
     this.chars.replaceAwaySide(this.formationSideConfig(awayTeamId, this.pendingFixture.awayLineupId), awayTeamId);
     this.chars.render();
     this.refreshCharacterPreview();
@@ -2352,7 +2368,7 @@ export class Game {
     if (mode === "TABLE" || mode === "FLICK") {
       // Foosball / Flickball: same entry as Play Next, random fixture for Flick stadium.
       if (mode === "FLICK") {
-        const fixture = this.db.randomSimulatorFixture(clampMatchDuration(this.save.data.settings.matchDuration));
+        const fixture = this.atMenuVenue(this.db.randomSimulatorFixture(clampMatchDuration(this.save.data.settings.matchDuration)));
         fixture.time = DEFAULT_KICK_OFF_TIME;
         this.pendingFixture = fixture;
       }
@@ -2394,7 +2410,7 @@ export class Game {
 
   private spawnAutoplayMatch(): void {
     const saved = this.save.data.settings;
-    const fixture = this.db.randomSimulatorFixture(clampMatchDuration(saved.matchDuration));
+    const fixture = this.atMenuVenue(this.db.randomSimulatorFixture(clampMatchDuration(saved.matchDuration)));
     fixture.time = DEFAULT_KICK_OFF_TIME;
     this.match = new Match(
       this.scene,

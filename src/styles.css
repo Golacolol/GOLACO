@@ -1131,6 +1131,21 @@ html.club-name-glow-off .club-line {
   overflow: hidden;
   align-self: center;
 }
+#fixture-venue {
+  flex: 0 1 46%;
+  min-width: 0;
+  max-width: 48%;
+  padding: 1px 3px;
+  font: inherit;
+  font-size: clamp(10px,1.6vh,13px);
+  color: var(--gold);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  text-overflow: ellipsis;
+}
+#fixture-venue option { color: var(--paper); background: #10251f; }
+
 .fixture-detail-row {
   display: flex;
   flex-direction: row;

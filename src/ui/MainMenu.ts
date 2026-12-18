@@ -124,7 +124,7 @@ export class MainMenu {
     home: TeamRecord,
     away: TeamRecord,
     view: MainMenuView,
-    club: { team: TeamRecord; homeGround: StadiumRecord; matchGround: StadiumRecord; teams: TeamRecord[] },
+    club: { team: TeamRecord; homeGround: StadiumRecord; matchGround: StadiumRecord; venueOverride?: string | null; teams: TeamRecord[] },
     db: GameDatabase,
     predictions?: PredictionsState,
   ): void {
@@ -233,7 +233,15 @@ export class MainMenu {
             <div class="menu-fixture fixture-match">
               <div class="fixture-match-main">
                 <div class="fixture-detail-row">
-                  <span class="meta">${fixture.competition} · ${view.kickOffTime || DEFAULT_KICK_OFF_TIME} · ${club.matchGround.name}</span>
+                  <span class="meta">${fixture.competition} · ${view.kickOffTime || DEFAULT_KICK_OFF_TIME}</span>
+                  <select id="fixture-venue" aria-label="Match stadium" title="Choose stadium">
+                    <option value="">${club.venueOverride ? "Fixture ground" : escapeHtml(club.matchGround.name)}</option>
+                    ${["home_park","san_siro","wembley","stadio_olimpico"].map(id=>{
+                      const venue=db.stadiums?.get(id);
+                      if (!venue || (!club.venueOverride && club.matchGround.id===id)) return "";
+                      return `<option value="${id}"${club.venueOverride===id?" selected":""}>${escapeHtml(venue.name)}</option>`;
+                    }).join("")}
+                  </select>
                 </div>
                 <div class="fixture-teams-row">
                   <button type="button" class="fixture-copy" data-id="next" aria-label="Play next fixture ${home.abbreviation} vs ${away.abbreviation}">

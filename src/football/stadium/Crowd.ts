@@ -1,3 +1,5 @@
+import { HomeFlags } from "./HomeFlags";
+import type { TeamRecord } from "../../data/schema";
 import type { ReturnSource } from "./CrowdReturn";
 import { supporters } from "./Supporters";
 import { CrowdFaces } from "./CrowdFaces";
@@ -209,9 +211,24 @@ export class Crowd {
     return {x:ax,y:1.74,z:az,pose:amount => mesh.userData.thrower.value.set(ax,az,amount)};
   }
 
+  private flags?: HomeFlags;
+
+  flyHomeFlags(team:TeamRecord) {
+    if(this.flags || typeof document==="undefined") return;
+    for(const {mesh,support,fans} of this.sections) {
+      if(support!=="HOME" || mesh.userData.sides.length!==1 || fans.length<32) continue;
+      this.flags ??= new HomeFlags(team);
+      for(const fraction of [.21,.56]) {
+        const fan=fans[Math.floor(fans.length*fraction)];
+        this.flags.place(mesh,fan);
+      }
+    }
+  }
+
   syncFaces() { this.faces.sync(); }
 
   dispose() {
+    this.flags?.dispose();
     this.faces.dispose();
     if (this.attendants) {
       this.attendants.geometry.dispose();
@@ -376,6 +393,7 @@ export class Crowd {
 
   update(dt: number): void {
     this.time += dt;
+    this.flags?.update(this.time);
     this.acc += dt;
     let anyLive = false;
     let reset = false;

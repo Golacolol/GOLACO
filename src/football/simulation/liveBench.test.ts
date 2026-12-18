@@ -287,6 +287,37 @@ describe("watching a live fixture", () => {
     },new EventBus());
   }
 
+  it.each([["wembley","Wembley lattice arch"],["san_siro","San Siro spiral tower"],
+    ["stadio_olimpico","Olimpico tension canopy"],["home_park",""]])(
+    "keeps home flags and venue structures clear of the camera in %s",async(id,landmark)=>{
+      const m=await watchFixture(id);
+      try {
+        const stadium=m.stadium;
+        const flags=stadium.crowd.sections.flatMap(section=>{
+          const poles=section.mesh.children.filter(p=>p.name==="Home supporter flag");
+          if(section.support!=="HOME") expect(poles).toHaveLength(0);
+          return poles;
+        });
+        expect(flags.length).toBeGreaterThanOrEqual(4);
+        stadium.crowd.update(.2);
+        expect(flags[0].rotation.z).not.toBe(0);
+        if(landmark) {
+          const group=stadium.group.getObjectByName(landmark)!;
+          expect(group.children.length).toBeGreaterThan(0);
+          for(const child of group.children) {
+            const pos=(child as THREE.Mesh).geometry.attributes.position;
+            expect(pos.array.every(Number.isFinite)).toBe(true);
+          }
+          const roof=group.children[0];
+          stadium.syncRoofVisibility(new THREE.Vector3(0,16,0));
+          expect(roof.visible).toBe(true);
+          stadium.syncRoofVisibility(new THREE.Vector3(id==="san_siro"?-100:100,20,-85));
+          expect(roof.visible).toBe(false);
+          if(id==="stadio_olimpico") expect(stadium.group.getObjectByName("Olimpico blue running track")).toBeTruthy();
+        }
+      } finally {m.dispose();}
+    });
+
   it.each([true,false])("drives a fully charged X shot without automatic loft, autoplay %s",async auto=>{
     await withSeededMathRandom(712,async()=>{
       const match=await watchFixture();

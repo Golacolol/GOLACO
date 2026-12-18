@@ -52,6 +52,32 @@ describe("AudioManager stadium bed", () => {
     );
   });
 
+  it("layers home and away cheers with match whistles without seeking the music",async()=>{
+    const audio=new AudioManager();
+    await audio.startStadiumAmbience();
+    const music=audio["stadium"]!;
+    music.currentTime=33;
+    audio.whistle("kickoff");
+    audio.goal("HOME");
+    const roar=audio["effects"].get("goal")!;
+    const home=roar.volume;
+    expect(roar.paused).toBe(false);
+    expect(audio["effects"].get("kickoff")!.paused).toBe(false);
+    audio.goal("AWAY");
+    expect(roar.volume).toBeLessThan(home);
+    expect(music.currentTime).toBe(33);
+    expect(music.paused).toBe(false);
+    audio.whistle("half");
+    audio.whistle("full");
+    expect(audio["effects"].get("half")!.paused).toBe(true);
+    expect(audio["effects"].get("full")!.paused).toBe(false);
+    audio.pauseStadiumAmbience();
+    expect(roar.paused).toBe(true);
+    audio.setEnabled(false);
+    audio.goal("HOME");
+    expect(roar.play).toHaveBeenCalledTimes(2);
+  });
+
   it("does not restart stadium audio when enabling sound while gameplay-suspended (pause)", async () => {
     const audio = new AudioManager();
     audio.prepareStadiumAmbience();

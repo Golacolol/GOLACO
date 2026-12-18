@@ -659,6 +659,6 @@ export class FlickMatch {
     this.input.dispose();
     this.hud.dispose();
     this.visual.dispose();
-    this.scene.remove(this.stadium.group);
+    this.stadium.dispose();
   }
 }
