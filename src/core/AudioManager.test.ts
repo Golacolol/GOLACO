@@ -52,8 +52,26 @@ describe("AudioManager stadium bed", () => {
     );
   });
 
+  it("keeps extra effects off by default and can stop them independently",async()=>{
+    const audio=new AudioManager();
+    await audio.startStadiumAmbience();
+    const effects=audio["effects"];
+    audio.goal("HOME");
+    audio.updateCrowd(20,false);
+    audio.crowdReaction("gasp");
+    audio.whistle("full");
+    expect([...effects.keys()]).toEqual(["restart"]);
+    audio.setExtraMatchSounds(true);
+    audio.goal("HOME");
+    expect(effects.get("goal")?.paused).toBe(false);
+    audio.setExtraMatchSounds(false);
+    expect(effects.get("goal")?.paused).toBe(true);
+    expect(audio["stadium"]?.paused).toBe(false);
+  });
+
   it("builds pressure once per attack and lets the goal override other reactions",async()=>{
     const audio=new AudioManager();
+    audio.setExtraMatchSounds(true);
     await audio.startStadiumAmbience();
     const effects=audio["effects"];
     audio.updateCrowd(17,false);
@@ -78,6 +96,7 @@ describe("AudioManager stadium bed", () => {
 
   it("layers home and away cheers with match whistles without seeking the music",async()=>{
     const audio=new AudioManager();
+    audio.setExtraMatchSounds(true);
     await audio.startStadiumAmbience();
     const music=audio["stadium"]!;
     music.currentTime=33;

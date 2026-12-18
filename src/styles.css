@@ -886,11 +886,12 @@ html.club-name-glow-off .club-line {
 .fixture-match .opposition-spin .spin-ghost { font-size: 10px; opacity: .34; }
 .fixture-match [data-opposition-league] strong { color: var(--gold); }
 .fixture-match .opposition-spin:focus-visible { outline: 1px solid var(--gold); outline-offset:-1px; }
-/* Keep the three dials in the same row even in the narrow simulator menu. */
+/* Keep the four match settings in the same row even in the narrow simulator menu. */
 .menu-hero-stack > .menu-fixture.lighting-fixture,
 .menu-fixture.menu-fixture-labeled.lighting-fixture {
   display: grid;
-  grid-template-columns: repeat(3,minmax(0,1fr));
+  container: match-options / inline-size;
+  grid-template-columns: minmax(0,1fr) minmax(0,1.55fr) minmax(0,1fr) minmax(0,.8fr);
   gap: 2px;
   align-items: center;
   overflow: hidden;
@@ -1112,17 +1113,33 @@ html.club-name-glow-off .club-line {
   align-self: center;
 }
 #fixture-venue {
-  flex: 0 1 46%;
+  width: 100%;
   min-width: 0;
-  max-width: 48%;
-  padding: 1px 3px;
+  height: 38px;
+  padding: 0;
   font: inherit;
-  font-size: clamp(10px,1.6vh,13px);
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+  text-align-last: center;
   color: var(--gold);
   background: transparent;
   border: 0;
   cursor: pointer;
   text-overflow: ellipsis;
+}
+@media (max-width:820px), (max-height:700px) {
+  #fixture-venue { height:25px; font-size:11px; appearance:none; }
+}
+@container match-options (max-width: 320px) {
+  .menu-hero-stack .menu-fixture.lighting-fixture :is(.fixture-section-label,.lighting-length-label),
+  .menu-hero-stack .lighting-fixture .time-spin strong,
+  #fixture-venue {
+    font-size:clamp(9px,3.55cqw,11px);
+    letter-spacing:0;
+  }
+  .lighting-half-slot { width:100%; min-width:0; }
+  .menu-hero-stack .lighting-fixture .lighting-half-slot .time-spin { min-width:0; width:100%; }
 }
 #fixture-venue option { color: var(--paper); background: #10251f; }
 
@@ -1700,7 +1717,6 @@ html.club-name-glow-off .club-line {
   flex: 1;
   min-width: 0;
 }
-.char-panel-kit,
 .char-panel-miteam {
   display: flex;
   flex-direction: column;
@@ -1938,35 +1954,35 @@ html.club-name-glow-off .club-line {
   }
 }
 /* Match kit fitting room */
-.char-panel-kit {
-  width:min(1080px,96vw); min-width:0; max-width:none;
-  height:min(88dvh,810px); max-height:none; gap:12px;
-  background:linear-gradient(120deg,#10251f,#071611 75%);
-  border:1px solid #bca47888;
+.team-pitch.team-pitch-panel.kit-pitch {
+  padding: 5px;
+  border-color: #bca47888;
+  background: linear-gradient(120deg,#10251f,#071611 75%);
+  container-type:size;
+  container-name:kit;
 }
 .kit-select-body {
-  display:grid; grid-template-columns:clamp(210px,27%,305px) 1fr;
-  min-height:0; flex:1; gap:18px;
+  display:grid; width:100%; min-width:0; min-height:0;
+  grid-template-rows:minmax(0,1fr) auto; gap:6px;
 }
-.kit-select-main { display:flex; flex-direction:column; justify-content:safe center; gap:16px; overflow:auto; }
+.kit-studio { grid-row:1; }
+.kit-select-main { display:grid; min-width:0; gap:5px; }
 .kit-select-head { display:flex; align-items:center; justify-content:space-between; color:var(--gold); font:bold 12px system-ui; letter-spacing:.15em; }
 .kit-select-summary-choice { font-size:10px; color:#d5e7db; letter-spacing:.08em; }
-.kit-cards { display:grid; gap:9px; }
-.char-panel-kit .kit-card {
-  width:100%; display:grid; grid-template-columns:26% 1fr auto; gap:12px;
-  text-align:left; align-items:center; margin:0; padding:clamp(9px,1.8vh,20px) 12px;
-  color:#f4f4ec; border:1px solid #ffffff25; border-radius:10px;
+.kit-cards { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px; }
+.kit-pitch .kit-card {
+  width:100%; min-width:0; display:flex; flex-direction:column;
+  align-items:center; justify-content:center; gap:3px; padding:6px 2px; margin:0;
+  color:#f4f4ec; border:1px solid #ffffff25; border-radius:8px;
   background:#ffffff06; text-transform:none; font-family:system-ui,sans-serif;
 }
-.char-panel-kit .kit-card:hover { background:#ffffff10; }
-.char-panel-kit .kit-card.on { border-color:#ddbe82; background:linear-gradient(110deg,#1f5645,#15382e); }
-.kit-card svg { width:100%; max-height:80px; filter:drop-shadow(0 4px 3px #0005); }
-.kit-card strong { font-size:clamp(16px,2vw,21px); line-height:1.2; letter-spacing:.01em; }
-.kit-card small { display:block; font-size:12px; letter-spacing:0; color:#c0d0c9; margin:3px 0 9px; }
-.kit-thread { display:flex; width:72px; height:7px; gap:2px; }
+.kit-pitch .kit-card:hover { background:#ffffff10; }
+.kit-pitch .kit-card.on { border-color:#ddbe82; background:linear-gradient(110deg,#1f5645,#15382e); }
+.kit-card svg { height:clamp(26px,9cqh,60px); width:100%; filter:drop-shadow(0 4px 3px #0005); }
+.kit-card strong { font-size:clamp(12px,3cqw,16px); line-height:1.2; letter-spacing:.01em; }
+.kit-card small,.kit-check { display:none; }
+.kit-thread { display:flex; width:min(54px,18cqw); height:5px; gap:2px; margin:4px auto 0; }
 .kit-thread i { flex:1; box-shadow:inset 0 0 0 1px #ffffff38; border-radius:2px; }
-.kit-check { display:grid; place-items:center; width:18px; height:18px; border-radius:50%; border:1px solid #ffffff40; font:bold 13px system-ui; }
-.on .kit-check { background:#e3c78d; color:#0a2019; }
 .kit-status { margin:0; color:#b6d3c6; font:13px system-ui; }
 .kit-status.warning { color:#ffcb89; }
 .kit-studio {
@@ -1988,31 +2004,22 @@ html.club-name-glow-off .club-line {
 .kit-angles { display:flex; justify-content:center; gap:3px; padding:0 0 14px; }
 .kit-angles button { width:auto; margin:0; border:0; padding:8px 16px; border-radius:6px; color:#c7d6ce; background:#0a1e19; font:600 13px system-ui; }
 .kit-angles button[aria-pressed=true] { background:#dfc48c; color:#10241f; }
-.char-panel-kit .char-modes,.char-panel-kit .char-nav { flex:none; margin:0; }
-@media(max-width:720px) and (orientation:portrait) {
-  .char-panel-kit { padding:10px; gap:8px; height:96dvh; overflow:auto; }
-  .kit-select-body { grid-template-columns:1fr; grid-template-rows:minmax(224px,1fr) auto; min-height:362px; gap:8px; }
-  .kit-studio { grid-row:1; }
-  .kit-select-main { gap:6px; }
-  .kit-select-head,.kit-check,.kit-card small { display:none; }
-  .kit-cards { grid-template-columns:repeat(3,1fr); gap:5px; }
-  .char-panel-kit .kit-card { display:flex; flex-direction:column; text-align:center; padding:6px; gap:1px; }
-  .kit-card svg { height:38px; }
-  .kit-thread { margin:5px auto 0; }
-  .kit-club { padding:7px 3px; gap:4px; }
-  .kit-angles { padding-bottom:6px; }
-  .kit-status { text-align:center; }
+.kit-pitch .kit-club { padding:6px 3px; gap:4px; }
+.kit-pitch .kit-club b { font-size:clamp(10px,3cqw,14px); }
+.kit-pitch .kit-angles { padding:3px; }
+.kit-pitch .kit-angles button { font-size:12px; padding:5px 2.5cqw; }
+.kit-pitch .kit-status { text-align:center; font-size:11px; }
+@container kit (max-height: 400px) {
+  .kit-select-main .kit-select-head,.kit-status:not(.warning),.kit-card svg,.kit-club i { display:none; }
+  .kit-select-body,.kit-select-main { gap:2px; }
+  .kit-pitch .kit-club,.kit-pitch .kit-card { padding:2px; }
+  .kit-club .team-badge { max-width:18px; max-height:18px; }
 }
-@media(max-height:590px) and (orientation:landscape) {
-  .char-panel-kit { height:98dvh; padding:6px 10px; gap:4px; overflow:auto; }
-  .kit-select-body { min-height:205px; gap:8px; }
-  .kit-select-main,.kit-cards { gap:5px; }
-  .char-panel-kit .kit-card { padding:4px 9px; }
-  .kit-card svg { height:40px; }
-  .kit-card small { display:none; }
-  .kit-club,.kit-angles { padding:3px; }
-  .kit-angles button { padding:4px 10px; }
+@container kit (max-width: 300px) {
+  .kit-club .team-badge,.kit-club i { display:none; }
+  .kit-pitch .kit-angles button { font-size:10px; padding:4px; }
 }
+
 .team-select-head {
   display: grid;
   /* Crest + name take the left share; toolbar keeps the right. */

@@ -811,7 +811,7 @@ describe("character select", () => {
     expect(Math.hypot(nx, ny)).toBeGreaterThanOrEqual(0.98);
   });
 
-  it("opens a dedicated Kit Select panel with HOME/AWAY on the team-name line", () => {
+  it("keeps the squad and substitutes around Kit Select in the pitch area", () => {
     const host = document.createElement("div");
     const view = new CharacterSelect(host);
     const team = {
@@ -843,8 +843,10 @@ describe("character select", () => {
     view.setControlMode("KIT");
     view.render();
     expect(view.controlMode).toBe("KIT");
-    expect(view.root.querySelector(".char-panel-kit")).toBeTruthy();
-    expect(view.root.querySelector(".team-pitch")).toBeNull();
+    expect(view.root.querySelector(".team-roster + .team-pitch.kit-pitch + .team-bench")).toBeTruthy();
+    expect(view.root.querySelector(".team-pitch .kit-preview-host")).toBeTruthy();
+    expect(view.root.querySelector(".team-pitch .pitch-slot")).toBeNull();
+    expect(view.root.querySelector('[data-char="mode-kit"].on')).toBeTruthy();
     expect(view.root.querySelector(".kit-preview-host")).toBeTruthy();
     const title = view.root.querySelector(".kit-cards");
     expect(view.root.querySelectorAll("[data-angle]")).toHaveLength(3);
@@ -858,7 +860,7 @@ describe("character select", () => {
     expect(view.root.querySelector(".kit-select-summary-choice")?.textContent).toBe("AWAY");
     view.setContext("pause");
     view.render();
-    expect(view.root.querySelector(".char-panel-kit")).toBeNull();
+    expect(view.root.querySelector(".kit-pitch")).toBeNull();
     expect(view.root.textContent).not.toContain("KIT SELECT");
   });
 

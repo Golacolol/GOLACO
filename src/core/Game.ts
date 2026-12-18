@@ -191,6 +191,7 @@ export class Game {
     };
     this.menu.onPredictionsRefresh = () => this.paintMainMenu();
     this.chars = new CharacterSelect(this.ui);
+    this.chars.onKitRendered = () => this.refreshKitPanelPreview();
     this.chars.onPlayerImagesChange = (enabled) => {
       this.save.data.settings.usePlayerImages = enabled;
       this.save.save();
@@ -216,8 +217,7 @@ export class Game {
     applyClubNameAppearance(this.save.data.settings);
     this.applyInfoOverlaysSetting();
     this.input.keyboard.setBindings(this.save.data.settings.keyBindings);
-    this.audio.setVolume(this.save.data.settings.masterVolume);
-    this.audio.setEnabled(this.save.data.settings.audioEnabled !== false);
+    this.applyAudioSettings();
     this.bindUi();
     this.canvas.addEventListener("pointerdown", this.onPitchPointer);
     window.addEventListener("keydown", (e) => {
@@ -281,6 +281,13 @@ export class Game {
     this.applyUrlParams();
     if (this.appState === AppState.MAIN_MENU) this.applyMenuEnvironment();
     this.loop.start();
+  }
+
+  private applyAudioSettings(): void {
+    const settings = this.save.data.settings;
+    this.audio.setExtraMatchSounds(settings.extraMatchSounds === true);
+    this.audio.setVolume(settings.masterVolume);
+    this.audio.setEnabled(settings.audioEnabled !== false);
   }
 
   private bindUi(): void {
@@ -547,8 +554,7 @@ export class Game {
         this.enterCasualFixtures();
         applyTitleFont(this.save.data.settings.titleFont);
         applyClubNameAppearance(this.save.data.settings);
-        this.audio.setVolume(this.save.data.settings.masterVolume);
-        this.audio.setEnabled(this.save.data.settings.audioEnabled !== false);
+        this.applyAudioSettings();
         if (this.match) {
           this.settings.render(this.save.data.settings, this.db.advertising);
         } else if (this.menu.panel === "options" && this.menu.optionsSection) {
@@ -588,8 +594,7 @@ export class Game {
       this.applyGraphics();
       applyTitleFont(this.save.data.settings.titleFont);
       applyClubNameAppearance(this.save.data.settings);
-      this.audio.setVolume(this.save.data.settings.masterVolume);
-      this.audio.setEnabled(this.save.data.settings.audioEnabled !== false);
+      this.applyAudioSettings();
       if (this.match) {
         this.match.homeHudRing = this.save.data.settings.homeHudRing;
         this.match.awayHudRing = this.save.data.settings.awayHudRing;
@@ -1627,7 +1632,6 @@ export class Game {
         this.scene.remove(this.preview);
         this.preview = null;
       }
-      this.refreshKitPanelPreview();
       return;
     }
     this.kitPreview.dispose();

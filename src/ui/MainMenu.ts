@@ -218,6 +218,17 @@ export class MainMenu {
                 <span class="meta fixture-section-label">Lighting</span>
                 <span class="time-spin" data-lighting-spin tabindex="0" role="button"></span>
               </div>
+              <div class="lighting-stadium">
+                <label class="meta fixture-section-label" for="fixture-venue">Stadium</label>
+                <select id="fixture-venue" aria-label="Match stadium" title="Choose stadium">
+                  <option value="">${club.venueOverride ? "Fixture ground" : escapeHtml(club.matchGround.name)}</option>
+                  ${["home_park","san_siro","wembley","stadio_olimpico"].map(id=>{
+                    const venue=db.stadiums?.get(id);
+                    if (!venue || (!club.venueOverride && club.matchGround.id===id)) return "";
+                    return `<option value="${id}"${club.venueOverride===id?" selected":""}>${escapeHtml(venue.name)}</option>`;
+                  }).join("")}
+                </select>
+              </div>
               <div class="lighting-weather">
                 <span class="meta fixture-section-label">Weather</span>
                 <span class="time-spin" data-weather-spin tabindex="0" role="button"></span>
@@ -233,14 +244,6 @@ export class MainMenu {
               <div class="fixture-match-main">
                 <div class="fixture-detail-row">
                   <span class="meta">${fixture.competition} · ${view.kickOffTime || DEFAULT_KICK_OFF_TIME}</span>
-                  <select id="fixture-venue" aria-label="Match stadium" title="Choose stadium">
-                    <option value="">${club.venueOverride ? "Fixture ground" : escapeHtml(club.matchGround.name)}</option>
-                    ${["home_park","san_siro","wembley","stadio_olimpico"].map(id=>{
-                      const venue=db.stadiums?.get(id);
-                      if (!venue || (!club.venueOverride && club.matchGround.id===id)) return "";
-                      return `<option value="${id}"${club.venueOverride===id?" selected":""}>${escapeHtml(venue.name)}</option>`;
-                    }).join("")}
-                  </select>
                 </div>
                 <div class="fixture-teams-row">
                   <button type="button" class="fixture-copy" data-id="next" aria-label="Play next fixture ${home.abbreviation} vs ${away.abbreviation}">

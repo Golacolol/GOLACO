@@ -650,6 +650,7 @@ export class CharacterSelect {
   oppositionOptions: { id: string; label: string }[] = [];
   oppositionTeamId = "";
   onOppositionChange: ((teamId: string) => void) | null = null;
+  onKitRendered?: () => void;
   /** Prematch only — AUTO follows clash rules; HOME/AWAY force the strip. */
   kitChoice: KitChoice = "auto";
   /** Opponent home kit for clash preview on the Kit Select row. */
@@ -1678,11 +1679,9 @@ export class CharacterSelect {
     const list = this.root.querySelector<HTMLElement>(".team-roster-list");
     const rosterScroll = list?.scrollTop ?? 0;
     this.root.hidden = false;
-    // KIT keeps its own panel; PLAYER / SETUP / TEAM all share the formation shell,
-    // with PLAYER SELECT and Flick/Foosball settings replacing the pitch area only.
-    if (this.controlMode === "KIT") this.renderKit();
-    else if (this.controlMode === "MITEAM") this.renderMiTeamSettings();
+    if (this.controlMode === "MITEAM") this.renderMiTeamSettings();
     else this.renderTeam();
+    if (this.controlMode === "KIT") this.onKitRendered?.();
     const restored = this.root.querySelector<HTMLElement>(".team-roster-list");
     if (restored && rosterScroll > 0) restored.scrollTop = rosterScroll;
     requestAnimationFrame(() => {
@@ -2297,9 +2296,9 @@ export class CharacterSelect {
     return false;
   }
 
-  private renderKit(): void {
+  private kitPitchHtml(): string {
     const team = this.userMatchTeam ?? this.teamRecord;
-    if (!team) return this.renderTeam();
+    if (!team) return "";
     const home = teamHomeKit(team), away = teamResolvedAwayKit(team);
     const auto = this.selectedMatchKit("auto")!;
     const selected = this.selectedMatchKit()!;
@@ -2310,8 +2309,8 @@ export class CharacterSelect {
     const badge = (club:TeamRecord,kit:TeamKit) => `<span class="kit-club">
       ${teamBadgeHtml(club,{size:30})}<b>${escapeHtml(club.name)}</b>
       <i style="background:${escapeHtml(kit.shirt)}"></i></span>`;
-    this.root.innerHTML = `
-      <div class="char-panel char-panel-kit">
+    return `
+      <div class="team-pitch team-pitch-panel kit-pitch" aria-label="Kit select">
         <div class="kit-select-body">
           <div class="kit-select-main">
             <div class="kit-select-head">MATCH KIT <span class="kit-select-summary-choice">${this.kitChoice.toUpperCase()}</span></div>
@@ -2333,22 +2332,22 @@ export class CharacterSelect {
             </div>
           </div>
         </div>
-        ${this.modeNavHtml("KIT")}
       </div>`;
   }
 
   private renderTeam(): void {
-    // Tabletop SETUP and football PLAYER SELECT reuse this shell; only the centre well changes.
+    // Player, kit and tabletop views share the formation header and side lists.
     // Flickball / Foosball default to the pitch — never silently jump into SETUP.
     if (this.tabletopKind && this.controlMode === "PLAYER") this.controlMode = "TEAM";
     const form = getFormation(this.formation);
     const bySlot = new Map(this.xi.map((row) => [row.slot, row]));
     const selected = this.current();
     const selectedId = selected.player.id;
+    const kitMode = this.controlMode === "KIT" && this.showKitUi();
     const overlayMode =
       this.purpose !== "spot" &&
       this.context === "select" &&
-      (this.controlMode === "PLAYER" || (this.controlMode === "SETUP" && !!this.tabletopKind));
+      (kitMode || this.controlMode === "PLAYER" || (this.controlMode === "SETUP" && !!this.tabletopKind));
     const spotHint =
       this.purpose === "spot"
         ? `<p class="hint spot-pick-hint">Pick the taker on the pitch or squad list, then SELECT to place the kick.</p>`
@@ -2368,7 +2367,7 @@ export class CharacterSelect {
               </select>
             </label>`
         : "";
-    const pitchWell = overlayMode
+    const pitchWell = kitMode ? this.kitPitchHtml() : overlayMode
       ? `<div class="team-pitch team-pitch-panel" aria-label="${
           this.controlMode === "SETUP" ? "Match settings" : "Player select"
         }">${
@@ -2519,7 +2518,7 @@ export class CharacterSelect {
             </div>
           </aside>
         </div>
-        ${this.modeNavHtml(this.controlMode === "KIT" ? "TEAM" : this.controlMode)}
+        ${this.modeNavHtml(this.controlMode)}
       </div>
       ${this.squadEditDialogHtml()}
     `;
@@ -2933,7 +2932,7 @@ export class CharacterSelect {
 
   private onPitchPointerDown(e: PointerEvent): void {
     if (e.button !== 0) return;
-    if (this.chalkMode) {
+    if (this.chalkMode && this.controlMode==="TEAM") {
       const pitchEl = (e.target as HTMLElement).closest<HTMLElement>(".team-pitch");
       if (!pitchEl || !this.root.contains(pitchEl)) return;
       e.preventDefault();

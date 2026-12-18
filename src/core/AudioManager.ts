@@ -14,6 +14,7 @@ export class AudioManager {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
   private readonly effects = new Map<Effect,HTMLAudioElement>();
+  private extras = false;
   private chantIn = 16;
   private swellCooldown = 0;
   private reactionCooldown = 0;
@@ -66,6 +67,14 @@ export class AudioManager {
     this.ensureContext();
     if (this.gestureUnlocked) void this.warmSilentStadium();
     if (this.matchAmbienceActive && !this.stadiumSuspended) void this.playStadiumBed();
+  }
+
+  setExtraMatchSounds(enabled:boolean): void {
+    this.extras=enabled;
+    if (enabled) return;
+    for (const [key,el] of this.effects) if (key!=="restart" && !el.paused) el.pause();
+    this.chantIn=16;
+    this.swellCooldown=this.reactionCooldown=0;
   }
 
   setVolume(v: number): void {
@@ -185,7 +194,7 @@ export class AudioManager {
   }
 
   private playEffect(key: Effect): void {
-    if (!this.enabled || this.stadiumSuspended) return;
+    if (!this.enabled || this.stadiumSuspended || (!this.extras && key!=="restart")) return;
     const [file,gain] = EFFECTS[key];
     let el = this.effects.get(key);
     if (!el) {
@@ -208,7 +217,7 @@ export class AudioManager {
 
   // Count live seconds only. A sustained attack earns one swell, not one per touch.
   updateCrowd(dt:number, danger:boolean): void {
-    if (!this.matchAmbienceActive || !this.enabled || this.stadiumSuspended) return;
+    if (!this.extras || !this.matchAmbienceActive || !this.enabled || this.stadiumSuspended) return;
     this.reactionCooldown = Math.max(0,this.reactionCooldown-dt);
     this.swellCooldown = Math.max(0,this.swellCooldown-dt);
     this.chantIn -= dt;
@@ -223,7 +232,7 @@ export class AudioManager {
   }
 
   crowdReaction(key:"gasp"|"applause"): void {
-    if (!this.matchAmbienceActive || !this.enabled || this.stadiumSuspended || this.reactionCooldown>0) return;
+    if (!this.extras || !this.matchAmbienceActive || !this.enabled || this.stadiumSuspended || this.reactionCooldown>0) return;
     this.quietTerraces();
     this.playEffect(key);
     this.reactionCooldown=2.4;
@@ -233,10 +242,11 @@ export class AudioManager {
 
   whistle(phase: keyof typeof WHISTLES = "restart"): void {
     if (phase==="half" || phase==="full") this.quietTerraces();
-    this.playEffect(phase);
+    this.playEffect(this.extras ? phase : "restart");
   }
 
   goal(section: "HOME" | "AWAY"): void {
+    if (!this.extras) return;
     this.quietTerraces();
     this.reactionCooldown=4;
     this.chantIn=18;

@@ -79,6 +79,7 @@ export interface SavedSettings {
   ballScale: number;
   leagueProgression: boolean;
   audioEnabled: boolean;
+  extraMatchSounds: boolean;
 }
 
 export interface SaveData {
@@ -190,6 +191,7 @@ export const DEFAULT_SETTINGS: SavedSettings = {
   ballScale: 1,
   leagueProgression: false,
   audioEnabled: true,
+  extraMatchSounds: false,
 };
 
 export class SaveManager {

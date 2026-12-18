@@ -9,6 +9,8 @@ export class Precipitation {
   private phases: number[] = [];
   private mode: "none" | "rain" | "snow" = "none";
   private density = 1;
+  private drizzle = false;
+  private wind = 0;
   private acc = 0;
 
   constructor() {
@@ -28,6 +30,8 @@ export class Precipitation {
 
   configure(env: EnvironmentPreset, graphics: "LOW" | "MEDIUM" | "HIGH" | "VERY_HIGH" = "HIGH"): void {
     this.mode = env.precipitation;
+    this.drizzle = env.weather==="DRIZZLE";
+    this.wind = env.windZ;
     const cap = graphics === "LOW" ? 0 : graphics === "MEDIUM" ? 0.55 : 1;
     this.density = env.precipDensity * cap;
     if (this.rain) this.rain.count = this.mode === "rain" ? Math.floor(420 * this.density) : 0;
@@ -43,16 +47,21 @@ export class Precipitation {
     const mesh = this.mode === "rain" ? this.rain : this.snow;
     if (!mesh) return;
     const n = mesh.count;
-    const fall = this.mode === "rain" ? 28 : 6.5;
-    const spread = this.mode === "rain" ? 22 : 18;
+    // Keep the top of the shower above elevated cameras. Wrap only at the turf.
+    const snow = this.mode==="snow";
+    const ceiling = Math.max(32,cam.y+14);
+    const speed = snow ? 2.2 : this.drizzle ? 10 : 17;
+    const cx = cam.x*.68, cz = cam.z*.68;
     for (let i = 0; i < n; i++) {
-      this.phases[i] = (this.phases[i] + step * (0.15 + (i % 7) * 0.02)) % 1;
-      const px = cam.x + ((i * 17) % 40 - 20) * (spread / 20);
-      const pz = cam.z + ((i * 13) % 36 - 18) * (spread / 18) - 8;
-      const py = 14 - this.phases[i] * fall;
-      this.dummy.position.set(px, py, pz);
-      this.dummy.rotation.z = this.mode === "rain" ? 0.15 : 0;
-      this.dummy.scale.setScalar(this.mode === "snow" ? 1 + (i % 5) * 0.12 : 1);
+      const velocity = speed*(.85+(i%7)*.05);
+      const phase = this.phases[i] = (this.phases[i]+step*velocity/ceiling)%1;
+      const x = cx + ((i*73)%421/421-.5)*60;
+      const z = cz + ((i*137)%421/421-.5)*56;
+      const drift = this.wind*(phase-.5)*(snow ? 5 : 2);
+      this.dummy.position.set(x+(snow ? .5*Math.sin(phase*24+i) : 0),
+        .05+(1-phase)*ceiling,z+drift);
+      this.dummy.rotation.x = snow ? 0 : -Math.atan2(this.wind*2,ceiling);
+      this.dummy.scale.setScalar(snow ? 1+(i%5)*.12 : this.drizzle ? .6 : 1);
       this.dummy.updateMatrix();
       mesh.setMatrixAt(i, this.dummy.matrix);
     }

@@ -290,6 +290,8 @@ export class SettingsMenu {
         <section class="settings-section">
           <h3>Audio</h3>
           <label class="check"><input id="audio-on" type="checkbox" ${settings.audioEnabled !== false ? "checked" : ""}/> Enable audio</label>
+          <label class="check"><input id="extra-match-sounds" type="checkbox" ${settings.extraMatchSounds ? "checked" : ""}/> Extra match sounds</label>
+          <p class="hint">Adds chants, crowd reactions, goal roars and distinct kick-off, half-time and full-time whistles.</p>
           <label class="settings-range">Master volume
             <input id="vol" type="range" min="0" max="100" step="1" value="${Math.round((settings.masterVolume ?? 0.7) * 100)}" />
             <span class="settings-range-value" data-vol>${Math.round((settings.masterVolume ?? 0.7) * 100)}%</span>
@@ -582,6 +584,8 @@ export class SettingsMenu {
     if (passTarget) out.showPassTargetHighlight = passTarget.checked;
     const audioOn = root.querySelector("#audio-on") as HTMLInputElement | null;
     if (audioOn) out.audioEnabled = audioOn.checked;
+    const extras = root.querySelector<HTMLInputElement>("#extra-match-sounds");
+    if (extras) out.extraMatchSounds = extras.checked;
     const vol = root.querySelector("#vol") as HTMLInputElement | null;
     if (vol) out.masterVolume = Math.min(1, Math.max(0, Number(vol.value) / 100));
     const gfx = root.querySelector("#gfx") as HTMLSelectElement | null;

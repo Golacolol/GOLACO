@@ -63,8 +63,8 @@ describe("MainMenu LEAGUE mode button", () => {
     return menu;
   }
 
-  it("offers the fixture venue and three guest grounds on the match row",()=>{
-    const picker=paint(false).root.querySelector<HTMLSelectElement>(".fixture-detail-row #fixture-venue")!;
+  it("offers the fixture venue and three guest grounds after Lighting",()=>{
+    const picker=paint(false).root.querySelector<HTMLSelectElement>(".lighting-main + .lighting-stadium #fixture-venue")!;
     expect(picker.value).toBe("");
     expect(Array.from(picker.options,o=>o.textContent)).toEqual([
       "Home Park","San Siro","Wembley","Stadio Olimpico",
@@ -140,7 +140,7 @@ describe("MainMenu LEAGUE mode button", () => {
     expect(menu.root.querySelector("[data-kit-spin]")?.textContent).toMatch(/Home/);
     expect(menu.root.querySelector(".fixture-section-label")?.textContent).toBe("Gameplay");
     const labels = [...menu.root.querySelectorAll(".fixture-section-label")].map((el) => el.textContent);
-    expect(labels).toEqual(["Gameplay", "Lighting", "Weather"]);
+    expect(labels).toEqual(["Gameplay", "Lighting", "Stadium", "Weather"]);
     expect(menu.root.querySelector(".lighting-length-label")?.textContent).toBe("Length");
     expect(menu.root.querySelector(".fixture-match [data-opposition-spin]")).toBeTruthy();
     expect(menu.root.querySelector("[data-lighting-spin] strong")?.textContent).toBe("EVENING");
@@ -150,8 +150,9 @@ describe("MainMenu LEAGUE mode button", () => {
     expect(menu.root.querySelector(".fixture-teams-row [data-half-spin]")).toBeNull();
     const lightingKids = [...menu.root.querySelector(".lighting-fixture")!.children].map((el) => el.className);
     expect(lightingKids[0]).toContain("lighting-main");
-    expect(lightingKids[1]).toContain("lighting-weather");
-    expect(lightingKids[2]).toContain("lighting-length-group");
+    expect(lightingKids[1]).toContain("lighting-stadium");
+    expect(lightingKids[2]).toContain("lighting-weather");
+    expect(lightingKids[3]).toContain("lighting-length-group");
     const lengthKids = [...menu.root.querySelector(".lighting-length-group")!.children].map((el) => el.className);
     expect(lengthKids[0]).toContain("lighting-length-label");
     expect(lengthKids[1]).toContain("lighting-half-slot");
