@@ -60,17 +60,19 @@ describe("match camera tracking", () => {
     expect(framed.targetY).toBeGreaterThan(80);
   });
 
-  it("does not yaw a bird's-eye camera for celebrations", () => {
-    const framed = computeCameraTarget(
-      "BIRD",
-      "PLAYER",
-      { x: 40, z: 20 },
-      { x: 44, z: 24, facing: Math.PI / 4 },
-      FootballState.GOAL_CELEBRATION,
-    );
-    expect(framed.targetX).toBeCloseTo(40);
-    expect(framed.targetZ).toBeCloseTo(20);
-    expect(framed.targetY).toBeGreaterThan(30);
+  it.each(["BIRD", "BIRD_FAR"] as const)("follows the scorer overhead in %s and returns at kick-off", mode => {
+    const ball = {x:54,z:1};
+    const scorer = {x:44,z:24,facing:Math.PI/4};
+    const opts = {birdZoom:1.6};
+    const regular = computeCameraTarget(mode,"BALL",ball,null,FootballState.PLAYING,opts);
+    const impact = computeCameraTarget(mode,"BALL",ball,null,FootballState.GOAL_CELEBRATION,opts);
+    expect(impact).toEqual(regular);
+    const framed = computeCameraTarget(mode,"BALL",ball,scorer,FootballState.GOAL_CELEBRATION,opts);
+    expect(framed).toMatchObject({targetX:44,targetZ:24,lookX:44,lookZ:24,lookY:0});
+    if (mode === "BIRD") expect(framed.targetY).toBeCloseTo(regular.targetY);
+    else expect(framed.targetY).toBeLessThan(regular.targetY);
+    const restart = computeCameraTarget(mode,"BALL",{x:0,z:0},scorer,FootballState.KICK_OFF,opts);
+    expect(restart).toMatchObject({targetX:0,targetZ:0,targetY:regular.targetY});
   });
 
   it("follows a celebrating scorer from behind toward the corner", () => {

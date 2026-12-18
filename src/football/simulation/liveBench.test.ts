@@ -286,7 +286,7 @@ describe("watching a live fixture", () => {
           match["handleActions"](match["readShotButton"](intent),1/60);
         }
         expect(match.stats.shots).toBe(1);
-        expect(match.ball.vx).toBeGreaterThan(24);
+        expect(match.ball.vx).toBeGreaterThan(27);
         let peak=0;
         for(let i=0;i<100 && match.ball.x<HALF_LENGTH;i++) {
           match["applyAftertouchWindow"](new InputIntent(),1/60);
@@ -411,6 +411,52 @@ describe("watching a live fixture", () => {
     expect(shots).toBeGreaterThan(0);
     expect(clearances).toBeGreaterThan(0);
   },30000);
+  it.each([-1,1])("carries a goal into the net at end %i without scoring twice", async end => {
+    const match = await watchFixture();
+    try {
+      match.startPlay();
+      match["clearOwner"]();
+      match.state = FootballState.AUTOPLAY;
+      Object.assign(match.ball,{x:end*(HALF_LENGTH+.2),y:1.4,z:1,vx:end*30,vy:2,vz:3});
+      match["checkRestarts"]();
+      expect(match.state).toBe(FootballState.GOAL_CELEBRATION);
+      const input = new InputIntent();
+      for (let i=0;i<12;i++) match.update(1/60,input);
+      expect(match.ball.x*end).toBeGreaterThan(HALF_LENGTH+1.45);
+      expect(match.ball.vx*end).toBeLessThan(0);
+      for (let i=0;i<65;i++) match.update(1/60,input);
+      expect(match.ball.x*end).toBeGreaterThan(HALF_LENGTH+.25);
+      expect(match.homeScore+match.awayScore).toBe(1);
+    } finally { match.dispose(); }
+  });
+
+  it.each(["home","away"] as const)("allows a pressured %s defender to clear a parry first time", async side => {
+    const match = await watchFixture();
+    try {
+      match.startPlay();
+      match.autoplay = true;
+      match["clearOwner"]();
+      const defender = match[side].players.find(p => p.slot.includes("CB"))!;
+      const keeper = match[side].gk();
+      const forward = match[side === "home" ? "away" : "home"].players.find(p => !p.isGK)!;
+      const sign = defender.attackSign;
+      const x = keeper.ownGoalX() + 6*sign;
+      for (const p of match.allPlayers()) if (!p.isGK) p.x = 0;
+      keeper.keeperReset = 1;
+      Object.assign(defender,{x,z:4.4,kickTimer:0,ballControlLockout:0});
+      Object.assign(match.ball,{x,y:.5,z:4,vx:6*sign,vy:1,vz:12,lastTouchSide:side,lastTouchId:keeper.id});
+      expect(match["tryReboundClearance"]()).toBe(false);
+      Object.assign(forward,{x,z:4.05});
+      expect(match["tryReboundClearance"]()).toBe(false);
+      forward.z = 6;
+      match["updatePossession"]();
+      expect(match.ball.lastTouchId).toBe(defender.id);
+      expect(match.ball.vx*sign).toBeGreaterThan(0);
+      expect(match.ball.vz).toBeGreaterThan(16);
+      expect(match.ball.ownerId).toBeNull();
+    } finally { match.dispose(); }
+  });
+
   it.each(["home","away"] as const)("recovers a rolling rebound after the %s keeper touched it", async side => {
     const match = await watchFixture();
     try {

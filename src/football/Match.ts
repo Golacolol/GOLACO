@@ -60,7 +60,7 @@ import {
   type SetPieceKind,
 } from "./ai/SetPieceAI";
 import { Ball } from "./ball/Ball";
-import { clampBallSoft, motionCopy, headerKick, hitGoalFrame, inGoal, kickBall, outOfPitch, stepBall, shapeFlight } from "./ball/BallPhysics";
+import { clampBallSoft, motionCopy, headerKick, hitGoalFrame, inGoal, kickBall, outOfPitch, stepBall, stepScoredBall, shapeFlight } from "./ball/BallPhysics";
 import {
   aiAftertouchStrengthMul,
   aiCurveSide,
@@ -103,7 +103,7 @@ import {
 } from "./players/FacingControl";
 import { ballSpeed, isLegalStationary, isOutOfWorld, predictLanding } from "./ball/StuckBall";
 import { aimOnGoal, aiShotAimIntent, computeShot, finishAim } from "./ball/ShotModel";
-import { MatchCamera, isPlayerView, nextTrack, nextView, supportsViewZoom, viewLabel } from "./camera/MatchCamera";
+import { MatchCamera, isBirdView, isPlayerView, nextTrack, nextView, supportsViewZoom, viewLabel } from "./camera/MatchCamera";
 import {
   BALL_GRAVITY,
   BALL_RADIUS,
@@ -447,6 +447,7 @@ export class Match {
   private celebrationSteered = false;
   private celebrationRoutine: CelebrationRoutine = "corner";
   private spotResetT = 0;
+  private spotGoal = false;
 
   private db: GameDatabase;
   private miteam: MiTeamSave | null;
@@ -957,9 +958,19 @@ export class Match {
       this.syncVisuals(dt);
       return;
     }
+    if (this.practice === "spot" && this.spotResetT > 0 && this.spotGoal) {
+      this.advanceGoalBall(dt);
+      this.tickSpotKick(dt);
+      this.camera.update(dt, this.ball, this.cameraFocusPlayer(), this.state);
+      this.syncVisuals(dt);
+      return;
+    }
     if (this.state === FootballState.GOAL_CELEBRATION) {
+      this.advanceGoalBall(dt);
       this.updateCelebration(dt, intent);
-      this.camera.update(dt, this.ball, this.celebrationLeader ?? this.cameraFocusPlayer(), this.state);
+      // Let the net impact read before the overhead camera pans to the scorer.
+      const holdNet = isBirdView(this.camera.viewMode) && this.celebrationElapsed < .28;
+      this.camera.update(dt, this.ball, holdNet ? null : this.celebrationLeader ?? this.cameraFocusPlayer(), this.state);
       this.syncVisuals(dt);
       this.drawScoreboard();
       return;
@@ -1172,7 +1183,7 @@ export class Match {
     const homeAI = updateTeamAI(this.allPlayers(), "home", this.ball, homePoss, dt, homeSkip, {
       tuning: this.tuning,
       grip: this.env.playerGripMultiplier,
-      kickOff: aiKickOff, activeDelivery, windZ: this.env.windZ,
+      kickOff: aiKickOff, activeDelivery, incomingShot: this.incomingShot, windZ: this.env.windZ,
       receiverId: !this.incomingShot ? this.passTargetId : null,
       offsideAtRelease: this.offsidePassIds,
       combination: this.combination,
@@ -1192,7 +1203,7 @@ export class Match {
     const awayAI = updateTeamAI(this.allPlayers(), "away", this.ball, homePoss, dt, awaySkip, {
       tuning: this.tuning,
       grip: this.env.playerGripMultiplier,
-      kickOff: aiKickOff, activeDelivery, windZ: this.env.windZ,
+      kickOff: aiKickOff, activeDelivery, incomingShot: this.incomingShot, windZ: this.env.windZ,
       receiverId: !this.incomingShot ? this.passTargetId : null,
       offsideAtRelease: this.offsidePassIds,
       combination: this.combination,
@@ -1246,6 +1257,7 @@ export class Match {
     }
     const homeSave = receivingKeeper === this.home.gk() ? null : updateGoalkeeper(this.home.gk(), this.ball, dt, this.tuning.keeperReactionMultiplier, {
       ...gkOpts.home,
+      opponents: this.away.players,
       exposed: exposed(this.home.gk()),
       corner: this.setPieceDelivery?.kind==="CORNER" && this.setPieceDelivery.takingSide==="away",
       traffic: boxTraffic("home"),
@@ -1255,6 +1267,7 @@ export class Match {
     });
     const awaySave = receivingKeeper === this.away.gk() ? null : updateGoalkeeper(this.away.gk(), this.ball, dt, this.tuning.keeperReactionMultiplier, {
       ...gkOpts.away,
+      opponents: this.home.players,
       exposed: exposed(this.away.gk()),
       corner: this.setPieceDelivery?.kind==="CORNER" && this.setPieceDelivery.takingSide==="home",
       traffic: boxTraffic("away"),
@@ -1524,6 +1537,9 @@ export class Match {
       this.awardOffsideFoul(offsideTouch);
       return;
     }
+    // A first-time clearance needs contact, but no controlled first touch.
+    if (!this.incomingShot && !this.passTargetId && this.ball.y < .94 && speed < 19 &&
+        this.ball.lastTouchId && this.tryReboundClearance()) return;
     // A receiver who has already set their feet can cushion a driven pass.
     // Keep the ordinary loose-ball speed limit for everyone else.
     const receiver = this.passTargetId ? this.playerById(this.passTargetId) : null;
@@ -1592,6 +1608,35 @@ export class Match {
       this.takePossession(contest, wasAerial);
       this.incomingAerial = false;
     }
+  }
+
+  private tryReboundClearance(): boolean {
+    const b = this.ball;
+    const keeper = this.playerById(b.lastTouchId ?? "");
+    if (!keeper?.isGK || keeper.keeperReset <= 0 || Math.abs(b.x-keeper.ownGoalX()) > 16 ||
+        Math.abs(b.z) > 15) return false;
+    const threats = this.opponentsOf(keeper).filter(p => !p.sentOff && !p.isGK &&
+      !this.offsidePassIds.has(p.id) && p.distTo(b.x,b.z) < 4.6);
+    if (!threats.length) return false;
+    const defender = this.allPlayers().filter(p => p.side === keeper.side && !p.isGK && !p.sentOff &&
+      !p.sliding && p.slideRecoverTimer <= 0 && p.kickTimer <= 0 && p.ballControlLockout <= 0 &&
+      (this.autoplay || p !== this.controlled) &&
+      p.distTo(b.x,b.z) < .72 + .32 * stat01(p.attrs.defending))
+      .sort((a,c) => a.distTo(b.x,b.z) - c.distTo(b.x,b.z))[0];
+    if (!defender || threats.some(p => p.distTo(b.x,b.z) + .12 < defender.distTo(b.x,b.z)) ||
+        !this.ballActor.tryClaim("kick",defender.id)) return false;
+    const wide = Math.sign(b.z || b.vz || defender.z || 1);
+    const quality = stat01(defender.attrs.defending);
+    this.releaseDelivery();
+    this.recordOffsidePhase(defender);
+    defender.kickSwingRight = this.preferRightKickFoot(defender, defender.attackSign, wide);
+    defender.strike(.34);
+    kickBall(b, defender.attackSign * (7 + 8*quality), wide * (17 + 4*quality), 4 + 3*quality);
+    b.lastTouchId = defender.id;
+    b.lastTouchSide = defender.side;
+    this.assistCandidate = this.lastPassFrom = null;
+    this.recentPassIds = [];
+    return true;
   }
 
   /** Players currently able to challenge an aerial ball. */
@@ -3258,7 +3303,7 @@ export class Match {
       overcharged: false,
     });
     // Preserve a meaningful power range even for players at the shot-speed cap.
-    if (charged && !isHeader) result.power *= .58 + .42*hold01;
+    if (charged && !isHeader) result.power *= .58 + .42*hold01 + .12*clamp((hold01-.15)/.85,0,1);
     result.dx *= this.tuning.shotErrorMultiplier / Math.max(0.55, touchScale);
     result.dy *= this.tuning.shotErrorMultiplier / Math.max(0.55, touchScale);
     if (alignment < facingKickFloor("shot")) {
@@ -5422,6 +5467,7 @@ export class Match {
     this.goals.push(ev);
     if (this.practice === "spot") {
       this.clearOwner();
+      this.spotGoal = true;
       this.spotResetT = 1.35;
       this.state = this.autoplay ? FootballState.AUTOPLAY : FootballState.PLAYING;
       return;
@@ -5452,6 +5498,11 @@ export class Match {
     this.events.emit("GOAL", { scoringTeam: team, scorerId: scorer.id });
     this.events.emit("CROWD_REACT", { section: team === "home" ? "HOME" : "AWAY", intensity: 1, mood: "cheer" });
     this.clearOwner();
+  }
+
+  private advanceGoalBall(dt: number): void {
+    const impact = stepScoredBall(this.ball, dt);
+    if (impact > 0) this.stadium.hitNet(this.ball.x, this.ball.y, this.ball.z, impact);
   }
 
   private updateCelebration(dt: number, intent: InputIntent): void {
@@ -5699,6 +5750,7 @@ export class Match {
   setupSpotKick(x: number, z: number): void {
     this.practice = "spot";
     this.clock.running = false;
+    this.spotGoal = false;
     this.spotResetT = 0;
     const placed = resolveSpotKick(x, z, this.userSide);
     this.spotKick = placed;

@@ -299,6 +299,8 @@ html, body, #app { margin: 0; height: 100%; overflow: hidden; background: #04110
 }
 .hud-player-sheet .sheet-num { color: var(--gold); font-size: 22px; font-weight: 800; text-align: center; }
 .hud-player-sheet .sheet-name {
+  font-size: 13px;
+  line-height: 1.2;
   text-align: center;
   font-weight: 800;
   letter-spacing: 0.06em;
@@ -435,6 +437,8 @@ html, body, #app { margin: 0; height: 100%; overflow: hidden; background: #04110
 .hud-card .pos,
 .hud-card .ovr { flex: 0 0 auto; }
 .hud-card .name {
+  font-size: clamp(10px, 1vw, 11px);
+  line-height: 1.15;
   font-weight: 800;
   letter-spacing: 0.05em;
   flex: 1 1 auto;
@@ -549,8 +553,9 @@ html, body, #app { margin: 0; height: 100%; overflow: hidden; background: #04110
   }
   #radar-canvas { width: clamp(72px, 22vw, 110px); }
   .hud-card .tag { font-size: 8px; }
-  .hud-card .name { letter-spacing: 0.02em; }
+  .hud-card .name { font-size: 10px; letter-spacing: 0.02em; }
   .hud-card .pos { display: none; }
+  .hud-card .ovr { position: absolute; right: 6px; top: 5px; font-size: 8px; }
   .hud-player-sheet .sheet-num { font-size: 18px; }
   .hud-player-sheet .sheet-name { font-size: 12px; letter-spacing: 0.03em; }
   .hud-player-sheet .profile-hex-svg { width: min(84px, 100%); }
@@ -3814,14 +3819,15 @@ select.formation-chip.formation-select option {
   .char-select .team-roster {
     container: formation-roster / size;
     display: grid;
-    grid-template-rows: minmax(0, 1fr) min(100%, clamp(196px, 62%, 350px));
+    grid-template-rows: minmax(0, 1fr) min(100%, clamp(196px, 55%, 350px));
     grid-template-columns: minmax(0, 1fr);
     overflow: hidden;
   }
   .char-select .team-roster-card {
     display: grid;
-    grid-template-columns: minmax(0, 46fr) minmax(0, 54fr);
-    grid-template-rows: minmax(0, 1fr) auto auto;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 4fr) minmax(0, 5fr) auto auto;
+    justify-items: center;
     align-items: center;
     min-height: 0;
     padding: 0 0 4px;
@@ -3832,18 +3838,21 @@ select.formation-chip.formation-select option {
     margin: 2px 0;
   }
   .char-select .team-roster-card .kit-marker-roster {
-    --roster-marker: min(44cqw, max(40px, 38cqh - 68px));
+    grid-area: 1 / 1;
+    --roster-marker: min(84cqw, clamp(27px, 20cqh - 25px, 144px));
+    max-height: 100%;
     margin: auto;
   }
+  .char-select .team-roster-card .kit-marker-roster .portrait { padding: 3px; }
   .char-select .team-roster-card .portrait-badge-kit { padding: 2px; }
   .char-select .team-roster-card .portrait-badge-kit .num { font-size: calc(var(--roster-marker) * .43); }
   .char-select .team-roster-card .profile-stats {
-    grid-area: 1 / 2;
+    grid-area: 2 / 1;
     max-width: 100%;
     max-height: 100%;
     margin: auto;
   }
-  .char-select .team-roster-card .profile-hex-svg { width: 100%; height: 100%; }
+  .char-select .team-roster-card .profile-hex-svg { width: 100%; height: 100%; min-height: 0; }
   .char-select .team-roster-card .profile-detail-bars { padding: 0; gap: 0; }
   .char-select .team-roster-card .profile-detail-bars.char-stats div { font-size: 8px; padding-bottom: 3px; }
   .char-select .team-roster-list { gap: 2px; min-height: 0; }
@@ -3865,14 +3874,13 @@ select.formation-chip.formation-select option {
 }
 @media (max-width: 659px), (max-width: 760px) and (min-height: 501px) {
   .char-select .team-roster-card {
-    display: grid;
-    grid-template-columns: repeat(2,minmax(0,1fr));
+    display: flex;
+    flex-direction: column;
     align-items: center;
   }
-  .char-select .team-roster-card .profile-stats { grid-area: 1 / 2; max-width: 100%; }
-  .char-select .team-roster-card h3, .char-select .team-roster-card .char-meta { grid-column: 1 / -1; }
+  .char-select .team-roster-card .profile-stats { order: 1; }
+  .char-select .team-roster-card h3, .char-select .team-roster-card .char-meta { order: 2; }
 }
-
 /* Mid widths: keep the desktop triad (roster | pitch | bench), just tighter. */
 @media (max-width: 1180px) {
   .char-panel-team {
@@ -6043,7 +6051,27 @@ table .portrait { width: 36px; height: 36px; margin: 0; }
   }
   .team-dials.has-kit .team-dial-kit { min-width: 0; }
   .team-dial-field { gap: 1px; }
-  .team-dial-label { font-size: 9px; }
+  .team-dials .team-dial-field {
+    grid-template-columns: minmax(0, 1fr);
+    display: grid;
+    grid-template-rows: 11px minmax(0, 1fr);
+    align-self: stretch;
+    align-content: center;
+    text-align: left;
+  }
+  .team-dials .team-dial-label {
+    font-size: 9px;
+    align-self: end;
+    justify-self: start;
+    line-height: 1;
+  }
+  .team-dials .team-dial-field .time-spin {
+    align-items: stretch;
+    justify-content: center;
+    min-width: 0;
+    padding-inline: 0;
+    text-align: left;
+  }
   .menu-hero .time-spin strong { font-size: 12px; letter-spacing: .02em; }
   .menu-hero .time-spin { gap: 0; }
   .menu-hero .time-spin .spin-ghost { line-height: 1; }

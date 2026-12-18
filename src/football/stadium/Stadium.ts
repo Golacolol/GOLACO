@@ -10,7 +10,7 @@ import { createPitch, applyPitchWeather } from "../pitch/Pitch";
 import { AdvertisingBoards } from "./AdvertisingBoards";
 import { Crowd, ONE_STAND_CROWD_INSET, DELUXE_BOWL_RADIUS } from "./Crowd";
 import { Dugouts } from "./Dugouts";
-import { createGoals } from "./Goals";
+import { createGoals, netRipple } from "./Goals";
 import { createSky } from "./Sky";
 import { applyLighting } from "./Lighting";
 import { Scoreboard } from "./Scoreboard";
@@ -31,6 +31,13 @@ export class Stadium {
   readonly crowd: Crowd;
   readonly scoreboard: Scoreboard;
   readonly sky = createSky();
+  readonly goals: THREE.Group;
+  private ripple?: (dt: number) => boolean;
+
+  hitNet(x: number, y: number, z: number, speed: number): void {
+    this.ripple?.(1);
+    this.ripple = netRipple(this.goals, x, y, z, speed);
+  }
   readonly ads: AdvertisingBoards;
   readonly record: StadiumRecord;
   readonly precip = new Precipitation();
@@ -66,7 +73,8 @@ export class Stadium {
     });
     this.group.add(this.pitch);
     // Goals must sit on THIS venue's goal lines (Fans Central Park is not always 105×68).
-    this.group.add(createGoals(record.pitchLength / 2));
+    this.goals = createGoals(record.pitchLength / 2);
+    this.group.add(this.goals);
     this.ads = new AdvertisingBoards(ads);
     this.group.add(this.ads.group);
     this.crowd = new Crowd(
@@ -140,6 +148,7 @@ export class Stadium {
   }
 
   update(dt: number, cam?: THREE.Vector3): void {
+    if (this.ripple && !this.ripple(dt)) this.ripple = undefined;
     this.sky.update(dt);
     this.crowd.update(dt);
     this.dugouts?.update(dt);

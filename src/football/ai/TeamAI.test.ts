@@ -224,3 +224,22 @@ it("supports a progressive pass and abandons the run after a turnover", () => {
   updateTeamAI(players,"home",ball,"away",1/60,new Set());
   expect(cm.followPass).toBeNull();
 });
+
+describe("recovering after a save", () => {
+  it.each(["home","away"] as const)("splits pursuit from goal cover for %s", side => {
+    const s = side === "home" ? 1 : -1;
+    const keeper = make("keeper",-50*s,3,"GK",side);
+    keeper.keeperReset = 1.2;
+    const near = make("near",-45*s,5,"RCB",side);
+    const cover = make("cover",-46*s,-2,"LCB",side);
+    const ball = Object.assign(new Ball(), {x:-45*s, y:.12, z:5.4, lastTouchId:keeper.id, lastTouchSide:side});
+    const team = [keeper, near, cover];
+    updateTeamAI(team, side, ball, null, 1/60, new Set());
+    expect(near.desiredZ).toBeCloseTo(ball.z);
+    expect(cover.desiredX).toBeCloseTo(keeper.ownGoalX()+s*1.65);
+    expect(Math.abs(cover.desiredZ)).toBeLessThan(3);
+    updateTeamAI(team, side, ball, side === "home" ? "away" : "home", 1/60, new Set());
+    expect(near.desiredX).toBeCloseTo(ball.x-s*.42);
+    expect(cover.desiredX).toBeCloseTo(keeper.ownGoalX()+s*1.65);
+  });
+});

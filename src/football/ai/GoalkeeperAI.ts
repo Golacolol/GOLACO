@@ -24,6 +24,7 @@ export function isFullBackOutlet(player: Player): boolean {
 }
 
 export interface KeeperTargetOpts {
+  opponents?: readonly Player[];
   exposed?: boolean;
   /** Penalty / spot-kick: stay on the line until the ball is struck. */
   holdLine?: boolean;
@@ -681,14 +682,30 @@ export function decideKeeperDistribution(opts: {
   return { action: "wait" };
 }
 
-export function parryBall(gk: Player, ball: Ball, reach = 1.5, punch = false): void {
+export function parryBall(gk: Player, ball: Ball, reach = 1.5, punch = false, opponents: readonly Player[] = []): void {
   const speed = Math.max(8, Math.hypot(ball.vx, ball.vz));
   const away = gk.attackSign;
   const reflexes = (gk.attrs.gkReflexes ?? gk.attrs.composure) / 100;
   // Parry wide of the goal, not straight into the corridor of the pitch.
-  const side = Math.abs(ball.z) > 1.2 ? Math.sign(ball.z)
+  let side = Math.abs(ball.z) > 1.2 ? Math.sign(ball.z)
     : Math.abs(ball.z - gk.z) > .25 ? Math.sign(ball.z - gk.z)
     : Math.abs(ball.vz) > .6 ? Math.sign(ball.vz) : Math.random() > .5 ? 1 : -1;
+  // Only a square, controllable save gives the keeper a choice of palm.
+  // Compare the likely follow-up lanes, including runners already moving in.
+  if (!punch && Math.abs(ball.z-gk.z) < .45 && Math.abs(ball.z) < 1.2 &&
+      Math.abs(ball.vz) < 3 && speed < 19 + 12*reflexes) {
+    const laneRisk = (direction: number) => {
+      let risk = 0;
+      for (const p of opponents) {
+        if (p.sentOff || p.isGK) continue;
+        const dx = p.x + .35*p.vx - (ball.x + away*3);
+        const dz = p.z + .35*p.vz - (ball.z + direction*4);
+        risk += Math.max(0, 6 - Math.hypot(dx,dz));
+      }
+      return risk;
+    };
+    if (laneRisk(side) > laneRisk(-side) + 1) side *= -1;
+  }
   // A square palm reverses a drive. At full extension the fingertips
   // redirect it across the face of the glove, retaining inward momentum.
   const inward = -ball.vx * away;
@@ -882,7 +899,7 @@ export function updateGoalkeeper(
         diveReachMul: opts?.diveReachMul,
       });
   if (!forceHold && (punch || kind !== "hold")) {
-    parryBall(gk, ball, catchRange, punch && !liveShot);
+    parryBall(gk, ball, catchRange, punch && !liveShot, opts?.opponents);
     // Crowded high crosses: punch further upfield.
     if (punch && !liveShot && ball.y > 1.7) {
       ball.vx += gk.attackSign * (2.5 + (1 - handling) * 2);

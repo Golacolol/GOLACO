@@ -41,7 +41,7 @@ function makeGoal(lineX: number): THREE.Group {
     roughness: 0.8,
   });
   // Net mouth flush with posts; depth extends behind the goal line.
-  const back = new THREE.Mesh(new THREE.PlaneGeometry(GOAL_WIDTH, GOAL_HEIGHT), netMat);
+  const back = new THREE.Mesh(new THREE.PlaneGeometry(GOAL_WIDTH, GOAL_HEIGHT, 24, 10), netMat);
   back.position.set(mouthX - dir * GOAL_DEPTH, GOAL_HEIGHT / 2, 0);
   back.rotation.y = lineX < 0 ? Math.PI / 2 : -Math.PI / 2;
   g.add(back);
@@ -57,11 +57,42 @@ function makeGoal(lineX: number): THREE.Group {
   g.add(s1, s2);
 
   const netLines = new THREE.LineSegments(
-    new THREE.WireframeGeometry(new THREE.PlaneGeometry(GOAL_WIDTH, GOAL_HEIGHT, 8, 5)),
+    new THREE.WireframeGeometry(back.geometry),
     new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.28 }),
   );
   netLines.position.copy(back.position);
   netLines.rotation.copy(back.rotation);
   g.add(netLines);
+  back.name = "back-net";
+  netLines.name = "net-cords";
   return g;
+}
+
+/** Both the mesh and its cords share the back plane's local coordinates.
+ * Its normal faces the pitch. Pin the edges to the frame. */
+export function netRipple(goals: THREE.Group, x: number, y: number, z: number, speed: number) {
+  const end = x < 0 ? -1 : 1;
+  const goal = goals.children[end < 0 ? 0 : 1];
+  const buffers = ["back-net","net-cords"].map(name => {
+    const mesh = goal.getObjectByName(name) as THREE.Mesh;
+    const pos = mesh.geometry.getAttribute("position");
+    const weights = new Float32Array(pos.count);
+    for (let i=0; i<pos.count; i++) {
+      const u = pos.getX(i), v = pos.getY(i);
+      const edge = Math.min(1, (GOAL_WIDTH/2-Math.abs(u))*2, (GOAL_HEIGHT/2-Math.abs(v))*3);
+      const distance = (u-end*z)**2 + (v+GOAL_HEIGHT/2-y)**2;
+      weights[i] = Math.max(0,edge) * Math.exp(-distance*.75);
+    }
+    return {pos,weights};
+  });
+  let t = 0;
+  return (dt: number) => {
+    t += dt;
+    const displacement = t >= .85 ? 0 : -Math.min(.68,speed*.025)*Math.sin(16*t)*Math.exp(-6*t);
+    for (const {pos,weights} of buffers) {
+      for (let i=0; i<pos.count; i++) pos.setZ(i,displacement*weights[i]);
+      pos.needsUpdate = true;
+    }
+    return t < .85;
+  };
 }

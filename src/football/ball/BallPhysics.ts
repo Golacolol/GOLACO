@@ -4,6 +4,7 @@ import {
   BALL_GRAVITY,
   BALL_RADIUS,
   GOAL_HEIGHT,
+  GOAL_DEPTH,
   GOAL_WIDTH,
   HALF_LENGTH,
   HALF_WIDTH,
@@ -194,6 +195,41 @@ export function dribbleBall(ball: Ball, px: number, pz: number, facing: number, 
   ball.vx = 0;
   ball.vz = 0;
   ball.vy = 0;
+}
+
+/** Continue a scored shot independently of live play. Return the speed
+ * absorbed by the back net for the visual ripple. */
+export function stepScoredBall(ball: BallMotion, dt: number): number {
+  if (Math.abs(ball.x) < HALF_LENGTH || dt <= 0) return 0;
+  const end = Math.sign(ball.x);
+  const back = HALF_LENGTH + GOAL_DEPTH - BALL_RADIUS;
+  const side = GOAL_WIDTH / 2 - BALL_RADIUS;
+  let impact = 0;
+  const steps = Math.ceil(dt * 120);
+  for (let i = 0; i < steps; i++) {
+    stepBall(ball, dt / steps);
+    if (Math.abs(ball.z) > side) {
+      ball.z = Math.sign(ball.z) * side;
+      ball.vz *= -.12;
+      ball.vx *= .69;
+      ball.vy *= .55;
+    }
+    if (ball.y > GOAL_HEIGHT - BALL_RADIUS) {
+      ball.y = GOAL_HEIGHT - BALL_RADIUS;
+      ball.vy *= -.18;
+      ball.vx *= .75;
+    }
+    if (ball.x * end >= back && ball.vx * end > 0) {
+      impact = Math.abs(ball.vx);
+      ball.x = end * back;
+      ball.vx = -end * Math.min(1.05, impact * .065);
+      ball.vy *= .18;
+      ball.vz *= .13;
+      ball.spinX *= .1;
+      ball.spinY *= .1;
+    }
+  }
+  return impact;
 }
 
 export function inGoal(ball: Ball, side: "home" | "away"): boolean {

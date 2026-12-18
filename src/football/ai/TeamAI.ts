@@ -78,6 +78,7 @@ export function updateTeamAI(
     /** Team play-style (route one vs possession). */
     playStyle?: PlayStyleProfile;
     activeDelivery?: boolean;
+    incomingShot?: boolean;
     receiverId?: string | null;
     offsideAtRelease?: ReadonlySet<string>;
     windZ?: number;
@@ -172,7 +173,26 @@ export function updateTeamAI(
     closers = closers[0]!.slot.includes("CB") ? closers.slice(0,1)
       : closers.filter((p,i) => !i || !p.slot.includes("CB"));
   }
-  const pursuit = recovery ?? intercept;
+  // Follow shots in. Once the keeper parries, one runner contests the
+  // projected loose ball while a different player screens the exposed goal.
+  const rebound = openDefence && Math.abs(ball.x-ownGoal) < 19 && Math.abs(ball.z) < 18 &&
+    us.some(p => p.isGK && !p.sentOff && p.keeperReset > 0);
+  const shot = openDefence && extras?.incomingShot && (ball.vx * attackSign < -4) &&
+    Math.abs(ball.x-ownGoal) < 26 && Math.abs(ball.z) < 15;
+  const canCover = (p: Player) => !p.isGK && !p.sentOff && !p.celebrating && !p.sliding &&
+    p.slideRecoverTimer <= 0 && !skipIds.has(p.id);
+  const nearest = (x: number, z: number, exclude?: Player) => us
+    .filter(p => p !== exclude && canCover(p) && p.distTo(x,z) < 22)
+    .sort((a,b) => a.distTo(x,z) - b.distTo(x,z))[0];
+  const challenge = rebound && !looseBall && !forced.length
+    ? nearest(ball.x,ball.z) : undefined;
+  const pursuit = recovery ?? intercept ?? (challenge ? {
+    player: challenge, x: ball.x + attackSign * -.42, z: ball.z,
+  } : null);
+  if (challenge) closers = [challenge];
+  const screenX = ownGoal + attackSign * (shot ? 4.2 : 1.65);
+  const screenZ = clamp((recovery?.z ?? ball.z)*.35, -2.7, 2.7);
+  const goalCover = shot || rebound ? nearest(screenX,screenZ,pursuit?.player ?? forced[0]) : undefined;
   if (closers.length > closerSlots) closers = closers.slice(0, closerSlots);
   const primaryPursuer = closers[0] ?? null;
   // Second man only on an intentional double-team. Auto "contain support" was still
@@ -359,6 +379,16 @@ export function updateTeamAI(
           drainMul: (moveEx.drainMul ?? 1) * 0.3,
         });
       }
+      continue;
+    }
+    if (goalCover === p) {
+      p.desiredX = screenX;
+      p.desiredZ = screenZ;
+      const gap = p.distTo(screenX, screenZ);
+      movePlayer(p, dt, gap < .4 ? 0 : screenX-p.x, gap < .4 ? 0 : screenZ-p.z, gap > 2, false, {
+        ...moveEx, hasBall: false, pressure: 0,
+        facingHints: gap < 1 ? [{dirX:ball.x-p.x,dirZ:ball.z-p.z,priority:65}] : undefined,
+      });
       continue;
     }
     if (pursuit?.player === p) {

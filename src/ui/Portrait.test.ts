@@ -30,3 +30,12 @@ it("keeps the selected marker mode when switching tabs before Save", () => {
   expect(host.querySelector<HTMLSelectElement>("#player-images")!.value).toBe("name");
   menu.hide();
 });
+
+it("sizes HUD surnames for the strip and expanded sheet independently of the pitch", () => {
+  const player = {id:"short", displayName:"A. Gray", appearance:{portraitAsset:"/images/short.png"}};
+  const host = document.createElement("div");
+  for (const [className, size] of [["kit-marker-hud","7px"],["kit-marker-hud-sheet","10px"],["","16px"]]) {
+    host.innerHTML = kitMarkerHtml(player, 7, {className,primaryColor:"#123456",textColor:"#ffffff"});
+    expect(host.querySelector<HTMLElement>(".kit-marker-name")?.style.fontSize).toBe(size);
+  }
+});

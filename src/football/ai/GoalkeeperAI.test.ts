@@ -748,3 +748,12 @@ it.each(["home","away"] as const)("narrows the central angle only when exposed, 
   ball.z = 18;
   expect(goalkeeperTarget(keeper,ball,1,{exposed:true}).x).toBeCloseTo(goalkeeperTarget(keeper,ball).x);
 });
+
+it.each([-1,1])("palms a square save away from a runner on flank %i", flank => {
+  const keeper = gk();
+  const ball = Object.assign(new Ball(), {x:keeper.x,y:1,z:0,vx:-21,vz:0});
+  keeper.z = 0;
+  const forward = outfield("runner","away",ball.x+3,4*flank,"ST");
+  parryBall(keeper,ball,1.5,false,[forward]);
+  expect(ball.vz*flank).toBeLessThan(0);
+});

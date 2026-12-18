@@ -102,6 +102,13 @@ export function computeCameraTarget(
   const framing = VIEW[viewMode] ?? VIEW.MEDIUM;
   const aspect = extras?.aspect ?? 16 / 9;
 
+  // The ball stays in the net. Track the celebration leader vertically
+  // without changing the selected view, tracking preference or stored zoom.
+  if (isBirdView(viewMode) && state === FootballState.GOAL_CELEBRATION && focus) {
+    const zoom = viewMode === "BIRD" ? clampBirdZoom(extras?.birdZoom ?? 1) : .78;
+    const y = overheadHeight(48 / zoom, 32 / zoom, framing.fov, aspect);
+    return {targetX: focus.x, targetY: y, targetZ: focus.z, lookX: focus.x, lookY: 0, lookZ: focus.z};
+  }
   if (viewMode === "BIRD_FAR") {
     const y = overheadHeight(PITCH_LENGTH + 10, PITCH_WIDTH + 10, framing.fov, aspect);
     return { targetX: 0, targetY: y, targetZ: 0, lookX: 0, lookY: 0, lookZ: 0 };

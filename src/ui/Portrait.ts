@@ -413,8 +413,9 @@ export function kitMarkerHtml(
   const bench = (options.className ?? "").includes("kit-marker-bench");
   const roster = (options.className ?? "").includes("kit-marker-roster");
   // Roster square (no PNG): kit-back — smaller surname above a large number.
-  const surSize = surnameFitPx(surname, roster ? 18 : bench ? 15 : 17);
-  const captionSize = surnameFitPx(captionLabel, bench ? 14 : 16);
+  const hudSize = options.className === "kit-marker-hud" ? 7 : options.className === "kit-marker-hud-sheet" ? 10 : 0;
+  const surSize = surnameFitPx(surname, hudSize || (roster ? 18 : bench ? 15 : 17));
+  const captionSize = surnameFitPx(captionLabel, hudSize || (bench ? 14 : 16));
   const tracking = surnameLetterSpacingEm(surname);
   const captionTracking = surnameLetterSpacingEm(captionLabel);
   // letter-spacing adds a trailing gap after the last glyph — cancel it so centred labels stay centred.
