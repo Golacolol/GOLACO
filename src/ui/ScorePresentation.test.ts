@@ -72,3 +72,20 @@ it("groups repeat goals on each side without merging namesakes", () => {
     expect(card.root.querySelectorAll("time.latest")).toHaveLength(phase === "goal" ? 1 : 0);
   }
 });
+
+it.each(["home","away"])("leaves the opposing scorer column empty for a lone %s goal",scoringTeam=>{
+  const card=new MatchCard(document.createElement("div"));
+  const goal={scoringTeam,scorerId:"a",scorerName:"A. Jones",gameTime:120,period:1};
+  const home=scoringTeam==="home";
+  const match={
+    home:{record:teams[0],kit:teams[0].defaultKit},away:{record:teams[1],kit:teams[1].defaultKit},
+    clock:{duration:900},homeScore:home?1:0,awayScore:home?0:1,goals:[goal],lastGoal:goal,
+    stadium:{record:{name:"Home Park"}},
+  } as unknown as Match;
+  for(const phase of ["goal","half","full"] as const) {
+    card.show(match,phase);
+    const columns=card.root.querySelectorAll(".match-card-scorers > div");
+    expect(columns[home?1:0].textContent).toBe("");
+    expect(columns[home?0:1].textContent).toBe("A. Jones 12'");
+  }
+});

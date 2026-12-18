@@ -173,6 +173,20 @@ export function goalkeeperTarget(gk: Player, ball: Ball, reactionMul = 1, opts?:
     return { x: hold.x, z: hold.z, rush: false };
   }
 
+  // A loose second ball is worth leaving the line for only if the keeper
+  // can reach it before the next attacker and stay inside the goalmouth.
+  if (loose && gk.keeperReset > 0 && ball.lastTouchId === gk.id && !gk.keeperGrounded &&
+      !opts?.incomingShot && inSix && speed < 5 && ball.y < 1.15 && ball.vy < 1.5) {
+    const t = clamp((distBall-1.2)/4.5,.08,.48);
+    const x = ball.x+ball.vx*t, z = ball.z+ball.vz*t;
+    const depth = (x-gk.ownGoalX())*gk.attackSign;
+    const gap = gk.distTo(x,z);
+    const beaten = opts?.opponents?.some(p=> !p.sentOff && !p.isGK &&
+      Math.hypot(p.x+p.vx*t-x,p.z+p.vz*t-z) < gap-.35);
+    if (!beaten && depth > 0 && depth < 5.2 && Math.abs(z)<4.4 && gap < 2.7+reflexes) {
+      return {x,z,rush:true};
+    }
+  }
   // After a parry, recover across the goal before looking for a second
   // challenge. Only break that recovery for a ball within a step.
   const immediate = inSix && distBall<2.3 && speed<6 && ball.y<1.25;
@@ -720,6 +734,17 @@ export function parryBall(gk: Player, ball: Ball, reach = 1.5, punch = false, op
   const tipUp = glance * clamp(high / .8, 0, 1);
   ball.vy += tipUp * speed * .23;
   ball.vz *= 1 - tipUp * .55;
+  // A planted keeper can absorb a low, square drive when nobody is
+  // following in. Hard, stretched or pressured saves still go wide.
+  const handling = (gk.attrs.gkHandling ?? gk.attrs.composure)/100;
+  if (!punch && !gk.keeperGrounded && ball.y < 1.1 && Math.abs(ball.z-gk.z)<.35 &&
+      inward>0 && speed < 13+handling*7 && gk.distTo(ball.x,ball.z)<.9 &&
+      !opponents.some(p=>!p.sentOff && !p.isGK &&
+        Math.hypot(p.x+.3*p.vx-ball.x,p.z+.3*p.vz-ball.z)<5)) {
+    ball.vx = away*speed*(.2-.1*handling);
+    ball.vz = side*.85;
+    ball.vy = .35;
+  }
   ball.ownerId = null;
   ball.lastTouchId = gk.id;
   ball.lastTouchSide = gk.side;
@@ -758,7 +783,10 @@ export function updateGoalkeeper(
     ball.vx = ball.vy = ball.vz = 0;
     return "hold";
   }
-  if (ball.lastTouchId === gk.id && (gk.kickTimer > 0 || gk.diveTimer > 0)) return null;
+  // A save locks out a second touch, but the keeper can still take recovery
+  // steps. Retain the separate release lockout on throws and punts.
+  const handsBusy = ball.lastTouchId === gk.id && (gk.kickTimer > 0 || gk.diveTimer > 0);
+  if (handsBusy && (gk.keeperReset<=0 || gk.diveTimer>0)) return null;
 
   const aim = goalkeeperTarget(gk, ball, reactionMul, opts);
   if (tracking) {
@@ -831,7 +859,7 @@ export function updateGoalkeeper(
   const diving = (gk.attrs.gkDiving ?? gk.attrs.jumping ?? 62) / 100;
   const speed = Math.hypot(ball.vx, ball.vz);
   // Prediction directs footwork. Only the live ball can reach the gloves.
-  if (!inBoxEarly) return null;
+  if (handsBusy || !inBoxEarly) return null;
   const claimDist = gk.distTo(ball.x, ball.z);
   const inSix = inSixYardArea(ball.x, ball.z, gk.side, endsFlipped);
   const shotThreat =

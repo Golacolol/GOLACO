@@ -595,22 +595,34 @@ export function quickPassTarget(
 ): Player | null {
   let best: Player | null = null;
   let score = -Infinity;
+  // At the head of the attack, K also permits a square ball or a lay-off.
+  // Keep a true forward option first, even when support is closer.
+  const allowSupport = direction === 1 && !passer.isGK &&
+    (setPieceRole(passer) === "st" || passer.slot === "CF" || passer.x*passer.attackSign > HALF_LENGTH/3);
+  let support: Player | null = null;
+  let supportScore = -Infinity;
   const rivals = opponents.filter(p => !p.sentOff);
   for (const p of teammates) {
     if (p.id === passer.id || p.isGK || p.sentOff || p.sliding || p.side !== passer.side) continue;
     const progress = (p.x - passer.x) * direction * passer.attackSign;
     const d = passer.distTo(p.x, p.z);
-    if (progress < .8 || d < 2 || d > 36 || offsideDepthM(p, ballX, rivals) > 0) continue;
-    if (direction < 0 && isAcrossOwnGoalBoxPass(passer, p.x, p.z)) continue;
+    if ((progress < .8 && !allowSupport) || d < 2 || d > 36 || offsideDepthM(p, ballX, rivals) > 0) continue;
+    if ((direction < 0 || progress < .8) && isAcrossOwnGoalBoxPass(passer, p.x, p.z)) continue;
     const lane = passingLaneQuality(passer, p.x, p.z, rivals);
     const space = rivals.reduce((gap, r) => Math.min(gap, r.distTo(p.x, p.z)), 5);
     const quality = lane * 3.8 + space * .25 + progress / d * 1.4
       + lateral * (p.z - passer.z) / d * 2.7 - Math.abs(d - 11) * .09;
+    if (progress < .8) {
+      const arrival = clamp(p.vx*passer.attackSign/6,0,1);
+      const value = quality + arrival - Math.max(0,-progress)*.12;
+      if (value > supportScore) { support = p; supportScore = value; }
+      continue;
+    }
     if (quality > score) { best = p; score = quality; }
   }
   if (!best && direction < 0 && !passer.isGK) {
     return teammates.find(p => p.isGK && p.side === passer.side && !p.sentOff &&
       !p.keeperGrounded && passer.distTo(p.x,p.z) < 42) ?? null;
   }
-  return best;
+  return best ?? support;
 }

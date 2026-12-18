@@ -243,3 +243,18 @@ describe("recovering after a save", () => {
     expect(cover.desiredX).toBeCloseTo(keeper.ownGoalX()+s*1.65);
   });
 });
+
+it("marks the second striker while teammates chase the parry and cover the line",()=>{
+  const keeper=make("keeper",-50,3,"GK");
+  keeper.keeperReset=1;
+  const chase=make("near",-45,5,"RCB");
+  const cover=make("cover",-50,1,"LCB");
+  const marker=make("marker",-43,-5,"LB");
+  const runner=make("second",-46,-4,"ST","away");
+  const ball=Object.assign(new Ball(),{x:-45,y:.12,z:5.4,lastTouchId:keeper.id,lastTouchSide:"home" as const});
+  updateTeamAI([keeper,chase,cover,marker,runner],"home",ball,null,1/60,new Set());
+  expect(marker.desiredX).toBeCloseTo(-46.7);
+  expect(marker.desiredZ).toBeCloseTo(-3.4);
+  expect(chase.desiredZ).toBeCloseTo(5.4);
+  expect(cover.desiredX).toBeCloseTo(keeper.ownGoalX()+1.65);
+});

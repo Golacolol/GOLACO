@@ -234,3 +234,23 @@ it("orders speed and touch distance from close control to sprint", () => {
   expect(close.touches).toBeGreaterThan(normal.touches);
   expect(carry(true,true)).toEqual(close);
 });
+
+it.each([-1,1])("lets a leading striker use K for a square ball or lay-off (%i)",sign=>{
+  const striker=make("nine",32*sign,0,"ST");
+  const level=make("wide",32*sign,9,"RW");
+  const support=make("ten",24*sign,0,"CAM");
+  const off=make("off",46*sign,0,"ST");
+  const team=[striker,level,support,off];
+  for (const p of team) p.attackSign=sign;
+  const rivals=[make("cb",39*sign,-3,"CB","away"),make("keeper",50*sign,0,"GK","away")];
+  const pass=(direction:1|-1)=>quickPassTarget(striker,team,rivals,striker.x,direction,0);
+  expect(pass(1)).toBe(level);
+  expect(pass(-1)).toBe(support);
+  level.sentOff=true;
+  expect(pass(1)).toBe(support);
+  off.x=36*sign;
+  expect(pass(1)).toBe(off);
+  off.sliding=true;
+  support.sentOff=true;
+  expect(pass(1)).toBeNull();
+});

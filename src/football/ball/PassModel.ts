@@ -233,13 +233,14 @@ export function passKickVector(
   toX: number,
   toZ: number,
   passType: PassType,
+  bounceToFeet = false,
 ): { vx: number; vz: number; vy: number; t: number } {
   const dx = toX - fromX;
   const dz = toZ - fromZ;
   const dist = Math.max(1, Math.hypot(dx, dz));
   const t = passFlightTime(dist, passType);
   const vy = passLoftVy(dist, passType, t);
-  const mag = solvePassGroundSpeed(dist, vy, passType, t);
+  const mag = solvePassGroundSpeed(dist, vy, bounceToFeet ? "short" : passType, t);
   const vx = (dx / dist) * mag;
   const vz = (dz / dist) * mag;
   return { vx, vz, vy, t };

@@ -181,8 +181,8 @@ export function updateTeamAI(
     Math.abs(ball.x-ownGoal) < 26 && Math.abs(ball.z) < 15;
   const canCover = (p: Player) => !p.isGK && !p.sentOff && !p.celebrating && !p.sliding &&
     p.slideRecoverTimer <= 0 && !skipIds.has(p.id);
-  const nearest = (x: number, z: number, exclude?: Player) => us
-    .filter(p => p !== exclude && canCover(p) && p.distTo(x,z) < 22)
+  const nearest = (x: number, z: number, exclude?: Player, cover?: Player) => us
+    .filter(p => p !== exclude && p !== cover && canCover(p) && p.distTo(x,z) < 22)
     .sort((a,b) => a.distTo(x,z) - b.distTo(x,z))[0];
   const challenge = rebound && !looseBall && !forced.length
     ? nearest(ball.x,ball.z) : undefined;
@@ -193,6 +193,12 @@ export function updateTeamAI(
   const screenX = ownGoal + attackSign * (shot ? 4.2 : 1.65);
   const screenZ = clamp((recovery?.z ?? ball.z)*.35, -2.7, 2.7);
   const goalCover = shot || rebound ? nearest(screenX,screenZ,pursuit?.player ?? forced[0]) : undefined;
+  // The third defender protects the cut-back while the first two chase and cover.
+  const runner = rebound && goalCover && pursuit ? them.filter(p=>!p.isGK && !p.sentOff &&
+    p.id !== ball.ownerId && Math.abs(p.x-ownGoal)<13 && Math.abs(p.z)<9 &&
+    p.distTo(pursuit.x,pursuit.z)>2.5)
+    .sort((a,b)=>a.distTo(ownGoal,0)-b.distTo(ownGoal,0))[0] : undefined;
+  const marker = runner ? nearest(runner.x,runner.z,pursuit?.player,goalCover) : undefined;
   if (closers.length > closerSlots) closers = closers.slice(0, closerSlots);
   const primaryPursuer = closers[0] ?? null;
   // Second man only on an intentional double-team. Auto "contain support" was still
@@ -380,6 +386,16 @@ export function updateTeamAI(
           drainMul: (moveEx.drainMul ?? 1) * 0.3,
         });
       }
+      continue;
+    }
+    if (runner && marker === p) {
+      p.desiredX = ownGoal + attackSign*clamp((runner.x+.22*runner.vx-ownGoal)*attackSign-.7,.9,13);
+      p.desiredZ = runner.z+.22*runner.vz+clamp((ball.z-runner.z)*.18,-.6,.6);
+      const gap = p.distTo(p.desiredX,p.desiredZ);
+      movePlayer(p,dt,gap<.24 ? 0 : p.desiredX-p.x,gap<.24 ? 0 : p.desiredZ-p.z,gap>2,gap<1.5,{
+        ...moveEx,hasBall:false,pressure:0,
+        facingHints:[{dirX:ball.x-p.x,dirZ:ball.z-p.z,priority:65}],
+      });
       continue;
     }
     if (goalCover === p) {

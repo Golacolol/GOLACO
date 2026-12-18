@@ -23,6 +23,17 @@ function kitPlayer(keeper: boolean, shirt: string) {
 }
 
 describe("default footballer", () => {
+  it("shares boot details and number stencils, with independent kit ink and padded gloves",()=>{
+    const a = kitPlayer(false,"#124633").mesh!;
+    const b = kitPlayer(true,"#ffe811").mesh!;
+    const mesh = (g:THREE.Group,name:string)=>g.getObjectByName(name) as THREE.Mesh<THREE.BufferGeometry,THREE.MeshStandardMaterial>;
+    expect(mesh(a,"laces").geometry).toBe(mesh(b,"laces").geometry);
+    expect(mesh(a,"shortsNumber").material.map).toBe(mesh(b,"shortsNumber").material.map);
+    expect(mesh(a,"shortsNumber").material.color.getHexString()).toBe("ffffff");
+    expect(a.getObjectByName("gloveStrap")).toBeUndefined();
+    expect(mesh(b,"gloveStrap").material.color.getHexString()).toBe("ffa012");
+    expect(mesh(b,"glove").geometry.attributes.position.count).toBeGreaterThan(300);
+  });
   it("keeps the chin just above the collar and the neck tucked into the shirt", () => {
     const mesh = kitPlayer(false,"#143221").mesh!;
     mesh.updateMatrixWorld(true);

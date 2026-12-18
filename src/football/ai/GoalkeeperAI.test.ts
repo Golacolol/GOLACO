@@ -757,3 +757,42 @@ it.each([-1,1])("palms a square save away from a runner on flank %i", flank => {
   parryBall(keeper,ball,1.5,false,[forward]);
   expect(ball.vz*flank).toBeLessThan(0);
 });
+
+it.each(["home","away"] as const)("cushions an unpressured low block and collects the second ball for %s",side=>{
+  const k=gk(side);
+  const b=Object.assign(new Ball(),{x:k.x+.45*k.attackSign,z:.1,y:.6,vx:-16*k.attackSign});
+  parryBall(k,b);
+  expect(Math.hypot(b.vx,b.vz)).toBeLessThan(4);
+  expect(updateGoalkeeper(k,b,1/60)).toBeNull();
+  for (let i=0;i<60 && !b.ownerId;i++) {
+    k.kickTimer=Math.max(0,k.kickTimer-1/60);
+    stepBall(b,1/60);
+    updateGoalkeeper(k,b,1/60);
+  }
+  expect(b.ownerId).toBe(k.id);
+  expect(k.keeperReset).toBe(0);
+});
+
+it("keeps a low save wide under pressure and holds the line if beaten to the loose ball",()=>{
+  const k=gk();
+  const forward=outfield("runner","away",k.x+3,0,"ST");
+  const b=Object.assign(new Ball(),{x:k.x+.5,z:0,y:.6,vx:-16});
+  parryBall(k,b,1.5,false,[forward]);
+  expect(Math.abs(b.vz)).toBeGreaterThan(6);
+  Object.assign(b,{x:k.x+3,vx:0,vz:0,vy:0});
+  k.kickTimer=0;
+  expect(goalkeeperTarget(k,b,1,{opponents:[forward]}).rush).toBe(false);
+  expect(goalkeeperTarget(k,b,1,{opponents:[]}).rush).toBe(true);
+});
+
+it("recovers position while the gloves are still unavailable after a standing save",()=>{
+  const keeper = gk();
+  keeper.x += 4;
+  keeper.keeperReset = 1.5;
+  keeper.kickTimer = .3;
+  const start = keeper.x;
+  const ball = Object.assign(new Ball(),{x:keeper.x+1,z:6,vz:10,lastTouchId:keeper.id});
+  for (let i=0;i<10;i++) expect(updateGoalkeeper(keeper,ball,1/60)).toBeNull();
+  expect(keeper.x).toBeLessThan(start-.1);
+  expect(ball.ownerId).toBeNull();
+});

@@ -589,6 +589,26 @@ function numberInk(fabric: string, requested: string) {
   return luminance(fabric) > 0.5 ? "#12161a" : "#ffffff";
 }
 
+// A single white stencil per squad number can be tinted for either kit.
+const shortNumbers = new Map<number,THREE.CanvasTexture>();
+function shortsStencil(num: number) {
+  const cached = shortNumbers.get(num);
+  if (cached) return cached;
+  const canvas = document.createElement("canvas");
+  canvas.width = 128;
+  canvas.height = 96;
+  const ctx = canvas.getContext("2d")!;
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "900 78px Arial, sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(String(num),64,51,108);
+  const map = new THREE.CanvasTexture(canvas);
+  map.anisotropy = 4;
+  shortNumbers.set(num,map);
+  return map;
+}
+
 export function createPlayerVisual(player: Player, kit: TeamKit, keeper: boolean): PlayerRig {
   const group = new THREE.Group();
   const bodyRoot = new THREE.Group();
@@ -634,10 +654,11 @@ export function createPlayerVisual(player: Player, kit: TeamKit, keeper: boolean
   const skinMat = std(skinColor(player.appearance.skinTone), { roughness: 0.68, metalness: 0.02 });
   const bootCol = parseBootColor(player.appearance.bootStyle, player.id);
   const bootMat = std(bootCol, { roughness: 0.28, metalness: 0.22 });
+  const laceMat = std(hexColor(numberInk("#"+bootCol.toString(16).padStart(6,"0"),trimHex)));
   const soleMat = std(0x1a1a1a, { roughness: 0.9, metalness: 0.02 });
   const hairMat = std(hexColor(player.appearance.hairColor), { roughness: 0.82, metalness: 0.02 });
   const trimMat = std(hexColor(trimHex), { roughness: 0.38, metalness: 0.1 });
-  const eyeDark = std(0x231911, { roughness: 0.8 });
+  const eyeMat = std(0xffffff,{vertexColors:true,roughness:.35});
   const sleeveMat = player.appearance.sleeveStyle === "long" || keeper ? shirtSolidMat : skinMat;
   const hands = keeper ? std(0xf9f9ed) : skinMat;
   group.userData.useSkinned = false;
@@ -653,13 +674,16 @@ export function createPlayerVisual(player: Player, kit: TeamKit, keeper: boolean
   head.position.set(0, .741, .02);
   torso.add(head);
   part(head, "face", geo.head, skinMat);
-  part(head, "nose", geo.detail, skinMat, 0, -.024, .103).scale.set(.014,.025,.019);
+  part(head, "nose", geo.nose, skinMat);
   part(head, "mouth", geo.detail, std(skinMat.color.clone().multiplyScalar(.43).getHex()), 0, -.071, .1)
     .scale.set(.026,.003,.004);
   for (const side of [-1, 1]) {
     part(head, "ear", geo.detail, skinMat, side * .085, -.02, -.004).scale.set(.014,.026,.014);
-    part(head, "eye", geo.detail, eyeDark, side * .034, .001, .096).scale.set(.011,.005,.004);
-    part(head, "brow", geo.detail, hairMat, side * .036, .016, .094).scale.set(.021,.004,.004);
+    const eye = part(head,"eye",geo.eye,eyeMat,side*.034,.001,.095);
+    eye.rotation.y = side*.39;
+    const brow = part(head,"brow",geo.detail,hairMat,side*.035,.015,.094);
+    brow.scale.set(.021,.004,.004);
+    brow.rotation.set(0,side*.4,side*.12);
   }
   const style = player.appearance.hairStyle;
   if (style !== "bald") {
@@ -713,8 +737,9 @@ export function createPlayerVisual(player: Player, kit: TeamKit, keeper: boolean
     arm.add(fore);
     part(fore, "elbow", geo.joint, sleeveMat).scale.set(.77,.83,.81);
     part(fore, "forearm", geo.forearm, sleeveMat);
-    const hand = part(fore, keeper ? "glove" : "hand", geo.detail, hands, 0, -.308);
-    hand.scale.set(.032,.075,.042).multiplyScalar(keeper ? 1.32 : 1);
+    const hand = part(fore,keeper ? "glove" : "hand",keeper ? geo.glove : geo.hand,hands,0,-.295);
+    hand.scale.x = side;
+    if (keeper) part(fore,"gloveStrap",geo.gloveStrap,trimMat);
     return { arm, fore };
   };
 
@@ -723,6 +748,14 @@ export function createPlayerVisual(player: Player, kit: TeamKit, keeper: boolean
     leg.position.set(side * .096, .89, 0);
     part(leg, "shorts", geo.shorts, shortMat);
     part(leg, "hem", geo.hem, trimMat);
+    if (side < 0) {
+      const ink = std(hexColor(numberInk(kit.shorts,numberCol)),{
+        map:shortsStencil(player.shirtNumber), alphaTest:.4,roughness:.8,
+      });
+      const badge = part(leg,"shortsNumber",geo.shortsNumber,ink,0,-.157,-.002);
+      badge.rotation.y = -.18;
+      badge.castShadow = false;
+    }
     part(leg, "thigh", geo.thigh, skinMat);
     const calf = new THREE.Group();
     calf.position.y = -.43;
@@ -732,6 +765,7 @@ export function createPlayerVisual(player: Player, kit: TeamKit, keeper: boolean
     part(calf, "sockBand", geo.sockBand, trimMat);
     part(calf, "boot", geo.boot, bootMat);
     part(calf, "sole", geo.sole, soleMat);
+    part(calf, "laces",geo.laces,laceMat).castShadow = false;
     return { leg, calf };
   };
   const leftA = makeArm(-1), rightA = makeArm(1);

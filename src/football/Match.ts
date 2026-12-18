@@ -19,6 +19,7 @@ import {
   decideKeeperDistribution,
   keeperHandReleaseVector,
   keeperOutletAimPoint,
+  isFullBackOutlet,
   keeperPassDelivery,
   chooseGoalKickLongTarget,
   chooseKeeperOutlet,
@@ -1632,7 +1633,14 @@ export class Match {
     this.recordOffsidePhase(defender);
     defender.kickSwingRight = this.preferRightKickFoot(defender, defender.attackSign, wide);
     defender.strike(.34);
-    kickBall(b, defender.attackSign * (7 + 8*quality), wide * (17 + 4*quality), 4 + 3*quality);
+    // If the nearest flank is blocked, lift the clearance up the channel.
+    // Both paths take the ball away from the goal and never across its face.
+    const lane = (forward:number,out:number) => passingLaneQuality(defender,
+      b.x+defender.attackSign*forward,b.z+wide*out,this.opponentsOf(keeper),.4);
+    const flank = lane(6,10);
+    const channel = flank < .45 && lane(12,4)>flank+.2;
+    kickBall(b,defender.attackSign*(channel ? 16+7*quality : 7+8*quality),
+      wide*(channel ? 6+3*quality : 17+4*quality), (flank<.45 ? 6 : 4)+3*quality);
     b.lastTouchId = defender.id;
     b.lastTouchSide = defender.side;
     this.assistCandidate = this.lastPassFrom = null;
@@ -3109,12 +3117,7 @@ export class Match {
     // Aim into the receiver's run (desired / velocity), not static feet + oversized empty lead.
     // Full-backs are overlap-first — leading 35% into desiredX parks the ball in an empty
     // channel while the FB sprints past an underhit meet. Recycle/build goes to feet.
-    const fbTarget =
-      !!target &&
-      (target.slot === "LB" ||
-        target.slot === "RB" ||
-        target.slot === "LWB" ||
-        target.slot === "RWB");
+    const fbTarget = !!target && isFullBackOutlet(target);
     const feetFirst =
       fbTarget &&
       delivery !== "through" &&
@@ -3172,15 +3175,20 @@ export class Match {
     if (!this.ballActor.tryClaim("kick", passer.id)) return;
     // Enter PLAYING only after the kick is claimed — never abandon a silent kick-off.
     if (openingKick) this.state = FootballState.PLAYING;
-    const kick = passKickVector(this.ball.x, this.ball.z, destX, destZ, delivery);
+    // A diagonal to a full-back should skip into feet. Solving for the first
+    // bounce at the receiver left almost all the pace on the ball at contact.
+    const wideOutlet = passer.isGK && target && isFullBackOutlet(target) &&
+      delivery === "long" && distance < 46;
+    const kick = passKickVector(this.ball.x, this.ball.z, destX, destZ, delivery, !!wideOutlet);
     const strengthScale = strengthKickScale(passer.attrs.strength);
     // Kick is already calibrated to stepBall — only apply small error/strength, not mode speed mul
     // (mode mul was undershooting catchable arrivals after the solver).
     const execScale = clamp(1 + result.powerError / 22, 0.9, 1.1) * clamp(strengthScale, 0.92, 1.08);
     const modeNudge = clamp(this.tuning.passSpeedMultiplier, 0.92, 1.08);
     if (this.ball.y < 0.25) this.ball.y = 0.28;
-    const loftVy = kick.vy * execScale;
-    kickBall(this.ball, kick.vx * execScale * modeNudge, kick.vz * execScale * modeNudge, loftVy);
+    const weight = wideOutlet ? clamp(execScale*modeNudge,.95,1.04) : execScale*modeNudge;
+    const loftVy = kick.vy * (wideOutlet ? 1 : execScale);
+    kickBall(this.ball, kick.vx * weight, kick.vz * weight, loftVy);
     // Instant directional passes have no hold phase. Show the delivered pace briefly.
     this.passFeedback = { player: passer, until: this.time + .32,
       power: intent.quickPass ? clamp(Math.hypot(this.ball.vx, this.ball.vz) / 30, 0, 1) : hold01 };

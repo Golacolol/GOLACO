@@ -51,8 +51,8 @@ export class MatchCard {
     const goal = phase === "goal" ? match.goals.at(-1) : undefined;
     const scorers = matchCardShowsScorers(phase) && match.goals.length
       ? `<div class="match-card-scorers">
-            <div>${scorerLines(homeGoals, duration, goal) || "—"}</div>
-            <div>${scorerLines(awayGoals, duration, goal) || "—"}</div>
+            <div>${scorerLines(homeGoals, duration, goal)}</div>
+            <div>${scorerLines(awayGoals, duration, goal)}</div>
           </div>`
       : "";
     const home = match.home.record;
