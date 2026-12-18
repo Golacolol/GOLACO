@@ -27,7 +27,8 @@ export const ZOOMABLE_VIEWS: ViewMode[] = ["CLOSE", "MEDIUM", "WIDE"];
 
 const BIRD_UP = new THREE.Vector3(0, 0, -1);
 const WORLD_UP = new THREE.Vector3(0, 1, 0);
-const PLAYER_DIVE_SECONDS = 1.15;
+const PLAYER_DIVE_SECONDS = 1.28;
+const ease = (t:number) => t*t*t*(10+t*(6*t-15));
 
 export function isBirdView(mode: ViewMode): boolean {
   return mode === "BIRD" || mode === "BIRD_FAR";
@@ -238,6 +239,11 @@ export class MatchCamera {
   private transitionTime = 0;
   private transitionDuration = 0;
   private seedView = false;
+  private playerFocus: Player | null = null;
+  private playerYaw = 0;
+  private handoverFrom = new THREE.Vector3();
+  private handoverTime = 0;
+  private handoverDuration = 0;
   private softBallX = 0;
   private softBallZ = 0;
   private softBallVx = 0;
@@ -278,8 +284,10 @@ export class MatchCamera {
     this.snapshot();
     this.transitionTime = 0;
     this.transitionDuration = mode === "PLAYER" ? PLAYER_DIVE_SECONDS
-      : this.viewMode === "PLAYER" || isBirdView(mode) !== isBirdView(this.viewMode) ? .95 : .62;
+      : this.viewMode === "PLAYER" || isBirdView(mode) !== isBirdView(this.viewMode) ? 1.12 : .78;
     this.softReady = false;
+    this.playerFocus=null;
+    this.handoverDuration=0;
     this.seedView = true;
     this.viewMode = mode;
   }
@@ -324,7 +332,7 @@ export class MatchCamera {
     if (this.transitionDuration > 0) {
       this.transitionTime += dt;
       const t = Math.min(1, this.transitionTime / this.transitionDuration);
-      const mix = t * t * (3 - 2 * t);
+      const mix = ease(t);
       this.camera.position.lerp(this.source.position, 1 - mix);
       this.camera.quaternion.slerp(this.source.quaternion, 1 - mix);
       this.camera.up.lerp(this.source.up, 1 - mix).normalize();
@@ -370,20 +378,34 @@ export class MatchCamera {
       return;
     }
 
-    if (playerView) {
-      const jump = Math.hypot(framed.targetX - this.pos.x, framed.targetZ - this.pos.z);
-      const posSnap = jump > 22 ? 11 : jump > 10 ? 6.5 : 3.8;
-      const lookSnap = jump > 22 ? 10 : jump > 10 ? 6.2 : 4.2;
-
-      this.pos.x = lerp(this.pos.x, framed.targetX, Math.min(1, dt * posSnap));
-      this.pos.y = lerp(this.pos.y, framed.targetY, Math.min(1, dt * 5.5));
-      this.pos.z = lerp(this.pos.z, framed.targetZ, Math.min(1, dt * posSnap));
-      this.look.x = lerp(this.look.x, framed.lookX, Math.min(1, dt * lookSnap));
-      this.look.y = lerp(this.look.y, framed.lookY, Math.min(1, dt * lookSnap));
-      this.look.z = lerp(this.look.z, framed.lookZ, Math.min(1, dt * lookSnap));
-      // Hard-clamp pitch level so head bob / ball height cannot tip the lens down.
-      this.look.y = framed.lookY;
-      this.pos.y = framed.targetY;
+    if (playerView && focus) {
+      const yaw=Math.atan2(framed.lookX-framed.targetX,framed.lookZ-framed.targetZ);
+      if (!this.playerFocus) {
+        this.playerYaw=yaw;
+        this.pos.set(framed.targetX,framed.targetY,framed.targetZ);
+      } else if (this.playerFocus!==focus) {
+        this.handoverFrom.copy(this.pos);
+        const gap=Math.hypot(framed.targetX-this.pos.x,framed.targetZ-this.pos.z);
+        this.handoverTime=0;
+        this.handoverDuration=Math.min(1.35,.32+gap*.021);
+      }
+      this.playerFocus=focus;
+      if (this.handoverDuration>0) {
+        this.handoverTime+=dt;
+        const t=Math.min(1,this.handoverTime/this.handoverDuration);
+        this.pos.set(framed.targetX,framed.targetY,framed.targetZ).lerp(this.handoverFrom,1-ease(t));
+        if (t===1) this.handoverDuration=0;
+      } else {
+        const follow=1-Math.exp(-dt*10);
+        this.pos.x=lerp(this.pos.x,framed.targetX,follow);
+        this.pos.z=lerp(this.pos.z,framed.targetZ,follow);
+      }
+      // Smooth heading separately from travel. Opposite headings otherwise
+      // interpolate through a zero-length look vector and flip the lens.
+      const delta=Math.atan2(Math.sin(yaw-this.playerYaw),Math.cos(yaw-this.playerYaw));
+      const turn=delta*(1-Math.exp(-dt*6));
+      this.playerYaw+=Math.max(-4.5*dt,Math.min(4.5*dt,turn));
+      this.look.set(this.pos.x+14*Math.sin(this.playerYaw),this.pos.y,this.pos.z+14*Math.cos(this.playerYaw));
       this.camera.position.copy(this.pos);
       this.camera.up.copy(WORLD_UP);
       this.camera.lookAt(this.look);
@@ -506,6 +528,8 @@ export class MatchCamera {
     this.snapshot();
     this.softReady = false;
     this.aerialLatch = false;
+    this.playerFocus=null;
+    this.handoverDuration=0;
     this.transitionDuration = 0;
     this.seedView = false;
   }

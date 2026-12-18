@@ -25,7 +25,7 @@ describe("MainMenu LEAGUE mode button", () => {
   function paint(showLeague: boolean, extra: TeamRecord[] = []): MainMenu {
     const home = team("home", "Home", "HOM");
     const away = team("away", "Away", "AWY");
-    const ground = stadium("ground", "Home Park");
+    const ground = stadium("home_park", "Home Park");
     const fixture = {
       id: "f1",
       homeTeamId: home.id,
@@ -39,6 +39,8 @@ describe("MainMenu LEAGUE mode button", () => {
     const db = {
       fixtures: [fixture],
       stadiums: new Map([
+        ["central_park_pitch",stadium("central_park_pitch","Central Park")],
+        ["home_park",ground],
         ["san_siro",stadium("san_siro","San Siro")],
         ["wembley",stadium("wembley","Wembley")],
         ["stadio_olimpico",stadium("stadio_olimpico","Stadio Olimpico")],
@@ -63,12 +65,19 @@ describe("MainMenu LEAGUE mode button", () => {
     return menu;
   }
 
-  it("offers the fixture venue and three guest grounds after Lighting",()=>{
-    const picker=paint(false).root.querySelector<HTMLSelectElement>(".lighting-main + .lighting-stadium #fixture-venue")!;
-    expect(picker.value).toBe("");
-    expect(Array.from(picker.options,o=>o.textContent)).toEqual([
-      "Home Park","San Siro","Wembley","Stadio Olimpico",
-    ]);
+  it("rolls back from Home Park to Central Park and wraps the stadium dial",()=>{
+    const menu=paint(false);
+    const picker=menu.root.querySelector<HTMLElement>(".lighting-main + .lighting-stadium [data-stadium-spin]")!;
+    const change=vi.fn();
+    menu.onVenue=change;
+    expect(picker.querySelector("strong")?.textContent).toBe("Home Park");
+    picker.dispatchEvent(new KeyboardEvent("keydown",{key:"ArrowUp"}));
+    expect(change).toHaveBeenCalledWith("central_park_pitch");
+    for (const name of ["Central Park","Home Park","San Siro","Wembley","Stadio Olimpico","Central Park"]) {
+      expect(picker.querySelector("strong")?.textContent).toBe(name);
+      picker.click();
+    }
+    expect(change).toHaveBeenLastCalledWith(null);
   });
 
   it("offers 45 minutes total and full 45 minute halves", () => {

@@ -97,7 +97,7 @@ const WEATHER: Record<Weather, Partial<EnvironmentPreset>> = {
   DRIZZLE: {
     precipitation: "rain", precipDensity: .42,
     fogNear: 38, fogFar: 218,
-    pitchWetness: .38, pitchTint: -.1, pitchRoughness: .58,
+    pitchWetness: .38, pitchTint: -.1, pitchRoughness: .84,
     ballFrictionMultiplier: .94, playerGripMultiplier: .97, firstTouchExtra: .05,
     windZ: .8,
   },
@@ -106,7 +106,7 @@ const WEATHER: Record<Weather, Partial<EnvironmentPreset>> = {
     precipDensity: 1,
     pitchWetness: 0.72,
     pitchTint: -0.18,
-    pitchRoughness: 0.38,
+    pitchRoughness: 0.81,
     ballFrictionMultiplier: 0.86,
     playerGripMultiplier: 0.92,
     firstTouchExtra: 0.12,

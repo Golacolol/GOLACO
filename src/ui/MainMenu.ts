@@ -80,6 +80,7 @@ export class MainMenu {
   private predAdminDraft = new Set<string>();
   private predSpinAcc = new Map<string, number>();
   private weather: Weather = "MILD";
+  onVenue: ((id:string|null)=>void) | null = null;
   onEnvironment: ((time:TimeOfDay, weather:Weather)=>void) | null = null;
   private teamSpinWheel = createSpinWheel();
   private leagueSpinWheel = createSpinWheel();
@@ -219,15 +220,8 @@ export class MainMenu {
                 <span class="time-spin" data-lighting-spin tabindex="0" role="button"></span>
               </div>
               <div class="lighting-stadium">
-                <label class="meta fixture-section-label" for="fixture-venue">Stadium</label>
-                <select id="fixture-venue" aria-label="Match stadium" title="Choose stadium">
-                  <option value="">${club.venueOverride ? "Fixture ground" : escapeHtml(club.matchGround.name)}</option>
-                  ${["home_park","san_siro","wembley","stadio_olimpico"].map(id=>{
-                    const venue=db.stadiums?.get(id);
-                    if (!venue || (!club.venueOverride && club.matchGround.id===id)) return "";
-                    return `<option value="${id}"${club.venueOverride===id?" selected":""}>${escapeHtml(venue.name)}</option>`;
-                  }).join("")}
-                </select>
+                <span class="meta fixture-section-label">Stadium</span>
+                <span class="time-spin" data-stadium-spin tabindex="0" role="button"></span>
               </div>
               <div class="lighting-weather">
                 <span class="meta fixture-section-label">Weather</span>
@@ -277,7 +271,13 @@ export class MainMenu {
     `;
     this.fadePanel = false;
     this.bindPointer();
-    this.bindMatchDials();
+    const venues = new Map<string,StadiumRecord>();
+    for (const id of ["central_park_pitch","home_park","san_siro","wembley","stadio_olimpico"]) {
+      const venue = db.stadiums?.get(id);
+      if (venue) venues.set(id,venue);
+    }
+    venues.set(club.matchGround.id,club.matchGround);
+    this.bindMatchDials([...venues.values()],club.matchGround.id,club.venueOverride);
     this.bindTeamSelectSpin();
     this.bindOppositionSpin();
     if (this.teamSelectLocked) {
@@ -607,26 +607,35 @@ export class MainMenu {
     });
   }
 
-  private bindMatchDials(): void {
+  private bindMatchDials(venues:StadiumRecord[],defaultId:string,override?:string|null): void {
+    const stadium = this.root.querySelector<HTMLElement>("[data-stadium-spin]");
+    let venue = venues.find(v=>v.id===(override ?? defaultId)) ?? venues[0];
     const light = this.root.querySelector<HTMLElement>("[data-lighting-spin]");
     const weather = this.root.querySelector<HTMLElement>("[data-weather-spin]");
     const half = this.root.querySelector<HTMLElement>("[data-half-spin]");
-    if (!light || !weather || !half) return;
+    if (!light || !weather || !half || !stadium) return;
     const times: TimeOfDay[] = ["DAY","EVENING","NIGHT"];
     const paint = (el:HTMLElement, label:string, list:string[], value:string) => {
       el.setAttribute("aria-label",label+" "+value);
-      el.innerHTML = '<span class="spin-ghost">'+cycleValue(list,value,-1)+'</span>'+
-        '<strong>'+value+'</strong><span class="spin-ghost">'+cycleValue(list,value,1)+'</span>';
+      el.innerHTML = spinTriplet(cycleValue(list,value,-1),value,cycleValue(list,value,1));
     };
     const refresh = () => {
+      stadium.title=venue.name;
+      paint(stadium,"Stadium",venues.map(v=>v.name),venue.name);
       paint(light,"Lighting",times,this.timeOfDay);
       paint(weather,"Weather",weatherAllowedAt(this.timeOfDay),this.weather);
     };
     refresh();
-    for (const el of [light,weather,half]) {
+    for (const el of [light,stadium,weather,half]) {
       const wheel = createSpinWheel();
       const step = (direction:number) => {
         if (el===half) return this.stepHalf(direction);
+        if (el===stadium) {
+          venue=cycleValue(venues,venue,direction);
+          refresh();
+          this.onVenue?.(venue.id===defaultId ? null : venue.id);
+          return;
+        }
         if (el===light) {
           this.timeOfDay=cycleValue(times,this.timeOfDay,direction);
           this.weather=clampWeatherForTime(this.timeOfDay,this.weather);

@@ -173,6 +173,23 @@ export function goalkeeperTarget(gk: Player, ball: Ball, reactionMul = 1, opts?:
     return { x: hold.x, z: hold.z, rush: false };
   }
 
+  // A controlled dribble can momentarily have shot speed between touches.
+  // Close from the current depth and set just short of the striker. Predict
+  // lateral movement only, so a fast approach cannot pull us back to the line.
+  const liveDepth = (ball.x-goalX)*gk.attackSign;
+  const keeperDepth = (gk.x-goalX)*gk.attackSign;
+  if (opponentBall && opts?.exposed && !opts.incomingShot && liveDepth>1 &&
+      liveDepth<25 && Math.abs(ball.z)<10 && liveDepth>keeperDepth-.3) {
+    const width = clamp((Math.abs(ball.z)-4)/6,0,1);
+    const limit = (7.9+positioning*1.4)*(1-.43*width);
+    const room = Math.max(.6, liveDepth-1.55);
+    const advance = Math.min(room,limit,liveDepth*(.64+.1*positioning));
+    const depth = Math.max(advance,Math.min(keeperDepth,liveDepth-.15,9));
+    const lateral = ball.z+clamp(ball.vz*.13,-.8,.8);
+    const stand = keeperAngleStand(ball.x,lateral,goalX,gk.attackSign,depth);
+    return {...stand,rush:true};
+  }
+
   // A loose second ball is worth leaving the line for only if the keeper
   // can reach it before the next attacker and stay inside the goalmouth.
   if (loose && gk.keeperReset > 0 && ball.lastTouchId === gk.id && !gk.keeperGrounded &&
@@ -222,7 +239,7 @@ export function goalkeeperTarget(gk: Player, ball: Ball, reactionMul = 1, opts?:
   }
 
   // Shot: stay near the line and track the flight path laterally — still cut a little depth.
-  const shotThreat = shotComing || (!!opts?.incomingShot && speed > 7 && Math.sign(ball.vx) === -gk.attackSign);
+  const shotThreat = loose && (shotComing || (!!opts?.incomingShot && speed > 7 && Math.sign(ball.vx) === -gk.attackSign));
   if (shotThreat && !inSix) {
     const look = clamp((0.16 + speed * 0.006 + reflexes * 0.1) * reactionMul, 0.14, 0.48);
     const hold = keeperAngleStand(
@@ -262,12 +279,9 @@ export function goalkeeperTarget(gk: Player, ball: Ball, reactionMul = 1, opts?:
     // Wide/byline threats: step further out to shrink the near-post window.
     // Cover the near post on wide carries. Only commit beyond the six
     // when racing a loose through ball, never simply mirror the carrier.
-    const breakaway = opponentBall && opts?.exposed && Math.abs(readZ)<10 && ballDepth<23;
     if (opponentBall) {
       const width = clamp((Math.abs(readZ) - 4) / 9, 0, 1);
-      const step = breakaway
-        ? clamp(ballDepth * (.57 + .1*positioning), 1.2, 8 + positioning*1.5)
-        : clamp(ballDepth * .32, 1.2, 4.4);
+      const step = clamp(ballDepth * .32, 1.2, 4.4);
       x = goalX + gk.attackSign * (step + (1.55 - step) * width);
     }
     const rushDepth = clamp((x - goalX) * gk.attackSign, 1.4, 9.5);
@@ -277,7 +291,7 @@ export function goalkeeperTarget(gk: Player, ball: Ball, reactionMul = 1, opts?:
     return {
       x,
       z: clamp(readZ * zMix + cover.z * (1 - zMix), -GOAL_WIDTH / 2 - (wide ? 2.4 : 1.4), GOAL_WIDTH / 2 + (wide ? 2.4 : 1.4)),
-      rush: !!breakaway || inBox && (speed > 5 || ballDepth < 16 || loose) && Math.abs(readZ) < 14,
+      rush: inBox && (speed > 5 || ballDepth < 16 || loose) && Math.abs(readZ) < 14,
     };
   }
 

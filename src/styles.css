@@ -1112,36 +1112,28 @@ html.club-name-glow-off .club-line {
   overflow: hidden;
   align-self: center;
 }
-#fixture-venue {
-  width: 100%;
-  min-width: 0;
-  height: 38px;
-  padding: 0;
-  font: inherit;
-  font-size: 13px;
-  font-weight: 700;
-  text-align: center;
-  text-align-last: center;
-  color: var(--gold);
-  background: transparent;
-  border: 0;
-  cursor: pointer;
-  text-overflow: ellipsis;
+.lighting-stadium .time-spin > * {
+  display:block;
+  max-width:100%;
+  white-space:nowrap;
+  text-overflow:ellipsis;
+  overflow:hidden;
 }
-@media (max-width:820px), (max-height:700px) {
-  #fixture-venue { height:25px; font-size:11px; appearance:none; }
+.menu-hero-stack .lighting-stadium .time-spin strong {
+  font-size:clamp(10px,3cqw,13px);
+  letter-spacing:0;
 }
 @container match-options (max-width: 320px) {
   .menu-hero-stack .menu-fixture.lighting-fixture :is(.fixture-section-label,.lighting-length-label),
   .menu-hero-stack .lighting-fixture .time-spin strong,
-  #fixture-venue {
+  .menu-hero-stack .lighting-stadium .time-spin strong {
     font-size:clamp(9px,3.55cqw,11px);
     letter-spacing:0;
   }
   .lighting-half-slot { width:100%; min-width:0; }
   .menu-hero-stack .lighting-fixture .lighting-half-slot .time-spin { min-width:0; width:100%; }
 }
-#fixture-venue option { color: var(--paper); background: #10251f; }
+
 
 .fixture-detail-row {
   display: flex;

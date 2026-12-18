@@ -287,6 +287,53 @@ describe("watching a live fixture", () => {
     },new EventBus());
   }
 
+  it("hands Player Cam directly from passer to receiver and stays with a shot",async()=>{
+    const m=await watchFixture();
+    try {
+      m.startPlay();
+      m.camera.setViewMode("PLAYER");
+      const [passer,receiver]=m.home.players.filter(p=>!p.isGK);
+      const defender=m.away.players.find(p=>!p.isGK)!;
+      passer.x=-20; receiver.x=20; defender.x=0;
+      passer.z=receiver.z=defender.z=m.ball.z=0;
+      m.possessing=passer;
+      expect(m["cameraFocusPlayer"]()).toBe(passer);
+      m.possessing=null;
+      m.passTargetId=receiver.id;
+      m.ball.x=0;
+      expect(m["cameraFocusPlayer"]()).toBe(passer);
+      m.ball.x=4;
+      expect(m["cameraFocusPlayer"]()).toBe(receiver);
+      m.passTargetId=null;
+      m["incomingShot"]=true;
+      m.ball.x=m.away.gk().x;
+      expect(m["cameraFocusPlayer"]()).toBe(receiver);
+    } finally { m.dispose(); }
+  });
+
+  it.each(["home","away"] as const)("steps forward against an unmarked runner at the %s end",async side=>{
+    const m=await watchFixture();
+    try {
+      m.startPlay();
+      m["clearOwner"]();
+      m.state=FootballState.PLAYING;
+      m.autoplay=false;
+      const gk=m[side].gk(), dir=gk.attackSign;
+      const other=side==="home"?"away":"home";
+      const carrier=m[other].players.find(p=>!p.isGK)!;
+      for(const p of m.allPlayers()) if(!p.isGK) p.x=0;
+      Object.assign(gk,{x:gk.ownGoalX()+dir*5.5,z:0,vx:0,vz:0});
+      Object.assign(carrier,{x:gk.ownGoalX()+dir*12,z:1.5,facing:-dir*Math.PI/2});
+      m.userSide=other;
+      m.controlled=carrier;
+      m["takePossession"](carrier);
+      Object.assign(m.ball,{x:carrier.x-dir*.4,z:carrier.z,vx:-dir*7,vz:0});
+      const start=gk.x;
+      for(let i=0;i<12;i++) m.update(1/60,new InputIntent());
+      expect((gk.x-start)*dir).toBeGreaterThan(.1);
+    } finally { m.dispose(); }
+  });
+
   it.each([["wembley","Wembley lattice arch"],["san_siro","San Siro spiral tower"],
     ["stadio_olimpico","Olimpico tension canopy"],["home_park",""]])(
     "keeps home flags and venue structures clear of the camera in %s",async(id,landmark)=>{

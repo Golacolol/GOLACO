@@ -2,7 +2,8 @@ import * as THREE from "three";
 /** @vitest-environment jsdom */
 import { describe, expect, it } from "vitest";
 import { CENTRE_CIRCLE_RADIUS, HALF_LENGTH, PENALTY_AREA_LENGTH, PENALTY_SPOT } from "../constants";
-import { createPitch, penaltyArcSweep } from "./Pitch";
+import { resolveEnvironment } from "../environment/Environment";
+import { applyPitchWeather, createPitch, penaltyArcSweep } from "./Pitch";
 
 describe("penalty arcs", () => {
   it("meets the 16-yard line on both ends of each D", () => {
@@ -68,4 +69,21 @@ describe("createPitch markings", () => {
     expect(positions.some((p) => Math.abs(p.x - 50) < 1e-6 && Math.abs(p.z - 32) < 1e-6)).toBe(true);
     expect(positions.some((p) => Math.abs(p.x + 50) < 1e-6 && Math.abs(p.z + 32) < 1e-6)).toBe(true);
   });
+});
+
+it("keeps wet turf matte under floodlights without accumulating tint",()=>{
+  const pitch=new THREE.Group();
+  const mat=new THREE.MeshStandardMaterial();
+  const turf=new THREE.Mesh(new THREE.PlaneGeometry(),mat);
+  turf.name="grass";
+  pitch.add(turf);
+  for(const condition of ["RAINY","DRIZZLE"] as const){
+    const weather=resolveEnvironment("NIGHT",condition);
+    applyPitchWeather(pitch,weather);
+    expect(mat.roughness).toBeGreaterThanOrEqual(.8);
+    expect(mat.metalness).toBe(0);
+    const colour=mat.color.clone();
+    applyPitchWeather(pitch,weather);
+    expect(mat.color.equals(colour)).toBe(true);
+  }
 });

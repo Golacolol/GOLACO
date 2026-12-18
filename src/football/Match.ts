@@ -1246,7 +1246,9 @@ export class Match {
         if (p.isGK || p.sentOff || p.sliding || p.slideRecoverTimer>0) return false;
         const ahead = (carrier.x-p.x)*keeper.attackSign;
         const lane = carrier.z*(1-ahead/Math.max(1,depth));
-        return ahead >= -.6 && ahead < depth && Math.abs(p.z-lane) < 2.6;
+        // A chasing defender or one behind the keeper cannot screen the shot.
+        const goalSide = (p.x-keeper.x)*keeper.attackSign;
+        return ahead > .35 && goalSide > 0 && Math.abs(p.z-lane) < 1.85;
       });
     };
     // A deliberate return is controlled with the boots, never gathered by hand.
@@ -1484,24 +1486,35 @@ export class Match {
     this.debug.ballSpeed = ballSpeed(this.ball);
   }
 
-  /**
-   * Broadcast views track the controlled player; PLAYER view uses the selected player,
-   * or in simulation the ball carrier (nearest chase while the ball is loose).
-   */
+  private spectatorFocus: Player | null = null;
+
   private cameraFocusPlayer(): Player {
-    if (!isPlayerView(this.camera.viewMode)) return this.controlled;
-    if (!this.autoplay) return this.controlled;
-    if (this.possessing) return this.possessing;
-    let best: Player | null = null;
-    let bestD = Infinity;
-    for (const p of this.allPlayers()) {
-      const d = p.distTo(this.ball.x, this.ball.z);
-      if (d < bestD) {
-        bestD = d;
-        best = p;
-      }
+    if (!isPlayerView(this.camera.viewMode) || !this.autoplay) {
+      this.spectatorFocus=null;
+      return this.controlled;
     }
-    return best ?? this.controlled;
+    if (this.possessing) return this.spectatorFocus=this.possessing;
+    const previous = this.spectatorFocus;
+    const players = this.allPlayers();
+    const valid = previous && !previous.sentOff && players.includes(previous);
+    // Keep the shooter's view through a shot. On a pass, hand over once to
+    // the intended receiver as the ball travels past the midpoint.
+    if (valid && this.incomingShot) return previous;
+    const receiver = this.passTargetId && players.find(p=>p.id===this.passTargetId && !p.sentOff);
+    const gap = (p:Player)=>p.distTo(this.ball.x,this.ball.z);
+    if (receiver) {
+      if (valid && gap(previous)<=gap(receiver)+1.5) return previous;
+      return this.spectatorFocus=receiver;
+    }
+    let best = valid ? previous : this.controlled;
+    let distance = best.sentOff ? Infinity : gap(best);
+    for (const p of players) {
+      if (p.sentOff) continue;
+      const d=gap(p);
+      if (d<distance) { best=p; distance=d; }
+    }
+    if (valid && gap(previous)<distance+3) return previous;
+    return this.spectatorFocus=best;
   }
 
   private playerById(id: string): Player | null {
@@ -5660,6 +5673,7 @@ export class Match {
   }
 
   private resetKickoff(side: "home" | "away"): void {
+    this.spectatorFocus=null;
     this.queuedKick = null;
     this.incomingShot = false;
     this.indirectRestart = false;

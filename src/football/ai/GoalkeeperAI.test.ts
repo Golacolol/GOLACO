@@ -796,3 +796,24 @@ it("recovers position while the gloves are still unavailable after a standing sa
   expect(keeper.x).toBeLessThan(start-.1);
   expect(ball.ownerId).toBeNull();
 });
+
+it.each(["home","away"] as const)("holds the angle during a fast dribble at the %s end",side=>{
+  const keeper=gk(side);
+  const dir=keeper.attackSign, line=keeper.ownGoalX();
+  keeper.x=line+dir*6;
+  keeper.z=0;
+  keeper.keeperReset=.4;
+  const b=Object.assign(new Ball(),{ownerId:"nine",lastTouchId:"nine",lastTouchSide:side==="home"?"away":"home",
+    x:line+dir*9,z:2,vx:-dir*12,y:.11});
+  for (const depth of [14,11,9,7]) {
+    b.x=line+depth*dir;
+    const aim=goalkeeperTarget(keeper,b,1,{exposed:true});
+    expect(aim.rush).toBe(true);
+    expect((aim.x-keeper.x)*dir).toBeGreaterThanOrEqual(-.001);
+    expect(aim.z).toBeGreaterThan(0);
+  }
+  b.x=line+14*dir;
+  for(let i=0;i<20;i++) updateGoalkeeper(keeper,b,1/60,1,{exposed:true});
+  expect((keeper.x-line)*dir).toBeGreaterThan(6.2);
+  expect(keeper.z).toBeGreaterThan(0);
+});

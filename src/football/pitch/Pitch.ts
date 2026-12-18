@@ -169,8 +169,10 @@ export function applyPitchWeather(pitch: THREE.Group, env: EnvironmentPreset): v
   if (!grass) return;
   const mat = grass.material as THREE.MeshStandardMaterial;
   mat.roughness = env.pitchRoughness;
-  mat.metalness = env.pitchWetness * 0.18;
+  // Damp grass darkens diffusely. Metallic highlights blow out under floodlights.
+  mat.metalness = 0;
   const tint = env.pitchTint;
   mat.color.setRGB(1 + tint * 0.15, 1 + tint * 0.05, 1 - Math.abs(tint) * 0.08);
+  mat.color.multiplyScalar(1 - env.pitchWetness * .16);
   mat.needsUpdate = true;
 }

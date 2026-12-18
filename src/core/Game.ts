@@ -291,16 +291,13 @@ export class Game {
   }
 
   private bindUi(): void {
-    this.ui.addEventListener("change",e=>{
-      const select=e.target;
-      if (this.appState!==AppState.MAIN_MENU || !(select instanceof HTMLSelectElement) ||
-          select.id!=="fixture-venue") return;
-      this.menuVenue=this.db.stadiums.has(select.value) ? select.value : null;
+    this.menu.onVenue = id => {
+      if (this.appState!==AppState.MAIN_MENU || (id && !this.db.stadiums.has(id))) return;
+      this.menuVenue=id;
       this.buildMenuWorld();
       this.applyMenuEnvironment();
-      this.paintMainMenu();
       this.resetMenuIdleTimer();
-    });
+    };
     this.ui.addEventListener("click", (e) => {
       const btn = (e.target as HTMLElement).closest("button");
       if (!btn) return;
@@ -696,15 +693,24 @@ export class Game {
   }
 
   private listedFixture(): FixtureRecord {
+    return this.atMenuVenue(this.defaultMenuFixture());
+  }
+
+  private defaultMenuFixture(): FixtureRecord {
     const clubId = this.defaultClubId();
     if (
       this.menuOppositionId &&
       this.db.teams.has(this.menuOppositionId) &&
       this.menuOppositionId !== clubId
     ) {
-      return this.atMenuVenue(this.db.friendlyVs(clubId, this.menuOppositionId));
+      return this.db.friendlyVs(clubId, this.menuOppositionId);
     }
-    return this.atMenuVenue(this.db.nextFixture(clubId, true));
+    const fixture = this.db.nextFixture(clubId, true);
+    // In casual play the Plymouth sides use their own grounds even on an away date.
+    if (!this.save.data.settings.leagueProgression && (clubId===DEFAULT_TEAM_ID || clubId==="argyle_fans_xi")) {
+      return {...fixture,venueId:this.db.getTeam(clubId).defaultStadiumId};
+    }
+    return fixture;
   }
 
   private userSideFor(fixture: FixtureRecord): "home" | "away" {
@@ -724,6 +730,7 @@ export class Game {
     // Ignore late dial commits once a match / pre-match flow has begun.
     if (this.appState !== AppState.MAIN_MENU) return;
     if (!this.db.teams.has(teamId)) return;
+    if (teamId!==this.defaultClubId()) this.menuVenue=null;
     this.menuOppositionId = null;
     if (teamId !== MITEAM_TEAM_ID) this.clearQueuedMiTeamFixture();
     this.save.data.settings.defaultTeamId = teamId;
@@ -750,7 +757,8 @@ export class Game {
   }
 
   private paintMainMenu(): void {
-    const f = this.listedFixture();
+    const base = this.defaultMenuFixture();
+    const f = this.atMenuVenue(base);
     const saved = this.save.data.settings;
     const club = this.db.getTeam(this.defaultClubId());
     this.save.data.predictions = ensurePredictionWeek(this.save.data.predictions, this.db.fixtures);
@@ -772,7 +780,7 @@ export class Game {
     }, {
       team: club,
       homeGround: this.db.getStadium(club.defaultStadiumId),
-      matchGround: this.db.getStadium(f.venueId),
+      matchGround: this.db.getStadium(base.venueId),
       venueOverride: this.menuVenue,
       teams: [...this.db.teams.values()],
     }, this.db, this.save.data.predictions);
@@ -820,6 +828,7 @@ export class Game {
     // only stores the choice; Play Next / Simulator / Quick Match launch the engine.
     // LEAGUE is career-calendar mode for the dialed English club (not MiTeam).
     const wasLeague = this.save.data.settings.leagueProgression;
+    if (wasLeague !== (mode === "LEAGUE")) this.menuVenue=null;
     if (mode === "LEAGUE") {
       this.menuOppositionId = null;
       this.clearQueuedMiTeamFixture();

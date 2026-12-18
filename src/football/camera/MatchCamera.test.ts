@@ -162,3 +162,25 @@ it("blends every view from the displayed pose even during another transition", (
   expect(rig.camera.quaternion.x).toBeCloseTo(-Math.SQRT1_2);
   expect(rig.camera.fov).toBeCloseTo(48);
 });
+
+it.each([30,60,120])("eases a long Player handover and a reversed heading at %i Hz",hz=>{
+  const rig=new MatchCamera(16/9);
+  rig.setViewMode("PLAYER");
+  rig.trackMode="PLAYER";
+  const ball={x:0,z:0,y:.11,vx:0,vz:0} as Ball;
+  const first={x:-20,z:0,facing:Math.PI/2} as Player;
+  const next={x:20,z:0,facing:-Math.PI/2} as Player;
+  const tick=(p:Player)=>rig.update(1/hz,ball,p,FootballState.AUTOPLAY);
+  for(let i=0;i<hz*2;i++) tick(first);
+  const start=rig.camera.position.clone();
+  tick(next);
+  expect(rig.camera.position.distanceTo(start)).toBeLessThan(.03);
+  for(let i=0;i<hz*2;i++){
+    const last=rig.camera.clone();
+    tick(next);
+    expect(rig.camera.quaternion.angleTo(last.quaternion)).toBeLessThan(4.51/hz);
+    expect(rig.camera.position.distanceTo(last.position)).toBeLessThan(70/hz);
+    expect(rig.camera.position.y).toBeCloseTo(1.72);
+  }
+  expect(rig.camera.position.x).toBeCloseTo(20.28);
+});
