@@ -620,7 +620,6 @@ export class MainMenu {
       el.innerHTML = spinTriplet(cycleValue(list,value,-1),value,cycleValue(list,value,1));
     };
     const refresh = () => {
-      stadium.title=venue.name;
       paint(stadium,"Stadium",venues.map(v=>v.name),venue.name);
       paint(light,"Lighting",times,this.timeOfDay);
       paint(weather,"Weather",weatherAllowedAt(this.timeOfDay),this.weather);
@@ -1234,7 +1233,23 @@ export function fitMenuLabels(root: HTMLElement): void {
     h1.style.letterSpacing = "";
     const basePx = parseFloat(getComputedStyle(h1).fontSize) || 52;
     const titleLine = h1.querySelector<HTMLElement>(".title-line");
-    fitNowrapToWidth(h1, colW, { minPx: 18, basePx, measureEl: titleLine ?? h1 });
+    if (titleLine) {
+      // Keep the header height within its budget, distributing spare width
+      // across the gaps between the letters and the ball.
+      titleLine.style.transform = "";
+      titleLine.style.removeProperty("--title-tracking");
+      h1.style.letterSpacing = "0px";
+      const natural = titleLine.offsetWidth || titleLine.scrollWidth;
+      if (natural > 0) {
+        h1.style.fontSize = `${Math.min(basePx, basePx * colW / natural)}px`;
+        const width = titleLine.offsetWidth || titleLine.scrollWidth;
+        const gaps = titleLine.textContent?.replace(/⚽️/g, "").length || 12;
+        h1.style.letterSpacing = `${Math.max(0, colW - width) / gaps}px`;
+        titleLine.style.setProperty("--title-tracking", h1.style.letterSpacing);
+        const fitted = titleLine.offsetWidth || titleLine.scrollWidth;
+        if (fitted > 0) titleLine.style.transform = `scaleX(${colW / fitted})`;
+      }
+    }
   }
 
   const line = root.querySelector<HTMLElement>(".club-line");
@@ -1363,7 +1378,7 @@ function fitFixtureMatchLabels(root: HTMLElement): void {
 
 /** Shrink team selection dial centres (and ghosts) so long names fit the dial column. */
 function fitTeamDialLabels(root: HTMLElement): void {
-  for (const sel of ["[data-team-spin]", "[data-opposition-spin]", "[data-opposition-league]", "[data-league-spin]", "[data-era-spin]"]) {
+  for (const sel of ["[data-team-spin]", "[data-league-spin]", "[data-era-spin]"]) {
     const spin = root.querySelector<HTMLElement>(sel);
     if (!spin) continue;
     const budget = spin.clientWidth || spin.parentElement?.clientWidth || 0;

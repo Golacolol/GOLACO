@@ -879,7 +879,8 @@ html.club-name-glow-off .club-line {
   gap: 2px;
 }
 .fixture-match .opposition-spin.time-spin strong {
-  font-size: 14px;
+  font-size: clamp(11px, 2.7cqw, 14px);
+  text-overflow: ellipsis;
   letter-spacing: .02em;
   line-height: 1.15;
 }
@@ -959,13 +960,6 @@ html.club-name-glow-off .club-line {
   .menu-fixture.fixture-match {
     gap: 6px;
   }
-  .fixture-match-main {
-    max-width: calc(100% - 8rem);
-  }
-  .fixture-match-dials {
-    min-width: 6rem;
-    max-width: 7.5rem;
-  }
 }
 .team-dials.team-dials-locked,
 .opposition-dial-field.team-dials-locked {
@@ -997,6 +991,16 @@ html.club-name-glow-off .club-line {
   overflow: hidden;
   max-width: 100%;
   width: 100%;
+}
+.menu-hero h1 .title-line {
+  width: max-content;
+  max-width: none;
+  overflow: visible;
+  transform-origin: left center;
+}
+.menu-hero h1 .title-line::after {
+  content: "";
+  margin-left: calc(-1 * var(--title-tracking, 0px));
 }
 .title-emoji {
   display: inline-block;
@@ -1054,18 +1058,12 @@ html.club-name-glow-off .club-line {
 .menu-fixture.menu-fixture-labeled .tod-row {
   width: 100%;
 }
-.menu-hero-stack > .menu-fixture.fixture-match {
-  /* Teams + detail line beside a vertically centred opposition dial. */
-  height: auto;
-  min-height: var(--menu-fixture-height);
-  max-height: none;
-}
 .menu-fixture.fixture-match {
-  display: flex;
-  flex-direction: row;
-  flex-wrap: nowrap;
-  justify-content: flex-start;
-  align-items: center; /* opposition dial sits on the panel mid-line */
+  container: fixture / inline-size;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  align-items: center;
   gap: 8px;
   padding: 6px 10px 6px 12px;
   overflow: hidden;
@@ -1073,7 +1071,7 @@ html.club-name-glow-off .club-line {
 .fixture-match-main {
   display: flex;
   flex-direction: column;
-  flex: 1 1 0;
+  width: 194px;
   min-width: 0;
   overflow: hidden;
 }
@@ -1081,7 +1079,6 @@ html.club-name-glow-off .club-line {
   display: flex;
   align-self: stretch;
   min-width: 0;
-  flex: 0 0 48%;
   overflow: hidden;
 }
 .fixture-teams-row {
@@ -6084,8 +6081,6 @@ table .portrait { width: 36px; height: 36px; margin: 0; }
   .menu-hero .lighting-half-slot .duration-spin { width: 54px; min-width: 54px; padding: 0; }
   .menu-hero .menu-fixture .fixture-section-label,
   .menu-hero .menu-fixture.lighting-fixture .lighting-length-label { font-size: 11px; }
-  .menu-hero .fixture-match-main { flex: 1; max-width: none; }
-  .menu-hero .fixture-match-dials { flex-basis: 39%; min-width: 0; }
   .menu-hero .opposition-dial-field { min-width: 0; width: 100%; }
   .menu-hero .fixture-teams { gap: 3px; }
   .menu-hero .fixture-teams > strong { font-size: 12px; }
@@ -6230,8 +6225,17 @@ table .portrait { width: 36px; height: 36px; margin: 0; }
   .touch-tools { top: auto; bottom: calc(var(--lift) + 2 * var(--key) + 23px); }
 }
 
-@media (max-width: 960px), (max-height: 580px) {
-  .menu-hero .fixture-match-dials { flex-basis: 39%; }
+/* Reserve the same fixture slot across changes of opponent and countdown. */
+@container fixture (max-width: 455px) {
+  .fixture-match-main { width: 156px; }
+  .menu-hero .fixture-teams { gap: 3px; }
+  .menu-hero .fixture-teams > strong { font-size: 12px; }
+  .menu-hero .fixture-copy .team-badge { max-width: 18px; max-height: 18px; }
+  .fixture-teams .fixture-kick-block { gap: 3px; }
+  .fixture-teams .kick-countdown { font-size: 13px; }
+  .fixture-teams .vs { letter-spacing: 0; font-size: 10px; }
+}
+@container fixture (max-width: 387px) {
   .fixture-match .opposition-dial-field {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: repeat(2, minmax(0, 1fr));

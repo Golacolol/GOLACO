@@ -74,6 +74,8 @@ describe("MainMenu LEAGUE mode button", () => {
     picker.dispatchEvent(new KeyboardEvent("keydown",{key:"ArrowUp"}));
     expect(change).toHaveBeenCalledWith("central_park_pitch");
     for (const name of ["Central Park","Home Park","San Siro","Wembley","Stadio Olimpico","Central Park"]) {
+      expect(picker.hasAttribute("title")).toBe(false);
+      expect(picker.getAttribute("aria-label")).toBe("Stadium " + name);
       expect(picker.querySelector("strong")?.textContent).toBe(name);
       picker.click();
     }
@@ -104,6 +106,13 @@ describe("MainMenu LEAGUE mode button", () => {
       const club = menu.root.querySelector<HTMLElement>("[data-opposition-spin]")!;
       league.click();
       expect(league.getAttribute("aria-label")).toMatch(/La Liga/i);
+      for (const dial of [league, club]) {
+        Object.defineProperty(dial, "clientWidth", { configurable: true, value: 80 });
+      }
+      fitMenuLabels(menu.root);
+      for (const dial of [league, club]) {
+        expect(dial.querySelector("strong")?.style.fontSize).toBe("");
+      }
       club.click();
       vi.advanceTimersByTime(300);
       expect(change).toHaveBeenCalledTimes(1);
@@ -223,6 +232,7 @@ describe("MainMenu LEAGUE mode button", () => {
     document.body.appendChild(host);
     host.innerHTML = `
       <div class="menu-hero-stack">
+        <style>.menu-hero-stack h1 { font-size: 52px; }</style>
         <h1><span class="title-line">GOLAÇO<span class="title-emoji">⚽️</span>SOCCER</span></h1>
         <div class="club-meta">
           <div class="club-crest"></div>
@@ -266,6 +276,12 @@ describe("MainMenu LEAGUE mode button", () => {
     expect(parseFloat(line.style.fontSize)).toBeLessThan(16);
     expect(line.style.textOverflow).toBe("clip");
     expect(parseFloat(strong.style.fontSize)).toBeLessThan(15);
+
+    Object.defineProperty(stack, "clientWidth", { configurable: true, value: 480 });
+    fitMenuLabels(host);
+    expect(parseFloat(h1.style.letterSpacing)).toBeCloseTo(5);
+    fitMenuLabels(host);
+    expect(parseFloat(h1.style.letterSpacing)).toBeCloseTo(5);
 
     host.remove();
     vi.restoreAllMocks();
