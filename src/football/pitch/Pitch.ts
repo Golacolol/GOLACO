@@ -8,7 +8,8 @@ import {
   SIX_YARD_LENGTH,
   SIX_YARD_WIDTH,
 } from "../constants";
-import type { EnvironmentPreset } from "../environment/Environment";
+import { turfTexture, updateTurf } from "./Turf";
+import type { EnvironmentPreset, Weather } from "../environment/Environment";
 
 const LINE = 0.12;
 const ARC_R = CENTRE_CIRCLE_RADIUS;
@@ -27,7 +28,7 @@ export function penaltyArcSweep(dir: number): { thetaStart: number; thetaLength:
 export function createPitch(
   length = 105,
   width = 68,
-  opts?: { park?: boolean },
+  opts?: { park?: boolean; weather?: Weather },
 ): THREE.Group {
   const group = new THREE.Group();
   const park = !!opts?.park;
@@ -39,7 +40,7 @@ export function createPitch(
   const grass = new THREE.Mesh(
     grassGeo,
     new THREE.MeshStandardMaterial({
-      map: grassTexture(length, width),
+      map: turfTexture(length, width, grassPad, opts?.weather ?? "MILD"),
       roughness: 0.74,
       metalness: 0.03,
     }),
@@ -134,45 +135,23 @@ export function createPitch(
   return group;
 }
 
-function grassTexture(length: number, width: number): THREE.CanvasTexture {
-  const canvas = document.createElement("canvas");
-  canvas.width = 1536;
-  canvas.height = 1536;
-  const ctx = canvas.getContext("2d");
-  if (ctx) {
-    const stripes = 24;
-    for (let i = 0; i < stripes; i++) {
-      ctx.fillStyle = i % 2 === 0 ? "#228544" : "#1a7338";
-      ctx.fillRect((i * canvas.width) / stripes, 0, canvas.width / stripes, canvas.height);
-    }
-    const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
-    for (let i = 0; i < img.data.length; i += 4) {
-      const n = (Math.random() - 0.5) * 12;
-      img.data[i] = Math.max(0, Math.min(255, img.data[i] + n));
-      img.data[i + 1] = Math.max(0, Math.min(255, img.data[i + 1] + n));
-      img.data[i + 2] = Math.max(0, Math.min(255, img.data[i + 2] + n));
-    }
-    ctx.putImageData(img, 0, 0);
-  }
-  void length;
-  void width;
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 16;
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
-  return tex;
-}
-
 export function applyPitchWeather(pitch: THREE.Group, env: EnvironmentPreset): void {
   const grass = pitch.getObjectByName("grass") as THREE.Mesh | undefined;
   if (!grass) return;
   const mat = grass.material as THREE.MeshStandardMaterial;
+  updateTurf(mat.map, env.weather);
   mat.roughness = env.pitchRoughness;
+  const surround = pitch.getObjectByName("surround") as THREE.Mesh | undefined;
+  if (surround) {
+    const apron = surround.material as THREE.MeshStandardMaterial;
+    apron.userData.dryColour ??= apron.color.getHex();
+    apron.color.setHex(apron.userData.dryColour);
+    if (env.weather === "SNOWY") apron.color.lerp(new THREE.Color(0xc7d6dc), .55);
+    else apron.color.multiplyScalar(1 - env.pitchWetness * .25);
+  }
   // Damp grass darkens diffusely. Metallic highlights blow out under floodlights.
   mat.metalness = 0;
   const tint = env.pitchTint;
   mat.color.setRGB(1 + tint * 0.15, 1 + tint * 0.05, 1 - Math.abs(tint) * 0.08);
   mat.color.multiplyScalar(1 - env.pitchWetness * .16);
-  mat.needsUpdate = true;
 }

@@ -443,6 +443,11 @@ export class Match {
     return this.halfTimeT;
   }
   private switchLock = 0;
+
+  get controllingKeeper(): boolean {
+    return !this.autoplay && this.state === FootballState.PLAYING && this.controlled.isGK;
+  }
+
   private charging: Player | null = null;
   private cancelledShot = false;
   private feintBy: Player | null = null;
@@ -1056,7 +1061,17 @@ export class Match {
         }
       }
     }
-    if (this.teamControl && !this.autoplay && this.switchLock <= 0) {
+    // Swap uses the ball position before auto-selection or movement changes the current player.
+    // The gamepad's left shoulder doubles as a back pass while carrying the ball.
+    if (intent.switchPlayer && !(intent.quickPass && this.possessing === this.controlled) &&
+        !this.autoplay && this.state === FootballState.PLAYING) {
+      if (intent.quickPass) intent = Object.assign(new InputIntent(), intent, { quickPass: 0 });
+      this.controlled = cyclePlayer(this.allPlayers(), this.userSide, this.controlled, this.ball.x, this.ball.z);
+      this.switchLock = this.teamControl ? 1.35 : 0;
+      this.events.emit("PLAYER_SELECTED", { playerId: this.controlled.id });
+    }
+    const manualKeeper = this.controllingKeeper;
+    if (!manualKeeper && this.teamControl && !this.autoplay && this.switchLock <= 0) {
       this.followTeamControl();
     }
     const skip = new Set<string>();
@@ -1077,7 +1092,7 @@ export class Match {
           2,
         )
       : [];
-    const primaryPresser = intent.passHeld && !userHasBall && !this.autoplay ? pressRanked[0] ?? null : null;
+    const primaryPresser = !manualKeeper && intent.passHeld && !userHasBall && !this.autoplay ? pressRanked[0] ?? null : null;
     const secondaryPresser =
       intent.secondaryPressHeld && !userHasBall && !this.autoplay
         ? pressRanked.find((p) => p.id !== primaryPresser?.id) ?? (!intent.passHeld ? pressRanked[0] ?? null : null)
@@ -1086,7 +1101,8 @@ export class Match {
 
     const offsideControlled = !this.possessing && this.offsidePassIds.has(this.controlled.id);
     if (!this.autoplay) {
-      if (this.controlled.keeperGrounded) {
+      // Goalkeeper footwork and save contacts share a single movement step below.
+      if (manualKeeper || this.controlled.keeperGrounded) {
         skip.add(this.controlled.id);
       } else if (offsideControlled) {
         skip.add(this.controlled.id);
@@ -1129,12 +1145,6 @@ export class Match {
         switchPlayer: false, tackle: false, pass: true, passHold: .32,
       });
     }
-    if (intent.switchPlayer && !this.autoplay) {
-      this.controlled = cyclePlayer(this.allPlayers(), this.userSide, this.controlled, this.ball.x, this.ball.z);
-      this.switchLock = this.teamControl ? 1.35 : 0;
-      this.events.emit("PLAYER_SELECTED", { playerId: this.controlled.id });
-    }
-
     if (this.possessing) this.possessionTime += dt;
     else this.possessionTime = 0;
     for (const p of this.allPlayers()) {
@@ -1157,7 +1167,7 @@ export class Match {
     if (isRestartState(this.state) && this.practice !== "spot") return;
     if (this.resolveAdvantage()) return;
     this.applyStillPossessionSteal(dt);
-    if (this.teamControl && !this.autoplay && this.switchLock <= 0 && !primaryPresser) {
+    if (!manualKeeper && this.teamControl && !this.autoplay && this.switchLock <= 0 && !primaryPresser) {
       this.followTeamControl();
     }
     intent = this.readShotButton(intent);
@@ -1271,10 +1281,15 @@ export class Match {
       receivingKeeper.keeperAtFeet = receivingKeeper.hasBall;
       if (receivingKeeper.hasBall && !this.autoplay && receivingKeeper.side===this.userSide) this.controlled = receivingKeeper;
     }
+    // Rush is an emergency override, independent of which player is selected.
     const charge = intent.keeperCharge && !kickOff && !this.autoplay && !userHasBall;
+    const steering = manualKeeper && !charge
+      ? { x: intent.moveX, z: intent.moveZ, sprint: intent.sprint, grip: this.env.playerGripMultiplier }
+      : undefined;
     const homeSave = receivingKeeper === this.home.gk() ? null : updateGoalkeeper(this.home.gk(), this.ball, dt, this.tuning.keeperReactionMultiplier, {
       ...gkOpts.home,
       manualCharge: charge && this.userSide === "home",
+      steering: this.userSide === "home" ? steering : undefined,
       opponents: this.away.players,
       exposed: exposed(this.home.gk()),
       corner: this.setPieceDelivery?.kind==="CORNER" && this.setPieceDelivery.takingSide==="away",
@@ -1286,6 +1301,7 @@ export class Match {
     const awaySave = receivingKeeper === this.away.gk() ? null : updateGoalkeeper(this.away.gk(), this.ball, dt, this.tuning.keeperReactionMultiplier, {
       ...gkOpts.away,
       manualCharge: charge && this.userSide === "away",
+      steering: this.userSide === "away" ? steering : undefined,
       opponents: this.home.players,
       exposed: exposed(this.away.gk()),
       corner: this.setPieceDelivery?.kind==="CORNER" && this.setPieceDelivery.takingSide==="home",
@@ -4972,6 +4988,10 @@ export class Match {
     this.ball.z = lerp(prep.exitZ,spot.z,u);
     this.ball.y = lerp(prep.exitY,BALL_RADIUS,u);
     if (u >= 1) this.placeRestartReady(prep.plan);
+  }
+
+  get restartSide(): Player["side"] | undefined {
+    return this.restartPrep?.plan.takingSide ?? this.possessing?.side;
   }
 
   get collectingEndBall(): boolean {

@@ -69,11 +69,18 @@ export function autoSelectPlayer(
 }
 
 export function cyclePlayer(players: Player[], side: Side, current: Player, ballX: number, ballZ: number): Player {
-  const pool = players
-    .filter((p) => p.side === side && !p.isGK && !p.sentOff)
-    .sort((a, b) => a.distTo(ballX, ballZ) - b.distTo(ballX, ballZ));
-  const idx = pool.findIndex((p) => p.id === current.id);
-  return pool[(idx + 1) % pool.length] ?? current;
+  // Excluding the current player gives the runner-up when we already have the nearest.
+  let nearest = current;
+  let distance = Infinity;
+  for (const p of players) {
+    if (p.side !== side || p.id === current.id || p.sentOff || p.celebrating) continue;
+    const d = p.distTo(ballX, ballZ);
+    if (d < distance) {
+      nearest = p;
+      distance = d;
+    }
+  }
+  return nearest;
 }
 
 /**

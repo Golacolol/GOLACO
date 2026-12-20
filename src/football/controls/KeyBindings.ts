@@ -44,7 +44,7 @@ export const BIND_LABELS: Record<BindAction, string> = {
   sprint: "Sprint",
   boost: "Speed burst",
   jockey: "Jockey / Close control",
-  keeperCharge: "Keeper charge (hold)",
+  keeperCharge: "Keeper rush (hold)",
   secondaryPress: "Second presser",
   view: "Cycle camera view",
   track: "Cycle camera track",
@@ -114,7 +114,7 @@ export function controlsLegend(bindings: KeyBindings): string {
     `${codeLabel(b.switch)} switch`,
     `${codeLabel(b.sprint)} sprint`,
     `${codeLabel(b.boost)} burst`,
-    `${codeLabel(b.keeperCharge)} hold for keeper`,
+    `${codeLabel(b.keeperCharge)} hold for keeper rush`,
     `${codeLabel(b.pause)} pause`,
   ].join(" · ");
 }

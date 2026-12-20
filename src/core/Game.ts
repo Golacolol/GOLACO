@@ -14,6 +14,7 @@ import { MatchCamera } from "../football/camera/MatchCamera";
 import { TouchControls } from "../football/controls/TouchControls";
 import { InputManager } from "../football/controls/InputManager";
 import { Match } from "../football/Match";
+import { isRestartState } from "../football/Restarts";
 import { FootballState } from "../football/FootballState";
 import { MatchHUD } from "../football/ui/MatchHUD";
 import { takesOverSimulation } from "../football/controls/InputIntent";
@@ -1852,7 +1853,7 @@ export class Game {
     this.simBannerPlayT = 0;
     this.syncSimulatorBanner(0);
     this.hud?.show();
-    this.hud?.render(this.match, this.match.autoplay);
+    this.hud?.render(this.match, this.match.autoplay, this.save.data.settings.showRestartNotifications);
     void this.audio.startStadiumAmbience();
     if (this.practice === "spot") {
       const spot = defaultSpotKick(this.match.userSide);
@@ -1900,7 +1901,7 @@ export class Game {
       state === FootballState.GOAL_CELEBRATION;
     const cardUp = !this.matchCard.root.hidden && !this.matchCard.root.classList.contains("compact");
     const show =
-      this.simBannerPlayT >= SIM_BANNER_DELAY_SECONDS && !ceremonial && !cardUp;
+      this.simBannerPlayT >= SIM_BANNER_DELAY_SECONDS && !ceremonial && !cardUp && !isRestartState(state);
     if (show) {
       if (banner.hidden) {
         banner.hidden = false;
@@ -2039,6 +2040,7 @@ export class Game {
     this.syncSimulatorBanner(0);
     this.touch.setTapContext(null);
     this.touch.sync(false, false);
+    this.pause.showRestartNotifications = this.save.data.settings.showRestartNotifications !== false;
     this.pause.showMatchShortcuts = this.save.data.settings.showMatchShortcuts !== false;
     this.pause.onscreenControls = this.onscreenControls;
     this.pause.audioEnabled = this.save.data.settings.audioEnabled !== false;
@@ -2053,9 +2055,10 @@ export class Game {
     if (action === "resume") this.resumeMatch();
     else if (action === "quit") this.quitMatch();
     else if (action === "audio") this.togglePauseAudio();
-    else if (action === "onscreen" || action === "shortcuts") {
+    else if (action === "onscreen" || action === "shortcuts" || action === "notifications") {
       const settings = this.save.data.settings;
       if (action === "onscreen") settings.onscreenControls = !this.onscreenControls;
+      else if (action === "notifications") settings.showRestartNotifications = settings.showRestartNotifications === false;
       else settings.showMatchShortcuts = settings.showMatchShortcuts === false;
       this.save.save();
       this.renderPause();
@@ -2323,7 +2326,7 @@ export class Game {
       if (intent.toggleAwayPortraits) this.toggleMatchPortraits("away");
       if (intent.toggleHomePlayers) this.toggleMatchPlayers("home");
       if (intent.toggleAwayPlayers) this.toggleMatchPlayers("away");
-      this.hud?.render(this.match, this.match.autoplay);
+      this.hud?.render(this.match, this.match.autoplay, this.save.data.settings.showRestartNotifications);
       this.syncMatchCard();
       this.syncSimulatorBanner(dt);
       this.debug.enabled = this.save.data.settings.debug;
@@ -2360,7 +2363,7 @@ export class Game {
       this.match.autoplay = true;
       this.match.update(dt, intent);
       this.updateCrowdAudio(this.match,dt);
-      this.hud?.render(this.match, true);
+      this.hud?.render(this.match, true, this.save.data.settings.showRestartNotifications);
       this.syncMatchCard();
       this.syncSimulatorBanner(dt);
       this.debug.enabled = this.save.data.settings.debug;

@@ -6294,3 +6294,37 @@ table .portrait { width: 36px; height: 36px; margin: 0; }
 }
 .menu-hero h1 .touch-fullscreen svg { width: 60%; }
 .menu-hero h1 .fullscreen-hint { position: fixed; z-index: 50; }
+
+/* Compact broadcast notices, below the clock and clear of the touch controls. */
+.hud .hud-auto:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  top: calc(max(10px, env(safe-area-inset-top)) + 62px);
+  z-index: 5;
+  width: max-content;
+  max-width: calc(100% - 20px);
+  padding: 7px 12px;
+  border-radius: 6px;
+  background: linear-gradient(115deg, #102934f7, #071824ed);
+  box-shadow: 0 3px 12px #00161b55, inset 0 1px #ffffff29;
+  font: 750 clamp(10px, 1.4vmin, 13px)/1.25 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .06em;
+  pointer-events: none;
+}
+.hud .hud-auto[data-team]::before {
+  content: attr(data-team);
+  padding: 4px 6px;
+  border-radius: 4px;
+  background: var(--notice-kit);
+  color: var(--notice-text);
+  box-shadow: inset 0 0 0 1px #ffffff38;
+  margin: -3px 0 -3px -7px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .hud .hud-auto:not([hidden]) { animation: restart-in .17s ease-out; }
+}
+@keyframes restart-in {
+  from { opacity: 0; transform: translate(-50%, -4px); }
+}

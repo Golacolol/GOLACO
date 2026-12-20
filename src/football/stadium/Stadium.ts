@@ -41,7 +41,7 @@ export class Stadium {
   }
   readonly ads: AdvertisingBoards;
   readonly record: StadiumRecord;
-  readonly precip = new Precipitation();
+  readonly precip: Precipitation;
   readonly dugouts: Dugouts | null;
   private cuts: { object: THREE.Object3D; sides: StandSide[] }[] = [];
   private readonly architecture: ReturnType<typeof venueArchitecture>;
@@ -66,13 +66,14 @@ export class Stadium {
     host = teams?.home.record,
   ) {
     this.record = record;
+    this.precip = new Precipitation(record.pitchLength, record.pitchWidth);
     this.club = new THREE.Color(record.id === "home_park" ? ARGYLE_GREEN : hexColor(homeColor));
     if (this.club.getHSL({h:0,s:0,l:0}).l > .78) this.club.multiplyScalar(.64);
     this.scene = scene;
     this.lights = applyLighting(scene, record, env);
     this.group.add(this.lights, this.sky.mesh);
     this.pitch = createPitch(record.pitchLength, record.pitchWidth, {
-      park: record.environment === "park",
+      park: record.environment === "park", weather: env.weather,
     });
     this.group.add(this.pitch);
     // Goals must sit on THIS venue's goal lines (Fans Central Park is not always 105×68).
@@ -138,6 +139,9 @@ export class Stadium {
 
   dispose(): void {
     this.sky.dispose();
+    this.precip.dispose();
+    const grass = this.pitch.getObjectByName("grass") as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
+    grass.material.map?.dispose();
     this.crowd.dispose();
     for(const {object} of this.architecture) object.traverse(child=>{
       if(child instanceof THREE.Mesh) {

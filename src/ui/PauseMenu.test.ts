@@ -41,10 +41,12 @@ it("remembers both explicit choices and leaves new saves on device defaults", ()
   const save = new SaveManager();
   expect(save.data.settings.onscreenControls).toBeUndefined();
   for (const enabled of [true, false]) {
+    save.data.settings.showRestartNotifications = enabled;
     save.data.settings.onscreenControls = enabled;
     save.data.settings.showMatchShortcuts = !enabled;
     save.save();
     expect(new SaveManager().data.settings.showMatchShortcuts).toBe(!enabled);
+    expect(new SaveManager().data.settings.showRestartNotifications).toBe(enabled);
     expect(new SaveManager().data.settings.onscreenControls).toBe(enabled);
   }
   vi.unstubAllGlobals();
@@ -54,5 +56,9 @@ it("keeps Controls but omits Shortcuts on mobile", () => {
   const menu = new PauseMenu(document.createElement("div"), true);
   menu.render({} as Match);
   expect(menu.root.querySelector('[data-pause="onscreen"]')).not.toBeNull();
+  expect(menu.root.querySelector('[data-pause="notifications"]')?.textContent).toBe("Notifications On");
+  menu.showRestartNotifications = false;
+  menu.render({} as Match);
+  expect(menu.root.querySelector('[data-pause="notifications"]')?.textContent).toBe("Notifications Off");
   expect(menu.root.querySelector('[data-pause="shortcuts"]')).toBeNull();
 });

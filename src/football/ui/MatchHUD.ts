@@ -61,8 +61,8 @@ export class MatchHUD {
       <div class="hud-score" hidden></div>
       <div role="status" class="hud-sub hud-sub-home" data-sub="home" hidden></div>
       <div role="status" class="hud-sub hud-sub-away" data-sub="away" hidden></div>
-      <div class="hud-auto" hidden></div>
-      <div class="hud-toast hud-auto" hidden></div>
+      <div class="hud-auto" role="status" hidden></div>
+      <div class="hud-toast hud-auto" role="status" hidden></div>
       <div class="hud-ft" hidden>FULL TIME</div>
       <div class="hud-bottom">
         <div class="hud-slot hud-home-slot">
@@ -138,19 +138,19 @@ export class MatchHUD {
     el.classList.toggle("fade-out", fading);
   }
 
-  render(match: Match, autoplay: boolean): void {
+  render(match: Match, autoplay: boolean, notifications = true): void {
     if (!this.built) this.build();
     const now = performance.now();
     if (now - this.lastDom > 70 || this.lastState !== match.state) {
       this.lastState = match.state;
       this.lastDom = now;
-      this.updateDom(match, autoplay);
+      this.updateDom(match, autoplay, notifications);
     }
     this.syncSheets(now);
     this.drawRadar(match);
   }
 
-  private updateDom(match: Match, _autoplay: boolean): void {
+  private updateDom(match: Match, _autoplay: boolean, notifications = true): void {
     const ceremony = match.state === FootballState.GOAL_CELEBRATION ||
       match.state === FootballState.HALF_TIME || match.state === FootballState.FULL_TIME;
     this.scoreEl.hidden = ceremony || this.externalScore;
@@ -168,12 +168,23 @@ export class MatchHUD {
     }
     const restart = isRestartState(match.state) && match.practice !== "spot";
     const mobileStrike = this.mobile && match.shootCharge > 0;
-    this.toastEl.hidden = ceremony || mobileStrike || match.cameraToastT <= 0;
+    const restartToast = /^(CORNER|FREE KICK|PENALTY|GOAL KICK|THROW-IN|OFFSIDE|BALL RETURNED)( ·|$)/.test(match.cameraToast);
+    this.toastEl.hidden = ceremony || mobileStrike || match.cameraToastT <= 0 || (!notifications && restartToast);
     this.toastEl.textContent = this.mobile
       ? match.cameraToast.replace("SPACE TO SKIP", "TAP TO SKIP").replace(" · X TO SHOOT", "")
       : match.cameraToast;
-    this.bannerEl.hidden = mobileStrike || !restart || !this.toastEl.hidden;
+    this.bannerEl.hidden = !notifications || mobileStrike || !restart || !this.toastEl.hidden;
     this.bannerEl.textContent = isRestartState(match.state) ? restartLabel(match.state) : "";
+    const side = restart && match.restartSide;
+    for (const el of [this.toastEl, this.bannerEl]) {
+      if (el.hidden) continue;
+      const club = side && (el === this.bannerEl || restartToast) ? match[side].record : null;
+      if (club) {
+        el.dataset.team = club.abbreviation;
+        el.style.setProperty("--notice-kit", club.primaryColor);
+        el.style.setProperty("--notice-text", contrastingKitText(club.primaryColor, club.secondaryColor));
+      } else delete el.dataset.team;
+    }
     this.ftEl.hidden = true;
     this.shotEl.hidden = this.mobile || !match.shotTarget || !match.shootCharge;
     if (!this.shotEl.hidden) {
@@ -188,6 +199,7 @@ export class MatchHUD {
     if (kind) kind.textContent = match.spotKick?.kind === "PENALTY" ? "PENALTY" : "FREE KICK";
 
     const focus = hudFocusPlayers(match.possessing, match.allPlayers(), match.ball.x, match.ball.z, match.userSide);
+    if (match.controllingKeeper) focus[match.userSide] = match.controlled;
     this.fillCard(this.homeEl, focus.home, match, false);
     this.fillCard(this.awayEl, focus.away, match, true);
     this.fillSheet(this.homeSheet, focus.home, match, false);

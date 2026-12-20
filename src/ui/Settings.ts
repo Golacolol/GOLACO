@@ -317,6 +317,7 @@ export class SettingsMenu {
             </select>
           </label>
           ${this.mobile ? "" : `<label class="check"><input id="match-shortcuts" type="checkbox" ${settings.showMatchShortcuts !== false ? "checked" : ""}/> Show match shortcuts</label>`}
+          <label class="check"><input id="restart-notifications" type="checkbox" ${settings.showRestartNotifications !== false ? "checked" : ""}/> Set-piece notifications</label>
           <label>Camera view
             <select id="view">
               ${(["CLOSE", "MEDIUM", "WIDE", "BIRD", "BIRD_FAR", "PLAYER"] as const)
@@ -594,6 +595,8 @@ export class SettingsMenu {
     if (vol) out.masterVolume = Math.min(1, Math.max(0, Number(vol.value) / 100));
     const gfx = root.querySelector("#gfx") as HTMLSelectElement | null;
     const images = root.querySelector<HTMLSelectElement>("#player-images");
+    const notices = root.querySelector<HTMLInputElement>("#restart-notifications");
+    if (notices) out.showRestartNotifications = notices.checked;
     const shortcuts = root.querySelector<HTMLInputElement>("#match-shortcuts");
     if (shortcuts) out.showMatchShortcuts = shortcuts.checked;
     if (images) out.usePlayerImages = images.value === "photo";

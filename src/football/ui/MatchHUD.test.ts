@@ -125,3 +125,27 @@ it.each([true, false])("shows the floating shot panel only on desktop, mobile=%s
     }
   }
 });
+
+it.each(["CORNER", "PENALTY", "FREE_KICK", "GOAL_KICK", "THROW_IN"])("switches off both %s notices while retaining tactical feedback", state => {
+  const hud = new MatchHUD(document.createElement("div"), true);
+  const team = { record: { abbreviation: "ARG", primaryColor: "#005533", secondaryColor: "#fff" } };
+  const match = {
+    home: team, away: team, clock: { display: () => "12:00" }, restartSide: "home",
+    ball: { x: 0, z: 0 }, allPlayers: () => [], subAnnouncements: [],
+    cameraToast: state.replace("_", state === "THROW_IN" ? "-" : " "), cameraToastT: 1, state,
+  } as unknown as import("../Match").Match;
+  const shown = () => hud.root.querySelector<HTMLElement>(".hud-auto:not([hidden])");
+  hud["updateDom"](match, false);
+  expect(shown()?.dataset.team).toBe("ARG");
+  hud["updateDom"](match, false, false);
+  expect(shown()).toBeNull();
+  match.cameraToastT = 0;
+  hud["updateDom"](match, false, false);
+  expect(shown()).toBeNull();
+  hud["updateDom"](match, false, true);
+  expect(shown()?.dataset.team).toBe("ARG");
+  match.cameraToastT = 1;
+  match.cameraToast = "LINE-UP UPDATED";
+  hud["updateDom"](match, false, false);
+  expect(shown()?.textContent).toBe("LINE-UP UPDATED");
+});

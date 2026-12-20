@@ -87,3 +87,32 @@ it("keeps wet turf matte under floodlights without accumulating tint",()=>{
     expect(mat.color.equals(colour)).toBe(true);
   }
 });
+
+it("changes turf with the weather, retains worn goalmouths and restores the dry pattern", () => {
+  const pitch = createPitch(105, 68);
+  const grass = pitch.getObjectByName("grass") as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
+  const texture = grass.material.map as THREE.DataTexture;
+  const sample = (weather: "MILD" | "RAINY" | "SNOWY") => {
+    applyPitchWeather(pitch, resolveEnvironment("DAY", weather));
+    const { data, width, height } = texture.image;
+    let green = 0, blue = 0, mouth = 0;
+    for (let y = 0; y < height; y += 15) {
+      for (let x = 0; x < width; x += 15) {
+        const i = (y * width + x) * 4;
+        green += data[i+1];
+        blue += data[i+2];
+        if (x > 54 && x < 83 && Math.abs(y-height/2) < 30) mouth += data[i];
+      }
+    }
+    return { green, blue, mouth };
+  };
+  const dry = sample("MILD");
+  const wet = sample("RAINY");
+  const snow = sample("SNOWY");
+  expect(wet.green).toBeLessThan(dry.green);
+  expect(wet.blue).toBeGreaterThan(dry.blue);
+  expect(snow.blue).toBeGreaterThan(dry.blue * 1.5);
+  expect(snow.mouth).toBeLessThan(12 * 155);
+  expect(sample("MILD")).toEqual(dry);
+  expect(grass.material.map).toBe(texture);
+});

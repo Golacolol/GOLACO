@@ -17,6 +17,7 @@ export class PauseMenu {
   audioEnabled = true;
   onscreenControls = false;
   showMatchShortcuts = true;
+  showRestartNotifications = true;
 
   constructor(parent: HTMLElement, private readonly mobile = false) {
     this.root = document.createElement("div");
@@ -85,6 +86,7 @@ export class PauseMenu {
       { action: "resume", label: "Resume" },
       { action: "audio", label: this.audioEnabled ? "Audio: On" : "Audio: Off" },
       ...(match ? [
+        { action: "notifications", label: `Notifications ${this.showRestartNotifications ? "On" : "Off"}` },
         { action: "onscreen", label: `Controls ${this.onscreenControls ? "On" : "Off"}` },
       ] : []),
       ...(match && !this.mobile ? [

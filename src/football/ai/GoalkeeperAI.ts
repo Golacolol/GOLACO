@@ -25,6 +25,7 @@ export function isFullBackOutlet(player: Player): boolean {
 
 export interface KeeperTargetOpts {
   manualCharge?: boolean;
+  steering?: { x: number; z: number; sprint: boolean; grip: number };
   opponents?: readonly Player[];
   exposed?: boolean;
   /** Penalty / spot-kick: stay on the line until the ball is struck. */
@@ -855,6 +856,12 @@ export function updateGoalkeeper(
     gk.vx = 0;
     gk.z = clamp(gk.z + dt*gk.vz,-HALF_WIDTH+.6,HALF_WIDTH-.6);
     gk.vz *= Math.exp(-dt*4.6);
+  } else if (opts?.steering && !holdPlant) {
+    const { x, z, sprint, grip } = opts.steering;
+    movePlayer(gk, dt, x, z, sprint, false, {
+      grip, accelMul: 1.2, speedMul: Math.min(1, Math.hypot(x, z)) * (sprint ? 1.35 : 1),
+      facingHints: [{ dirX: ball.x - gk.x, dirZ: ball.z - gk.z, priority: 65 }],
+    });
   } else if (aim.rush && loose && inBoxEarly && !holdPlant && !opts?.corner) {
     // Commit onto the ball itself when claiming, not only the cover spot.
     const bx = ball.x + ball.vx * 0.1;

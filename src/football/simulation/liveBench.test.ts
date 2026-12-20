@@ -288,6 +288,39 @@ describe("watching a live fixture", () => {
     },new EventBus());
   }
 
+  it.each([true, false])("steers a swapped keeper until the next swap, team control %s", async team => {
+    const m = await watchFixture();
+    try {
+      m.startPlay();
+      m.autoplay = false;
+      m.teamControl = team;
+      m.state = FootballState.PLAYING;
+      m["clearOwner"]();
+      const keeper = m.home.gk();
+      const cb = m.home.players.find(p => !p.isGK)!;
+      keeper.x = -50;
+      keeper.z = 0;
+      cb.x = -34;
+      cb.z = -6;
+      m.controlled = cb;
+      m.ball.reset(-44, -2);
+      m.ball.lastTouchSide = "away";
+      const move = Object.assign(new InputIntent(), { moveZ: 1, switchPlayer: true, quickPass: team ? -1 : 0 });
+      m.update(1/60, move);
+      expect(m.controlled.id).toBe(keeper.id);
+      move.switchPlayer = false;
+      for (let i = 0; i < 95; i++) m.update(1/60, move);
+      expect(m.controlled.id).toBe(keeper.id);
+      expect(keeper.z).toBeGreaterThan(2);
+      move.switchPlayer = true;
+      m.update(1/60, move);
+      expect(m.controlled.isGK).toBe(false);
+      const outfield = m.controlled;
+      m.update(1/60, Object.assign(new InputIntent(), { keeperCharge: true }));
+      expect(m.controlled.id).toBe(outfield.id);
+    } finally { m.dispose(); }
+  });
+
   it("hands Player Cam directly from passer to receiver and stays with a shot",async()=>{
     const m=await watchFixture();
     try {
@@ -346,7 +379,10 @@ describe("watching a live fixture", () => {
           if(section.support!=="HOME") expect(poles).toHaveLength(0);
           return poles;
         });
-        expect(flags.length).toBeGreaterThanOrEqual(4);
+        const stands = stadium.crowd.sections.filter(s =>
+          s.support === "HOME" && s.mesh.userData.sides.length === 1 && s.fans.length >= 32);
+        expect(flags.length).toBe(stands.length * 2 + 2);
+        expect(new Set(flags.map(flag => flag.position.toArray().join(","))).size).toBe(flags.length);
         stadium.crowd.update(.2);
         expect(flags[0].rotation.z).not.toBe(0);
         if(landmark) {

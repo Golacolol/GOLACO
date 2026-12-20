@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Player } from "./Player";
 import type { PlayerAttributes } from "../../data/schema";
-import { autoSelectPlayer } from "./PlayerSelection";
+import { autoSelectPlayer, cyclePlayer } from "./PlayerSelection";
 
 const attrs: PlayerAttributes = {
   pace: 70,
@@ -78,4 +78,18 @@ describe("autoSelectPlayer", () => {
     });
     expect(pick.id).toBe("tall");
   });
+});
+
+it("swaps between the two nearest available players, including a keeper", () => {
+  const far = make("far", 10, 0, "ST");
+  const cb = make("cb", 2, 0, "CB");
+  const keeper = make("keeper", 0, 1, "GK");
+  const off = make("off", 0, 0, "CB");
+  off.sentOff = true;
+  const players = [far, cb, off, keeper];
+  expect(cyclePlayer(players, "home", far, 0, 0)).toBe(keeper);
+  expect(cyclePlayer(players, "home", keeper, 0, 0)).toBe(cb);
+  expect(cyclePlayer(players, "home", cb, 0, 0)).toBe(keeper);
+  expect(cyclePlayer(players, "home", keeper, 11, 0)).toBe(far);
+  expect(cyclePlayer([cb, off], "home", cb, 0, 0)).toBe(cb);
 });

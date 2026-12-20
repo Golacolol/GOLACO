@@ -3,11 +3,11 @@ import { codeLabel, type BindAction, type KeyBindings } from "../football/contro
 const keyboard: [BindAction, string][] = [
   ["shoot", "Shoot"], ["pass", "Pass"], ["chip", "Chip"],
   ["quickBack", "Back"], ["quickForward", "Forward"],
-  ["sprint", "Sprint"], ["boost", "Speed burst"], ["keeperCharge", "Hold for keeper"],
+  ["sprint", "Sprint"], ["boost", "Speed burst"], ["keeperCharge", "Hold for keeper rush"],
 ];
 const touch = [
   ["×", "Shoot / Slide"], ["△", "Pass"], ["□", "Back"], ["○", "Forward"],
-  ["Stick edge", "Sprint"], ["△", "Hold for keeper"], ["Pinch", "Zoom"],
+  ["Stick edge", "Sprint"], ["△", "Hold for keeper rush"], ["Pinch", "Zoom"],
 ];
 
 export function renderMatchShortcuts(banner: HTMLElement, bindings: KeyBindings, onscreen: boolean) {

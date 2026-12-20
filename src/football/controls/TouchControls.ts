@@ -6,7 +6,7 @@ const attack: Action[] = ["back", "forward", "shoot", "pass", "close", "switch"]
 const defend: Action[] = ["press", "support", "slide", "keeper", "close", "switch"];
 const symbols = ["□", "○", "×", "△"];
 const labels = { back: "Back", forward: "Fwd", shoot: "Shoot", pass: "Pass",
-  switch: "Swap", support: "Help", slide: "Slide", keeper: "Keeper" };
+  switch: "Swap", support: "Help", slide: "Slide", keeper: "Rush" };
 
 /** Independent captured pointers let one thumb steer while the other charges a kick. */
 export class TouchControls {
@@ -291,7 +291,7 @@ export class TouchControls {
         el.dataset.action = action;
         const label = action === "close" ? (defending ? "Jockey" : "Close") :
           action === "press" ? "Press" : labels[action as keyof typeof labels];
-        el.setAttribute("aria-label", action === "keeper" ? "Hold to charge goalkeeper" : label);
+        el.setAttribute("aria-label", action === "keeper" ? "Hold for goalkeeper rush" : label);
         el.innerHTML = symbols[i] ? `<b aria-hidden="true">${symbols[i]}</b>${label}` : label;
       });
     }

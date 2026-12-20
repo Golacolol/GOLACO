@@ -76,6 +76,7 @@ export interface SavedSettings {
   formationOverlays: boolean;
   onscreenControls?: boolean;
   showMatchShortcuts?: boolean;
+  showRestartNotifications?: boolean;
   /** Ring under the intended pass receiver while aiming. Default off. */
   showPassTargetHighlight: boolean;
   /** Visual football size: 1 = default, up to ~2.25. */

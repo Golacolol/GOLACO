@@ -29,3 +29,12 @@ it("omits the shortcut option on mobile without overwriting desktop preferences"
   expect(menu.root.querySelector("#match-shortcuts")).toBeNull();
   expect(menu.read().showMatchShortcuts).toBeUndefined();
 });
+
+it("keeps the restart notification choice separate from shortcuts on mobile", () => {
+  const menu = new SettingsMenu(document.createElement("div"), true);
+  menu.render(DEFAULT_SETTINGS, [], { section: "display" });
+  const notices = menu.root.querySelector<HTMLInputElement>("#restart-notifications")!;
+  expect(notices.checked).toBe(true);
+  notices.click();
+  expect(menu.read().showRestartNotifications).toBe(false);
+});

@@ -215,13 +215,29 @@ export class Crowd {
 
   flyHomeFlags(team:TeamRecord) {
     if(this.flags || typeof document==="undefined") return;
-    for(const {mesh,support,fans} of this.sections) {
-      if(support!=="HOME" || mesh.userData.sides.length!==1 || fans.length<32) continue;
-      this.flags ??= new HomeFlags(team);
-      for(const fraction of [.21,.56]) {
-        const fan=fans[Math.floor(fans.length*fraction)];
-        this.flags.place(mesh,fan);
+    const stands = this.sections.filter(({mesh, support, fans}) =>
+      support === "HOME" && mesh.userData.sides.length === 1 && fans.length >= 32);
+    if (!stands.length) return;
+    const flags = this.flags = new HomeFlags(team);
+    const occupied: FanSeed[] = [];
+    function place(section: SectionMesh, fan: FanSeed) {
+      flags.place(section.mesh, fan);
+      occupied.push(fan);
+    }
+    for (const section of stands) {
+      for (const fraction of [.21, .56]) {
+        place(section, section.fans[Math.floor(section.fans.length * fraction)]);
       }
+    }
+
+    // Two extra supporters per stadium. Keep cosmetic randomness outside the match RNG.
+    const draw = crypto.getRandomValues(new Uint32Array(3));
+    for (let i = 0; i < 2; i++) {
+      const section = stands[(draw[0] + i) % stands.length];
+      const clear = section.fans.filter(fan => !fan.sit && occupied.every(other =>
+        (fan.x - other.x) ** 2 + (fan.z - other.z) ** 2 >= 25));
+      const choices = clear.length ? clear : section.fans.filter(fan => !occupied.includes(fan));
+      place(section, choices[draw[i + 1] % choices.length]);
     }
   }
 

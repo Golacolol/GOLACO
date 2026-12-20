@@ -30,3 +30,28 @@ it.each(["RAINY","DRIZZLE","SNOWY"] as const)("fills the menu view with %s down 
   expect(top).toBeGreaterThan(.9);
   expect(bottom).toBeLessThan(-.9);
 });
+
+it("keeps rain impacts on the field and clears them for snow and low detail", () => {
+  const precipitation = new Precipitation(100, 64);
+  const impacts = precipitation.group.getObjectByName("rain-impacts") as InstancedMesh;
+  const cam = new Vector3(40, 25, 24);
+  precipitation.configure(resolveEnvironment("DAY", "RAINY"));
+  let count = 0;
+  for (let i = 0; i < 70; i++) {
+    precipitation.update(.04, cam);
+    const m = new Matrix4();
+    for (let j = 0; j < impacts.count; j++) {
+      impacts.getMatrixAt(j, m);
+      expect(Math.abs(m.elements[12])).toBeLessThanOrEqual(50);
+      expect(Math.abs(m.elements[14])).toBeLessThanOrEqual(32);
+      count++;
+    }
+  }
+  expect(count).toBeGreaterThan(0);
+  precipitation.configure(resolveEnvironment("DAY", "SNOWY"));
+  expect(impacts.count).toBe(0);
+  precipitation.configure(resolveEnvironment("DAY", "RAINY"), "LOW");
+  precipitation.update(.1, cam);
+  expect(impacts.count).toBe(0);
+  precipitation.dispose();
+});

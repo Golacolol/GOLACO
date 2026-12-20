@@ -271,6 +271,7 @@ describe("mobile match controls", () => {
   it("charges the keeper while held and cancels actions across turnovers", () => {
     touch.sync(true,true,true);
     const triangle = key("keeper");
+    expect(triangle.textContent).toContain("Rush");
     pointer(triangle,"pointerdown",2);
     expect(frame().keeperCharge).toBe(true);
     expect(frame().passHeld).toBe(false);
