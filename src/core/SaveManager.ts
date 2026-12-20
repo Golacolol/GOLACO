@@ -49,7 +49,6 @@ export interface SavedSettings {
   homeHudRing: boolean;
   awayHudRing: boolean;
   usePlayerImages: boolean;
-  matchBarImages: boolean;
   homeShowPortraits: boolean;
   awayShowPortraits: boolean;
   homePortraitOpacity: number;
@@ -167,7 +166,6 @@ export const DEFAULT_SETTINGS: SavedSettings = {
   homeHudRing: false,
   awayHudRing: false,
   usePlayerImages: true,
-  matchBarImages: false,
   homeShowPortraits: false,
   awayShowPortraits: false,
   homePortraitOpacity: 0.85,

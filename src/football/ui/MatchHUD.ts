@@ -29,7 +29,6 @@ export class MatchHUD {
   private shotEl!: HTMLElement;
   private spotEl!: HTMLElement;
   private radarCanvas!: HTMLCanvasElement;
-  matchBarImages = false;
   private lastHomeId = "";
   private lastAwayId = "";
   private lastHomeSheetId = "";
@@ -237,7 +236,7 @@ export class MatchHUD {
     }
     el.hidden = false;
     el.classList.toggle("away", opp);
-    const key = this.matchBarImages ? player.id : `kit:${player.id}`;
+    const key = usePlayerImages ? player.id : `kit:${player.id}`;
     const cache = opp ? this.lastAwayId : this.lastHomeId;
     if (key !== cache) {
       if (opp) this.lastAwayId = key;
@@ -246,7 +245,6 @@ export class MatchHUD {
       el.innerHTML = `
         ${kitMarkerHtml(player, player.shirtNumber, {
           ...kitMarkerColors(player.position, team.record.primaryColor, team.record.secondaryColor),
-          showImages: this.matchBarImages,
           className: "kit-marker-hud",
         })}
         <div>
@@ -294,7 +292,7 @@ export class MatchHUD {
       el.innerHTML = "";
       return;
     }
-    const key = this.matchBarImages ? player.id : `kit:${player.id}`;
+    const key = usePlayerImages ? player.id : `kit:${player.id}`;
     const cache = opp ? this.lastAwaySheetId : this.lastHomeSheetId;
     if (key === cache && el.innerHTML) return;
     if (opp) this.lastAwaySheetId = key;
@@ -304,7 +302,6 @@ export class MatchHUD {
     el.innerHTML = `
       ${kitMarkerHtml(player, player.shirtNumber, {
           ...kitMarkerColors(player.position, team.record.primaryColor, team.record.secondaryColor),
-          showImages: this.matchBarImages,
           className: "kit-marker-hud-sheet",
         })}
       <div class="sheet-num">#${player.shirtNumber}</div>

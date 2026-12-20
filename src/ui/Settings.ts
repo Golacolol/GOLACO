@@ -308,16 +308,10 @@ export class SettingsMenu {
               ${["LOW", "MEDIUM", "HIGH", "VERY_HIGH"].map((g) => `<option ${settings.graphicsPreset === g ? "selected" : ""}>${g}</option>`).join("")}
             </select>
           </label>
-          <label>Player markers
+          <label>Player markers &amp; detail bars
             <select id="player-images">
               <option value="photo" ${settings.usePlayerImages !== false ? "selected" : ""}>Player PNGs when available</option>
               <option value="name" ${settings.usePlayerImages === false ? "selected" : ""}>Name and number only</option>
-            </select>
-          </label>
-          <label>Player detail bars
-            <select id="match-bar-images">
-              <option value="name" ${!settings.matchBarImages ? "selected" : ""}>Name &amp; Number</option>
-              <option value="photo" ${settings.matchBarImages ? "selected" : ""}>Player PNGs when available</option>
             </select>
           </label>
           <label>Camera view
@@ -598,8 +592,6 @@ export class SettingsMenu {
     const gfx = root.querySelector("#gfx") as HTMLSelectElement | null;
     const images = root.querySelector<HTMLSelectElement>("#player-images");
     if (images) out.usePlayerImages = images.value === "photo";
-    const barImages = root.querySelector<HTMLSelectElement>("#match-bar-images");
-    if (barImages) out.matchBarImages = barImages.value === "photo";
     if (gfx) out.graphicsPreset = gfx.value as SavedSettings["graphicsPreset"];
     const view = root.querySelector("#view") as HTMLSelectElement | null;
     if (view) out.viewMode = view.value as SavedSettings["viewMode"];

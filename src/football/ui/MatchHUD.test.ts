@@ -85,18 +85,18 @@ it.each(["home","away"] as const)("uses the formation shirt layout in the %s bar
     passMeterFor:()=>0 } as unknown as import("../Match").Match;
   const draw = () => hud["fillCard"](card,player,match,side==="away");
   try {
+    setPlayerImages(false);
     draw();
     expect(card.querySelector("img")).toBeNull();
     const badge = card.querySelector<HTMLElement>(".portrait-badge-kit")!;
     expect(badge.firstElementChild?.textContent).toBe("VAN DER SAR");
     expect(badge.lastElementChild?.textContent).toBe("12");
     expect(badge.style.color).toBe("rgb(255, 255, 255)");
-    setPlayerImages(false);
-    hud.matchBarImages = true;
+    setPlayerImages(true);
     draw();
     expect(card.querySelector("img")?.getAttribute("src")).toContain("keeper.png");
     expect(card.querySelector<HTMLElement>(".portrait-badge-kit")?.hidden).toBe(true);
-    hud.matchBarImages = false;
+    setPlayerImages(false);
     draw();
     expect(card.querySelector("img")).toBeNull();
   } finally { setPlayerImages(true); }

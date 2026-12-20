@@ -554,7 +554,6 @@ export class Game {
         this.save.resetDefaults();
         this.input.keyboard.setBindings(this.save.data.settings.keyBindings);
         this.hud?.setBindings(this.save.data.settings.keyBindings);
-      if (this.hud) this.hud.matchBarImages = this.save.data.settings.matchBarImages;
         this.enterCasualFixtures();
         applyTitleFont(this.save.data.settings.titleFont);
         applyClubNameAppearance(this.save.data.settings);
@@ -589,7 +588,6 @@ export class Game {
       this.save.data.settings.keyBindings = mergeKeyBindings(this.save.data.settings.keyBindings);
       this.input.keyboard.setBindings(this.save.data.settings.keyBindings);
       this.hud?.setBindings(this.save.data.settings.keyBindings);
-      if (this.hud) this.hud.matchBarImages = this.save.data.settings.matchBarImages;
       const ads = this.settings.readAds();
       if (ads.length) {
         this.db.advertising = ads;
@@ -1335,7 +1333,6 @@ export class Game {
   private attachHud(): void {
     this.hud?.dispose();
     this.hud = new MatchHUD(this.ui, true);
-    this.hud.matchBarImages = this.save.data.settings.matchBarImages;
     this.hud.setBindings(this.save.data.settings.keyBindings);
   }
 

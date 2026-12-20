@@ -22,7 +22,6 @@ export interface PortraitFallback {
 }
 
 export interface KitMarkerOptions {
-  showImages?: boolean;
   /** Primary kit / badge fill. */
   primaryColor?: string;
   /** Number + surname text colour (secondary kit colour). */
@@ -41,8 +40,8 @@ export interface KitMarkerOptions {
  * Do not speculative-resolve convention `/assets/players/{id}.png` here — missing files
  * would flash number/name under the formation disc until img.onerror.
  */
-export function portraitAsset(player: PortraitSource | undefined, showImages = usePlayerImages): string | null {
-  if (!showImages) return null;
+export function portraitAsset(player: PortraitSource | undefined): string | null {
+  if (!usePlayerImages) return null;
   const explicit = player?.appearance?.portraitAsset;
   if (explicit && typeof explicit === "string" && explicit.trim()) return assetUrl(explicit.trim());
   return null;
@@ -407,10 +406,9 @@ export function kitMarkerHtml(
   // Caption under PNG: number + surname only (no given-name initial).
   const captionLabel = kitCaptionSurname(player.displayName, player.name);
   // Trusted = explicit appearance path. Speculative convention paths only promote on load.
-  const showImages = options.showImages ?? usePlayerImages;
-  const trustedSrc = portraitAsset(player, showImages);
+  const trustedSrc = portraitAsset(player);
   const speculativeSrc =
-    showImages && !trustedSrc && player.id ? resolvePlayerPortraitUrl(player.id, null) : null;
+    usePlayerImages && !trustedSrc && player.id ? resolvePlayerPortraitUrl(player.id, null) : null;
   const src = trustedSrc ?? speculativeSrc;
   const bench = (options.className ?? "").includes("kit-marker-bench");
   const roster = (options.className ?? "").includes("kit-marker-roster");
@@ -431,7 +429,7 @@ export function kitMarkerHtml(
     ? `<svg class="sur" viewBox="0 0 48 11"><text x="24" y="9" text-anchor="middle" fill="currentColor" font-size="10" textLength="${Math.min(46, surname.length * 5.6)}" lengthAdjust="spacingAndGlyphs">${escapePortrait(surname)}</text></svg>`
     : "";
   const badgeLabel = hudName || (
-    showImages && badgeMode === "initials"
+    usePlayerImages && badgeMode === "initials"
       ? `<span class="ini">${escapePortrait(initials)}</span>`
       : `<span class="sur" style="${surStyle}">${escapePortrait(surname.trim())}</span>`);
   const numSpan = `<span class="num">${shirtNumber}</span>`;
