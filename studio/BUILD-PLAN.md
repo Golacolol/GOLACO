@@ -38,3 +38,13 @@ The historical patch and installer cover the match changes on the original base 
 For Studio, run `node studio/build.mjs`, `node studio/test.cjs` and `node studio/export.mjs`. Select Catch or Dive to load the goalkeeper. Use the side view for header contact and overhead release. The Studio ball demonstrates timing. The live game keeps its simulation, set pieces and save decisions.
 
 Next checks include live camera framing, player substitutions, replay, 22-player frame time on desktop and mobile, and rig inspection in Blender. No production deployment yet.
+
+## Athlete inspection · v8
+
+The Kit Panel Studio view uses the MakeHuman-derived regions described in [ASSETS.md](ASSETS.md). The standalone inspection opens in Run and uses the same Kit Panel model factory. The Athlete button switches to the earlier procedural figure for comparison. The motion check compares all four athletes with the v5 run and the v7 walk and run. The standalone inspection remains a snapshot of the review build.
+
+## Live match integration
+
+Starters and substitutions now use the Athlete geometry except where a custom rig is loaded. Beyond 19 metres the renderer uses reduced head and arm triangles and hides the surname. Inside 16 metres it restores the full figure. Benchmark the 22-player scene on mobile before selecting a further low-detail tier.
+
+Pause → Onscreen Controls saves a device preference for football matches. Touch devices keep Pause available when controls are off. In attack, square and circle trigger the backward and forward quick passes, cross shoots and triangle passes. In defence they switch, call support, slide and charge the goalkeeper respectively. Steering to the rim sprints. Check both orientations and the keeper transition on real devices.

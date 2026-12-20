@@ -1,7 +1,7 @@
 /** Request a single AI action without converting a watched fixture to manual play. */
 export function takesOverSimulation(input: InputIntent): boolean {
   if (!input.anyGameplay) return false;
-  if (input.moveX || input.moveZ || input.passHeld || input.sprint || input.jockey ||
+  if (input.moveX || input.moveZ || input.keeperCharge || input.passHeld || input.sprint || input.jockey ||
       input.chip || input.through || input.cross) return true;
   return !(input.quickPass || input.shouldersHeld || input.shootPressed || input.shootHeld || input.shoot);
 }
@@ -18,6 +18,7 @@ export class InputIntent {
   quickPass: -1 | 0 | 1 = 0;
   pass = false;
   passHeld = false;
+  keeperCharge = false;
   secondaryPressHeld = false;
   through = false;
   /** Explicit lofted chip (separate from through). */
@@ -49,6 +50,7 @@ export class InputIntent {
   zoomOut = false;
 
   resetEdges(): void {
+    this.keeperCharge = false;
     this.quickPass = 0;
     this.pass = false;
     this.through = false;

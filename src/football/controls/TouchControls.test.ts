@@ -89,4 +89,59 @@ describe("mobile match controls", () => {
     expect(frame().pass).toBe(false);
     expect(key("pass")).toBeTruthy();
   });
+
+  it("sprints at the outer ring and eases off without losing direction", () => {
+    pointer(pad,"pointerdown",1,84);
+    expect(frame().sprint).toBe(false);
+    pointer(pad,"pointermove",1,96);
+    expect(frame().sprint).toBe(true);
+    pointer(pad,"pointermove",1,89);
+    expect(frame().sprint).toBe(true);
+    pointer(pad,"pointermove",1,82);
+    expect(frame().sprint).toBe(false);
+    expect(frame().moveX).toBeGreaterThan(.8);
+    pointer(pad,"pointercancel",1);
+    expect(frame().moveX).toBe(0);
+  });
+
+  it("allows stationary play and keeps Pause reachable with the controls off", () => {
+    touch.sync(true,false,true);
+    frame(4);
+    expect(actions.hidden).toBe(false);
+    expect(["back","forward","shoot","pass"].map(k=>key(k).querySelector("b")?.textContent))
+      .toEqual(["□","○","×","△"]);
+    pointer(key("forward"),"pointerdown",2);
+    expect(frame().quickPass).toBe(1);
+    pointer(pad,"pointerdown",1,100);
+    touch.sync(true,false,true,true);
+    expect(frame().sprint).toBe(false);
+    expect(frame().shouldersHeld).toBe(false);
+    expect(actions.hidden && pad.hidden).toBe(true);
+    expect(key("pause").closest("[hidden]")).toBeNull();
+    pointer(key("pause"),"pointerdown",3);
+    expect(frame().pause).toBe(true);
+    touch.sync(true,false,true,false);
+    expect(actions.hidden || pad.hidden).toBe(false);
+  });
+
+  it("charges the keeper while held and cancels actions across turnovers", () => {
+    touch.sync(true,true,true);
+    const triangle = key("keeper");
+    pointer(triangle,"pointerdown",2);
+    expect(frame().keeperCharge).toBe(true);
+    expect(frame().passHeld).toBe(false);
+    pointer(triangle,"pointerup",2);
+    expect(frame().keeperCharge).toBe(false);
+    pointer(triangle,"pointerdown",3);
+    touch.sync(true,false,true);
+    expect(frame().keeperCharge).toBe(false);
+    pointer(triangle,"pointerup",3);
+    expect(frame().pass).toBe(false);
+    pointer(triangle,"pointerdown",4);
+    expect(frame().passHeld).toBe(true);
+    touch.sync(true,true,true);
+    pointer(triangle,"pointerup",4);
+    expect(frame().pass).toBe(false);
+    expect(frame().keeperCharge).toBe(false);
+  });
 });

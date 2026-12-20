@@ -151,6 +151,7 @@ import {
 import { staminaMatchDrainScale } from "./players/PlayerEnergy";
 import { controlPlayer } from "./players/PlayerController";
 import { autoSelectPlayer, cyclePlayer, selectSetPieceTaker } from "./players/PlayerSelection";
+import { applyStudioFigure, disposeStudioFigure, updateFigureDetail } from "../ui/StudioFootballer";
 import { createPlayerVisual, portraitStackIndex, setBodyVisible, setControlledMarker, setHudMarker, setPassTargetMarker, setPortraitDecal, updatePlayerAnimation } from "./players/PlayerVisual";
 import { computePressure } from "./players/PressureModel";
 import {
@@ -742,10 +743,11 @@ export class Match {
     if (!result) return false;
     this.stadium.dugouts?.removeReserve(side,onId);
     if (off.mesh) {
+      disposeStudioFigure(off.mesh);
       this.sceneRoot.remove(off.mesh);
       off.mesh = null;
     }
-    const vis = createPlayerVisual(result.on, this.kitForPlayer(team, result.on), result.on.isGK);
+    const vis = this.createMatchVisual(team, result.on);
     result.on.mesh = vis.group;
     this.sceneRoot.add(vis.group);
     if (this.controlled === off) this.controlled = result.on;
@@ -857,16 +859,23 @@ export class Match {
     return resolveMiTeamPlayerKit(this.db, this.miteam, player.id, player.isGK, fallback);
   }
 
+  private createMatchVisual(team: Team, player: Player) {
+    const kit = this.kitForPlayer(team, player);
+    const visual = createPlayerVisual(player, kit, player.isGK);
+    applyStudioFigure(visual, player.displayName || player.name, kit);
+    return visual;
+  }
+
   private spawnPlayers(homeSquad: SquadPlayer[], awaySquad: SquadPlayer[]): void {
     void homeSquad;
     void awaySquad;
     for (const p of this.home.players) {
-      const vis = createPlayerVisual(p, this.kitForPlayer(this.home, p), p.isGK);
+      const vis = this.createMatchVisual(this.home, p);
       p.mesh = vis.group;
       this.sceneRoot.add(vis.group);
     }
     for (const p of this.away.players) {
-      const vis = createPlayerVisual(p, this.kitForPlayer(this.away, p), p.isGK);
+      const vis = this.createMatchVisual(this.away, p);
       p.mesh = vis.group;
       this.sceneRoot.add(vis.group);
     }
@@ -1260,8 +1269,10 @@ export class Match {
       receivingKeeper.keeperAtFeet = receivingKeeper.hasBall;
       if (receivingKeeper.hasBall && !this.autoplay && receivingKeeper.side===this.userSide) this.controlled = receivingKeeper;
     }
+    const charge = intent.keeperCharge && !kickOff && !this.autoplay && !userHasBall;
     const homeSave = receivingKeeper === this.home.gk() ? null : updateGoalkeeper(this.home.gk(), this.ball, dt, this.tuning.keeperReactionMultiplier, {
       ...gkOpts.home,
+      manualCharge: charge && this.userSide === "home",
       opponents: this.away.players,
       exposed: exposed(this.home.gk()),
       corner: this.setPieceDelivery?.kind==="CORNER" && this.setPieceDelivery.takingSide==="away",
@@ -1272,6 +1283,7 @@ export class Match {
     });
     const awaySave = receivingKeeper === this.away.gk() ? null : updateGoalkeeper(this.away.gk(), this.ball, dt, this.tuning.keeperReactionMultiplier, {
       ...gkOpts.away,
+      manualCharge: charge && this.userSide === "away",
       opponents: this.home.players,
       exposed: exposed(this.away.gk()),
       corner: this.setPieceDelivery?.kind==="CORNER" && this.setPieceDelivery.takingSide==="home",
@@ -5968,6 +5980,7 @@ export class Match {
     for (const p of this.allPlayers()) {
       updateAttention(p,this.ball,this.possessing,this.opponentsOf(p),this.passTargetId===p.id,this.time,dt);
       updatePlayerAnimation(p, dt, this.time);
+      if (p.mesh) updateFigureDetail(p.mesh, this.camera.camera.position);
       setControlledMarker(p, p.id === this.controlled.id, p.side === "home" ? 0xffffff : 0xffdd55);
       const onHud =
         (p.side === "home" && this.homeHudRing && p.id === focus.home?.id) ||
@@ -6101,6 +6114,7 @@ export class Match {
   }
 
   dispose(): void {
+    disposeStudioFigure(this.sceneRoot);
     this.shadows.dispose();
     this.scene.remove(this.sceneRoot);
     this.stadium.dispose();

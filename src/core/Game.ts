@@ -84,7 +84,11 @@ export class Game {
   readonly scenes = new SceneManager();
   readonly audio = new AudioManager();
   readonly input = new InputManager();
-  private readonly touch?: TouchControls;
+  private readonly touch: TouchControls;
+  private readonly touchDevice = navigator.maxTouchPoints > 0 || !!window.matchMedia?.("(any-pointer: coarse)")?.matches;
+  private get onscreenControls() {
+    return this.save.data.settings.onscreenControls ?? this.touchDevice;
+  }
   db!: GameDatabase;
   appState: AppState = AppState.BOOT;
   match: Match | null = null;
@@ -142,9 +146,7 @@ export class Game {
   constructor(canvas: HTMLCanvasElement, ui: HTMLElement) {
     setPlayerImages(this.save.data.settings.usePlayerImages !== false);
     this.ui = ui;
-    if (navigator.maxTouchPoints > 0 || window.matchMedia?.("(any-pointer: coarse)")?.matches) {
-      this.touch = new TouchControls(ui);
-    }
+    this.touch = new TouchControls(ui);
     this.canvas = canvas;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
     this.renderer.localClippingEnabled = true;
@@ -1862,9 +1864,12 @@ export class Game {
     const b = this.input.keyboard.bindings;
     const keys = [codeLabel(b.quickBack), codeLabel(b.quickForward), codeLabel(b.shoot)];
     const handback = this.match?.startedInSimulation ? " · AI after 1s idle" : "";
-    if (this.touch) {
+    if (this.onscreenControls) {
       const hint = "Move left stick to play" + handback;
-      if (banner.textContent !== hint) banner.textContent = hint;
+      if (banner.textContent !== hint) {
+        banner.textContent = hint;
+        banner.setAttribute("aria-label", hint);
+      }
       banner.setAttribute("role", "note");
       return banner;
     }
@@ -2054,6 +2059,7 @@ export class Game {
   }
 
   private renderPause(): void {
+    this.pause.onscreenControls = this.onscreenControls;
     this.pause.audioEnabled = this.save.data.settings.audioEnabled !== false;
     this.matchCard.hide();
     this.hud?.hide();
@@ -2066,7 +2072,11 @@ export class Game {
     if (action === "resume") this.resumeMatch();
     else if (action === "quit") this.quitMatch();
     else if (action === "audio") this.togglePauseAudio();
-    else if (action === "settings") this.openSettings();
+    else if (action === "onscreen") {
+      this.save.data.settings.onscreenControls = !this.onscreenControls;
+      this.save.save();
+      this.renderPause();
+    } else if (action === "settings") this.openSettings();
     else if (action === "formation") {
       if (this.tableMatch || this.flickMatch) return;
       this.openPauseFormation();
@@ -2193,9 +2203,11 @@ export class Game {
 
   private update = (dt: number): void => {
     const live = this.appState === AppState.MATCH ? this.match : null;
-    this.touch?.sync(!!live && live.state !== FootballState.FULL_TIME &&
+    this.touch.sync(!!live && (this.onscreenControls || this.touchDevice) && live.state !== FootballState.FULL_TIME &&
       live.state !== FootballState.HALF_TIME && live.state !== FootballState.GOAL_CELEBRATION,
-      !!live && (live.possessing?.side ?? live.ball.lastTouchSide) !== live.userSide);
+      !!live && (live.state === FootballState.KICK_OFF ? live.kickoffSide :
+        live.possessing?.side ?? live.ball.lastTouchSide) !== live.userSide,
+      !!live && !live.autoplay, !this.onscreenControls);
     const intent = this.input.update(dt, this.touch, !!this.match?.collectingEndBall &&
       (this.appState === AppState.MATCH || this.appState === AppState.ATTRACT));
     this.menuNav = Math.max(0, this.menuNav - dt);

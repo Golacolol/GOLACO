@@ -1,9 +1,12 @@
 import type { InputIntent } from "./InputIntent";
 
-type Action = "pass" | "shoot" | "back" | "forward" | "run" | "close" |
+type Action = "pass" | "shoot" | "back" | "forward" | "keeper" | "close" |
   "switch" | "slide" | "press" | "support" | "pause" | "view";
-const attack: Action[] = ["back", "forward", "run", "close", "pass", "shoot"];
-const defend: Action[] = ["switch", "support", "run", "close", "press", "slide"];
+const attack: Action[] = ["back", "forward", "shoot", "pass", "close"];
+const defend: Action[] = ["switch", "support", "slide", "keeper", "close", "press"];
+const symbols = ["□", "○", "×", "△"];
+const labels = { back: "Back", forward: "Fwd", shoot: "Shoot", pass: "Pass",
+  switch: "Switch", support: "Help", slide: "Slide", keeper: "Keeper" };
 
 /** Independent captured pointers let one thumb steer while the other charges a kick. */
 export class TouchControls {
@@ -18,6 +21,9 @@ export class TouchControls {
   private taps = new Set<Action>();
   private releases = new Set<Action>();
   private idle = 0;
+  private sprint = false;
+  private persistent = false;
+  private pauseOnly = false;
   private defending?: boolean;
 
   constructor(parent: HTMLElement) {
@@ -25,7 +31,7 @@ export class TouchControls {
     this.root.hidden = true;
     this.root.innerHTML = `
       <div class="touch-pad" aria-label="Move player"><div class="touch-ring"><span></span></div></div>
-      <div class="touch-actions" hidden>${attack.map(() => '<button type="button"></button>').join("")}</div>
+      <div class="touch-actions" hidden>${defend.map(() => '<button type="button"></button>').join("")}</div>
       <div class="touch-tools" hidden>
         <button type="button" data-action="view">View</button>
         <button type="button" data-action="pause" aria-label="Pause">Ⅱ</button>
@@ -88,18 +94,25 @@ export class TouchControls {
     this.x = dx * scale;
     this.z = dz * scale;
     this.knob.style.transform = `translate(${this.x * radius}px,${this.z * radius}px)`;
+    // Two thresholds prevent flicker when the thumb rests near the rim.
+    this.sprint = distance >= radius * (this.sprint ? 1.06 : 1.23);
+    this.pad.classList.toggle("sprinting", this.sprint);
     if (scale) this.reveal(true);
   }
 
   private centre() {
     this.stick = null;
+    this.sprint = false;
+    this.pad.classList.remove("sprinting");
     this.x = this.z = 0;
     this.knob.style.transform = "";
   }
 
   private reveal(show: boolean) {
     this.idle = 0;
-    for (const el of this.root.querySelectorAll<HTMLElement>(".touch-actions,.touch-tools")) el.hidden = !show;
+    this.root.querySelector<HTMLElement>(".touch-actions")!.hidden = !show;
+    this.root.querySelector<HTMLElement>(".touch-tools")!.hidden = false;
+    this.root.querySelector<HTMLElement>('[data-action="view"]')!.hidden = !show;
     this.pad.classList.toggle("active", show);
   }
 
@@ -112,20 +125,41 @@ export class TouchControls {
     this.reveal(false);
   };
 
-  sync(active: boolean, defending: boolean) {
+  sync(active: boolean, defending: boolean, persistent = false, pauseOnly = false) {
     if (!active) {
       if (!this.root.hidden) this.clear();
       this.root.hidden = true;
       return;
     }
-    this.root.hidden = false;
-    // A turnover must never change an action under a held finger.
-    if (this.defending !== defending && !this.held.size) {
+    if (this.root.hidden || this.pauseOnly !== pauseOnly) {
+      this.pauseOnly = pauseOnly;
+      this.root.hidden = false;
+      this.pad.hidden = pauseOnly;
+      this.clear();
+    }
+    if (pauseOnly) return;
+    this.persistent = persistent;
+    if (persistent && !this.pad.classList.contains("active")) this.reveal(true);
+    if (this.defending !== defending) {
+      // A finger held through a turnover must neither kick nor start a new action.
+      for (const [id, action] of this.held) {
+        if (action !== "close" && action !== "pause" && action !== "view") {
+          this.held.delete(id);
+          this.root.querySelector(`[data-action="${action}"]`)?.classList.remove("pressed");
+        }
+      }
+      this.releases.clear();
+      for (const action of this.taps) if (action !== "pause" && action !== "view") this.taps.delete(action);
       this.defending = defending;
       this.buttons.forEach((el, i) => {
-        const action = (defending ? defend : attack)[i]!;
+        const action = (defending ? defend : attack)[i];
+        el.hidden = !action;
+        if (!action) return;
         el.dataset.action = action;
-        el.textContent = action === "close" && defending ? "Jockey" : action;
+        const label = action === "close" ? (defending ? "Jockey" : "Close") :
+          action === "press" ? "Press" : labels[action as keyof typeof labels];
+        el.setAttribute("aria-label", action === "keeper" ? "Hold to charge goalkeeper" : label);
+        el.innerHTML = symbols[i] ? `<b aria-hidden="true">${symbols[i]}</b>${label}` : label;
       });
     }
   }
@@ -133,7 +167,8 @@ export class TouchControls {
   poll(intent: InputIntent, dt: number) {
     if (this.root.hidden) return;
     if (this.stick !== null || this.held.size) this.idle = 0;
-    else if (this.pad.classList.contains("active") && (this.idle += dt) >= 3) this.reveal(false);
+    else if (!this.persistent && this.pad.classList.contains("active") && (this.idle += dt) >= 3) this.reveal(false);
+
     intent.moveX += this.x;
     intent.moveZ += this.z;
     intent.aimX += this.x;
@@ -142,7 +177,7 @@ export class TouchControls {
     for (const action of this.held.values()) {
       if (action === "pause" || action === "view") continue;
       intent.anyGameplay = true;
-      if (action === "run") intent.sprint = true;
+      if (action === "keeper") intent.keeperCharge = true;
       if (action === "close") intent.jockey = true;
       if (action === "support") intent.secondaryPressHeld = true;
       if (action === "press") intent.passHeld = true;
@@ -156,6 +191,7 @@ export class TouchControls {
         intent.shootHold += dt;
       }
     }
+    if (this.sprint && !intent.jockey) intent.sprint = true;
     for (const action of this.taps) {
       if (action === "pause") intent.pause = true;
       else if (action === "view") intent.cycleView = true;

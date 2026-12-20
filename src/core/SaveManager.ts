@@ -74,6 +74,7 @@ export interface SavedSettings {
   /** Info overlays: help tooltips + formation pitch/bench name tips. Default off. */
   formationOverlays: boolean;
   /** Ring under the intended pass receiver while aiming. Default off. */
+  onscreenControls?: boolean;
   showPassTargetHighlight: boolean;
   /** Visual football size: 1 = default, up to ~2.25. */
   ballScale: number;

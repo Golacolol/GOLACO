@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { PlayerAttributes } from "../data/schema";
 import { Player } from "../football/players/Player";
 import { createPlayerVisual, updatePlayerAnimation } from "../football/players/PlayerVisual";
-import { applyStudioFigure } from "./StudioFootballer";
+import { applyStudioFigure, updateFigureDetail, disposeStudioFigure } from "./StudioFootballer";
 
 beforeEach(()=>{
   const ctx=new Proxy({measureText:()=>({width:60}),createLinearGradient:()=>({addColorStop(){}})},{
@@ -62,4 +62,49 @@ it("blends elbow and knee vertices through both bones during a turn",()=>{
     expect(error).toBeLessThan(.000001);
   });
   expect(count).toBe(4);
+});
+
+it("keeps the detailed outfield player within the inspection budget and binds the fingers to the forearm",()=>{
+  const {rig,p,kit}=figure();
+  applyStudioFigure(rig,p.name,kit);
+  let triangles=0;
+  rig.group.traverseVisible(obj=>{
+    if(obj instanceof THREE.Mesh && obj.material.opacity>0){
+      triangles+=(obj.geometry.index?.count??obj.geometry.attributes.position.count)/3;
+    }
+  });
+  expect(triangles).toBeGreaterThan(20000);
+  expect(triangles).toBeLessThanOrEqual(35000);
+  for(const arm of [rig.leftArm,rig.rightArm]){
+    const skin=arm.getObjectByName("armSkin") as THREE.SkinnedMesh;
+    const {position,skinWeight}=skin.geometry.attributes;
+    let fingers=0;
+    for(let i=0;i<position.count;i++) if(position.getY(i)<-.66){
+      fingers++;
+      expect(skinWeight.getY(i)).toBe(1);
+    }
+    expect(fingers).toBeGreaterThan(100);
+    expect(arm.getObjectByName("hand")).toBeUndefined();
+  }
+});
+
+it("reduces distant heads and arms without changing joint weights or other players",()=>{
+  const a=figure(), b=figure();
+  for(const {rig,p,kit} of [a,b]) applyStudioFigure(rig,p.name,kit);
+  const root=a.rig.group;
+  const head=root.getObjectByName("face") as THREE.Mesh;
+  const arm=root.getObjectByName("armSkin") as THREE.SkinnedMesh;
+  const original=head.geometry, weights=arm.geometry.attributes.skinWeight;
+  const label=root.getObjectByName("studioSurname")!;
+  updateFigureDetail(root,new THREE.Vector3(30,0,0));
+  expect(head.geometry.index!.count).toBeLessThan(original.index!.count/4);
+  expect(arm.geometry.attributes.skinWeight).toBe(weights);
+  expect(label.visible).toBe(false);
+  expect((b.rig.group.getObjectByName("face") as THREE.Mesh).geometry).toBe(original);
+  updateFigureDetail(root,new THREE.Vector3(2,0,0));
+  expect(head.geometry).toBe(original);
+  expect(label.visible).toBe(true);
+  const dispose=vi.spyOn(arm.skeleton,"dispose");
+  disposeStudioFigure(root);
+  expect(dispose).toHaveBeenCalledOnce();
 });

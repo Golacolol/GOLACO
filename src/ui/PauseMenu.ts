@@ -15,6 +15,7 @@ export class PauseMenu {
   items: PauseItem[] = [];
   note = "";
   audioEnabled = true;
+  onscreenControls = false;
 
   constructor(parent: HTMLElement) {
     this.root = document.createElement("div");
@@ -78,10 +79,11 @@ export class PauseMenu {
 
   private buildItems(match: Match | null): PauseItem[] {
     this.note = "";
-    void match;
+
     const items: PauseItem[] = [
       { action: "resume", label: "Resume" },
       { action: "audio", label: this.audioEnabled ? "Audio: On" : "Audio: Off" },
+      ...(match ? [{ action: "onscreen", label: `Onscreen Controls: ${this.onscreenControls ? "On" : "Off"}` }] : []),
       { action: "formation", label: "Formation" },
       { action: "settings", label: "Settings" },
       { action: "quit", label: "Quit to Menu" },

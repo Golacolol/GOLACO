@@ -1,3 +1,5 @@
+import distanceIndices from "./athlete-distance.json";
+import {athleteShapes,fitHead} from "./Athlete";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { kitSurnameFromName } from "./Portrait";
@@ -11,7 +13,7 @@ type Ring = [height: number, width: number, depth: number, centre?: number];
 type Sculpt = (p: THREE.Vector3, angle: number) => void;
 function surface(rows: Ring[], segments = 32, sculpt?: Sculpt) {
   const curve = new THREE.CatmullRomCurve3(rows.map(([y,w,d]) => new THREE.Vector3(w,y,d)));
-  const steps = (rows.length-1)*3;
+  const steps = (rows.length-1)*2;
   const mesh = new THREE.CylinderGeometry(1,1,1,segments,steps,true);
   const {position,uv} = mesh.attributes;
   const p = new THREE.Vector3();
@@ -79,7 +81,7 @@ function cloth(p:THREE.Vector3,a:number) {
 function relaxedHand(glove:boolean) {
   // Left/right are mirrored at the wrist. Fingertips curl towards the thigh.
   const palm=surface([[-96,4,18],[-89,16,35],[-77,19,42],[-58,21,43],
-    [-34,22,38],[-12,21,30],[9,23,29],[28,23,27]],20,(p)=>{
+    [-34,22,38],[-12,21,30],[9,23,29],[28,22,26],[39,12,15],[43,.1,.1]],20,(p)=>{
     p.x-=5*bell(p.y+65,31)*bell(p.z,24);
   });
   const pieces:THREE.BufferGeometry[]=[palm];
@@ -121,23 +123,33 @@ function weighted(shape: THREE.BufferGeometry, joint:number, spread:number) {
 
 // Initialised only on opening the studio. All preview players share these meshes.
 function buildShapes() {
+  const anatomy=athleteShapes();
+  for(const arm of anatomy.arms) weighted(arm,-.308,.067);
+  for(const leg of anatomy.legs) weighted(leg,-.43,.061);
   return {
+    anatomy,
+    crop:surface([[0,77,95,-4],[6,83,105,-5],[24,84,109,-6],[55,83,110,-6],[84,74,99,-5],[105,58,78,-4],[120,30,44,-4],[126,.1,.1]],32,(p,a)=>{
+      const front=Math.cos(a);
+      p.y+=(48*front+3*front*front-4*Math.cos(6*a))*(1-THREE.MathUtils.smoothstep(p.y,0,97));
+      const texture=.95*Math.sin(29*a+p.y*.6);
+      p.z+=front*texture; p.x+=Math.sin(a)*texture;
+    }),
     face:face(),
-    detail:new THREE.SphereGeometry(1,20,12),
+    detail:new THREE.SphereGeometry(1,12,8),
     hand:relaxedHand(false),glove:relaxedHand(true),
     jersey:surface([[17,164,108],[32,179,117],[54,181,120],[84,172,116],
       [125,164,111],[184,163,107],[239,171,110],[307,187,113],
       [362,207,118,3],[404,219,121,3],[448,225,116,2],[481,226,110],
-      [505,219,102],[521,195,94],[540,151,84],[557,113,78],[570,83,72],[576,70,66]],64,cloth),
-    collar:surface([[562,102,80],[567,98,79],[575,82,73],[580,71,67],[579,63,60]],48,neckline),
+      [505,219,102],[521,195,94],[540,151,84],[557,113,78],[570,83,72],[576,70,66]],32,cloth),
+    collar:surface([[562,102,80],[567,98,79],[575,82,73],[580,71,67],[579,63,60]],24,neckline),
     neck:surface([[-108,81,64],[-83,83,67],[-59,80,65],[-39,68,60],[-17,58,53],
-      [7,54,50],[39,55,53],[64,59,57]],40,(p,a)=>{
+      [7,54,50],[39,55,53],[64,59,57]],20,(p,a)=>{
         p.z+=3*bell(Math.abs(p.x)-32-p.y*.27,7)*Math.max(0,Math.cos(a));
       }),
     sleeve:surface([[-202,63,68],[-180,68,71],[-157,67,72],[-123,71,77],
-      [-84,76,83],[-40,80,90],[-8,80,88],[16,73,79],[34,60,66],[47,38,46],[52,1,1]],32,
+      [-84,76,83],[-40,80,90],[-8,80,88],[16,73,79],[34,60,66],[47,38,46],[52,1,1]],18,
       (p,a)=>{p.z+=2*Math.sin(p.y*.14+4*a)*bell(p.y+144,44);}),
-    cuff:surface([[-206,65,70],[-203,67,71],[-190,68,72],[-186,68,72]],32),
+    cuff:surface([[-206,65,70],[-203,67,71],[-190,68,72],[-186,68,72]],16),
     arm:weighted(surface([[-580,18,23],[-565,26,30],[-539,27,32],[-480,32,37],
       [-416,43,48],[-375,47,51],[-343,45,48],[-312,41,44,-4],[-296,42,46],
       [-268,46,52,3],[-221,54,60,4],[-174,59,63],[-124,55,58]]),-.308,.067),
@@ -147,10 +159,10 @@ function buildShapes() {
       32,(p,a)=>{p.z+=5*bell(p.y+430,22)*Math.max(0,Math.cos(a))**6;}),-.43,.061),
     shorts:surface([[-233,89,99],[-218,94,100],[-178,96,103],[-136,97,110,-4],
       [-83,100,115,-8],[-21,96,114,-9],[34,82,97,-5],[55,64,74]],
-      32,(p,a)=>{p.z+=2*Math.sin(10*a+p.y*.018)*bell(p.y+150,65);}),
+      18,(p,a)=>{p.z+=2*Math.sin(10*a+p.y*.018)*bell(p.y+150,65);}),
     sock:surface([[-400,37,40],[-343,37,43],[-313,39,43],[-280,40,45,-3],
       [-230,48,55,-9],[-173,61,69,-14],[-125,65,71,-12],[-84,61,64,-5],[-48,53,57]],
-      32,(p,a)=>{const d=1.6*bell(p.y+314,32)*Math.sin(p.y*.42+Math.sin(3*a));
+      18,(p,a)=>{const d=1.6*bell(p.y+314,32)*Math.sin(p.y*.42+Math.sin(3*a));
         p.x+=d*Math.sin(a);p.z+=d*Math.cos(a);}),
   };
 }
@@ -171,15 +183,19 @@ function bend(upper:THREE.Object3D, lower:THREE.Object3D, shape:THREE.BufferGeom
   upper.updateWorldMatrix(true,true);
   skin.bind(new THREE.Skeleton([a,b]),skin.matrixWorld);
   skin.frustumCulled=false;
+  return skin;
 }
 
 // Use a second, transparent pass on the exact jersey surface. The kit image
 // can finish loading asynchronously without overwriting the player's name.
 function surname(jersey:Part, name:string, kit:TeamKit) {
+  if (typeof document === "undefined") return;
   const canvas = document.createElement("canvas");
   canvas.width=1024;
   canvas.height=512;
-  const ctx=canvas.getContext("2d")!;
+  const ctx=canvas.getContext("2d");
+  if (!ctx) return;
+
   ctx.fillStyle=contrastingKitText(kit.shirt,kit.numberColor);
   ctx.font="900 34px Arial, sans-serif";
   ctx.textAlign="center";
@@ -193,14 +209,61 @@ function surname(jersey:Part, name:string, kit:TeamKit) {
   jersey.add(label);
 }
 
-export function applyStudioFigure(rig:PlayerRig,name:string,kit:TeamKit) {
+// Share positions, normals and joint weights. Only the index buffers change.
+const distantGeometry = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>();
+function distantPart(mesh: THREE.Mesh, region: "head" | "arm", mirrored = false) {
+  const full = mesh.geometry;
+  let reduced = distantGeometry.get(full);
+  if (!reduced) {
+    reduced = new THREE.BufferGeometry();
+    for (const [name, attr] of Object.entries(full.attributes)) reduced.setAttribute(name, attr);
+    const indices = distanceIndices[region].slice();
+    if (mirrored) for (let i=0; i<indices.length; i+=3) {
+      [indices[i], indices[i+1]] = [indices[i+1], indices[i]];
+    }
+    reduced.setIndex(indices);
+    distantGeometry.set(full, reduced);
+  }
+  return { mesh, full, reduced };
+}
+
+const figures = new WeakMap<THREE.Object3D, {
+  distant: boolean;
+  parts: ReturnType<typeof distantPart>[];
+  label?: THREE.Object3D;
+}>();
+
+export function updateFigureDetail(root: THREE.Object3D, camera: THREE.Vector3) {
+  const figure = figures.get(root);
+  if (!figure) return;
+  const distance = figure.distant ? 16 : 19;
+  const distant = root.position.distanceToSquared(camera) > distance * distance;
+  if (figure.distant === distant) return;
+  figure.distant = distant;
+  for (const part of figure.parts) part.mesh.geometry = distant ? part.reduced : part.full;
+  if (figure.label) figure.label.visible = !distant;
+}
+
+export function disposeStudioFigure(root: THREE.Object3D) {
+  root.traverse(obj => {
+    if (obj instanceof THREE.SkinnedMesh && (obj.name === "armSkin" || obj.name === "legSkin")) {
+      obj.skeleton.dispose();
+    }
+    if (obj instanceof THREE.Mesh && obj.name === "studioSurname") {
+      obj.material.map.dispose();
+      obj.material.dispose();
+    }
+  });
+}
+
+export function applyStudioFigure(rig:PlayerRig,name:string,kit:TeamKit,athlete=true) {
   if (rig.group.userData.useSkinned) return;
   const shapes = shared ??= buildShapes();
   const {torso} = rig;
   const faceMesh = part(torso,"face");
   const head = faceMesh.parent!;
   faceMesh.geometry=shapes.face;
-  head.position.set(0,.727,.012);
+  head.position.set(0,.736,.012);
   part(torso,"collar").geometry=shapes.collar;
   part(torso,"neck").position.set(0,.605,.001);
   const jersey=part(torso,"jersey");
@@ -237,6 +300,9 @@ export function applyStudioFigure(rig:PlayerRig,name:string,kit:TeamKit) {
       detail("concha",side*.092,-.016,-.003,.004,.015,.008);
     }
   }
+  if(athlete) fitHead(head,shapes.anatomy.head,shapes.crop);
+  const parts = athlete ? [distantPart(faceMesh,"head")] : [];
+  if (athlete) figures.set(rig.group, { distant:false, parts, label:jersey.getObjectByName("studioSurname") });
   for (const arm of [rig.leftArm,rig.rightArm]) {
     const fore=part(arm,"forearm").parent!;
     const upper=part(arm,"upperArm");
@@ -252,7 +318,10 @@ export function applyStudioFigure(rig:PlayerRig,name:string,kit:TeamKit) {
     part(arm,"elbow").removeFromParent();
     part(arm,"forearm").removeFromParent();
     upper.removeFromParent();
-    bend(arm,fore,shapes.arm,upper.material,"armSkin");
+    const anatomicalArm=athlete && !glove && upper.material===faceMesh.material;
+    if(anatomicalArm) hand.removeFromParent();
+    const skin = bend(arm,fore,anatomicalArm?shapes.anatomy.arms[Number(arm.position.x>0)]:shapes.arm,upper.material,"armSkin");
+    if (anatomicalArm) parts.push(distantPart(skin,"arm",arm.position.x<0));
   }
   for (const leg of [rig.leftLeg,rig.rightLeg]) {
     const calf=part(leg,"knee").parent!;
@@ -261,7 +330,7 @@ export function applyStudioFigure(rig:PlayerRig,name:string,kit:TeamKit) {
     part(calf,"sock").geometry=shapes.sock;
     part(calf,"knee").removeFromParent();
     thigh.removeFromParent();
-    bend(leg,calf,shapes.leg,thigh.material,"legSkin");
+    bend(leg,calf,athlete?shapes.anatomy.legs[Number(leg.position.x>0)]:shapes.leg,thigh.material,"legSkin");
     leg.rotation.y=Math.sign(leg.position.x)*.105;
   }
 }

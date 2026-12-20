@@ -4239,7 +4239,7 @@ td, th { border-bottom: 1px solid #234; padding: 6px; }
 
 .boot-error { color: #fff; padding: 40px; }
 .pause-card {
-  min-width: 320px;
+  min-width: min(320px, 94vw);
   max-width: min(440px, 92vw);
   max-height: 74vh;
   overflow: auto;
@@ -4266,6 +4266,11 @@ td, th { border-bottom: 1px solid #234; padding: 6px; }
   align-items: center;
   gap: 0.12em;
   white-space: nowrap;
+}
+@media (max-height: 480px) {
+  .pause-menu .pause-card { max-height: 94dvh; padding: 8px 14px; }
+  .pause-card .pause-brand { margin-bottom: 6px; }
+  .pause-card .menu-item { margin: 2px 0; padding: 0 10px; min-height: clamp(36px, 12dvh, 44px); justify-content: center; }
 }
 .pause-card h2 {
   margin-top: 0;
@@ -6197,6 +6202,7 @@ table .portrait { width: 36px; height: 36px; margin: 0; }
 .touch-actions {
   bottom: calc(var(--lift) + 8px);
   grid-template-columns: repeat(3, var(--key));
+  grid-template-areas: "close triangle press" "square . circle" ". cross .";
 }
 .touch-tools {
   top: max(8px, env(safe-area-inset-top));
@@ -6218,12 +6224,22 @@ table .portrait { width: 36px; height: 36px; margin: 0; }
   text-transform: capitalize;
   box-shadow: 0 2px 5px #00162444;
 }
-.touch-football button[data-action="pass"] { background: #124e83da; border-color: #81edff; }
-.touch-football button:is([data-action="shoot"],[data-action="slide"]) { background: #873531dd; border-color: #ffbba4; }
+.touch-actions button { display: grid; place-content: center; justify-items: center; }
+.touch-actions b { font: 700 calc(var(--key) * .52)/1 Arial,sans-serif; pointer-events: none; }
+.touch-actions button:nth-child(1) { grid-area: square; color: #ffb5e5; }
+.touch-actions button:nth-child(2) { grid-area: circle; color: #ff9990; }
+.touch-actions button:nth-child(3) { grid-area: cross; color: #9cd5ff; }
+.touch-actions button:nth-child(4) { grid-area: triangle; color: #85f2cc; }
+.touch-actions button:nth-child(5) { grid-area: close; }
+.touch-actions button:nth-child(6) { grid-area: press; }
+.touch-actions button:nth-child(-n+4) { border-color: currentColor; background: #081c29d9; }
+.touch-pad.sprinting .touch-ring { border-color: #85f2cc; box-shadow: 0 0 0 5px #85f2cc65; }
+.touch-pad.sprinting span { background: #85f2cc; }
+.touch-tools button[data-action="pause"] { grid-column: 2; }
 .touch-football button.pressed[data-action] { background: #85f2cc; color: #071e29; transform: scale(.94); }
 @media (orientation: portrait) {
   .touch-football { --lift: max(94px, calc(env(safe-area-inset-bottom) + 80px)); }
-  .touch-tools { top: auto; bottom: calc(var(--lift) + 2 * var(--key) + 23px); }
+  .touch-tools { top: auto; bottom: calc(var(--lift) + 3 * var(--key) + 38px); }
 }
 
 /* Reserve the same fixture slot across changes of opponent and countdown. */

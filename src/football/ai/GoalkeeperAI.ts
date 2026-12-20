@@ -24,6 +24,7 @@ export function isFullBackOutlet(player: Player): boolean {
 }
 
 export interface KeeperTargetOpts {
+  manualCharge?: boolean;
   opponents?: readonly Player[];
   exposed?: boolean;
   /** Penalty / spot-kick: stay on the line until the ball is struck. */
@@ -171,6 +172,11 @@ export function goalkeeperTarget(gk: Player, ball: Ball, reactionMul = 1, opts?:
   if (opts?.setPieceHold && (!loose || speed < 4.5)) {
     const hold = keeperAngleStand(ball.x, ball.z, goalX, gk.attackSign, 1.05 + positioning * 0.35);
     return { x: hold.x, z: hold.z, rush: false };
+  }
+
+  if (opts?.manualCharge && !opts.incomingShot && !opts.corner && !opts.setPieceHold &&
+      (opponentBall || (loose && !shotComing && ball.lastTouchSide !== gk.side))) {
+    return { x: clampBoxX(ball.x + .12 * ball.vx), z: clamp(ball.z + .12 * ball.vz, -19.5, 19.5), rush: true };
   }
 
   // A controlled dribble can momentarily have shot speed between touches.

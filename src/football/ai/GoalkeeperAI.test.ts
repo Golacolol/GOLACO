@@ -817,3 +817,19 @@ it.each(["home","away"] as const)("holds the angle during a fast dribble at the 
   expect((keeper.x-line)*dir).toBeGreaterThan(6.2);
   expect(keeper.z).toBeGreaterThan(0);
 });
+
+it.each(["home","away"] as const)("limits a manual %s rush to the box and respects restart holds", side => {
+  const keeper = gk(side);
+  const ball = new Ball();
+  ball.ownerId = "opponent";
+  ball.lastTouchSide = side === "home" ? "away" : "home";
+  ball.x = 0;
+  ball.z = 28;
+  const aim = goalkeeperTarget(keeper,ball,1,{manualCharge:true});
+  expect(aim.rush).toBe(true);
+  expect(inPenaltyArea(aim.x,aim.z,side)).toBe(true);
+  expect(Math.abs(aim.x)).toBeCloseTo(HALF_LENGTH - 16.2);
+  expect(goalkeeperTarget(keeper,ball).rush).toBe(false);
+  expect(goalkeeperTarget(keeper,ball,1,{manualCharge:true,holdLine:true}).rush).toBe(false);
+  expect(goalkeeperTarget(keeper,ball,1,{manualCharge:true,setPieceHold:true}).rush).toBe(false);
+});

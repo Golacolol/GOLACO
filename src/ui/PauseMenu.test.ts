@@ -1,5 +1,7 @@
 /** @vitest-environment jsdom */
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { SaveManager } from "../core/SaveManager";
+import type { Match } from "../football/Match";
 import { PauseMenu } from "./PauseMenu";
 
 describe("pause menu", () => {
@@ -15,4 +17,29 @@ describe("pause menu", () => {
     menu.hide();
     host.remove();
   });
+});
+
+it("shows the current onscreen setting for football matches", () => {
+  const menu = new PauseMenu(document.createElement("div"));
+  const toggle = () => menu.root.querySelector('[data-pause="onscreen"]');
+  menu.render({} as Match);
+  expect(toggle()?.textContent).toBe("Onscreen Controls: Off");
+  menu.onscreenControls = true;
+  menu.render({} as Match);
+  expect(toggle()?.textContent).toBe("Onscreen Controls: On");
+  menu.render(null);
+  expect(toggle()).toBeNull();
+});
+
+it("remembers both explicit choices and leaves new saves on device defaults", () => {
+  const values = new Map<string, string>();
+  vi.stubGlobal("localStorage", { getItem: values.get.bind(values), setItem: values.set.bind(values) });
+  const save = new SaveManager();
+  expect(save.data.settings.onscreenControls).toBeUndefined();
+  for (const enabled of [true, false]) {
+    save.data.settings.onscreenControls = enabled;
+    save.save();
+    expect(new SaveManager().data.settings.onscreenControls).toBe(enabled);
+  }
+  vi.unstubAllGlobals();
 });

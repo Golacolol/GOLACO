@@ -11,6 +11,8 @@ import { Player } from "../football/players/Player";
 
 type Entry = {selected?:boolean; sp: SquadPlayer; kit: TeamKit; side:"home"|"away"};
 export class KitPanelPreview {
+  constructor(private readonly inspectPose?: (player:Player)=>void) {}
+
   private entries: Entry[] = [];
   private studio = true;
   private closeUp = false;
@@ -107,7 +109,7 @@ export class KitPanelPreview {
 
   angle(mode: string) {
     this.mode = mode;
-    const delta = (mode==="back" ? Math.PI : 0)-this.spin;
+    const delta = (mode==="back" ? Math.PI : mode==="side" ? Math.PI/2 : 0)-this.spin;
     this.target = mode==="drag" ? this.spin : this.spin+Math.atan2(Math.sin(delta),Math.cos(delta));
     this.host?.parentElement?.querySelectorAll<HTMLElement>("[data-angle]").forEach(btn=>
       btn.setAttribute("aria-pressed", String(btn.dataset.angle===mode)));
@@ -155,6 +157,7 @@ export class KitPanelPreview {
     for (const p of this.models) {
       p.facing = this.spin;
       updatePlayerAnimation(p,dt,this.elapsed);
+      this.inspectPose?.(p);
     }
     this.renderFrame();
   }
@@ -207,7 +210,7 @@ export class KitPanelPreview {
     const selected = Math.max(0,this.entries.findIndex(e=>e.selected));
     const scale = this.models[selected]?.mesh?.scale.y ?? 1;
     const height = this.closeUp ? scale*Math.max(.91,.78/this.camera.aspect)
-      : Math.max(2.32, (pair ? 2.18 : 1.08)/this.camera.aspect);
+      : Math.max(this.inspectPose ? 2.68 : 2.32, (pair ? 2.18 : this.inspectPose ? 2.35 : 1.08)/this.camera.aspect);
     const focus = this.closeUp ? 1.38*scale : .96;
     this.camera.position.y = this.closeUp ? focus : 1.15;
     this.camera.position.z = height/(2*Math.tan(THREE.MathUtils.degToRad(this.camera.fov/2)));
