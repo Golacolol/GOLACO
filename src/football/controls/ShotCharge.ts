@@ -8,3 +8,10 @@ export function shotPower(seconds:number) {
   return clamp(seconds <= SHOT_PEAK ? seconds/SHOT_PEAK :
     (SHOT_CANCEL-seconds)/(SHOT_CANCEL-SHOT_PEAK),0,1);
 }
+
+export const SHOT_LIMIT = .5;
+
+// The return stroke is a feint, not a second accurate release window.
+export function shotPercent(power: number) {
+  return power > SHOT_LIMIT ? Math.max(51, Math.round(power * 100)) : Math.round(power * 100);
+}

@@ -1,3 +1,4 @@
+import { SHOT_LIMIT, shotPercent } from "../controls/ShotCharge";
 import type { Match } from "../Match";
 import { FootballState } from "../FootballState";
 import { isRestartState, restartLabel } from "../Restarts";
@@ -172,8 +173,13 @@ export class MatchHUD {
     this.bannerEl.textContent = isRestartState(match.state) ? restartLabel(match.state) : "";
     this.ftEl.hidden = true;
     this.shotEl.hidden = !match.shotTarget || !match.shootCharge;
-    if (!this.shotEl.hidden) this.shotEl.textContent =
-      `SHOT  ·  ${Math.round(100 * match.shootCharge)}%${match.shotFading ? "  ·  FADING" : ""}`;
+    if (!this.shotEl.hidden) {
+      const late = match.shotFading || match.shootCharge > SHOT_LIMIT;
+      this.shotEl.classList.toggle("hot",late);
+      const cue = match.shotFading ? "HOLD TO FEINT" : late ? "OVERHIT" :
+        match.shootCharge >= .4 ? "RELEASE" : match.shootCharge < .26 ? "LOW" : "DRIVE";
+      this.shotEl.textContent = `SHOT  ·  ${shotPercent(match.shootCharge)}%  ·  ${cue}`;
+    }
     this.spotEl.hidden = match.practice !== "spot";
     const kind = this.spotEl.querySelector("[data-spot-kind]");
     if (kind) kind.textContent = match.spotKick?.kind === "PENALTY" ? "PENALTY" : "FREE KICK";
@@ -282,9 +288,9 @@ export class MatchHUD {
     const meter = el.querySelector<HTMLElement>(".kick-power")!;
     const shot = match.possessing === player ? match.shootCharge : 0;
     const pass = shot > 0 ? 0 : match.passMeterFor(player);
-    const percent = Math.round(100 * Math.min(1, shot || pass));
+    const percent = shot ? shotPercent(shot) : Math.round(100 * Math.min(1, pass));
     meter.dataset.kind = shot ? "shot" : pass ? "pass" : "idle";
-    meter.classList.toggle("hot", shot >= .85);
+    meter.classList.toggle("hot", shot > SHOT_LIMIT || (shot > 0 && !!match.shotFading));
     meter.setAttribute("aria-valuenow", String(percent));
     meter.setAttribute("aria-valuetext", percent ? `${shot ? "Shot" : "Pass"} ${percent}%` : "Ready");
     meter.style.setProperty("--power", `${percent}%`);

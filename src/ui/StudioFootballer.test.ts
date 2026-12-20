@@ -108,3 +108,34 @@ it("reduces distant heads and arms without changing joint weights or other playe
   disposeStudioFigure(root);
   expect(dispose).toHaveBeenCalledOnce();
 });
+
+it("opens the inside of either boot on a pass and swings further on a drive",()=>{
+  const {p,rig,kit}=figure();
+  applyStudioFigure(rig,p.name,kit);
+  for (const right of [true,false]) {
+    p.kickSwingRight=right;
+    const leg=right?rig.rightLeg:rig.leftLeg;
+    const ankle=leg.getObjectByName("ankle")!;
+    p.strike(.48,"pass",.4);
+    p.kickTimer=.48*.66;
+    updatePlayerAnimation(p,1/60,0);
+    const pass=leg.rotation.x;
+    expect(ankle.rotation.y*(right?1:-1)).toBeGreaterThan(.7);
+    p.strike(.36,"shot",1);
+    p.kickTimer=.36*.66;
+    updatePlayerAnimation(p,1/60,0);
+    expect(leg.rotation.x).toBeLessThan(pass-.35);
+    expect(Math.abs(ankle.rotation.y)).toBeLessThan(.15);
+  }
+});
+
+it("keeps the stride continuous at the former walk/run switch",()=>{
+  const angle=(speed:number)=>{
+    const {p,rig,kit}=figure();
+    applyStudioFigure(rig,p.name,kit);
+    p.vx=speed;
+    for(let i=0;i<12;i++) updatePlayerAnimation(p,1/60,i/60);
+    return rig.leftLeg.rotation.x;
+  };
+  expect(Math.abs(angle(2.349)-angle(2.351))).toBeLessThan(.02);
+});

@@ -249,26 +249,84 @@ function footballAction(r,name,t,side=1,holding=false){
     ankle(calf).rotation.set(-hip-knee,0,0)
   }
 }
-function kickPose(r,t,leftFoot){
-  const pulse=(start,peak,end)=>fr.smoothstep(t,start,peak)*(1-fr.smoothstep(t,peak,end))
-  const wind=pulse(.12,.68,.96), strike=pulse(.68,1.07,1.64)
-  const load=pulse(0,.7,1.75)
-  r.torso.rotation.x=.13*load
-  r.torso.rotation.y=.36*(wind-strike)
-  r.head.rotation.x=-.65*r.torso.rotation.x
-  r.head.rotation.y=-.6*r.torso.rotation.y
-  r.bodyRoot.position.y=-.024*load
-  for(const side of ['left','right']){
-    const sign=side==='left'?-1:1
-    const foot=side===(leftFoot?'left':'right')
-    const calf=r[side+'Calf'],leg=r[side+'Leg']
-    calf.rotation.x=foot?.12+1.23*wind+.09*strike:.12+.34*load
-    leg.rotation.x=foot?.52*wind-1.16*strike-.06:-calf.rotation.x*.47
-    ankle(calf).rotation.x=foot?.36*strike-.69*wind:-leg.rotation.x-calf.rotation.x
-    r[side+'Arm'].rotation.x=(foot?1:-1)*(.65*strike-.46*wind)
-    r[side+'Arm'].rotation.z=sign*(.17+.78*load)
-    r[side+'Fore'].rotation.x=-.46
+// Blend from the current stride into a loaded support leg. At release the
+// swinging boot is already ahead of the hip, in time with the ball impulse.
+function strikePose(r,right,kind,effort,progress,loading){
+  const pass=kind==='pass', loft=kind==='loft', side=right?1:-1
+  const t=progress
+  const weight=loading ? fr.smoothstep(effort,0,.38) : 1-fr.smoothstep(t,.48,1)
+  const follow=loading ? 0 : fr.smoothstep(t,0,.34)*(1-fr.smoothstep(t,.44,.96))
+  const wind=loading ? effort : 0
+  const mix=(a,b)=>fr.lerp(a,b,weight)
+  const push=(pass ? .19 : loft ? .49 : .68)*(.45+.55*effort)
+  const lean=loft?-.07:pass?.10:.14+.12*effort
+  const twist=side*((pass?.21:.38)*wind-(.08+push*.55)*follow)
+  r.torso.rotation.x=mix(r.torso.rotation.x,lean)
+  r.torso.rotation.y=mix(r.torso.rotation.y,twist)
+  r.torso.rotation.z=mix(r.torso.rotation.z,side*(.09+.06*effort))
+  r.head.rotation.x=mix(r.head.rotation.x,.12-lean-.17*follow)
+  r.head.rotation.y=mix(r.head.rotation.y,-.8*twist)
+  r.bodyRoot.position.x=mix(r.bodyRoot.position.x,-side*(.038+.022*effort))
+  const knee=.35+.18*effort-.18*follow
+  // Keep the support sole level as the knee flexes.
+  r.bodyRoot.position.y=mix(r.bodyRoot.position.y,.81*(Math.cos(knee*.5)-1))
+  for(const name of ['left','right']){
+    const sign=name==='right'?1:-1, swing=sign===side
+    const leg=r[name+'Leg'],calf=r[name+'Calf'],foot=ankle(calf)
+    const bend=swing?.24+(pass?.42:1.05)*wind+.24*follow:knee
+    const pitch=swing?(loading?.48*wind:-.48-push*follow):-bend*.47
+    leg.rotation.x=mix(leg.rotation.x,pitch)
+    calf.rotation.x=mix(calf.rotation.x,bend)
+    leg.rotation.z=mix(leg.rotation.z,swing?sign*(.11*wind-.08*follow):-sign*.064)
+    foot.rotation.x=mix(foot.rotation.x,swing?(pass?.08:loft?-.12:.31)-.57*wind:-pitch-bend)
+    foot.rotation.y=mix(foot.rotation.y,swing?sign*(pass?.88:loft?.39:.09):0)
+    foot.rotation.z=mix(foot.rotation.z,-leg.rotation.z)
+    const arm=r[name+'Arm']
+    arm.rotation.x=mix(arm.rotation.x,(swing?1:-1)*(.58*follow-.42*wind))
+    arm.rotation.z=mix(arm.rotation.z,sign*(.23+(swing?.22:.54)*effort))
+    r[name+'Fore'].rotation.x=mix(r[name+'Fore'].rotation.x,-.47-.21*effort)
   }
+}
+
+// Reuse scratch transforms during the jog transition for all 22 players.
+const transitions=new WeakMap()
+function gaitScratch(r){
+  let cache=transitions.get(r)
+  if(!cache){
+    const nodes=[r.torso,r.head,r.leftArm,r.rightArm,r.leftFore,r.rightFore,r.leftLeg,r.rightLeg,
+      r.leftCalf,r.rightCalf,ankle(r.leftCalf),ankle(r.rightCalf)]
+    cache={nodes,walk:nodes.map(n=>n.quaternion.clone()),shift:r.bodyRoot.position.clone()}
+    transitions.set(r,cache)
+  }
+  return cache
+}
+function locomotion(p,r,dt){
+  const blend=fr.smoothstep(p.speed,1.8,3.15)
+  const rate=fr.lerp(fr.clamp(p.speed/1.30,.55,1.55),fr.clamp(p.speed/1.94,1.26,2.02),blend)
+  const phase=((steps.get(p)??0)+dt*rate)%1
+  steps.set(p,phase)
+  if(blend===0) walkPose(r,phase*walkPeriod)
+  else if(blend===1) runPose(r,phase*runPeriod)
+  else {
+    // Both feet stay on the same cycle as the player changes gait.
+    const {nodes,walk,shift}=gaitScratch(r)
+    walkPose(r,phase*walkPeriod)
+    for(let i=0;i<nodes.length;i++) walk[i].copy(nodes[i].quaternion)
+    shift.copy(r.bodyRoot.position)
+    for(const side of ['left','right']){
+      r[side+'Leg'].rotation.z=0
+      ankle(r[side+'Calf']).rotation.z=0
+    }
+    runPose(r,phase*runPeriod)
+    nodes.forEach((n,i)=>n.quaternion.slerp(walk[i],1-blend))
+    r.bodyRoot.position.lerp(shift,1-blend)
+  }
+  const burst=fr.smoothstep(p.speed,4,8)
+  r.torso.rotation.x+=burst*(p.hasBall?.045:.09)
+  r.head.rotation.x-=burst*.07
+  r.head.rotation.y+=p.lookYaw
+  r.torso.rotation.z+=p.contactLean
+  p.mesh.position.y=0
 }
 // Cache a single set of surfaces. Match meshes keep the database's kit materials.
 let surfaces
@@ -288,7 +346,6 @@ export function fitStudioRig(r){
 }
 const steps=new WeakMap(), catches=new WeakMap()
 export function applyStudioMotion(p,r,dt){
-  const mesh=p.mesh
   r.bodyRoot.position.x=r.head.rotation.z=0
   r.leftArm.rotation.y=r.rightArm.rotation.y=0
   for(const calf of [r.leftCalf,r.rightCalf]) ankle(calf).rotation.set(0,0,0)
@@ -309,8 +366,17 @@ export function applyStudioMotion(p,r,dt){
   }
   if(p.kickTimer>0){
     if(!p.handRelease&&p.kickDuration>0) {
-      kickPose(r,.851+.79*(1-p.kickTimer/p.kickDuration),!p.kickSwingRight)
+      const t=1-p.kickTimer/p.kickDuration
+      if(p.speed>.5) locomotion(p,r,dt)
+      strikePose(r,p.kickSwingRight,p.strikeKind,p.strikeEffort,t,false)
     }
+    return
+  }
+  if(p.hasBall&&(p.windUp>0||p.passWindUp>0)){
+    if(p.speed>.5) locomotion(p,r,dt)
+    const shot=p.windUp>0
+    strikePose(r,shot?p.preferredFoot!=='L':p.kickSwingRight,shot?'shot':p.passWindUp>.65?'loft':'pass',
+      shot?Math.min(1,p.windUp*1.65):p.passWindUp,0,true)
     return
   }
   if(p.firstTouchTimer>0||p.windUp>0||p.disappointment>0||Math.abs(p.signal)>.01) return
@@ -323,13 +389,5 @@ export function applyStudioMotion(p,r,dt){
     return
   }
   if(p.jockeying||p.gait==='IDLE') return
-  const run=p.speed>=2.35
-  const rate=run?fr.clamp(p.speed/1.94,1.26,2.02):fr.clamp(p.speed/1.30,.55,1.34)
-  const phase=((steps.get(p)??0)+dt*rate)%1
-  steps.set(p,phase)
-  if(run) runPose(r,phase*runPeriod)
-  else walkPose(r,phase*walkPeriod)
-  r.head.rotation.y+=p.lookYaw
-  r.torso.rotation.z+=p.contactLean
-  mesh.position.y=0
+  locomotion(p,r,dt)
 }

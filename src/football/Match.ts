@@ -1,3 +1,4 @@
+import { timedStrike, strikeHeight } from "./ball/TimedStrike";
 import { SHOT_PEAK, SHOT_CANCEL, shotPower } from "./controls/ShotCharge";
 import { stepEndLine } from "./stadium/EndLine";
 import { planBallReturn, stepBallReturn, type BallReturn } from "./stadium/CrowdReturn";
@@ -2114,7 +2115,7 @@ export class Match {
     }
     if (!eligible) return input;
     const power = shotPower(input.shootHold);
-    const sample = Object.assign(new InputIntent(),input,{shootHold:power*SHOT_PEAK});
+    const sample = Object.assign(new InputIntent(),input,{shootHold:input.shoot && input.shootHold > SHOT_PEAK ? SHOT_PEAK : power*SHOT_PEAK});
     if (input.shootHeld) {
       this.charging = p;
       this.suggestion = null;
@@ -2255,7 +2256,7 @@ export class Match {
     }
     if (intent.shootHeld || intent.shoot) this.shotTarget = finishAim(intent, this.invertShotY);
     else this.shotTarget = null;
-    this.shootCharge = intent.shootHeld || intent.shoot ? clamp(intent.shootHold / 1.15, 0, 1.25) : 0;
+    this.shootCharge = intent.shootHeld || intent.shoot ? clamp(intent.shootHold / SHOT_PEAK, 0, 1) : 0;
 
     if (intent.quickPass && intent.pass) {
       if (!kickCommitReady(passer.firstTouchTimer, passer.kickTimer, .1)) return;
@@ -3236,7 +3237,7 @@ export class Match {
     this.clearOwner();
     // Plant after kick — can't remagnet / second-kick instantly.
     passer.kickSwingRight = this.preferRightKickFoot(passer, kick.vx, kick.vz);
-    passer.strike(0.48);
+    passer.strike(0.48, loftVy > 3 ? "loft" : "pass", clamp(Math.hypot(this.ball.vx,this.ball.vz)/27,.16,1));
     passer.firstTouchTimer = Math.max(passer.firstTouchTimer, 0.12);
     // Release window: the ball is leaving the boot, so a marker standing on the passer cannot
     // vacuum it up in the very first frames (a lane-block still happens once it travels on).
@@ -3318,7 +3319,7 @@ export class Match {
     charged = false,
     alignmentHint = 0.75,
   ): void {
-    const hold01 = clamp(intent.shootHold / SHOT_PEAK, 0.15, 1);
+    const hold01 = clamp(intent.shootHold / SHOT_PEAK, 0, 1);
     const goalX = passer.oppGoalX();
     const manual = !this.autoplay && passer === this.controlled;
     // A free finish inside the six-yard box needs less force. Keep the
@@ -3343,8 +3344,22 @@ export class Match {
       shotKind: longShot || hold01 > 0.85 ? "long" : distGoal < 12 ? "close" : hold01 > 0.7 ? "power" : "normal",
       overcharged: false,
     });
-    // Preserve a meaningful power range even for players at the shot-speed cap.
-    if (charged && !isHeader) result.power *= .58 + .42*hold01 + .12*clamp((hold01-.15)/.85,0,1);
+    const driven = charged && !isHeader && !intent.independentAim;
+    const release = charged && !isHeader ? timedStrike({
+      charge:hold01, strength:passer.attrs.shotPower,
+      technique:distGoal > 20 ? passer.attrs.longShots : passer.attrs.finishing,
+      energy:passer.energy.value, alignment, pressure:this.pressure,
+      keeperZ:this.opponentsOf(passer).find(p=>p.isGK)?.z ?? 0,
+      aimZ:aim.x, aimHeight:driven ? (placed ? .48 : 1.32) : aim.y,
+    }) : null;
+    if (release) result.power = release.speed;
+    else if (!isHeader) {
+      // Give a close finish less pace than a drive from distance.
+      const demand = clamp(distGoal/26,0,1);
+      const strength = stat01(passer.attrs.shotPower);
+      result.power = (15 + 6*strength + demand*(5 + strength*4) + 1.4*intent.aimY)
+        * (.86 + .14*passer.energy.value) * (1-.08*this.pressure);
+    }
     result.dx *= this.tuning.shotErrorMultiplier / Math.max(0.55, touchScale);
     result.dy *= this.tuning.shotErrorMultiplier / Math.max(0.55, touchScale);
     if (alignment < facingKickFloor("shot")) {
@@ -3358,9 +3373,11 @@ export class Match {
       result.dx *= accuracy;
       result.dy *= accuracy;
     }
-    const targetZ = aim.x + result.dx;
-    const driven = charged && !isHeader && !intent.independentAim;
-    const targetY = driven ? (placed ? .36 : .67) + result.dy * .7 : aim.y + result.dy;
+    const late = release && release.kind !== "clean";
+    const targetZ = late ? release.z : aim.x + result.dx;
+    const targetY = late ? release.height : release
+      ? release.height + result.dy * (.08 + .55*release.effort)
+      : aim.y + result.dy;
     const dx = goalX - this.ball.x;
     const dz = targetZ - this.ball.z;
     const dist = Math.hypot(dx, dz) || 1;
@@ -3376,11 +3393,14 @@ export class Match {
       + (0.5 * BALL_GRAVITY - 0.65) * flightT, -3, isHeader ? 6.5 : 12);
     // A distant or underpowered strike may bounce before goal. Do not
     // turn it into a lob by trying to fly the entire distance.
-    const lift = driven ? clamp(aimedLift, 0, Math.min(6.1, power * .2)) : aimedLift;
+    const lift = release?.kind === "high" ? Math.min(18, Math.max(aimedLift, targetY / flightT + .5*BALL_GRAVITY*flightT))
+      : release && (driven || release.effort < .66)
+        ? clamp(aimedLift, 0, Math.min(7, power * (.048 + .22*release.effort)))
+        : aimedLift;
     this.clearOwner();
     this.recordOffsidePhase(passer);
     passer.kickSwingRight = charged && passer.preferredFoot ? passer.preferredFoot==="R" : this.preferRightKickFoot(passer, dx, dz);
-    passer.strike(0.36);
+    passer.strike(0.36, "shot", release?.effort ?? clamp(power/30, .3, 1));
     passer.firstTouchTimer = Math.max(passer.firstTouchTimer, 0.1);
     this.shotTarget = null;
     this.stats.shots += 1;
@@ -5085,14 +5105,14 @@ export class Match {
       matchDrainScale: staminaMatchDrainScale(this.clock.duration),
     });
     if (
-      this.state === FootballState.FREE_KICK &&
+      (this.state === FootballState.FREE_KICK || this.state === FootballState.PENALTY) &&
       !this.autoplay &&
       taker &&
       taker.id === this.controlled.id
     ) {
       if (intent.shootHeld || intent.shoot) this.shotTarget = aimOnGoal(intent.aimX, intent.aimY, this.invertShotY);
       else this.shotTarget = null;
-      this.shootCharge = intent.shootHeld || intent.shoot ? clamp(intent.shootHold / 1.15, 0, 1.25) : 0;
+      this.shootCharge = intent.shootHeld || intent.shoot ? clamp(intent.shootHold / SHOT_PEAK, 0, 1) : 0;
       this.updateShotMarker(intent);
     }
     const auto = this.autoplay || !taker || taker.id !== this.controlled.id;
@@ -5253,7 +5273,8 @@ export class Match {
         this.cameraToastT = 0;
         this.executeFreeKickShot(taker, intent, !requestedShot);
         this.clearOwner();
-        taker.strike(.45);
+        taker.kickSwingRight = taker.preferredFoot !== "L";
+        taker.strike(.45,"shot",clamp(Math.hypot(this.ball.vx,this.ball.vz)/28,.2,1));
         this.wallHold = .33;
         this.ball.lastTouchId = taker.id;
         this.ball.lastTouchSide = taker.side;
@@ -5342,11 +5363,22 @@ export class Match {
         ? sidePick * postBias + (Math.random() - 0.5) * aimScatter
         : this.aimDir(intent, taker).z * 5.2;
       const dx = goalX - this.ball.x;
-      const dz = aimZ - this.ball.z + (Math.random() - 0.5) * (1 - pen) * 1.15;
+      const release = !this.autoplay && taker === this.controlled && intent.shoot ? timedStrike({
+        charge:intent.shootHold/SHOT_PEAK, strength:taker.attrs.shotPower, technique:pen*100,
+        energy:taker.energy.value, alignment:1, pressure:1-composure,
+        keeperZ:this.opponentsOf(taker).find(p=>p.isGK)?.z ?? 0,
+        aimZ:clamp(aimZ,-3.24,3.24), aimHeight:1.45,
+      }) : null;
+      const dz = (release?.z ?? aimZ) - this.ball.z + (Math.random() - 0.5) * (1 - pen) * 1.15;
       const dist = Math.hypot(dx, dz) || 1;
       // Firm but not rocket-hot — better takers place; power alone shouldn't guarantee a parry.
-      const power = 21.5 + pen * 3.2 + stat01(taker.attrs.shotPower) * 1.4 + composure * 0.8;
-      kickBall(this.ball, (dx / dist) * power, (dz / dist) * power, 1.55 + (1 - pen) * 0.45);
+      const power = release?.speed ?? (21.5 + pen * 3.2 + stat01(taker.attrs.shotPower) * 1.4 + composure * 0.8);
+      const t = dist / power;
+      const lift = release ? clamp((release.height-this.ball.y)/t + .5*BALL_GRAVITY*t,0,
+        release.kind === "high" ? 18 : .6+6*release.effort) : 1.55 + (1 - pen) * 0.45;
+      kickBall(this.ball, (dx / dist) * power, (dz / dist) * power, lift);
+      this.shotTarget = null;
+      this.shootCharge = 0;
       this.stats.shots += 1;
       this.shotKind = "setpiece";
       this.assistCandidate = null;
@@ -5417,7 +5449,12 @@ export class Match {
     this.longPassLanding = keepLanding;
     this.incomingAerial = keepAerial;
     // Throw-ins use throwTimer / arms — don't flash a foot-kick pose.
-    taker.strike(kind === FootballState.THROW_IN ? 0 : 0.38);
+    if (kind !== FootballState.THROW_IN) {
+      taker.kickSwingRight = this.preferRightKickFoot(taker,this.ball.vx,this.ball.vz);
+    }
+    taker.strike(kind === FootballState.THROW_IN ? 0 : 0.38,
+      kind === FootballState.PENALTY ? "shot" : this.ball.vy > 3 ? "loft" : "pass",
+      clamp(Math.hypot(this.ball.vx,this.ball.vz)/27,.16,1));
     this.ball.lastTouchId = taker.id;
     this.ball.lastTouchSide = taker.side;
     this.pendingPassFrom = taker.id;
@@ -5432,7 +5469,7 @@ export class Match {
     const setTech = stat01(taker.attrs.setPieces ?? taker.attrs.finishing);
     const hold01 = ai
       ? clamp(0.45 + setTech * 0.4 + Math.random() * 0.2, 0.35, 0.95)
-      : clamp(intent.shootHold / 1.15, 0.2, 1);
+      : clamp(intent.shootHold / SHOT_PEAK, 0, 1);
     const aim = ai
       ? aimOnGoal((Math.random() - 0.5) * (1.1 - setTech * 0.55), 0.15 + Math.random() * 0.35, false)
       : aimOnGoal(intent.aimX, intent.aimY, this.invertShotY);
@@ -5452,16 +5489,25 @@ export class Match {
     const errScale = (1.15 - setTech * 0.55) * this.tuning.shotErrorMultiplier;
     result.dx *= errScale * 0.72;
     result.dy *= errScale * 0.85;
-    const targetZ = aim.x + result.dx;
-    const targetY = aim.y + result.dy;
+    const release = ai ? null : timedStrike({
+      charge:hold01, strength:taker.attrs.shotPower, technique:setTech*100,
+      energy:taker.energy.value, alignment:1, pressure:.08, aimZ:aim.x, aimHeight:aim.y,
+      keeperZ:this.opponentsOf(taker).find(p=>p.isGK)?.z ?? 0,
+    });
+    const clean = !release || release.kind === "clean";
+    const targetZ = clean ? aim.x + result.dx : release.z;
+    const targetY = (release?.height ?? aim.y) + (clean ? result.dy*(release?.effort ?? 1) : 0);
     const dx = goalX - this.ball.x;
     const dz = targetZ - this.ball.z;
     const dist = Math.hypot(dx, dz) || 1;
-    const power =
-      (18.5 + hold01 * 9 + stat01(taker.attrs.shotPower) * 3.5 + setTech * 2) * this.tuning.shotPowerMultiplier;
+    const power = (release?.speed ??
+      (18.5 + hold01 * 9 + stat01(taker.attrs.shotPower) * 3.5 + setTech * 2)) * this.tuning.shotPowerMultiplier;
     const flightT = clamp(dist / Math.max(12, power * 0.7), 0.5, 1.45);
     const aimH = clamp(targetY, 0.4, 2.35);
-    const lift = clamp(aimH / flightT + 0.5 * BALL_GRAVITY * flightT * 0.68, 3.4, 9.5);
+    const t = clamp(Math.expm1(.014*dist)/(.014*power),.13,1.65);
+    const lift = release ? clamp((targetY-.28)/t + .5*BALL_GRAVITY*t,0,
+      release.kind === "high" ? 18 : .5+9*release.effort**2)
+      : clamp(aimH / flightT + 0.5 * BALL_GRAVITY * flightT * 0.68, 3.4, 9.5);
     if (this.ball.y < 0.25) this.ball.y = 0.28;
     kickBall(this.ball, (dx / dist) * power, (dz / dist) * power, lift);
     const bend = !ai && Math.abs(curl)>.12 ? Math.sign(curl)*taker.attackSign : this.spinSign(taker);
@@ -5979,6 +6025,10 @@ export class Match {
     const awayColor = hexColor(this.away.kit.shirt || "#ffdd55");
     for (const p of this.allPlayers()) {
       updateAttention(p,this.ball,this.possessing,this.opponentsOf(p),this.passTargetId===p.id,this.time,dt);
+      p.passWindUp = p === this.possessing && !p.isGK && this.state !== FootballState.THROW_IN ? this.passCharge : 0;
+      if (p.passWindUp && this.passVector && !p.kickTimer) {
+        p.kickSwingRight = this.preferRightKickFoot(p,this.passVector.x,this.passVector.z);
+      }
       updatePlayerAnimation(p, dt, this.time);
       if (p.mesh) updateFigureDetail(p.mesh, this.camera.camera.position);
       setControlledMarker(p, p.id === this.controlled.id, p.side === "home" ? 0xffffff : 0xffdd55);
@@ -6109,7 +6159,11 @@ export class Match {
       : finishAim(intent, this.invertShotY);
     const goalX = this.possessing.oppGoalX();
     this.shotMarker.visible = true;
-    this.shotMarker.position.set(goalX, aim.y, aim.x);
+    const penalty = this.state === FootballState.PENALTY;
+    const fullHeight = penalty ? 1.45 : isRestartState(this.state) || intent.independentAim
+      ? aim.y : intent.jockey ? .48 : 1.32;
+    const z = penalty ? clamp(this.aimDir(intent,this.possessing).z*5.2,-3.24,3.24) : aim.x;
+    this.shotMarker.position.set(goalX, strikeHeight(this.shootCharge,fullHeight), z);
     this.shotMarker.rotation.y = this.possessing.attackSign > 0 ? Math.PI / 2 : -Math.PI / 2;
   }
 

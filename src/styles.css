@@ -464,6 +464,18 @@ html, body, #app { margin: 0; height: 100%; overflow: hidden; background: #04110
   background: linear-gradient(90deg, #7dffb0, #ffd24a 80%);
 }
 .kick-power[data-kind="pass"] span { background: linear-gradient(90deg, #479cff, #81edff); }
+.kick-power[data-kind="shot"] {
+  position: relative;
+  background: linear-gradient(to right,#ffffff24 40%,#60ff9a77 40% 50%,#e944354a 50%);
+}
+.kick-power[data-kind="shot"]::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 calc(50% - 1px);
+  width: 2px;
+  background: white;
+  box-shadow: 0 0 3px #101a10;
+}
 .kick-power.hot span { background: #ff6457; }
 @media (max-width: 980px), (max-height: 540px) {
   .hud-card .energy { margin: 2px 0; height: 4px; }
@@ -4447,7 +4459,8 @@ td, th { border-bottom: 1px solid #234; padding: 6px; }
   background: rgba(0, 122, 61, 0.35);
 }
 .check { display: flex; gap: 8px; align-items: center; }
-.hud-shot { position: absolute; top: 90px; left: 50%; transform: translateX(-50%); color: #fff; letter-spacing: 0.2em; font-size: 11px; }
+.hud-shot.hot { color: #ff9787; }
+.hud-shot { background: #061712df; padding: 5px 10px; border-radius: 6px; white-space: nowrap; position: absolute; top: 90px; left: 50%; transform: translateX(-50%); color: #fff; letter-spacing: 0.2em; font-size: 11px; }
 
 #file-boot {
   position: absolute;

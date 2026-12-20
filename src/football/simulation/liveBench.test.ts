@@ -1,6 +1,7 @@
 import { longGoalKick, keeperOutletAimPoint } from "../ai/GoalkeeperAI";
 import { motionCopy, stepBall } from "../ball/BallPhysics";
-import { HALF_LENGTH, HALF_WIDTH } from "../constants";
+import { SHOT_PEAK } from "../controls/ShotCharge";
+import { GOAL_HEIGHT, GOAL_WIDTH, HALF_LENGTH, HALF_WIDTH } from "../constants";
 /** @vitest-environment jsdom */
 import { beforeAll, describe, expect, it } from "vitest";
 import * as THREE from "three";
@@ -365,33 +366,48 @@ describe("watching a live fixture", () => {
       } finally {m.dispose();}
     });
 
-  it.each([true,false])("drives a fully charged X shot without automatic loft, autoplay %s",async auto=>{
+  it.each([true,false])("distinguishes low shots, 50% drives and overhits, autoplay %s",async auto=>{
     await withSeededMathRandom(712,async()=>{
       const match=await watchFixture();
       try {
         match.startPlay();
         match.autoplay=auto;
         match.state=auto ? FootballState.AUTOPLAY : FootballState.PLAYING;
-        match["clearOwner"]();
         const p=match.home.players.find(p=>p.slot.includes("ST"))!;
-        Object.assign(p,{x:HALF_LENGTH-23,z:0,facing:Math.PI/2,kickTimer:0});
-        Object.assign(match.ball,{x:p.x+.6,y:.11,z:0,vx:0,vy:0,vz:0});
-        match.controlled=p;
-        match["takePossession"](p);
-        p.firstTouchTimer=0;
-        for(const held of [true,false]) {
-          const intent=Object.assign(new InputIntent(),{shootHeld:held,shoot:!held,shootHold:1.15,shootPressed:held});
-          match["handleActions"](match["readShotButton"](intent),1/60);
+        const fire=(charge:number)=>{
+          match["clearOwner"]();
+          Object.assign(p,{x:HALF_LENGTH-14,z:0,facing:Math.PI/2,kickTimer:0});
+          Object.assign(match.ball,{x:p.x+.6,y:.11,z:0,vx:0,vy:0,vz:0});
+          match.controlled=p;
+          match["takePossession"](p);
+          p.firstTouchTimer=0;
+          for(const held of [true,false]) {
+            const intent=Object.assign(new InputIntent(),{shootHeld:held,shoot:!held,shootHold:charge*SHOT_PEAK,shootPressed:held});
+            match["handleActions"](match["readShotButton"](intent),1/60);
+          }
+          const speed=Math.hypot(match.ball.vx,match.ball.vz);
+          let peak=0;
+          for(let i=0;i<180 && match.ball.x<HALF_LENGTH;i++) {
+            match["applyAftertouchWindow"](new InputIntent(),1/60);
+            stepBall(match.ball,1/60);
+            peak=Math.max(peak,match.ball.y);
+          }
+          return {speed,peak,y:match.ball.y,z:match.ball.z};
+        };
+        const low=fire(.14), drive=fire(.5);
+        expect(low.peak).toBeLessThan(.5);
+        expect(drive.speed).toBeGreaterThan(low.speed+6);
+        expect(drive.peak).toBeGreaterThan(low.peak+.45);
+        expect(drive.y).toBeLessThan(GOAL_HEIGHT);
+        let misses=0, reachable=0;
+        for(let i=0;i<40;i++){
+          const shot=fire(1);
+          if(shot.y>GOAL_HEIGHT || Math.abs(shot.z)>GOAL_WIDTH/2) misses++;
+          else if(Math.abs(shot.z-match.away.gk().z)<1.1) reachable++;
         }
-        expect(match.stats.shots).toBe(1);
-        expect(match.ball.vx).toBeGreaterThan(27);
-        let peak=0;
-        for(let i=0;i<100 && match.ball.x<HALF_LENGTH;i++) {
-          match["applyAftertouchWindow"](new InputIntent(),1/60);
-          stepBall(match.ball,1/60);
-          peak=Math.max(peak,match.ball.y);
-        }
-        expect(peak).toBeLessThan(1.5);
+        expect(misses).toBeGreaterThan(20);
+        expect(reachable).toBeGreaterThan(0);
+        expect(match.stats.shots).toBe(42);
       } finally {match.dispose();}
     });
   });

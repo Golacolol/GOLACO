@@ -59,6 +59,13 @@ it("keeps the same power track in place for idle, passing, shooting and losing p
   expect(meter.dataset.kind).toBe("pass");
   expect(meter.style.getPropertyValue("--power")).toBe("53%");
   pass = 0;
+  match.shootCharge = .5;
+  draw();
+  expect(meter.classList.contains("hot")).toBe(false);
+  match.shootCharge = .501;
+  draw();
+  expect(meter.classList.contains("hot")).toBe(true);
+  expect(meter.getAttribute("aria-valuenow")).toBe("51");
   match.shootCharge = .93;
   draw();
   expect(meter.classList.contains("hot")).toBe(true);

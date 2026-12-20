@@ -60,10 +60,15 @@ export class Player {
   celebrationPoseTime = 0;
   celebrationSlot = -1;
   windUp = 0;
+  passWindUp = 0;
+  strikeKind: "pass" | "loft" | "shot" = "shot";
+  strikeEffort = 1;
   kickTimer = 0;
   kickDuration = 0;
   /** Only authored strikes trigger the swing. Cooldowns also use kickTimer. */
-  strike(duration: number): void {
+  strike(duration: number, kind: Player["strikeKind"] = "shot", effort = 1): void {
+    this.strikeKind = kind;
+    this.strikeEffort = effort;
     this.kickDuration = duration;
     this.kickTimer = duration;
   }
