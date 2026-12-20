@@ -102,6 +102,7 @@ export class KeyboardControls {
     if (chip && !this.chipLatch) intent.chip = true;
     this.chipLatch = chip;
 
+    intent.keeperCharge = this.held(b.keeperCharge);
     intent.secondaryPressHeld = this.held(b.secondaryPress);
 
     const shootKey = this.held(b.shoot);
@@ -167,7 +168,7 @@ export class KeyboardControls {
     if (this.keys.has("Equal") || this.keys.has("NumpadAdd")) intent.zoomIn = true;
     if (this.keys.has("Minus") || this.keys.has("NumpadSubtract")) intent.zoomOut = true;
 
-    if (up || down || left || right || space || shootKey || cross || sw || tackle || intent.sprint || intent.boost || intent.jockey) {
+    if (up || down || left || right || space || shootKey || intent.chip || intent.keeperCharge || cross || sw || tackle || intent.sprint || intent.boost || intent.jockey) {
       intent.anyGameplay = true;
     }
   }

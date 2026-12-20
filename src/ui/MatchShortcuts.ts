@@ -1,0 +1,26 @@
+import { codeLabel, type BindAction, type KeyBindings } from "../football/controls/KeyBindings";
+
+const keyboard: [BindAction, string][] = [
+  ["shoot", "Shoot"], ["pass", "Pass"], ["chip", "Chip"],
+  ["quickBack", "Back"], ["quickForward", "Forward"],
+  ["sprint", "Sprint"], ["boost", "Speed burst"], ["keeperCharge", "Hold for keeper"],
+];
+const touch = [
+  ["×", "Shoot"], ["△", "Pass"], ["□", "Back"], ["○", "Forward"],
+  ["Stick edge", "Sprint"], ["△", "Hold for keeper"],
+];
+
+export function renderMatchShortcuts(banner: HTMLElement, bindings: KeyBindings, onscreen: boolean) {
+  const entries = onscreen ? touch : keyboard.map(([action, label]) => [codeLabel(bindings[action]), label]);
+  const legend = entries.map(([key, label]) => `${key} ${label}`).join(" · ");
+  if (banner.getAttribute("aria-label") === legend) return;
+  banner.setAttribute("role", "note");
+  banner.setAttribute("aria-label", legend);
+  banner.replaceChildren(...entries.map(([key, label]) => {
+    const item = document.createElement("span");
+    const cap = document.createElement("kbd");
+    cap.textContent = key;
+    item.append(cap, label);
+    return item;
+  }));
+}

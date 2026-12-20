@@ -17,7 +17,8 @@ import { Match } from "../football/Match";
 import { FootballState } from "../football/FootballState";
 import { MatchHUD } from "../football/ui/MatchHUD";
 import { takesOverSimulation } from "../football/controls/InputIntent";
-import { codeLabel, mergeKeyBindings } from "../football/controls/KeyBindings";
+import { renderMatchShortcuts } from "../ui/MatchShortcuts";
+import { mergeKeyBindings } from "../football/controls/KeyBindings";
 import { DebugOverlay } from "../football/ui/DebugOverlay";
 import { decisionTelemetry } from "../football/ai/DecisionTelemetry";
 import { FormationDebug } from "../football/ui/FormationDebug";
@@ -138,7 +139,6 @@ export class Game {
   private clubBeforeMiTeam: string | null = null;
   private attractHold = 0;
   private simBannerPlayT = 0;
-  private simBannerLabel = "SIMULATOR";
   private lastExposure = 1.05;
   private escapeClosedOverlay = false;
   private canvas: HTMLCanvasElement;
@@ -1824,7 +1824,6 @@ export class Game {
     this.attachHud();
     this.exposeMatch();
     if (autoplay) {
-      this.simBannerLabel = "SIMULATE";
       this.simBannerPlayT = 0;
     }
     if (this.practice === "spot") {
@@ -1861,40 +1860,7 @@ export class Game {
       banner.hidden = true;
       this.ui.appendChild(banner);
     }
-    const b = this.input.keyboard.bindings;
-    const keys = [codeLabel(b.quickBack), codeLabel(b.quickForward), codeLabel(b.shoot)];
-    const handback = this.match?.startedInSimulation ? " · AI after 1s idle" : "";
-    if (this.onscreenControls) {
-      const hint = "Move left stick to play" + handback;
-      if (banner.textContent !== hint) {
-        banner.textContent = hint;
-        banner.setAttribute("aria-label", hint);
-      }
-      banner.setAttribute("role", "note");
-      return banner;
-    }
-    const legend = `${this.simBannerLabel} · ${keys[0]} pass back · ${keys[1]} pass forward · ${keys[2]} shoot · Move to play${handback}`;
-    if (banner.getAttribute("aria-label") !== legend) {
-      banner.setAttribute("aria-label", legend);
-      banner.setAttribute("role", "note");
-      const mode = document.createElement("strong");
-      mode.textContent = this.simBannerLabel;
-      const actions = ["Pass back", "Pass forward", "Shoot"].map((label, i) => {
-        const action = document.createElement("span");
-        const key = document.createElement("kbd");
-        key.textContent = keys[i];
-        action.append(key, label);
-        return action;
-      });
-      const move = document.createElement("span");
-      move.className = "sim-move";
-      move.textContent = "Move to play";
-      const idle = document.createElement("span");
-      idle.className = "sim-idle";
-      idle.textContent = handback;
-      move.append(idle);
-      banner.replaceChildren(mode, ...actions, move);
-    }
+    renderMatchShortcuts(banner, this.input.keyboard.bindings, this.onscreenControls);
     return banner;
   }
 
@@ -2413,7 +2379,6 @@ export class Game {
     this.clearWorld();
     this.attractHold = 0;
     this.simBannerPlayT = 0;
-    this.simBannerLabel = "SIMULATOR";
     this.preMatchT = 0;
     this.appState = AppState.PRE_MATCH;
     this.spawnAutoplayMatch();

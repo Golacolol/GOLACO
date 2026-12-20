@@ -52,3 +52,23 @@ describe("live match input", () => {
     expect(manager.update(1 / 60).shootHold).toBe(0);
   });
 });
+
+it("takes control for a chip and charges the keeper only while the assigned key is held", async () => {
+  const { takesOverSimulation } = await import("./InputIntent");
+  const input = new InputManager();
+  try {
+    const key = (code:string, down:boolean) => window.dispatchEvent(new KeyboardEvent(down ? "keydown" : "keyup",{code}));
+    key("KeyF",true);
+    expect(takesOverSimulation(input.update(1/60))).toBe(true);
+    expect(input.intent.chip).toBe(true);
+    key("KeyF",false);
+    for (const code of ["KeyY","KeyM"]) {
+      if (code==="KeyM") input.keyboard.setBindings({keeperCharge:code});
+      key(code,true);
+      expect(takesOverSimulation(input.update(1/60))).toBe(true);
+      expect(input.update(1/60).keeperCharge).toBe(true);
+      key(code,false);
+      expect(input.update(1/60).keeperCharge).toBe(false);
+    }
+  } finally { input.dispose(); }
+});

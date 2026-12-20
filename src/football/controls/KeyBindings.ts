@@ -15,6 +15,7 @@ export type BindAction =
   | "sprint"
   | "boost"
   | "jockey"
+  | "keeperCharge"
   | "secondaryPress"
   | "view"
   | "track"
@@ -43,6 +44,7 @@ export const BIND_LABELS: Record<BindAction, string> = {
   sprint: "Sprint",
   boost: "Speed burst",
   jockey: "Jockey / Close control",
+  keeperCharge: "Keeper charge (hold)",
   secondaryPress: "Second presser",
   view: "Cycle camera view",
   track: "Cycle camera track",
@@ -70,6 +72,7 @@ export const DEFAULT_KEY_BINDINGS: KeyBindings = {
   sprint: "KeyE",
   boost: "KeyR",
   jockey: "ControlLeft",
+  keeperCharge: "KeyY",
   secondaryPress: "KeyB",
   view: "KeyV",
   track: "KeyG",
@@ -109,7 +112,9 @@ export function controlsLegend(bindings: KeyBindings): string {
     `${codeLabel(b.tackle)} tackle`,
     `${codeLabel(b.secondaryPress)} 2nd press`,
     `${codeLabel(b.switch)} switch`,
+    `${codeLabel(b.sprint)} sprint`,
     `${codeLabel(b.boost)} burst`,
+    `${codeLabel(b.keeperCharge)} hold for keeper`,
     `${codeLabel(b.pause)} pause`,
   ].join(" · ");
 }
