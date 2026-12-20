@@ -1004,6 +1004,7 @@ export class Match {
     }
     // +/- zoom on CLOSE / MEDIUM / WIDE (and the close bird's-eye).
     if (supportsViewZoom(this.camera.viewMode)) {
+      if (intent.zoomDelta) this.camera.adjustZoom(intent.zoomDelta);
       if (intent.zoomIn) this.camera.adjustZoom(dt * 1.15);
       if (intent.zoomOut) this.camera.adjustZoom(-dt * 1.15);
     }

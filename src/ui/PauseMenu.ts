@@ -16,6 +16,7 @@ export class PauseMenu {
   note = "";
   audioEnabled = true;
   onscreenControls = false;
+  showMatchShortcuts = true;
 
   constructor(parent: HTMLElement) {
     this.root = document.createElement("div");
@@ -83,7 +84,10 @@ export class PauseMenu {
     const items: PauseItem[] = [
       { action: "resume", label: "Resume" },
       { action: "audio", label: this.audioEnabled ? "Audio: On" : "Audio: Off" },
-      ...(match ? [{ action: "onscreen", label: `Controls ${this.onscreenControls ? "On" : "Off"}` }] : []),
+      ...(match ? [
+        { action: "onscreen", label: `Controls ${this.onscreenControls ? "On" : "Off"}` },
+        { action: "shortcuts", label: `Shortcuts ${this.showMatchShortcuts ? "On" : "Off"}` },
+      ] : []),
       { action: "formation", label: "Formation" },
       { action: "settings", label: "Settings" },
       { action: "quit", label: "Quit to Menu" },

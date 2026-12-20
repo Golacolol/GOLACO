@@ -316,6 +316,7 @@ export class SettingsMenu {
               <option value="name" ${settings.usePlayerImages === false ? "selected" : ""}>Name and number only</option>
             </select>
           </label>
+          <label class="check"><input id="match-shortcuts" type="checkbox" ${settings.showMatchShortcuts !== false ? "checked" : ""}/> Show match shortcuts</label>
           <label>Camera view
             <select id="view">
               ${(["CLOSE", "MEDIUM", "WIDE", "BIRD", "BIRD_FAR", "PLAYER"] as const)
@@ -593,6 +594,8 @@ export class SettingsMenu {
     if (vol) out.masterVolume = Math.min(1, Math.max(0, Number(vol.value) / 100));
     const gfx = root.querySelector("#gfx") as HTMLSelectElement | null;
     const images = root.querySelector<HTMLSelectElement>("#player-images");
+    const shortcuts = root.querySelector<HTMLInputElement>("#match-shortcuts");
+    if (shortcuts) out.showMatchShortcuts = shortcuts.checked;
     if (images) out.usePlayerImages = images.value === "photo";
     if (gfx) out.graphicsPreset = gfx.value as SavedSettings["graphicsPreset"];
     const view = root.querySelector("#view") as HTMLSelectElement | null;

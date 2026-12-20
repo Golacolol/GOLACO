@@ -264,6 +264,10 @@ export function fitPitchCounters(root: ParentNode): void {
   const pitch = root.querySelector<HTMLElement>(".team-pitch");
   if (!pitch) return;
   const w = pitch.clientWidth;
+  const mobile = !!pitch.ownerDocument.defaultView?.matchMedia?.(
+    "(max-width: 760px), (pointer: coarse) and (max-height: 700px)"
+  ).matches;
+  pitch.classList.toggle("compact-counters", mobile);
   if (w < 8) {
     pitch.style.removeProperty("--counter-disc");
     pitch.style.removeProperty("--counter-caption");
@@ -272,6 +276,14 @@ export function fitPitchCounters(root: ParentNode): void {
   }
   // ~560px pitch ≈ comfortable for 88px discs at MARKER_MIN_DX spacing.
   const h = pitch.clientHeight;
+  if (mobile) {
+    // Reserve space for five across. On short screens the PNG caption sits on the disc.
+    const size = Math.round(Math.min(88, w * .18, h ? Math.max(42, h * .18) : 88));
+    pitch.style.setProperty("--counter-disc", `${size}px`);
+    pitch.style.setProperty("--counter-caption", "0px");
+    pitch.style.setProperty("--counter-width", `${size}px`);
+    return;
+  }
   const scale = Math.min(1, Math.max(0.55, w / 560), h > 0 ? Math.max(0.32, h / 630) : 1);
   if (scale >= 0.995) {
     pitch.style.removeProperty("--counter-disc");
@@ -2399,14 +2411,14 @@ export class CharacterSelect {
                   const pos = laidOut.get(slot.id) ?? formationToPitchPercent(slot.x, slot.z);
                   const row = bySlot.get(slot.id);
                   if (!row) {
-                    return `<div class="pitch-slot empty" data-slot="${slot.id}" style="left:${pos.left}%; bottom:${pos.bottom}%"></div>`;
+                    return `<div class="pitch-slot empty" data-slot="${slot.id}" style="--slot-left:${pos.left}%; --slot-bottom:${pos.bottom}%"></div>`;
                   }
                   const p = row.player;
                   const on = p.player.id === selectedId ? "on" : "";
                   const name = escapeHtml(p.player.name);
                   const tip = this.showOverlays ? name : "";
                   const look = this.clubLookFor(p.player.id);
-                  return `<div class="pitch-slot ${on}" data-slot="${slot.id}" data-player-id="${p.player.id}" style="left:${pos.left}%; bottom:${pos.bottom}%">
+                  return `<div class="pitch-slot ${on}" data-slot="${slot.id}" data-player-id="${p.player.id}" style="--slot-left:${pos.left}%; --slot-bottom:${pos.bottom}%">
                   <button type="button" class="pitch-token ${on}" data-char="pick" data-id="${p.player.id}" data-player-id="${p.player.id}" data-from-slot="${slot.id}" aria-label="${name}"${tip ? ` title="${tip}"` : ""}>
                     ${kitMarkerHtml(p.player, p.shirtNumber, {
                       ...kitMarkerColors(p.player.primaryPosition, look.teamColor, look.teamSecondaryColor),
@@ -3013,8 +3025,8 @@ export class CharacterSelect {
     const form = getFormation(this.formation).find((s) => s.id === n.slotId);
     if (!form) return;
     const pos = formationToPitchPercent(form.x + off.dx, form.z + off.dz);
-    n.slotEl.style.left = `${pos.left}%`;
-    n.slotEl.style.bottom = `${pos.bottom}%`;
+    n.slotEl.style.setProperty("--slot-left", `${pos.left}%`);
+    n.slotEl.style.setProperty("--slot-bottom", `${pos.bottom}%`);
 
     this.root.querySelectorAll(".pitch-slot.drag-over").forEach((el) => el.classList.remove("drag-over"));
     const targetSlot = this.slotNearPoint(e.clientX, e.clientY, n.slotId);

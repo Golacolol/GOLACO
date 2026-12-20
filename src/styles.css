@@ -13,7 +13,7 @@
 * { box-sizing: border-box; }
 html, body, #app { margin: 0; height: 100%; overflow: hidden; background: #04110a; }
 #app { position: relative; }
-#game-canvas { display: block; width: 100%; height: 100%; position: relative; z-index: 0; }
+#game-canvas { touch-action: none; display: block; width: 100%; height: 100%; position: relative; z-index: 0; }
 #ui-root { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
 #ui-root button, #ui-root input, #ui-root select, #ui-root label { pointer-events: auto; }
 
@@ -199,7 +199,8 @@ html, body, #app { margin: 0; height: 100%; overflow: hidden; background: #04110
 .hud-card {
   position: relative;
   background: linear-gradient(115deg, #102b21f5, #06130ff0);
-  border: 1px solid rgba(197,165,114,.36);
+  border: 1px solid #ffffff30;
+  border-color: color-mix(in srgb, var(--hud-secondary) 38%, #102b21);
   box-shadow: 0 4px 12px #02110c50;
   color: var(--paper);
   padding: 6px 8px 7px;
@@ -299,7 +300,8 @@ html, body, #app { margin: 0; height: 100%; overflow: hidden; background: #04110
   height: 100%;
   margin: 0;
   box-sizing: border-box;
-  border: 1px solid rgba(197, 165, 114, .65);
+  background: var(--hud-primary);
+  border: 2px solid var(--hud-secondary);
   border-radius: calc(var(--marker-size) * .14);
   box-shadow: 0 2px 5px #0006;
   overflow: hidden;
@@ -3297,6 +3299,8 @@ select.formation-chip.formation-select option {
 }
 .pitch-slot {
   position: absolute;
+  left: var(--slot-left);
+  bottom: var(--slot-bottom);
   transform: translate(-50%, 0);
   z-index: 3;
   width: var(--counter-width, 112px);
@@ -3404,7 +3408,7 @@ select.formation-chip.formation-select option {
   display: none !important;
 }
 .pitch-token .portrait-badge,
-.kit-marker:not(.kit-marker-roster) .portrait-badge {
+.kit-marker:not(.kit-marker-roster, .kit-marker-hud, .kit-marker-hud-sheet) .portrait-badge {
   border-radius: 50%;
 }
 .char-panel-team .kit-marker:not(.kit-marker-roster):not(.kit-marker-bench),
@@ -4175,7 +4179,7 @@ td, th { border-bottom: 1px solid #234; padding: 6px; }
 @media (max-height: 480px) {
   .pause-menu .pause-card { max-height: 94dvh; padding: 8px 14px; }
   .pause-card .pause-brand { margin-bottom: 6px; }
-  .pause-card .menu-item { margin: 2px 0; padding: 0 10px; min-height: clamp(36px, 12dvh, 44px); justify-content: center; }
+  .pause-card .menu-item { margin: 2px 0; padding: 0 10px; min-height: clamp(34px, 10.5dvh, 44px); justify-content: center; }
 }
 .pause-card h2 {
   margin-top: 0;
@@ -6197,3 +6201,59 @@ table .portrait { width: 36px; height: 36px; margin: 0; }
   .char-panel-team .char-modes button, .char-panel-team .char-nav button { padding-block: 4px; }
   .char-panel-team .char-nav button.char-nav-step { height: 26px; }
 }
+
+.touch-football .touch-fullscreen:not([hidden]) {
+  position: absolute;
+  top: max(8px, env(safe-area-inset-top));
+  left: max(10px, env(safe-area-inset-left));
+  width: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+}
+.touch-fullscreen:not(.expanded) path:last-child,
+.touch-fullscreen.expanded path:first-child { display: none; }
+.touch-football .fullscreen-hint {
+  position: absolute;
+  top: calc(max(8px, env(safe-area-inset-top)) + 50px);
+  left: max(10px, env(safe-area-inset-left));
+  background: #081c29ed;
+  padding: 8px 12px;
+  color: white;
+  font: 600 13px system-ui, sans-serif;
+  border-radius: 6px;
+}
+.touch-actions button[data-action="switch"] { font-size: calc(var(--key) * .235); }
+.touch-actions button[data-action="shoot"],
+.touch-actions button[data-action="slide"] { font-size: calc(var(--key) * .23); }
+
+.team-pitch.compact-counters .pitch-slot {
+  --edge: calc(var(--counter-disc) / 2 + 2px);
+  left: clamp(var(--edge), var(--slot-left), 100% - var(--edge));
+  bottom: min(var(--slot-bottom), 100% - var(--counter-disc) - 5px);
+  min-height: var(--counter-disc);
+}
+.team-pitch.compact-counters .pitch-token .kit-marker {
+  position: relative;
+  height: var(--counter-disc);
+  grid-template-rows: var(--counter-disc);
+  gap: 0;
+}
+.team-pitch.compact-counters .portrait-badge-kit { padding: 0; gap: 1px; }
+.team-pitch.compact-counters .portrait-badge-kit .num { font-size: calc(var(--counter-disc) * .36); }
+.team-pitch.compact-counters .portrait-badge-kit .sur {
+  font-size: clamp(9px, calc(var(--counter-disc) * .2), 15px) !important;
+  padding: 0 2px;
+  text-overflow: ellipsis;
+}
+.team-pitch.compact-counters .kit-marker-photo .kit-marker-caption {
+  position: absolute;
+  bottom: 0;
+  background: #061810ed;
+  border-radius: 4px;
+  color: white !important;
+  font-size: clamp(9px, calc(var(--counter-disc) * .19), 14px);
+  line-height: 1.25;
+  text-overflow: ellipsis;
+}
+.team-pitch.compact-counters .kit-marker-caption span { font-size: inherit !important; }

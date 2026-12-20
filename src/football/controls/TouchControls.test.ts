@@ -8,16 +8,18 @@ describe("mobile match controls", () => {
   let manager: InputManager;
   let touch: TouchControls;
   let pad: HTMLElement;
+  let pitch: HTMLElement;
   let actions: HTMLElement;
   const frame = (dt = 1/60) => manager.update(dt, touch);
   const key = (name: string) => touch.root.querySelector<HTMLElement>(`[data-action="${name}"]`)!;
   function pointer(el: HTMLElement, type: string, pointerId: number, clientX = 50, clientY = 50) {
     el.setPointerCapture = vi.fn();
-    el.dispatchEvent(Object.assign(new MouseEvent(type, { bubbles: true, clientX, clientY }), { pointerId }));
+    el.dispatchEvent(Object.assign(new MouseEvent(type, { bubbles: true, clientX, clientY }), { pointerId, pointerType: "touch" }));
   }
   beforeEach(() => {
     manager = new InputManager();
-    touch = new TouchControls(document.body);
+    pitch = document.createElement("canvas");
+    touch = new TouchControls(document.body, pitch);
     touch.sync(true, false);
     pad = touch.root.querySelector(".touch-pad")!;
     actions = touch.root.querySelector(".touch-actions")!;
@@ -27,6 +29,82 @@ describe("mobile match controls", () => {
     touch.dispose();
     manager.dispose();
     vi.restoreAllMocks();
+  });
+
+  it("keeps Swap fixed and changes the cross without triggering a kick on turnover", () => {
+    touch.sync(true, false, true);
+    const swap = key("switch"), cross = key("shoot");
+    expect(swap.textContent).toBe("Swap");
+    expect(cross.textContent).toContain("Shoot");
+    pointer(swap, "pointerdown", 1);
+    expect(frame().switchPlayer).toBe(true);
+    expect(frame().switchPlayer).toBe(false);
+    pointer(swap, "pointerup", 1);
+    touch.sync(true, true, true);
+    expect(key("switch")).toBe(swap);
+    expect(key("slide")).toBe(cross);
+    expect(cross.textContent).toContain("Slide");
+    pointer(cross, "pointerdown", 2);
+    expect(frame().tackle).toBe(true);
+    touch.sync(true, false, true);
+    pointer(cross, "pointerup", 2);
+    expect(frame().shoot).toBe(false);
+  });
+
+  it("pinches on the pitch independently of gameplay and clears cancelled touches", () => {
+    pointer(pad, "pointerdown", 1, 50);
+    pointer(pitch, "pointerdown", 2, 100);
+    pointer(pitch, "pointermove", 2, 150);
+    expect(frame().zoomDelta).toBe(0);
+    pointer(pitch, "pointerdown", 3, 250);
+    pointer(pitch, "pointermove", 3, 300);
+    const input = frame();
+    expect(input.zoomDelta).toBeGreaterThan(0);
+    expect(takesOverSimulation(input)).toBe(false);
+    expect(frame().zoomDelta).toBe(0);
+    pointer(pitch, "pointermove", 3, 240);
+    expect(frame().zoomDelta).toBeLessThan(0);
+    pointer(pitch, "pointercancel", 3);
+    pointer(pitch, "pointermove", 2, 200);
+    expect(frame().zoomDelta).toBe(0);
+  });
+
+  it("places a practice ball on a tap but never after a pinch", () => {
+    const place = touch.onPitchTap = vi.fn();
+    pointer(pitch, "pointerdown", 1);
+    pointer(pitch, "pointerdown", 2, 150);
+    pointer(pitch, "pointermove", 2, 200);
+    pointer(pitch, "pointerup", 2, 200);
+    pointer(pitch, "pointerup", 1);
+    expect(place).not.toHaveBeenCalled();
+    pointer(pitch, "pointerdown", 3);
+    pointer(pitch, "pointerup", 3);
+    expect(place).toHaveBeenCalledOnce();
+  });
+
+  it("toggles fullscreen with the pad off and tracks browser exits", () => {
+    touch.sync(true, false, true, true);
+    const button = touch.root.querySelector<HTMLButtonElement>(".touch-fullscreen")!;
+    const enter = vi.fn(), exit = vi.fn();
+    const page = document.documentElement;
+    Object.defineProperty(page, "requestFullscreen", { configurable: true, value: enter });
+    Object.defineProperty(document, "exitFullscreen", { configurable: true, value: exit });
+    try {
+      button.click();
+      expect(enter).toHaveBeenCalledOnce();
+      Object.defineProperty(document, "fullscreenElement", { configurable: true, value: page });
+      document.dispatchEvent(new Event("fullscreenchange"));
+      expect(button.getAttribute("aria-label")).toBe("Exit fullscreen");
+      button.click();
+      expect(exit).toHaveBeenCalledOnce();
+      Reflect.deleteProperty(document, "fullscreenElement");
+      document.dispatchEvent(new Event("fullscreenchange"));
+      expect(button.getAttribute("aria-label")).toBe("Enter fullscreen");
+    } finally {
+      Reflect.deleteProperty(page, "requestFullscreen");
+      Reflect.deleteProperty(document, "exitFullscreen");
+      Reflect.deleteProperty(document, "fullscreenElement");
+    }
   });
 
   it("reveals actions on movement, normalises diagonals and returns watched games to idle", () => {
@@ -81,10 +159,11 @@ describe("mobile match controls", () => {
   it("does not turn a held defensive press into a pass after a turnover", () => {
     touch.sync(true, true);
     pointer(pad,"pointerdown",1,80);
-    pointer(key("press"),"pointerdown",2);
+    const press = key("press");
+    pointer(press,"pointerdown",2);
     expect(frame().passHeld).toBe(true);
     touch.sync(true, false);
-    pointer(key("press"),"pointerup",2);
+    pointer(press,"pointerup",2);
     touch.sync(true, false);
     expect(frame().pass).toBe(false);
     expect(key("pass")).toBeTruthy();

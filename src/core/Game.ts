@@ -146,7 +146,7 @@ export class Game {
   constructor(canvas: HTMLCanvasElement, ui: HTMLElement) {
     setPlayerImages(this.save.data.settings.usePlayerImages !== false);
     this.ui = ui;
-    this.touch = new TouchControls(ui);
+    this.touch = new TouchControls(ui, canvas);
     this.canvas = canvas;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
     this.renderer.localClippingEnabled = true;
@@ -221,7 +221,11 @@ export class Game {
     this.input.keyboard.setBindings(this.save.data.settings.keyBindings);
     this.applyAudioSettings();
     this.bindUi();
-    this.canvas.addEventListener("pointerdown", this.onPitchPointer);
+    // Wait for a single touch to finish before placing a practice ball.
+    this.touch.onPitchTap = this.onPitchPointer;
+    this.canvas.addEventListener("pointerdown", e => {
+      if (e.pointerType !== "touch") this.onPitchPointer(e);
+    });
     window.addEventListener("keydown", (e) => {
       if (e.code !== "Escape") return;
       if (this.settings.isListening) return;
@@ -1872,10 +1876,11 @@ export class Game {
     banner.style.animation = "";
   }
 
-  /** Show the take-over banner only after a short delay, never under kick-off / HT / FT cards. */
+  /** Show shortcuts only during unattended play, after the opening delay. */
   private syncSimulatorBanner(dt: number): void {
     const autoplay = !!this.match?.autoplay;
-    if (!autoplay || this.appState === AppState.PRE_MATCH) {
+    const playing = this.appState === AppState.MATCH || this.appState === AppState.ATTRACT;
+    if (!playing || !autoplay || this.save.data.settings.showMatchShortcuts === false) {
       const existing = this.ui.querySelector(".attract-banner") as HTMLElement | null;
       if (existing) existing.hidden = true;
       return;
@@ -2025,6 +2030,9 @@ export class Game {
   }
 
   private renderPause(): void {
+    this.syncSimulatorBanner(0);
+    this.touch.sync(false, false);
+    this.pause.showMatchShortcuts = this.save.data.settings.showMatchShortcuts !== false;
     this.pause.onscreenControls = this.onscreenControls;
     this.pause.audioEnabled = this.save.data.settings.audioEnabled !== false;
     this.matchCard.hide();
@@ -2038,8 +2046,10 @@ export class Game {
     if (action === "resume") this.resumeMatch();
     else if (action === "quit") this.quitMatch();
     else if (action === "audio") this.togglePauseAudio();
-    else if (action === "onscreen") {
-      this.save.data.settings.onscreenControls = !this.onscreenControls;
+    else if (action === "onscreen" || action === "shortcuts") {
+      const settings = this.save.data.settings;
+      if (action === "onscreen") settings.onscreenControls = !this.onscreenControls;
+      else settings.showMatchShortcuts = settings.showMatchShortcuts === false;
       this.save.save();
       this.renderPause();
     } else if (action === "settings") this.openSettings();
@@ -2297,7 +2307,7 @@ export class Game {
         this.save.data.settings.trackMode = this.match.camera.trackMode;
         this.save.save();
       }
-      if (intent.zoomIn || intent.zoomOut) {
+      if (intent.zoomIn || intent.zoomOut || intent.zoomDelta) {
         this.save.data.settings.cameraZoom = this.match.camera.getCameraZoom();
       }
       if (intent.toggleHomePortraits) this.toggleMatchPortraits("home");

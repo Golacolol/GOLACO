@@ -2,11 +2,11 @@ import type { InputIntent } from "./InputIntent";
 
 type Action = "pass" | "shoot" | "back" | "forward" | "keeper" | "close" |
   "switch" | "slide" | "press" | "support" | "pause" | "view";
-const attack: Action[] = ["back", "forward", "shoot", "pass", "close"];
-const defend: Action[] = ["switch", "support", "slide", "keeper", "close", "press"];
+const attack: Action[] = ["back", "forward", "shoot", "pass", "close", "switch"];
+const defend: Action[] = ["press", "support", "slide", "keeper", "close", "switch"];
 const symbols = ["□", "○", "×", "△"];
 const labels = { back: "Back", forward: "Fwd", shoot: "Shoot", pass: "Pass",
-  switch: "Switch", support: "Help", slide: "Slide", keeper: "Keeper" };
+  switch: "Swap", support: "Help", slide: "Slide", keeper: "Keeper" };
 
 /** Independent captured pointers let one thumb steer while the other charges a kick. */
 export class TouchControls {
@@ -26,10 +26,24 @@ export class TouchControls {
   private pauseOnly = false;
   private defending?: boolean;
 
-  constructor(parent: HTMLElement) {
+  private fullscreen: HTMLButtonElement;
+  private hintTimer?: number;
+  private fingers = new Map<number, PointerEvent>();
+  private zoomDelta = 0;
+  private tapStart?: PointerEvent;
+  onPitchTap?: (event: PointerEvent) => void;
+
+  constructor(parent: HTMLElement, private readonly pitch?: HTMLElement) {
     this.root.className = "touch-football";
     this.root.hidden = true;
     this.root.innerHTML = `
+      <button type="button" class="touch-fullscreen" aria-label="Enter fullscreen">
+        <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <path d="M4 9V4H9 M15 4H20V9 M20 15V20H15 M9 20H4V15"/>
+          <path d="M9 4V9H4 M20 9H15V4 M15 20V15H20 M4 15H9V20"/>
+        </svg>
+      </button>
+      <div class="fullscreen-hint" role="status" hidden></div>
       <div class="touch-pad" aria-label="Move player"><div class="touch-ring"><span></span></div></div>
       <div class="touch-actions" hidden>${defend.map(() => '<button type="button"></button>').join("")}</div>
       <div class="touch-tools" hidden>
@@ -40,9 +54,16 @@ export class TouchControls {
     this.knob = this.pad.querySelector("span")!;
     this.buttons = [...this.root.querySelectorAll<HTMLButtonElement>(".touch-actions button")];
     parent.append(this.root);
+    this.fullscreen = this.root.querySelector(".touch-fullscreen")!;
+    this.fullscreen.addEventListener("click", this.toggleFullscreen);
+    document.addEventListener("fullscreenchange", this.syncFullscreen);
+    document.addEventListener("webkitfullscreenchange", this.syncFullscreen);
+    this.syncFullscreen();
+    for (const type of ["pointerdown", "pointermove", "pointerup", "pointercancel", "lostpointercapture"] as const)
+      pitch?.addEventListener(type, this.pinch);
     this.root.addEventListener("pointerdown", e => {
       const el = (e.target as HTMLElement).closest<HTMLElement>("button,.touch-pad");
-      if (!el || this.root.hidden || e.button !== 0) return;
+      if (!el || el === this.fullscreen || this.root.hidden || e.button !== 0) return;
       e.preventDefault();
       if (el === this.pad) {
         if (this.stick !== null) return;
@@ -81,8 +102,68 @@ export class TouchControls {
     window.removeEventListener("blur", this.clear);
     window.removeEventListener("resize", this.clear);
     document.removeEventListener("visibilitychange", this.clear);
+    document.removeEventListener("fullscreenchange", this.syncFullscreen);
+    document.removeEventListener("webkitfullscreenchange", this.syncFullscreen);
+    window.clearTimeout(this.hintTimer);
+    for (const type of ["pointerdown", "pointermove", "pointerup", "pointercancel", "lostpointercapture"] as const)
+      this.pitch?.removeEventListener(type, this.pinch);
     this.root.remove();
   }
+
+  private syncFullscreen = () => {
+    const active = !!(document.fullscreenElement ||
+      (document as Document & { webkitFullscreenElement?: Element }).webkitFullscreenElement);
+    this.fullscreen.setAttribute("aria-label", active ? "Exit fullscreen" : "Enter fullscreen");
+    this.fullscreen.classList.toggle("expanded", active);
+    this.fullscreen.hidden = window.matchMedia?.("(display-mode: standalone)")?.matches && !active;
+  };
+
+  private toggleFullscreen = async () => {
+    const page = document.documentElement as Partial<HTMLElement> & { webkitRequestFullscreen?: () => void };
+    const doc = document as Partial<Document> & { webkitExitFullscreen?: () => void };
+    const enter = page.requestFullscreen || page.webkitRequestFullscreen;
+    const exit = doc.exitFullscreen || doc.webkitExitFullscreen;
+    const hint = this.root.querySelector<HTMLElement>(".fullscreen-hint")!;
+    hint.hidden = true;
+    try {
+      const active = this.fullscreen.classList.contains("expanded");
+      const toggle: (() => void | Promise<void>) | undefined = active ? exit : enter;
+      if (!toggle) throw new Error("Fullscreen unavailable");
+      await toggle.call(active ? doc : page);
+      this.syncFullscreen();
+    } catch {
+      hint.textContent = enter ? "Fullscreen blocked by this browser" : "For fullscreen, try Add to Home Screen";
+      hint.hidden = false;
+      window.clearTimeout(this.hintTimer);
+      this.hintTimer = window.setTimeout(() => { hint.hidden = true; }, 3500);
+    }
+  };
+
+  // Only fingers that start on the pitch count. A stick + kick is never a pinch.
+  private pinch = (e: PointerEvent) => {
+    if (this.root.hidden || e.pointerType !== "touch") return;
+    if (e.type === "pointerdown") {
+      if (this.fingers.size >= 2) return;
+      this.tapStart = this.fingers.size === 0 ? e : undefined;
+      this.fingers.set(e.pointerId, e);
+      this.pitch?.setPointerCapture(e.pointerId);
+    } else if (e.type === "pointermove") {
+      const prev = this.fingers.get(e.pointerId);
+      if (!prev) return;
+      this.fingers.set(e.pointerId, e);
+      if (this.fingers.size !== 2) return;
+      const [a, b] = this.fingers.values();
+      const other = a === e ? b : a;
+      const distance = (p: PointerEvent) => Math.max(20, Math.hypot(p.clientX - other.clientX, p.clientY - other.clientY));
+      this.zoomDelta += Math.log(distance(e) / distance(prev));
+    } else {
+      if (!this.fingers.delete(e.pointerId)) return;
+      const start = this.tapStart;
+      this.tapStart = undefined;
+      if (e.type === "pointerup" && start && Math.hypot(start.clientX - e.clientX, start.clientY - e.clientY) < 10)
+        this.onPitchTap?.(e);
+    }
+  };
 
   private move(e: PointerEvent) {
     const box = this.knob.parentElement!.getBoundingClientRect();
@@ -118,6 +199,9 @@ export class TouchControls {
 
   private clear = () => {
     this.centre();
+    this.fingers.clear();
+    this.tapStart = undefined;
+    this.zoomDelta = 0;
     this.held.clear();
     this.taps.clear();
     this.releases.clear();
@@ -169,6 +253,8 @@ export class TouchControls {
     if (this.stick !== null || this.held.size) this.idle = 0;
     else if (!this.persistent && this.pad.classList.contains("active") && (this.idle += dt) >= 3) this.reveal(false);
 
+    intent.zoomDelta += this.zoomDelta;
+    this.zoomDelta = 0;
     intent.moveX += this.x;
     intent.moveZ += this.z;
     intent.aimX += this.x;

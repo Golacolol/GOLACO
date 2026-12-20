@@ -13,5 +13,5 @@ it("shows current keyboard or touch shortcuts without a takeover prompt", () => 
   expect(keys()).toContain("L");
   expect(banner.getAttribute("aria-label")).toContain("M Hold for keeper");
   renderMatchShortcuts(banner, DEFAULT_KEY_BINDINGS, true);
-  expect(keys()).toEqual(["×","△","□","○","Stick edge","△"]);
+  expect(keys()).toEqual(["×","△","□","○","Stick edge","△","Pinch"]);
 });

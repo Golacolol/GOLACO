@@ -1,5 +1,5 @@
 /** @vitest-environment jsdom */
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   CharacterSelect,
   fitFormationTeamTitle,
@@ -1076,6 +1076,27 @@ describe("kitSurnameFromName", () => {
     expect(parseFloat(name.style.fontSize)).toBeGreaterThanOrEqual(7.5);
     expect(name.style.textOverflow).toBe("clip");
     host.remove();
+  });
+
+  it("enlarges mobile counters in both orientations and restores desktop sizing", () => {
+    const host = document.createElement("div");
+    host.innerHTML = '<div class="team-pitch"></div>';
+    const pitch = host.firstElementChild as HTMLElement;
+    let mobile = true;
+    vi.stubGlobal("matchMedia", () => ({ matches: mobile }));
+    try {
+      const size = (width: number, height: number) => {
+        Object.defineProperty(pitch, "clientWidth", { configurable: true, value: width });
+        Object.defineProperty(pitch, "clientHeight", { configurable: true, value: height });
+        fitPitchCounters(host);
+        return pitch.style.getPropertyValue("--counter-disc");
+      };
+      expect(size(320, 450)).toBe("58px");
+      expect(size(400, 240)).toBe("43px");
+      mobile = false;
+      expect(size(700, 680)).toBe("");
+      expect(pitch.classList.contains("compact-counters")).toBe(false);
+    } finally { vi.unstubAllGlobals(); }
   });
 
   it("shrinks pitch counters on narrow boards and leaves wide boards alone", () => {

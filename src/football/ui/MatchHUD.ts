@@ -3,7 +3,7 @@ import type { Match } from "../Match";
 import { FootballState } from "../FootballState";
 import { isRestartState, restartLabel } from "../Restarts";
 import { kitMarkerHtml, portraitHtml, usePlayerImages } from "../../ui/Portrait";
-import { contrastingKitText, kitMarkerColors } from "../../ui/kitContrast";
+import { contrastingKitText } from "../../ui/kitContrast";
 import type { Player } from "../players/Player";
 import { hudFocusPlayers } from "./HudFocus";
 import type { KeyBindings } from "../controls/KeyBindings";
@@ -242,9 +242,12 @@ export class MatchHUD {
       if (opp) this.lastAwayId = key;
       else this.lastHomeId = key;
       const team = player.side === "home" ? match.home : match.away;
+      const { primaryColor, secondaryColor } = team.record;
+      el.style.setProperty("--hud-primary", primaryColor);
+      el.style.setProperty("--hud-secondary", secondaryColor);
       el.innerHTML = `
         ${kitMarkerHtml(player, player.shirtNumber, {
-          ...kitMarkerColors(player.position, team.record.primaryColor, team.record.secondaryColor),
+          primaryColor, textColor: contrastingKitText(primaryColor, secondaryColor),
           className: "kit-marker-hud",
         })}
         <div>
@@ -298,10 +301,13 @@ export class MatchHUD {
     if (opp) this.lastAwaySheetId = key;
     else this.lastHomeSheetId = key;
     const team = player.side === "home" ? match.home : match.away;
+    const { primaryColor, secondaryColor } = team.record;
+    el.style.setProperty("--hud-primary", primaryColor);
+    el.style.setProperty("--hud-secondary", secondaryColor);
     const a = player.attrs;
     el.innerHTML = `
       ${kitMarkerHtml(player, player.shirtNumber, {
-          ...kitMarkerColors(player.position, team.record.primaryColor, team.record.secondaryColor),
+          primaryColor, textColor: contrastingKitText(primaryColor, secondaryColor),
           className: "kit-marker-hud-sheet",
         })}
       <div class="sheet-num">#${player.shirtNumber}</div>

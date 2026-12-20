@@ -13,3 +13,12 @@ it("saves extra match sounds separately from master audio",()=>{
   menu.render({...DEFAULT_SETTINGS,...menu.read()},[],{section:"audio"});
   expect(menu.root.querySelector<HTMLInputElement>("#extra-match-sounds")!.checked).toBe(true);
 });
+
+it("allows the shortcut strip to be disabled from Display", () => {
+  const menu = new SettingsMenu(document.createElement("div"));
+  menu.render(DEFAULT_SETTINGS, [], { section: "display" });
+  const shortcuts = menu.root.querySelector<HTMLInputElement>("#match-shortcuts")!;
+  expect(shortcuts.checked).toBe(true);
+  shortcuts.click();
+  expect(menu.read().showMatchShortcuts).toBe(false);
+});

@@ -6,8 +6,8 @@ const keyboard: [BindAction, string][] = [
   ["sprint", "Sprint"], ["boost", "Speed burst"], ["keeperCharge", "Hold for keeper"],
 ];
 const touch = [
-  ["×", "Shoot"], ["△", "Pass"], ["□", "Back"], ["○", "Forward"],
-  ["Stick edge", "Sprint"], ["△", "Hold for keeper"],
+  ["×", "Shoot / Slide"], ["△", "Pass"], ["□", "Back"], ["○", "Forward"],
+  ["Stick edge", "Sprint"], ["△", "Hold for keeper"], ["Pinch", "Zoom"],
 ];
 
 export function renderMatchShortcuts(banner: HTMLElement, bindings: KeyBindings, onscreen: boolean) {

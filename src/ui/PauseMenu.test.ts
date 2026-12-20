@@ -24,9 +24,13 @@ it("shows the current onscreen setting for football matches", () => {
   const toggle = () => menu.root.querySelector('[data-pause="onscreen"]');
   menu.render({} as Match);
   expect(toggle()?.textContent).toBe("Controls Off");
+  const shortcuts = () => menu.root.querySelector('[data-pause="shortcuts"]');
+  expect(shortcuts()?.textContent).toBe("Shortcuts On");
+  menu.showMatchShortcuts = false;
   menu.onscreenControls = true;
   menu.render({} as Match);
   expect(toggle()?.textContent).toBe("Controls On");
+  expect(shortcuts()?.textContent).toBe("Shortcuts Off");
   menu.render(null);
   expect(toggle()).toBeNull();
 });
@@ -38,7 +42,9 @@ it("remembers both explicit choices and leaves new saves on device defaults", ()
   expect(save.data.settings.onscreenControls).toBeUndefined();
   for (const enabled of [true, false]) {
     save.data.settings.onscreenControls = enabled;
+    save.data.settings.showMatchShortcuts = !enabled;
     save.save();
+    expect(new SaveManager().data.settings.showMatchShortcuts).toBe(!enabled);
     expect(new SaveManager().data.settings.onscreenControls).toBe(enabled);
   }
   vi.unstubAllGlobals();

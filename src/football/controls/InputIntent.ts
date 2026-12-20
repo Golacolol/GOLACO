@@ -46,6 +46,7 @@ export class InputIntent {
   toggleAwayPortraits = false;
   toggleHomePlayers = false;
   toggleAwayPlayers = false;
+  zoomDelta = 0;
   zoomIn = false;
   zoomOut = false;
 
@@ -59,6 +60,7 @@ export class InputIntent {
     this.shouldersHeld = false;
     this.shoot = false;
     this.cross = false;
+    this.zoomDelta = 0;
     this.switchPlayer = false;
     this.pause = false;
     this.celebrateA = false;

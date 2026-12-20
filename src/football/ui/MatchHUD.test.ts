@@ -89,11 +89,13 @@ it.each(["home","away"] as const)("uses the formation shirt layout in the %s bar
     draw();
     expect(card.querySelector("img")).toBeNull();
     const badge = card.querySelector<HTMLElement>(".portrait-badge-kit")!;
+    expect(badge.style.backgroundColor).toBe("rgb(17, 34, 51)");
     expect(badge.firstElementChild?.textContent).toBe("VAN DER SAR");
     expect(badge.lastElementChild?.textContent).toBe("12");
     expect(badge.style.color).toBe("rgb(255, 255, 255)");
     setPlayerImages(true);
     draw();
+    expect(card.style.getPropertyValue("--hud-secondary")).toBe("#ffffff");
     expect(card.querySelector("img")?.getAttribute("src")).toContain("keeper.png");
     expect(card.querySelector<HTMLElement>(".portrait-badge-kit")?.hidden).toBe(true);
     setPlayerImages(false);
