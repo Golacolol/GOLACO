@@ -75,3 +75,29 @@ it("keeps the same power track in place for idle, passing, shooting and losing p
   expect(meter.getAttribute("aria-valuenow")).toBe("0");
   expect(meter.hidden).toBe(false);
 });
+
+it.each(["home","away"] as const)("uses the formation shirt layout in the %s bar when photos are disabled", side => {
+  const hud = new MatchHUD(document.createElement("div"));
+  const card = hud.root.querySelector<HTMLElement>(`.hud-card[data-kind="${side}"]`)!;
+  const player = { id:"keeper", side, position:"GK", displayName:"E. van der Sar",
+    appearance:{portraitAsset:"/keeper.png"}, shirtNumber:12, energy:{percent:90} } as import("../players/Player").Player;
+  const match = { [side]:{record:{primaryColor:"#112233",secondaryColor:"#ffffff"}},
+    passMeterFor:()=>0 } as unknown as import("../Match").Match;
+  const draw = () => hud["fillCard"](card,player,match,side==="away");
+  try {
+    draw();
+    expect(card.querySelector("img")).toBeNull();
+    const badge = card.querySelector<HTMLElement>(".portrait-badge-kit")!;
+    expect(badge.firstElementChild?.textContent).toBe("VAN DER SAR");
+    expect(badge.lastElementChild?.textContent).toBe("12");
+    expect(badge.style.color).toBe("rgb(255, 255, 255)");
+    setPlayerImages(false);
+    hud.matchBarImages = true;
+    draw();
+    expect(card.querySelector("img")?.getAttribute("src")).toContain("keeper.png");
+    expect(card.querySelector<HTMLElement>(".portrait-badge-kit")?.hidden).toBe(true);
+    hud.matchBarImages = false;
+    draw();
+    expect(card.querySelector("img")).toBeNull();
+  } finally { setPlayerImages(true); }
+});

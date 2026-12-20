@@ -4,7 +4,7 @@ import type { Ball } from "../ball/Ball";
 import type { Player } from "../players/Player";
 import { FootballState } from "../FootballState";
 import { predictLanding } from "../ball/StuckBall";
-import { PITCH_LENGTH, PITCH_WIDTH } from "../constants";
+import { DEFAULT_CAMERA_ZOOM, PITCH_LENGTH, PITCH_WIDTH } from "../constants";
 
 export type ViewMode = "CLOSE" | "MEDIUM" | "WIDE" | "PLAYER" | "BIRD" | "BIRD_FAR";
 export type TrackMode = "BALL" | "PLAYER" | "DYNAMIC";
@@ -228,10 +228,10 @@ export class MatchCamera {
   mode: "BROADCAST" | "TACTICAL" | "CLOSE" = "BROADCAST";
   /** Closer bird's-eye only: 1 = default framing; higher = zoomed in. */
   birdZoom = 1;
-  /** Sideline CLOSE/MEDIUM/WIDE zoom: 1 = default; higher = closer. */
-  viewZoom = 1;
+  /** Sideline CLOSE/MEDIUM/WIDE zoom: 1 = original framing; higher = closer. */
+  viewZoom = DEFAULT_CAMERA_ZOOM;
   private look = new THREE.Vector3();
-  private pos = new THREE.Vector3(0, 28, 42);
+  private pos = new THREE.Vector3(0, VIEW.MEDIUM.y / DEFAULT_CAMERA_ZOOM, VIEW.MEDIUM.z / DEFAULT_CAMERA_ZOOM);
   // Tracking runs independently of the pose shown during a view change.
   private previous = new THREE.PerspectiveCamera();
   private current = new THREE.PerspectiveCamera();

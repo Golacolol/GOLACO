@@ -2,8 +2,8 @@ import { SHOT_LIMIT, shotPercent } from "../controls/ShotCharge";
 import type { Match } from "../Match";
 import { FootballState } from "../FootballState";
 import { isRestartState, restartLabel } from "../Restarts";
-import { portraitHtml, usePlayerImages } from "../../ui/Portrait";
-import { contrastingKitText } from "../../ui/kitContrast";
+import { kitMarkerHtml, portraitHtml, usePlayerImages } from "../../ui/Portrait";
+import { contrastingKitText, kitMarkerColors } from "../../ui/kitContrast";
 import type { Player } from "../players/Player";
 import { hudFocusPlayers } from "./HudFocus";
 import type { KeyBindings } from "../controls/KeyBindings";
@@ -29,6 +29,7 @@ export class MatchHUD {
   private shotEl!: HTMLElement;
   private spotEl!: HTMLElement;
   private radarCanvas!: HTMLCanvasElement;
+  matchBarImages = false;
   private lastHomeId = "";
   private lastAwayId = "";
   private lastHomeSheetId = "";
@@ -236,28 +237,18 @@ export class MatchHUD {
     }
     el.hidden = false;
     el.classList.toggle("away", opp);
+    const key = this.matchBarImages ? player.id : `kit:${player.id}`;
     const cache = opp ? this.lastAwayId : this.lastHomeId;
-    if (player.id !== cache) {
-      if (opp) this.lastAwayId = player.id;
-      else this.lastHomeId = player.id;
+    if (key !== cache) {
+      if (opp) this.lastAwayId = key;
+      else this.lastHomeId = key;
       const team = player.side === "home" ? match.home : match.away;
       el.innerHTML = `
-        ${portraitHtml(
-          {
-            id: player.id,
-            name: player.name,
-            displayName: player.displayName,
-            appearance: { portraitAsset: player.appearance.portraitAsset },
-          },
-          player.shirtNumber,
-          team.record.primaryColor,
-          {
-            surnameOnly: true,
-            badgeMode: "initials",
-            className: "kit-marker-hud",
-            textColor: contrastingKitText(team.record.primaryColor, team.record.secondaryColor),
-          },
-        )}
+        ${kitMarkerHtml(player, player.shirtNumber, {
+          ...kitMarkerColors(player.position, team.record.primaryColor, team.record.secondaryColor),
+          showImages: this.matchBarImages,
+          className: "kit-marker-hud",
+        })}
         <div>
           <div class="tag">${team.record.abbreviation}</div>
           <div class="row">
@@ -303,29 +294,19 @@ export class MatchHUD {
       el.innerHTML = "";
       return;
     }
+    const key = this.matchBarImages ? player.id : `kit:${player.id}`;
     const cache = opp ? this.lastAwaySheetId : this.lastHomeSheetId;
-    if (player.id === cache && el.innerHTML) return;
-    if (opp) this.lastAwaySheetId = player.id;
-    else this.lastHomeSheetId = player.id;
+    if (key === cache && el.innerHTML) return;
+    if (opp) this.lastAwaySheetId = key;
+    else this.lastHomeSheetId = key;
     const team = player.side === "home" ? match.home : match.away;
     const a = player.attrs;
     el.innerHTML = `
-      ${portraitHtml(
-        {
-          id: player.id,
-          name: player.name,
-          displayName: player.displayName,
-          appearance: { portraitAsset: player.appearance.portraitAsset },
-        },
-        player.shirtNumber,
-        team.record.primaryColor,
-        {
-          surnameOnly: true,
-          badgeMode: "initials",
+      ${kitMarkerHtml(player, player.shirtNumber, {
+          ...kitMarkerColors(player.position, team.record.primaryColor, team.record.secondaryColor),
+          showImages: this.matchBarImages,
           className: "kit-marker-hud-sheet",
-          textColor: contrastingKitText(team.record.primaryColor, team.record.secondaryColor),
-        },
-      )}
+        })}
       <div class="sheet-num">#${player.shirtNumber}</div>
       <div class="sheet-name">${escapeHtml(player.displayName.toUpperCase())}</div>
       <div class="sheet-meta">${team.record.abbreviation} · ${player.position} · OVR ${player.overall}</div>

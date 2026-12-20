@@ -56,7 +56,7 @@ import {
   usePlayerImages,
   teamBadgeHtml,
 } from "./Portrait";
-import { contrastingKitText } from "./kitContrast";
+import { contrastingKitText, kitMarkerColors } from "./kitContrast";
 import { imageLabel, listPlayerImages, uploadPlayerImage } from "./playerImages";
 import { nextProfileStatsMode, profileStatsBlock, type ProfileStatsMode } from "./ProfileHex";
 import {
@@ -194,23 +194,6 @@ const LINE_BAND = {
   LM: 6,
   ST: 7,
 } as const;
-
-/** Formation kit disc: outfield uses club colours; GKs use a standard green kit with white text. */
-const GK_MARKER_GREEN = "#1FAE5B";
-
-function kitMarkerColors(
-  primaryPosition: string,
-  teamColor: string,
-  teamSecondary: string,
-): { primaryColor: string; textColor: string } {
-  if (primaryPosition === "GK") {
-    return { primaryColor: GK_MARKER_GREEN, textColor: "#FFFFFF" };
-  }
-  return {
-    primaryColor: teamColor,
-    textColor: contrastingKitText(teamColor, teamSecondary),
-  };
-}
 
 function lineBandFromSlot(slot: string, _formation: string): number {
   if (slot === "GK") return LINE_BAND.GK;

@@ -22,6 +22,7 @@ export interface PortraitFallback {
 }
 
 export interface KitMarkerOptions {
+  showImages?: boolean;
   /** Primary kit / badge fill. */
   primaryColor?: string;
   /** Number + surname text colour (secondary kit colour). */
@@ -30,7 +31,7 @@ export interface KitMarkerOptions {
   className?: string;
   /**
    * Disc fallback label under the shirt number.
-   * Formation / roster use surname; match HUD uses initials (name lives beside the card).
+   * The default shows the surname on the kit.
    */
   badgeMode?: "surname" | "initials";
 }
@@ -40,8 +41,8 @@ export interface KitMarkerOptions {
  * Do not speculative-resolve convention `/assets/players/{id}.png` here — missing files
  * would flash number/name under the formation disc until img.onerror.
  */
-export function portraitAsset(player: PortraitSource | undefined): string | null {
-  if (!usePlayerImages) return null;
+export function portraitAsset(player: PortraitSource | undefined, showImages = usePlayerImages): string | null {
+  if (!showImages) return null;
   const explicit = player?.appearance?.portraitAsset;
   if (explicit && typeof explicit === "string" && explicit.trim()) return assetUrl(explicit.trim());
   return null;
@@ -406,9 +407,10 @@ export function kitMarkerHtml(
   // Caption under PNG: number + surname only (no given-name initial).
   const captionLabel = kitCaptionSurname(player.displayName, player.name);
   // Trusted = explicit appearance path. Speculative convention paths only promote on load.
-  const trustedSrc = portraitAsset(player);
+  const showImages = options.showImages ?? usePlayerImages;
+  const trustedSrc = portraitAsset(player, showImages);
   const speculativeSrc =
-    usePlayerImages && !trustedSrc && player.id ? resolvePlayerPortraitUrl(player.id, null) : null;
+    showImages && !trustedSrc && player.id ? resolvePlayerPortraitUrl(player.id, null) : null;
   const src = trustedSrc ?? speculativeSrc;
   const bench = (options.className ?? "").includes("kit-marker-bench");
   const roster = (options.className ?? "").includes("kit-marker-roster");
@@ -421,15 +423,20 @@ export function kitMarkerHtml(
   // letter-spacing adds a trailing gap after the last glyph — cancel it so centred labels stay centred.
   const nameStyle = `font-size:${captionSize}px;letter-spacing:${captionTracking}em;margin-inline-end:-${captionTracking}em`;
   const surStyle = `font-size:${surSize}px;letter-spacing:${tracking}em;margin-inline-end:-${tracking}em`;
-  // Under PNG: "12. SURNAME". Disc badge (no PNG): surname (formation) or initials (match HUD).
+  // Under PNG: "12. SURNAME". The fallback remains hidden until an image fails.
   const caption = `<div class="kit-marker-caption" style="color:${escapePortrait(text)}"><span class="kit-marker-num">${shirtNumber}.</span><span class="kit-marker-name" style="${nameStyle}">${escapePortrait(captionLabel.trim())}</span></div>`;
-  const badgeLabel =
-    usePlayerImages && badgeMode === "initials"
+  // A fixed viewBox fits full surnames even when the fallback starts hidden
+  // behind a photo. Compress only the lettering, never the shirt number.
+  const hudName = hudSize
+    ? `<svg class="sur" viewBox="0 0 48 11"><text x="24" y="9" text-anchor="middle" fill="currentColor" font-size="10" textLength="${Math.min(46, surname.length * 5.6)}" lengthAdjust="spacingAndGlyphs">${escapePortrait(surname)}</text></svg>`
+    : "";
+  const badgeLabel = hudName || (
+    showImages && badgeMode === "initials"
       ? `<span class="ini">${escapePortrait(initials)}</span>`
-      : `<span class="sur" style="${surStyle}">${escapePortrait(surname.trim())}</span>`;
+      : `<span class="sur" style="${surStyle}">${escapePortrait(surname.trim())}</span>`);
   const numSpan = `<span class="num">${shirtNumber}</span>`;
-  // Top-left formation card only: surname above number. Pitch / bench / HUD keep number first.
-  const badgeInner = roster ? `${badgeLabel}${numSpan}` : `${numSpan}${badgeLabel}`;
+  // Formation card and match details share the shirt-back layout.
+  const badgeInner = roster || hudSize ? `${badgeLabel}${numSpan}` : `${numSpan}${badgeLabel}`;
   const badge = `<div class="portrait-badge portrait-badge-kit" style="background:${escapePortrait(primary)};color:${escapePortrait(text)}">${badgeInner}</div>`;
   const badgeHidden = `<div class="portrait-badge portrait-badge-kit" hidden style="background:${escapePortrait(primary)};color:${escapePortrait(text)}">${badgeInner}</div>`;
 

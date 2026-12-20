@@ -1,3 +1,4 @@
+export const DEFAULT_CAMERA_ZOOM = .85;
 export const PITCH_LENGTH = 105;
 export const PITCH_WIDTH = 68;
 export const HALF_LENGTH = PITCH_LENGTH / 2;

@@ -554,6 +554,7 @@ export class Game {
         this.save.resetDefaults();
         this.input.keyboard.setBindings(this.save.data.settings.keyBindings);
         this.hud?.setBindings(this.save.data.settings.keyBindings);
+      if (this.hud) this.hud.matchBarImages = this.save.data.settings.matchBarImages;
         this.enterCasualFixtures();
         applyTitleFont(this.save.data.settings.titleFont);
         applyClubNameAppearance(this.save.data.settings);
@@ -588,6 +589,7 @@ export class Game {
       this.save.data.settings.keyBindings = mergeKeyBindings(this.save.data.settings.keyBindings);
       this.input.keyboard.setBindings(this.save.data.settings.keyBindings);
       this.hud?.setBindings(this.save.data.settings.keyBindings);
+      if (this.hud) this.hud.matchBarImages = this.save.data.settings.matchBarImages;
       const ads = this.settings.readAds();
       if (ads.length) {
         this.db.advertising = ads;
@@ -643,7 +645,7 @@ export class Game {
     if (this.match) {
       this.match.camera.setViewMode(this.save.data.settings.viewMode ?? "MEDIUM");
       this.match.camera.trackMode = this.save.data.settings.trackMode ?? "DYNAMIC";
-      this.match.camera.setCameraZoom(this.save.data.settings.cameraZoom ?? 1);
+      this.match.camera.setCameraZoom(this.save.data.settings.cameraZoom);
       this.match.camera.mode = "BROADCAST";
       this.match.ball.setVisualScale(this.save.data.settings.ballScale ?? 1);
       this.match.ballGoldRing = this.save.data.settings.ballGoldRing;
@@ -1333,6 +1335,7 @@ export class Game {
   private attachHud(): void {
     this.hud?.dispose();
     this.hud = new MatchHUD(this.ui, true);
+    this.hud.matchBarImages = this.save.data.settings.matchBarImages;
     this.hud.setBindings(this.save.data.settings.keyBindings);
   }
 
@@ -1819,7 +1822,7 @@ export class Game {
     this.match.camera.mode = "BROADCAST";
     this.match.camera.setViewMode(this.save.data.settings.viewMode ?? "MEDIUM");
     this.match.camera.trackMode = this.save.data.settings.trackMode ?? "DYNAMIC";
-    this.match.camera.setCameraZoom(this.save.data.settings.cameraZoom ?? 1);
+    this.match.camera.setCameraZoom(this.save.data.settings.cameraZoom);
     this.match.ball.setVisualScale(this.save.data.settings.ballScale ?? 1);
     this.attachHud();
     this.exposeMatch();
@@ -2481,7 +2484,7 @@ export class Game {
     );
     this.match.camera.setViewMode(this.save.data.settings.viewMode ?? "MEDIUM");
     this.match.camera.trackMode = this.save.data.settings.trackMode ?? "DYNAMIC";
-    this.match.camera.setCameraZoom(this.save.data.settings.cameraZoom ?? 1);
+    this.match.camera.setCameraZoom(this.save.data.settings.cameraZoom);
     this.match.ball.setVisualScale(this.save.data.settings.ballScale ?? 1);
     this.attachHud();
     this.exposeMatch();

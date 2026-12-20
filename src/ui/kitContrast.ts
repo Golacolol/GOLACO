@@ -32,3 +32,20 @@ export function contrastingKitText(background: string, preferredSecondary?: stri
   }
   return bgLum >= 0.55 ? "#111111" : "#ffffff";
 }
+
+/** Formation kit disc: outfield uses club colours; GKs use a standard green kit with white text. */
+const GK_MARKER_GREEN = "#1FAE5B";
+
+export function kitMarkerColors(
+  primaryPosition: string,
+  teamColor: string,
+  teamSecondary: string,
+): { primaryColor: string; textColor: string } {
+  if (primaryPosition === "GK") {
+    return { primaryColor: GK_MARKER_GREEN, textColor: "#FFFFFF" };
+  }
+  return {
+    primaryColor: teamColor,
+    textColor: contrastingKitText(teamColor, teamSecondary),
+  };
+}

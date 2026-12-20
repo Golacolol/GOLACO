@@ -1,5 +1,5 @@
 import { DEFAULT_KEY_BINDINGS, mergeKeyBindings, type KeyBindings } from "../football/controls/KeyBindings";
-import { DEFAULT_KICK_OFF_TIME, DEFAULT_MATCH_DURATION, DEFAULT_TEAM_ID } from "../football/constants";
+import { DEFAULT_CAMERA_ZOOM, DEFAULT_KICK_OFF_TIME, DEFAULT_MATCH_DURATION, DEFAULT_TEAM_ID } from "../football/constants";
 import { blankPredictions, normalizePredictions, type PredictionsState } from "../football/predictions/Predictions";
 import type { TeamTacticsSave } from "../football/teams/TeamTactics";
 import { DEFAULT_TITLE_FONT, DEFAULT_CLUB_NAME_FONT, DEFAULT_CLUB_NAME_GLOW, DEFAULT_CLUB_NAME_GLOW_DIFFUSION, DEFAULT_CLUB_NAME_INVERT_COLORS, clampClubNameGlowDiffusion } from "../ui/TitleFonts";
@@ -9,8 +9,9 @@ export interface SavedSettings {
   cameraMode: "BROADCAST" | "TACTICAL" | "CLOSE";
   viewMode: "CLOSE" | "MEDIUM" | "WIDE" | "PLAYER" | "BIRD" | "BIRD_FAR";
   trackMode: "BALL" | "PLAYER" | "DYNAMIC";
-  /** Shared camera zoom: 1 = default; higher = closer (sideline + bird). */
+  /** Shared camera zoom: 1 = original framing; higher = closer (sideline + bird). */
   cameraZoom: number;
+  cameraZoomVersion: number;
   graphicsPreset: "LOW" | "MEDIUM" | "HIGH" | "VERY_HIGH";
   debug: boolean;
   /** When true with debug, records AI decision events for analysis (off by default). */
@@ -48,6 +49,7 @@ export interface SavedSettings {
   homeHudRing: boolean;
   awayHudRing: boolean;
   usePlayerImages: boolean;
+  matchBarImages: boolean;
   homeShowPortraits: boolean;
   awayShowPortraits: boolean;
   homePortraitOpacity: number;
@@ -132,7 +134,8 @@ export const DEFAULT_SETTINGS: SavedSettings = {
   cameraMode: "BROADCAST",
   viewMode: "MEDIUM",
   trackMode: "DYNAMIC",
-  cameraZoom: 1,
+  cameraZoom: DEFAULT_CAMERA_ZOOM,
+  cameraZoomVersion: 2,
   graphicsPreset: "VERY_HIGH",
   debug: false,
   aiAnalysisTelemetry: false,
@@ -164,6 +167,7 @@ export const DEFAULT_SETTINGS: SavedSettings = {
   homeHudRing: false,
   awayHudRing: false,
   usePlayerImages: true,
+  matchBarImages: false,
   homeShowPortraits: false,
   awayShowPortraits: false,
   homePortraitOpacity: 0.85,
@@ -221,6 +225,11 @@ export class SaveManager {
       settings.clubNameGlowDiffusion = clampClubNameGlowDiffusion(settings.clubNameGlowDiffusion);
       settings.clubNameGlow = settings.clubNameGlow !== false;
       settings.clubNameInvertColors = settings.clubNameInvertColors === true;
+      // Old saves stored 100% even if the player never opened Settings.
+      // Once saved again, an explicit choice of 100% must survive reload.
+      if (!rawSettings.cameraZoomVersion && settings.viewMode === "MEDIUM" && rawSettings.cameraZoom === 1) {
+        settings.cameraZoom = DEFAULT_CAMERA_ZOOM;
+      }
       settings.cameraZoom = clampCameraZoomSetting(settings.cameraZoom);
       settings.ballScale = clampBallScaleSetting(settings.ballScale);
       settings.homeDefLineColor = clampHex(settings.homeDefLineColor, DEFAULT_SETTINGS.homeDefLineColor);
@@ -375,7 +384,7 @@ function clamp01(n: number): number {
 }
 
 function clampCameraZoomSetting(n: number): number {
-  if (!Number.isFinite(n)) return 1;
+  if (!Number.isFinite(n)) return DEFAULT_CAMERA_ZOOM;
   return Math.min(1.85, Math.max(0.7, n));
 }
 

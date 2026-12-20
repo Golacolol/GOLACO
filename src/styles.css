@@ -199,8 +199,9 @@ html, body, #app { margin: 0; height: 100%; overflow: hidden; background: #04110
 @media (prefers-reduced-motion: reduce) { .hud-sub { transition: none; } }
 .hud-card {
   position: relative;
-  background: rgba(7,20,13,0.86);
-  border: 1px solid rgba(255,255,255,0.12);
+  background: linear-gradient(115deg, #102b21f5, #06130ff0);
+  border: 1px solid rgba(197,165,114,.36);
+  box-shadow: 0 4px 12px #02110c50;
   color: var(--paper);
   padding: 6px 8px 7px;
   border-radius: 8px;
@@ -217,7 +218,7 @@ html, body, #app { margin: 0; height: 100%; overflow: hidden; background: #04110
   cursor: pointer;
 }
 .hud-card[hidden] { display: none !important; }
-.hud-card.away { border-color: rgba(226, 75, 75, 0.45); }
+
 .hud-card > :last-child {
   min-width: 0;
   overflow: hidden;
@@ -249,53 +250,9 @@ html, body, #app { margin: 0; height: 100%; overflow: hidden; background: #04110
   transform: translateY(10px);
   pointer-events: none;
 }
-.hud-player-sheet .portrait { width: 72px; height: 72px; margin: 0 auto 8px; overflow: hidden; }
 .hud-player-sheet .kit-marker-hud-sheet {
-  display: grid;
-  justify-items: center;
-  align-content: start;
-  gap: 0;
+  --marker-size: 72px;
   margin: 0 auto 8px;
-  width: 72px;
-  height: 72px;
-  max-width: 96px;
-  overflow: hidden;
-  box-sizing: border-box;
-}
-.hud-player-sheet .kit-marker-hud-sheet .portrait,
-.hud-player-sheet .kit-marker-hud-sheet.kit-marker-photo .portrait {
-  width: 72px;
-  height: 72px;
-  margin: 0;
-  border-radius: 4px;
-  /* Same white frame as PNG portraits — not gold. */
-  border: 2px solid rgba(255, 255, 255, 0.92);
-  box-shadow:
-    0 0 0 1px rgba(197, 165, 114, 0.45),
-    0 4px 12px rgba(0, 0, 0, 0.4);
-  overflow: hidden;
-  box-sizing: border-box;
-}
-.hud-player-sheet .kit-marker-hud-sheet .portrait-badge-kit .num {
-  font-size: 18px;
-  font-weight: 800;
-  line-height: 1;
-}
-.hud-player-sheet .kit-marker-hud-sheet .portrait-badge-kit .sur {
-  font-family: "Oswald", "Arial Narrow", sans-serif;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.03em;
-  line-height: 1.05;
-  max-width: 100%;
-  overflow: hidden;
-  white-space: nowrap;
-  padding: 0 4px;
-}
-.hud-player-sheet .kit-marker-hud-sheet .kit-marker-caption {
-  max-width: 96px;
-  width: 96px;
-  font-size: 12px;
 }
 .hud-player-sheet .sheet-num { color: var(--gold); font-size: 22px; font-weight: 800; text-align: center; }
 .hud-player-sheet .sheet-name {
@@ -333,98 +290,45 @@ html, body, #app { margin: 0; height: 100%; overflow: hidden; background: #04110
   max-width: 100%;
 }
 .hud-card .tag { font-size: 9px; letter-spacing: 0.14em; color: var(--gold); margin-bottom: 2px; }
-.hud-card .portrait { width: 36px; height: 36px; margin: 0; overflow: hidden; }
-.hud-card .kit-marker-hud {
-  display: grid;
-  justify-items: center;
-  align-content: start;
-  gap: 0;
-  width: 48px;
-  height: 48px;
-  max-width: 48px;
-  min-width: 48px;
-  overflow: hidden;
-  box-sizing: border-box;
+.hud-card .kit-marker-hud { --marker-size: 48px; }
+:is(.hud-card, .hud-player-sheet) .kit-marker {
+  width: var(--marker-size);
+  height: var(--marker-size);
 }
-.hud-card .kit-marker-hud .portrait,
-.hud-card .kit-marker-hud.kit-marker-photo .portrait {
-  width: 48px;
-  height: 48px;
-  margin: 0;
-  border-radius: 4px;
-  /* Match PNG frames: white box (not gold) for badge fallbacks too. */
-  border: 1.5px solid rgba(255, 255, 255, 0.92);
-  box-shadow:
-    0 0 0 1px rgba(197, 165, 114, 0.45),
-    0 2px 8px rgba(0, 0, 0, 0.35);
-  overflow: hidden;
-  box-sizing: border-box;
-}
-.hud-card .kit-marker-hud .portrait-badge-kit {
-  padding: 3px 2px;
-  gap: 1px;
-  justify-content: center;
-}
-.hud-card .kit-marker-hud .portrait-badge-kit .num {
-  font-size: 14px;
-  font-weight: 800;
-  line-height: 1;
-}
-.hud-card .kit-marker-hud .portrait-badge-kit .sur {
-  font-family: "Oswald", "Arial Narrow", sans-serif;
-  font-size: 8px;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  line-height: 1.05;
-  max-width: 100%;
-  overflow: hidden;
-  white-space: nowrap;
-  padding: 0 2px;
-  text-align: center;
-}
-/* HUD strip is tight — initials on the disc; name lives in the card text. */
-.hud-card .kit-marker-hud .kit-marker-caption {
-  display: none !important;
-}
-.hud-card .kit-marker-hud .portrait-badge-kit .ini {
-  font-family: "Oswald", "Arial Narrow", sans-serif;
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  line-height: 1;
-  margin-top: 1px;
-}
-.hud-player-sheet .kit-marker-hud-sheet .kit-marker-caption {
-  display: none !important;
-}
-.hud-player-sheet .kit-marker-hud-sheet .portrait-badge-kit .ini {
-  font-family: "Oswald", "Arial Narrow", sans-serif;
-  font-size: 14px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  line-height: 1;
-  margin-top: 2px;
-}
-.hud-card .portrait img {
+:is(.hud-card, .hud-player-sheet) .kit-marker .portrait {
   width: 100%;
   height: 100%;
-  object-fit: cover;
-  object-position: center;
-  display: block;
-}
-.hud-card .portrait-badge { justify-content: center; padding-top: 2px; }
-.hud-card .portrait-badge .num { font-size: 13px; line-height: 1; }
-.hud-card .portrait-badge .sur {
-  font-family: "Oswald", "Arial Narrow", sans-serif;
-  font-size: 7px;
-  font-weight: 700;
-  margin-top: 1px;
-  max-width: 100%;
+  margin: 0;
+  box-sizing: border-box;
+  border: 1px solid rgba(197, 165, 114, .65);
+  border-radius: calc(var(--marker-size) * .14);
+  box-shadow: 0 2px 5px #0006;
   overflow: hidden;
-  white-space: nowrap;
-  padding: 0 1px;
 }
-.hud-card .portrait-badge .ini { font-size: 8px; margin-top: 1px; }
+:is(.hud-card, .hud-player-sheet) .kit-marker .portrait-badge-kit {
+  border-radius: 0;
+  box-sizing: border-box;
+  padding: 0 1px;
+  gap: 2px;
+  background-image: linear-gradient(160deg,#ffffff12,transparent 50%,#0002) !important;
+  font-family: "Oswald", "Arial Narrow", Impact, sans-serif;
+}
+:is(.hud-card, .hud-player-sheet) .kit-marker .portrait-badge-kit .num {
+  color: inherit;
+  font-size: calc(var(--marker-size) * .55);
+  font-weight: 800;
+  letter-spacing: -.02em;
+  line-height: .95;
+}
+:is(.hud-card, .hud-player-sheet) .kit-marker .portrait-badge-kit .sur {
+  width: 100%;
+  height: auto;
+  flex: none;
+  margin: 0;
+  padding: 0;
+  letter-spacing: .03em;
+}
+:is(.hud-card, .hud-player-sheet) .kit-marker-caption { display: none; }
 .hud-card .row {
   display: flex;
   gap: 8px;
@@ -538,21 +442,11 @@ html, body, #app { margin: 0; height: 100%; overflow: hidden; background: #04110
     gap: 6px;
     grid-template-columns: 40px minmax(0, 1fr);
   }
-  .hud-card .portrait { width: 28px; height: 28px; }
-  .hud-card .kit-marker-hud,
-  .hud-card .kit-marker-hud .portrait {
-    width: 40px;
-    height: 40px;
-    min-width: 40px;
-    max-width: 40px;
-  }
-  .hud-card .kit-marker-hud .portrait-badge-kit .num { font-size: 12px; }
-  .hud-card .kit-marker-hud .portrait-badge-kit .sur { font-size: 7px; }
+  .hud-card .kit-marker-hud { --marker-size: 40px; }
   .hud-card .row { font-size: 11px; gap: 5px; }
   .hud-card .stats { font-size: 9px; }
   .hud-player-sheet { padding: 8px 8px 8px; }
-  .hud-player-sheet .portrait { width: 56px; height: 56px; }
-  .hud-player-sheet .kit-marker-hud-sheet .portrait { width: 56px; height: 56px; }
+  .hud-player-sheet .kit-marker-hud-sheet { --marker-size: 56px; }
   .hud-player-sheet .profile-hex-svg { width: min(96px, 100%); }
 }
 @media (max-width: 640px) {

@@ -2,7 +2,7 @@ import { bindTimeWeatherSelects, weatherOptionsHtml } from "./MatchSetup";
 import { clampWeatherForTime, type Weather } from "../football/environment/Environment";
 import type { SavedSettings } from "../core/SaveManager";
 import type { AdvertisingBoardRecord } from "../data/schema";
-import { clampMatchDuration } from "../football/constants";
+import { clampMatchDuration, DEFAULT_CAMERA_ZOOM } from "../football/constants";
 import { applyClubNameAppearance, applyTitleFont, DEFAULT_CLUB_NAME_FONT, DEFAULT_CLUB_NAME_GLOW, DEFAULT_CLUB_NAME_GLOW_DIFFUSION, DEFAULT_CLUB_NAME_INVERT_COLORS, TITLE_FONTS, clampClubNameGlowDiffusion } from "./TitleFonts";
 import {
   BIND_LABELS,
@@ -314,6 +314,12 @@ export class SettingsMenu {
               <option value="name" ${settings.usePlayerImages === false ? "selected" : ""}>Name and number only</option>
             </select>
           </label>
+          <label>Player detail bars
+            <select id="match-bar-images">
+              <option value="name" ${!settings.matchBarImages ? "selected" : ""}>Name &amp; Number</option>
+              <option value="photo" ${settings.matchBarImages ? "selected" : ""}>Player PNGs when available</option>
+            </select>
+          </label>
           <label>Camera view
             <select id="view">
               ${(["CLOSE", "MEDIUM", "WIDE", "BIRD", "BIRD_FAR", "PLAYER"] as const)
@@ -592,6 +598,8 @@ export class SettingsMenu {
     const gfx = root.querySelector("#gfx") as HTMLSelectElement | null;
     const images = root.querySelector<HTMLSelectElement>("#player-images");
     if (images) out.usePlayerImages = images.value === "photo";
+    const barImages = root.querySelector<HTMLSelectElement>("#match-bar-images");
+    if (barImages) out.matchBarImages = barImages.value === "photo";
     if (gfx) out.graphicsPreset = gfx.value as SavedSettings["graphicsPreset"];
     const view = root.querySelector("#view") as HTMLSelectElement | null;
     if (view) out.viewMode = view.value as SavedSettings["viewMode"];
@@ -690,13 +698,13 @@ function readOpacity(root: HTMLElement, id: string): number {
 }
 
 function clampZoomPercent(zoom: number): number {
-  const z = Number.isFinite(zoom) ? zoom : 1;
+  const z = Number.isFinite(zoom) ? zoom : DEFAULT_CAMERA_ZOOM;
   return Math.min(185, Math.max(70, Math.round(z * 100)));
 }
 
 function readCameraZoom(root: HTMLElement): number {
-  const raw = Number((root.querySelector("#camera-zoom") as HTMLInputElement | null)?.value ?? 100);
-  if (!Number.isFinite(raw)) return 1;
+  const raw = Number((root.querySelector("#camera-zoom") as HTMLInputElement | null)?.value ?? DEFAULT_CAMERA_ZOOM * 100);
+  if (!Number.isFinite(raw)) return DEFAULT_CAMERA_ZOOM;
   return Math.min(1.85, Math.max(0.7, raw / 100));
 }
 

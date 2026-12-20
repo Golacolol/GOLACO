@@ -23,11 +23,16 @@ it("keeps the selected marker mode when switching tabs before Save", () => {
   const menu = new SettingsMenu(parent);
   const host = document.createElement("div");
   menu.render(DEFAULT_SETTINGS, [], {embedHost:host, section:"display"});
+  const bars = host.querySelector<HTMLSelectElement>("#match-bar-images")!;
+  expect(bars.value).toBe("name");
+  bars.value = "photo";
   host.querySelector<HTMLSelectElement>("#player-images")!.value = "name";
   host.querySelector<HTMLButtonElement>('[data-options-tab="audio"]')!.click();
   expect(menu.read().usePlayerImages).toBe(false);
+  expect(menu.read().matchBarImages).toBe(true);
   menu.render({...DEFAULT_SETTINGS,...menu.read()},[],{embedHost:host, section:"display"});
   expect(host.querySelector<HTMLSelectElement>("#player-images")!.value).toBe("name");
+  expect(host.querySelector<HTMLSelectElement>("#match-bar-images")!.value).toBe("photo");
   menu.hide();
 });
 
