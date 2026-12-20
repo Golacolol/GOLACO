@@ -502,6 +502,10 @@ export class Game {
             this.chars.render();
           }
         }
+        if (char === "kit-preview") {
+          this.kitPreview.toggle(btn.dataset.preview ?? "");
+          return;
+        }
         if (char === "kit-angle") {
           this.kitPreview.angle(btn.dataset.angle ?? "front");
           return;

@@ -1373,7 +1373,7 @@ export class CharacterSelect {
         draft.xi.find(row=>row.player.player.id===draft.selectedPlayerId)?.player ??
         draft.bench.find(p=>p.player.id===draft.selectedPlayerId) ??
         draft.xi.find(row=>row.player.player.primaryPosition!=="GK")?.player ?? draft.xi[0]?.player;
-      return kit && sp ? [{side:which,kit,sp}] : [];
+      return kit && sp ? [{side:which,kit,sp,selected:which===this.formationSide}] : [];
     };
     return [...model(side,this.selectedMatchKit()), ...model(other,pair?.[other])];
   }
@@ -2339,7 +2339,9 @@ export class CharacterSelect {
           <div class="kit-studio">
             <div class="kit-clubs">${badge(team,selected)}${opponent && rival ? badge(opponent,rival) : ""}</div>
             <div class="kit-preview-host" role="img" aria-label="Match kits on players. Drag to rotate."></div>
-            <div class="kit-angles" role="group" aria-label="Preview angle">
+            <div class="kit-angles" role="group" aria-label="Player preview">
+              <button type="button" data-char="kit-preview" data-preview="studio" aria-pressed="true" aria-label="Studio figure">Studio</button>
+              <button type="button" data-char="kit-preview" data-preview="detail" aria-pressed="false" aria-label="Close-up of selected player">Detail</button>
               <button type="button" data-char="kit-angle" data-angle="front" aria-pressed="true">Front</button>
               <button type="button" data-char="kit-angle" data-angle="back" aria-pressed="false">Back</button>
               <button type="button" data-char="kit-angle" data-angle="spin" aria-pressed="false">Rotate</button>

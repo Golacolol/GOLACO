@@ -1,0 +1,335 @@
+import {Group as Ce, MathUtils as fr, CylinderGeometry as En, Float32BufferAttribute as ae,
+  CatmullRomCurve3 as hs, Vector3 as z} from 'three'
+const ze=(parent,name)=>parent.getObjectByName(name)
+function ri(i,t=32,e){let n=new hs(i.map(([h,u,d])=>new z(u,h,d))),r=(i.length-1)*2,s=new En(1,1,1,t,r,!0),{position:o,uv:a}=s.attributes,l=new z;for(let h=0;h<=r;h++){let u=1-h/r,{x:d,y:p,z:m}=n.getPoint(u),x=u*(i.length-1),g=Math.min(i.length-2,Math.floor(x)),f=fr.lerp(i[g][3]??0,i[g+1][3]??0,x-g);for(let E=0;E<=t;E++){let b=E*2*Math.PI/t;l.set(d*Math.sin(b),p,f+m*Math.cos(b)),e?.(l,b);let M=h*(t+1)+E;o.setXYZ(M,l.x/1e3,l.y/1e3,l.z/1e3),a.setY(M,(p-i[0][0])/(i[i.length-1][0]-i[0][0]))}}s.computeVertexNormals();let c=s.attributes.normal;for(let h=0;h<o.count;h+=t+1){l.fromBufferAttribute(c,h).add(new z().fromBufferAttribute(c,h+t)).normalize();for(let u of[h,h+t])c.setXYZ(u,l.x,l.y,l.z)}return s}function ce(i,t){return Math.exp(-((i/t)**2))}function Qg(){return ri([[-118,1,2,61],[-114,26,25,56],[-105,46,53,35],[-95,58,64,26],[-80,66,75,16],[-71,69,81,12],[-64,70,84,11],[-56,72,88,7],[-48,75,92,4],[-39,78,94,3],[-30,81,97,1],[-20,83,99],[-10,83,99],[0,82,99],[10,82,100],[19,83,101],[39,83,100,-1],[67,81,93,-4],[89,73,81,-6],[107,56,63,-7],[120,32,36,-7],[125,1,1,-7]],40,t=>{if(t.z<20)return;let e=Math.abs(t.x),n=t.y;t.z+=13*ce(e,10)*ce(n+19,29)+20*ce(e,11)*ce(n+35,9)+10*ce(e-11,6)*ce(n+40,6)-5*ce(e-32,17)*ce(n,10)+5*ce(e-32,22)*ce(n-13,7)+5*ce(e-48,20)*ce(n+24,16)+5*ce(e,23)*ce(n+102,12)+4*ce(e,21)*ce(n+65,10)})}
+// The crew neck drops at the sternum and stays high behind the neck.
+function neckline(p,a) {
+  p.y-=Math.max(0,Math.cos(a))**2*45*fr.smoothstep(p.y,465,575);
+}
+
+function cloth(p,a) {
+  const x=Math.abs(p.x), y=p.y, front=Math.max(0,Math.cos(a));
+  const ripple=3*ce(y-98,65)*Math.sin(.095*y+4*Math.sin(3*a))+
+    1.8*Math.sin(11*a+.011*y)*ce(y-190,170)+
+    2.4*Math.sin(y*.104+x*.056)*ce(x-158,34)*ce(y-328,72);
+  p.x+=Math.sin(a)*ripple;
+  // Flatten the front across the ribs, with a subtle dip at the sternum.
+  p.z+=Math.cos(a)*ripple+front*(13*ce(x-101,69)*ce(y-405,68)
+    -4*ce(x,25)*ce(y-409,55)+4*ce(x-75,61)*ce(y-485+x*.18,15));
+  neckline(p,a);
+}
+
+function relaxedHand(glove) {
+  // Left/right are mirrored at the wrist. Fingertips curl towards the thigh.
+  const palm=ri([[-96,4,18],[-89,16,35],[-77,19,42],[-58,21,43],
+    [-34,22,38],[-12,21,30],[9,23,29],[28,22,26],[39,12,15],[43,.1,.1]],20,(p)=>{
+    p.x-=5*ce(p.y+65,31)*ce(p.z,24);
+  });
+  const pieces=[palm];
+  for(let finger=0;finger<4;finger++){
+    const length=[56,72,79,73][finger];
+    const radius=[8.3,9,9.6,9.2][finger];
+    const start=[-73,-79,-81,-78][finger];
+    const z=(finger-1.5)*20;
+    const curl=[1.25,1.09,.95,.73][finger];
+    pieces.push(ri([[-100,1,1],[-96,6,6],[-86,7,7],[-71,7.7,7.8],
+      [-60,7.4,7.4],[-43,8.4,8.2],[-30,8.1,8.1],[0,10,9.6],[13,8,8]],12,p=>{
+      const t=-p.y/100, angle=t*curl;
+      p.x=p.x*radius/9+5-(1-Math.cos(angle))*length/curl;
+      p.y=start-Math.sin(angle)*length/curl;
+      p.z=p.z*radius/9+z*(1+.09*t);
+    }));
+  }
+  pieces.push(ri([[-96,1,1],[-93,8,8],[-83,10,10],[-65,11,11],
+    [-48,14,14],[-30,16,17],[-11,9,9]],14,p=>{
+      const t=-p.y/96;
+      p.z+=12+40*Math.sin(t*1.53);
+      p.x-=6+19*t*t;
+    }));
+
+  // Merge all digits into a single indexed mesh per hand.
+  const position=[], normal=[], uv=[], indices=[]
+  for(const piece of pieces){
+    const start=position.length/3
+    for(const i of piece.index.array) indices.push(start+i)
+    position.push(...piece.attributes.position.array)
+    normal.push(...piece.attributes.normal.array)
+    uv.push(...piece.attributes.uv.array)
+    piece.dispose()
+  }
+  const geometry=new En().setIndex(indices)
+  geometry.setAttribute('position',new ae(position,3))
+  geometry.setAttribute('normal',new ae(normal,3))
+  geometry.setAttribute('uv',new ae(uv,2))
+  return glove ? geometry.scale(1.23,1.10,1.18) : geometry
+}
+function studioShapes(){
+  return {
+    hand:relaxedHand(false),glove:relaxedHand(true),
+    jersey:ri([[17,164,108],[32,179,117],[54,181,120],[84,172,116],
+      [125,164,111],[184,163,107],[239,171,110],[307,187,113],
+      [362,207,118,3],[404,219,121,3],[448,225,116,2],[481,226,110],
+      [505,219,102],[521,195,94],[540,151,84],[557,113,78],[570,83,72],[576,70,66]],32,cloth),
+    collar:ri([[562,102,80],[567,98,79],[575,82,73],[580,71,67],[579,63,60]],48,neckline),
+    neck:ri([[-108,81,64],[-83,83,67],[-59,80,65],[-39,68,60],[-17,58,53],
+      [7,54,50],[39,55,53],[64,59,57]],40,(p,a)=>{
+        p.z+=3*ce(Math.abs(p.x)-32-p.y*.27,7)*Math.max(0,Math.cos(a));
+      }),
+    sleeve:ri([[-202,63,68],[-180,68,71],[-157,67,72],[-123,71,77],
+      [-84,76,83],[-40,80,90],[-8,80,88],[16,73,79],[34,60,66],[47,38,46],[52,1,1]],32,
+      (p,a)=>{p.z+=2*Math.sin(p.y*.14+4*a)*ce(p.y+144,44);}),
+    cuff:ri([[-206,65,70],[-203,67,71],[-190,68,72],[-186,68,72]],32),
+
+  }
+}
+function tailorArm(arm,fore,shapes){
+  const side=Math.sign(arm.position.x)
+  arm.position.set(side*.198,.469,-.006)
+  ze(arm,'sleeve').geometry=shapes.sleeve
+  ze(arm,'cuff').geometry=shapes.cuff
+  const glove=fore.getObjectByName('glove')
+  const hand=glove || ze(fore,'hand')
+  hand.geometry=glove ? shapes.glove : shapes.hand
+  hand.position.set(0,-.265,0)
+  hand.rotation.set(-.04,side*.28,-side*.075)
+}
+// Pivot around the ankle. The original boot is modelled in shin coordinates.
+function ankle(calf){
+  let pivot=calf.getObjectByName('ankle')
+  if(pivot) return pivot
+  pivot=new Ce()
+  pivot.name='ankle'
+  pivot.position.y=-.38
+  calf.add(pivot)
+  for(const name of ['boot','sole','laces']){
+    const part=ze(calf,name)
+    part.position.y+=.38
+    pivot.add(part)
+  }
+  return pivot
+}
+// During double support the landing heel and trailing toe share the load.
+// Keep the boot pivot travelling with the ground as the ankle rolls over it.
+const walkPeriod=1.08
+const walkingPath=[
+  // phase, forward, height, pitch, then derivatives per cycle
+  [0,.282,.093,-.20,-1.30,0,0],
+  [.085,.297-1.30*.085,.082,0,-1.30,0,0],
+  [.405,.297-1.30*.405,.082,0,-1.30,0,0],
+  [.50,-.327,.126,.26,-.79,.78,4.8],
+  [.60,-.385,.179,.67,-.30,.43,2.4],
+  [.65,-.37,.202,.72,1.04,.23,-.92],
+  [.74,-.18,.175,.39,2.85,-.51,-5.1],
+  [.825,.078,.134,.025,2.96,-.14,-2.9],
+  [.92,.307,.128,-.19,1.16,-.41,-.85],
+  [1,.282,.093,-.20,-1.30,0,0]
+]
+function walkPose(r,clock){
+  const cycle=clock/walkPeriod%1, phase=cycle*2*Math.PI
+  const shift=Math.sin(phase-.14), rise=-Math.cos(2*phase-.36)
+  r.bodyRoot.position.x=.031*shift
+  r.bodyRoot.position.y=-.036+.023*rise
+  r.torso.rotation.set(.069-.012*rise,.104*Math.cos(phase-.12),-.026*shift)
+  r.head.rotation.set(-.054+.009*rise,-.78*r.torso.rotation.y,.021*shift)
+  for(const side of ['left','right']){
+    const sign=side==='left'?-1:1
+    const t=(cycle+(sign<0?.5:0))%1
+    const leg=r[side+'Leg'], calf=r[side+'Calf']
+    placeLeg(walkingPath,t,leg,calf,.89+r.bodyRoot.position.y)
+    // Offset the lateral pelvis movement without dragging the planted boot.
+    // The hip uses XYZ rotations, including the player's existing toe-out.
+    const yaw=leg.rotation.y, knee=calf.rotation.x
+    const lateral=-sign*.018-r.bodyRoot.position.x+.38*Math.sin(knee)*Math.sin(yaw)
+    leg.rotation.z=Math.asin(lateral/((.43+.38*Math.cos(knee))*Math.cos(yaw)))
+    ankle(calf).rotation.z=-leg.rotation.z
+    // The elbows soften as the arms come forward, a little behind the legs.
+    const swing=sign*Math.cos(phase-.19)
+    r[side+'Arm'].rotation.set(.074+.385*swing,-sign*.064,.153*sign)
+    r[side+'Fore'].rotation.x=-.328+.109*sign*Math.cos(phase-.38)
+  }
+}
+// Phase, ankle forward and up (m), pitch (rad), then derivatives per cycle.
+// Constant support velocity, toe roll, heel recovery and pre-landing sweep.
+const runPeriod=.646
+const runningPath=[
+  [0,.176,.082,-.025,-1.94,0,1],
+  [.055,.0693,.082,0,-1.94,0,0],
+  [.19,-.1926,.082,0,-1.94,0,0],
+  [.26,-.328,.126,.255,-1.89,1.19,6],
+  [.33,-.448,.218,.75,-1.63,1.75,6],
+  [.445,-.579,.444,1.09,0,1.71,0],
+  [.56,-.46,.548,.92,1.97,0,-2.8],
+  [.695,-.108,.42,.42,2.94,-1.54,-4.3],
+  [.81,.204,.224,.015,2.11,-1.54,-2.2],
+  [.9,.298,.139,-.13,0,-.72,0],
+  [1,.176,.082,-.025,-1.94,0,1]
+]
+function placeLeg(path,t,leg,calf,hipHeight){
+  let i=1
+  while(path[i][0]<t) i++
+  const a=path[i-1],b=path[i],span=b[0]-a[0],u=(t-a[0])/span
+  function sample(k){
+    return a[k]+(b[k]-a[k])*u*u*(3-2*u)+span*u*(1-u)*((1-u)*a[k+3]-u*b[k+3])
+  }
+  const forward=sample(1), down=hipHeight-sample(2)
+  const knee=Math.acos(fr.clamp((down*down+forward*forward-.43**2-.38**2)/(2*.43*.38),-1,1))
+  const thigh=-Math.atan2(forward,down)-Math.atan2(.38*Math.sin(knee),.43+.38*Math.cos(knee))
+  leg.rotation.x=thigh
+  calf.rotation.x=knee
+  ankle(calf).rotation.x=sample(3)-thigh-knee
+}
+function runPose(r,clock){
+  const cycle=clock/runPeriod%1, phase=2*Math.PI*cycle
+  const load=Math.cos(2*(phase-.85)), shift=Math.cos(phase-.85)
+  r.bodyRoot.position.y=-.052-.031*load
+  r.bodyRoot.position.x=.019*shift
+  r.torso.rotation.set(.201+.024*load,-.178*Math.cos(phase+.65),.038*shift)
+  r.head.rotation.set(-.168-.018*load,-.83*r.torso.rotation.y,-.032*shift)
+  for(const side of ['left','right']){
+    const sign=side==='left'?-1:1
+    const leg=r[side+'Leg'],calf=r[side+'Calf']
+    const t=(cycle+(sign<0?.5:0))%1
+    placeLeg(runningPath,t,leg,calf,.89+r.bodyRoot.position.y)
+    const swing=sign*Math.cos(phase+.65)
+    r[side+'Arm'].rotation.set(.135+.849*swing,-sign*.16*Math.max(0,-swing),.19*sign)
+    r[side+'Fore'].rotation.x=-1.43+.26*sign*Math.cos(phase+.32)
+  }
+}
+
+// Normalised action phases are shared by the match timers and the Studio.
+const actionLengths={Header:1.65,'Throw-in':2.05,Save:2.65,Catch:2.2}
+const easePhase=(t,a,b)=>fr.smoothstep(t,a,b)
+function footballAction(r,name,t,side=1,holding=false){
+  const header=name==='Header', throwing=name==='Throw-in', save=name==='Save'
+  const load=1-easePhase(t,.02,.24)
+  const snap=easePhase(t,.29,.49)*(1-easePhase(t,.53,.89))
+  const land=easePhase(t,.72,.96)
+  const release=easePhase(t,0,.51), recover=easePhase(t,.49,1)
+  const extend=easePhase(t,.03,.44)*(1-easePhase(t,.62,.96))
+  const catchBall=holding?1:easePhase(t,.28,.66)
+  const lean=header?-.17+.32*load+.45*snap+.24*land:
+    throwing?-.09+.43*release-.30*recover:save?.19-.14*extend:.19-.12*catchBall
+  r.torso.rotation.set(lean,0,0)
+  r.head.rotation.set(header?-.15+.4*snap:-.73*lean,0,0)
+  for(const limb of ['left','right']){
+    const s=limb==='left'?-1:1
+    const arm=r[limb+'Arm'],fore=r[limb+'Fore'],leg=r[limb+'Leg'],calf=r[limb+'Calf']
+    let upper,elbow,spread,hip,knee
+    if(header){
+      const spring=Math.sin(Math.PI*t)
+      upper=-.35-.92*spring+.73*snap
+      elbow=-.49-.34*spring
+      spread=.21+.91*spring
+      knee=.34+spring*(.61+.2*s)
+      hip=-.17-spring*(.29+.32*s)
+    }else if(throwing){
+      upper=-2.62+.78*release+1.72*recover
+      elbow=-.83+.65*release-.12*recover
+      spread=-.146+.31*recover
+      knee=.26+.13*release
+      hip=-knee*.47+s*.09
+    }else if(save){
+      const reach=extend*(holding?0:1)
+      upper=-.44-2.23*reach-.31*land
+      elbow=-.87+.64*reach
+      spread=.29-.43*reach
+      knee=.57-.31*extend+.18*s*side*extend
+      hip=-.27+.39*s*side*extend
+    }else{
+      upper=-.36+.49*catchBall-.42*extend
+      elbow=-.72-1.03*catchBall+.25*extend
+      spread=.35-.51*easePhase(t,.04,.32)
+      knee=.64-.24*catchBall
+      hip=-knee*.49
+    }
+    arm.rotation.set(upper,0,s*spread)
+    fore.rotation.set(elbow,0,0)
+    leg.rotation.x=hip
+    calf.rotation.x=knee
+    ankle(calf).rotation.set(-hip-knee,0,0)
+  }
+}
+function kickPose(r,t,leftFoot){
+  const pulse=(start,peak,end)=>fr.smoothstep(t,start,peak)*(1-fr.smoothstep(t,peak,end))
+  const wind=pulse(.12,.68,.96), strike=pulse(.68,1.07,1.64)
+  const load=pulse(0,.7,1.75)
+  r.torso.rotation.x=.13*load
+  r.torso.rotation.y=.36*(wind-strike)
+  r.head.rotation.x=-.65*r.torso.rotation.x
+  r.head.rotation.y=-.6*r.torso.rotation.y
+  r.bodyRoot.position.y=-.024*load
+  for(const side of ['left','right']){
+    const sign=side==='left'?-1:1
+    const foot=side===(leftFoot?'left':'right')
+    const calf=r[side+'Calf'],leg=r[side+'Leg']
+    calf.rotation.x=foot?.12+1.23*wind+.09*strike:.12+.34*load
+    leg.rotation.x=foot?.52*wind-1.16*strike-.06:-calf.rotation.x*.47
+    ankle(calf).rotation.x=foot?.36*strike-.69*wind:-leg.rotation.x-calf.rotation.x
+    r[side+'Arm'].rotation.x=(foot?1:-1)*(.65*strike-.46*wind)
+    r[side+'Arm'].rotation.z=sign*(.17+.78*load)
+    r[side+'Fore'].rotation.x=-.46
+  }
+}
+// Cache a single set of surfaces. Match meshes keep the database's kit materials.
+let surfaces
+export function fitStudioRig(r){
+  surfaces??={...studioShapes(),face:Qg()}
+  const s=surfaces
+  for(const name of ['jersey','collar','neck']) ze(r.torso,name).geometry=s[name]
+  ze(r.torso,'neck').position.set(0,.605,.001)
+  r.head.position.set(0,.730,.012)
+  ze(r.head,'face').geometry=s.face
+  ze(r.head,'nose').visible=false
+  for(const eye of r.head.children.filter(o=>o.name==='eye')) eye.position.z=.089
+  for(const side of ['left','right']){
+    tailorArm(r[side+'Arm'],r[side+'Fore'],s)
+    ankle(r[side+'Calf'])
+  }
+}
+const steps=new WeakMap(), catches=new WeakMap()
+export function applyStudioMotion(p,r,dt){
+  const mesh=p.mesh
+  r.bodyRoot.position.x=r.head.rotation.z=0
+  r.leftArm.rotation.y=r.rightArm.rotation.y=0
+  for(const calf of [r.leftCalf,r.rightCalf]) ankle(calf).rotation.set(0,0,0)
+  const holding=p.isGK&&p.hasBall&&!p.keeperAtFeet
+  if(!holding) catches.delete(p)
+  if(p.sliding||p.slideRecoverTimer>0||p.celebrating||p.getUpTimer>0||p.pokeTimer>0) return
+  if(p.throwTimer>0){
+    footballAction(r,'Throw-in',p.throwPreparing?0:1-p.throwTimer/.58)
+    return
+  }
+  if(p.diveTimer>0){
+    footballAction(r,'Save',1-p.diveTimer/(p.diveDuration||.65),p.diveDirZ*p.attackSign,p.hasBall)
+    return
+  }
+  if(p.jumpTimer>0){
+    footballAction(r,'Header',1-p.jumpTimer/(p.jumpDuration||.52))
+    return
+  }
+  if(p.kickTimer>0){
+    if(!p.handRelease&&p.kickDuration>0) {
+      kickPose(r,.851+.79*(1-p.kickTimer/p.kickDuration),!p.kickSwingRight)
+    }
+    return
+  }
+  if(p.firstTouchTimer>0||p.windUp>0||p.disappointment>0||Math.abs(p.signal)>.01) return
+  if(p.isGK && (holding||p.gait==='IDLE')){
+    const progress=holding?Math.min(1,(catches.get(p)??.34)+dt/.31):0
+    if(holding) catches.set(p,progress)
+    footballAction(r,'Catch',progress)
+    if(holding) return
+    r.torso.rotation.x+=.015*Math.sin(p.stridePhase)
+    return
+  }
+  if(p.jockeying||p.gait==='IDLE') return
+  const run=p.speed>=2.35
+  const rate=run?fr.clamp(p.speed/1.94,1.26,2.02):fr.clamp(p.speed/1.30,.55,1.34)
+  const phase=((steps.get(p)??0)+dt*rate)%1
+  steps.set(p,phase)
+  if(run) runPose(r,phase*runPeriod)
+  else walkPose(r,phase*walkPeriod)
+  r.head.rotation.y+=p.lookYaw
+  r.torso.rotation.z+=p.contactLean
+  mesh.position.y=0
+}

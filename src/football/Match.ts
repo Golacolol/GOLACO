@@ -4707,6 +4707,7 @@ export class Match {
       p.x = spot.x;
       p.z = side*(HALF_WIDTH+.43);
       p.facing = Math.atan2(0,-side);
+      p.throwPreparing = true;
       p.throwTimer = .18;
       this.ball.x = p.x;
       this.ball.z = p.z - side*.13;
@@ -5133,6 +5134,7 @@ export class Match {
       this.longPassLanding = { x: land.x, z: landZ };
       this.throwInOpen = true;
       this.throwInTakerId = taker.id;
+      taker.throwPreparing = false;
       taker.throwTimer = 0.58;
       taker.handRelease = false;
       taker.kickTimer = 0;

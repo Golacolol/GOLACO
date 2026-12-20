@@ -1,6 +1,7 @@
 /**
  * Match-day kit comparison using the live player rig and fabric textures.
  */
+import { applyStudioFigure } from "./StudioFootballer";
 import * as THREE from "three";
 import type { SquadPlayer } from "../core/Database";
 import type { TeamKit } from "../data/schema";
@@ -8,7 +9,30 @@ import { createPlayerVisual, updatePlayerAnimation } from "../football/players/P
 import { applyPhysicalToAppearance } from "../football/players/PlayerStats";
 import { Player } from "../football/players/Player";
 
+type Entry = {selected?:boolean; sp: SquadPlayer; kit: TeamKit; side:"home"|"away"};
 export class KitPanelPreview {
+  private entries: Entry[] = [];
+  private studio = true;
+  private closeUp = false;
+
+  toggle(option: string) {
+    if (option === "studio") {
+      this.studio = !this.studio;
+      this.showPlayers(this.entries);
+    } else if (option === "detail") {
+      this.closeUp = !this.closeUp;
+      this.resize();
+    }
+    this.syncControls();
+  }
+
+  private syncControls() {
+    this.host?.parentElement?.querySelectorAll<HTMLElement>("[data-preview]").forEach(btn=>{
+      btn.setAttribute("aria-pressed", String(btn.dataset.preview==="studio" ? this.studio : this.closeUp));
+    });
+    this.host?.classList.toggle("close-up",this.closeUp);
+  }
+
   private host: HTMLElement | null = null;
   private renderer: THREE.WebGLRenderer | null = null;
   private scene: THREE.Scene | null = null;
@@ -29,6 +53,7 @@ export class KitPanelPreview {
   mount(host: HTMLElement): void {
     if (this.host===host && this.renderer) return;
     this.host = host;
+    this.syncControls();
     const canvas = this.renderer?.domElement ?? document.createElement("canvas");
     canvas.className = "kit-preview-canvas";
     canvas.setAttribute("aria-hidden", "true");
@@ -88,10 +113,11 @@ export class KitPanelPreview {
       btn.setAttribute("aria-pressed", String(btn.dataset.angle===mode)));
   }
 
-  showPlayers(entries: {sp: SquadPlayer; kit: TeamKit; side:"home"|"away"}[]) {
+  showPlayers(entries: Entry[]) {
+    this.entries = entries;
     if (!this.scene || !this.renderer) return;
-    const key = JSON.stringify(entries.map(({sp,kit,side})=>[
-      sp.player.id,kit,side,sp.shirtNumber,sp.player.appearance,sp.player.heightCm,sp.player.weightKg,
+    const key = JSON.stringify(entries.map(({sp,kit,side,selected})=>[selected,
+      this.studio,sp.player.id,kit,side,sp.shirtNumber,sp.player.appearance,sp.player.heightCm,sp.player.weightKg,
       sp.player.name,sp.player.displayName,sp.player.primaryPosition,
     ]));
     if (key===this.kitKey) return;
@@ -112,6 +138,7 @@ export class KitPanelPreview {
         appearance,
       });
       const vis = createPlayerVisual(p, kit, p.isGK);
+      if (this.studio) applyStudioFigure(vis,p.displayName || p.name,kit);
       p.mesh = vis.group;
       this.models.push(p);
       this.scene.add(vis.group);
@@ -139,6 +166,8 @@ export class KitPanelPreview {
       // Geometry and shirt maps are shared with the match renderer.
       const materials = new Set<THREE.Material>();
       p.mesh.traverse(obj=>{
+        if (obj instanceof THREE.Mesh && obj.name==="studioSurname") obj.material.map.dispose();
+        if (obj instanceof THREE.SkinnedMesh && !p.mesh?.userData.useSkinned) obj.skeleton.dispose();
         if (obj instanceof THREE.Mesh) {
           for (const m of [obj.material].flat()) materials.add(m);
         }
@@ -151,6 +180,9 @@ export class KitPanelPreview {
   dispose(): void {
     this.ro?.disconnect();
     this.ro = null;
+    this.entries = [];
+    this.studio = true;
+    this.closeUp = false;
     this.clearModels();
     this.spin = this.target = 0;
     this.mode = "front";
@@ -171,13 +203,21 @@ export class KitPanelPreview {
     const h = Math.max(2, this.host.clientHeight);
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
-    const pair = this.models.length===2;
-    const height = Math.max(2.42, (pair ? 2.18 : 1.08)/this.camera.aspect);
+    const pair = this.models.length===2 && !this.closeUp;
+    const selected = Math.max(0,this.entries.findIndex(e=>e.selected));
+    const scale = this.models[selected]?.mesh?.scale.y ?? 1;
+    const height = this.closeUp ? scale*Math.max(.91,.78/this.camera.aspect)
+      : Math.max(2.32, (pair ? 2.18 : 1.08)/this.camera.aspect);
+    const focus = this.closeUp ? 1.38*scale : .96;
+    this.camera.position.y = this.closeUp ? focus : 1.15;
     this.camera.position.z = height/(2*Math.tan(THREE.MathUtils.degToRad(this.camera.fov/2)));
-    this.camera.lookAt(0,.96,0);
+    this.camera.lookAt(0,focus,0);
     this.models.forEach((p,i)=>{
       p.x = pair ? (i===0 ? -1 : 1)*height*this.camera!.aspect*.25 : 0;
-      if (p.mesh) p.mesh.position.x = p.x;
+      if (p.mesh) {
+        p.mesh.visible = !this.closeUp || i===selected;
+        p.mesh.position.x = p.x;
+      }
     });
     this.camera.updateProjectionMatrix();
     this.renderFrame();

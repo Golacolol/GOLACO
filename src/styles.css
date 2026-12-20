@@ -1988,6 +1988,7 @@ html.club-name-glow-off .club-line {
 .kit-preview-host { position:relative; min-height:0; background:
   radial-gradient(ellipse 13% 2.5% at 25% 90%,#0009,transparent),
   radial-gradient(ellipse 13% 2.5% at 75% 90%,#0009,transparent); }
+.kit-preview-host.close-up { background: radial-gradient(ellipse at 50% 40%,#73918b55,transparent 72%); }
 .kit-preview-canvas { position:absolute; inset:0; width:100%; height:100%; touch-action:none; cursor:grab; }
 .kit-preview-canvas:active { cursor:grabbing; }
 .kit-angles { display:flex; justify-content:center; gap:3px; padding:0 0 14px; }
@@ -2000,8 +2001,8 @@ html.club-name-glow-off .club-line {
   display:block; margin-top:2px; color:var(--gold); font-size: .9em;
   white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
 }
-.kit-pitch .kit-angles { padding:3px; }
-.kit-pitch .kit-angles button { font-size:12px; padding:5px 2.5cqw; }
+.kit-pitch .kit-angles { padding:3px; flex-wrap:wrap; }
+.kit-pitch .kit-angles button { font-size:12px; padding:5px clamp(4px,1cqw,10px); }
 .kit-pitch .kit-status { text-align:center; font-size:11px; }
 @container kit (max-height: 400px) {
   .kit-select-main .kit-select-head,.kit-status:not(.warning),.kit-card svg,.kit-club i { display:none; }

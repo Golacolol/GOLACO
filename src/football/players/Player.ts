@@ -104,6 +104,7 @@ export class Player {
   sentOff = false;
   /** Overhead throw-in release pose. */
   throwTimer = 0;
+  throwPreparing = false;
   /** Goalkeeper dive / stretch save pose. */
   diveTimer = 0;
   keeperReadTime = 0;

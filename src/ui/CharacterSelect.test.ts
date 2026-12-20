@@ -850,6 +850,8 @@ describe("character select", () => {
     expect(view.root.querySelector(".kit-preview-host")).toBeTruthy();
     const title = view.root.querySelector(".kit-cards");
     expect(view.root.querySelectorAll("[data-angle]")).toHaveLength(3);
+    expect(view.root.querySelector('[data-preview="studio"]')?.getAttribute("aria-pressed")).toBe("true");
+    expect(view.root.querySelector('[data-preview="detail"]')).toBeTruthy();
     expect(title?.querySelector('[data-kit="home"]')).toBeTruthy();
     expect(title?.querySelector('[data-kit="away"]')).toBeTruthy();
     expect(view.root.querySelectorAll(".kit-card").length).toBe(3);
@@ -964,6 +966,7 @@ describe("character select", () => {
     expect(view.root.querySelector('[data-char="form-side"][data-side="away"]')?.classList.contains("on")).toBe(true);
     expect(view.xi.some((row) => row.player.player.id === "a_st")).toBe(true);
     expect(view.kitModels().map(m=>m.side)).toEqual(["home","away"]);
+    expect(view.kitModels().find(m=>m.selected)?.side).toBe("away");
     // These two home shirts fall inside the clash threshold.
     expect(view.kitModels().map(m=>m.kit.shirt)).toEqual(["#007A3D","#ffffff"]);
     expect(view.kitModels()[0].sp.player.id).toMatch(/^h_/);

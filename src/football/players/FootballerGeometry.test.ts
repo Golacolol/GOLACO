@@ -82,3 +82,42 @@ describe("default footballer", () => {
     expect(sampleSleeveColor(data, 100, 100, "#b50000")).toBe("#f7f7f7");
   });
 });
+
+it("updates 22 independent rigs and follows match actions without moving the simulation",()=>{
+  const players=Array.from({length:22},(_,i)=>kitPlayer(i%11===0,i<11?"#005241":"#991133"))
+  for(let frame=0;frame<132;frame++){
+    for(const [index,p] of players.entries()){
+      p.vz=index%2?1.25:4
+      updatePlayerAnimation(p,1/60,frame/60)
+      p.mesh!.updateMatrixWorld(true)
+      const ankle=p.mesh!.getObjectByName("ankle")!
+      if(!ankle.matrixWorld.elements.every(Number.isFinite))throw Error('Invalid ankle')
+    }
+  }
+  const [keeper,player]=players
+  const rig=player.mesh!.userData.rig
+  player.throwPreparing=true
+  player.throwTimer=.18
+  updatePlayerAnimation(player,1/60,3)
+  expect(rig.leftArm.rotation.x).toBeLessThan(-2.5)
+  player.throwPreparing=false
+  player.throwTimer=.12
+  updatePlayerAnimation(player,1/60,3.1)
+  expect(rig.leftArm.rotation.x).toBeGreaterThan(-1)
+  player.throwTimer=0
+  player.jumpDuration=.5
+  player.jumpTimer=.29
+  updatePlayerAnimation(player,1/60,4)
+  expect(player.mesh!.position.y).toBeGreaterThan(.2)
+  expect(rig.rightArm.rotation.z).toBeGreaterThan(.8)
+  keeper.diveDuration=.6
+  keeper.diveTimer=.29
+  keeper.diveDirZ=-1
+  updatePlayerAnimation(keeper,1/60,5)
+  expect(keeper.mesh!.userData.rig.leftArm.rotation.x).toBeLessThan(-2)
+  keeper.diveTimer=0
+  keeper.hasBall=true
+  for(let frame=0;frame<24;frame++)updatePlayerAnimation(keeper,1/60,6+frame/60)
+  expect(keeper.mesh!.userData.rig.leftFore.rotation.x).toBeLessThan(-1.5)
+  expect(keeper.vz).toBe(4)
+})

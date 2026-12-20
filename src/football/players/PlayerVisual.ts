@@ -1,3 +1,4 @@
+import { applyStudioMotion, fitStudioRig } from "./StudioMotion";
 import { contrastingKitText } from "../../ui/kitContrast";
 import { paintFabric } from "./ShirtFabric";
 import { kitGeometry as geo } from "./FootballerGeometry";
@@ -546,7 +547,7 @@ export interface PlayerRig {
   torso: THREE.Object3D;
 }
 
-interface InternalRig {
+export interface InternalRig {
   bodyRoot: THREE.Object3D;
   leftArm: THREE.Object3D;
   rightArm: THREE.Object3D;
@@ -849,6 +850,7 @@ export function createPlayerVisual(player: Player, kit: TeamKit, keeper: boolean
     head,
   };
   group.userData.rig = rig;
+  fitStudioRig(rig);
 
   // Only explicitly selected custom meshes override the football rig.
   const modelUrl = resolvePlayerModelUrl(player);
@@ -985,6 +987,7 @@ export function updatePlayerAnimation(player: Player, dt: number, time: number):
   previous[17] = rig.leftLeg.rotation.z = lerp(previous[17],-spread+reach*beat,blend);
   previous[18] = rig.rightLeg.rotation.z = lerp(previous[18],spread-reach*beat,blend);
   mesh.rotation.x = mesh.rotation.z = 0;
+  applyStudioMotion(player,rig,dt);
 }
 
 function animateTarget(player: Player, dt: number, _time: number): void {
