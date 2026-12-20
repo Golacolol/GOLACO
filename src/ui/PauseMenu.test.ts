@@ -23,10 +23,10 @@ it("shows the current onscreen setting for football matches", () => {
   const menu = new PauseMenu(document.createElement("div"));
   const toggle = () => menu.root.querySelector('[data-pause="onscreen"]');
   menu.render({} as Match);
-  expect(toggle()?.textContent).toBe("Onscreen Controls: Off");
+  expect(toggle()?.textContent).toBe("Controls Off");
   menu.onscreenControls = true;
   menu.render({} as Match);
-  expect(toggle()?.textContent).toBe("Onscreen Controls: On");
+  expect(toggle()?.textContent).toBe("Controls On");
   menu.render(null);
   expect(toggle()).toBeNull();
 });

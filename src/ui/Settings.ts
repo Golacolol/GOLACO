@@ -272,7 +272,7 @@ export class SettingsMenu {
         return `
         <section class="settings-section">
           <h3>Controls</h3>
-          <p class="hint">Pause → Onscreen Controls turns the touch layout on or off. Push the stick to the outer ring to sprint. □ passes back, ○ passes forward, × shoots and △ passes. In defence hold △ to bring the keeper out.</p>
+          <p class="hint">Choose Controls On or Controls Off in the Pause menu to show or hide the touch layout. Push the stick to the outer ring to sprint. □ passes back, ○ passes forward, × shoots and △ passes. In defence hold △ to bring the keeper out.</p>
           <p class="hint">L2 / LT keeps the ball close. R2 / RT pushes it ahead. In possession, L1 / LB passes back and R1 / RB passes forward. In defence they switch player and tackle.</p>
           <p class="hint">In simulation, quick passes and shots direct the current carrier. Hold shoot to build power and release to strike. Hold until the meter empties to feint. Move to take control. Stop playing for one second to let the AI take over again.</p>
           <p class="hint">Click a control, then press the new key. Arrow keys always move as well.</p>
