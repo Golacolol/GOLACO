@@ -38,7 +38,7 @@ export class MatchHUD {
   private homeSheetUntil = 0;
   private awaySheetUntil = 0;
 
-  constructor(parent: HTMLElement, private readonly externalScore = false) {
+  constructor(parent: HTMLElement, private readonly externalScore = false, private readonly mobile = false) {
     this.root = document.createElement("div");
     this.root.className = "hud";
     this.root.hidden = true;
@@ -167,12 +167,15 @@ export class MatchHUD {
       this.scoreEl.style.setProperty("--away-strip", match.away.kit.shirt);
     }
     const restart = isRestartState(match.state) && match.practice !== "spot";
-    this.toastEl.hidden = ceremony || match.cameraToastT <= 0;
-    this.toastEl.textContent = match.cameraToast;
-    this.bannerEl.hidden = !restart || !this.toastEl.hidden;
+    const mobileStrike = this.mobile && match.shootCharge > 0;
+    this.toastEl.hidden = ceremony || mobileStrike || match.cameraToastT <= 0;
+    this.toastEl.textContent = this.mobile
+      ? match.cameraToast.replace("SPACE TO SKIP", "TAP TO SKIP").replace(" · X TO SHOOT", "")
+      : match.cameraToast;
+    this.bannerEl.hidden = mobileStrike || !restart || !this.toastEl.hidden;
     this.bannerEl.textContent = isRestartState(match.state) ? restartLabel(match.state) : "";
     this.ftEl.hidden = true;
-    this.shotEl.hidden = !match.shotTarget || !match.shootCharge;
+    this.shotEl.hidden = this.mobile || !match.shotTarget || !match.shootCharge;
     if (!this.shotEl.hidden) {
       const late = match.shotFading || match.shootCharge > SHOT_LIMIT;
       this.shotEl.classList.toggle("hot",late);

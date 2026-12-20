@@ -38,7 +38,7 @@ it("hides visible shortcuts immediately on pause and honours the toggle on resum
   const game: Game = Object.assign(Object.create(Game.prototype), {
     ui, save, appState: AppState.PAUSED, simBannerPlayT: 100,
     match: { autoplay: true, state: FootballState.PLAYING },
-    touch: { sync: vi.fn() }, pause: { render: vi.fn() },
+    touch: { sync: vi.fn(), setTapContext: vi.fn() }, pause: { render: vi.fn() },
     matchCard: { hide: vi.fn(), root: { hidden: true } },
     ensureSimulatorBanner: () => banner,
   });
@@ -53,4 +53,7 @@ it("hides visible shortcuts immediately on pause and honours the toggle on resum
   save.data.settings.showMatchShortcuts = true;
   game["syncSimulatorBanner"](1);
   expect(banner.hidden).toBe(false);
+  Object.assign(game, { mobile: true });
+  game["syncSimulatorBanner"](60);
+  expect(banner.hidden).toBe(true);
 });

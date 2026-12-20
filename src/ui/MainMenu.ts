@@ -1227,7 +1227,8 @@ function scheduleFitMenuLabels(root: HTMLElement): void {
 export function fitMenuLabels(root: HTMLElement): void {
   const stack = root.querySelector<HTMLElement>(".menu-hero-stack");
   const h1 = root.querySelector<HTMLElement>(".menu-hero-stack > h1");
-  const colW = stack?.clientWidth || root.clientWidth || 0;
+  const fullscreen = h1?.querySelector<HTMLElement>(".touch-fullscreen:not([hidden])");
+  const colW = (stack?.clientWidth || root.clientWidth || 0) - (fullscreen ? fullscreen.offsetWidth + 8 : 0);
   if (h1 && colW > 8) {
     h1.style.fontSize = "";
     h1.style.letterSpacing = "";

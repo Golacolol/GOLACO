@@ -597,6 +597,9 @@ describe("watching a live fixture", () => {
       for (let i=0;i<65;i++) match.update(1/60,input);
       expect(match.ball.x*end).toBeGreaterThan(HALF_LENGTH+.25);
       expect(match.homeScore+match.awayScore).toBe(1);
+      input.skip = true;
+      match.update(1/60,input);
+      expect(match.state).toBe(FootballState.KICK_OFF);
     } finally { match.dispose(); }
   });
 

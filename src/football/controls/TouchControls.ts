@@ -27,7 +27,12 @@ export class TouchControls {
   private defending?: boolean;
 
   private fullscreen: HTMLButtonElement;
+  private hint: HTMLElement;
   private hintTimer?: number;
+  private pauseButton: HTMLButtonElement;
+  private fadeTimers = new Map<HTMLButtonElement, number>();
+  private tapContext: "goal" | "collection" | null = null;
+  private advance = false;
   private fingers = new Map<number, PointerEvent>();
   private zoomDelta = 0;
   private tapStart?: PointerEvent;
@@ -55,7 +60,11 @@ export class TouchControls {
     this.buttons = [...this.root.querySelectorAll<HTMLButtonElement>(".touch-actions button")];
     parent.append(this.root);
     this.fullscreen = this.root.querySelector(".touch-fullscreen")!;
+    this.hint = this.root.querySelector(".fullscreen-hint")!;
     this.fullscreen.addEventListener("click", this.toggleFullscreen);
+    this.pauseButton = this.root.querySelector('[data-action="pause"]')!;
+    this.fullscreen.addEventListener("pointerdown", () => this.revealButton(this.fullscreen));
+    this.pauseButton.addEventListener("pointerdown", () => this.revealButton(this.pauseButton));
     document.addEventListener("fullscreenchange", this.syncFullscreen);
     document.addEventListener("webkitfullscreenchange", this.syncFullscreen);
     this.syncFullscreen();
@@ -105,9 +114,30 @@ export class TouchControls {
     document.removeEventListener("fullscreenchange", this.syncFullscreen);
     document.removeEventListener("webkitfullscreenchange", this.syncFullscreen);
     window.clearTimeout(this.hintTimer);
+    for (const timer of this.fadeTimers.values()) window.clearTimeout(timer);
+    this.fullscreen.remove();
+    this.hint.remove();
     for (const type of ["pointerdown", "pointermove", "pointerup", "pointercancel", "lostpointercapture"] as const)
       this.pitch?.removeEventListener(type, this.pinch);
     this.root.remove();
+  }
+
+  // Reuse the same control across menu repaints, without restarting its idle timer.
+  mountFullscreen(title?: HTMLElement) {
+    const host = title ?? this.root;
+    const wasInMatch = this.fullscreen.parentElement === this.root;
+    host.append(this.fullscreen, this.hint);
+    if (!title) this.revealButton(this.pauseButton);
+    if (!title || wasInMatch) {
+      this.hint.hidden = true;
+      this.revealButton(this.fullscreen);
+    }
+  }
+
+  private revealButton(button: HTMLButtonElement) {
+    button.classList.remove("dimmed");
+    window.clearTimeout(this.fadeTimers.get(button));
+    this.fadeTimers.set(button, window.setTimeout(() => button.classList.add("dimmed"), 180_000));
   }
 
   private syncFullscreen = () => {
@@ -123,7 +153,8 @@ export class TouchControls {
     const doc = document as Partial<Document> & { webkitExitFullscreen?: () => void };
     const enter = page.requestFullscreen || page.webkitRequestFullscreen;
     const exit = doc.exitFullscreen || doc.webkitExitFullscreen;
-    const hint = this.root.querySelector<HTMLElement>(".fullscreen-hint")!;
+    this.revealButton(this.fullscreen);
+    const hint = this.hint;
     hint.hidden = true;
     try {
       const active = this.fullscreen.classList.contains("expanded");
@@ -139,9 +170,22 @@ export class TouchControls {
     }
   };
 
+  tapGoalCard() {
+    if (this.tapContext === "goal") this.advance = true;
+  }
+
+  setTapContext(context: "goal" | "collection" | null) {
+    if (this.tapContext === context) return;
+    this.tapContext = context;
+    this.tapStart = undefined;
+    this.advance = false;
+    this.fingers.clear();
+    this.zoomDelta = 0;
+  }
+
   // Only fingers that start on the pitch count. A stick + kick is never a pinch.
   private pinch = (e: PointerEvent) => {
-    if (this.root.hidden || e.pointerType !== "touch") return;
+    if ((this.root.hidden && !this.tapContext) || e.pointerType !== "touch") return;
     if (e.type === "pointerdown") {
       if (this.fingers.size >= 2) return;
       this.tapStart = this.fingers.size === 0 ? e : undefined;
@@ -151,7 +195,9 @@ export class TouchControls {
       const prev = this.fingers.get(e.pointerId);
       if (!prev) return;
       this.fingers.set(e.pointerId, e);
-      if (this.fingers.size !== 2) return;
+      if (this.tapStart && Math.hypot(e.clientX - this.tapStart.clientX, e.clientY - this.tapStart.clientY) >= 10)
+        this.tapStart = undefined;
+      if (this.fingers.size !== 2 || this.tapContext === "goal") return;
       const [a, b] = this.fingers.values();
       const other = a === e ? b : a;
       const distance = (p: PointerEvent) => Math.max(20, Math.hypot(p.clientX - other.clientX, p.clientY - other.clientY));
@@ -160,8 +206,10 @@ export class TouchControls {
       if (!this.fingers.delete(e.pointerId)) return;
       const start = this.tapStart;
       this.tapStart = undefined;
-      if (e.type === "pointerup" && start && Math.hypot(start.clientX - e.clientX, start.clientY - e.clientY) < 10)
-        this.onPitchTap?.(e);
+      if (e.type === "pointerup" && start && Math.hypot(start.clientX - e.clientX, start.clientY - e.clientY) < 10) {
+        if (this.tapContext) this.advance = true;
+        else this.onPitchTap?.(e);
+      }
     }
   };
 
@@ -199,6 +247,7 @@ export class TouchControls {
 
   private clear = () => {
     this.centre();
+    this.advance = false;
     this.fingers.clear();
     this.tapStart = undefined;
     this.zoomDelta = 0;
@@ -249,6 +298,12 @@ export class TouchControls {
   }
 
   poll(intent: InputIntent, dt: number) {
+    // Celebrations hide the gamepad. A tap can still dismiss the scorecard.
+    if (this.advance) {
+      if (this.tapContext === "goal") intent.skip = true;
+      if (this.tapContext === "collection") intent.skipCollection = true;
+      this.advance = false;
+    }
     if (this.root.hidden) return;
     if (this.stick !== null || this.held.size) this.idle = 0;
     else if (!this.persistent && this.pad.classList.contains("active") && (this.idle += dt) >= 3) this.reveal(false);

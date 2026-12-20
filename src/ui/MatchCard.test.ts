@@ -1,6 +1,7 @@
+/** @vitest-environment jsdom */
 import { describe, expect, it } from "vitest";
 import { MATCH_CARD_FADE_LEAD } from "../football/constants";
-import { matchCardLabel, matchCardShowsScorers, shouldFadeMatchCard } from "./MatchCard";
+import { MatchCard, matchCardLabel, matchCardShowsScorers, shouldFadeMatchCard } from "./MatchCard";
 
 describe("match overlay card", () => {
   it("labels kick-off, goal, half and full time", () => {
@@ -22,4 +23,16 @@ describe("match overlay card", () => {
     expect(shouldFadeMatchCard(MATCH_CARD_FADE_LEAD)).toBe(true);
     expect(shouldFadeMatchCard(0.2)).toBe(true);
   });
+});
+
+it.each([true, false])("keeps the scorer and shows the keyboard prompt only on desktop, mobile=%s", mobile => {
+  const card = new MatchCard(document.createElement("div"), mobile);
+  const team = (name: string) => ({ record: { id: name, name, abbreviation: name }, kit: { shirt: "#005533" } });
+  card.show({
+    home: team("ARG"), away: team("EXE"), homeScore: 1, awayScore: 0,
+    goals: [{ scoringTeam: "home", scorerName: "Smith", scorerId: "1", gameTime: 30, period: 1 }],
+    clock: { duration: 90 },
+  } as unknown as import("../football/Match").Match, "goal");
+  expect(card.root.textContent).toContain("Smith");
+  expect(card.root.textContent?.includes("Enter / Space to continue")).toBe(!mobile);
 });

@@ -49,3 +49,10 @@ it("remembers both explicit choices and leaves new saves on device defaults", ()
   }
   vi.unstubAllGlobals();
 });
+
+it("keeps Controls but omits Shortcuts on mobile", () => {
+  const menu = new PauseMenu(document.createElement("div"), true);
+  menu.render({} as Match);
+  expect(menu.root.querySelector('[data-pause="onscreen"]')).not.toBeNull();
+  expect(menu.root.querySelector('[data-pause="shortcuts"]')).toBeNull();
+});

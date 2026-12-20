@@ -82,7 +82,7 @@ export class SettingsMenu {
     return this.embedded;
   }
 
-  constructor(parent: HTMLElement) {
+  constructor(parent: HTMLElement, private readonly mobile = false) {
     this.root = document.createElement("div");
     this.root.className = "editor-screen";
     parent.appendChild(this.root);
@@ -316,7 +316,7 @@ export class SettingsMenu {
               <option value="name" ${settings.usePlayerImages === false ? "selected" : ""}>Name and number only</option>
             </select>
           </label>
-          <label class="check"><input id="match-shortcuts" type="checkbox" ${settings.showMatchShortcuts !== false ? "checked" : ""}/> Show match shortcuts</label>
+          ${this.mobile ? "" : `<label class="check"><input id="match-shortcuts" type="checkbox" ${settings.showMatchShortcuts !== false ? "checked" : ""}/> Show match shortcuts</label>`}
           <label>Camera view
             <select id="view">
               ${(["CLOSE", "MEDIUM", "WIDE", "BIRD", "BIRD_FAR", "PLAYER"] as const)

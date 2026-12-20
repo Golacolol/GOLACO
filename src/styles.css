@@ -6213,9 +6213,12 @@ table .portrait { width: 36px; height: 36px; margin: 0; }
 }
 .touch-fullscreen:not(.expanded) path:last-child,
 .touch-fullscreen.expanded path:first-child { display: none; }
-.touch-football .fullscreen-hint {
+.fullscreen-hint {
   position: absolute;
   top: calc(max(8px, env(safe-area-inset-top)) + 50px);
+  z-index: 2;
+  letter-spacing: normal;
+  pointer-events: none;
   left: max(10px, env(safe-area-inset-left));
   background: #081c29ed;
   padding: 8px 12px;
@@ -6257,3 +6260,37 @@ table .portrait { width: 36px; height: 36px; margin: 0; }
   text-overflow: ellipsis;
 }
 .team-pitch.compact-counters .kit-marker-caption span { font-size: inherit !important; }
+
+
+:is(.touch-fullscreen, .touch-tools [data-action="pause"]) { transition: opacity .35s ease; }
+:is(.touch-fullscreen, .touch-tools [data-action="pause"]).dimmed:not(:active):not(:focus-visible) { opacity: .2; }
+@media (orientation: portrait) {
+  .touch-tools button[data-action="pause"] {
+    position: fixed;
+    top: max(8px, env(safe-area-inset-top));
+    right: max(10px, env(safe-area-inset-right));
+    width: 44px;
+  }
+  .touch-tools button[data-action="view"] { grid-column: 2; }
+}
+.menu-hero h1:has(.touch-fullscreen:not([hidden])) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.menu-hero h1 .touch-fullscreen:not([hidden]) {
+  order: -1;
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: clamp(32px, 9vmin, 44px);
+  aspect-ratio: 1;
+  padding: 0;
+  background: #081c29b8;
+  border: 1px solid #def7ffad;
+  border-radius: 10px;
+  color: white;
+  touch-action: manipulation;
+}
+.menu-hero h1 .touch-fullscreen svg { width: 60%; }
+.menu-hero h1 .fullscreen-hint { position: fixed; z-index: 50; }

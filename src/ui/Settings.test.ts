@@ -22,3 +22,10 @@ it("allows the shortcut strip to be disabled from Display", () => {
   shortcuts.click();
   expect(menu.read().showMatchShortcuts).toBe(false);
 });
+
+it("omits the shortcut option on mobile without overwriting desktop preferences", () => {
+  const menu = new SettingsMenu(document.createElement("div"), true);
+  menu.render(DEFAULT_SETTINGS, [], { section: "display" });
+  expect(menu.root.querySelector("#match-shortcuts")).toBeNull();
+  expect(menu.read().showMatchShortcuts).toBeUndefined();
+});

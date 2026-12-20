@@ -103,3 +103,25 @@ it.each(["home","away"] as const)("uses the formation shirt layout in the %s bar
     expect(card.querySelector("img")).toBeNull();
   } finally { setPlayerImages(true); }
 });
+
+it.each([true, false])("shows the floating shot panel only on desktop, mobile=%s", mobile => {
+  const hud = new MatchHUD(document.createElement("div"), true, mobile);
+  const team = { record: { abbreviation: "ARG" } };
+  const match = {
+    home: team, away: team, clock: { display: () => "10:00" },
+    ball: { x: 0, z: 0 }, allPlayers: () => [], subAnnouncements: [],
+    cameraToast: "GOAL KICK · SPACE TO SKIP", cameraToastT: 1,
+    state: "GOAL_KICK", shootCharge: 0, shotTarget: { x: 1, y: 1 },
+  } as unknown as import("../Match").Match;
+  hud["updateDom"](match, false);
+  expect(hud.root.querySelector(".hud-toast")?.textContent).toContain(mobile ? "TAP TO SKIP" : "SPACE TO SKIP");
+  for (const power of [.2, .5, .8]) {
+    match.shootCharge = power;
+    hud["updateDom"](match, false);
+    expect(hud.root.querySelector<HTMLElement>(".hud-shot")!.hidden).toBe(mobile);
+    if (mobile) {
+      expect(hud.root.querySelector<HTMLElement>(".hud-toast")!.hidden).toBe(true);
+      expect(hud.root.querySelector<HTMLElement>(".hud-auto")!.hidden).toBe(true);
+    }
+  }
+});

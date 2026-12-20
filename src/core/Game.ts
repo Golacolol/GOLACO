@@ -87,6 +87,7 @@ export class Game {
   readonly input = new InputManager();
   private readonly touch: TouchControls;
   private readonly touchDevice = navigator.maxTouchPoints > 0 || !!window.matchMedia?.("(any-pointer: coarse)")?.matches;
+  private readonly mobile = this.touchDevice && !window.matchMedia?.("(pointer: fine) and (hover: hover)")?.matches;
   private get onscreenControls() {
     return this.save.data.settings.onscreenControls ?? this.touchDevice;
   }
@@ -203,8 +204,8 @@ export class Game {
     this.chars.onOppositionChange = (teamId) => this.onQuickOppositionChange(teamId);
     this.miteam = new MiTeamBuilder(this.ui);
     this.miteam.onAction = (act) => this.handleMiTeamAction(act);
-    this.pause = new PauseMenu(this.ui);
-    this.settings = new SettingsMenu(this.ui);
+    this.pause = new PauseMenu(this.ui, this.mobile);
+    this.settings = new SettingsMenu(this.ui, this.mobile);
     this.settings.onSectionChange = (section) => {
       if (this.menu.panel === "options") this.menu.optionsSection = section;
     };
@@ -212,7 +213,9 @@ export class Game {
     this.players = new PlayerDatabaseEditor(this.ui);
     this.players.onPlayerSave = (edit) => this.persistSquadPlayerEdit(edit);
     this.simLab = new MatchSimulationLabMenu(this.ui);
-    this.matchCard = new MatchCard(this.ui);
+    this.matchCard = new MatchCard(this.ui, this.mobile);
+    // The scorer list accepts scrolling, so taps here do not reach the canvas.
+    if (this.touchDevice) this.matchCard.root.addEventListener("click", () => this.touch.tapGoalCard());
     this.debug = new DebugOverlay(this.ui);
     this.applyGraphics();
     applyTitleFont(this.save.data.settings.titleFont);
@@ -794,6 +797,8 @@ export class Game {
       venueOverride: this.menuVenue,
       teams: [...this.db.teams.values()],
     }, this.db, this.save.data.predictions);
+    const title = this.menu.root.querySelector<HTMLElement>(".menu-hero-stack > h1");
+    if (this.touchDevice && title) this.touch.mountFullscreen(title);
     if (this.menu.panel === "options" && this.menu.optionsSection) {
       const host = this.menu.root.querySelector<HTMLElement>("[data-options-embed]");
       if (host) {
@@ -1336,7 +1341,7 @@ export class Game {
 
   private attachHud(): void {
     this.hud?.dispose();
-    this.hud = new MatchHUD(this.ui, true);
+    this.hud = new MatchHUD(this.ui, true, this.mobile);
     this.hud.setBindings(this.save.data.settings.keyBindings);
   }
 
@@ -1841,6 +1846,7 @@ export class Game {
 
   private launchMatch(): void {
     if (!this.match) return;
+    this.touch.mountFullscreen();
     this.matchCard.compact(this.match);
     this.appState = AppState.MATCH;
     this.simBannerPlayT = 0;
@@ -1880,7 +1886,7 @@ export class Game {
   private syncSimulatorBanner(dt: number): void {
     const autoplay = !!this.match?.autoplay;
     const playing = this.appState === AppState.MATCH || this.appState === AppState.ATTRACT;
-    if (!playing || !autoplay || this.save.data.settings.showMatchShortcuts === false) {
+    if (this.mobile || !playing || !autoplay || this.save.data.settings.showMatchShortcuts === false) {
       const existing = this.ui.querySelector(".attract-banner") as HTMLElement | null;
       if (existing) existing.hidden = true;
       return;
@@ -2031,6 +2037,7 @@ export class Game {
 
   private renderPause(): void {
     this.syncSimulatorBanner(0);
+    this.touch.setTapContext(null);
     this.touch.sync(false, false);
     this.pause.showMatchShortcuts = this.save.data.settings.showMatchShortcuts !== false;
     this.pause.onscreenControls = this.onscreenControls;
@@ -2179,6 +2186,8 @@ export class Game {
 
   private update = (dt: number): void => {
     const live = this.appState === AppState.MATCH ? this.match : null;
+    this.touch.setTapContext(live?.state === FootballState.GOAL_CELEBRATION ? "goal" :
+      live?.collectingEndBall ? "collection" : null);
     this.touch.sync(!!live && (this.onscreenControls || this.touchDevice) && live.state !== FootballState.FULL_TIME &&
       live.state !== FootballState.HALF_TIME && live.state !== FootballState.GOAL_CELEBRATION,
       !!live && (live.state === FootballState.KICK_OFF ? live.kickoffSide :

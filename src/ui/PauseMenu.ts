@@ -18,7 +18,7 @@ export class PauseMenu {
   onscreenControls = false;
   showMatchShortcuts = true;
 
-  constructor(parent: HTMLElement) {
+  constructor(parent: HTMLElement, private readonly mobile = false) {
     this.root = document.createElement("div");
     this.root.className = "pause-menu";
     parent.appendChild(this.root);
@@ -86,6 +86,8 @@ export class PauseMenu {
       { action: "audio", label: this.audioEnabled ? "Audio: On" : "Audio: Off" },
       ...(match ? [
         { action: "onscreen", label: `Controls ${this.onscreenControls ? "On" : "Off"}` },
+      ] : []),
+      ...(match && !this.mobile ? [
         { action: "shortcuts", label: `Shortcuts ${this.showMatchShortcuts ? "On" : "Off"}` },
       ] : []),
       { action: "formation", label: "Formation" },

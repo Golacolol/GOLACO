@@ -31,6 +31,71 @@ describe("mobile match controls", () => {
     vi.restoreAllMocks();
   });
 
+  it("advances a goal once with the pad hidden and skips only restart collection", () => {
+    touch.setTapContext("goal");
+    touch.sync(false, false);
+    pointer(pitch, "pointerdown", 1);
+    pointer(pitch, "pointerup", 1);
+    expect(frame()).toMatchObject({ skip: true, pass: false, anyGameplay: false });
+    expect(frame().skip).toBe(false);
+    touch.tapGoalCard();
+    expect(frame().skip).toBe(true);
+    touch.setTapContext("collection");
+    touch.sync(true, false, true, true);
+    pointer(pitch, "pointerdown", 2);
+    pointer(pitch, "pointerup", 2);
+    expect(frame()).toMatchObject({ skipCollection: true, skip: false, pass: false, anyGameplay: false });
+    expect(frame().skipCollection).toBe(false);
+    pointer(pitch, "pointerdown", 3);
+    touch.setTapContext(null);
+    pointer(pitch, "pointerup", 3);
+    expect(frame().skipCollection).toBe(false);
+  });
+
+  it("ignores drags and pinches during the celebration", () => {
+    touch.setTapContext("goal");
+    touch.sync(false, false);
+    pointer(pitch, "pointerdown", 1);
+    pointer(pitch, "pointermove", 1, 100);
+    pointer(pitch, "pointerup", 1);
+    expect(frame().skip).toBe(false);
+    pointer(pitch, "pointerdown", 2);
+    pointer(pitch, "pointerdown", 3);
+    pointer(pitch, "pointerup", 2);
+    pointer(pitch, "pointerup", 3);
+    expect(frame().skip).toBe(false);
+  });
+
+  it("resets fullscreen on match start and dims Pause and fullscreen independently", () => {
+    vi.useFakeTimers();
+    try {
+      const title = document.createElement("h1");
+      touch.mountFullscreen(title);
+      const full = title.querySelector<HTMLElement>(".touch-fullscreen")!;
+      const pause = key("pause");
+      const dimmed = (el: HTMLElement) => el.classList.contains("dimmed");
+      vi.advanceTimersByTime(179999);
+      expect(dimmed(full)).toBe(false);
+      touch.mountFullscreen(document.createElement("h1"));
+      vi.advanceTimersByTime(1);
+      expect(dimmed(full)).toBe(true);
+      touch.mountFullscreen();
+      expect(touch.root.contains(full)).toBe(true);
+      expect(dimmed(full)).toBe(false);
+      vi.advanceTimersByTime(120000);
+      pointer(full, "pointerdown", 1);
+      vi.advanceTimersByTime(60000);
+      expect(dimmed(full)).toBe(false);
+      expect(dimmed(pause)).toBe(true);
+      pointer(pause, "pointerdown", 2);
+      expect(frame().pause).toBe(true);
+      expect(dimmed(pause)).toBe(false);
+      vi.advanceTimersByTime(120000);
+      expect(dimmed(full)).toBe(true);
+      expect(dimmed(pause)).toBe(false);
+    } finally { vi.useRealTimers(); }
+  });
+
   it("keeps Swap fixed and changes the cross without triggering a kick on turnover", () => {
     touch.sync(true, false, true);
     const swap = key("switch"), cross = key("shoot");
