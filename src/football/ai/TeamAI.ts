@@ -489,6 +489,12 @@ export function updateTeamAI(
         } else {
           target = closeDownTarget(p, ball.x, ball.z, goalX);
         }
+        // Pinch from opposite sides instead of running both teammates
+        // into the same point behind the carrier.
+        if (forced.length === 2 && !loose) {
+          const lower = forced[0]!.z <= forced[1]!.z ? forced[0] : forced[1];
+          target.z = ball.z + (p === lower ? -.65 : .65);
+        }
         let dx = target.x - p.x;
         let dz = target.z - p.z;
         // If the waypoint is underfoot but the ball is still away, chase the ball (primary only on loose).

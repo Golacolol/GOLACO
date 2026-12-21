@@ -25,6 +25,7 @@ export class InputManager {
     this.intent.passHeld = false;
     this.intent.shootHeld = false;
     this.intent.secondaryPressHeld = false;
+    this.intent.doublePressHeld = false;
     this.intent.zoomIn = false;
     this.intent.zoomOut = false;
     this.intent.passHold = prevHoldPass;

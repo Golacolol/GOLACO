@@ -288,6 +288,37 @@ describe("watching a live fixture", () => {
     },new EventBus());
   }
 
+  it.each(["home", "away"] as const)("sends two %s teammates to press and keeps manual control", async side => {
+    const m = await watchFixture();
+    try {
+      m.startPlay();
+      m.autoplay = m.teamControl = false;
+      m.state = FootballState.PLAYING;
+      m.userSide = side;
+      m["clearOwner"]();
+      const other = side === "home" ? "away" : "home";
+      const carrier = m[other].players.find(p => !p.isGK)!;
+      const team = m[side].players.filter(p => !p.isGK);
+      const user = team[0]!, left = team[1]!, right = team[2]!;
+      for (const p of team) p.x = p.attackSign * -30;
+      Object.assign(user, { x: -3, z: 0 });
+      Object.assign(left, { x: -5, z: -3 });
+      Object.assign(right, { x: 5, z: 3 });
+      Object.assign(carrier, { x: 0, z: 0 });
+      m.controlled = user;
+      m["takePossession"](carrier);
+      Object.assign(m.ball, { x: 0, z: 0, vx: 0, vz: 0 });
+      m.update(1/60, Object.assign(new InputIntent(), { doublePressHeld: true }));
+      expect(m.controlled.id).toBe(user.id);
+      expect(left.desiredZ).toBeCloseTo(m.ball.z - .65, 0);
+      expect(right.desiredZ).toBeCloseTo(m.ball.z + .65, 0);
+      expect(Math.abs(left.desiredX)).toBeLessThan(2);
+      expect(Math.abs(right.desiredX)).toBeLessThan(2);
+      m.update(1/60, new InputIntent());
+      expect(m.pressingId).toBeNull();
+    } finally { m.dispose(); }
+  });
+
   it.each([true, false])("steers a swapped keeper until the next swap, team control %s", async team => {
     const m = await watchFixture();
     try {

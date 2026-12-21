@@ -206,6 +206,31 @@ describe("mobile match controls", () => {
     expect(actions.hidden).toBe(false);
   });
 
+  it("dims View independently of joystick activity and wakes only View on a camera tap", () => {
+    vi.useFakeTimers();
+    try {
+      touch.sync(false, false);
+      touch.sync(true, false, true);
+      const view = key("view");
+      vi.advanceTimersByTime(3000);
+      pointer(pad, "pointerdown", 1);
+      expect(view.classList.contains("dimmed")).toBe(true);
+      pointer(pad, "pointerup", 1);
+      frame(10);
+      expect(view.hidden).toBe(false);
+      pointer(view, "pointerdown", 2);
+      expect(frame().cycleView).toBe(true);
+      pointer(view, "pointerup", 2);
+      expect(view.classList.contains("dimmed")).toBe(false);
+      expect(touch.root.classList.contains("asleep")).toBe(true);
+      expect(actions.hidden).toBe(true);
+      vi.advanceTimersByTime(3000);
+      expect(view.classList.contains("dimmed")).toBe(true);
+      touch.sync(true, false, true, true);
+      expect(view.hidden).toBe(true);
+    } finally { vi.useRealTimers(); }
+  });
+
   it("sleeps in team play across per-frame syncs and wakes on the first touch", () => {
     touch.sync(true,false,true);
     frame(3);
@@ -293,6 +318,24 @@ describe("mobile match controls", () => {
     touch.sync(false, false);
     expect(frame().moveX).toBe(0);
     expect(actions.hidden).toBe(true);
+  });
+
+  it("holds Circle for a double press and never lofts the ball on a turnover", () => {
+    touch.sync(true, true, true);
+    const circle = key("double");
+    expect(circle.querySelector("b")?.textContent).toBe("○");
+    expect(key("close").textContent).toBe("Jockey");
+    pointer(circle, "pointerdown", 1);
+    expect(frame()).toMatchObject({ doublePressHeld: true, passHeld: false, jockey: false });
+    expect(frame(.3).doublePressHeld).toBe(true);
+    pointer(circle, "pointerup", 1);
+    expect(frame()).toMatchObject({ doublePressHeld: false, pass: false });
+    pointer(circle, "pointerdown", 2);
+    expect(frame().doublePressHeld).toBe(true);
+    touch.sync(true, false, true);
+    expect(key("forward")).toBe(circle);
+    pointer(circle, "pointerup", 2);
+    expect(frame()).toMatchObject({ doublePressHeld: false, pass: false, loftedPass: false });
   });
 
   it("does not turn a held defensive press into a pass after a turnover", () => {

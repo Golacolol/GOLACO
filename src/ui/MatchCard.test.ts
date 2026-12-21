@@ -52,6 +52,12 @@ it("opens the live score for five seconds and never closes a subsequent goal car
     expect(card.root.dataset.phase).toBe("live");
     expect(card.root.textContent).toContain("Smith");
     expect(card.root.textContent).not.toContain("continue");
+    expect(card.root.getAttribute("aria-expanded")).toBe("true");
+    vi.advanceTimersByTime(1000);
+    card.root.querySelector<HTMLElement>(".match-card-scorers")!.click();
+    expect(card.root.dataset.phase).toBe("compact");
+    expect(card.root.getAttribute("aria-expanded")).toBe("false");
+    card.root.click();
     vi.advanceTimersByTime(4999);
     card.compact(match);
     expect(card.root.classList.contains("compact")).toBe(false);
@@ -59,6 +65,7 @@ it("opens the live score for five seconds and never closes a subsequent goal car
     expect(card.root.classList.contains("compact")).toBe(true);
     card.root.click();
     card.show(match,"goal");
+    card.root.click();
     vi.advanceTimersByTime(5000);
     expect(card.root.dataset.phase).toBe("goal");
     expect(card.root.classList.contains("compact")).toBe(false);

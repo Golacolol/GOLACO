@@ -1,14 +1,14 @@
 import type { InputIntent } from "./InputIntent";
 
 type Action = "creative" | "pass" | "shoot" | "back" | "forward" | "keeper" | "close" |
-  "switch" | "slide" | "press" | "support" | "pause" | "view";
+  "switch" | "slide" | "press" | "double" | "support" | "pause" | "view";
 const attack: Action[] = ["shoot", "forward", "pass", "back", "creative", "switch", "close"];
-const defend: (Action | undefined)[] = ["support", "close", "press", "keeper", "slide", "switch", undefined];
+const defend: (Action | undefined)[] = ["support", "double", "press", "keeper", "slide", "switch", "close"];
 const symbols = ["□", "○", "×", "△", "Y"];
 const kicks: Action[] = ["shoot", "creative", "pass", "forward"];
 const holdThreshold = .18;
 const labels = { back: "Back", forward: "Loft", shoot: "Shoot", pass: "Pass", creative: "Chip",
-  switch: "Swap", support: "Help", slide: "Slide", keeper: "Rush" };
+  switch: "Swap", support: "Help", double: "2 Press", slide: "Slide", keeper: "Rush" };
 
 /** Independent captured pointers let one thumb steer while the other charges a kick. */
 export class TouchControls {
@@ -33,6 +33,7 @@ export class TouchControls {
   private hint: HTMLElement;
   private hintTimer?: number;
   private pauseButton: HTMLButtonElement;
+  private viewButton: HTMLButtonElement;
   private fadeTimers = new Map<HTMLButtonElement, number>();
   private tapContext: "goal" | "collection" | null = null;
   private advance = false;
@@ -66,8 +67,9 @@ export class TouchControls {
     this.hint = this.root.querySelector(".fullscreen-hint")!;
     this.fullscreen.addEventListener("click", this.toggleFullscreen);
     this.pauseButton = this.root.querySelector('[data-action="pause"]')!;
-    this.fullscreen.addEventListener("pointerdown", () => this.revealButton(this.fullscreen));
-    this.pauseButton.addEventListener("pointerdown", () => this.revealButton(this.pauseButton));
+    this.viewButton = this.root.querySelector('[data-action="view"]')!;
+    for (const button of [this.fullscreen, this.pauseButton, this.viewButton])
+      button.addEventListener("pointerdown", () => this.revealButton(button));
     document.addEventListener("fullscreenchange", this.syncFullscreen);
     document.addEventListener("webkitfullscreenchange", this.syncFullscreen);
     this.syncFullscreen();
@@ -77,8 +79,10 @@ export class TouchControls {
       const el = (e.target as HTMLElement).closest<HTMLElement>("button,.touch-pad");
       if (!el || el === this.fullscreen || this.root.hidden || e.button !== 0) return;
       e.preventDefault();
-      this.idle = 0;
-      this.root.classList.remove("idle", "asleep");
+      if (el !== this.viewButton && el !== this.pauseButton) {
+        this.idle = 0;
+        this.root.classList.remove("idle", "asleep");
+      }
       if (el === this.pad) {
         if (this.stick !== null) return;
         this.stick = e.pointerId;
@@ -141,6 +145,7 @@ export class TouchControls {
     this.hint.hidden = true;
     (title ?? this.root).append(this.hint);
     if (!title) {
+      this.revealButton(this.viewButton);
       this.revealButton(this.pauseButton);
       this.revealButton(this.fullscreen);
       return;
@@ -281,7 +286,7 @@ export class TouchControls {
     this.root.classList.remove("idle", "asleep");
     this.root.querySelector<HTMLElement>(".touch-actions")!.hidden = !show || this.tapContext === "goal";
     this.root.querySelector<HTMLElement>(".touch-tools")!.hidden = false;
-    this.root.querySelector<HTMLElement>('[data-action="view"]')!.hidden = !show || this.tapContext === "goal";
+    this.viewButton.hidden = this.pauseOnly || this.tapContext === "goal";
     this.pad.classList.toggle("active", show);
   }
 
@@ -312,6 +317,7 @@ export class TouchControls {
     const starting = this.root.hidden || this.pauseOnly !== pauseOnly;
     if (starting) {
       // Resuming the match should start fresh timers even if Pause still has focus.
+      this.revealButton(this.viewButton);
       this.revealButton(this.pauseButton);
       this.revealButton(this.fullscreen);
       this.pauseOnly = pauseOnly;
@@ -343,6 +349,7 @@ export class TouchControls {
         const label = action === "close" ? (defending ? "Jockey" : "Close") :
           action === "press" ? "Press" : labels[action as keyof typeof labels];
         el.setAttribute("aria-label", action === "press" ? "Tap X to switch back, hold to press and tackle" :
+          action === "double" ? "Hold Circle to send two teammates to press the ball carrier" :
           action === "slide" ? "Tap Y to switch forward, hold to slide" :
           action === "creative" ? "Chip or aim for a corner" :
           action === "keeper" ? "Hold for goalkeeper rush" : label);
@@ -359,7 +366,9 @@ export class TouchControls {
       this.advance = false;
     }
     if (this.root.hidden) return;
-    if (this.stick !== null || this.held.size) this.idle = 0;
+    const usingPad = this.stick !== null || (this.held.size > 0 &&
+      [...this.held.values()].some(action => action !== "view" && action !== "pause"));
+    if (usingPad) this.idle = 0;
     else if (!this.pauseOnly && (this.idle += dt) >= 3) {
       if (this.pad.classList.contains("active")) this.reveal(false, this.idle);
       this.root.classList.add("idle");
@@ -382,6 +391,7 @@ export class TouchControls {
       if (action === "keeper") intent.keeperCharge = true;
       if (action === "close") intent.jockey = true;
       if (action === "support") intent.secondaryPressHeld = true;
+      if (action === "double") intent.doublePressHeld = true;
       if (action === "press" || action === "slide") {
         const elapsed = this.durations.get(action) ?? 0;
         this.durations.set(action, elapsed + dt);

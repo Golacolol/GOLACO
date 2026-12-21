@@ -1106,7 +1106,6 @@ export class Match {
       intent.secondaryPressHeld && !userHasBall && !this.autoplay
         ? pressRanked.find((p) => p.id !== primaryPresser?.id) ?? (!intent.passHeld ? pressRanked[0] ?? null : null)
         : null;
-    const forceClosers = [primaryPresser, secondaryPresser].filter((p): p is Player => !!p);
 
     const offsideControlled = !this.possessing && this.offsidePassIds.has(this.controlled.id);
     if (!this.autoplay) {
@@ -1210,6 +1209,16 @@ export class Match {
     this.collectThrowInTakerSkip(homeSkip, awaySkip);
     this.steerThrowInTaker(dt);
     const userSide = this.userSide;
+    // Choose after skip lists are final so the keeper and the player under
+    // the thumb stay available. Only send help against a live ball carrier.
+    const doublePress = intent.doublePressHeld && !this.autoplay && !kickOff &&
+      this.possessing && !this.possessing.isGK && this.possessing.side !== userSide;
+    const unavailable = userSide === "home" ? homeSkip : awaySkip;
+    const forceClosers = doublePress
+      ? nearestPressTargets((userSide === "home" ? this.home : this.away).players.filter(p =>
+          !unavailable.has(p.id) && p !== this.controlled && !p.sentOff && !p.sliding && p.slideRecoverTimer <= 0
+        ), this.ball, 2)
+      : [primaryPresser, secondaryPresser].filter((p): p is Player => !!p);
     // Recompute after handleActions — kick-off pass sets PLAYING mid-frame; a stale
     // kickOff flag was zeroing every outfielder on the opening kick.
     const aiKickOff = this.state === FootballState.KICK_OFF;

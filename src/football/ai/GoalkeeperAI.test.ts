@@ -833,3 +833,70 @@ it.each(["home","away"] as const)("limits a manual %s rush to the box and respec
   expect(goalkeeperTarget(keeper,ball,1,{manualCharge:true,holdLine:true}).rush).toBe(false);
   expect(goalkeeperTarget(keeper,ball,1,{manualCharge:true,setPieceHold:true}).rush).toBe(false);
 });
+
+describe.each(["home", "away"] as const)("second chances at the %s end", side => {
+  const other = side === "home" ? "away" : "home";
+
+  it("recovers across the line after a parry before closing the new striker", () => {
+    const keeper = gk(side);
+    const line = keeper.ownGoalX(), dir = keeper.attackSign;
+    keeper.x = line + dir * 6;
+    keeper.z = 3.3;
+    const ball = Object.assign(new Ball(), { x: keeper.x, z: 4.2, vx: -dir * 18, y: 1 });
+    parryBall(keeper, ball);
+    advanceKeeperPose(keeper, 2);
+    keeper.kickTimer = 0;
+    Object.assign(ball, { x: line + dir * 11, z: -6, y: .11, vx: 0, vz: 0, vy: 0,
+      ownerId: "second", lastTouchSide: other, lastTouchId: "second" });
+    const opts = { exposed: true, steering: { x: 0, z: 0, sprint: false, grip: 1 } };
+    const target = goalkeeperTarget(keeper, ball, 1, opts);
+    expect(target.rush).toBe(false);
+    expect(Math.abs(target.x - line)).toBeLessThan(2.5);
+    expect(target.z).toBeLessThan(-1);
+    for (let i = 0; i < 54; i++) updateGoalkeeper(keeper, ball, 1/60, 1, opts);
+    expect(keeper.z).toBeLessThan(0);
+    expect(Math.abs(keeper.x - line)).toBeLessThan(4);
+    for (let i = 0; i < 75; i++) updateGoalkeeper(keeper, ball, 1/60, 1, opts);
+    expect(goalkeeperTarget(keeper, ball, 1, opts).rush).toBe(true);
+    expect(keeper.z).toBeLessThan(-1);
+  });
+
+  it("can retreat while distributing but cannot immediately catch the release", () => {
+    const keeper = gk(side);
+    const line = keeper.ownGoalX(), dir = keeper.attackSign;
+    keeper.x = line + dir * 7;
+    keeper.z = 4;
+    keeper.kickTimer = .72;
+    const ball = Object.assign(new Ball(), { x: keeper.x + dir * .4, z: 4, y: .35,
+      lastTouchId: keeper.id, lastTouchSide: side, vx: dir * 8 });
+    for (let i = 0; i < 20; i++) {
+      expect(updateGoalkeeper(keeper, ball, 1/60)).toBeNull();
+      stepBall(ball, 1/60);
+    }
+    expect(Math.abs(keeper.x - line)).toBeLessThan(6.6);
+    expect(keeper.z).toBeLessThan(3.8);
+    expect(ball.ownerId).toBeNull();
+  });
+
+  it("covers a square pass to the far side without chasing the ball out", () => {
+    const keeper = gk(side);
+    const x = keeper.ownGoalX() + keeper.attackSign * 9;
+    const ball = Object.assign(new Ball(), { x, z: 1, vz: -16, lastTouchSide: other });
+    const receiver = outfield("second", other, x, -4, "ST");
+    const target = goalkeeperTarget(keeper, ball, 1, { opponents: [receiver] });
+    expect(target.rush).toBe(false);
+    expect(target.z).toBeLessThan(0);
+    expect(Math.abs(target.x - keeper.ownGoalX())).toBeLessThan(2);
+  });
+
+  it("allows deliberate manual steering against the recovery direction", () => {
+    const keeper = gk(side);
+    keeper.keeperReset = 1;
+    const ball = Object.assign(new Ball(), { x: keeper.x + keeper.attackSign * 10,
+      z: -7, ownerId: "second", lastTouchSide: other });
+    for (let i = 0; i < 20; i++) updateGoalkeeper(keeper, ball, 1/60, 1, {
+      steering: { x: 0, z: 1, sprint: false, grip: 1 },
+    });
+    expect(keeper.z).toBeGreaterThan(.3);
+  });
+});

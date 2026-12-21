@@ -185,6 +185,25 @@ export function goalkeeperTarget(gk: Player, ball: Ball, reactionMul = 1, opts?:
   // lateral movement only, so a fast approach cannot pull us back to the line.
   const liveDepth = (ball.x-goalX)*gk.attackSign;
   const keeperDepth = (gk.x-goalX)*gk.attackSign;
+  // Rebuild the shooting angle before closing down a second attacker.
+  // Read a carrier's current position, since the ball can still have the
+  // velocity of the preceding pass immediately after a change of possession.
+  if (opponentBall && liveDepth < 30) {
+    const lateral = ball.z + clamp(ball.vz * .1, -.55, .55);
+    const lane = keeperAngleStand(ball.x, lateral, gk.ownGoalX(), gk.attackSign,
+      Math.min(keeperDepth + .55, Math.max(.55, liveDepth)));
+    const crossed = Math.abs(gk.z - lane.z) > 2.1 ||
+      (gk.z * lane.z < 0 && Math.abs(gk.z - lane.z) > 1.2);
+    const beaten = liveDepth < keeperDepth - .3;
+    const recovering = gk.keeperReset > 0 && (gk.keeperReset > .65 || !opts?.exposed);
+    if (crossed || beaten || recovering || liveDepth < 2.5) {
+      const depth = clamp(liveDepth * .19, .6, Math.abs(lateral) > 7 ? 1.35 : 2.25);
+      const cover = keeperAngleStand(ball.x, lateral, gk.ownGoalX(), gk.attackSign, depth);
+      const post = GOAL_WIDTH / 2 - .18;
+      return { x: cover.x, z: clamp(cover.z, -post, post), rush: false };
+    }
+  }
+
   if (opponentBall && opts?.exposed && !opts.incomingShot && liveDepth>1 &&
       liveDepth<25 && Math.abs(ball.z)<10 && liveDepth>keeperDepth-.3) {
     const width = clamp((Math.abs(ball.z)-4)/6,0,1);
@@ -214,9 +233,12 @@ export function goalkeeperTarget(gk: Player, ball: Ball, reactionMul = 1, opts?:
   // After a parry, recover across the goal before looking for a second
   // challenge. Only break that recovery for a ball within a step.
   const immediate = inSix && distBall<2.3 && speed<6 && ball.y<1.25;
-  if (!immediate && (gk.keeperReset>0 || (loose && ball.lastTouchId===gk.id && speed>3))) {
-    const cover = keeperAngleStand(readX,readZ,goalX,gk.attackSign,.86);
-    return {x:cover.x,z:clamp(cover.z,-2.35,2.35),rush:false};
+  const ownRelease = loose && ball.lastTouchId === gk.id && gk.kickTimer > 0;
+  if (ownRelease || (!immediate && !opponentBall &&
+      (gk.keeperReset > 0 || (loose && ball.lastTouchId === gk.id && speed > 3)))) {
+    const cover = keeperAngleStand(readX, readZ, gk.ownGoalX(), gk.attackSign, 1.4);
+    const post = GOAL_WIDTH / 2 - .25;
+    return { x: cover.x, z: clamp(cover.z, -post, post), rush: false };
   }
 
   // On a corner, test the descending flight against reachable glove
@@ -261,6 +283,15 @@ export function goalkeeperTarget(gk: Player, ball: Ball, reactionMul = 1, opts?:
       z: clamp(hold.z, -GOAL_WIDTH / 2 - 0.35, GOAL_WIDTH / 2 + 0.35),
       rush: false,
     };
+  }
+
+  // A square pass is a new shooting lane. If the receiver will get there
+  // first, shuffle across the goal instead of racing out towards the pass.
+  if (loose && inBox && Math.abs(ball.vz) > 4 && Math.abs(ball.vz) > Math.abs(ball.vx) &&
+      distBall > 2 && opts?.opponents?.some(p => !p.sentOff && !p.isGK &&
+        Math.hypot(p.x + p.vx * lookAhead - readX, p.z + p.vz * lookAhead - readZ) < 2.5)) {
+    const cover = keeperAngleStand(readX, readZ, gk.ownGoalX(), gk.attackSign, 1.75);
+    return { x: cover.x, z: clamp(cover.z, -3.4, 3.4), rush: false };
   }
 
   // 1v1 / through-ball: close the angle by stepping off the line toward the ball,
@@ -807,7 +838,7 @@ export function updateGoalkeeper(
   // A save locks out a second touch, but the keeper can still take recovery
   // steps. Retain the separate release lockout on throws and punts.
   const handsBusy = ball.lastTouchId === gk.id && (gk.kickTimer > 0 || gk.diveTimer > 0);
-  if (handsBusy && (gk.keeperReset<=0 || gk.diveTimer>0)) return null;
+  // The handling lockout is checked at contact, independently of footwork.
 
   const aim = goalkeeperTarget(gk, ball, reactionMul, opts);
   if (tracking) {
@@ -856,7 +887,7 @@ export function updateGoalkeeper(
     gk.vx = 0;
     gk.z = clamp(gk.z + dt*gk.vz,-HALF_WIDTH+.6,HALF_WIDTH-.6);
     gk.vz *= Math.exp(-dt*4.6);
-  } else if (opts?.steering && !holdPlant) {
+  } else if (opts?.steering && !holdPlant && Math.hypot(opts.steering.x, opts.steering.z) > .1) {
     const { x, z, sprint, grip } = opts.steering;
     movePlayer(gk, dt, x, z, sprint, false, {
       grip, accelMul: 1.2, speedMul: Math.min(1, Math.hypot(x, z)) * (sprint ? 1.35 : 1),
@@ -870,7 +901,8 @@ export function updateGoalkeeper(
   } else {
     movePlayer(gk, dt, aim.x - gk.x, aim.z - gk.z, allowSprint, false, {
       ...moveEx,
-      speedMul: moveEx.speedMul * clamp(distTarget*1.55,.12,1),
+      // Ease into the set position rather than running past the shooting lane.
+      speedMul: moveEx.speedMul * clamp(distTarget * (tracking || aim.rush ? 1.55 : .82), .08, 1),
       facingHints:[{dirX:ball.x-gk.x,dirZ:ball.z-gk.z,priority:65}],
     });
   }

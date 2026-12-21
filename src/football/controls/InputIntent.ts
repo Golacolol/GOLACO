@@ -20,6 +20,7 @@ export class InputIntent {
   passHeld = false;
   keeperCharge = false;
   secondaryPressHeld = false;
+  doublePressHeld = false;
   through = false;
   /** Explicit lofted chip (separate from through). */
   chip = false;

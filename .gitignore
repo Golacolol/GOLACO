@@ -14,3 +14,6 @@ scripts/squad-refresh-report.json
 Argyle_Football_ThreeJS_Cursor_Master_Prompt_v0.2.txt
 Argyle_Football_ThreeJS_Cursor_Update_Prompt_v0.3.txt
 *.cursor-prompt.txt
+
+# Local image generation originals. Runtime icons live in public/.
+/generated_images/

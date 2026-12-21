@@ -33,12 +33,12 @@ export class MatchCard {
     this.root = document.createElement("div");
     this.root.className = "match-card";
     this.root.hidden = true;
-    this.root.addEventListener("click", () => this.expand());
+    this.root.addEventListener("click", () => this.toggleScore());
     this.root.addEventListener("keydown", e => {
-      if (!this.root.classList.contains("compact") || (e.key !== "Enter" && e.key !== " ")) return;
+      if (!this.liveMatch || e.repeat || (e.key !== "Enter" && e.key !== " ")) return;
       e.preventDefault();
       e.stopPropagation();
-      this.expand();
+      this.toggleScore();
     });
     parent.appendChild(this.root);
   }
@@ -49,9 +49,14 @@ export class MatchCard {
     this.liveMatch = undefined;
   }
 
-  private expand() {
+  private toggleScore() {
     const match = this.liveMatch;
-    if (!match || !this.root.classList.contains("compact")) return;
+    if (!match) return;
+    if (this.collapseTimer !== undefined) {
+      this.cancelExpansion();
+      this.compact(match);
+      return;
+    }
     this.show(match, "live");
     this.liveMatch = match;
     this.collapseTimer = window.setTimeout(() => {
@@ -73,9 +78,17 @@ export class MatchCard {
     const awayGoals = match.goals.filter((g) => g.scoringTeam === "away");
     const duration = match.clock.duration;
     this.root.dataset.phase = phase;
-    this.root.setAttribute("role","status");
-    this.root.removeAttribute("tabindex");
-    this.root.removeAttribute("aria-label");
+    if (phase === "live") {
+      this.root.tabIndex = 0;
+      this.root.setAttribute("role", "button");
+      this.root.setAttribute("aria-expanded", "true");
+      this.root.setAttribute("aria-label", `${match.home.record.name} ${match.homeScore} – ${match.awayScore} ${match.away.record.name}. Hide scorers`);
+    } else {
+      this.root.setAttribute("role", "status");
+      this.root.removeAttribute("tabindex");
+      this.root.removeAttribute("aria-label");
+      this.root.removeAttribute("aria-expanded");
+    }
     this.root.style.setProperty("--home-strip",match.home.kit.shirt);
     this.root.style.setProperty("--away-strip",match.away.kit.shirt);
     const goal = phase === "goal" ? match.goals.at(-1) : undefined;
@@ -148,6 +161,7 @@ export class MatchCard {
       this.root.dataset.phase = "compact";
       this.root.tabIndex = 0;
       this.root.setAttribute("role","button");
+      this.root.setAttribute("aria-expanded", "false");
       this.root.setAttribute("aria-label", `${match.home.record.name} ${match.homeScore} – ${match.awayScore} ${match.away.record.name}. Show scorers`);
       this.fold(previousHeight);
     }

@@ -4756,8 +4756,8 @@ table .portrait { width: 36px; height: 36px; margin: 0; }
   padding:0 12px; background:#081c29ef; color:#8cf7d0; border-radius:0 0 6px 6px;
   white-space:nowrap; font:700 12px/21px system-ui,sans-serif; opacity:0;
 }
+.match-card[role="button"] { pointer-events:auto; cursor:pointer; touch-action:manipulation; }
 .match-card.compact {
-  pointer-events:auto; cursor:pointer; touch-action:manipulation;
   width:min(244px,94vw); padding:0; border-radius:6px;
   background:#081c29f5; box-shadow:0 4px 14px #0016244d;
 }
@@ -5621,7 +5621,7 @@ table .portrait { width: 36px; height: 36px; margin: 0; }
   z-index: 6;
   left: 50%;
   top: 46%;
-  width: 118%;
+  width: 86%;
   max-width: none;
   height: auto;
   transform: translate(-50%, -50%);
@@ -6112,6 +6112,14 @@ table .portrait { width: 36px; height: 36px; margin: 0; }
 /* Keep the original hit areas and stick travel when the visuals recede. */
 .touch-actions, .touch-ring { transition: opacity .25s, transform .25s; }
 .touch-actions { transition: opacity .25s, display .25s allow-discrete; }
+/* A hidden control has no previous opacity for a transition to start from.
+   Animate the group once on reveal, keeping the first tap live. */
+@media (prefers-reduced-motion: no-preference) {
+  .touch-football .touch-actions:not([hidden]) {
+    animation: touch-wake 180ms ease-out;
+  }
+}
+@keyframes touch-wake { from { opacity: 0; } }
 .touch-football.idle .touch-pad { opacity: .26; }
 .touch-football.asleep .touch-pad { opacity: 0; }
 .touch-football.idle .touch-actions { opacity: 0; pointer-events: none; }
@@ -6260,6 +6268,8 @@ table .portrait { width: 36px; height: 36px; margin: 0; }
   font: 600 13px system-ui, sans-serif;
   border-radius: 6px;
 }
+.touch-actions button[data-action="double"],
+.touch-actions button[data-action="close"] { font-size: calc(var(--key) * .203); }
 .touch-actions button[data-action="switch"] { font-size: calc(var(--key) * .235); }
 .touch-actions button[data-action="shoot"],
 .touch-actions button[data-action="slide"] { font-size: calc(var(--key) * .23); }
@@ -6296,9 +6306,9 @@ table .portrait { width: 36px; height: 36px; margin: 0; }
 .team-pitch.compact-counters .kit-marker-caption span { font-size: inherit !important; }
 
 
-:is(.touch-fullscreen, .touch-tools [data-action="pause"]) { transition: opacity .35s ease; }
+:is(.touch-fullscreen, .touch-tools button) { transition: opacity .35s ease; }
 .touch-football .touch-fullscreen.dimmed,
-.touch-tools [data-action="pause"].dimmed { opacity: .08; }
+.touch-tools button.dimmed { opacity: .08; }
 @media (orientation: portrait) {
   .touch-tools button[data-action="pause"] {
     position: fixed;
