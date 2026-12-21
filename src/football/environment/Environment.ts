@@ -2,6 +2,7 @@ import type { GameplayTuning } from "../gameplay/GameplayTuning";
 
 export type TimeOfDay = "DAY" | "EVENING" | "NIGHT";
 export type Weather = "SUNNY" | "MILD" | "RAINY" | "SNOWY" | "FOGGY" | "DRIZZLE";
+export type WeatherChoice = Weather | "FORECAST";
 
 export interface EnvironmentPreset {
   timeOfDay: TimeOfDay;
@@ -135,13 +136,20 @@ export function weatherAllowedAt(timeOfDay: TimeOfDay): Weather[] {
   return (Object.keys(WEATHER) as Weather[]).filter(w => timeOfDay !== "NIGHT" || w !== "SUNNY");
 }
 
-export function clampWeatherForTime(timeOfDay: TimeOfDay, weather: Weather): Weather {
+export function weatherChoicesAt(timeOfDay: TimeOfDay): WeatherChoice[] {
+  return ["FORECAST", ...weatherAllowedAt(timeOfDay)];
+}
+
+export function clampWeatherForTime(timeOfDay: TimeOfDay, weather: WeatherChoice): WeatherChoice {
+  if (weather === "FORECAST") return weather;
   const allowed = weatherAllowedAt(timeOfDay);
   return allowed.includes(weather) ? weather : "MILD";
 }
 
-export function resolveEnvironment(timeOfDay: TimeOfDay = "EVENING", weather: Weather = "MILD"): EnvironmentPreset {
-  weather = clampWeatherForTime(timeOfDay, weather);
+export function resolveEnvironment(timeOfDay: TimeOfDay = "EVENING", choice: WeatherChoice = "MILD"): EnvironmentPreset {
+  const selected = clampWeatherForTime(timeOfDay, choice);
+  const allowed = weatherAllowedAt(timeOfDay);
+  const weather = selected === "FORECAST" ? allowed[Math.floor(Math.random() * allowed.length)] : selected;
   const t = TIME[timeOfDay];
   const w = WEATHER[weather];
   const mist = weather==="FOGGY";

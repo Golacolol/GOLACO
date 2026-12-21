@@ -185,3 +185,19 @@ it("keeps one arm aloft during a running salute and recovers from a prone slide"
   expect(rig.bodyRoot.position.y).toBeCloseTo(0,2);
   expect(rig.torso.rotation.x).toBeCloseTo(0,2);
 });
+
+it("brings both gloves together twice before pointing",()=>{
+  const p=kitPlayer(true,"#123456");
+  const rig=p.mesh!.userData.rig;
+  function gap(elapsed:number) {
+    p.cornerRally={elapsed,target:undefined,flank:1};
+    updatePlayerAnimation(p,1/60,elapsed);
+    const glove=(fore:THREE.Group)=>fore.getObjectByName("glove")!.getWorldPosition(new THREE.Vector3());
+    return glove(rig.leftFore).distanceTo(glove(rig.rightFore));
+  }
+  expect(gap(.38)).toBeLessThan(.16);
+  expect(gap(.56)).toBeGreaterThan(.4);
+  expect(gap(.76)).toBeLessThan(.16);
+  gap(2.6);
+  expect(rig.rightFore.rotation.x).toBeCloseTo(-.08);
+});

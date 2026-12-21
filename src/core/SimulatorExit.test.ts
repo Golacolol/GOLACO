@@ -34,7 +34,7 @@ it("hides visible shortcuts immediately on pause and honours the toggle on resum
   banner.className = "attract-banner";
   const ui = document.createElement("div");
   ui.append(banner);
-  const save = { data: { settings: { showMatchShortcuts: true, showRestartNotifications: false } }, save: vi.fn() };
+  const save = { data: { settings: { notificationsEnabled: true, showShotFeedback: true, showMatchShortcuts: true, showRestartNotifications: false } }, save: vi.fn() };
   const game: Game = Object.assign(Object.create(Game.prototype), {
     ui, save, appState: AppState.PAUSED, simBannerPlayT: 100,
     match: { autoplay: true, state: FootballState.PLAYING },
@@ -44,23 +44,24 @@ it("hides visible shortcuts immediately on pause and honours the toggle on resum
   });
   game["renderPause"]();
   expect(banner.hidden).toBe(true);
-  game["handlePauseAction"]("details");
+  game["handlePauseAction"]("notifications");
   expect(save.save).toHaveBeenCalledOnce();
-  expect(save.data.settings.showMatchShortcuts).toBe(false);
+  expect(save.data.settings.notificationsEnabled).toBe(false);
+  expect(save.data.settings.showMatchShortcuts).toBe(true);
   game.appState = AppState.MATCH;
   game["syncSimulatorBanner"](60);
   expect(banner.hidden).toBe(true);
   expect(save.data.settings.showRestartNotifications).toBe(false);
   game.appState = AppState.PAUSED;
-  game["handlePauseAction"]("details");
+  game["handlePauseAction"]("notifications");
   expect(save.data.settings.showMatchShortcuts).toBe(true);
-  expect(save.data.settings.showRestartNotifications).toBe(true);
+  expect(save.data.settings.notificationsEnabled).toBe(true);
+  expect(save.data.settings.showShotFeedback).toBe(true);
+  expect(save.data.settings.showRestartNotifications).toBe(false);
   game.appState = AppState.MATCH;
   game["syncSimulatorBanner"](1);
   expect(banner.hidden).toBe(false);
   Object.assign(game, { mobile: true });
-  save.data.settings.showRestartNotifications = false;
-  expect(game["matchDetailsEnabled"]).toBe(false);
   game["syncSimulatorBanner"](60);
   expect(banner.hidden).toBe(true);
 });

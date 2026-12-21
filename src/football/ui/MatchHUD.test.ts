@@ -1,5 +1,6 @@
 /** @vitest-environment jsdom */
 import { expect, it } from "vitest";
+import { DEFAULT_SETTINGS } from "../../core/SaveManager";
 import { MatchHUD } from "./MatchHUD";
 import { setPlayerImages } from "../../ui/Portrait";
 import type { SubAnnouncement } from "../Substitution";
@@ -120,11 +121,16 @@ it.each([true, false])("shows the floating shot panel only on desktop, mobile=%s
     cameraToast: "GOAL KICK · SPACE TO SKIP", cameraToastT: 1,
     state: "GOAL_KICK", shootCharge: 0, shotTarget: { x: 1, y: 1 },
   } as unknown as import("../Match").Match;
-  hud["updateDom"](match, false);
+  const on = { ...DEFAULT_SETTINGS, notificationsEnabled: true, showShotFeedback: true };
+  hud["updateDom"](match, false, on);
   expect(hud.root.querySelector(".hud-toast")?.textContent).toContain(mobile ? "TAP TO SKIP" : "SPACE TO SKIP");
   for (const power of [.2, .5, .8]) {
     match.shootCharge = power;
-    hud["updateDom"](match, false);
+    for (const options of [DEFAULT_SETTINGS, { ...on, notificationsEnabled: false }, { ...on, showShotFeedback: false }]) {
+      hud["updateDom"](match, false, options);
+      expect(hud.root.querySelector<HTMLElement>(".hud-shot")!.hidden).toBe(true);
+    }
+    hud["updateDom"](match, false, on);
     expect(hud.root.querySelector<HTMLElement>(".hud-shot")!.hidden).toBe(mobile);
     if (mobile) {
       expect(hud.root.querySelector<HTMLElement>(".hud-toast")!.hidden).toBe(true);
@@ -142,17 +148,43 @@ it.each(["CORNER", "PENALTY", "FREE_KICK", "GOAL_KICK", "THROW_IN"])("switches o
     cameraToast: state.replace("_", state === "THROW_IN" ? "-" : " "), cameraToastT: 1, state,
   } as unknown as import("../Match").Match;
   const shown = () => hud.root.querySelector<HTMLElement>(".hud-auto:not([hidden])");
-  hud["updateDom"](match, false);
+  const on = { ...DEFAULT_SETTINGS, notificationsEnabled: true };
+  const off = { ...on, showRestartNotifications: false };
+  hud["updateDom"](match, false, on);
   expect(shown()?.dataset.team).toBe("ARG");
-  hud["updateDom"](match, false, false);
+  hud["updateDom"](match, false, off);
   expect(shown()).toBeNull();
   match.cameraToastT = 0;
-  hud["updateDom"](match, false, false);
+  hud["updateDom"](match, false, off);
   expect(shown()).toBeNull();
-  hud["updateDom"](match, false, true);
+  hud["updateDom"](match, false, on);
   expect(shown()?.dataset.team).toBe("ARG");
   match.cameraToastT = 1;
   match.cameraToast = "LINE-UP UPDATED";
-  hud["updateDom"](match, false, false);
+  hud["updateDom"](match, false, off);
   expect(shown()?.textContent).toBe("LINE-UP UPDATED");
+  hud["updateDom"](match, false, { ...off, showTacticalNotifications: false });
+  expect(shown()).toBeNull();
+  hud["updateDom"](match, false, DEFAULT_SETTINGS);
+  expect(shown()).toBeNull();
+});
+
+it("clears both active substitution banners when muted and respects their own switch", () => {
+  const hud = new MatchHUD(document.createElement("div"), true);
+  const team = { record: { abbreviation: "ARG" } };
+  const match = {
+    home: team, away: team, clock: { display: () => "61:00" }, state: "PLAYING",
+    ball: { x: 0, z: 0 }, allPlayers: () => [], cameraToast: "", cameraToastT: 0,
+    subAnnouncements: ["home", "away"].map(side => ({
+      side, teamColor: "#114433", age: 1, offName: "Off", offNumber: 10, onName: "On", onNumber: 12,
+    })),
+  } as unknown as import("../Match").Match;
+  const visible = () => hud.root.querySelectorAll(".hud-sub:not([hidden])").length;
+  const enabled = { ...DEFAULT_SETTINGS, notificationsEnabled: true };
+  hud["updateDom"](match, false, enabled);
+  expect(visible()).toBe(2);
+  hud["updateDom"](match, false, DEFAULT_SETTINGS);
+  expect(visible()).toBe(0);
+  hud["updateDom"](match, false, { ...enabled, showSubNotifications: false });
+  expect(visible()).toBe(0);
 });

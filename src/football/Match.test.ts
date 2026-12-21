@@ -62,11 +62,13 @@ describe("match clock", () => {
     clock.update(clock.injuryAllowance, FootballState.PLAYING);
     expect(clock.halfTimeDue).toBe(true);
     clock.startSecondHalf();
-    expect(clock.display()).toBe("2ND 0:00");
-    clock.update(300, FootballState.PLAYING);
+    expect(clock.display()).toBe("2ND 45:00");
+    clock.update(150, FootballState.PLAYING);
+    expect(clock.display()).toBe("2ND 67:30");
+    clock.update(150, FootballState.PLAYING);
     clock.update(clock.injuryAllowance, FootballState.PLAYING);
     expect(clock.fullTime).toBe(true);
-    expect(clock.display()).toBe("2ND 45:00 +2");
+    expect(clock.display()).toBe("2ND 90:00 +2");
   });
 
   it("extends injury time when fouls are added", () => {

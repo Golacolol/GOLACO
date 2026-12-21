@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import type { FlickBallState } from "./FlickBall";
-import type { FlickFigureState } from "./FlickFigure";
+import { FLICK_MAX_POWER, pullLengthForPower, type FlickFigureState } from "./FlickFigure";
 import { FLICK_PITCH, type FlickPitchDims } from "./FlickPitch";
 
 interface FigureMesh {
@@ -27,7 +27,7 @@ export class FlickVisual {
   readonly group = new THREE.Group();
   private ballMesh: THREE.Mesh;
   private figures = new Map<string, FigureMesh>();
-  private aimLine: THREE.Line;
+  private aimLine: THREE.Mesh<THREE.BoxGeometry, THREE.MeshBasicMaterial>;
   private aimRing: THREE.Mesh;
   private dims: FlickPitchDims;
   private homeColor: number;
@@ -51,8 +51,10 @@ export class FlickVisual {
     this.ballMesh.name = "flickBall";
     this.group.add(this.ballMesh);
 
-    const aimMat = new THREE.LineBasicMaterial({ color: 0xffe08a, transparent: true, opacity: 0.85 });
-    this.aimLine = new THREE.Line(new THREE.BufferGeometry(), aimMat);
+    const aimMat = new THREE.MeshBasicMaterial({ color: 0xffe08a, transparent: true, opacity: .93, depthTest: false, depthWrite: false });
+    this.aimLine = new THREE.Mesh(new THREE.BoxGeometry(1,.04,.62), aimMat);
+    this.aimLine.name = "strikeBar";
+    this.aimLine.renderOrder = 10;
     this.aimLine.visible = false;
     this.group.add(this.aimLine);
 
@@ -258,11 +260,16 @@ export class FlickVisual {
 
     if (aim) {
       const y = this.dims.playY + 0.08;
-      const pts = new Float32Array([aim.fromX, y, aim.fromZ, aim.toX, y, aim.toZ]);
-      this.aimLine.geometry.setAttribute("position", new THREE.BufferAttribute(pts, 3));
-      this.aimLine.geometry.computeBoundingSphere();
-      this.aimLine.visible = true;
-      const pull = Math.hypot(aim.toX - aim.fromX, aim.toZ - aim.fromZ);
+      const dx = aim.toX-aim.fromX, dz = aim.toZ-aim.fromZ;
+      const pull = Math.hypot(dx,dz);
+      const power = Math.min(1,pull/pullLengthForPower(FLICK_MAX_POWER));
+      const length = 12*power;
+      const angle = Math.atan2(dz,dx);
+      this.aimLine.visible = pull > .01;
+      this.aimLine.scale.x = length;
+      this.aimLine.rotation.y = -angle;
+      this.aimLine.position.set(aim.fromX + Math.cos(angle)*length/2, y, aim.fromZ + Math.sin(angle)*length/2);
+      this.aimLine.material.color.setHex(power >= 1 ? 0xff8547 : 0xffe08a);
       this.aimRing.visible = true;
       this.aimRing.position.set(aim.fromX, this.dims.playY + 0.04, aim.fromZ);
       const s = 1 + Math.min(2.5, pull * 0.08);
@@ -274,6 +281,8 @@ export class FlickVisual {
   }
 
   dispose(): void {
+    this.aimLine.geometry.dispose();
+    this.aimLine.material.dispose();
     this.group.removeFromParent();
   }
 }

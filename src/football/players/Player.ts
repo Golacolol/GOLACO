@@ -90,6 +90,7 @@ export class Player {
   shieldTime = 0;
   shieldCooldown = 0;
   keeperReset = 0;
+  cornerRally?: { elapsed: number; target: Player | undefined; flank: number };
   slideStartDistance = 0;
   slideFoot = 1;
   /** After a header — blocks chain-heading the same flight / immediate re-headers. */

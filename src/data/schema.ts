@@ -221,7 +221,7 @@ export interface FixtureRecord {
   awayLineupId?: string;
   gameplayModeDefault?: "REAL" | "ARCADE";
   timeOfDay?: "DAY" | "EVENING" | "NIGHT";
-  weather?: import("../football/environment/Environment").Weather;
+  weather?: import("../football/environment/Environment").WeatherChoice;
   played?: boolean;
   homeScore?: number;
   awayScore?: number;

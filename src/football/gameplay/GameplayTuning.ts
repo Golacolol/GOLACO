@@ -122,3 +122,20 @@ export const MODE_BLURBS: Record<GameplayMode, string> = {
   FLICK: "Subbuteo Flickball — pull back and flick. You keep your GK vs AI.",
   MITEAM: "Build a User XI from silver packs, then play friendlies.",
 };
+
+
+export const MATCH_LEVELS = ["EASY", "NORMAL", "HARD"] as const;
+export type MatchLevel = typeof MATCH_LEVELS[number];
+
+export function opponentTuning(base: GameplayTuning, level: MatchLevel): GameplayTuning {
+  if (level === "NORMAL") return base;
+  const easy = level === "EASY";
+  return {
+    ...base,
+    passErrorMultiplier: base.passErrorMultiplier * (easy ? 1.45 : .78),
+    shotErrorMultiplier: base.shotErrorMultiplier * (easy ? 1.35 : .8),
+    firstTouchErrorMultiplier: base.firstTouchErrorMultiplier * (easy ? 1.25 : .85),
+    counterPressWindowMultiplier: base.counterPressWindowMultiplier * (easy ? .65 : 1.25),
+    counterPressAggressionMultiplier: base.counterPressAggressionMultiplier * (easy ? .72 : 1.2),
+  };
+}

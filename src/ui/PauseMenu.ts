@@ -1,3 +1,4 @@
+import type { FlickMatchConfig } from "../football/flick/FlickSetup";
 import { fitGameTitle } from "./GameTitle";
 import type { Match } from "../football/Match";
 
@@ -20,7 +21,7 @@ export class PauseMenu {
   note = "";
   audioEnabled = true;
   onscreenControls = false;
-  showMatchDetails = true;
+  notificationsEnabled = false;
 
   constructor(parent: HTMLElement) {
     this.root = document.createElement("div");
@@ -39,9 +40,17 @@ export class PauseMenu {
     return this.items[this.selected] ?? this.items[0] ?? { action: "resume", label: "Resume" };
   }
 
-  render(match?: Match | null): void {
+  render(match?: Match | null, flick?: FlickMatchConfig): void {
     this.root.hidden = false;
     this.items = this.buildItems(match ?? null);
+    if (flick) {
+      this.items = this.items.filter(item => item.action !== "formation");
+      this.items.push(
+        { action: "walls", label: "Walls", pressed: flick.walls, icon: '<path d="M3 3v18M21 3v18M6 17l11-6-9-5m0 5V6h5"/>' },
+        { action: "guide", label: "Aim bar", pressed: flick.guide, icon: '<circle cx="5" cy="19" r="3"/><path d="M8 16 20 4m-9 0h9v9"/>' },
+        { action: "hints", label: "Hints", pressed: flick.hints, icon: '<circle cx="12" cy="12" r="10"/><path d="M9 9a3 3 0 1 1 4 3q-1 1-1 3m0 2v1"/>' },
+      );
+    }
     if (this.selected >= this.items.length) this.selected = 0;
     const shortcuts = this.items.filter(item => item.icon);
     this.root.innerHTML = `
@@ -50,10 +59,10 @@ export class PauseMenu {
           <span class="title-line">GOLAÇO<span class="title-emoji" aria-hidden="true">⚽️</span>SOCCER</span>
         </div>
         ${this.note ? `<p class="pause-note">${this.note}</p>` : ""}
-        ${shortcuts.length ? `<div class="pause-quick" role="group" aria-label="Player settings">
+        ${shortcuts.length ? `<div class="pause-quick ${flick ? "flick-quick" : ""}" role="group" aria-label="${flick ? "Flickball" : "Player"} settings">
           ${shortcuts.map(item => `<button type="button" class="pause-toggle" data-pause="${item.action}"
             aria-label="${item.label}" title="${item.label}" aria-pressed="${item.pressed}">
-            <svg viewBox="0 0 24 24" aria-hidden="true">${item.icon}</svg>
+            <svg viewBox="0 0 24 24" aria-hidden="true">${item.icon}</svg>${flick ? `<span>${item.label} ${item.pressed ? "On" : "Off"}</span>` : ""}
           </button>`).join("")}
         </div>` : ""}
         ${this.items.filter(item => !item.icon)
@@ -113,7 +122,7 @@ export class PauseMenu {
       { action: "resume", label: "Resume" },
       { action: "audio", label: this.audioEnabled ? "Audio: On" : "Audio: Off" },
       ...(match ? [
-        { action: "details", label: `Match Details ${this.showMatchDetails ? "On" : "Off"}` },
+        { action: "notifications", label: `Notifications ${this.notificationsEnabled ? "On" : "Off"}` },
         { action: "onscreen", label: `Controls ${this.onscreenControls ? "On" : "Off"}` },
       ] : []),
       { action: "formation", label: "Formation" },

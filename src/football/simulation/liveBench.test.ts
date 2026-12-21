@@ -1,4 +1,4 @@
-import { longGoalKick, keeperOutletAimPoint } from "../ai/GoalkeeperAI";
+import { parryBall, longGoalKick, keeperOutletAimPoint } from "../ai/GoalkeeperAI";
 import { motionCopy, stepBall } from "../ball/BallPhysics";
 import { SHOT_PEAK } from "../controls/ShotCharge";
 import { GOAL_HEIGHT, GOAL_WIDTH, HALF_LENGTH, HALF_WIDTH } from "../constants";
@@ -279,14 +279,33 @@ describe("60 Hz match regression", () => {
 
 describe("watching a live fixture", () => {
   beforeAll(installCanvasStub);
-  async function watchFixture(venueId = "home_park") {
+  async function watchFixture(venueId = "home_park", matchLevel: "EASY" | "NORMAL" | "HARD" = "NORMAL") {
     const db = await GameDatabase.load(new SaveManager());
     const fixture = buildLabFixture(db,"classic_arsenal_2003_04","classic_chelsea_2004_05",180,"watch");
     fixture.venueId = venueId;
     return new Match(new THREE.Scene(),new MatchCamera(1),db,{
-      fixture,preferredPlayerId:"",userSide:"home",autoplay:true,gameplayMode:"REAL",graphicsPreset:"LOW",
+      fixture,matchLevel,preferredPlayerId:"",userSide:"home",autoplay:true,gameplayMode:"REAL",graphicsPreset:"LOW",
     },new EventBus());
   }
+
+  it.each(["EASY","NORMAL","HARD"] as const)("applies %s only to the live opponent", async level=>{
+    const m=await watchFixture("home_park",level);
+    try {
+      expect(m["tuningForSide"]("away")).toBe(m.tuning);
+      m.autoplay=false;
+      for (const side of ["home","away"] as const) {
+        m.userSide=side;
+        expect(m["tuningForSide"](side)).toBe(m.tuning);
+        const cpu=m["tuningForSide"](side==="home"?"away":"home");
+        expect(cpu.maxSpeedMultiplier).toBe(m.tuning.maxSpeedMultiplier);
+        const direction=level==="EASY"?1:level==="HARD"?-1:0;
+        expect(Math.sign(cpu.passErrorMultiplier-m.tuning.passErrorMultiplier)).toBe(direction);
+        expect(Math.sign(cpu.shotErrorMultiplier-m.tuning.shotErrorMultiplier)).toBe(direction);
+        expect(Math.sign(m.tuning.counterPressWindowMultiplier-cpu.counterPressWindowMultiplier)).toBe(direction);
+        expect(Math.sign(m["decisionDelay"]-1)).toBe(direction);
+      }
+    } finally { m.dispose(); }
+  });
 
   it.each(["home", "away"] as const)("sends two %s teammates to press and keeps manual control", async side => {
     const m = await watchFixture();
@@ -713,6 +732,30 @@ describe("watching a live fixture", () => {
         expect(receiver.reception?.x).toBeGreaterThan(0);
       } finally {match.dispose();}
     });
+  });
+
+  it.each([1,-1])("rallies the defence after turning a shot behind at end %i",async end=>{
+    const m=await watchFixture();
+    try {
+      m.startPlay();
+      m["clearOwner"]();
+      const gk=end>0?m.away.gk():m.home.gk();
+      Object.assign(m.ball,{x:end*(HALF_LENGTH-1),z:2,y:1,vx:end*23,vz:0});
+      parryBall(gk,m.ball);
+      Object.assign(m.ball,{x:end*(HALF_LENGTH+.25),z:9});
+      m["checkRestarts"]();
+      expect(m.state).toBe(FootballState.CORNER);
+      gk.diveTimer=0;
+      gk.getUpTimer=gk.getUpDuration=.3;
+      const idle=new InputIntent();
+      m.update(1/60,idle);
+      expect(gk.cornerRally?.elapsed).toBe(0);
+      for(let i=0;i<65;i++) m.update(1/60,idle);
+      expect(gk.cornerRally?.elapsed).toBeGreaterThan(.7);
+      expect(gk.cornerRally?.target?.side).toBe(gk.side);
+      for(let i=0;i<1500 && m.state===FootballState.CORNER;i++) m.update(1/60,idle);
+      expect(gk.cornerRally).toBeUndefined();
+    } finally {m.dispose();}
   });
 
   it("contests box deliveries from both flanks",async()=>{

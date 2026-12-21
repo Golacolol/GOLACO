@@ -1030,6 +1030,50 @@ export function updatePlayerAnimation(player: Player, dt: number, time: number):
   previous[18] = rig.rightLeg.rotation.z = lerp(previous[18],spread-reach*beat,blend);
   mesh.rotation.x = mesh.rotation.z = 0;
   applyStudioMotion(player,rig,dt);
+  if (player.cornerRally && !player.keeperGrounded && !player.hasBall)
+    directCornerDefence(player, rig, player.cornerRally);
+}
+
+/** Keep the keeper's footwork intact while the upper body organises the box. */
+function directCornerDefence(p: Player, rig: InternalRig, rally: NonNullable<Player["cornerRally"]>): void {
+  const t = rally.elapsed;
+  const ease = THREE.MathUtils.smoothstep;
+  const { leftArm, rightArm, leftFore, rightFore, torso, head } = rig;
+  if (t < 1.14) {
+    // Two sharp contacts at chest height, with a slower opening between them.
+    const weight = ease(t,0,.23) * (1-ease(t,.88,1.14));
+    const contact = 1-ease(Math.min(Math.abs(t-.38), Math.abs(t-.76)),.024,.185);
+    const spread = .47-.53*contact;
+    leftArm.rotation.set(lerp(leftArm.rotation.x,-.94,weight),.48*weight*contact,lerp(leftArm.rotation.z,-spread,weight));
+    rightArm.rotation.set(lerp(rightArm.rotation.x,-.94,weight),-.48*weight*contact,lerp(rightArm.rotation.z,spread,weight));
+    leftFore.rotation.x = lerp(leftFore.rotation.x,-1.45,weight);
+    rightFore.rotation.x = lerp(rightFore.rotation.x,-1.45,weight);
+    torso.rotation.x -= .1*weight;
+    head.rotation.x -= .16*weight;
+    return;
+  }
+
+  // Beckon the line forward, then turn and point. On long collections
+  // repeat the instructions with a pause to watch the corner taker.
+  const phase = (t-1.14) % 4.1;
+  const beckon = ease(phase,0,.27)*(1-ease(phase,.59,.95));
+  const point = ease(phase,.7,1.12)*(1-ease(phase,2.24,2.72));
+  const look = ease(phase,.52,.95)*(1-ease(phase,2.34,3.1));
+  const target = rally.target;
+  const yaw = Math.atan2((target?.x ?? p.x+p.attackSign*6)-p.x, (target?.z ?? -rally.flank*4)-p.z) - p.facing;
+  const direction = clamp(Math.atan2(Math.sin(yaw),Math.cos(yaw)),-1.65,1.65);
+  const arm = direction < 0 ? leftArm : rightArm;
+  const fore = direction < 0 ? leftFore : rightFore;
+  torso.rotation.y += direction*.32*look;
+  head.rotation.y = lerp(head.rotation.y,direction*.56,look);
+  head.rotation.x -= .17*beckon + .08*look;
+  leftArm.rotation.z = lerp(leftArm.rotation.z,-1.15,beckon);
+  rightArm.rotation.z = lerp(rightArm.rotation.z,1.15,beckon);
+  leftArm.rotation.x = lerp(leftArm.rotation.x,-1.42,beckon);
+  rightArm.rotation.x = lerp(rightArm.rotation.x,-1.42,beckon);
+  arm.rotation.x = lerp(arm.rotation.x,-1.76,point);
+  arm.rotation.z = lerp(arm.rotation.z,direction*.68,point);
+  fore.rotation.x = lerp(fore.rotation.x,-.08,point);
 }
 
 function animateTarget(player: Player, dt: number, _time: number): void {

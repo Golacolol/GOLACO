@@ -1,3 +1,4 @@
+import type { MatchNotifications } from "../../core/SaveManager";
 import { SHOT_LIMIT, shotPercent } from "../controls/ShotCharge";
 import type { Match } from "../Match";
 import { FootballState } from "../FootballState";
@@ -54,6 +55,7 @@ export class MatchHUD {
   }
 
   show(): void {
+    if (this.root.hidden) this.lastDom = -Infinity;
     this.root.hidden = false;
   }
 
@@ -144,7 +146,7 @@ export class MatchHUD {
     el.classList.toggle("fade-out", fading);
   }
 
-  render(match: Match, autoplay: boolean, notifications = true): void {
+  render(match: Match, autoplay: boolean, notifications: MatchNotifications): void {
     if (!this.built) this.build();
     const now = performance.now();
     if (now - this.lastDom > 70 || this.lastState !== match.state) {
@@ -156,7 +158,7 @@ export class MatchHUD {
     this.drawRadar(match);
   }
 
-  private updateDom(match: Match, _autoplay: boolean, notifications = true): void {
+  private updateDom(match: Match, _autoplay: boolean, notifications: MatchNotifications): void {
     const ceremony = match.state === FootballState.GOAL_CELEBRATION ||
       match.state === FootballState.HALF_TIME || match.state === FootballState.FULL_TIME;
     this.scoreEl.hidden = ceremony || this.externalScore;
@@ -175,11 +177,14 @@ export class MatchHUD {
     const restart = isRestartState(match.state) && match.practice !== "spot";
     const mobileStrike = this.mobile && match.shootCharge > 0;
     const restartToast = /^(CORNER|FREE KICK|PENALTY|GOAL KICK|THROW-IN|OFFSIDE|BALL RETURNED)( ·|$)/.test(match.cameraToast);
-    this.toastEl.hidden = ceremony || mobileStrike || match.cameraToastT <= 0 || (!notifications && restartToast);
+    const enabled = notifications.notificationsEnabled;
+    const showRestarts = enabled && notifications.showRestartNotifications;
+    const showToast = restartToast ? showRestarts : enabled && notifications.showTacticalNotifications;
+    this.toastEl.hidden = !showToast || ceremony || mobileStrike || match.cameraToastT <= 0;
     this.toastEl.textContent = this.mobile
       ? match.cameraToast.replace("SPACE TO SKIP", "TAP TO SKIP").replace(" · X TO SHOOT", "")
       : match.cameraToast;
-    this.bannerEl.hidden = !notifications || mobileStrike || !restart || !this.toastEl.hidden;
+    this.bannerEl.hidden = !showRestarts || mobileStrike || !restart || !this.toastEl.hidden;
     this.bannerEl.textContent = isRestartState(match.state) ? restartLabel(match.state) : "";
     const side = restart && match.restartSide;
     for (const el of [this.toastEl, this.bannerEl]) {
@@ -192,7 +197,7 @@ export class MatchHUD {
       } else delete el.dataset.team;
     }
     this.ftEl.hidden = true;
-    this.shotEl.hidden = this.mobile || !match.shotTarget || !match.shootCharge;
+    this.shotEl.hidden = !enabled || !notifications.showShotFeedback || ceremony || this.mobile || !match.shotTarget || !match.shootCharge;
     if (!this.shotEl.hidden) {
       const late = match.shotFading || match.shootCharge > SHOT_LIMIT;
       this.shotEl.classList.toggle("hot",late);
@@ -210,8 +215,9 @@ export class MatchHUD {
     this.fillCard(this.awayEl, focus.away, match, true);
     this.fillSheet(this.homeSheet, focus.home, match, false);
     this.fillSheet(this.awaySheet, focus.away, match, true);
-    this.syncSubBanner(this.homeSubEl, match.subAnnouncements.find((a) => a.side === "home") ?? null);
-    this.syncSubBanner(this.awaySubEl, match.subAnnouncements.find((a) => a.side === "away") ?? null);
+    const subs = enabled && notifications.showSubNotifications ? match.subAnnouncements : [];
+    this.syncSubBanner(this.homeSubEl, subs.find((a) => a.side === "home") ?? null);
+    this.syncSubBanner(this.awaySubEl, subs.find((a) => a.side === "away") ?? null);
   }
 
   private syncSubBanner(el: HTMLElement, ann: SubAnnouncement | null): void {

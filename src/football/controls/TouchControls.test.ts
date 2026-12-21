@@ -310,6 +310,25 @@ describe("mobile match controls", () => {
     expect(frame().passHeld).toBe(true);
   });
 
+  it("keeps stick direction and button actions when mirrored on the right", () => {
+    touch.setMirrored(true);
+    touch.sync(true, false, true);
+    expect(touch.root.classList.contains("mirrored")).toBe(true);
+    vi.mocked(pad.querySelector(".touch-ring")!.getBoundingClientRect).mockReturnValue(new DOMRect(600,0,100,100));
+    pointer(pad,"pointerdown",1,700);
+    pointer(key("pass"),"pointerdown",2);
+    expect(frame()).toMatchObject({moveX:1,passHeld:true});
+    pointer(pad,"pointermove",1,600);
+    expect(frame().moveX).toBe(-1);
+    pointer(key("pass"),"pointerup",2);
+    pointer(pad,"pointerup",1);
+    touch.sync(false,false);
+    touch.sync(true,true,true);
+    expect(touch.root.classList.contains("mirrored")).toBe(true);
+    touch.setMirrored(false);
+    expect(touch.root.classList.contains("mirrored")).toBe(false);
+  });
+
   it("waits for the last action finger even across possession changes", () => {
     touch.sync(true,true,true);
     const x = key("press"), circle = key("double");

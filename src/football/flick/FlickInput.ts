@@ -9,6 +9,8 @@ export interface FlickAimState {
   active: boolean;
   cancelled: boolean;
   pause: boolean;
+  zoom: number;
+  press: {x:number; z:number} | null;
   cycleView: boolean;
 }
 
@@ -20,6 +22,8 @@ export function createFlickAimState(): FlickAimState {
     active: false,
     cancelled: false,
     pause: false,
+    zoom: 0,
+    press: null,
     cycleView: false,
   };
 }
@@ -73,8 +77,11 @@ export class FlickInput {
   private bound = false;
 
   private onKeyDown = (e: KeyboardEvent): void => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
     this.keys.add(e.code);
-    if (e.code === "Escape") this.aim.pause = true;
+    if (e.key === "+" || e.code === "Equal" || e.code === "NumpadAdd") this.aim.zoom += .12;
+    if (e.key === "-" || e.code === "Minus" || e.code === "NumpadSubtract") this.aim.zoom -= .12;
+    if (e.code === "Escape" && !e.defaultPrevented) this.aim.pause = true;
     if (e.code === "KeyV") this.aim.cycleView = true;
   };
 
@@ -106,6 +113,7 @@ export class FlickInput {
     if (!hit) return;
     this.aim.dragX = hit.x;
     this.aim.dragZ = hit.z;
+    this.aim.press = { x:hit.x, z:hit.z };
     this.aim.active = true;
     this.aim.cancelled = false;
     (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
@@ -124,9 +132,19 @@ export class FlickInput {
   private onPointerUp = (e: PointerEvent): void => {
     if (e.button !== 0) return;
     if (!this.aim.active) return;
-    // Keep active until match consumes release via consumeRelease().
+    this.onPointerMove(e);
     this.aim.active = false;
   };
+
+  private onCancel = (): void => {
+    this.clearSelection();
+    this.aim.cancelled = true;
+  };
+
+  reset(): void {
+    this.keys.clear();
+    this.aim = createFlickAimState();
+  }
 
   private onContextMenu = (e: Event): void => {
     e.preventDefault();
@@ -142,6 +160,7 @@ export class FlickInput {
     window.addEventListener("keyup", this.onKeyUp);
     canvas.addEventListener("pointerdown", this.onPointerDown);
     canvas.addEventListener("pointermove", this.onPointerMove);
+    canvas.addEventListener("pointercancel", this.onCancel);
     canvas.addEventListener("pointerup", this.onPointerUp);
     canvas.addEventListener("contextmenu", this.onContextMenu);
   }
@@ -152,6 +171,7 @@ export class FlickInput {
     window.removeEventListener("keyup", this.onKeyUp);
     this.canvas?.removeEventListener("pointerdown", this.onPointerDown);
     this.canvas?.removeEventListener("pointermove", this.onPointerMove);
+    this.canvas?.removeEventListener("pointercancel", this.onCancel);
     this.canvas?.removeEventListener("pointerup", this.onPointerUp);
     this.canvas?.removeEventListener("contextmenu", this.onContextMenu);
     this.bound = false;
@@ -161,6 +181,8 @@ export class FlickInput {
   /** Snapshot for this frame; clears one-shot flags. */
   poll(): FlickAimState {
     const out = { ...this.aim };
+    this.aim.zoom = 0;
+    this.aim.press = null;
     this.aim.pause = false;
     this.aim.cycleView = false;
     this.aim.cancelled = false;
@@ -196,6 +218,7 @@ export class FlickInput {
   }
 
   clearSelection(): void {
+    this.aim.press = null;
     this.aim.figureId = null;
     this.aim.active = false;
   }

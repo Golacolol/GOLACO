@@ -800,6 +800,7 @@ export function parryBall(gk: Player, ball: Ball, reach = 1.5, punch = false, op
   ball.ownerId = null;
   ball.lastTouchId = gk.id;
   ball.lastTouchSide = gk.side;
+  ball.parriedBy = punch ? null : gk.id;
   gk.keeperReset = 1.55;
   ball.spinY *= .23;
   // Better reflexes recover faster for a second save on the rebound.

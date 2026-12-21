@@ -1,7 +1,7 @@
 import type { FixtureRecord, TeamRecord } from "../data/schema";
 import type { GameDatabase } from "../core/Database";
 import { MODE_BLURBS, type GameplayMode } from "../football/gameplay/GameplayTuning";
-import { clampWeatherForTime, weatherAllowedAt, type TimeOfDay, type Weather } from "../football/environment/Environment";
+import { clampWeatherForTime, weatherChoicesAt, type TimeOfDay, type WeatherChoice } from "../football/environment/Environment";
 import { clampMatchDuration } from "../football/constants";
 
 export const LEAGUE_LABEL: Record<string, string> = {
@@ -19,7 +19,7 @@ export interface MatchSetupValues {
   venueId: string;
   gameplayMode: GameplayMode;
   timeOfDay: TimeOfDay;
-  weather: Weather;
+  weather: WeatherChoice;
   durationSeconds: number;
 }
 
@@ -47,9 +47,9 @@ export function groupedTeamOptionsHtml(teams: TeamRecord[], currentId: string): 
     .join("");
 }
 
-export function weatherOptionsHtml(timeOfDay: TimeOfDay, weather: Weather): string {
+export function weatherOptionsHtml(timeOfDay: TimeOfDay, weather: WeatherChoice): string {
   const cur = clampWeatherForTime(timeOfDay, weather);
-  return weatherAllowedAt(timeOfDay)
+  return weatherChoicesAt(timeOfDay)
     .map((w) => `<option ${w === cur ? "selected" : ""}>${w}</option>`)
     .join("");
 }
@@ -57,7 +57,7 @@ export function weatherOptionsHtml(timeOfDay: TimeOfDay, weather: Weather): stri
 export function bindTimeWeatherSelects(timeEl: HTMLSelectElement, weatherEl: HTMLSelectElement): void {
   timeEl.addEventListener("change", () => {
     const time = timeEl.value as TimeOfDay;
-    weatherEl.innerHTML = weatherOptionsHtml(time, weatherEl.value as Weather);
+    weatherEl.innerHTML = weatherOptionsHtml(time, weatherEl.value as WeatherChoice);
   });
 }
 
@@ -146,7 +146,7 @@ export class MatchSetup {
       timeOfDay: (this.root.querySelector("#ms-time") as HTMLSelectElement).value as TimeOfDay,
       weather: clampWeatherForTime(
         (this.root.querySelector("#ms-time") as HTMLSelectElement).value as TimeOfDay,
-        (this.root.querySelector("#ms-weather") as HTMLSelectElement).value as Weather,
+        (this.root.querySelector("#ms-weather") as HTMLSelectElement).value as WeatherChoice,
       ),
       durationSeconds: clampMatchDuration(Number((this.root.querySelector("#ms-dur") as HTMLInputElement).value)),
     };

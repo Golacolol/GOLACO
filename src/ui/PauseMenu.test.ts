@@ -24,13 +24,13 @@ it("shows the current onscreen setting for football matches", () => {
   const toggle = () => menu.root.querySelector('[data-pause="onscreen"]');
   menu.render({} as Match);
   expect(toggle()?.textContent).toBe("Controls Off");
-  const details = () => menu.root.querySelector('[data-pause="details"]');
-  expect(details()?.textContent).toBe("Match Details On");
-  menu.showMatchDetails = false;
+  const notifications = () => menu.root.querySelector('[data-pause="notifications"]');
+  expect(notifications()?.textContent).toBe("Notifications Off");
+  menu.notificationsEnabled = true;
   menu.onscreenControls = true;
   menu.render({} as Match);
   expect(toggle()?.textContent).toBe("Controls On");
-  expect(details()?.textContent).toBe("Match Details Off");
+  expect(notifications()?.textContent).toBe("Notifications On");
   menu.render(null);
   expect(toggle()).toBeNull();
 });
@@ -40,11 +40,17 @@ it("remembers both explicit choices and leaves new saves on device defaults", ()
   vi.stubGlobal("localStorage", { getItem: values.get.bind(values), setItem: values.set.bind(values) });
   const save = new SaveManager();
   expect(save.data.settings.onscreenControls).toBeUndefined();
+  expect(save.data.settings.notificationsEnabled).toBe(false);
+  expect(save.data.settings.showShotFeedback).toBe(false);
   for (const enabled of [true, false]) {
+    save.data.settings.notificationsEnabled = enabled;
+    save.data.settings.showShotFeedback = !enabled;
     save.data.settings.showRestartNotifications = enabled;
     save.data.settings.onscreenControls = enabled;
     save.data.settings.showMatchShortcuts = !enabled;
     save.save();
+    expect(new SaveManager().data.settings.notificationsEnabled).toBe(enabled);
+    expect(new SaveManager().data.settings.showShotFeedback).toBe(!enabled);
     expect(new SaveManager().data.settings.showMatchShortcuts).toBe(!enabled);
     expect(new SaveManager().data.settings.showRestartNotifications).toBe(enabled);
     expect(new SaveManager().data.settings.onscreenControls).toBe(enabled);
@@ -56,10 +62,10 @@ it("combines shortcuts and notifications in one match-only row", () => {
   const menu = new PauseMenu(document.createElement("div"));
   menu.render({} as Match);
   expect(menu.root.querySelector('[data-pause="selection"]')).toBeNull();
-  expect(menu.root.querySelectorAll('[data-pause="details"]')).toHaveLength(1);
-  expect(menu.root.querySelector('[data-pause="notifications"], [data-pause="shortcuts"]')).toBeNull();
+  expect(menu.root.querySelectorAll('[data-pause="notifications"]')).toHaveLength(1);
+  expect(menu.root.querySelector('[data-pause="details"], [data-pause="shortcuts"]')).toBeNull();
   menu.render(null);
-  expect(menu.root.querySelector('[data-pause="details"]')).toBeNull();
+  expect(menu.root.querySelector('[data-pause="notifications"]')).toBeNull();
 });
 
 it("puts match shortcuts above Resume without changing the default selection", () => {

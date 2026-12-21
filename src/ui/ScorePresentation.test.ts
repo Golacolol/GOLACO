@@ -3,6 +3,7 @@ import { expect, it } from "vitest";
 import { MatchHUD } from "../football/ui/MatchHUD";
 import type { Match } from "../football/Match";
 import { MatchCard } from "./MatchCard";
+import { DEFAULT_SETTINGS } from "../core/SaveManager";
 import { FootballState } from "../football/FootballState";
 import teams from "../../public/data/teams.json";
 
@@ -19,7 +20,7 @@ it("shows one live score, highlights the latest goal and keeps both scorer lists
     cameraToastT:1, cameraToast:"Camera", allPlayers:()=>[],ball:{x:0,z:0}, subAnnouncements:[],
   } as unknown as Match;
   hud.show();
-  hud["updateDom"](match,false);
+  hud["updateDom"](match,false,DEFAULT_SETTINGS);
   const score=parent.querySelector<HTMLElement>(".hud-score")!;
   expect(score.hidden).toBe(false);
   expect(score.querySelector(".clock")?.textContent).toContain("+2");
@@ -30,7 +31,7 @@ it("shows one live score, highlights the latest goal and keeps both scorer lists
   expect(card.root.querySelector(".match-card-score")).toBe(numbers);
   expect(card.root.querySelector(".match-card-clock")?.textContent).toContain("+2");
   match.state=FootballState.GOAL_CELEBRATION;
-  hud["updateDom"](match,false);
+  hud["updateDom"](match,false,DEFAULT_SETTINGS);
   card.show(match,"goal");
   expect(score.hidden).toBe(true);
   expect(card.root.classList.contains("compact")).toBe(false);

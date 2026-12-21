@@ -38,21 +38,24 @@ export class FlickCamera {
     const baseH = cover / (2 * halfV);
     const h = baseH / this.zoom;
     const y0 = dims.playY;
+    // At close zoom keep the touchlines and goal mouths reachable.
+    const follow = THREE.MathUtils.smoothstep(this.zoom,1,2.2)*.72;
+    const x = ballX*follow, z = ballZ*follow;
 
     if (this.view === "BIRD") {
       this.camera.up.copy(this.upBird);
-      this.camera.position.set(ballX * 0.04, h, ballZ * 0.04);
-      this.look.set(ballX * 0.08, y0, ballZ * 0.08);
+      this.camera.position.set(x + ballX * 0.04, h, z + ballZ * 0.04);
+      this.look.set(x + ballX * 0.08, y0, z + ballZ * 0.08);
       this.camera.lookAt(this.look);
     } else if (this.view === "BIRD_TILT") {
       this.camera.up.set(0, 1, 0);
-      this.camera.position.set(ballX * 0.05, h * 0.82, h * 0.42 + ballZ * 0.03);
-      this.look.set(ballX * 0.1, y0, ballZ * 0.06);
+      this.camera.position.set(x + ballX * 0.05, h * 0.82, z + h * 0.42 + ballZ * 0.03);
+      this.look.set(x + ballX * 0.1, y0, z + ballZ * 0.06);
       this.camera.lookAt(this.look);
     } else {
       this.camera.up.set(0, 1, 0);
-      this.camera.position.set(0, h * 0.38, dims.width * 0.72 + h * 0.08);
-      this.look.set(ballX * 0.12, y0, 0);
+      this.camera.position.set(x, h * 0.38, z + dims.width * 0.72 + h * 0.08);
+      this.look.set(x + ballX * 0.12, y0, z);
       this.camera.lookAt(this.look);
     }
   }

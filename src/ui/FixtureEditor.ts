@@ -1,7 +1,7 @@
 import type { GameDatabase } from "../core/Database";
 import type { FixtureRecord } from "../data/schema";
 import { bindTimeWeatherSelects, groupedTeamOptionsHtml, weatherOptionsHtml } from "./MatchSetup";
-import { clampWeatherForTime, type TimeOfDay, type Weather } from "../football/environment/Environment";
+import { clampWeatherForTime, type TimeOfDay, type WeatherChoice } from "../football/environment/Environment";
 
 export class FixtureEditor {
   readonly root: HTMLElement;
@@ -46,7 +46,7 @@ export class FixtureEditor {
           <select id="tod">${["DAY", "EVENING", "NIGHT"].map((t) => `<option ${ (f.timeOfDay ?? "EVENING") === t ? "selected" : ""}>${t}</option>`).join("")}</select>
         </label>
         <label>Weather
-          <select id="wx">${weatherOptionsHtml(f.timeOfDay ?? "EVENING", f.weather ?? "MILD")}</select>
+          <select id="wx">${weatherOptionsHtml(f.timeOfDay ?? "EVENING", f.weather ?? "FORECAST")}</select>
         </label>
         <div class="row-btns">
           <button data-act="save">Save</button>
@@ -77,7 +77,7 @@ export class FixtureEditor {
     f.timeOfDay = (this.root.querySelector("#tod") as HTMLSelectElement).value as FixtureRecord["timeOfDay"];
     f.weather = clampWeatherForTime(
       (this.root.querySelector("#tod") as HTMLSelectElement).value as TimeOfDay,
-      (this.root.querySelector("#wx") as HTMLSelectElement).value as Weather,
+      (this.root.querySelector("#wx") as HTMLSelectElement).value as WeatherChoice,
     );
     f.homeLineupId = db.defaultLineupId(f.homeTeamId) ?? f.homeLineupId;
     f.awayLineupId = db.defaultLineupId(f.awayTeamId) ?? f.awayLineupId;

@@ -52,7 +52,7 @@ import {
 } from "../football/miteam/MiTeam";
 import { MITEAM_TEAM_ID } from "./SaveManager";
 import { PauseMenu } from "../ui/PauseMenu";
-import { SettingsMenu } from "../ui/Settings";
+import { SettingsMenu, type OptionsSection } from "../ui/Settings";
 import { TeamEditor } from "../ui/TeamEditor";
 import { PlayerDatabaseEditor } from "../ui/PlayerDatabaseEditor";
 import { MatchCard } from "../ui/MatchCard";
@@ -72,7 +72,7 @@ import {
   type SimulationLabOptions,
 } from "../football/simulation/MatchSimulationLab";
 import type { EnglishLeague, FixtureRecord } from "../data/schema";
-import { weatherAllowedAt, clampWeatherForTime, resolveEnvironment, type TimeOfDay, type Weather } from "../football/environment/Environment";
+import { weatherChoicesAt, clampWeatherForTime, resolveEnvironment, type TimeOfDay, type WeatherChoice } from "../football/environment/Environment";
 import { defaultSpotKick } from "../football/practice/SpotKick";
 import { todayIso } from "../data/leagueSchedule";
 import { isEnglishLeagueCompetition, leagueForTeam } from "../football/league/Standings";
@@ -149,6 +149,7 @@ export class Game {
     setPlayerImages(this.save.data.settings.usePlayerImages !== false);
     this.ui = ui;
     this.touch = new TouchControls(ui, canvas);
+    this.touch.setMirrored(this.save.data.settings.mirrorTouchControls);
     this.canvas = canvas;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
     this.renderer.localClippingEnabled = true;
@@ -180,6 +181,14 @@ export class Game {
     if (models.size) await preloadPlayerModels([...models]);
     this.menu = new MainMenu(this.ui);
     this.menu.onEnvironment = (time,weather) => this.setMenuEnvironment(time,weather);
+    this.menu.onLevel = level => {
+      const settings = this.save.data.settings;
+      if (settings.gameplayMode === "TABLE") settings.tableDifficulty = level;
+      else if (settings.gameplayMode === "FLICK") settings.flickDifficulty = level;
+      else if (level !== "EXPERT") settings.matchLevel = level;
+      this.save.save();
+      this.resetMenuIdleTimer();
+    };
     this.menu.onHalf = (seconds) => this.setMenuHalfLength(seconds);
     this.menu.onKitChange = (choice) => {
       this.save.data.settings.menuKitChoice = choice;
@@ -344,14 +353,7 @@ export class Game {
         this.paintMainMenu();
         return;
       }
-      const optionsSection = btn.getAttribute("data-options-section") as
-        | "match"
-        | "gameplay"
-        | "controls"
-        | "audio"
-        | "display"
-        | "advanced"
-        | null;
+      const optionsSection = btn.getAttribute("data-options-section") as OptionsSection | null;
       if (this.appState === AppState.MAIN_MENU && optionsSection) {
         this.menu.openOptionsSection(optionsSection);
         this.paintMainMenu();
@@ -560,6 +562,7 @@ export class Game {
       }
       if (act === "reset") {
         this.save.resetDefaults();
+        this.touch.setMirrored(this.save.data.settings.mirrorTouchControls);
         this.input.keyboard.setBindings(this.save.data.settings.keyBindings);
         this.hud?.setBindings(this.save.data.settings.keyBindings);
         this.enterCasualFixtures();
@@ -591,6 +594,7 @@ export class Game {
   private saveCurrent(): void {
     if (this.settings.isOpen) {
       this.save.data.settings = { ...this.save.data.settings, ...this.settings.read() };
+      this.touch.setMirrored(this.save.data.settings.mirrorTouchControls);
       setPlayerImages(this.save.data.settings.usePlayerImages !== false);
       this.save.data.settings.matchDuration = clampMatchDuration(this.save.data.settings.matchDuration);
       this.save.data.settings.keyBindings = mergeKeyBindings(this.save.data.settings.keyBindings);
@@ -785,6 +789,8 @@ export class Game {
     this.menu.render(f, this.db.getTeam(f.homeTeamId), this.db.getTeam(f.awayTeamId), {
       timeOfDay: saved.timeOfDay,
       weather: saved.weather,
+      level: saved.gameplayMode === "TABLE" ? saved.tableDifficulty :
+        saved.gameplayMode === "FLICK" ? saved.flickDifficulty : saved.matchLevel,
       gameplayMode: saved.gameplayMode,
       playMode: saved.leagueProgression ? "LEAGUE" : saved.gameplayMode,
       showLeague: this.hasUserLeagueProgress(),
@@ -815,7 +821,8 @@ export class Game {
 
   private menuEnvironment() {
     const saved = this.save.data.settings;
-    return resolveEnvironment(saved.timeOfDay, saved.weather);
+    // Preview stays steady while the match weather is undecided.
+    return resolveEnvironment(saved.timeOfDay, saved.weather === "FORECAST" ? "MILD" : saved.weather);
   }
 
   private applyMenuEnvironment(): void {
@@ -825,7 +832,7 @@ export class Game {
     this.lastExposure = env.exposure;
   }
 
-  private setMenuEnvironment(time: TimeOfDay, weather: Weather): void {
+  private setMenuEnvironment(time: TimeOfDay, weather: WeatherChoice): void {
     const saved = this.save.data.settings;
     saved.timeOfDay = time;
     saved.weather = clampWeatherForTime(time, weather);
@@ -898,6 +905,9 @@ export class Game {
       opponent: draft?.opponent ?? s.flickOpponent,
       difficulty: draft?.difficulty ?? s.flickDifficulty,
       firstTo: draft?.firstTo ?? s.flickFirstTo,
+      walls: s.flickWalls,
+      guide: s.flickGuide,
+      hints: s.flickHints,
       turnBased: draft ? draft.turnBased !== false : s.flickTurnBased !== false,
       humanSide: "home",
     });
@@ -990,7 +1000,7 @@ export class Game {
       awayPrimary: away.primaryColor,
       homeKit: kits.home,
       awayKit: kits.away,
-      env: resolveEnvironment(saved.timeOfDay, saved.weather),
+      env: resolveEnvironment(saved.timeOfDay, "MILD"),
       graphicsPreset: saved.graphicsPreset ?? "HIGH",
       homeAbbr: home.abbreviation,
       awayAbbr: away.abbreviation,
@@ -1384,8 +1394,8 @@ export class Game {
     }
     const time = q.get("time") as TimeOfDay | null;
     if (time === "DAY" || time === "EVENING" || time === "NIGHT") this.save.data.settings.timeOfDay = time;
-    const weather = q.get("weather") as Weather | null;
-    if (weather && weatherAllowedAt("DAY").includes(weather)) this.save.data.settings.weather = weather;
+    const weather = q.get("weather") as WeatherChoice | null;
+    if (weather && weatherChoicesAt("DAY").includes(weather)) this.save.data.settings.weather = weather;
     this.save.data.settings.weather = clampWeatherForTime(this.save.data.settings.timeOfDay, this.save.data.settings.weather);
     if (q.get("autoplay") === "1") this.startAttract();
   }
@@ -1803,6 +1813,7 @@ export class Game {
             ? "REAL"
             : saved.gameplayMode,
         timeOfDay: saved.timeOfDay,
+        matchLevel: saved.matchLevel,
         weather: saved.weather,
         graphicsPreset: saved.graphicsPreset,
         teamControl: this.teamControl,
@@ -1853,7 +1864,7 @@ export class Game {
     this.simBannerPlayT = 0;
     this.syncSimulatorBanner(0);
     this.hud?.show();
-    this.hud?.render(this.match, this.match.autoplay, this.save.data.settings.showRestartNotifications);
+    this.hud?.render(this.match, this.match.autoplay, this.save.data.settings);
     void this.audio.startStadiumAmbience();
     if (this.practice === "spot") {
       const spot = defaultSpotKick(this.match.userSide);
@@ -1887,7 +1898,7 @@ export class Game {
   private syncSimulatorBanner(dt: number): void {
     const autoplay = !!this.match?.autoplay;
     const playing = this.appState === AppState.MATCH || this.appState === AppState.ATTRACT;
-    if (this.mobile || !playing || !autoplay || this.save.data.settings.showMatchShortcuts === false) {
+    if (this.mobile || !playing || !autoplay || !this.save.data.settings.notificationsEnabled || !this.save.data.settings.showMatchShortcuts) {
       const existing = this.ui.querySelector(".attract-banner") as HTMLElement | null;
       if (existing) existing.hidden = true;
       return;
@@ -2046,18 +2057,11 @@ export class Game {
     if (fromRadar) this.openPauseFormation("radar");
   }
 
-  private get matchDetailsEnabled(): boolean {
-    const settings = this.save.data.settings;
-    // Options can enable just one overlay. One press silences any visible details.
-    return settings.showRestartNotifications !== false ||
-      (!this.mobile && settings.showMatchShortcuts !== false);
-  }
-
   private renderPause(): void {
     this.syncSimulatorBanner(0);
     this.touch.setTapContext(null);
     this.touch.sync(false, false);
-    this.pause.showMatchDetails = this.matchDetailsEnabled;
+    this.pause.notificationsEnabled = this.save.data.settings.notificationsEnabled;
     this.pause.onscreenControls = this.onscreenControls;
     this.pause.audioEnabled = this.save.data.settings.audioEnabled !== false;
     this.matchCard.hide();
@@ -2065,13 +2069,23 @@ export class Game {
     this.tableMatch?.hud.hide();
     this.flickMatch?.hud.hide();
     if (this.match) this.match.userOwnRuns = !!this.save.data.settings.userOwnRuns;
-    this.pause.render(this.match);
+    this.pause.render(this.match, this.flickMatch?.config);
   }
 
   private handlePauseAction(action: string, _btn?: HTMLElement): void {
     if (action === "resume") this.resumeMatch();
     else if (action === "quit") this.quitMatch();
     else if (action === "audio") this.togglePauseAudio();
+    else if (this.flickMatch && (action === "walls" || action === "guide" || action === "hints")) {
+      const cfg = this.flickMatch.config;
+      cfg[action] = !cfg[action];
+      const settings = this.save.data.settings;
+      settings.flickWalls = cfg.walls;
+      settings.flickGuide = cfg.guide;
+      settings.flickHints = cfg.hints;
+      this.save.save();
+      this.renderPause();
+    }
     else if (this.match && (action === "userOwnRuns" || action === "showPassTargetHighlight" ||
       action === "homeHudRing" || action === "awayHudRing" || action === "ballGoldRing")) {
       const enabled = !this.match[action];
@@ -2079,14 +2093,10 @@ export class Game {
       this.save.data.settings[action] = enabled;
       this.save.save();
       this.renderPause();
-    } else if (action === "onscreen" || action === "details") {
+    } else if (action === "onscreen" || action === "notifications") {
       const settings = this.save.data.settings;
       if (action === "onscreen") settings.onscreenControls = !this.onscreenControls;
-      else {
-        const enabled = !this.matchDetailsEnabled;
-        settings.showRestartNotifications = enabled;
-        settings.showMatchShortcuts = enabled;
-      }
+      else settings.notificationsEnabled = !settings.notificationsEnabled;
       this.save.save();
       this.renderPause();
     } else if (action === "settings") this.openSettings();
@@ -2356,7 +2366,7 @@ export class Game {
       if (intent.toggleAwayPortraits) this.toggleMatchPortraits("away");
       if (intent.toggleHomePlayers) this.toggleMatchPlayers("home");
       if (intent.toggleAwayPlayers) this.toggleMatchPlayers("away");
-      this.hud?.render(this.match, this.match.autoplay, this.save.data.settings.showRestartNotifications);
+      this.hud?.render(this.match, this.match.autoplay, this.save.data.settings);
       this.syncMatchCard();
       this.syncSimulatorBanner(dt);
       this.debug.enabled = this.save.data.settings.debug;
@@ -2393,7 +2403,7 @@ export class Game {
       this.match.autoplay = true;
       this.match.update(dt, intent);
       this.updateCrowdAudio(this.match,dt);
-      this.hud?.render(this.match, true, this.save.data.settings.showRestartNotifications);
+      this.hud?.render(this.match, true, this.save.data.settings);
       this.syncMatchCard();
       this.syncSimulatorBanner(dt);
       this.debug.enabled = this.save.data.settings.debug;
@@ -2477,6 +2487,7 @@ export class Game {
             ? "REAL"
             : saved.gameplayMode,
         timeOfDay: saved.timeOfDay ?? fixture.timeOfDay,
+        matchLevel: saved.matchLevel,
         weather: saved.weather ?? fixture.weather,
         graphicsPreset: saved.graphicsPreset,
         homeHudRing: saved.homeHudRing,
@@ -2540,7 +2551,7 @@ export class Game {
     if (this.match && (this.appState === AppState.MATCH || this.appState === AppState.ATTRACT || this.appState === AppState.PRE_MATCH)) {
       if (this.appState !== AppState.PRE_MATCH) this.match.poseFrame(alpha);
     }
-    const exposure = this.match?.env.exposure ?? this.menuEnvironment().exposure;
+    const exposure = this.match?.env.exposure ?? this.flickMatch?.env.exposure ?? this.menuEnvironment().exposure;
     if (exposure !== this.lastExposure) {
       this.lastExposure = exposure;
       this.renderer.toneMappingExposure = exposure;

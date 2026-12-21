@@ -188,14 +188,14 @@ import { Team } from "./teams/Team";
 import { getFormation } from "./teams/Formation";
 import { resolveMatchKits } from "./teams/KitClash";
 import { hudFocusPlayers } from "./ui/HudFocus";
-import { tuningFor, type GameplayTuning } from "./gameplay/GameplayTuning";
+import { opponentTuning, type MatchLevel, tuningFor, type GameplayTuning } from "./gameplay/GameplayTuning";
 import {
   applyWeatherToTuning,
   lightingFromStadiumPreset,
   resolveEnvironment,
   type EnvironmentPreset,
   type TimeOfDay,
-  type Weather,
+  type WeatherChoice,
 } from "./environment/Environment";
 
 export interface MatchOptions {
@@ -203,10 +203,11 @@ export interface MatchOptions {
   preferredPlayerId?: string;
   userSide: "home" | "away";
   autoplay: boolean;
+  matchLevel?: MatchLevel;
   invertShotY?: boolean;
   gameplayMode?: "REAL" | "ARCADE";
   timeOfDay?: TimeOfDay;
-  weather?: Weather;
+  weather?: WeatherChoice;
   graphicsPreset?: "LOW" | "MEDIUM" | "HIGH" | "VERY_HIGH";
   teamControl?: boolean;
   homeHudRing?: boolean;
@@ -310,6 +311,12 @@ export class Match {
   ballGoldRing = false;
   showPassTargetHighlight = false;
   tuning: GameplayTuning;
+  private readonly opponentAI: GameplayTuning;
+  private readonly decisionDelay: number;
+
+  private tuningForSide(side: Player["side"]): GameplayTuning {
+    return this.autoplay || side === this.userSide ? this.tuning : this.opponentAI;
+  }
   env: EnvironmentPreset;
   lastDecision: AttackDecision | null = null;
   gameplayMode: "REAL" | "ARCADE" = "REAL";
@@ -503,6 +510,9 @@ export class Match {
     const weather = options.weather ?? fixture.weather ?? "MILD";
     this.env = resolveEnvironment(time, weather);
     this.tuning = applyWeatherToTuning(tuningFor(this.gameplayMode), this.env);
+    const level = options.matchLevel ?? "NORMAL";
+    this.opponentAI = opponentTuning(this.tuning, level);
+    this.decisionDelay = level === "EASY" ? 1.45 : level === "HARD" ? .75 : 1;
     const homeTeam = db.getTeam(fixture.homeTeamId);
     const awayTeam = db.getTeam(fixture.awayTeamId);
     const homeLine = db.getLineup(fixture.homeLineupId, fixture.homeTeamId);
@@ -1261,7 +1271,7 @@ export class Match {
     // kickOff flag was zeroing every outfielder on the opening kick.
     const aiKickOff = this.state === FootballState.KICK_OFF;
     const homeAI = updateTeamAI(this.allPlayers(), "home", this.ball, homePoss, dt, homeSkip, {
-      tuning: this.tuning,
+      tuning: this.tuningForSide("home"),
       grip: this.env.playerGripMultiplier,
       kickOff: aiKickOff, activeDelivery, incomingShot: this.incomingShot, windZ: this.env.windZ,
       receiverId: !this.incomingShot ? this.passTargetId : null,
@@ -1281,7 +1291,7 @@ export class Match {
       previousPressingId: this.homePressingId,
     });
     const awayAI = updateTeamAI(this.allPlayers(), "away", this.ball, homePoss, dt, awaySkip, {
-      tuning: this.tuning,
+      tuning: this.tuningForSide("away"),
       grip: this.env.playerGripMultiplier,
       kickOff: aiKickOff, activeDelivery, incomingShot: this.incomingShot, windZ: this.env.windZ,
       receiverId: !this.incomingShot ? this.passTargetId : null,
@@ -2018,6 +2028,7 @@ export class Match {
   }
 
   private takePossession(player: Player, aerial = false, caught = false): void {
+    this.ball.parriedBy = null;
     player.runningTouch = false;
     this.incomingShot = false;
     const fromId = this.pendingPassFrom;
@@ -2073,7 +2084,7 @@ export class Match {
         pressure,
         energy: player.energy.value,
         aerial: aerial || this.ball.y > 1.4,
-        errorMul: this.tuning.firstTouchErrorMultiplier,
+        errorMul: this.tuningForSide(player.side).firstTouchErrorMultiplier,
         facing: player.facing,
         approachAlignment: approach,
         receivePatience: style?.receivePatience,
@@ -2591,7 +2602,8 @@ export class Match {
     const prepared = !!passer.reception && this.possessionTime < .4;
     const aiCadence = inBoxEarly && (gkCloseEarly || this.possessionTime >= boxDeadlineEarly)
       ? .1 : reactionDelay(passer,this.pressure,prepared) + (building ? .02 : 0);
-    if (this.aiAct < aiCadence) return;
+    const delay = this.autoplay || passer.side === this.userSide ? 1 : this.decisionDelay;
+    if (this.aiAct < aiCadence * delay) return;
     this.aiAct = 0;
     let action = decision.action;
     let passTarget = decision.passTarget;
@@ -3261,8 +3273,8 @@ export class Match {
       passType: delivery,
       hold01,
     });
-    result.angleError *= this.tuning.passErrorMultiplier / Math.max(0.55, touchScale);
-    result.powerError *= this.tuning.passErrorMultiplier / Math.max(0.55, touchScale);
+    result.angleError *= this.tuningForSide(passer.side).passErrorMultiplier / Math.max(0.55, touchScale);
+    result.powerError *= this.tuningForSide(passer.side).passErrorMultiplier / Math.max(0.55, touchScale);
     // Keepers distributing to wide FBs: cut aim scatter so releases don't go for a throw-in.
     if (passer.isGK) result.angleError *= 0.32;
     // Hips-off forced pass: inflate weight error so it underhits or skids wide.
@@ -3492,8 +3504,8 @@ export class Match {
       result.power = (15 + 6*strength + demand*(5 + strength*4) + 1.4*intent.aimY)
         * (.86 + .14*passer.energy.value) * (1-.08*this.pressure);
     }
-    result.dx *= this.tuning.shotErrorMultiplier / Math.max(0.55, touchScale);
-    result.dy *= this.tuning.shotErrorMultiplier / Math.max(0.55, touchScale);
+    result.dx *= this.tuningForSide(passer.side).shotErrorMultiplier / Math.max(0.55, touchScale);
+    result.dy *= this.tuningForSide(passer.side).shotErrorMultiplier / Math.max(0.55, touchScale);
     if (alignment < facingKickFloor("shot")) {
       result.dx *= 1.45;
       result.dy += 0.55;
@@ -4571,6 +4583,20 @@ export class Match {
     this.restartElapsed = 0;
     this.restartSpot = { x: plan.ballX, z: plan.ballZ };
     this.ballState = "restart";
+
+    if (plan.type === "CORNER" && this.ball.parriedBy === this.ball.lastTouchId) {
+      const defence = plan.takingSide === "home" ? this.away : this.home;
+      const keeper = defence.gk();
+      if (keeper.id === this.ball.parriedBy) {
+        const flank = Math.sign(plan.ballZ) || 1;
+        // Direct the teammate covering the far side of the six-yard box.
+        const targetX = keeper.ownGoalX() + keeper.attackSign * 6;
+        const target = defence.players.filter(p => !p.sentOff && !p.isGK)
+          .sort((a,b) => a.distTo(targetX,-flank*4) - b.distTo(targetX,-flank*4))[0];
+        keeper.cornerRally = { elapsed: 0, target, flank };
+      }
+    }
+    this.ball.parriedBy = null;
 
     const exitX = this.ball.x;
     const exitZ = this.ball.z;
@@ -6256,6 +6282,10 @@ export class Match {
       p.passWindUp = p === this.possessing && !p.isGK && this.state !== FootballState.THROW_IN ? this.passCharge : 0;
       if (p.passWindUp && this.passVector && !p.kickTimer) {
         p.kickSwingRight = this.preferRightKickFoot(p,this.passVector.x,this.passVector.z);
+      }
+      if (p.cornerRally) {
+        if (this.state !== FootballState.CORNER) p.cornerRally = undefined;
+        else if (!p.keeperGrounded) p.cornerRally.elapsed += dt;
       }
       updatePlayerAnimation(p, dt, this.time);
       if (p.mesh) updateFigureDetail(p.mesh, this.camera.camera.position);

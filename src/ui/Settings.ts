@@ -1,5 +1,5 @@
 import { bindTimeWeatherSelects, weatherOptionsHtml } from "./MatchSetup";
-import { clampWeatherForTime, type Weather } from "../football/environment/Environment";
+import { clampWeatherForTime, type WeatherChoice } from "../football/environment/Environment";
 import type { SavedSettings } from "../core/SaveManager";
 import type { AdvertisingBoardRecord } from "../data/schema";
 import { clampMatchDuration, DEFAULT_CAMERA_ZOOM } from "../football/constants";
@@ -41,7 +41,7 @@ const BIND_ORDER: BindAction[] = [
   "pause",
 ];
 
-type OptionsSection = "match" | "gameplay" | "controls" | "audio" | "display" | "advanced";
+type OptionsSection = "match" | "gameplay" | "controls" | "audio" | "display" | "notifications" | "advanced";
 
 export type { OptionsSection };
 
@@ -49,11 +49,20 @@ export type { OptionsSection };
 export const OPTIONS_SECTIONS: { id: OptionsSection; label: string; title: string; hint: string }[] = [
   { id: "match", label: "Match", title: "Match Settings", hint: "Length, weather and time of day defaults" },
   { id: "gameplay", label: "Gameplay", title: "Gameplay", hint: "FOOTBALL / SOCCER mode and aim" },
-  { id: "controls", label: "Controls", title: "Controls", hint: "Keyboard bindings" },
+  { id: "controls", label: "Controls", title: "Controls", hint: "Touch layout and keyboard bindings" },
   { id: "audio", label: "Audio", title: "Audio", hint: "Master volume and mute" },
   { id: "display", label: "Display", title: "Display", hint: "Graphics, camera, HUD and boards" },
+  { id: "notifications", label: "Notifications", title: "Notifications", hint: "Match alerts and feedback" },
   { id: "advanced", label: "Advanced", title: "Advanced", hint: "Simulation Lab and diagnostics" },
 ];
+
+const noticeOptions = [
+  { key: "showRestartNotifications", id: "restart-notifications", label: "Set pieces and offsides", desktop: false },
+  { key: "showSubNotifications", id: "sub-notifications", label: "Substitutions", desktop: false },
+  { key: "showTacticalNotifications", id: "tactical-notifications", label: "Formation and line-up changes", desktop: false },
+  { key: "showShotFeedback", id: "shot-feedback", label: "Shot feedback panel", desktop: true },
+  { key: "showMatchShortcuts", id: "match-shortcuts", label: "Keyboard shortcuts", desktop: true },
+] as const;
 
 export class SettingsMenu {
   readonly root: HTMLElement;
@@ -274,6 +283,8 @@ export class SettingsMenu {
         return `
         <section class="settings-section">
           <h3>Controls</h3>
+          <label class="check"><input id="mirror-touch-controls" type="checkbox" ${settings.mirrorTouchControls ? "checked" : ""}/> Mirror touch controls</label>
+          <p class="hint">Move the joystick to the right and the action buttons to the left. Pause, View and Fullscreen also switch sides.</p>
           <label class="check"><input id="user-own-runs" type="checkbox" ${settings.userOwnRuns ? "checked" : ""}/> User Own Runs</label>
           <p class="hint">Off lets the receiver meet the pass automatically. Steer to take over at any time. Turn this on to control the run from the start. Run away to leave the ball for a teammate.</p>
           <p class="hint">Press pass or shoot before the ball arrives for a first-time kick. Face your target and time the press close to contact for better accuracy.</p>
@@ -312,6 +323,16 @@ export class SettingsMenu {
           </label>
           <p class="hint">Stadium ambience and effects share master volume in the current build.</p>
         </section>`;
+      case "notifications":
+        return `
+        <section class="settings-section">
+          <h3>Notifications</h3>
+          <label class="check"><input id="notifications-enabled" type="checkbox" ${settings.notificationsEnabled ? "checked" : ""}/> Enable match notifications</label>
+          <p class="hint">The Pause menu uses this same switch. Your choices below are saved even when notifications are off.</p>
+          ${noticeOptions.filter(option => !this.mobile || !option.desktop).map(({key, id, label}) =>
+            `<label class="check"><input id="${id}" type="checkbox" ${settings[key] ? "checked" : ""}/> ${label}</label>`
+          ).join("")}
+        </section>`;
       case "display":
         return `
         <section class="settings-section">
@@ -327,8 +348,6 @@ export class SettingsMenu {
               <option value="name" ${settings.usePlayerImages === false ? "selected" : ""}>Name and number only</option>
             </select>
           </label>
-          ${this.mobile ? "" : `<label class="check"><input id="match-shortcuts" type="checkbox" ${settings.showMatchShortcuts !== false ? "checked" : ""}/> Show match shortcuts</label>`}
-          <label class="check"><input id="restart-notifications" type="checkbox" ${settings.showRestartNotifications !== false ? "checked" : ""}/> Set-piece notifications</label>
           <label>Camera view
             <select id="view">
               ${(["CLOSE", "MEDIUM", "WIDE", "BIRD", "BIRD_FAR", "PLAYER"] as const)
@@ -546,7 +565,7 @@ export class SettingsMenu {
     }
     const weather = root.querySelector("#weather") as HTMLSelectElement | null;
     if (weather && out.timeOfDay) {
-      out.weather = clampWeatherForTime(out.timeOfDay,weather.value as Weather);
+      out.weather = clampWeatherForTime(out.timeOfDay,weather.value as WeatherChoice);
     }
     const gplay = root.querySelector("#gplay") as HTMLSelectElement | null;
     if (
@@ -606,14 +625,20 @@ export class SettingsMenu {
     if (vol) out.masterVolume = Math.min(1, Math.max(0, Number(vol.value) / 100));
     const gfx = root.querySelector("#gfx") as HTMLSelectElement | null;
     const images = root.querySelector<HTMLSelectElement>("#player-images");
+    const mirror = root.querySelector<HTMLInputElement>("#mirror-touch-controls");
+    if (mirror) out.mirrorTouchControls = mirror.checked;
     const runs = root.querySelector<HTMLInputElement>("#user-own-runs");
     if (runs) out.userOwnRuns = runs.checked;
     const mode = root.querySelector<HTMLSelectElement>("#switch-mode")?.value;
     if (mode === "nearest" || mode === "position" || mode === "role") out.switchMode = mode;
-    const notices = root.querySelector<HTMLInputElement>("#restart-notifications");
-    if (notices) out.showRestartNotifications = notices.checked;
-    const shortcuts = root.querySelector<HTMLInputElement>("#match-shortcuts");
-    if (shortcuts) out.showMatchShortcuts = shortcuts.checked;
+    const master = root.querySelector<HTMLInputElement>("#notifications-enabled");
+    if (master) {
+      out.notificationsEnabled = master.checked;
+      for (const { key, id } of noticeOptions) {
+        const input = root.querySelector<HTMLInputElement>(`#${id}`);
+        if (input) out[key] = input.checked;
+      }
+    }
     if (images) out.usePlayerImages = images.value === "photo";
     if (gfx) out.graphicsPreset = gfx.value as SavedSettings["graphicsPreset"];
     const view = root.querySelector("#view") as HTMLSelectElement | null;

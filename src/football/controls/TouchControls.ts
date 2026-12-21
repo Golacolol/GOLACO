@@ -124,6 +124,10 @@ export class TouchControls {
     document.addEventListener("visibilitychange", this.clear);
   }
 
+  setMirrored(mirrored: boolean): void {
+    this.root.classList.toggle("mirrored", mirrored);
+  }
+
   dispose() {
     this.titleBinding?.abort();
     window.removeEventListener("blur", this.clear);

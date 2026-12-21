@@ -805,7 +805,7 @@ html.club-name-glow-off .club-line {
 .menu-fixture.menu-fixture-labeled.lighting-fixture {
   display: grid;
   container: match-options / inline-size;
-  grid-template-columns: minmax(0,1fr) minmax(0,1.55fr) minmax(0,1fr) minmax(0,.8fr);
+  grid-template-columns: minmax(0,.86fr) minmax(0,1fr) minmax(0,1.38fr) minmax(0,1.12fr) minmax(0,.88fr);
   gap: 2px;
   align-items: center;
   overflow: hidden;
@@ -1033,11 +1033,11 @@ html.club-name-glow-off .club-line {
   font-size:clamp(10px,3cqw,13px);
   letter-spacing:0;
 }
-@container match-options (max-width: 320px) {
+@container match-options (max-width: 420px) {
   .menu-hero-stack .menu-fixture.lighting-fixture :is(.fixture-section-label,.lighting-length-label),
   .menu-hero-stack .lighting-fixture .time-spin strong,
   .menu-hero-stack .lighting-stadium .time-spin strong {
-    font-size:clamp(9px,3.55cqw,11px);
+    font-size:clamp(8px,3cqw,11px);
     letter-spacing:0;
   }
   .lighting-half-slot { width:100%; min-width:0; }
@@ -1384,6 +1384,7 @@ html.club-name-glow-off .club-line {
 .menu-list.menu-embed.panel-predictions {
   overflow-y: auto;
 }
+.menu-list.menu-embed.panel-options:not(:has(.options-embed)) { overflow-y: auto; }
 .menu-list.menu-embed.panel-options > .menu-item {
   flex: 0 0 auto;
 }
@@ -6109,7 +6110,6 @@ table .portrait { width: 36px; height: 36px; margin: 0; }
     justify-content: center;
   }
   .menu-list .menu-item-hint { font-size: 10px; letter-spacing: .02em; }
-  .menu-shell .panel-options:not(:has(.options-embed)) { overflow-y: auto; }
 }
 
 /* Keep the familiar vertical stack on narrow phones. Give an opened
@@ -6396,6 +6396,29 @@ table .portrait { width: 36px; height: 36px; margin: 0; }
   }
   .touch-tools button[data-action="view"] { grid-column: 2; }
 }
+/* Swap screen edges without reversing text, stick input or pointer coordinates. */
+.touch-football.mirrored .touch-pad,
+.touch-football.mirrored .touch-fullscreen:not([hidden]),
+.touch-football.mirrored .fullscreen-hint {
+  left: auto;
+  right: max(10px, env(safe-area-inset-right));
+}
+.touch-football.mirrored :is(.touch-actions, .touch-tools) {
+  right: auto;
+  left: max(16px, env(safe-area-inset-left));
+}
+.touch-football.mirrored .touch-actions {
+  grid-template-areas: "swap triangle close" "circle cross square" ". skill .";
+}
+.touch-football.mirrored .touch-tools button[data-action="pause"] { grid-area: 1 / 1; }
+.touch-football.mirrored .touch-tools button[data-action="view"] { grid-area: 1 / 2; }
+@media (orientation: portrait) {
+  .touch-football.mirrored .touch-tools button[data-action="pause"] {
+    right: auto;
+    left: max(10px, env(safe-area-inset-left));
+  }
+  .touch-football.mirrored .touch-tools button[data-action="view"] { grid-column: 1; }
+}
 .menu-hero .title-line[role="button"] { cursor: pointer; touch-action: manipulation; }
 .menu-hero h1 .fullscreen-hint { position: fixed; z-index: 50; }
 
@@ -6542,3 +6565,26 @@ table .portrait { width: 36px; height: 36px; margin: 0; }
 .miteam-pack-well .miteam-reveal { padding: 2px 0; }
 .miteam-pack-well .miteam-reveal-card-wrap { width: min(312px, 100%); }
 .miteam-pack-well .miteam-card-head { justify-content: space-between; }
+
+.pause-quick.flick-quick { gap: 5px; }
+.pause-quick.flick-quick .pause-toggle {
+  width: min(28%, 100px); height: 46px; font: 700 11px/1 system-ui;
+}
+.flick-quick .pause-toggle svg { width: 20px; height: 20px; }
+.flick-tools {
+  position: absolute; top: max(8px,env(safe-area-inset-top)); right: max(10px,env(safe-area-inset-right));
+  display: flex; gap: 4px; opacity: .65;
+}
+.flick-tools:is(:hover,:focus-within) { opacity: 1; }
+.flick-tools button {
+  background: #081c29e6; border: 1px solid #ffffff55; border-radius: 8px; color: white;
+  font: 700 19px/1 system-ui; height: 38px; width: 38px; cursor: pointer; touch-action: manipulation;
+}
+@media (max-width: 540px) { .flick-tools { flex-direction: column; } }
+.flick-hud .hud-auto { top: max(72px,calc(env(safe-area-inset-top) + 62px)); }
+.flick-hud [hidden] { display:none; }
+.flick-hud-help {
+  position:absolute; bottom:max(6px,env(safe-area-inset-bottom)); left:50%; transform:translateX(-50%);
+  width:max-content; max-width:88vw; text-align:center; color:white; font:600 12px/1.3 system-ui;
+  padding:5px 10px; background:#081c29b8; border-radius:6px;
+}

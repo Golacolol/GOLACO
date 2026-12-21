@@ -14,9 +14,9 @@ it("saves extra match sounds separately from master audio",()=>{
   expect(menu.root.querySelector<HTMLInputElement>("#extra-match-sounds")!.checked).toBe(true);
 });
 
-it("allows the shortcut strip to be disabled from Display", () => {
+it("allows the shortcut strip to be disabled from Notifications", () => {
   const menu = new SettingsMenu(document.createElement("div"));
-  menu.render(DEFAULT_SETTINGS, [], { section: "display" });
+  menu.render(DEFAULT_SETTINGS, [], { section: "notifications" });
   const shortcuts = menu.root.querySelector<HTMLInputElement>("#match-shortcuts")!;
   expect(shortcuts.checked).toBe(true);
   shortcuts.click();
@@ -25,18 +25,40 @@ it("allows the shortcut strip to be disabled from Display", () => {
 
 it("omits the shortcut option on mobile without overwriting desktop preferences", () => {
   const menu = new SettingsMenu(document.createElement("div"), true);
-  menu.render(DEFAULT_SETTINGS, [], { section: "display" });
+  menu.render(DEFAULT_SETTINGS, [], { section: "notifications" });
   expect(menu.root.querySelector("#match-shortcuts")).toBeNull();
   expect(menu.read().showMatchShortcuts).toBeUndefined();
+  expect(menu.root.querySelector("#shot-feedback")).toBeNull();
+  expect(menu.read().showShotFeedback).toBeUndefined();
 });
 
 it("keeps the restart notification choice separate from shortcuts on mobile", () => {
   const menu = new SettingsMenu(document.createElement("div"), true);
-  menu.render(DEFAULT_SETTINGS, [], { section: "display" });
+  menu.render(DEFAULT_SETTINGS, [], { section: "notifications" });
   const notices = menu.root.querySelector<HTMLInputElement>("#restart-notifications")!;
   expect(notices.checked).toBe(true);
   notices.click();
   expect(menu.read().showRestartNotifications).toBe(false);
+});
+
+it("keeps notification choices across tabs with the master off", () => {
+  const menu = new SettingsMenu(document.createElement("div"));
+  menu.render(DEFAULT_SETTINGS, [], { section: "notifications" });
+  const field = (id: string) => menu.root.querySelector<HTMLInputElement>("#" + id)!;
+  expect(field("notifications-enabled").checked).toBe(false);
+  expect(field("shot-feedback").checked).toBe(false);
+  field("shot-feedback").click();
+  field("sub-notifications").click();
+  field("tactical-notifications").click();
+  menu.root.querySelector<HTMLButtonElement>('[data-options-tab="display"]')!.click();
+  expect(menu.root.querySelector("#match-shortcuts")).toBeNull();
+  menu.root.querySelector<HTMLButtonElement>('[data-options-tab="notifications"]')!.click();
+  expect(field("shot-feedback").checked).toBe(true);
+  field("notifications-enabled").click();
+  expect(menu.read()).toMatchObject({
+    notificationsEnabled: true, showShotFeedback: true, showRestartNotifications: true,
+    showSubNotifications: false, showTacticalNotifications: false,
+  });
 });
 
 it("round-trips X and Y switching from mobile settings", () => {
@@ -70,4 +92,28 @@ it("defaults User Own Runs to assisted and saves manual control", () => {
   expect(menu.read().userOwnRuns).toBe(true);
   menu.render({ ...DEFAULT_SETTINGS, ...menu.read() }, [], { section: "controls" });
   expect(runs().checked).toBe(true);
+});
+
+it("reflects a pause toggle on reopening without resetting the selected feedback", () => {
+  const menu = new SettingsMenu(document.createElement("div"));
+  menu.render(DEFAULT_SETTINGS, [], { section: "notifications" });
+  menu.root.querySelector<HTMLInputElement>("#shot-feedback")!.click();
+  const saved = { ...DEFAULT_SETTINGS, ...menu.read() };
+  menu.hide();
+  menu.render({ ...saved, notificationsEnabled: true });
+  expect(menu.root.querySelector<HTMLInputElement>("#notifications-enabled")!.checked).toBe(true);
+  expect(menu.root.querySelector<HTMLInputElement>("#shot-feedback")!.checked).toBe(true);
+});
+
+it("saves the mirrored touch layout and restores it in the embedded controls panel", () => {
+  const menu = new SettingsMenu(document.createElement("div"), true);
+  menu.render(DEFAULT_SETTINGS, [], { section: "controls" });
+  const mirror = menu.root.querySelector<HTMLInputElement>("#mirror-touch-controls")!;
+  expect(mirror.checked).toBe(false);
+  mirror.click();
+  const saved = { ...DEFAULT_SETTINGS, ...menu.read() };
+  expect(saved.mirrorTouchControls).toBe(true);
+  const embedHost = document.createElement("div");
+  menu.render(saved, [], { section: "controls", embedHost });
+  expect(embedHost.querySelector<HTMLInputElement>("#mirror-touch-controls")!.checked).toBe(true);
 });

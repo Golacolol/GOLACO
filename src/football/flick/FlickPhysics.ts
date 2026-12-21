@@ -1,4 +1,4 @@
-import type { FlickBallState } from "./FlickBall";
+import { checkFlickGoal, type FlickBallState } from "./FlickBall";
 import type { FlickFigureState } from "./FlickFigure";
 import { figureSpeed } from "./FlickFigure";
 import { FLICK_PITCH, halfLength, halfWidth, type FlickPitchDims } from "./FlickPitch";
@@ -91,9 +91,8 @@ export function collideFigures(a: FlickFigureState, b: FlickFigureState): void {
   const relVx = a.vx - b.vx;
   const relVz = a.vz - b.vz;
   const vn = relVx * hit.ox + relVz * hit.oz;
-  if (vn > 0) return;
-  const bounce = 0.72;
-  const j = -vn * bounce;
+  if (vn <= 0) return;
+  const j = -vn * .8;
   a.vx += hit.ox * j;
   a.vz += hit.oz * j;
   b.vx -= hit.ox * j;
@@ -107,40 +106,25 @@ export function collideFigures(a: FlickFigureState, b: FlickFigureState): void {
  * Returns true when the figure meaningfully strikes the ball (for last-touch).
  */
 export function collideFigureBall(fig: FlickFigureState, ball: FlickBallState): boolean {
-  // Full Subbuteo base footprint + full ball disc (slightly generous so grazes still catch).
-  const hit = resolveCircle(fig.x, fig.z, fig.radius, ball.x, ball.z, ball.radius * 1.08);
+  const hit = resolveCircle(fig.x, fig.z, fig.radius, ball.x, ball.z, ball.radius);
   if (!hit) return false;
-  const push = hit.overlap * 0.55;
-  fig.x -= hit.ox * push * 0.35;
-  fig.z -= hit.oz * push * 0.35;
-  ball.x += hit.ox * push * 0.65;
-  ball.z += hit.oz * push * 0.65;
-  // Normal points fig → ball. vn > 0 means the figure is closing on the ball.
-  const relVx = fig.vx - ball.vx;
-  const relVz = fig.vz - ball.vz;
-  const vn = relVx * hit.ox + relVz * hit.oz;
-  let struck = false;
-  if (vn > 0.05) {
-    // Flick strike: ball takes the bulk of the figure's velocity (plus closing boost).
-    const transfer = 1.08;
-    ball.vx = fig.vx * transfer + hit.ox * vn * 0.25;
-    ball.vz = fig.vz * transfer + hit.oz * vn * 0.25;
-    fig.vx *= 0.38;
-    fig.vz *= 0.38;
-    struck = true;
-  } else if (vn < -0.05) {
-    // Separating — light restitution only.
-    const j = -vn * 0.35;
-    ball.vx -= hit.ox * j;
-    ball.vz -= hit.oz * j;
-    fig.vx += hit.ox * j * 0.25;
-    fig.vz += hit.oz * j * 0.25;
-  } else {
-    // Nested / slow contact — still a touch for possession.
-    struck = figureSpeed(fig) > FLICK_REST_SPEED * 0.5 || Math.hypot(ball.vx, ball.vz) > FLICK_REST_SPEED * 0.5;
-  }
+  // The lighter ball takes most of the impulse. Preserve tangential motion
+  // on cuts and let a separating ball leave without a second impulse.
+  const ballShare = fig.isGK ? 1 : .76;
+  const { ox, oz, overlap } = hit;
+  fig.x -= ox * overlap * (1-ballShare);
+  fig.z -= oz * overlap * (1-ballShare);
+  ball.x += ox * overlap * ballShare;
+  ball.z += oz * overlap * ballShare;
+  const closing = (fig.vx-ball.vx)*ox + (fig.vz-ball.vz)*oz;
+  if (closing <= .05) return false;
+  const impulse = closing * (fig.isGK ? 1.62 : 1.74);
+  ball.vx += ox * impulse * ballShare;
+  ball.vz += oz * impulse * ballShare;
+  fig.vx -= ox * impulse * (1-ballShare);
+  fig.vz -= oz * impulse * (1-ballShare);
   fig.settled = false;
-  return struck;
+  return true;
 }
 
 export function clampFigureToPitch(fig: FlickFigureState, dims: FlickPitchDims = FLICK_PITCH): void {
@@ -162,24 +146,31 @@ export function clampFigureToPitch(fig: FlickFigureState, dims: FlickPitchDims =
   }
 }
 
-/**
- * Soft in-play clamp only. Touchlines and goal-lines outside the mouth are left
- * open so throw-ins / corners / goal-kicks can be awarded (Subbuteo style).
- * Goal mouth stays open for scoring; posts still bounce.
- */
-export function clampBallToPitch(ball: FlickBallState, dims: FlickPitchDims = FLICK_PITCH): void {
+/** Rounded posts always rebound. Optional rails leave both goal mouths open. */
+export function clampBallToPitch(ball: FlickBallState, dims: FlickPitchDims = FLICK_PITCH, walls = false): void {
   const hl = halfLength(dims);
+  const hw = halfWidth(dims);
   const halfG = dims.goalWidth / 2;
-  // Soft bounce off the posts (goal-line just outside the mouth).
-  if (ball.x > hl - ball.radius && Math.abs(ball.z) > halfG && Math.abs(ball.z) < halfG + ball.radius * 1.2) {
-    if (Math.abs(ball.z) - halfG < ball.radius) {
-      ball.z = Math.sign(ball.z) * (halfG + ball.radius * 0.15);
-      ball.vz *= -0.45;
+  const sx = Math.sign(ball.x);
+  const sz = Math.sign(ball.z);
+  const post = resolveCircle(sx*hl, sz*halfG, .07, ball.x, ball.z, ball.radius);
+  if (sx && sz && post) {
+    ball.x += post.ox * post.overlap;
+    ball.z += post.oz * post.overlap;
+    const approach = ball.vx*post.ox + ball.vz*post.oz;
+    if (approach < 0) {
+      ball.vx -= 1.78 * approach * post.ox;
+      ball.vz -= 1.78 * approach * post.oz;
     }
-  } else if (ball.x < -hl + ball.radius && Math.abs(ball.z) > halfG && Math.abs(ball.z) < halfG + ball.radius * 1.2) {
-    if (Math.abs(ball.z) - halfG < ball.radius) {
-      ball.z = Math.sign(ball.z) * (halfG + ball.radius * 0.15);
-      ball.vz *= -0.45;
+  }
+  if (walls) {
+    if (Math.abs(ball.z) > hw-ball.radius) {
+      ball.z = sz*(hw-ball.radius);
+      if (ball.vz*sz > 0) ball.vz *= -.86;
+    }
+    if (Math.abs(ball.z) >= halfG && Math.abs(ball.x) > hl-ball.radius) {
+      ball.x = sx*(hl-ball.radius);
+      if (ball.vx*sx > 0) ball.vx *= -.86;
     }
   }
   ball.y = dims.playY + ball.radius;
@@ -206,7 +197,7 @@ export function checkFlickOutOfPlay(
   lastTouch: "home" | "away" | null,
   dims: FlickPitchDims = FLICK_PITCH,
 ): FlickRestart | null {
-  if (checkFlickGoalImport(ball, dims)) return null;
+  if (checkFlickGoal(ball, dims)) return null;
   const hl = halfLength(dims);
   const hw = halfWidth(dims);
   const halfG = dims.goalWidth / 2;
@@ -238,14 +229,6 @@ export function checkFlickOutOfPlay(
   return null;
 }
 
-/** Local import-free goal check used by out-of-play (avoids circular imports). */
-function checkFlickGoalImport(ball: FlickBallState, dims: FlickPitchDims): boolean {
-  const hl = dims.length / 2;
-  const halfG = dims.goalWidth / 2 + ball.radius * 0.35;
-  if (Math.abs(ball.z) > halfG) return false;
-  return ball.x - ball.radius >= hl || ball.x + ball.radius <= -hl;
-}
-
 export function everythingSettled(
   figures: FlickFigureState[],
   ball: FlickBallState,
@@ -267,11 +250,12 @@ export function stepFlickWorld(
   ball: FlickBallState,
   dt: number,
   dims: FlickPitchDims = FLICK_PITCH,
+  walls = false,
 ): "home" | "away" | null {
   let maxSp = Math.hypot(ball.vx, ball.vz);
   for (const f of figures) maxSp = Math.max(maxSp, figureSpeed(f));
   const maxTravel = Math.max(0.12, Math.min(dims.figureRadius, dims.ballRadius) * 0.4);
-  const steps = Math.max(1, Math.min(16, Math.ceil((maxSp * dt) / maxTravel)));
+  const steps = Math.max(1, Math.min(64, Math.ceil((maxSp * dt) / maxTravel)));
   const sub = dt / steps;
   let lastStrike: "home" | "away" | null = null;
 
@@ -286,7 +270,7 @@ export function stepFlickWorld(
     ball.x += ball.vx * sub;
     ball.z += ball.vz * sub;
     stepBallFriction(ball, sub);
-    clampBallToPitch(ball, dims);
+    clampBallToPitch(ball, dims, walls);
 
     for (let i = 0; i < figures.length; i++) {
       for (let j = i + 1; j < figures.length; j++) {
@@ -295,7 +279,10 @@ export function stepFlickWorld(
       if (collideFigureBall(figures[i]!, ball)) lastStrike = figures[i]!.side;
     }
     for (const f of figures) clampFigureToPitch(f, dims);
-    clampBallToPitch(ball, dims);
+    clampBallToPitch(ball, dims, walls);
+    // Stop at the first crossing, before a fast diagonal shot leaves the mouth.
+    if (Math.abs(ball.x) >= halfLength(dims)+ball.radius ||
+        Math.abs(ball.z) >= halfWidth(dims)+ball.radius) break;
   }
   return lastStrike;
 }

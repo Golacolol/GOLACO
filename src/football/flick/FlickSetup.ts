@@ -20,6 +20,9 @@ export interface FlickMatchConfig {
    * on its difficulty timer and will attempt shots without waiting for a turn.
    */
   turnBased: boolean;
+  walls: boolean;
+  guide: boolean;
+  hints: boolean;
 }
 
 /** REAL stadium host for Flickball — same world as Match, different rules. */
@@ -45,6 +48,9 @@ export const DEFAULT_FLICK_CONFIG: FlickMatchConfig = {
   awayColor: 0xffffff,
   humanSide: "home",
   turnBased: true,
+  walls: false,
+  guide: true,
+  hints: true,
 };
 
 export function normalizeFlickConfig(partial?: Partial<FlickMatchConfig> | null): FlickMatchConfig {

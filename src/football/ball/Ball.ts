@@ -30,6 +30,8 @@ export class Ball {
   prevZ = 0;
   ownerId: string | null = null;
   lastTouchId: string | null = null;
+  /** A loose save may roll behind long after the keeper has recovered. */
+  parriedBy: string | null = null;
   lastTouchSide: "home" | "away" | null = null;
   /** Visual size multiplier (physics radius stays BALL_RADIUS). */
   visualScale = DEFAULT_BALL_SCALE;
@@ -110,5 +112,6 @@ export class Ball {
     this.spinY = 0;
     this.spinX = 0;
     this.ownerId = null;
+    this.parriedBy = null;
   }
 }

@@ -118,3 +118,39 @@ describe("FlickPhysics", () => {
     expect(Math.hypot(ball.vx, ball.vz)).toBeGreaterThan(40);
   });
 });
+
+describe("Flickball contact and rails",()=>{
+  it("deflects a cut along the contact normal and leaves a separating ball alone",()=>{
+    const f=createFigure("f","home","ST",0,0,false);
+    const b=createFlickBall();
+    Object.assign(b,{x:1,z:.96});
+    f.vx=30;
+    expect(collideFigureBall(f,b)).toBe(true);
+    expect(b.vz).toBeCloseTo(b.vx*.96);
+    const velocity=[b.vx,b.vz];
+    b.x-=.03;
+    expect(collideFigureBall(f,b)).toBe(false);
+    expect([b.vx,b.vz]).toEqual(velocity);
+  });
+  it("rebounds from a stationary keeper and the goalpost",()=>{
+    const keeper=createFigure("gk","away","GK",3,0,true);
+    const b=createFlickBall();
+    b.vx=40;
+    expect(stepFlickWorld([keeper],b,.06)).toBe("away");
+    expect(b.vx).toBeLessThan(0);
+    Object.assign(b,{x:FLICK_PITCH.length/2-1,z:FLICK_PITCH.goalWidth/2,vx:40});
+    stepFlickWorld([],b,.05);
+    expect(b.vx).toBeLessThan(0);
+  });
+  it.each([-1,1])("reflects off both boundaries but keeps the goal open (%i)",sign=>{
+    const b=createFlickBall();
+    const x=sign*(FLICK_PITCH.length/2-1), z=sign*(FLICK_PITCH.width/2-1);
+    Object.assign(b,{x,z,vx:sign*30,vz:sign*30});
+    stepFlickWorld([],b,.08,FLICK_PITCH,true);
+    expect(b.vx*sign).toBeLessThan(0);
+    expect(b.vz*sign).toBeLessThan(0);
+    Object.assign(b,{x,z:0,vx:sign*30,vz:0});
+    stepFlickWorld([],b,.08,FLICK_PITCH,true);
+    expect(sign*b.x-b.radius).toBeGreaterThanOrEqual(FLICK_PITCH.length/2);
+  });
+});

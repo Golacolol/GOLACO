@@ -1,8 +1,8 @@
 import { MenuDialDrag } from "./MenuDialDrag";
 import { fitGameTitle } from "./GameTitle";
 import type { StadiumRecord, TeamRecord, FixtureRecord, EnglishLeague } from "../data/schema";
-import { clampWeatherForTime, weatherAllowedAt, type TimeOfDay, type Weather } from "../football/environment/Environment";
-import type { GameplayMode } from "../football/gameplay/GameplayTuning";
+import { clampWeatherForTime, weatherChoicesAt, type TimeOfDay, type WeatherChoice } from "../football/environment/Environment";
+import { MATCH_LEVELS, type MatchLevel, type GameplayMode } from "../football/gameplay/GameplayTuning";
 import type { GameDatabase } from "../core/Database";
 import { DEFAULT_KICK_OFF_TIME, HALF_LENGTH_CHOICES, formatKickCountdown, kickOffRemainingSeconds, type KickCountdownPhase } from "../football/constants";
 import { todayIso } from "../data/leagueSchedule";
@@ -45,13 +45,14 @@ export type MenuPlayMode = GameplayMode | "LEAGUE";
 
 export interface MainMenuView {
   timeOfDay: TimeOfDay;
-  weather?: Weather;
+  weather?: WeatherChoice;
   gameplayMode: GameplayMode;
   playMode: MenuPlayMode;
   /** Only show LEAGUE once the user has career matches saved. */
   showLeague: boolean;
   kickOffTime: string;
   matchDuration: number;
+  level?: MatchLevel | "EXPERT";
   /** User club kit on the Team Select dial — HOME or AWAY (default HOME). */
   kitChoice: "home" | "away";
 }
@@ -66,6 +67,8 @@ export class MainMenu {
   gameplayMode: GameplayMode = "REAL";
   kickOffTime = DEFAULT_KICK_OFF_TIME;
   matchDuration = 600;
+  private level: MatchLevel | "EXPERT" = "NORMAL";
+  onLevel: ((level: MatchLevel | "EXPERT") => void) | null = null;
   /** Team Select kit dial — HOME or AWAY only. */
   kitChoice: "home" | "away" = "home";
   panel: MenuPanel = "menu";
@@ -82,9 +85,9 @@ export class MainMenu {
   predictionsViewWeek = predictionWeekStart();
   private predAdminDraft = new Set<string>();
   private predSpinAcc = new Map<string, number>();
-  private weather: Weather = "MILD";
+  private weather: WeatherChoice = "FORECAST";
   onVenue: ((id:string|null)=>void) | null = null;
-  onEnvironment: ((time:TimeOfDay, weather:Weather)=>void) | null = null;
+  onEnvironment: ((time:TimeOfDay, weather:WeatherChoice)=>void) | null = null;
   private teamSpinWheel = createSpinWheel();
   private leagueSpinWheel = createSpinWheel();
   private eraSpinWheel = createSpinWheel();
@@ -143,10 +146,11 @@ export class MainMenu {
     this.root.hidden = false;
     this.fitViewport();
     this.timeOfDay = view.timeOfDay;
-    this.weather = clampWeatherForTime(this.timeOfDay,view.weather ?? "MILD");
+    this.weather = clampWeatherForTime(this.timeOfDay,view.weather ?? "FORECAST");
     this.gameplayMode = view.gameplayMode;
     this.kickOffTime = DEFAULT_KICK_OFF_TIME;
     this.matchDuration = view.matchDuration;
+    this.level = view.level ?? "NORMAL";
     this.kitChoice = view.kitChoice === "away" ? "away" : "home";
     const secs = Math.max(0, Math.ceil(this.countdown));
     const mode = (id: MenuPlayMode, label: string) =>
@@ -225,6 +229,12 @@ export class MainMenu {
               </span>
             </div>
             <div class="menu-fixture menu-fixture-labeled lighting-fixture">
+              <div class="lighting-length-group">
+                <span class="lighting-length-label">Length</span>
+                <span class="lighting-half-slot">
+                  ${halfSpinHtml(this.matchDuration)}
+                </span>
+              </div>
               <div class="lighting-main">
                 <span class="meta fixture-section-label">Lighting</span>
                 <span class="time-spin" data-lighting-spin tabindex="0" role="button"></span>
@@ -237,11 +247,9 @@ export class MainMenu {
                 <span class="meta fixture-section-label">Weather</span>
                 <span class="time-spin" data-weather-spin tabindex="0" role="button"></span>
               </div>
-              <div class="lighting-length-group">
-                <span class="lighting-length-label">Length</span>
-                <span class="lighting-half-slot">
-                  ${halfSpinHtml(this.matchDuration)}
-                </span>
+              <div class="lighting-level">
+                <span class="meta fixture-section-label">Level</span>
+                <span class="time-spin" data-level-spin tabindex="0" role="button"></span>
               </div>
             </div>
             <div class="menu-fixture fixture-match">
@@ -655,7 +663,10 @@ export class MainMenu {
     const light = this.root.querySelector<HTMLElement>("[data-lighting-spin]");
     const weather = this.root.querySelector<HTMLElement>("[data-weather-spin]");
     const half = this.root.querySelector<HTMLElement>("[data-half-spin]");
-    if (!light || !weather || !half || !stadium) return;
+    const level = this.root.querySelector<HTMLElement>("[data-level-spin]");
+    if (!light || !weather || !half || !stadium || !level) return;
+    const levels: (MatchLevel | "EXPERT")[] = [...MATCH_LEVELS];
+    if (this.gameplayMode === "TABLE" || this.gameplayMode === "FLICK") levels.push("EXPERT");
     const times: TimeOfDay[] = ["DAY","EVENING","NIGHT"];
     const paint = (el:HTMLElement, label:string, list:string[], value:string) => {
       el.setAttribute("aria-label",label+" "+value);
@@ -663,14 +674,21 @@ export class MainMenu {
     };
     const refresh = () => {
       paint(stadium,"Stadium",venues.map(v=>v.name),venue.name);
+      paint(level,"Level",levels,this.level);
       paint(light,"Lighting",times,this.timeOfDay);
-      paint(weather,"Weather",weatherAllowedAt(this.timeOfDay),this.weather);
+      paint(weather,"Weather",weatherChoicesAt(this.timeOfDay),this.weather);
     };
     refresh();
-    for (const el of [light,stadium,weather,half]) {
+    for (const el of [half,light,stadium,weather,level]) {
       const wheel = createSpinWheel();
       const step = (direction:number) => {
         if (el===half) return this.stepHalf(direction);
+        if (el===level) {
+          this.level=cycleValue(levels,this.level,direction);
+          refresh();
+          this.onLevel?.(this.level);
+          return;
+        }
         if (el===stadium) {
           venue=cycleValue(venues,venue,direction);
           refresh();
@@ -681,7 +699,7 @@ export class MainMenu {
           this.timeOfDay=cycleValue(times,this.timeOfDay,direction);
           this.weather=clampWeatherForTime(this.timeOfDay,this.weather);
         } else {
-          this.weather=cycleValue(weatherAllowedAt(this.timeOfDay),this.weather,direction);
+          this.weather=cycleValue(weatherChoicesAt(this.timeOfDay),this.weather,direction);
         }
         refresh();
         this.onEnvironment?.(this.timeOfDay,this.weather);
@@ -691,7 +709,7 @@ export class MainMenu {
         const dir=consumeSpinWheel(wheel,e.deltaY,{threshold:110,cooldownMs:140,eventCap:70});
         if (dir) step(dir);
       },{passive:false});
-      const key = el === stadium ? "stadium" : el === light ? "light" : el === half ? "half" : "weather";
+      const key = el === stadium ? "stadium" : el === light ? "light" : el === half ? "half" : el === level ? "level" : "weather";
       // Preview grounds while rolling and build only the final stadium.
       let pendingVenue = false;
       this.rolls.bind(el, key, dir => {

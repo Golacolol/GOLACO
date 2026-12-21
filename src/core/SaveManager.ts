@@ -1,10 +1,20 @@
+import { MATCH_LEVELS, type MatchLevel } from "../football/gameplay/GameplayTuning";
 import { DEFAULT_KEY_BINDINGS, mergeKeyBindings, type KeyBindings } from "../football/controls/KeyBindings";
 import { DEFAULT_CAMERA_ZOOM, DEFAULT_KICK_OFF_TIME, DEFAULT_MATCH_DURATION, DEFAULT_TEAM_ID } from "../football/constants";
 import { blankPredictions, normalizePredictions, type PredictionsState } from "../football/predictions/Predictions";
 import type { TeamTacticsSave } from "../football/teams/TeamTactics";
 import { DEFAULT_TITLE_FONT, DEFAULT_CLUB_NAME_FONT, DEFAULT_CLUB_NAME_GLOW, DEFAULT_CLUB_NAME_GLOW_DIFFUSION, DEFAULT_CLUB_NAME_INVERT_COLORS, clampClubNameGlowDiffusion } from "../ui/TitleFonts";
 
-export interface SavedSettings {
+export interface MatchNotifications {
+  notificationsEnabled: boolean;
+  showShotFeedback: boolean;
+  showRestartNotifications: boolean;
+  showSubNotifications: boolean;
+  showTacticalNotifications: boolean;
+  showMatchShortcuts: boolean;
+}
+
+export interface SavedSettings extends MatchNotifications {
   matchDuration: number;
   cameraMode: "BROADCAST" | "TACTICAL" | "CLOSE";
   viewMode: "CLOSE" | "MEDIUM" | "WIDE" | "PLAYER" | "BIRD" | "BIRD_FAR";
@@ -25,6 +35,7 @@ export interface SavedSettings {
   /** TABLE foosball defaults. */
   tableLayoutId: "FRENCH_CLASSIC" | "TOURNAMENT_MODERN" | "OPEN_CUSTOM";
   tableOpponent: "AI" | "HUMAN";
+  matchLevel: MatchLevel;
   tableDifficulty: "EASY" | "NORMAL" | "HARD" | "EXPERT";
   tableFirstTo: number;
   tableCustomMen: [number, number, number, number];
@@ -34,10 +45,13 @@ export interface SavedSettings {
   flickFirstTo: number;
   /** Classic alternate flicks when true; open reactive play when false. */
   flickTurnBased: boolean;
+  flickWalls: boolean;
+  flickGuide: boolean;
+  flickHints: boolean;
   /** Main menu Team Select kit dial — HOME or AWAY for the user club. */
   menuKitChoice: "home" | "away";
   timeOfDay: "DAY" | "EVENING" | "NIGHT";
-  weather: import("../football/environment/Environment").Weather;
+  weather: import("../football/environment/Environment").WeatherChoice;
   kickOffTime: string;
   defaultTeamId: string;
   titleFont: string;
@@ -75,10 +89,9 @@ export interface SavedSettings {
   /** Info overlays: help tooltips + formation pitch/bench name tips. Default off. */
   formationOverlays: boolean;
   onscreenControls?: boolean;
-  showMatchShortcuts?: boolean;
+  mirrorTouchControls: boolean;
   userOwnRuns?: boolean;
   switchMode?: import("../football/players/PlayerSelection").SwitchMode;
-  showRestartNotifications?: boolean;
   /** Ring under the intended pass receiver while aiming. Default off. */
   showPassTargetHighlight: boolean;
   /** Visual football size: 1 = default, up to ~2.25. */
@@ -149,6 +162,7 @@ export const DEFAULT_SETTINGS: SavedSettings = {
   gameplayMode: "REAL",
   tableLayoutId: "FRENCH_CLASSIC",
   tableOpponent: "AI",
+  matchLevel: "NORMAL",
   tableDifficulty: "NORMAL",
   tableFirstTo: 5,
   tableCustomMen: [1, 2, 5, 3],
@@ -156,9 +170,12 @@ export const DEFAULT_SETTINGS: SavedSettings = {
   flickDifficulty: "NORMAL",
   flickFirstTo: 5,
   flickTurnBased: true,
+  flickWalls: false,
+  flickGuide: true,
+  flickHints: true,
   menuKitChoice: "home",
   timeOfDay: "EVENING",
-  weather: "MILD",
+  weather: "FORECAST",
   kickOffTime: DEFAULT_KICK_OFF_TIME,
   defaultTeamId: DEFAULT_TEAM_ID,
   titleFont: DEFAULT_TITLE_FONT,
@@ -194,7 +211,14 @@ export const DEFAULT_SETTINGS: SavedSettings = {
   awayAttLineColor: "#ff8a9a",
   ballGoldRing: false,
   formationOverlays: false,
+  mirrorTouchControls: false,
   userOwnRuns: false,
+  notificationsEnabled: false,
+  showShotFeedback: false,
+  showRestartNotifications: true,
+  showSubNotifications: true,
+  showTacticalNotifications: true,
+  showMatchShortcuts: true,
   showPassTargetHighlight: false,
   ballScale: 1,
   leagueProgression: false,
@@ -272,6 +296,7 @@ export class SaveManager {
         settings.tableLayoutId = "FRENCH_CLASSIC";
       }
       if (settings.tableOpponent !== "AI" && settings.tableOpponent !== "HUMAN") settings.tableOpponent = "AI";
+      if (!MATCH_LEVELS.includes(settings.matchLevel)) settings.matchLevel = "NORMAL";
       if (!["EASY", "NORMAL", "HARD", "EXPERT"].includes(settings.tableDifficulty)) {
         settings.tableDifficulty = "NORMAL";
       }

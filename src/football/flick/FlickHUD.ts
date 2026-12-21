@@ -1,48 +1,45 @@
 /**
- * Flickball score panel — same chrome as Real Football `.hud-score`.
+ * Flickball score panel — same chrome as the compact match card.
  */
 export class FlickHUD {
+  onTool?: (tool: string) => void;
   readonly root: HTMLElement;
   private homeAbbr: string;
   private awayAbbr: string;
 
-  constructor(parent: HTMLElement, opts?: { homeAbbr?: string; awayAbbr?: string }) {
+  constructor(parent: HTMLElement, opts?: { homeAbbr?: string; awayAbbr?: string; homeStrip: string; awayStrip: string }) {
     this.homeAbbr = (opts?.homeAbbr || "HOME").slice(0, 4).toUpperCase();
     this.awayAbbr = (opts?.awayAbbr || "AWAY").slice(0, 4).toUpperCase();
     this.root = document.createElement("div");
     this.root.className = "hud flick-hud";
     this.root.innerHTML = `
-      <div class="hud-score">
-        <span class="clock" data-turn>HOME</span>
-        <span class="home" data-home-abbr>${escapeHud(this.homeAbbr)}</span>
-        <strong><span data-home>0</span> - <span data-away>0</span></strong>
-        <span class="away" data-away-abbr>${escapeHud(this.awayAbbr)}</span>
-        <span class="mode" data-mode></span>
+      <div class="match-card compact" role="status">
+        <div class="match-card-clock" data-turn></div>
+        <div class="match-card-teams">
+          <div class="match-card-club"><div class="match-card-club-text"><strong>${escapeHud(this.homeAbbr)}</strong></div></div>
+          <div class="match-card-score">
+            <span class="match-card-num" data-home>0</span>
+            <span class="match-card-sep">–</span>
+            <span class="match-card-num" data-away>0</span>
+          </div>
+          <div class="match-card-club away"><div class="match-card-club-text"><strong>${escapeHud(this.awayAbbr)}</strong></div></div>
+        </div>
+      </div>
+      <div class="flick-tools">
+        <button type="button" data-tool="pause" aria-label="Pause">Ⅱ</button>
+        <button type="button" data-tool="in" aria-label="Zoom in">+</button>
+        <button type="button" data-tool="out" aria-label="Zoom out">−</button>
+        <button type="button" data-tool="view" aria-label="Change view">V</button>
       </div>
       <div class="hud-auto" data-banner hidden></div>
       <div class="flick-hud-help" data-help></div>
     `;
     parent.appendChild(this.root);
-    this.ensureStyles();
-  }
-
-  private ensureStyles(): void {
-    if (document.getElementById("flick-hud-css")) return;
-    const style = document.createElement("style");
-    style.id = "flick-hud-css";
-    style.textContent = `
-      .flick-hud { pointer-events: none; }
-      .flick-hud .hud-score { pointer-events: none; }
-      .flick-hud-help {
-        position: absolute; left: 50%; top: 64px; transform: translateX(-50%);
-        margin-top: 0; font-size: 0.72rem; opacity: 0.7; max-width: 560px;
-        text-align: center; color: #f4f0e6; text-shadow: 0 1px 3px rgba(0,0,0,.75);
-        font-family: "Helvetica Neue", "Segoe UI", sans-serif;
-      }
-      .flick-hud .hud-auto { top: 64px; }
-      .flick-hud .hud-auto:not([hidden]) ~ .flick-hud-help { top: 96px; }
-    `;
-    document.head.appendChild(style);
+    this.root.style.setProperty("--home-strip",opts?.homeStrip ?? "#fff");
+    this.root.style.setProperty("--away-strip",opts?.awayStrip ?? "#fff");
+    this.root.querySelectorAll<HTMLButtonElement>("[data-tool]").forEach(button=>{
+      button.onclick = () => this.onTool?.(button.dataset.tool!);
+    });
   }
 
   show(): void {
@@ -64,38 +61,33 @@ export class FlickHUD {
     turnBased?: boolean;
     gkWindow?: boolean;
     winner?: "home" | "away" | null;
-    phase?: string;
+    hints: boolean;
     banner?: string | null;
   }): void {
     const h = this.root.querySelector("[data-home]");
     const a = this.root.querySelector("[data-away]");
     const turn = this.root.querySelector("[data-turn]");
-    const mode = this.root.querySelector("[data-mode]");
-    const help = this.root.querySelector("[data-help]");
+
+    const help = this.root.querySelector<HTMLElement>("[data-help]");
     const banner = this.root.querySelector<HTMLElement>("[data-banner]");
-    if (h) h.textContent = String(opts.home);
-    if (a) a.textContent = String(opts.away);
-    if (turn) {
-      turn.textContent =
-        opts.turnBased === false ? "OPEN" : opts.gkWindow ? "GK" : opts.turn;
-    }
-    if (mode) {
-      const opp =
-        opts.opponent === "AI" ? `AI · ${opts.difficulty ?? "NORMAL"}` : "2P";
-      const win = opts.winner ? ` · ${opts.winner.toUpperCase()} WINS` : "";
-      mode.textContent = `FIRST TO ${opts.firstTo} · ${opp} · ${opts.view}${win}`;
-    }
+    const set = (el: Element | null, text: string) => {
+      if (el && el.textContent !== text) el.textContent = text;
+    };
+    set(h,String(opts.home));
+    set(a,String(opts.away));
+    const club = opts.turn === "HOME" ? this.homeAbbr : this.awayAbbr;
+    const label = opts.winner ? (opts.winner === "home" ? this.homeAbbr : this.awayAbbr) + " WINS"
+      : opts.gkWindow ? "GK" : opts.turnBased === false ? "OPEN PLAY" : club + " TURN";
+    set(turn,`${label} · FIRST TO ${opts.firstTo}`);
     if (banner) {
       const text = opts.banner?.trim() || "";
       banner.hidden = !text;
-      banner.textContent = text;
+      set(banner,text);
     }
     if (help) {
-      const gkHint = "GK: WASD/arrows or drag (no flick)";
-      help.textContent =
-        opts.turnBased === false
-          ? `Open play — flick anytime; AI on its timer · ${gkHint} · V view · Esc pause`
-          : `Flick after the other side has moved — ball need not be still · ${gkHint} · V view · Esc pause`;
+      help.hidden = !opts.hints || !!opts.banner || !!opts.winner;
+      const mode = opts.opponent === "AI" ? "AI " + opts.difficulty : "2P";
+      set(help,`${mode} · Pull back to flick · Drag keeper · V view · + / − zoom · Esc pause`);
     }
   }
 

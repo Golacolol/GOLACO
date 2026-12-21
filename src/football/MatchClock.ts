@@ -1,6 +1,6 @@
 import { FootballState } from "./FootballState";
 
-/** Display half length in football minutes (always shown as 0–45 regardless of real half length). */
+/** Each half contributes 45 display minutes regardless of real match duration. */
 export const DISPLAY_HALF_MINUTES = 45;
 
 export class MatchClock {
@@ -99,7 +99,8 @@ export class MatchClock {
   display(): string {
     const inHalf = this.period === 1 ? this.elapsed : this.elapsed - this.halfDuration;
     const { m, s } = this.displayHalfClock(inHalf);
-    const base = `${this.period === 1 ? "1ST" : "2ND"} ${m}:${s.toString().padStart(2, "0")}`;
+    const minute = (this.period - 1) * DISPLAY_HALF_MINUTES + m;
+    const base = `${this.period === 1 ? "1ST" : "2ND"} ${minute}:${s.toString().padStart(2, "0")}`;
     if (this.regulationElapsed) return `${base} +${this.injuryBoard}`;
     return base;
   }
