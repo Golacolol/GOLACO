@@ -53,7 +53,7 @@ export interface SavedSettings extends MatchNotifications {
   flickWallsChosen: boolean;
   /** Main menu Team Select kit dial — HOME or AWAY for the user club. */
   menuKitChoice: "home" | "away";
-  timeOfDay: "DAY" | "EVENING" | "NIGHT";
+  timeOfDay: import("../football/environment/Environment").LightingChoice;
   weather: import("../football/environment/Environment").WeatherChoice;
   kickOffTime: string;
   defaultTeamId: string;
@@ -88,6 +88,7 @@ export interface SavedSettings extends MatchNotifications {
   awayDefLineColor: string;
   awayMidLineColor: string;
   awayAttLineColor: string;
+  groundCounters: boolean;
   ballGoldRing: boolean;
   /** Info overlays: help tooltips + formation pitch/bench name tips. Default off. */
   formationOverlays: boolean;
@@ -179,7 +180,7 @@ export const DEFAULT_SETTINGS: SavedSettings = {
   flickGuide: true,
   flickWallsChosen: false,
   menuKitChoice: "home",
-  timeOfDay: "EVENING",
+  timeOfDay: "RANDOM",
   weather: "FORECAST",
   kickOffTime: DEFAULT_KICK_OFF_TIME,
   defaultTeamId: DEFAULT_TEAM_ID,
@@ -214,6 +215,7 @@ export const DEFAULT_SETTINGS: SavedSettings = {
   awayDefLineColor: "#7ad0ff",
   awayMidLineColor: "#ffc14d",
   awayAttLineColor: "#ff8a9a",
+  groundCounters: false,
   ballGoldRing: false,
   formationOverlays: false,
   mirrorTouchControls: false,

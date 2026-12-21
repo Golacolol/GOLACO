@@ -258,6 +258,8 @@ describe("MainMenu LEAGUE mode button", () => {
     weather.click();
     expect(change).toHaveBeenLastCalledWith("NIGHT","DRIZZLE");
     light.click();
+    expect(change).toHaveBeenLastCalledWith("RANDOM","DRIZZLE");
+    light.click();
     expect(change).toHaveBeenLastCalledWith("DAY","DRIZZLE");
     menu.dispose();
   });

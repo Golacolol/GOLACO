@@ -1,6 +1,6 @@
 import { isTableLayout, TABLE_FORMATS } from "../football/table/TableLayouts";
 import { bindTimeWeatherSelects, weatherOptionsHtml } from "./MatchSetup";
-import { clampWeatherForTime, type WeatherChoice } from "../football/environment/Environment";
+import { LIGHTING_CHOICES, clampWeatherForTime, type WeatherChoice } from "../football/environment/Environment";
 import type { SavedSettings } from "../core/SaveManager";
 import type { AdvertisingBoardRecord } from "../data/schema";
 import { clampMatchDuration, DEFAULT_CAMERA_ZOOM } from "../football/constants";
@@ -213,7 +213,7 @@ export class SettingsMenu {
           <p class="hint">Default 600 = two 5-minute halves. Max 5400 = two 45-minute halves.</p>
           <label>Time of day
             <select id="tod">
-              ${(["DAY", "EVENING", "NIGHT"] as const).map((t) => `<option value="${t}" ${settings.timeOfDay === t ? "selected" : ""}>${t}</option>`).join("")}
+              ${LIGHTING_CHOICES.map((t) => `<option value="${t}" ${settings.timeOfDay === t ? "selected" : ""}>${t}</option>`).join("")}
             </select>
           </label>
           <label>Weather
@@ -560,7 +560,7 @@ export class SettingsMenu {
     const dur = root.querySelector("#dur") as HTMLInputElement | null;
     if (dur) out.matchDuration = clampMatchDuration(Number(dur.value));
     const tod = root.querySelector("#tod") as HTMLSelectElement | null;
-    if (tod && (tod.value === "DAY" || tod.value === "EVENING" || tod.value === "NIGHT")) {
+    if (tod && (tod.value === "RANDOM" || tod.value === "DAY" || tod.value === "EVENING" || tod.value === "NIGHT")) {
       out.timeOfDay = tod.value;
     }
     const weather = root.querySelector("#weather") as HTMLSelectElement | null;

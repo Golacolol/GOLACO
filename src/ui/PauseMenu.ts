@@ -141,6 +141,8 @@ export class PauseMenu {
       { action: match.userSide === "away" ? "awayHudRing" : "homeHudRing", label: "Your team’s HUD player ring",
         pressed: !!(match.userSide === "away" ? match.awayHudRing : match.homeHudRing),
         icon: '<circle cx="12" cy="5" r="3"/><path d="M6 16v-2a6 5 0 0 1 12 0v2"/><ellipse cx="12" cy="18" rx="10" ry="3"/>' },
+      { action: "groundCounters", label: "Player counters — names and numbers", pressed: !!(match.homeShowPortraits && match.awayShowPortraits),
+        icon: '<circle cx="12" cy="12" r="10"/><path d="M9 7h6l-4 7m-3 3h8"/>' },
       { action: "ballGoldRing", label: "Gold ball ring", pressed: !!match.ballGoldRing,
         icon: '<circle cx="12" cy="9" r="7"/><path d="m12 6 3 2-1 3h-4L9 8zM12 6V2m-2 9-3 3m7-3 3 3M5 16c-8 3 0 6 7 6s15-3 7-6"/>' },
     );

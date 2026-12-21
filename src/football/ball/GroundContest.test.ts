@@ -211,3 +211,42 @@ it("charges for shielding, limits repeated protection and rewards elite techniqu
   expect(wantsShield(defender,[marker])).toBe(false);
   expect(shieldPressure(defender,[marker])).toBe(0);
 });
+
+it.each([30,60,120])("cushions a sprint touch on braking without snapping back at %i Hz",hz=>{
+  const p=make("brake","home",0,0);
+  p.facing=p.prevFacing=Math.PI/2;
+  p.runningTouch=true;
+  p.touchTimer=.25;
+  const ball=new Ball();
+  ball.x=1.78;
+  ball.vx=13;
+  for(let i=0;i<hz;i++) {
+    const last=ball.x;
+    expect(stepDribble(ball,p,{dt:1/hz,pressure:0,magnetMul:.55,rng:()=>.5})).toBe("keep");
+    expect(Math.abs(ball.x-last)).toBeLessThan(6.01/hz);
+    expect(ball.x).toBeGreaterThan(.35);
+    expect(ball.x).toBeLessThan(1.8);
+  }
+  expect(ball.x).toBeLessThan(.8);
+});
+
+it.each([30,60,120])("keeps a turning sprint on the leading foot at %i Hz",hz=>{
+  const p=make("turn","home",0,0);
+  p.sprinting=true;
+  p.facing=Math.PI/2;
+  const ball=new Ball();
+  ball.x=.75;
+  ball.vx=8;
+  for(let i=0;i<2*hz;i++) {
+    p.prevFacing=p.facing;
+    p.facing-=1.5/hz;
+    const fx=Math.sin(p.facing), fz=Math.cos(p.facing);
+    p.vx=8*fx; p.vz=8*fz;
+    p.x+=p.vx/hz; p.z+=p.vz/hz;
+    expect(stepDribble(ball,p,{dt:1/hz,pressure:0,rng:()=>.9})).toBe("keep");
+    const dx=ball.x-p.x, dz=ball.z-p.z;
+    expect(dx*fx+dz*fz).toBeGreaterThan(.25);
+    expect(Math.abs(dx*fz-dz*fx)).toBeLessThan(.7);
+    expect(Math.hypot(dx,dz)).toBeLessThan(1.9);
+  }
+});

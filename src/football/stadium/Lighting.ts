@@ -14,7 +14,7 @@ export function applyLighting(scene: THREE.Scene, stadium: StadiumRecord, env: E
   const hemi = new THREE.HemisphereLight(0xd7ecff, 0x1d3326, env.ambientIntensity * (night ? 0.82 : 1));
   group.add(hemi);
   if (env.timeOfDay !== "DAY") {
-    const pitchFill = new THREE.DirectionalLight(0xfff1d0, night ? 0.72 : 0.55);
+    const pitchFill = new THREE.DirectionalLight(0xfff1d0, night ? 0.63 : 0.55);
     pitchFill.position.set(6, 88, 8);
     group.add(pitchFill);
   }
@@ -41,9 +41,11 @@ export function applyLighting(scene: THREE.Scene, stadium: StadiumRecord, env: E
   const flood = stadium.floodlights && env.floodlightIntensity > 0.2;
   if (flood) {
     const deluxe = stadium.standConfiguration === "deluxe";
+    // The deluxe bowl already has five extra overlapping beams. Avoid
+    // boosting those again at night, especially over the penalty boxes.
     const intensity =
       (env.timeOfDay === "NIGHT" ? 2.05 + env.floodlightIntensity * 2.8 : 1.7 + env.floodlightIntensity * 2.4) *
-      (deluxe ? 1.18 : 1);
+      (night ? (deluxe ? .95 : .90) : deluxe ? 1.18 : 1);
     const beams: { pos: [number, number, number]; aim: [number, number, number]; mul?: number }[] = [
       { pos: [-62, 30, -44], aim: [-40, 0, -10] },
       { pos: [62, 30, -44], aim: [40, 0, -10] },
@@ -58,6 +60,7 @@ export function applyLighting(scene: THREE.Scene, stadium: StadiumRecord, env: E
       { pos: [0, 32, -50], aim: [0, 0, -8] },
       { pos: [0, 32, 50], aim: [0, 0, 8] },
     ];
+    const baseCount = beams.length;
     if (deluxe) {
       beams.push(
         { pos: [-74, 36, -28], aim: [-30, 0, -8], mul: 1.35 },
@@ -67,8 +70,9 @@ export function applyLighting(scene: THREE.Scene, stadium: StadiumRecord, env: E
         { pos: [0, 38, -58], aim: [0, 0, -10], mul: 1.25 },
       );
     }
-    for (const c of beams) {
-      const light = new THREE.SpotLight(0xfff1d0, intensity * (c.mul ?? 1), deluxe ? 230 : 200, Math.PI / 3.05, 0.46, 0.32);
+    for (const [i,c] of beams.entries()) {
+      const overlap = night && i >= baseCount ? .78 : 1;
+      const light = new THREE.SpotLight(0xfff1d0, intensity * overlap * (c.mul ?? 1), deluxe ? 230 : 200, Math.PI / 3.05, 0.46, 0.32);
       light.position.set(c.pos[0], c.pos[1], c.pos[2]);
       light.target.position.set(c.aim[0], c.aim[1], c.aim[2]);
       group.add(light);
@@ -83,7 +87,7 @@ export function applyLighting(scene: THREE.Scene, stadium: StadiumRecord, env: E
 
 /** Soft community flood wash for Central Park — day boost + evening/night fill. */
 function addParkLighting(group: THREE.Group, night: boolean, evening: boolean, day: boolean): void {
-  const strength = night ? 1.45 : evening ? 1.05 : day ? 0.55 : 0.72;
+  const strength = night ? 1.30 : evening ? 1.05 : day ? 0.55 : 0.72;
   const standZ = -HALF_WIDTH - ONE_STAND_CROWD_INSET;
   const beams: { pos: [number, number, number]; aim: [number, number, number]; mul?: number }[] = [
     { pos: [-32, 12.2, standZ - 0.2], aim: [-18, 0, -8], mul: 1.1 },

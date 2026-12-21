@@ -1,7 +1,7 @@
 /** @vitest-environment jsdom */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as THREE from "three";
-import { createPlayerVisual, poseGroundMarkers, sampleSleeveColor, setControlledMarker, setHudMarker, updatePlayerAnimation } from "./PlayerVisual";
+import { createPlayerVisual, poseGroundMarkers, sampleSleeveColor, setControlledMarker, setHudMarker, setPortraitDecal, updatePlayerAnimation } from "./PlayerVisual";
 import { Player } from "./Player";
 import type { PlayerAttributes } from "../../data/schema";
 
@@ -23,6 +23,17 @@ function kitPlayer(keeper: boolean, shirt: string, skinTone = .55) {
 }
 
 describe("default footballer", () => {
+  it("can show the kit badge on the pitch independently of the image preference",()=>{
+    const p=kitPlayer(false,"#005544");
+    const decal=p.mesh!.getObjectByName("portraitDecal") as THREE.Mesh<THREE.PlaneGeometry,THREE.MeshBasicMaterial>;
+    setPortraitDecal(p,true,.8,"under",1,0,true);
+    expect(decal.visible).toBe(true);
+    expect(decal.userData.images).toBe(false);
+    expect(decal.material.map).toBeInstanceOf(THREE.CanvasTexture);
+    setPortraitDecal(p,false,.8);
+    expect(decal.visible).toBe(false);
+  });
+
   it("keeps the directional ring grounded through jumps, zoom and player switches", () => {
     const p = kitPlayer(false, "#124633");
     const mesh = p.mesh!;
@@ -33,6 +44,7 @@ describe("default footballer", () => {
     setHudMarker(p, true, 0x124633, true);
     expect(ring.visible).toBe(true);
     expect(ring.material.color.getHex()).toBe(0xffdd55);
+    expect(ring.material.opacity).toBeCloseTo(.82);
     expect(ring.material.depthWrite).toBe(false);
     expect(hud.scale.x).toBeGreaterThan(1);
     mesh.position.y = .65;

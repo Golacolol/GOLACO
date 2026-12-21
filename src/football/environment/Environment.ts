@@ -1,6 +1,16 @@
 import type { GameplayTuning } from "../gameplay/GameplayTuning";
 
 export type TimeOfDay = "DAY" | "EVENING" | "NIGHT";
+export type LightingChoice = TimeOfDay | "RANDOM";
+export const LIGHTING_CHOICES: LightingChoice[] = ["RANDOM","DAY","EVENING","NIGHT"];
+
+/** Draw once at kick-off. Explicit sunshine requires daylight or evening. */
+export function matchLighting(choice: LightingChoice, weather: WeatherChoice, random = Math.random): TimeOfDay {
+  if (choice !== "RANDOM") return choice;
+  const times: TimeOfDay[] = weather === "SUNNY" ? ["DAY","EVENING"] : ["DAY","EVENING","NIGHT"];
+  return times[Math.floor(random()*times.length)];
+}
+
 export type Weather = "SUNNY" | "MILD" | "RAINY" | "SNOWY" | "FOGGY" | "DRIZZLE";
 export type WeatherChoice = Weather | "FORECAST";
 
@@ -132,15 +142,15 @@ const WEATHER: Record<Weather, Partial<EnvironmentPreset>> = {
   },
 };
 
-export function weatherAllowedAt(timeOfDay: TimeOfDay): Weather[] {
+export function weatherAllowedAt(timeOfDay: LightingChoice): Weather[] {
   return (Object.keys(WEATHER) as Weather[]).filter(w => timeOfDay !== "NIGHT" || w !== "SUNNY");
 }
 
-export function weatherChoicesAt(timeOfDay: TimeOfDay): WeatherChoice[] {
+export function weatherChoicesAt(timeOfDay: LightingChoice): WeatherChoice[] {
   return ["FORECAST", ...weatherAllowedAt(timeOfDay)];
 }
 
-export function clampWeatherForTime(timeOfDay: TimeOfDay, weather: WeatherChoice): WeatherChoice {
+export function clampWeatherForTime(timeOfDay: LightingChoice, weather: WeatherChoice): WeatherChoice {
   if (weather === "FORECAST") return weather;
   const allowed = weatherAllowedAt(timeOfDay);
   return allowed.includes(weather) ? weather : "MILD";

@@ -1,7 +1,7 @@
 import { MenuDialDrag } from "./MenuDialDrag";
 import { fitGameTitle } from "./GameTitle";
 import type { StadiumRecord, TeamRecord, FixtureRecord, EnglishLeague } from "../data/schema";
-import { clampWeatherForTime, weatherChoicesAt, type TimeOfDay, type WeatherChoice } from "../football/environment/Environment";
+import { clampWeatherForTime, weatherChoicesAt, LIGHTING_CHOICES, type LightingChoice, type WeatherChoice } from "../football/environment/Environment";
 import { MATCH_LEVELS, type MatchLevel, type GameplayMode } from "../football/gameplay/GameplayTuning";
 import type { GameDatabase } from "../core/Database";
 import { DEFAULT_KICK_OFF_TIME, HALF_LENGTH_CHOICES, formatKickCountdown, kickOffRemainingSeconds, type KickCountdownPhase } from "../football/constants";
@@ -44,7 +44,7 @@ export type MenuPanel = "menu" | "league" | "fixtures" | "database" | "predictio
 export type MenuPlayMode = GameplayMode | "LEAGUE";
 
 export interface MainMenuView {
-  timeOfDay: TimeOfDay;
+  timeOfDay: LightingChoice;
   weather?: WeatherChoice;
   gameplayMode: GameplayMode;
   playMode: MenuPlayMode;
@@ -63,7 +63,7 @@ export class MainMenu {
   selected = 0;
   attract = false;
   countdown = 60;
-  timeOfDay: TimeOfDay = "EVENING";
+  timeOfDay: LightingChoice = "RANDOM";
   gameplayMode: GameplayMode = "REAL";
   kickOffTime = DEFAULT_KICK_OFF_TIME;
   matchDuration = 600;
@@ -87,7 +87,7 @@ export class MainMenu {
   private predSpinAcc = new Map<string, number>();
   private weather: WeatherChoice = "FORECAST";
   onVenue: ((id:string|null)=>void) | null = null;
-  onEnvironment: ((time:TimeOfDay, weather:WeatherChoice)=>void) | null = null;
+  onEnvironment: ((time:LightingChoice, weather:WeatherChoice)=>void) | null = null;
   private teamSpinWheel = createSpinWheel();
   private leagueSpinWheel = createSpinWheel();
   private eraSpinWheel = createSpinWheel();
@@ -667,7 +667,7 @@ export class MainMenu {
     if (!light || !weather || !half || !stadium || !level) return;
     const levels: (MatchLevel | "EXPERT")[] = [...MATCH_LEVELS];
     if (this.gameplayMode === "TABLE" || this.gameplayMode === "FLICK") levels.push("EXPERT");
-    const times: TimeOfDay[] = ["DAY","EVENING","NIGHT"];
+    const times = LIGHTING_CHOICES;
     const paint = (el:HTMLElement, label:string, list:string[], value:string) => {
       el.setAttribute("aria-label",label+" "+value);
       el.innerHTML = spinTriplet(cycleValue(list,value,-1),value,cycleValue(list,value,1));

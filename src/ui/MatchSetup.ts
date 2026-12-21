@@ -1,7 +1,7 @@
 import type { FixtureRecord, TeamRecord } from "../data/schema";
 import type { GameDatabase } from "../core/Database";
 import { MODE_BLURBS, type GameplayMode } from "../football/gameplay/GameplayTuning";
-import { clampWeatherForTime, weatherChoicesAt, type TimeOfDay, type WeatherChoice } from "../football/environment/Environment";
+import { clampWeatherForTime, weatherChoicesAt, type LightingChoice, type TimeOfDay, type WeatherChoice } from "../football/environment/Environment";
 import { clampMatchDuration } from "../football/constants";
 
 export const LEAGUE_LABEL: Record<string, string> = {
@@ -47,7 +47,7 @@ export function groupedTeamOptionsHtml(teams: TeamRecord[], currentId: string): 
     .join("");
 }
 
-export function weatherOptionsHtml(timeOfDay: TimeOfDay, weather: WeatherChoice): string {
+export function weatherOptionsHtml(timeOfDay: LightingChoice, weather: WeatherChoice): string {
   const cur = clampWeatherForTime(timeOfDay, weather);
   return weatherChoicesAt(timeOfDay)
     .map((w) => `<option ${w === cur ? "selected" : ""}>${w}</option>`)
@@ -56,7 +56,7 @@ export function weatherOptionsHtml(timeOfDay: TimeOfDay, weather: WeatherChoice)
 
 export function bindTimeWeatherSelects(timeEl: HTMLSelectElement, weatherEl: HTMLSelectElement): void {
   timeEl.addEventListener("change", () => {
-    const time = timeEl.value as TimeOfDay;
+    const time = timeEl.value as LightingChoice;
     weatherEl.innerHTML = weatherOptionsHtml(time, weatherEl.value as WeatherChoice);
   });
 }

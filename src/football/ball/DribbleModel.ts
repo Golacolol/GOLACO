@@ -130,12 +130,32 @@ export function stepDribble(ball: Ball, player: Player, pressureOrOpts: number |
     return "keep";
   }
 
-  // A running touch has a launch, a free roll and a catch-up. No position
-  // correction while the ball is in front, even if the carrier turns away.
-  if (!receive && (player.runningTouch || (!close && player.speed >= 5.3))) {
+  // End the long touch as soon as the carrier brakes or switches to close control.
+  const running = !receive && !close && player.speed >= 5.3;
+  if (!running && player.runningTouch) {
+    player.runningTouch = false;
+    player.touchTimer = 0;
+    ball.vx = player.vx;
+    ball.vz = player.vz;
+  }
+  if (running) {
     const dragRate = 2.1;
     const drag = Math.exp(-dragRate*dt);
     const travel = (1-drag)/dragRate;
+    // Bend the rolling touch with the run. Damp sideways drift and only
+    // check forward speed when the projected lead would exceed a stride.
+    const rx = ball.x-player.x, rz = ball.z-player.z;
+    const cross = -rx*stride.z + rz*stride.x;
+    const lateralSpeed = -ball.vx*stride.z + ball.vz*stride.x;
+    const correction = (-cross*7-lateralSpeed)*(1-Math.exp(-dt*18));
+    ball.vx -= stride.z*correction;
+    ball.vz += stride.x*correction;
+    const maxLead = lerp(1.12,1.83,clamp((player.speed-5.3)/3.7,0,1));
+    const speed = ball.vx*stride.x + ball.vz*stride.z;
+    const allowed = (maxLead-rx*stride.x-rz*stride.z)/Math.max(travel,.0001);
+    const excess = Math.max(0,speed-Math.max(allowed,player.speed-3));
+    ball.vx -= stride.x*excess;
+    ball.vz -= stride.z*excess;
     ball.x += ball.vx*travel;
     ball.z += ball.vz*travel;
     ball.vx *= drag;
@@ -146,11 +166,11 @@ export function stepDribble(ball: Ball, player: Player, pressureOrOpts: number |
     const gap = Math.hypot(dx,dz);
     const lead = dx*stride.x + dz*stride.z;
     if (gap > 2.8 || (lead < -.6 && gap > 1.15)) return "loose";
-    if (gap > 1.03 && lead > 0 && player.speed > 3) {
+    if (gap > 1.03 && lead > .42) {
       player.runningTouch = true;
       return "keep";
     }
-    if (!close && player.speed >= 5.3 && lead >= -.4 && gap <= 1.08) {
+    if (lead >= -.4 && gap <= 1.08) {
       const rollingAway = ball.vx*stride.x + ball.vz*stride.z > player.speed;
       if (player.runningTouch && player.touchTimer > 0 && (lead > .45 || rollingAway)) return "keep";
       const risk = pressure * (.025 + dash*.16) * (1.1-drib);
@@ -200,8 +220,11 @@ export function stepDribble(ball: Ball, player: Player, pressureOrOpts: number |
     const oz = (rng() - 0.5) * scatter;
     const magnet =
       lerp(0.62, 0.9, control) * magnetMul * (close ? 1.12 : 1) * (1 - dash * 0.55);
-    ball.x += (tx + ox - ball.x) * clamp(magnet, 0.28, 0.95);
-    ball.z += (tz + oz - ball.z) * clamp(magnet, 0.28, 0.95);
+    // A settling foot can only bring the ball back a short distance per frame.
+    const dx = tx + ox - ball.x, dz = tz + oz - ball.z;
+    const pull = Math.min(clamp(magnet,.28,.95), (player.speed+5)*dt/Math.max(.001,Math.hypot(dx,dz)));
+    ball.x += dx*pull;
+    ball.z += dz*pull;
     if (ball.y < BALL_RADIUS + 0.35) ball.y = BALL_RADIUS;
 
     const intent = player.speed * (0.88 + dash * 0.3);
@@ -236,7 +259,8 @@ export function stepDribble(ball: Ball, player: Player, pressureOrOpts: number |
       player.touchTimer = Math.min(player.touchTimer, .05);
     }
     if (follow > 0.01 && dist < reach + 0.75) {
-      const pull = Math.min(1, follow * dt * 12);
+      const error = Math.hypot(tx-ball.x,tz-ball.z);
+      const pull = Math.min(1-Math.exp(-dt*(5+follow*12)), 6*dt/Math.max(.001,error));
       ball.x += (tx - ball.x) * pull;
       ball.z += (tz - ball.z) * pull;
       ball.vx = lerp(ball.vx, player.vx + fx * player.speed * 0.055, pull * 0.75);

@@ -31,7 +31,17 @@ export class TouchControls {
   private pauseOnly = false;
   private defending?: boolean;
 
+  bindingKey?: () => boolean;
   private fullscreen: HTMLButtonElement;
+  private fullscreenKey = (event: KeyboardEvent) => {
+    if (event.code !== "KeyF" || !event.shiftKey || event.altKey || event.ctrlKey || event.metaKey ||
+        event.defaultPrevented || this.bindingKey?.()) return;
+    const el = event.target;
+    if (el instanceof HTMLElement && (el.isContentEditable || el.closest("input,textarea,select"))) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if (!event.repeat) void this.toggleFullscreen();
+  };
   private hint: HTMLElement;
   private hintTimer?: number;
   private pauseButton: HTMLButtonElement;
@@ -67,6 +77,9 @@ export class TouchControls {
     this.fullscreen = this.root.querySelector(".touch-fullscreen")!;
     this.hint = this.root.querySelector(".fullscreen-hint")!;
     this.fullscreen.addEventListener("click", this.toggleFullscreen);
+    this.fullscreen.setAttribute("aria-keyshortcuts","Shift+F");
+    this.fullscreen.title = "Fullscreen (Shift + F)";
+    window.addEventListener("keydown",this.fullscreenKey,true);
     this.pauseButton = this.root.querySelector('[data-action="pause"]')!;
     this.viewButton = this.root.querySelector('[data-action="view"]')!;
     for (const button of [this.fullscreen, this.pauseButton, this.viewButton])
@@ -130,6 +143,7 @@ export class TouchControls {
 
   dispose() {
     this.titleBinding?.abort();
+    window.removeEventListener("keydown",this.fullscreenKey,true);
     window.removeEventListener("blur", this.clear);
     window.removeEventListener("resize", this.clear);
     document.removeEventListener("visibilitychange", this.clear);

@@ -72,7 +72,7 @@ import {
   type SimulationLabOptions,
 } from "../football/simulation/MatchSimulationLab";
 import type { EnglishLeague, FixtureRecord } from "../data/schema";
-import { weatherChoicesAt, clampWeatherForTime, resolveEnvironment, type TimeOfDay, type WeatherChoice } from "../football/environment/Environment";
+import { weatherChoicesAt, clampWeatherForTime, resolveEnvironment, matchLighting, type LightingChoice, type WeatherChoice } from "../football/environment/Environment";
 import { defaultSpotKick } from "../football/practice/SpotKick";
 import { todayIso } from "../data/leagueSchedule";
 import { isEnglishLeagueCompetition, leagueForTeam } from "../football/league/Standings";
@@ -217,6 +217,7 @@ export class Game {
     this.miteam.onAction = (act) => this.handleMiTeamAction(act);
     this.pause = new PauseMenu(this.ui);
     this.settings = new SettingsMenu(this.ui, this.mobile);
+    this.touch.bindingKey = () => this.settings.isListening;
     this.settings.onSectionChange = (section) => {
       if (this.menu.panel === "options") this.menu.optionsSection = section;
     };
@@ -594,7 +595,12 @@ export class Game {
 
   private saveCurrent(): void {
     if (this.settings.isOpen) {
-      this.save.data.settings = { ...this.save.data.settings, ...this.settings.read() };
+      const prior = this.save.data.settings;
+      const next = { ...prior, ...this.settings.read() };
+      if (next.homePortraitUpright !== prior.homePortraitUpright || next.awayPortraitUpright !== prior.awayPortraitUpright) {
+        next.groundCounters = false;
+      }
+      this.save.data.settings = next;
       this.touch.setMirrored(this.save.data.settings.mirrorTouchControls);
       setPlayerImages(this.save.data.settings.usePlayerImages !== false);
       this.save.data.settings.matchDuration = clampMatchDuration(this.save.data.settings.matchDuration);
@@ -614,6 +620,7 @@ export class Game {
       if (this.match) {
         this.match.homeHudRing = this.save.data.settings.homeHudRing;
         this.match.awayHudRing = this.save.data.settings.awayHudRing;
+        this.match.groundCounters = this.save.data.settings.groundCounters;
         this.match.homeShowPortraits = this.save.data.settings.homeShowPortraits;
         this.match.awayShowPortraits = this.save.data.settings.awayShowPortraits;
         this.match.homePortraitOpacity = this.save.data.settings.homePortraitOpacity ?? 0.85;
@@ -823,7 +830,7 @@ export class Game {
   private menuEnvironment() {
     const saved = this.save.data.settings;
     // Preview stays steady while the match weather is undecided.
-    return resolveEnvironment(saved.timeOfDay, saved.weather === "FORECAST" ? "MILD" : saved.weather);
+    return resolveEnvironment(saved.timeOfDay === "RANDOM" ? "EVENING" : saved.timeOfDay, saved.weather === "FORECAST" ? "MILD" : saved.weather);
   }
 
   private applyMenuEnvironment(): void {
@@ -833,7 +840,7 @@ export class Game {
     this.lastExposure = env.exposure;
   }
 
-  private setMenuEnvironment(time: TimeOfDay, weather: WeatherChoice): void {
+  private setMenuEnvironment(time: LightingChoice, weather: WeatherChoice): void {
     const saved = this.save.data.settings;
     saved.timeOfDay = time;
     saved.weather = clampWeatherForTime(time, weather);
@@ -1003,7 +1010,7 @@ export class Game {
       homePrimary: home.primaryColor, awayPrimary: away.primaryColor,
       homeName: home.name, awayName: away.name,
       homeAbbr: home.abbreviation, awayAbbr: away.abbreviation,
-      timeOfDay: saved.timeOfDay,
+      timeOfDay: matchLighting(saved.timeOfDay,"MILD"),
       graphics: saved.graphicsPreset ?? "HIGH",
     });
     this.tableMatch.attachCanvas(this.canvas);
@@ -1036,7 +1043,7 @@ export class Game {
       awayPrimary: away.primaryColor,
       homeKit: kits.home,
       awayKit: kits.away,
-      env: resolveEnvironment(saved.timeOfDay, "MILD"),
+      env: resolveEnvironment(matchLighting(saved.timeOfDay,"MILD"), "MILD"),
       graphicsPreset: saved.graphicsPreset ?? "HIGH",
       homeAbbr: home.abbreviation,
       awayAbbr: away.abbreviation,
@@ -1442,8 +1449,8 @@ export class Game {
     if (mode === "ARCADE" || mode === "REAL" || mode === "LEAGUE" || mode === "TABLE" || mode === "FLICK") {
       this.setMenuPlayMode(mode);
     }
-    const time = q.get("time") as TimeOfDay | null;
-    if (time === "DAY" || time === "EVENING" || time === "NIGHT") this.save.data.settings.timeOfDay = time;
+    const time = q.get("time") as LightingChoice | null;
+    if (time === "RANDOM" || time === "DAY" || time === "EVENING" || time === "NIGHT") this.save.data.settings.timeOfDay = time;
     const weather = q.get("weather") as WeatherChoice | null;
     if (weather && weatherChoicesAt("DAY").includes(weather)) this.save.data.settings.weather = weather;
     this.save.data.settings.weather = clampWeatherForTime(this.save.data.settings.timeOfDay, this.save.data.settings.weather);
@@ -1862,7 +1869,7 @@ export class Game {
           saved.gameplayMode === "TABLE" || saved.gameplayMode === "FLICK" || saved.gameplayMode === "MITEAM"
             ? "REAL"
             : saved.gameplayMode,
-        timeOfDay: saved.timeOfDay,
+        timeOfDay: matchLighting(saved.timeOfDay,saved.weather),
         matchLevel: saved.matchLevel,
         weather: saved.weather,
         graphicsPreset: saved.graphicsPreset,
@@ -1879,6 +1886,7 @@ export class Game {
         awayPortraitUpright: saved.awayPortraitUpright,
         homeHidePlayers: saved.homeHidePlayers,
         awayHidePlayers: saved.awayHidePlayers,
+        groundCounters: saved.groundCounters,
         ballGoldRing: saved.ballGoldRing,
         showPassTargetHighlight: saved.showPassTargetHighlight,
         homeKitChoice: userSide === "home" ? userKitChoice : "auto",
@@ -2141,6 +2149,14 @@ export class Game {
       settings.flickWalls = cfg.walls;
       settings.flickGuide = cfg.guide;
       if (action==="walls") settings.flickWallsChosen=true;
+      this.save.save();
+      this.renderPause();
+    }
+    else if (this.match && action === "groundCounters") {
+      const enabled = !(this.match.homeShowPortraits && this.match.awayShowPortraits);
+      const counters = {homeShowPortraits:enabled, awayShowPortraits:enabled, groundCounters:enabled};
+      Object.assign(this.match,counters);
+      Object.assign(this.save.data.settings,counters);
       this.save.save();
       this.renderPause();
     }
@@ -2584,7 +2600,7 @@ export class Game {
           saved.gameplayMode === "TABLE" || saved.gameplayMode === "FLICK" || saved.gameplayMode === "MITEAM"
             ? "REAL"
             : saved.gameplayMode,
-        timeOfDay: saved.timeOfDay ?? fixture.timeOfDay,
+        timeOfDay: matchLighting(saved.timeOfDay,saved.weather),
         matchLevel: saved.matchLevel,
         weather: saved.weather ?? fixture.weather,
         graphicsPreset: saved.graphicsPreset,
@@ -2600,6 +2616,7 @@ export class Game {
         awayPortraitUpright: saved.awayPortraitUpright,
         homeHidePlayers: saved.homeHidePlayers,
         awayHidePlayers: saved.awayHidePlayers,
+        groundCounters: saved.groundCounters,
         ballGoldRing: saved.ballGoldRing,
         showPassTargetHighlight: saved.showPassTargetHighlight,
       },

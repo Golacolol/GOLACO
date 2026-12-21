@@ -222,6 +222,7 @@ export interface MatchOptions {
   awayPortraitUpright?: boolean;
   homeHidePlayers?: boolean;
   awayHidePlayers?: boolean;
+  groundCounters?: boolean;
   ballGoldRing?: boolean;
   /** Highlight intended pass receiver while aiming. Default off. */
   showPassTargetHighlight?: boolean;
@@ -308,6 +309,7 @@ export class Match {
   awayPortraitUpright = false;
   homeHidePlayers = false;
   awayHidePlayers = false;
+  groundCounters = false;
   ballGoldRing = false;
   showPassTargetHighlight = false;
   tuning: GameplayTuning;
@@ -549,6 +551,7 @@ export class Match {
     this.awayPortraitUpright = options.awayPortraitUpright ?? false;
     this.homeHidePlayers = options.homeHidePlayers ?? false;
     this.awayHidePlayers = options.awayHidePlayers ?? false;
+    this.groundCounters = options.groundCounters ?? false;
     this.ballGoldRing = options.ballGoldRing ?? false;
     this.showPassTargetHighlight = options.showPassTargetHighlight ?? false;
     this.controlled = this.allPlayers().find((p) => p.id === this.preferredPlayerId) ?? this.userTeam().players[7];
@@ -6311,7 +6314,7 @@ export class Match {
       if (this.possessing?.id === p.id) stack += 400;
       if (p.id === this.controlled.id) stack += 800;
       setBodyVisible(p, !hide);
-      setPortraitDecal(p, showPortrait, opacity ?? 0.85, upright ? "avatar" : "under", scale ?? 1, stack);
+      setPortraitDecal(p, showPortrait, opacity ?? 0.85, upright && !this.groundCounters ? "avatar" : "under", scale ?? 1, stack, this.groundCounters);
     }
   }
 
@@ -6360,7 +6363,7 @@ export class Match {
       let stack = portraitStackIndex(p);
       if (this.possessing?.id === p.id) stack += 400;
       if (p.id === this.controlled.id) stack += 800;
-      setPortraitDecal(p, showPortrait, opacity ?? 0.85, upright ? "avatar" : "under", scale ?? 1, stack);
+      setPortraitDecal(p, showPortrait, opacity ?? 0.85, upright && !this.groundCounters ? "avatar" : "under", scale ?? 1, stack, this.groundCounters);
     }
     for (const p of this.officials.players()) {
       if (!p.mesh) continue;

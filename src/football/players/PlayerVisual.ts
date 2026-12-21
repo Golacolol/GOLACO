@@ -529,10 +529,10 @@ function badgePortraitTexture(number: number, surname: string, color: string): T
   return tex;
 }
 
-function resolvePortraitMap(player: Player, kitColor: string): THREE.Texture {
+function resolvePortraitMap(player: Player, kitColor: string, images = usePlayerImages): THREE.Texture {
   const surname = kitSurnameFromName(player.displayName || player.name || "?");
   const badge = () => badgePortraitTexture(player.shirtNumber, surname, kitColor);
-  if (!usePlayerImages) return badge();
+  if (!images) return badge();
   const url = assetUrl(player.appearance.portraitAsset?.trim() || "");
   if (url) return portraitTexture(url, badge);
   return badge();
@@ -815,7 +815,7 @@ export function createPlayerVisual(player: Player, kit: TeamKit, keeper: boolean
   const marker = new THREE.Mesh(
     new THREE.PlaneGeometry(2, 2),
     new THREE.MeshBasicMaterial({
-      map: controlTexture(), transparent: true, depthWrite: false, toneMapped: false,
+      map: controlTexture(), transparent: true, opacity: .82, depthWrite: false, toneMapped: false,
     }),
   );
   marker.rotation.x = -Math.PI / 2;
@@ -1540,7 +1540,7 @@ export function setHudMarker(player: Player, active: boolean, color: number, con
   mat.color.setHex(color);
   // Keep the optional kit colour outside the control ring.
   marker.scale.setScalar(controlled ? 1.34 : 1);
-  mat.opacity = controlled ? 0.82 : 0.95;
+  mat.opacity = controlled ? 0.70 : 0.95;
   marker.visible = active;
 }
 
@@ -1581,14 +1581,16 @@ export function setPortraitDecal(
   mode: "under" | "avatar" = "under",
   scale = 1,
   stack = 0,
+  counter = false,
 ): void {
   const mesh = player.mesh;
   const decal = mesh?.getObjectByName("portraitDecal") as THREE.Mesh | undefined;
   if (!decal || !mesh) return;
   const mat = decal.material as THREE.MeshBasicMaterial;
-  if (show && decal.userData.images !== usePlayerImages && decal.userData.shirtHex) {
-    mat.map = resolvePortraitMap(player, decal.userData.shirtHex);
-    decal.userData.images = usePlayerImages;
+  const images = !counter && usePlayerImages;
+  if (show && decal.userData.images !== images && decal.userData.shirtHex) {
+    mat.map = resolvePortraitMap(player, decal.userData.shirtHex, images);
+    decal.userData.images = images;
     mat.needsUpdate = true;
   }
   const hasMap = !!mat.map;

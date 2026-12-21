@@ -119,3 +119,17 @@ it.each(["TABLE","FLICK"])("enables automatic takeover only on the %s simulator 
   game["launchTableOrFlick"]();
   expect(launch).toHaveBeenLastCalledWith(cfg,false);
 });
+
+it("switches both teams' ground counters without changing Formation images or selection rings",()=>{
+  const settings={homeShowPortraits:true,awayShowPortraits:false,usePlayerImages:true,homeHudRing:true};
+  const save={data:{settings},save:vi.fn()};
+  const match={...settings};
+  const game:Game=Object.assign(Object.create(Game.prototype),{match,save,renderPause:vi.fn()});
+  for (const enabled of [true,false]) {
+    game["handlePauseAction"]("groundCounters");
+    for(const target of [match,settings]) expect(target).toMatchObject({
+      homeShowPortraits:enabled,awayShowPortraits:enabled,groundCounters:enabled,usePlayerImages:true,homeHudRing:true
+    });
+  }
+  expect(save.save).toHaveBeenCalledTimes(2);
+});
