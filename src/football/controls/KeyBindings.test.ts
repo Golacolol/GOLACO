@@ -26,9 +26,14 @@ describe("key bindings", () => {
     expect(DEFAULT_KEY_BINDINGS.secondaryPress).toBe("KeyB");
   });
 
-  it("defaults chip to F", () => {
-    expect(DEFAULT_KEY_BINDINGS.chip).toBe("KeyF");
-    expect(controlsLegend(DEFAULT_KEY_BINDINGS)).toContain("F chip");
+  it("defaults chip to N", () => {
+    expect(DEFAULT_KEY_BINDINGS.chip).toBe("KeyN");
+    expect(controlsLegend(DEFAULT_KEY_BINDINGS)).toContain("N chip");
+    expect(controlsLegend(DEFAULT_KEY_BINDINGS)).toContain("F fullscreen");
+    expect(mergeKeyBindings({chip:"KeyF"}).chip).toBe("KeyN");
+    const saved=mergeKeyBindings({chip:"KeyF",shoot:"KeyN"});
+    expect(saved.shoot).toBe("KeyN");
+    expect(saved.chip).toBe("KeyM");
   });
 
   it("prints a compact legend of the current map", () => {

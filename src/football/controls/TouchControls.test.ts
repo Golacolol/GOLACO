@@ -66,16 +66,18 @@ describe("mobile match controls", () => {
     expect(frame().skip).toBe(false);
   });
 
-  it("reserves Shift+F for fullscreen and leaves F available for chips",()=>{
+  it("reserves F for fullscreen and moves chip and sliding celebration to N",()=>{
     const toggle=vi.spyOn(touch as unknown as {toggleFullscreen:()=>Promise<void>},"toggleFullscreen").mockResolvedValue();
     const press=(shiftKey:boolean,repeat=false)=>window.dispatchEvent(new KeyboardEvent("keydown",{code:"KeyF",shiftKey,repeat}));
-    press(true);
-    press(true,true);
+    press(false);
+    press(false,true);
     expect(toggle).toHaveBeenCalledOnce();
     expect(frame().chip).toBe(false);
     expect(frame().celebrateB).toBe(false);
-    press(false);
-    expect(frame().chip).toBe(true);
+    window.dispatchEvent(new KeyboardEvent("keydown",{code:"KeyN"}));
+    const input=frame();
+    expect(input.chip).toBe(true);
+    expect(input.celebrateB).toBe(true);
     touch.bindingKey=()=>true;
     press(true);
     expect(toggle).toHaveBeenCalledOnce();

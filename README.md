@@ -54,7 +54,8 @@ Keyboard:
 - `J` / `K` — quick pass backwards / forwards. Use W or S to favour a side.
 - `Space` — short pass (hold for power)
 - `Shift+Space` — through ball
-- `F` — chip / lofted pass
+- `F` — toggle fullscreen
+- `N` — chip / lofted pass or sliding goal celebration
 - `X` — hold for power and height, steer across goal with W/S, hold Ctrl at release for a placed finish
 - `C` — cross
 - `Q` — switch player

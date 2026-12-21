@@ -836,6 +836,9 @@ html.club-name-glow-off .club-line {
   touch-action: none;
   line-height: 1;
 }
+.time-spin:is([data-lighting-spin],[data-weather-spin],[data-level-spin]) {
+  text-transform: none;
+}
 .menu-hero-stack .lighting-fixture .time-spin strong {
   font-size: 14px;
   letter-spacing: .03em;

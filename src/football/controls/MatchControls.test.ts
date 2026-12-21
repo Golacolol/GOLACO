@@ -58,10 +58,10 @@ it("takes control for a chip and charges the keeper only while the assigned key 
   const input = new InputManager();
   try {
     const key = (code:string, down:boolean) => window.dispatchEvent(new KeyboardEvent(down ? "keydown" : "keyup",{code}));
-    key("KeyF",true);
+    key("KeyN",true);
     expect(takesOverSimulation(input.update(1/60))).toBe(true);
     expect(input.intent.chip).toBe(true);
-    key("KeyF",false);
+    key("KeyN",false);
     for (const code of ["KeyY","KeyM"]) {
       if (code==="KeyM") input.keyboard.setBindings({keeperCharge:code});
       key(code,true);

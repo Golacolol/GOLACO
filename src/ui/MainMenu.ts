@@ -1,3 +1,4 @@
+import { matchOptionLabel } from "./MatchOptionLabel";
 import { MenuDialDrag } from "./MenuDialDrag";
 import { fitGameTitle } from "./GameTitle";
 import type { StadiumRecord, TeamRecord, FixtureRecord, EnglishLeague } from "../data/schema";
@@ -669,8 +670,9 @@ export class MainMenu {
     if (this.gameplayMode === "TABLE" || this.gameplayMode === "FLICK") levels.push("EXPERT");
     const times = LIGHTING_CHOICES;
     const paint = (el:HTMLElement, label:string, list:string[], value:string) => {
-      el.setAttribute("aria-label",label+" "+value);
-      el.innerHTML = spinTriplet(cycleValue(list,value,-1),value,cycleValue(list,value,1));
+      const display = (item:string) => el === stadium ? item : matchOptionLabel(item);
+      el.setAttribute("aria-label",label+" "+display(value));
+      el.innerHTML = spinTriplet(display(cycleValue(list,value,-1)),display(value),display(cycleValue(list,value,1)));
     };
     const refresh = () => {
       paint(stadium,"Stadium",venues.map(v=>v.name),venue.name);

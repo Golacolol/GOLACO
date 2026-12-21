@@ -161,7 +161,7 @@ export class KeyboardControls {
     this.pauseLatch = esc;
 
     if (this.keys.has("KeyZ") || this.keys.has("Digit1")) intent.celebrateA = true;
-    if (this.keys.has("KeyF")) intent.celebrateB = true;
+    if (chip) intent.celebrateB = true;
     if (this.keys.has("KeyH")) intent.celebrateY = true;
     if (this.keys.has("Enter") || space) intent.skip = true;
 

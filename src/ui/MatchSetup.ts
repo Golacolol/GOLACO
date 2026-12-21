@@ -1,3 +1,4 @@
+import { matchOptionLabel } from "./MatchOptionLabel";
 import type { FixtureRecord, TeamRecord } from "../data/schema";
 import type { GameDatabase } from "../core/Database";
 import { MODE_BLURBS, type GameplayMode } from "../football/gameplay/GameplayTuning";
@@ -50,7 +51,7 @@ export function groupedTeamOptionsHtml(teams: TeamRecord[], currentId: string): 
 export function weatherOptionsHtml(timeOfDay: LightingChoice, weather: WeatherChoice): string {
   const cur = clampWeatherForTime(timeOfDay, weather);
   return weatherChoicesAt(timeOfDay)
-    .map((w) => `<option ${w === cur ? "selected" : ""}>${w}</option>`)
+    .map((w) => `<option value="${w}" ${w === cur ? "selected" : ""}>${matchOptionLabel(w)}</option>`)
     .join("");
 }
 
@@ -100,7 +101,7 @@ export class MatchSetup {
         <p class="hint" id="ms-mode-blurb">${MODE_BLURBS[seed.gameplayMode === "ARCADE" ? "ARCADE" : "REAL"]}</p>
         <label>Time of day
           <select id="ms-time">
-            ${["DAY", "EVENING", "NIGHT"].map((t) => `<option ${seed.timeOfDay === t ? "selected" : ""}>${t}</option>`).join("")}
+            ${["DAY", "EVENING", "NIGHT"].map((t) => `<option value="${t}" ${seed.timeOfDay === t ? "selected" : ""}>${matchOptionLabel(t)}</option>`).join("")}
           </select>
         </label>
         <label>Weather

@@ -1,3 +1,4 @@
+import { matchOptionLabel } from "./MatchOptionLabel";
 import { isTableLayout, TABLE_FORMATS } from "../football/table/TableLayouts";
 import { bindTimeWeatherSelects, weatherOptionsHtml } from "./MatchSetup";
 import { LIGHTING_CHOICES, clampWeatherForTime, type WeatherChoice } from "../football/environment/Environment";
@@ -213,7 +214,7 @@ export class SettingsMenu {
           <p class="hint">Default 600 = two 5-minute halves. Max 5400 = two 45-minute halves.</p>
           <label>Time of day
             <select id="tod">
-              ${LIGHTING_CHOICES.map((t) => `<option value="${t}" ${settings.timeOfDay === t ? "selected" : ""}>${t}</option>`).join("")}
+              ${LIGHTING_CHOICES.map((t) => `<option value="${t}" ${settings.timeOfDay === t ? "selected" : ""}>${matchOptionLabel(t)}</option>`).join("")}
             </select>
           </label>
           <label>Weather
@@ -250,7 +251,7 @@ export class SettingsMenu {
           <label>TABLE AI difficulty
             <select id="table-diff">
               ${(["EASY", "NORMAL", "HARD", "EXPERT"] as const)
-                .map((d) => `<option value="${d}" ${settings.tableDifficulty === d ? "selected" : ""}>${d}</option>`)
+                .map((d) => `<option value="${d}" ${settings.tableDifficulty === d ? "selected" : ""}>${matchOptionLabel(d)}</option>`)
                 .join("")}
             </select>
           </label>
@@ -266,7 +267,7 @@ export class SettingsMenu {
           <label>FLICK AI difficulty
             <select id="flick-diff">
               ${(["EASY", "NORMAL", "HARD", "EXPERT"] as const)
-                .map((d) => `<option value="${d}" ${settings.flickDifficulty === d ? "selected" : ""}>${d}</option>`)
+                .map((d) => `<option value="${d}" ${settings.flickDifficulty === d ? "selected" : ""}>${matchOptionLabel(d)}</option>`)
                 .join("")}
             </select>
           </label>
@@ -299,7 +300,7 @@ export class SettingsMenu {
           <p class="hint">In defence, tap × or Y to switch. By position, × goes back and Y goes forward. By role, × selects defence and Y selects attack. Hold × to close down and tackle, Y to slide or △ to rush the keeper.</p>
           <p class="hint">L2 / LT keeps the ball close. R2 / RT pushes it ahead. In possession, L1 / LB passes back and R1 / RB passes forward. In defence they switch player and tackle.</p>
           <p class="hint">In simulation, quick passes and shots direct the current carrier. Tap shoot for a low strike. Release at 40–50% for a firm finish. Above 50% you risk a miss or an easy save. Hold until the meter empties to feint. Move to take control. Stop playing for one second to let the AI take over again.</p>
-          <p class="hint">Click a control, then press the new key. Arrow keys always move as well.</p>
+          <p class="hint">Click a control, then press the new key. Arrow keys always move as well. F toggles fullscreen. The chip key also triggers the sliding goal celebration.</p>
           <div class="bind-grid">
             ${BIND_ORDER.map((act) => {
               const listening = this.listening === act;
@@ -502,6 +503,11 @@ export class SettingsMenu {
     const onKey = (e: KeyboardEvent) => {
       e.preventDefault();
       e.stopPropagation();
+      if (e.code === "KeyF") {
+        const label = this.root.querySelector(`[data-bind="${act}"] strong`);
+        if (label) label.textContent = "F is fullscreen. Try another key";
+        return;
+      }
       if (e.code === "Escape" && act !== "pause") {
         this.listening = null;
         window.removeEventListener("keydown", onKey, true);

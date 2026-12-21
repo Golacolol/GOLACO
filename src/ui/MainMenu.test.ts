@@ -235,7 +235,7 @@ describe("MainMenu LEAGUE mode button", () => {
     expect([...menu.root.querySelectorAll(".lighting-fixture > div > span:first-child")].map(el=>el.textContent))
       .toEqual(["Length","Lighting","Stadium","Weather","Level"]);
     const level=menu.root.querySelector<HTMLElement>("[data-level-spin]")!;
-    expect(level.querySelector("strong")?.textContent).toBe("NORMAL");
+    expect(level.querySelector("strong")?.textContent).toBe("Normal");
     for(const choice of ["HARD","EASY","NORMAL"]) {
       level.click();
       expect(change).toHaveBeenLastCalledWith(choice);
@@ -259,6 +259,9 @@ describe("MainMenu LEAGUE mode button", () => {
     expect(change).toHaveBeenLastCalledWith("NIGHT","DRIZZLE");
     light.click();
     expect(change).toHaveBeenLastCalledWith("RANDOM","DRIZZLE");
+    expect(light.querySelector("strong")?.textContent).toBe("Random");
+    expect(weather.querySelector("strong")?.textContent).toBe("Drizzle");
+    expect(light.getAttribute("aria-label")).toBe("Lighting Random");
     light.click();
     expect(change).toHaveBeenLastCalledWith("DAY","DRIZZLE");
     menu.dispose();
@@ -272,8 +275,8 @@ describe("MainMenu LEAGUE mode button", () => {
     expect(labels).toEqual(["Gameplay", "Lighting", "Stadium", "Weather", "Level"]);
     expect(menu.root.querySelector(".lighting-length-label")?.textContent).toBe("Length");
     expect(menu.root.querySelector(".fixture-match [data-opposition-spin]")).toBeTruthy();
-    expect(menu.root.querySelector("[data-lighting-spin] strong")?.textContent).toBe("EVENING");
-    expect(menu.root.querySelector("[data-weather-spin] strong")?.textContent).toBe("FORECAST");
+    expect(menu.root.querySelector("[data-lighting-spin] strong")?.textContent).toBe("Evening");
+    expect(menu.root.querySelector("[data-weather-spin] strong")?.textContent).toBe("Forecast");
     expect(menu.root.querySelector(".lighting-fixture .lighting-length-group [data-half-spin]")).toBeTruthy();
     expect(menu.root.querySelector(".fixture-match [data-half-spin]")).toBeNull();
     expect(menu.root.querySelector(".fixture-teams-row [data-half-spin]")).toBeNull();

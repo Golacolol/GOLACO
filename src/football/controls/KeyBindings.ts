@@ -65,7 +65,7 @@ export const DEFAULT_KEY_BINDINGS: KeyBindings = {
   quickForward: "KeyK",
   shoot: "KeyX",
   through: "ShiftLeft",
-  chip: "KeyF",
+  chip: "KeyN",
   cross: "KeyC",
   tackle: "KeyT",
   switch: "KeyQ",
@@ -84,7 +84,15 @@ export const DEFAULT_KEY_BINDINGS: KeyBindings = {
 };
 
 export function mergeKeyBindings(partial?: Partial<KeyBindings> | null): KeyBindings {
-  return { ...DEFAULT_KEY_BINDINGS, ...(partial ?? {}) };
+  const bindings = { ...DEFAULT_KEY_BINDINGS, ...(partial ?? {}) };
+  // Migrate saved F bindings without displacing a user's existing N binding.
+  for (const action of Object.keys(bindings) as BindAction[]) {
+    if (bindings[action] !== "KeyF") continue;
+    const used = new Set(Object.values(bindings));
+    bindings[action] = [DEFAULT_KEY_BINDINGS[action],"KeyN","KeyM","KeyL","KeyJ","KeyU"]
+      .find(code=>!used.has(code)) ?? "BracketRight";
+  }
+  return bindings;
 }
 
 export function codeLabel(code: string): string {
@@ -116,5 +124,6 @@ export function controlsLegend(bindings: KeyBindings): string {
     `${codeLabel(b.boost)} burst`,
     `${codeLabel(b.keeperCharge)} hold for keeper rush`,
     `${codeLabel(b.pause)} pause`,
+    "F fullscreen",
   ].join(" · ");
 }
