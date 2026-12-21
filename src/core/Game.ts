@@ -113,7 +113,7 @@ export class Game {
   private chars!: CharacterSelect;
   private miteam!: MiTeamBuilder;
   private pause!: PauseMenu;
-  private pauseFormationOpen = false;
+  private pauseFormationOpen: false | "pause" | "radar" = false;
   private settings!: SettingsMenu;
   private teams!: TeamEditor;
   private players!: PlayerDatabaseEditor;
@@ -1342,7 +1342,7 @@ export class Game {
 
   private attachHud(): void {
     this.hud?.dispose();
-    this.hud = new MatchHUD(this.ui, true, this.mobile);
+    this.hud = new MatchHUD(this.ui, true, this.mobile, () => this.pauseLiveMatch(true));
     this.hud.setBindings(this.save.data.settings.keyBindings);
   }
 
@@ -2036,11 +2036,20 @@ export class Game {
     return false;
   }
 
+  private pauseLiveMatch(fromRadar = false): void {
+    if (this.appState !== AppState.MATCH || !this.match) return;
+    this.appState = AppState.PAUSED;
+    this.match.enterPause();
+    this.audio.pauseStadiumAmbience();
+    this.pause.reset();
+    this.renderPause();
+    if (fromRadar) this.openPauseFormation("radar");
+  }
+
   private renderPause(): void {
     this.syncSimulatorBanner(0);
     this.touch.setTapContext(null);
     this.touch.sync(false, false);
-    this.pause.switchMode = this.save.data.settings.switchMode ?? "nearest";
     this.pause.showRestartNotifications = this.save.data.settings.showRestartNotifications !== false;
     this.pause.showMatchShortcuts = this.save.data.settings.showMatchShortcuts !== false;
     this.pause.onscreenControls = this.onscreenControls;
@@ -2056,11 +2065,9 @@ export class Game {
     if (action === "resume") this.resumeMatch();
     else if (action === "quit") this.quitMatch();
     else if (action === "audio") this.togglePauseAudio();
-    else if (action === "selection" || action === "onscreen" || action === "shortcuts" || action === "notifications") {
+    else if (action === "onscreen" || action === "shortcuts" || action === "notifications") {
       const settings = this.save.data.settings;
-      if (action === "selection") settings.switchMode = settings.switchMode === "position" ? "role" :
-        settings.switchMode === "role" ? "nearest" : "position";
-      else if (action === "onscreen") settings.onscreenControls = !this.onscreenControls;
+      if (action === "onscreen") settings.onscreenControls = !this.onscreenControls;
       else if (action === "notifications") settings.showRestartNotifications = settings.showRestartNotifications === false;
       else settings.showMatchShortcuts = settings.showMatchShortcuts === false;
       this.save.save();
@@ -2110,7 +2117,7 @@ export class Game {
     this.chars.showOverlays = on;
   }
 
-  private openPauseFormation(): void {
+  private openPauseFormation(origin: "pause" | "radar" = "pause"): void {
     if (!this.match) return;
     const team = this.match.userTeam();
     this.applyInfoOverlaysSetting();
@@ -2133,7 +2140,7 @@ export class Game {
     this.pause.hide();
     this.hud?.hide();
     this.chars.render();
-    this.pauseFormationOpen = true;
+    this.pauseFormationOpen = origin;
   }
 
   private closePauseFormation(apply: boolean): void {
@@ -2152,6 +2159,10 @@ export class Game {
         const team = this.match[side];
         this.writeLineupEdit(team.record.id,team.lineup.id,edit);
       }
+    }
+    if (this.pauseFormationOpen === "radar") {
+      this.resumeMatch();
+      return;
     }
     this.chars.setContext("select");
     this.chars.hide();
@@ -2295,11 +2306,7 @@ export class Game {
 
     if (this.appState === AppState.MATCH && this.match) {
       if (intent.pause) {
-        this.appState = AppState.PAUSED;
-        this.match.enterPause();
-        this.audio.pauseStadiumAmbience();
-        this.pause.reset();
-        this.renderPause();
+        this.pauseLiveMatch();
         return;
       }
       if (this.match.startedInSimulation) {

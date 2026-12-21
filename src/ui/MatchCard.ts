@@ -4,9 +4,10 @@ import { goalMinuteLabel } from "../football/GoalEvent";
 import { escapeHtml } from "./playerCardShared";
 import { teamBadgeHtml } from "./Portrait";
 
-export type MatchCardPhase = "kickoff" | "goal" | "half" | "full";
+export type MatchCardPhase = "live" | "kickoff" | "goal" | "half" | "full";
 
 export function matchCardLabel(phase: MatchCardPhase): string {
+  if (phase === "live") return "MATCH SCORE";
   if (phase === "kickoff") return "KICK-OFF";
   if (phase === "goal") return "GOAL";
   if (phase === "half") return "HALF TIME";
@@ -25,15 +26,42 @@ export class MatchCard {
   readonly root: HTMLElement;
   private shownKey = "";
   private clock?: HTMLElement;
+  private liveMatch?: Match;
+  private collapseTimer?: number;
 
   constructor(parent: HTMLElement, private readonly mobile = false) {
     this.root = document.createElement("div");
     this.root.className = "match-card";
     this.root.hidden = true;
+    this.root.addEventListener("click", () => this.expand());
+    this.root.addEventListener("keydown", e => {
+      if (!this.root.classList.contains("compact") || (e.key !== "Enter" && e.key !== " ")) return;
+      e.preventDefault();
+      e.stopPropagation();
+      this.expand();
+    });
     parent.appendChild(this.root);
   }
 
+  private cancelExpansion() {
+    window.clearTimeout(this.collapseTimer);
+    this.collapseTimer = undefined;
+    this.liveMatch = undefined;
+  }
+
+  private expand() {
+    const match = this.liveMatch;
+    if (!match || !this.root.classList.contains("compact")) return;
+    this.show(match, "live");
+    this.liveMatch = match;
+    this.collapseTimer = window.setTimeout(() => {
+      this.collapseTimer = undefined;
+      this.compact(match);
+    }, 5000);
+  }
+
   show(match: Match, phase: MatchCardPhase): void {
+    this.cancelExpansion();
     const key = `${match.home.record.id}|${match.away.record.id}|${phase}|${match.homeScore}|${match.awayScore}|${match.goals.length}`;
     if (!this.root.hidden && this.shownKey === key && !this.root.classList.contains("compact")) return;
     const previousHeight = this.root.hidden ? 0 : this.root.offsetHeight;
@@ -46,6 +74,8 @@ export class MatchCard {
     const duration = match.clock.duration;
     this.root.dataset.phase = phase;
     this.root.setAttribute("role","status");
+    this.root.removeAttribute("tabindex");
+    this.root.removeAttribute("aria-label");
     this.root.style.setProperty("--home-strip",match.home.kit.shirt);
     this.root.style.setProperty("--away-strip",match.away.kit.shirt);
     const goal = phase === "goal" ? match.goals.at(-1) : undefined;
@@ -87,6 +117,7 @@ export class MatchCard {
         `<div class="match-card-meta">${escapeHtml(match.stadium.record.name)}${phase === "kickoff" ? " · " + escapeHtml(match.kickOffTime || DEFAULT_KICK_OFF_TIME) : ""}</div>`}
     `;
     this.clock = this.root.querySelector<HTMLElement>(".match-card-clock")!;
+    if (phase === "live") this.clock.textContent = match.clock.display();
     this.root.dataset.score = match.homeScore + "-" + match.awayScore;
     if (previousHeight) this.fold(previousHeight);
   }
@@ -110,9 +141,14 @@ export class MatchCard {
     if (this.root.hidden || !this.clock || this.root.dataset.score !== match.homeScore + "-" + match.awayScore) {
       this.show(match, "kickoff");
     }
-    if (!this.root.classList.contains("compact")) {
+    this.liveMatch = match;
+    if (this.collapseTimer === undefined && !this.root.classList.contains("compact")) {
       const previousHeight = this.root.offsetHeight;
       this.root.classList.add("compact");
+      this.root.dataset.phase = "compact";
+      this.root.tabIndex = 0;
+      this.root.setAttribute("role","button");
+      this.root.setAttribute("aria-label", `${match.home.record.name} ${match.homeScore} – ${match.awayScore} ${match.away.record.name}. Show scorers`);
       this.fold(previousHeight);
     }
     const value = match.clock.display();
@@ -125,12 +161,14 @@ export class MatchCard {
   }
 
   hide(): void {
+    this.cancelExpansion();
     this.root.hidden = true;
     this.root.classList.remove("fade-out", "compact");
     this.shownKey = "";
   }
 
   dispose(): void {
+    this.cancelExpansion();
     this.root.remove();
   }
 }

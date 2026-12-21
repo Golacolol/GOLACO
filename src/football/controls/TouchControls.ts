@@ -25,7 +25,7 @@ export class TouchControls {
   private durations = new Map<Action, number>();
   private idle = 0;
   private sprint = false;
-  private persistent = false;
+  private manual = false;
   private pauseOnly = false;
   private defending?: boolean;
 
@@ -78,7 +78,7 @@ export class TouchControls {
       if (!el || el === this.fullscreen || this.root.hidden || e.button !== 0) return;
       e.preventDefault();
       this.idle = 0;
-      this.root.classList.remove("idle");
+      this.root.classList.remove("idle", "asleep");
       if (el === this.pad) {
         if (this.stick !== null) return;
         this.stick = e.pointerId;
@@ -163,7 +163,7 @@ export class TouchControls {
   private revealButton(button: HTMLButtonElement) {
     button.classList.remove("dimmed");
     window.clearTimeout(this.fadeTimers.get(button));
-    this.fadeTimers.set(button, window.setTimeout(() => button.classList.add("dimmed"), button === this.fullscreen ? 3_000 : 180_000));
+    this.fadeTimers.set(button, window.setTimeout(() => button.classList.add("dimmed"), 3_000));
   }
 
   private syncFullscreen = () => {
@@ -204,7 +204,10 @@ export class TouchControls {
     if (this.tapContext === context) return;
     const leavingGoal = this.tapContext === "goal";
     this.tapContext = context;
-    if (leavingGoal) this.clear();
+    if (leavingGoal) {
+      this.clear();
+      this.manual = false;
+    }
     if (context === "goal") {
       this.cancelButtons();
       this.reveal(false);
@@ -217,6 +220,10 @@ export class TouchControls {
 
   // Only fingers that start on the pitch count. A stick + kick is never a pinch.
   private pinch = (e: PointerEvent) => {
+    if (e.type === "pointerdown" && !this.root.hidden && this.root.classList.contains("idle")) {
+      this.idle = 0;
+      this.root.classList.remove("asleep");
+    }
     if ((this.root.hidden && !this.tapContext) || e.pointerType !== "touch") return;
     if (e.type === "pointerdown") {
       if (this.fingers.size >= 2) return;
@@ -269,9 +276,9 @@ export class TouchControls {
     this.knob.style.transform = "";
   }
 
-  private reveal(show: boolean) {
-    this.idle = 0;
-    this.root.classList.remove("idle");
+  private reveal(show: boolean, elapsed = 0) {
+    this.idle = elapsed;
+    this.root.classList.remove("idle", "asleep");
     this.root.querySelector<HTMLElement>(".touch-actions")!.hidden = !show || this.tapContext === "goal";
     this.root.querySelector<HTMLElement>(".touch-tools")!.hidden = false;
     this.root.querySelector<HTMLElement>('[data-action="view"]')!.hidden = !show || this.tapContext === "goal";
@@ -296,21 +303,27 @@ export class TouchControls {
     this.root.querySelectorAll(".pressed").forEach(el => el.classList.remove("pressed"));
   }
 
-  sync(active: boolean, defending: boolean, persistent = false, pauseOnly = false) {
+  sync(active: boolean, defending: boolean, manual = false, pauseOnly = false) {
     if (!active) {
       if (!this.root.hidden) this.clear();
       this.root.hidden = true;
       return;
     }
-    if (this.root.hidden || this.pauseOnly !== pauseOnly) {
+    const starting = this.root.hidden || this.pauseOnly !== pauseOnly;
+    if (starting) {
+      // Resuming the match should start fresh timers even if Pause still has focus.
+      this.revealButton(this.pauseButton);
+      this.revealButton(this.fullscreen);
       this.pauseOnly = pauseOnly;
       this.root.hidden = false;
       this.pad.hidden = pauseOnly;
       this.clear();
     }
     if (pauseOnly) return;
-    this.persistent = persistent;
-    if (persistent && !this.pad.classList.contains("active")) this.reveal(true);
+    // Team play starts with the actions visible. Subsequent frames must
+    // leave the pad asleep until the next stick gesture.
+    if (manual && (starting || !this.manual)) this.reveal(true);
+    this.manual = manual;
     if (this.defending !== defending) {
       // A finger held through a turnover must neither kick nor start a new action.
       for (const [id, action] of this.held) {
@@ -348,8 +361,9 @@ export class TouchControls {
     if (this.root.hidden) return;
     if (this.stick !== null || this.held.size) this.idle = 0;
     else if (!this.pauseOnly && (this.idle += dt) >= 3) {
-      if (!this.persistent && this.pad.classList.contains("active")) this.reveal(false);
+      if (this.pad.classList.contains("active")) this.reveal(false, this.idle);
       this.root.classList.add("idle");
+      if (this.idle >= 10) this.root.classList.add("asleep");
     }
 
     intent.zoomDelta += this.zoomDelta;

@@ -199,8 +199,7 @@ html, body, #app { margin: 0; height: 100%; overflow: hidden; background: #04110
 .hud-card {
   position: relative;
   background: linear-gradient(115deg, #102b21f5, #06130ff0);
-  border: 1px solid #ffffff30;
-  border-color: color-mix(in srgb, var(--hud-secondary) 38%, #102b21);
+  border: 1px solid #000000dd;
   box-shadow: 0 4px 12px #02110c50;
   color: var(--paper);
   padding: 6px 8px 7px;
@@ -301,7 +300,7 @@ html, body, #app { margin: 0; height: 100%; overflow: hidden; background: #04110
   margin: 0;
   box-sizing: border-box;
   background: var(--hud-primary);
-  border: 2px solid var(--hud-secondary);
+  border: 2px solid #000000dd;
   border-radius: calc(var(--marker-size) * .14);
   box-shadow: 0 2px 5px #0006;
   overflow: hidden;
@@ -413,7 +412,13 @@ html, body, #app { margin: 0; height: 100%; overflow: hidden; background: #04110
 .bind-row.listening { border-color: var(--gold); }
 .bind-row strong { color: var(--gold); }
 
+.radar:enabled { pointer-events: auto; cursor: pointer; touch-action: manipulation; }
 .radar {
+  appearance: none;
+  background: transparent;
+  margin: 0;
+  border: 0;
+  padding: 0;
   position: relative;
   /* Stay above player detail sheets so raised panels never cover the pitch radar. */
   z-index: 15;
@@ -899,13 +904,13 @@ html.club-name-glow-off .club-line {
   max-width: 100%;
   width: 100%;
 }
-.menu-hero h1 .title-line {
+.menu-hero h1 .title-line, .pause-brand .title-line {
   width: max-content;
   max-width: none;
   overflow: visible;
   transform-origin: left center;
 }
-.menu-hero h1 .title-line::after {
+.menu-hero h1 .title-line::after, .pause-brand .title-line::after {
   content: "";
   margin-left: calc(-1 * var(--title-tracking, 0px));
 }
@@ -1119,6 +1124,12 @@ html.club-name-glow-off .club-line {
   padding-right: 0;
   box-decoration-break: clone;
 }
+.menu-screen [data-roll] {
+  touch-action: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.menu-screen [data-roll] > * { translate: 0 var(--roll-offset, 0); }
 .time-spin {
   display: inline-flex;
   flex-direction: column;
@@ -4158,6 +4169,8 @@ td, th { border-bottom: 1px solid #234; padding: 6px; }
     0 18px 50px rgba(0, 0, 0, 0.45);
 }
 .pause-brand {
+  contain: inline-size;
+  width: 100%;
   font-family: var(--title-font, "Righteous", Impact, sans-serif);
   font-weight: 400;
   font-size: clamp(18px, 4.2vw, 28px);
@@ -4225,6 +4238,15 @@ td, th { border-bottom: 1px solid #234; padding: 6px; }
   letter-spacing: 0.12em;
   text-transform: uppercase;
   opacity: 0.65;
+}
+.settings-header .settings-save {
+  border: 1px solid var(--gold);
+  border-radius: 6px;
+  color: #071e19;
+  background: var(--gold);
+  font-weight: 700;
+  padding: 8px 20px;
+  cursor: pointer;
 }
 .settings-reset {
   background: transparent;
@@ -4735,10 +4757,11 @@ table .portrait { width: 36px; height: 36px; margin: 0; }
   white-space:nowrap; font:700 12px/21px system-ui,sans-serif; opacity:0;
 }
 .match-card.compact {
+  pointer-events:auto; cursor:pointer; touch-action:manipulation;
   width:min(244px,94vw); padding:0; border-radius:6px;
   background:#081c29f5; box-shadow:0 4px 14px #0016244d;
 }
-.match-card.compact .match-card-clock { opacity:1; }
+.match-card.compact .match-card-clock, .match-card[data-phase="live"] .match-card-clock { opacity:1; }
 .match-card.compact .match-card-teams { gap:0; }
 .match-card.compact .match-card-score {
   font-size:19px; line-height:34px; background:#f6fbfc; color:#081c29; padding:0 13px;
@@ -5913,6 +5936,7 @@ table .portrait { width: 36px; height: 36px; margin: 0; }
   }
   #radar-canvas {
     position: absolute;
+    top: 0;
     left: 50%;
     transform: translateX(-50%);
     height: 100%;
@@ -6087,8 +6111,11 @@ table .portrait { width: 36px; height: 36px; margin: 0; }
 .touch-pad.active { opacity: .93; }
 /* Keep the original hit areas and stick travel when the visuals recede. */
 .touch-actions, .touch-ring { transition: opacity .25s, transform .25s; }
+.touch-actions { transition: opacity .25s, display .25s allow-discrete; }
 .touch-football.idle .touch-pad { opacity: .26; }
-.touch-football.idle .touch-actions { opacity: .36; }
+.touch-football.asleep .touch-pad { opacity: 0; }
+.touch-football.idle .touch-actions { opacity: 0; pointer-events: none; }
+.touch-football.idle .touch-actions button { pointer-events: none; }
 .touch-football.idle .touch-ring { transform: scale(.82); }
 .touch-pad:active .touch-ring { transition: none; }
 .touch-ring {
@@ -6270,8 +6297,8 @@ table .portrait { width: 36px; height: 36px; margin: 0; }
 
 
 :is(.touch-fullscreen, .touch-tools [data-action="pause"]) { transition: opacity .35s ease; }
-.touch-tools [data-action="pause"].dimmed:not(:active):not(:focus-visible) { opacity: .2; }
-.touch-football .touch-fullscreen.dimmed:not(:active):not(:focus-visible) { opacity: .08; }
+.touch-football .touch-fullscreen.dimmed,
+.touch-tools [data-action="pause"].dimmed { opacity: .08; }
 @media (orientation: portrait) {
   .touch-tools button[data-action="pause"] {
     position: fixed;

@@ -153,8 +153,8 @@ export class SettingsMenu {
           ${this.sectionHtml(settings)}
         </div>
         <div class="row-btns settings-footer-actions options-embed-actions">
-          <button type="button" data-act="save">Save</button>
           <button type="button" class="settings-reset" data-act="reset">Reset all</button>
+          <button type="button" data-act="save">Save</button>
         </div>
       `;
       this.bindPaintHandlers(settings);
@@ -167,7 +167,7 @@ export class SettingsMenu {
             <p class="settings-eyebrow">GOLAÇO SOCCER</p>
             <h2>Options</h2>
           </div>
-          <button type="button" class="settings-reset" data-act="reset">Reset all options</button>
+          <button type="button" class="settings-save" data-act="save">Save</button>
         </div>
 
         <nav class="options-tabs" aria-label="Options sections">
@@ -182,7 +182,7 @@ export class SettingsMenu {
         </div>
 
         <div class="row-btns settings-footer-actions">
-          <button data-act="save">Save</button>
+          <button type="button" class="settings-reset" data-act="reset">Reset all options</button>
           <button data-act="back">Back</button>
         </div>
       </div>

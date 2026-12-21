@@ -57,3 +57,28 @@ it("hides visible shortcuts immediately on pause and honours the toggle on resum
   game["syncSimulatorBanner"](60);
   expect(banner.hidden).toBe(true);
 });
+
+it.each([true,false])("pauses from the small pitch and resumes directly on close, apply=%s", apply => {
+  const ui = document.createElement("div");
+  const match = {enterPause:vi.fn(),leavePause:vi.fn(),userTeam:()=>({side:"home",record:{id:"ARG"}}),
+    subsRemaining:()=>3,autoplay:false};
+  const chars = {setContext:vi.fn(),setDualFormationSides:vi.fn(),setControlMode:vi.fn(),render:vi.fn(),
+    hide:vi.fn(),getEditedLineups:()=>({})};
+  const game: Game = Object.assign(Object.create(Game.prototype), {
+    ui, match, chars, appState:AppState.MATCH, save:{data:{settings:{}}},
+    touch:{sync:vi.fn(),setTapContext:vi.fn()}, pause:{render:vi.fn(),reset:vi.fn(),hide:vi.fn()},
+    audio:{pauseStadiumAmbience:vi.fn(),resumeStadiumAmbience:vi.fn()},
+    matchCard:{hide:vi.fn()}, settings:{hide:vi.fn()}, applyInfoOverlaysSetting:vi.fn(),pauseFormationSideConfig:vi.fn(),
+  });
+  game["attachHud"]();
+  game["hud"]!.show();
+  ui.querySelector<HTMLCanvasElement>("#radar-canvas")!.click();
+  expect(game.appState).toBe(AppState.PAUSED);
+  expect(match.enterPause).toHaveBeenCalledOnce();
+  expect(chars.render).toHaveBeenCalledOnce();
+  expect(game["pauseFormationOpen"]).toBe("radar");
+  game["closePauseFormation"](apply);
+  expect(game.appState).toBe(AppState.MATCH);
+  expect(match.leavePause).toHaveBeenCalledOnce();
+  expect(game["pauseFormationOpen"]).toBe(false);
+});

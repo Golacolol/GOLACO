@@ -38,7 +38,8 @@ export class MatchHUD {
   private homeSheetUntil = 0;
   private awaySheetUntil = 0;
 
-  constructor(parent: HTMLElement, private readonly externalScore = false, private readonly mobile = false) {
+  constructor(parent: HTMLElement, private readonly externalScore = false, private readonly mobile = false,
+    private readonly openFormation?: () => void) {
     this.root = document.createElement("div");
     this.root.className = "hud";
     this.root.hidden = true;
@@ -69,7 +70,8 @@ export class MatchHUD {
           <div class="hud-player-sheet" data-sheet="home" hidden></div>
           <div class="hud-card hud-home-card" data-kind="home" hidden></div>
         </div>
-        <div class="radar" id="radar-wrap"><canvas id="radar-canvas" width="320" height="208"></canvas></div>
+        <button type="button" class="radar" id="radar-wrap" aria-label="Open Formation" title="Formation"
+          ${this.openFormation ? "" : "disabled"}><canvas id="radar-canvas" width="320" height="208"></canvas></button>
         <div class="hud-slot hud-opp-slot">
           <div class="hud-player-sheet" data-sheet="away" hidden></div>
           <div class="hud-card hud-opp-card" data-kind="away" hidden></div>
@@ -95,6 +97,10 @@ export class MatchHUD {
     this.shotEl = this.root.querySelector(".hud-shot")!;
     this.spotEl = this.root.querySelector(".spot-hud")!;
     this.radarCanvas = this.root.querySelector("#radar-canvas")!;
+    this.root.querySelector("#radar-wrap")!.addEventListener("click", e => {
+      e.stopPropagation();
+      this.openFormation?.();
+    });
     this.homeEl.addEventListener("click", (e) => {
       e.preventDefault();
       e.stopPropagation();

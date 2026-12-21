@@ -65,6 +65,49 @@ describe("MainMenu LEAGUE mode button", () => {
     return menu;
   }
 
+  function touch(el: HTMLElement, type: string, clientY: number) {
+    el.dispatchEvent(Object.assign(new MouseEvent(type, { bubbles: true, clientY }), {
+      pointerId: 1, pointerType: "touch", isPrimary: true,
+    }));
+  }
+
+  it("rolls multiple notches, reverses live and loads only the released ground", () => {
+    const menu = paint(false);
+    const dial = menu.root.querySelector<HTMLElement>("[data-stadium-spin]")!;
+    const change = vi.fn();
+    menu.onVenue = change;
+    touch(dial.querySelector("strong")!, "pointerdown", 120);
+    touch(menu.root, "pointermove", 48);
+    expect(dial.querySelector("strong")?.textContent).toBe("Stadio Olimpico");
+    touch(menu.root, "pointermove", 72);
+    expect(dial.querySelector("strong")?.textContent).toBe("Wembley");
+    expect(change).not.toHaveBeenCalled();
+    touch(menu.root, "pointerup", 72);
+    dial.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
+    expect(change).toHaveBeenCalledTimes(1);
+    expect(change).toHaveBeenCalledWith("wembley");
+    touch(dial, "pointerdown", 90);
+    touch(dial, "pointerup", 92);
+    dial.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
+    expect(change).toHaveBeenLastCalledWith("stadio_olimpico");
+  });
+
+  it("continues a roll across replaced kits and stops on cancellation", () => {
+    const menu = paint(false);
+    menu.unlockTeamSelect();
+    const kit = () => menu.root.querySelector<HTMLElement>("[data-kit-spin]")!;
+    const change = vi.fn();
+    menu.onKitChange = change;
+    touch(kit(), "pointerdown", 120);
+    touch(menu.root, "pointermove", 96);
+    expect(kit().dataset.kit).toBe("away");
+    touch(menu.root, "pointermove", 72);
+    expect(kit().dataset.kit).toBe("home");
+    touch(menu.root, "pointercancel", 72);
+    touch(menu.root, "pointermove", 48);
+    expect(change).toHaveBeenCalledTimes(2);
+  });
+
   it("rolls back from Home Park to Central Park and wraps the stadium dial",()=>{
     const menu=paint(false);
     const picker=menu.root.querySelector<HTMLElement>(".lighting-main + .lighting-stadium [data-stadium-spin]")!;

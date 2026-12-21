@@ -1,5 +1,5 @@
 /** @vitest-environment jsdom */
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { MATCH_CARD_FADE_LEAD } from "../football/constants";
 import { MatchCard, matchCardLabel, matchCardShowsScorers, shouldFadeMatchCard } from "./MatchCard";
 
@@ -35,4 +35,35 @@ it.each([true, false])("keeps the scorer and shows the keyboard prompt only on d
   } as unknown as import("../football/Match").Match, "goal");
   expect(card.root.textContent).toContain("Smith");
   expect(card.root.textContent?.includes("Enter / Space to continue")).toBe(!mobile);
+});
+
+it("opens the live score for five seconds and never closes a subsequent goal card", () => {
+  vi.useFakeTimers();
+  const card = new MatchCard(document.createElement("div"));
+  try {
+    const team = (name:string) => ({record:{id:name,name,abbreviation:name},kit:{shirt:"#008800"}});
+    const match = {
+      home:team("ARG"),away:team("EXE"),homeScore:1,awayScore:0,
+      goals:[{scoringTeam:"home",scorerName:"Smith",scorerId:"1",gameTime:30,period:1}],
+      stadium:{record:{name:"Home Park"}},clock:{duration:90,display:()=>"12:34"},
+    } as unknown as import("../football/Match").Match;
+    card.compact(match);
+    card.root.querySelector<HTMLElement>(".match-card-score")!.click();
+    expect(card.root.dataset.phase).toBe("live");
+    expect(card.root.textContent).toContain("Smith");
+    expect(card.root.textContent).not.toContain("continue");
+    vi.advanceTimersByTime(4999);
+    card.compact(match);
+    expect(card.root.classList.contains("compact")).toBe(false);
+    vi.advanceTimersByTime(1);
+    expect(card.root.classList.contains("compact")).toBe(true);
+    card.root.click();
+    card.show(match,"goal");
+    vi.advanceTimersByTime(5000);
+    expect(card.root.dataset.phase).toBe("goal");
+    expect(card.root.classList.contains("compact")).toBe(false);
+  } finally {
+    card.dispose();
+    vi.useRealTimers();
+  }
 });

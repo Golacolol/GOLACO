@@ -93,9 +93,18 @@ describe("mobile match controls", () => {
       pointer(pause, "pointerdown", 2);
       expect(frame().pause).toBe(true);
       expect(dimmed(pause)).toBe(false);
-      vi.advanceTimersByTime(120000);
-      expect(dimmed(full)).toBe(true);
+      touch.sync(false, false);
+      vi.advanceTimersByTime(6000);
+      touch.sync(true, false, true);
+      pause.focus();
+      vi.advanceTimersByTime(2999);
       expect(dimmed(pause)).toBe(false);
+      vi.advanceTimersByTime(1);
+      expect(dimmed(pause)).toBe(true);
+      expect(dimmed(full)).toBe(true);
+      full.click();
+      vi.advanceTimersByTime(3000);
+      expect(dimmed(full)).toBe(true);
     } finally { vi.useRealTimers(); }
   });
 
@@ -176,7 +185,28 @@ describe("mobile match controls", () => {
     }
   });
 
-  it("dims persistent controls but takes the first input immediately", () => {
+  it.each([true, false])("hides at ten seconds and wakes faintly on pitch taps, manual %s", manual => {
+    touch.sync(true, false, manual);
+    frame(3);
+    frame(6.9);
+    expect(touch.root.classList.contains("asleep")).toBe(false);
+    frame(.11);
+    expect(touch.root.classList.contains("asleep")).toBe(true);
+    pointer(pitch, "pointerdown", 1);
+    pointer(pitch, "pointerup", 1);
+    expect(frame().anyGameplay).toBe(false);
+    expect(touch.root.classList.contains("idle")).toBe(true);
+    expect(touch.root.classList.contains("asleep")).toBe(false);
+    expect(actions.hidden).toBe(true);
+    frame(10);
+    expect(touch.root.classList.contains("asleep")).toBe(true);
+    pointer(pad, "pointerdown", 2, 100);
+    expect(frame(12).moveX).toBe(1);
+    expect(touch.root.classList.contains("asleep")).toBe(false);
+    expect(actions.hidden).toBe(false);
+  });
+
+  it("sleeps in team play across per-frame syncs and wakes on the first touch", () => {
     touch.sync(true,false,true);
     frame(3);
     expect(touch.root.classList.contains("idle")).toBe(true);
@@ -184,7 +214,16 @@ describe("mobile match controls", () => {
     expect(frame().moveX).toBe(1);
     expect(touch.root.classList.contains("idle")).toBe(false);
     pointer(pad,"pointerup",1);
-    frame(3);
+    for (let i=0;i<200;i++) {
+      touch.sync(true, i > 90, true);
+      frame();
+    }
+    expect(actions.hidden).toBe(true);
+    expect(pad.hidden).toBe(false);
+    touch.sync(true,false,true);
+    expect(actions.hidden).toBe(true);
+    pointer(pad,"pointerdown",1);
+    expect(actions.hidden).toBe(false);
     pointer(key("pass"),"pointerdown",2);
     expect(touch.root.classList.contains("idle")).toBe(false);
     expect(frame().passHeld).toBe(true);
@@ -311,6 +350,9 @@ describe("mobile match controls", () => {
   it("allows stationary play and keeps Pause reachable with the controls off", () => {
     touch.sync(true,false,true);
     frame(4);
+    expect(actions.hidden).toBe(true);
+    pointer(pad,"pointerdown",5);
+    pointer(pad,"pointerup",5);
     expect(actions.hidden).toBe(false);
     expect(["shoot","forward","pass","back","creative"].map(k=>key(k).querySelector("b")?.textContent))
       .toEqual(["□","○","×","△","Y"]);

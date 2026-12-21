@@ -1,3 +1,5 @@
+import { MenuDialDrag } from "./MenuDialDrag";
+import { fitGameTitle } from "./GameTitle";
 import type { StadiumRecord, TeamRecord, FixtureRecord, EnglishLeague } from "../data/schema";
 import { clampWeatherForTime, weatherAllowedAt, type TimeOfDay, type Weather } from "../football/environment/Environment";
 import type { GameplayMode } from "../football/gameplay/GameplayTuning";
@@ -56,6 +58,7 @@ export interface MainMenuView {
 
 export class MainMenu {
   readonly root: HTMLElement;
+  private readonly rolls: MenuDialDrag;
   selected = 0;
   attract = false;
   countdown = 60;
@@ -118,6 +121,7 @@ export class MainMenu {
   constructor(parent: HTMLElement) {
     this.root = document.createElement("div");
     this.root.className = "menu-screen";
+    this.rolls = new MenuDialDrag(this.root);
     parent.appendChild(this.root);
     this.hide();
   }
@@ -131,6 +135,7 @@ export class MainMenu {
     db: GameDatabase,
     predictions?: PredictionsState,
   ): void {
+    this.rolls.resetBindings();
     this.root.hidden = false;
     this.timeOfDay = view.timeOfDay;
     this.weather = clampWeatherForTime(this.timeOfDay,view.weather ?? "MILD");
@@ -490,6 +495,9 @@ export class MainMenu {
     const weekStart = this.predictionsViewWeek;
 
     this.root.querySelectorAll<HTMLElement>("[data-pred-spin]").forEach((el) => {
+      this.rolls.bind(el, `prediction-${el.dataset.predSpin}-${el.dataset.side}`, dir => {
+        if (!el.classList.contains("disabled")) this.nudgePredictionScore(state, weekStart, el, dir);
+      });
       el.addEventListener(
         "wheel",
         (e) => {
@@ -649,20 +657,21 @@ export class MainMenu {
         const dir=consumeSpinWheel(wheel,e.deltaY,{threshold:110,cooldownMs:140,eventCap:70});
         if (dir) step(dir);
       },{passive:false});
-      let startY=0, dragged=false;
-      el.addEventListener("pointerdown",e=>{
-        startY=e.clientY;
-        dragged=false;
-        el.setPointerCapture(e.pointerId);
-      });
-      el.addEventListener("pointerup",e=>{
-        const dy=e.clientY-startY;
-        dragged=Math.abs(dy)>12;
-        if (dragged) step(dy<0 ? 1 : -1);
+      const key = el === stadium ? "stadium" : el === light ? "light" : el === half ? "half" : "weather";
+      // Preview grounds while rolling and build only the final stadium.
+      let pendingVenue = false;
+      this.rolls.bind(el, key, dir => {
+        if (el !== stadium) return step(dir);
+        venue = cycleValue(venues, venue, dir);
+        pendingVenue = true;
+        refresh();
+      }, () => {
+        if (pendingVenue) this.onVenue?.(venue.id === defaultId ? null : venue.id);
+        pendingVenue = false;
       });
       el.addEventListener("click",e=>{
         e.preventDefault();
-        if (!dragged || !e.detail) step(e.shiftKey ? -1 : 1);
+        step(e.shiftKey ? -1 : 1);
       });
       el.addEventListener("keydown",e=>{
         if (!["ArrowUp","ArrowDown","Enter"," "].includes(e.key)) return;
@@ -690,6 +699,7 @@ export class MainMenu {
         },
         { passive: false },
       );
+      this.rolls.bind(teamSpin, "team", dir => this.stepTeam(dir));
       teamSpin.addEventListener("click", (e) => {
         e.preventDefault();
         this.stepTeam(1);
@@ -711,6 +721,7 @@ export class MainMenu {
         },
         { passive: false },
       );
+      this.rolls.bind(leagueSpin, "league", dir => this.stepLeague(dir));
       leagueSpin.addEventListener("click", (e) => {
         e.preventDefault();
         this.stepLeague(1);
@@ -738,6 +749,7 @@ export class MainMenu {
       },
       { passive: false },
     );
+    this.rolls.bind(kitSpin, "kit", dir => this.stepKit(dir));
     kitSpin.addEventListener("click", (e) => {
       e.preventDefault();
       this.stepKit(1);
@@ -772,6 +784,7 @@ export class MainMenu {
       },
       { passive: false },
     );
+    this.rolls.bind(eraSpin, "era", dir => this.stepEra(dir));
     eraSpin.addEventListener("click", (e) => {
       e.preventDefault();
       this.stepEra(1);
@@ -814,6 +827,7 @@ export class MainMenu {
     paint();
     const bind = (spin: HTMLElement, step: (delta: number) => void) => {
       const wheel = createSpinWheel();
+      this.rolls.bind(spin, spin === league ? "oppositionLeague" : "opposition", step);
       spin.addEventListener("wheel", e => {
         e.preventDefault();
         const dir = consumeSpinWheel(wheel, e.deltaY, { threshold: 52, cooldownMs: 95, eventCap: 48 });
@@ -1227,30 +1241,7 @@ function scheduleFitMenuLabels(root: HTMLElement): void {
 export function fitMenuLabels(root: HTMLElement): void {
   const stack = root.querySelector<HTMLElement>(".menu-hero-stack");
   const h1 = root.querySelector<HTMLElement>(".menu-hero-stack > h1");
-  const colW = stack?.clientWidth || root.clientWidth || 0;
-  if (h1 && colW > 8) {
-    h1.style.fontSize = "";
-    h1.style.letterSpacing = "";
-    const basePx = parseFloat(getComputedStyle(h1).fontSize) || 52;
-    const titleLine = h1.querySelector<HTMLElement>(".title-line");
-    if (titleLine) {
-      // Keep the header height within its budget, distributing spare width
-      // across the gaps between the letters and the ball.
-      titleLine.style.transform = "";
-      titleLine.style.removeProperty("--title-tracking");
-      h1.style.letterSpacing = "0px";
-      const natural = titleLine.offsetWidth || titleLine.scrollWidth;
-      if (natural > 0) {
-        h1.style.fontSize = `${Math.min(basePx, basePx * colW / natural)}px`;
-        const width = titleLine.offsetWidth || titleLine.scrollWidth;
-        const gaps = titleLine.textContent?.replace(/⚽️/g, "").length || 12;
-        h1.style.letterSpacing = `${Math.max(0, colW - width) / gaps}px`;
-        titleLine.style.setProperty("--title-tracking", h1.style.letterSpacing);
-        const fitted = titleLine.offsetWidth || titleLine.scrollWidth;
-        if (fitted > 0) titleLine.style.transform = `scaleX(${colW / fitted})`;
-      }
-    }
-  }
+  if (h1) fitGameTitle(h1, h1.clientWidth || stack?.clientWidth || root.clientWidth);
 
   const line = root.querySelector<HTMLElement>(".club-line");
   if (line) {

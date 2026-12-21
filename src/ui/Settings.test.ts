@@ -49,3 +49,14 @@ it("round-trips X and Y switching from mobile settings", () => {
   menu.render({...DEFAULT_SETTINGS,...menu.read()}, [], {section:"controls"});
   expect(menu.root.querySelector<HTMLSelectElement>("#switch-mode")!.value).toBe("role");
 });
+
+it("swaps Save and Reset in the options card and menu panel", () => {
+  const menu = new SettingsMenu(document.createElement("div"));
+  menu.render(DEFAULT_SETTINGS, [], {section:"controls"});
+  expect(menu.root.querySelector('.settings-header [data-act="save"]')).toBeTruthy();
+  expect(menu.root.querySelector('.settings-footer-actions [data-act="reset"]')).toBeTruthy();
+  const embedHost = document.createElement("div");
+  menu.render(DEFAULT_SETTINGS, [], {embedHost,section:"controls"});
+  expect([...embedHost.querySelectorAll<HTMLElement>(".options-embed-actions button")].map(b=>b.dataset.act))
+    .toEqual(["reset","save"]);
+});

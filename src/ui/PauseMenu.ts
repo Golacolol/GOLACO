@@ -1,3 +1,4 @@
+import { fitGameTitle } from "./GameTitle";
 import type { Match } from "../football/Match";
 
 export type PauseView = "root";
@@ -10,6 +11,7 @@ export interface PauseItem {
 
 export class PauseMenu {
   readonly root: HTMLElement;
+  private titleObserver?: ResizeObserver;
   selected = 0;
   view: PauseView = "root";
   items: PauseItem[] = [];
@@ -17,7 +19,6 @@ export class PauseMenu {
   audioEnabled = true;
   onscreenControls = false;
   showMatchShortcuts = true;
-  switchMode: Match["switchMode"] = "nearest";
   showRestartNotifications = true;
 
   constructor(parent: HTMLElement, private readonly mobile = false) {
@@ -57,6 +58,15 @@ export class PauseMenu {
           .join("")}
       </div>
     `;
+    const brand = this.root.querySelector<HTMLElement>(".pause-brand")!;
+    const fit = () => fitGameTitle(brand);
+    this.titleObserver?.disconnect();
+    fit();
+    if (typeof ResizeObserver !== "undefined") {
+      this.titleObserver = new ResizeObserver(fit);
+      this.titleObserver.observe(brand);
+    }
+    void document.fonts?.ready.then(() => { if (brand.isConnected) fit(); });
     this.root.querySelectorAll<HTMLButtonElement>(".menu-item").forEach((btn, i) => {
       btn.addEventListener("pointerenter", () => {
         this.selected = i;
@@ -66,6 +76,7 @@ export class PauseMenu {
   }
 
   hide(): void {
+    this.titleObserver?.disconnect();
     this.root.hidden = true;
   }
 
@@ -88,8 +99,6 @@ export class PauseMenu {
       { action: "audio", label: this.audioEnabled ? "Audio: On" : "Audio: Off" },
       ...(match ? [
         { action: "notifications", label: `Notifications ${this.showRestartNotifications ? "On" : "Off"}` },
-        ...(this.mobile || this.onscreenControls ? [{ action: "selection",
-          label: "X/Y " + ({nearest:"Nearest", position:"By position", role:"Def / Att"})[this.switchMode] }] : []),
         { action: "onscreen", label: `Controls ${this.onscreenControls ? "On" : "Off"}` },
       ] : []),
       ...(match && !this.mobile ? [
