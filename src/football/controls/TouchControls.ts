@@ -48,8 +48,7 @@ export class TouchControls {
     this.root.innerHTML = `
       <button type="button" class="touch-fullscreen" aria-label="Enter fullscreen">
         <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-          <path d="M4 9V4H9 M15 4H20V9 M20 15V20H15 M9 20H4V15"/>
-          <path d="M9 4V9H4 M20 9H15V4 M15 20V15H20 M4 15H9V20"/>
+          <path/>
         </svg>
       </button>
       <div class="fullscreen-hint" role="status" hidden></div>
@@ -79,6 +78,7 @@ export class TouchControls {
       const el = (e.target as HTMLElement).closest<HTMLElement>("button,.touch-pad");
       if (!el || el === this.fullscreen || this.root.hidden || e.button !== 0) return;
       e.preventDefault();
+      if (el === this.pad && this.root.classList.contains("idle")) this.revealButton(this.fullscreen);
       if (el !== this.viewButton && el !== this.pauseButton) {
         this.idle = 0;
         this.root.classList.remove("idle", "asleep");
@@ -176,7 +176,12 @@ export class TouchControls {
       (document as Document & { webkitFullscreenElement?: Element }).webkitFullscreenElement);
     this.fullscreen.setAttribute("aria-label", active ? "Exit fullscreen" : "Enter fullscreen");
     this.fullscreen.classList.toggle("expanded", active);
-    this.fullscreen.hidden = window.matchMedia?.("(display-mode: standalone)")?.matches && !active;
+    this.fullscreen.querySelector("path")!.setAttribute("d", active
+      ? "M9 4V9H4 M20 9H15V4 M15 20V15H20 M4 15H9V20"
+      : "M4 9V4H9 M15 4H20V9 M20 15V20H15 M9 20H4V15");
+    // Start the timer after the browser completes the transition, even
+    // when the animation took longer than the original button timeout.
+    if (!this.root.hidden) this.revealButton(this.fullscreen);
   };
 
   private toggleFullscreen = async () => {
@@ -225,9 +230,12 @@ export class TouchControls {
 
   // Only fingers that start on the pitch count. A stick + kick is never a pinch.
   private pinch = (e: PointerEvent) => {
-    if (e.type === "pointerdown" && !this.root.hidden && this.root.classList.contains("idle")) {
-      this.idle = 0;
-      this.root.classList.remove("asleep");
+    if (e.type === "pointerdown" && !this.root.hidden) {
+      this.revealButton(this.fullscreen);
+      if (this.root.classList.contains("idle")) {
+        this.idle = 0;
+        this.root.classList.remove("asleep");
+      }
     }
     if ((this.root.hidden && !this.tapContext) || e.pointerType !== "touch") return;
     if (e.type === "pointerdown") {
@@ -308,18 +316,20 @@ export class TouchControls {
     this.root.querySelectorAll(".pressed").forEach(el => el.classList.remove("pressed"));
   }
 
-  sync(active: boolean, defending: boolean, manual = false, pauseOnly = false) {
+  sync(active: boolean, defending: boolean, manual = false, pauseOnly = false, showPause = true) {
     if (!active) {
       if (!this.root.hidden) this.clear();
       this.root.hidden = true;
       return;
     }
-    const starting = this.root.hidden || this.pauseOnly !== pauseOnly;
+    // Fullscreen belongs to the match even when every gamepad button is off.
+    const starting = this.root.hidden || this.pauseOnly !== pauseOnly || this.pauseButton.hidden === showPause;
     if (starting) {
       // Resuming the match should start fresh timers even if Pause still has focus.
       this.revealButton(this.viewButton);
       this.revealButton(this.pauseButton);
       this.revealButton(this.fullscreen);
+      this.pauseButton.hidden = !showPause;
       this.pauseOnly = pauseOnly;
       this.root.hidden = false;
       this.pad.hidden = pauseOnly;

@@ -589,6 +589,109 @@ describe("watching a live fixture", () => {
     expect(retained).toBeGreaterThanOrEqual(5);
   },30000);
 
+  function userDelivery(m: Match, ownRuns = false) {
+    m.startPlay();
+    m.autoplay = false;
+    m.teamControl = true;
+    m.userOwnRuns = ownRuns;
+    m.state = FootballState.PLAYING;
+    m["clearOwner"]();
+    const team = m.home.players.filter(p => !p.isGK);
+    const passer = team[0]!, receiver = team[1]!, backup = team[2]!;
+    for (const p of m.allPlayers()) if (!p.isGK) Object.assign(p, {
+      x: 22, z: 23, vx: 0, vz: 0, kickTimer: 0, ballControlLockout: 0,
+    });
+    Object.assign(passer, {x:-17, z:0, facing:Math.PI/2});
+    Object.assign(receiver, {x:-5, z:0, desiredX:-5, desiredZ:0, facing:-Math.PI/2});
+    Object.assign(backup, {x:1, z:-6});
+    m.controlled = passer;
+    m.ball.reset(-16.5,0);
+    m["takePossession"](passer);
+    passer.firstTouchTimer = 0;
+    m["executePass"](passer,receiver,new InputIntent(),"short",{x:1,z:0});
+    Object.assign(m.ball, { x:-16.5, z:0, vx:10, vz:0, vy:0, y:.11 });
+    return {passer, receiver, backup};
+  }
+
+  it.each(["pass","shoot"] as const)("plays a first-time %s without trapping or repeating it", async action => {
+    await withSeededMathRandom(82, async () => {
+      const m = await watchFixture();
+      try {
+        const {receiver} = userDelivery(m);
+        expect(m.controlled.id).toBe(receiver.id);
+        const press = Object.assign(new InputIntent(), { [action]: true, shootHold:.42, passHold:.3 });
+        m.update(1/60, press);
+        expect(m.ball.lastTouchId).not.toBe(receiver.id);
+        for (let f=0; f<120 && m.ball.lastTouchId!==receiver.id; f++) m.update(1/60,new InputIntent());
+        expect(m.ball.lastTouchId).toBe(receiver.id);
+        expect(receiver.hasBall).toBe(false);
+        expect(receiver.kickTimer).toBeGreaterThan(0);
+        expect(m.stats.shots).toBe(action === "shoot" ? 1 : 0);
+        expect(m.stats.passes).toBe(action === "pass" ? 2 : 1);
+        expect(m.stats.completedPasses).toBe(1);
+      } finally { m.dispose(); }
+    });
+  });
+
+  it.each([true,false])("respects the receiver run setting, manual %s", async manual => {
+    const m = await watchFixture();
+    try {
+      const {receiver} = userDelivery(m,manual);
+      for (let i=0;i<24;i++) m.update(1/60,new InputIntent());
+      if (manual) expect(receiver.x).toBeCloseTo(-5);
+      else expect(receiver.x).toBeLessThan(-5.1);
+    } finally { m.dispose(); }
+  });
+
+  it("lets the user break a receiver run and sends a teammate without switching", async () => {
+    const m = await watchFixture();
+    try {
+      const {receiver,backup} = userDelivery(m);
+      const away = Object.assign(new InputIntent(), {moveX:1});
+      for (let i=0;i<15;i++) m.update(1/60,away);
+      expect(m.controlled.id).toBe(receiver.id);
+      expect(receiver.x).toBeGreaterThan(-4.95);
+      expect(m.passTargetId).toBe(backup.id);
+      expect(backup.desiredX).toBeLessThan(backup.x);
+    } finally { m.dispose(); }
+  });
+
+  it("consumes a held first-time pass once, even when held across the next delivery", async () => {
+    const m = await watchFixture();
+    try {
+      const {receiver} = userDelivery(m);
+      const held = Object.assign(new InputIntent(), {passHeld:true, passHold:.27});
+      m.update(1/60,held);
+      expect(m.passMeterFor(receiver)).toBeGreaterThan(0);
+      for (let f=0; f<120 && m.ball.lastTouchId!==receiver.id; f++) m.update(1/60,held);
+      expect(m.stats.passes).toBe(2);
+      expect(m["userReceive"]).toBeDefined();
+      m.update(1/60,held);
+      m.update(1/60,Object.assign(new InputIntent(), {pass:true,passHold:.29}));
+      expect(m["userReceive"]?.kick).toBeUndefined();
+      expect(m.stats.passes).toBe(2);
+    } finally { m.dispose(); }
+  });
+
+  it.each(["switch","interception"])("cancels a first-time shot on %s", async cancel => {
+    const m = await watchFixture();
+    try {
+      const {receiver} = userDelivery(m);
+      m.update(1/60,Object.assign(new InputIntent(), {shootHeld:true, shootHold:.3}));
+      expect(m.receiveShotPower).toBeGreaterThan(0);
+      if (cancel === "switch") m.update(1/60,Object.assign(new InputIntent(),{switchPlayer:true}));
+      else {
+        const rival = m.away.players.find(p=>!p.isGK)!;
+        Object.assign(rival, { x:m.ball.x, z:m.ball.z });
+        m["takePossession"](rival);
+      }
+      expect(m["userReceive"]).toBeUndefined();
+      expect(m.receiveShotPower).toBe(0);
+      expect(receiver.kickTimer).toBe(0);
+      expect(m.stats.shots).toBe(0);
+    } finally { m.dispose(); }
+  });
+
   it("scans during a ground pass and keeps the planned touch on receipt",async()=>{
     await withSeededMathRandom(82,async()=>{
       const match=await watchFixture();

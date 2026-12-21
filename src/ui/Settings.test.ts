@@ -60,3 +60,14 @@ it("swaps Save and Reset in the options card and menu panel", () => {
   expect([...embedHost.querySelectorAll<HTMLElement>(".options-embed-actions button")].map(b=>b.dataset.act))
     .toEqual(["reset","save"]);
 });
+
+it("defaults User Own Runs to assisted and saves manual control", () => {
+  const menu = new SettingsMenu(document.createElement("div"), true);
+  menu.render(DEFAULT_SETTINGS, [], { section: "controls" });
+  const runs = () => menu.root.querySelector<HTMLInputElement>("#user-own-runs")!;
+  expect(runs().checked).toBe(false);
+  runs().click();
+  expect(menu.read().userOwnRuns).toBe(true);
+  menu.render({ ...DEFAULT_SETTINGS, ...menu.read() }, [], { section: "controls" });
+  expect(runs().checked).toBe(true);
+});

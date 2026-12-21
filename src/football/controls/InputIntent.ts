@@ -42,6 +42,7 @@ export class InputIntent {
   skipCollection = false;
   skip = false;
   anyGameplay = false;
+  firstTimeAge?: number;
   passHold = 0;
   shootHold = 0;
   tackle = false;

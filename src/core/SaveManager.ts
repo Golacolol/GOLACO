@@ -76,6 +76,7 @@ export interface SavedSettings {
   formationOverlays: boolean;
   onscreenControls?: boolean;
   showMatchShortcuts?: boolean;
+  userOwnRuns?: boolean;
   switchMode?: import("../football/players/PlayerSelection").SwitchMode;
   showRestartNotifications?: boolean;
   /** Ring under the intended pass receiver while aiming. Default off. */
@@ -193,6 +194,7 @@ export const DEFAULT_SETTINGS: SavedSettings = {
   awayAttLineColor: "#ff8a9a",
   ballGoldRing: false,
   formationOverlays: false,
+  userOwnRuns: false,
   showPassTargetHighlight: false,
   ballScale: 1,
   leagueProgression: false,

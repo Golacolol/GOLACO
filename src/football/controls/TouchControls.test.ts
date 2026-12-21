@@ -160,6 +160,62 @@ describe("mobile match controls", () => {
     expect(place).toHaveBeenCalledOnce();
   });
 
+  it("restores the exit icon after a slow fullscreen transition and on pitch or pad wake", async () => {
+    vi.useFakeTimers();
+    const full = touch.root.querySelector<HTMLButtonElement>(".touch-fullscreen")!;
+    const page = document.documentElement;
+    const icon = () => full.querySelector("path")!.getAttribute("d");
+    const initial = icon();
+    const dim = () => full.classList.contains("dimmed");
+    Object.defineProperty(page, "requestFullscreen", { configurable: true, value: vi.fn() });
+    try {
+      full.click();
+      await Promise.resolve();
+      vi.advanceTimersByTime(4000);
+      expect(dim()).toBe(true);
+      Object.defineProperty(document, "fullscreenElement", { configurable: true, value: page });
+      document.dispatchEvent(new Event("fullscreenchange"));
+      expect(dim()).toBe(false);
+      expect(icon()).not.toBe(initial);
+      expect(full.closest("[hidden]")).toBeNull();
+      vi.advanceTimersByTime(3000);
+      expect(dim()).toBe(true);
+      pointer(pitch, "pointerdown", 1);
+      pointer(pitch, "pointerup", 1);
+      expect(dim()).toBe(false);
+      frame(10);
+      vi.advanceTimersByTime(3000);
+      pointer(pad, "pointerdown", 2);
+      expect(dim()).toBe(false);
+      expect(frame().cycleView).toBe(false);
+      vi.advanceTimersByTime(3000);
+      Reflect.deleteProperty(document, "fullscreenElement");
+      document.dispatchEvent(new Event("webkitfullscreenchange"));
+      expect(dim()).toBe(false);
+      expect(icon()).toBe(initial);
+    } finally {
+      Reflect.deleteProperty(document, "fullscreenElement");
+      Reflect.deleteProperty(page, "requestFullscreen");
+      vi.useRealTimers();
+    }
+  });
+
+  it("shows fullscreen in standalone and with all gamepad buttons off", () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({ matches: query === "(display-mode: standalone)" }));
+    try {
+      const full = touch.root.querySelector<HTMLElement>(".touch-fullscreen")!;
+      document.dispatchEvent(new Event("fullscreenchange"));
+      touch.sync(true, false, false, true, false);
+      expect(full.closest("[hidden]")).toBeNull();
+      for (const el of [pad, actions, key("pause"), key("view")]) expect(el.hidden).toBe(true);
+      touch.sync(false, false);
+      expect(full.closest("[hidden]")).toBe(touch.root);
+      touch.sync(true, false, true, true);
+      expect(full.closest("[hidden]")).toBeNull();
+      expect(key("pause").hidden).toBe(false);
+    } finally { vi.unstubAllGlobals(); }
+  });
+
   it("toggles fullscreen with the pad off and tracks browser exits", () => {
     touch.sync(true, false, true, true);
     const button = touch.root.querySelector<HTMLButtonElement>(".touch-fullscreen")!;

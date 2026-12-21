@@ -2203,15 +2203,16 @@ export class Game {
 
   private update = (dt: number): void => {
     const live = this.appState === AppState.MATCH ? this.match : null;
+    if (live) live.userOwnRuns = !!this.save.data.settings.userOwnRuns;
     if (live) live.switchMode = this.save.data.settings.switchMode ?? "nearest";
     this.touch.setTapContext(live?.state === FootballState.GOAL_CELEBRATION ? "goal" :
       live?.collectingEndBall ? "collection" : null);
-    this.touch.sync(!!live && (this.onscreenControls || this.touchDevice) && live.state !== FootballState.FULL_TIME &&
+    this.touch.sync(!!live && live.state !== FootballState.FULL_TIME &&
       live.state !== FootballState.HALF_TIME &&
       (live.state !== FootballState.GOAL_CELEBRATION || live.userCelebration),
       !!live && (live.state === FootballState.KICK_OFF ? live.kickoffSide :
         live.restartSide ?? live.ball.lastTouchSide) !== live.userSide,
-      !!live && !live.autoplay, !this.onscreenControls);
+      !!live && !live.autoplay, !this.onscreenControls, this.onscreenControls || this.touchDevice);
     const intent = this.input.update(dt, this.touch, !!this.match?.collectingEndBall &&
       (this.appState === AppState.MATCH || this.appState === AppState.ATTRACT));
     this.menuNav = Math.max(0, this.menuNav - dt);

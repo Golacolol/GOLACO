@@ -6245,16 +6245,17 @@ table .portrait { width: 36px; height: 36px; margin: 0; }
 }
 
 .touch-football .touch-fullscreen:not([hidden]) {
-  position: absolute;
+  position: fixed;
   top: max(8px, env(safe-area-inset-top));
   left: max(10px, env(safe-area-inset-left));
+  z-index: 2;
   width: 44px;
+  height: 44px;
   display: grid;
   place-items: center;
   border-radius: 12px;
 }
-.touch-fullscreen:not(.expanded) path:last-child,
-.touch-fullscreen.expanded path:first-child { display: none; }
+.touch-fullscreen svg { pointer-events: none; }
 .fullscreen-hint {
   position: absolute;
   top: calc(max(8px, env(safe-area-inset-top)) + 50px);
@@ -6307,8 +6308,12 @@ table .portrait { width: 36px; height: 36px; margin: 0; }
 
 
 :is(.touch-fullscreen, .touch-tools button) { transition: opacity .35s ease; }
-.touch-football .touch-fullscreen.dimmed,
 .touch-tools button.dimmed { opacity: .08; }
+.touch-football .touch-fullscreen.dimmed { opacity: .2; }
+@media (hover: hover) {
+  .touch-football .touch-fullscreen.dimmed:hover { opacity: 1; }
+}
+.touch-football .touch-fullscreen.dimmed:focus-visible { opacity: 1; }
 @media (orientation: portrait) {
   .touch-tools button[data-action="pause"] {
     position: fixed;

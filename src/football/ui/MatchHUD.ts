@@ -299,7 +299,8 @@ export class MatchHUD {
         : book;
     }
     const meter = el.querySelector<HTMLElement>(".kick-power")!;
-    const shot = match.possessing === player ? match.shootCharge : 0;
+    const shot = match.possessing === player ? match.shootCharge
+      : match.controlled === player ? match.receiveShotPower ?? 0 : 0;
     const pass = shot > 0 ? 0 : match.passMeterFor(player);
     const percent = shot ? shotPercent(shot) : Math.round(100 * Math.min(1, pass));
     meter.dataset.kind = shot ? "shot" : pass ? "pass" : "idle";

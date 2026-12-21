@@ -274,6 +274,9 @@ export class SettingsMenu {
         return `
         <section class="settings-section">
           <h3>Controls</h3>
+          <label class="check"><input id="user-own-runs" type="checkbox" ${settings.userOwnRuns ? "checked" : ""}/> User Own Runs</label>
+          <p class="hint">Off lets the receiver meet the pass automatically. Steer to take over at any time. Turn this on to control the run from the start. Run away to leave the ball for a teammate.</p>
+          <p class="hint">Press pass or shoot before the ball arrives for a first-time kick. Face your target and time the press close to contact for better accuracy.</p>
           <label>Defensive taps on X / Y
             <select id="switch-mode">
               <option value="nearest">Nearest to ball</option>
@@ -603,6 +606,8 @@ export class SettingsMenu {
     if (vol) out.masterVolume = Math.min(1, Math.max(0, Number(vol.value) / 100));
     const gfx = root.querySelector("#gfx") as HTMLSelectElement | null;
     const images = root.querySelector<HTMLSelectElement>("#player-images");
+    const runs = root.querySelector<HTMLInputElement>("#user-own-runs");
+    if (runs) out.userOwnRuns = runs.checked;
     const mode = root.querySelector<HTMLSelectElement>("#switch-mode")?.value;
     if (mode === "nearest" || mode === "position" || mode === "role") out.switchMode = mode;
     const notices = root.querySelector<HTMLInputElement>("#restart-notifications");

@@ -1,3 +1,4 @@
+import { UserReceive, firstTimeAccuracy } from "./controls/UserReceive";
 import { creativeFinish, timedStrike, strikeHeight } from "./ball/TimedStrike";
 import { SHOT_PEAK, SHOT_CANCEL, shotPower } from "./controls/ShotCharge";
 import { stepEndLine } from "./stadium/EndLine";
@@ -266,7 +267,15 @@ export class Match {
   private passCharge = 0;
   private passFeedback: { player: Player; power: number; until: number } | null = null;
 
+  get receiveShotPower(): number {
+    const kick = this.userReceive?.kick;
+    return kick?.shootHeld ? shotPower(kick.shootHold) : 0;
+  }
+
   passMeterFor(player: Player): number {
+    const run = this.userReceive;
+    if (run?.receiver === player && run.kick?.passHeld)
+      return clamp(holdPowerCurve(run.kick.passHold, 1.1), .12, 1);
     if (this.possessing) return this.possessing === player ? this.passCharge : 0;
     const last = this.passFeedback;
     return last?.player === player && last.until > this.time ? last.power : 0;
@@ -390,6 +399,10 @@ export class Match {
   private recentPassIds: string[] = [];
   private idleHoldT = 0;
   private pressingWithPass = false;
+  userOwnRuns = false;
+  private userReceive?: UserReceive;
+  private contactKick?: InputIntent;
+  private consumedHold?: "pass" | "shoot";
   private queuedKick: { id: string; remaining: number; input: InputIntent } | null = null;
   private quickStrike: InputIntent | null = null;
   private wallHold = 0;
@@ -1034,6 +1047,14 @@ export class Match {
     }
 
     this.ballActor.beginFrame();
+    if (this.consumedHold) {
+      // A hold that already produced a strike must not kick again on release.
+      const shot = this.consumedHold === "shoot";
+      if (!(shot ? intent.shootHeld : intent.passHeld)) this.consumedHold = undefined;
+      intent = Object.assign(new InputIntent(), intent, shot
+        ? { shoot: false, shootPressed: false, shootHeld: false, shootHold: 0 }
+        : { pass: false, passHeld: false, passHold: 0, quickPass: 0, loftedPass: false });
+    }
     this.pressure = this.possessing ? computePressure(this.possessing, this.opponentsOf(this.possessing)).value : 0;
     this.switchLock = Math.max(0, this.switchLock - dt);
     {
@@ -1078,9 +1099,19 @@ export class Match {
       this.switchLock = this.teamControl ? 1.35 : 0;
       this.events.emit("PLAYER_SELECTED", { playerId: this.controlled.id });
     }
+    if (intent.switchPlayer || intent.tackle || this.autoplay || this.possessing ||
+        this.state !== FootballState.PLAYING || !this.passTargetId ||
+        this.ball.lastTouchSide !== this.userSide || this.ball.lastTouchId !== this.pendingPassFrom) {
+      this.userReceive = undefined;
+    }
     const manualKeeper = this.controllingKeeper;
     if (!manualKeeper && this.teamControl && !this.autoplay && this.switchLock <= 0) {
       this.followTeamControl();
+    }
+    const receive = this.userReceive;
+    if (receive && receive.receiver === this.controlled) {
+      receive.sample(intent, this.time);
+      if (receive.manual) this.leavePass(receive, intent, dt);
     }
     const skip = new Set<string>();
     const moveEx = this.moveExtras();
@@ -1115,7 +1146,8 @@ export class Match {
       } else if (offsideControlled) {
         skip.add(this.controlled.id);
       } else if (!this.possessing && this.passTargetId === this.controlled.id &&
-                 Math.hypot(intent.moveX, intent.moveZ) < 0.15 && !primaryPresser) {
+                 (receive ? !receive.manual : !this.userOwnRuns && Math.hypot(intent.moveX, intent.moveZ) < 0.15) &&
+                 !primaryPresser) {
         // Let receive steering meet the ball until the user takes the stick.
       } else if (primaryPresser) {
         this.controlled = primaryPresser;
@@ -1172,11 +1204,17 @@ export class Match {
       if (p.kickTimer <= 0) p.handRelease = false;
     }
     this.updatePossession();
+    const contact = this.contactKick;
+    this.contactKick = undefined;
     if (isRestartState(this.state) && this.practice !== "spot") return;
     if (this.resolveAdvantage()) return;
     this.applyStillPossessionSteal(dt);
     if (!manualKeeper && this.teamControl && !this.autoplay && this.switchLock <= 0 && !primaryPresser) {
       this.followTeamControl();
+    }
+    if (contact && this.possessing === this.controlled) {
+      intent = contact;
+      this.queuedKick = null;
     }
     intent = this.readShotButton(intent);
     this.handleActions(this.bufferKick(intent, dt), dt);
@@ -1571,6 +1609,28 @@ export class Match {
     return this.allPlayers().find((p) => p.id === id) ?? null;
   }
 
+  /** Leave a pass for one onside teammate without switching the user's player. */
+  private leavePass(run: UserReceive, input: InputIntent, dt: number) {
+    if (run.handedOff || run.kick || this.offsidePassIds.has(run.receiver.id)) return;
+    const p = run.receiver;
+    const meet = receiveIsAerialOwned(this.ball, this.incomingAerial)
+      ? predictLanding(this.ball) : planReceiveRun(p, this.ball, { frictionMul: this.tuning.ballFrictionMultiplier });
+    const distance = p.distTo(meet.x, meet.z);
+    const away = (p.x - meet.x) * input.moveX + (p.z - meet.z) * input.moveZ;
+    run.awayTime = away > .25 * distance ? run.awayTime + dt : 0;
+    if (run.awayTime < .12 || distance < 1.2) return;
+    const next = this.teamOf(p).players.filter(mate => mate !== p && !mate.isGK &&
+      !mate.sentOff && !mate.sliding && !mate.celebrating && mate.slideRecoverTimer <= 0 &&
+      mate.id !== this.pendingPassFrom && !this.offsidePassIds.has(mate.id) &&
+      mate.distTo(meet.x, meet.z) < 16)
+      .sort((a,b) => a.distTo(meet.x, meet.z) - b.distTo(meet.x, meet.z))[0];
+    if (!next) return;
+    run.handedOff = true;
+    this.passTargetId = next.id;
+    this.combination = null;
+    this.queuedKick = null;
+  }
+
   private updatePossession(): void {
     // Retain radius > collect radius — prevents take/drop flicker (plan Phase 2).
     const retainRadius = 2.95;
@@ -1618,7 +1678,7 @@ export class Match {
     const prepared = receiver && !receiver.isGK && !receiver.sentOff && !receiver.sliding &&
       !this.incomingShot && receiver.kickTimer<=0 && receiver.ballControlLockout<=0 &&
       this.ball.y<1.05 && receiver.distTo(this.ball.x,this.ball.z)<1.1 &&
-      speed < 10.2 + 5*stat01(receiver.attrs.control);
+      speed < (this.userReceive?.kick && this.ball.y <= .85 ? 18 : 10.2 + 5*stat01(receiver.attrs.control));
     const tooFastToTrap = this.ballActor.ballBusy(this.ball, this.ball.ownerId) && !prepared;
     const headerWindow = aerial && this.incomingAerial && !this.incomingShot &&
       this.ball.vy < 0 && this.ball.y >= 1.35 && this.ball.y <= 2.65;
@@ -1750,7 +1810,8 @@ export class Match {
         if (p.ballControlLockout > 0) continue;
         const height = p.height || 1.82;
         const designated = p.id === this.passTargetId;
-        const reach = (ballSpeed < .85 ? 1.55 : 1.42) *
+        const reach = designated && this.userReceive?.kick && this.ball.y <= .85
+          ? 1.08 : (ballSpeed < .85 ? 1.55 : 1.42) *
           (designated ? 1.28 : .94 + Math.min(.14, (height - 1.7) * .35));
         if (p.distTo(this.ball.x, this.ball.z) < reach &&
             ballSpeed < (designated ? 13.5 : 10) + p.attrs.control * .06 &&
@@ -1918,6 +1979,7 @@ export class Match {
     this.possessing = null;
     this.ball.ownerId = null;
     this.ballState = "loose";
+    this.userReceive = undefined;
     // Drop stale flight parking so TeamAI can chase the live ball again.
     this.longPassLanding = null;
     this.passTargetId = null;
@@ -1942,7 +2004,8 @@ export class Match {
     const stickX = Math.abs(intent.aimX) + Math.abs(intent.aimY) > 0.14 ? intent.aimX : intent.moveX;
     const stickZ = Math.abs(intent.aimX) + Math.abs(intent.aimY) > 0.14 ? intent.aimY : intent.moveZ;
     const state = this.aftertouch;
-    const ignore = state.rightStickOnly && !intent.independentAim;
+    // Steering the receiver must not bend the incoming pass away from them.
+    const ignore = (state.rightStickOnly || this.userReceive?.manual) && !intent.independentAim;
     const result = stepAftertouch(this.ball, state, ignore ? 0 : stickX, ignore ? 0 : stickZ, dt);
     this.aftertouch = result.state;
   }
@@ -1982,6 +2045,11 @@ export class Match {
     }
     const prepared = from && from.side === player.side && player.id === this.passTargetId &&
       !aerial && !caught && this.ball.y <= .72 && !player.isGK ? player.reception : null;
+    const run = this.userReceive;
+    const firstTime = run?.receiver === player && run.kick && !caught && !this.autoplay &&
+      player === this.controlled && player.id === this.passTargetId && from?.side === player.side &&
+      this.ball.y <= .85 && player.distTo(this.ball.x, this.ball.z) <= 1.1 && player.kickTimer <= 0 &&
+      this.state === FootballState.PLAYING ? run.contact(this.time) : undefined;
     const play = this.combination;
     this.idleHoldT = 0;
     this.clearOwner();
@@ -1991,8 +2059,14 @@ export class Match {
     const pressure = computePressure(player, this.opponentsOf(player)).value;
     const style = (player.side === "home" ? this.homePlayStyle : this.awayPlayStyle) ?? undefined;
     const approach = receiveApproachAlignment(player.facing, this.ball.vx, this.ball.vz);
-    // Always settle paced / contested / aerial receives — not only hard passes.
-    if (!caught && !isRestartState(this.state) && (speed > 2.2 || aerial || this.ball.y > 0.72 || pressure > 0.42)) {
+    // A first-time kick uses the live contact point and hips, before any trap or dribble.
+    if (firstTime) {
+      player.firstTouchTimer = 0;
+      this.contactKick = firstTime;
+      this.pressure = pressure;
+      if (run?.kick?.shootHeld) this.consumedHold = "shoot";
+      else if (run?.kick?.passHeld) this.consumedHold = "pass";
+    } else if (!caught && !isRestartState(this.state) && (speed > 2.2 || aerial || this.ball.y > 0.72 || pressure > 0.42)) {
       const touch = settleFirstTouch(this.ball, {
         control: player.attrs.control,
         strength: player.attrs.strength,
@@ -2099,7 +2173,7 @@ export class Match {
    * opponent touch, a player switch or a stoppage cancels the instruction. */
   private bufferKick(input: InputIntent, dt: number): InputIntent {
     const p = this.controlled;
-    if (this.autoplay || p.isGK || this.state !== FootballState.PLAYING ||
+    if (this.userReceive || this.autoplay || p.isGK || this.state !== FootballState.PLAYING ||
         (this.possessing ? this.possessing !== p : this.ball.lastTouchSide !== this.userSide) ||
         input.tackle || input.switchPlayer) {
       this.queuedKick = null;
@@ -3174,8 +3248,10 @@ export class Match {
     // Distance-based long: ground "shorts" beyond ~22m should loft and count as long outlets.
     if (delivery === "short" && distance >= 22) delivery = "long";
     else if (delivery === "through" && distance >= 28) delivery = "long";
-    const align = bodyAlignment(passer.facing, dir.x, dir.z);
-    const touchScale = firstTouchKickScale(passer.firstTouchTimer);
+    const align = intent.firstTimeAge !== undefined && target
+      ? bodyAlignment(passer.facing, target.x - passer.x, target.z - passer.z)
+      : bodyAlignment(passer.facing, dir.x, dir.z);
+    const touchScale = firstTouchKickScale(passer.firstTouchTimer) * firstTimeAccuracy(intent.firstTimeAge, align);
     const result = computePassError({
       distance,
       pressure: computePressure(passer, this.opponentsOf(passer)).value,
@@ -3352,7 +3428,13 @@ export class Match {
       this.recordOffsidePhase(passer);
       // Keep passTargetId even when the target is offside — they must chase/interfere to award the flag.
     }
-    if (
+    if (target && !target.isGK && !this.autoplay && passer === this.controlled &&
+        target.side === this.userSide && !this.offsidePassIds.has(target.id)) {
+      this.controlled = target;
+      this.switchLock = 0;
+      this.queuedKick = null;
+      this.userReceive = new UserReceive(target, this.userOwnRuns, this.time, intent.moveX, intent.moveZ);
+    } else if (
       target &&
       target.side === this.userSide &&
       (delivery === "long" || delivery === "through" || delivery === "chip") &&
@@ -3381,7 +3463,7 @@ export class Match {
     const isHeader = this.ball.y > 1.45;
     // Real hips vs goal — human and AI both gated by facing, not a flat 0.75.
     const hips = bodyAlignment(passer.facing, goalX - passer.x, aim.x - passer.z);
-    const touchScale = firstTouchKickScale(passer.firstTouchTimer);
+    const touchScale = firstTouchKickScale(passer.firstTouchTimer) * firstTimeAccuracy(intent.firstTimeAge, hips);
     const alignment = clamp(Math.min(hips, alignmentHint) * touchScale, 0.12, 1);
     const result = computeShot({
       distance: distGoal,
@@ -4175,6 +4257,7 @@ export class Match {
   }
 
   private releaseDelivery(): void {
+    this.userReceive = undefined;
     this.clearAftertouch();
     this.passTargetId = null;
     this.pendingPassFrom = null;
@@ -4218,6 +4301,7 @@ export class Match {
     if (!landing) return;
     const passer = this.playerById(this.ball.lastTouchId ?? "");
     if (!passer) return;
+    if (this.userReceive?.manual && !this.userReceive.handedOff) return;
     const cornerDelivery = this.setPieceDelivery?.kind === "CORNER";
     // Only the designated target (or a single nearest support) chases the flight —
     // stops two teammates swarming the same bounce. Corners allow a few more contestants.
@@ -4291,11 +4375,20 @@ export class Match {
       target.reception = scanReception(target,this.opponentsOf(target),this.time);
     }
     const stance = !offsideTarget && receiveStance(target, this.ball, plan, this.opponentsOf(target));
+    const kick = this.userReceive?.receiver === target ? this.userReceive.kick : undefined;
+    // Let the normal turn rate open the hips in the final steps. A late
+    // command cannot instantly rotate a player who is facing the passer.
+    const prepare = kick && target.distTo(this.ball.x, this.ball.z) <
+      1.1 + .46 * Math.hypot(this.ball.vx, this.ball.vz);
+    const aim = prepare && kick ? kick.shoot
+      ? { x: target.oppGoalX() - target.x, z: finishAim(kick, this.invertShotY).x - target.z }
+      : this.aimDir(kick, target) : null;
     target.desiredX = plan.x;
     target.desiredZ = plan.z;
     movePlayer(target, dt, plan.x - target.x, plan.z - target.z, plan.sprint || offsideTarget, false, {
       ...moveEx,
-      facingHints: stance ? [{ ...stance, priority: FACING_PRIORITY.RECEIVE }] : undefined,
+      facingHints: aim ? [{ dirX: aim.x, dirZ: aim.z, priority: FACING_PRIORITY.KICK }]
+        : stance ? [{ ...stance, priority: FACING_PRIORITY.RECEIVE }] : undefined,
       speedMul: plan.speedMul,
       accelMul: (moveEx.accelMul ?? 1) * plan.accelMul,
     });
@@ -5865,6 +5958,7 @@ export class Match {
     this.pendingPassFrom = this.lastPassFrom = this.assistCandidate = null;
     this.recentPassIds = [];
     this.aiAct = this.switchLock = this.shootCharge = 0;
+    this.consumedHold = undefined;
     this.pressingWithPass = this.incomingAerial = this.throwInOpen = false;
     this.setPieceDelivery = this.advantage = null;
     this.cornerFollowThrough = null;
@@ -5885,6 +5979,7 @@ export class Match {
   }
 
   private followTeamControl(): void {
+    if (!this.possessing && this.userReceive?.handedOff) return;
     if (!this.possessing && this.passTargetId && this.ball.lastTouchSide === this.userSide) {
       const receiver = this.playerById(this.passTargetId);
       if (receiver && !receiver.sentOff && !receiver.isGK && receiver.side === this.userSide) {
