@@ -43,7 +43,7 @@ export function receiveAimPoint(ball: Ball, leadSec?: number): { x: number; z: n
 export function planReceiveRun(
   receiver: Player,
   ball: Ball,
-  opts?: { speedMul?: number; frictionMul?: number },
+  opts?: { speedMul?: number; frictionMul?: number; through?: boolean },
 ): ReceiveAim {
   // Sample the moving pass against the receiver's reachable distance.
   // A player running across the lane must first spend time turning.
@@ -51,6 +51,10 @@ export function planReceiveRun(
   const baseMul = opts?.speedMul ?? 1;
   const jog = topSpeedFromPace(receiver.attrs.pace, false, false) * baseMul * receiver.energy.speedMultiplier;
   const sprint = topSpeedFromPace(receiver.attrs.pace, true, false) * baseMul * receiver.energy.speedMultiplier;
+  if (opts?.through && ball.vx * receiver.attackSign > 1) {
+    const run = throughRun(receiver, ball, sprint, opts.frictionMul);
+    if (run) return { ...run, sprint: true, speedMul: baseMul * run.speedMul, accelMul: 1.05 };
+  }
   const stranded = ground < 3.2 && receiver.distTo(ball.x, ball.z) > 3.2;
   let aim = receiveAimPoint(ball);
   let best = Infinity;
@@ -77,6 +81,37 @@ export function planReceiveRun(
   }
   return { ...aim, sprint: late || stranded, speedMul: baseMul * (stranded ? 1.05 : speedMul),
     accelMul: stranded ? 1.18 : 1.05 };
+}
+
+/** Meet a forward pass in stride. Ignore the first reachable point behind
+ * the runner and follow the live flight until it overtakes their run. */
+function throughRun(p: Player, ball: Ball, sprint: number, friction = 1) {
+  const path = { x: ball.x, y: ball.y, z: ball.z, vx: ball.vx, vy: ball.vy, vz: ball.vz,
+    spinX: ball.spinX, spinY: ball.spinY };
+  let best: { x: number; z: number; speedMul: number } | undefined;
+  let bestGap = Infinity;
+  for (let i = 1; i <= 50; i++) {
+    stepBall(path, .04, friction);
+    const dx = path.x - p.x, dz = path.z - p.z;
+    if (dx * p.attackSign < .35) continue;
+    const time = i * .04;
+    const distance = Math.hypot(dx, dz);
+    const along = (dx * p.vx + dz * p.vz) / distance;
+    const ramp = .34 * (1 - Math.exp(-time / .34));
+    const travel = along * ramp + sprint * (time - ramp);
+    const gap = distance - travel - .45;
+    // On a diagonal, favour the closest approach if the pass runs beyond reach.
+    if (Math.abs(gap) < bestGap) {
+      bestGap = Math.abs(gap);
+      best = { x: path.x, z: path.z, speedMul: clamp(distance / Math.max(.1, travel), .45, 1) };
+    }
+    // A diagonal can still be closing sideways even after it passes our X.
+    const separating = (dx * path.vx + dz * path.vz) / distance;
+    if (gap >= 0 && separating > sprint) break;
+    if (Math.hypot(path.vx, path.vz) < .1) break;
+  }
+  // An underhit ball that cannot reach the runner needs normal collection.
+  return best;
 }
 
 /** True when aerial / lofted logic should own the run (landing prediction). */

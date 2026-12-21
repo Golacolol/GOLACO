@@ -41,6 +41,26 @@ function makeReceiver(): Player {
 }
 
 describe("ReceiveModel", () => {
+  it.each([1,-1] as const)("leads a diagonal through run towards goal in direction %s", dir => {
+    const r = makeReceiver();
+    r.attackSign = dir;
+    r.vx = dir * 6;
+    const ball = new Ball();
+    Object.assign(ball, {x:-12*dir, z:-7, vx:20*dir, vz:7, y:.11});
+    const plan = planReceiveRun(r, ball, {through:true});
+    expect(plan.x * dir).toBeGreaterThan(3);
+    expect(Math.abs(plan.z)).toBeLessThan(3);
+    expect(plan.sprint).toBe(true);
+  });
+
+  it("recovers an underhit through ball that stops short", () => {
+    const r = makeReceiver();
+    r.attackSign = 1;
+    const ball = new Ball();
+    Object.assign(ball, {x:-6, z:0, vx:1.5, y:.11});
+    expect(planReceiveRun(r, ball, {through:true}).x).toBeLessThan(0);
+  });
+
   it("does not force sprint on a short soft pass the jog can meet", () => {
     const r = makeReceiver();
     r.x = 4;

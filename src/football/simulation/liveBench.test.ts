@@ -608,7 +608,7 @@ describe("watching a live fixture", () => {
     expect(retained).toBeGreaterThanOrEqual(5);
   },30000);
 
-  function userDelivery(m: Match, ownRuns = false) {
+  function userDelivery(m: Match, ownRuns = false, through = false) {
     m.startPlay();
     m.autoplay = false;
     m.teamControl = true;
@@ -627,10 +627,36 @@ describe("watching a live fixture", () => {
     m.ball.reset(-16.5,0);
     m["takePossession"](passer);
     passer.firstTouchTimer = 0;
+    if (through) {
+      Object.assign(receiver, {vx:6, facing:Math.PI/2});
+      m["executePass"](passer,receiver,Object.assign(new InputIntent(),{through:true,passHold:.35}),"through",{x:1,z:0});
+      return {passer,receiver,backup};
+    }
     m["executePass"](passer,receiver,new InputIntent(),"short",{x:1,z:0});
     Object.assign(m.ball, { x:-16.5, z:0, vx:10, vz:0, vy:0, y:.11 });
     return {passer, receiver, backup};
   }
+
+  it.each([false,true])("runs onto a through ball and shoots in stride, own runs %s", async manual => {
+    await withSeededMathRandom(82, async () => {
+      const m = await watchFixture();
+      try {
+        const {receiver} = userDelivery(m,manual,true);
+        for (let i=0;i<150 && !m.stats.shots;i++) {
+          const previous = receiver.x;
+          const input = Object.assign(new InputIntent(), {shootHeld:true,shootHold:(i+1)/60});
+          m.update(1/60,input);
+          expect(receiver.x).toBeGreaterThanOrEqual(previous);
+          expect(receiver.vx).toBeGreaterThan(5);
+        }
+        expect(m.stats.shots).toBe(1);
+        expect(m.ball.lastTouchId).toBe(receiver.id);
+        expect(receiver.x).toBeGreaterThan(-2);
+        expect(m.ball.x).toBeGreaterThan(receiver.x);
+        expect(receiver.hasBall).toBe(false);
+      } finally { m.dispose(); }
+    });
+  });
 
   it.each(["pass","shoot"] as const)("plays a first-time %s without trapping or repeating it", async action => {
     await withSeededMathRandom(82, async () => {

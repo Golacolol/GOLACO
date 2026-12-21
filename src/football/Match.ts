@@ -402,6 +402,7 @@ export class Match {
   private passDebugLine: THREE.Line;
   private landMarker: THREE.Mesh;
   private aiAct = 0;
+  private throughRunner: Player | null = null;
   private pendingPassFrom: string | null = null;
   private combination: Combination | null = null;
   private lastPassFrom: string | null = null;
@@ -1632,7 +1633,7 @@ export class Match {
     if (run.handedOff || run.kick || this.offsidePassIds.has(run.receiver.id)) return;
     const p = run.receiver;
     const meet = receiveIsAerialOwned(this.ball, this.incomingAerial)
-      ? predictLanding(this.ball) : planReceiveRun(p, this.ball, { frictionMul: this.tuning.ballFrictionMultiplier });
+      ? predictLanding(this.ball) : planReceiveRun(p, this.ball, { through: p === this.throughRunner, frictionMul: this.tuning.ballFrictionMultiplier });
     const distance = p.distTo(meet.x, meet.z);
     const away = (p.x - meet.x) * input.moveX + (p.z - meet.z) * input.moveZ;
     run.awayTime = away > .25 * distance ? run.awayTime + dt : 0;
@@ -1693,10 +1694,12 @@ export class Match {
     // A receiver who has already set their feet can cushion a driven pass.
     // Keep the ordinary loose-ball speed limit for everyone else.
     const receiver = this.passTargetId ? this.playerById(this.passTargetId) : null;
+    const contactSpeed = receiver && receiver === this.throughRunner
+      ? Math.hypot(this.ball.vx - receiver.vx, this.ball.vz - receiver.vz) : speed;
     const prepared = receiver && !receiver.isGK && !receiver.sentOff && !receiver.sliding &&
       !this.incomingShot && receiver.kickTimer<=0 && receiver.ballControlLockout<=0 &&
       this.ball.y<1.05 && receiver.distTo(this.ball.x,this.ball.z)<1.1 &&
-      speed < (this.userReceive?.kick && this.ball.y <= .85 ? 18 : 10.2 + 5*stat01(receiver.attrs.control));
+      contactSpeed < (this.userReceive?.kick && this.ball.y <= .85 ? 18 : 10.2 + 5*stat01(receiver.attrs.control));
     const tooFastToTrap = this.ballActor.ballBusy(this.ball, this.ball.ownerId) && !prepared;
     const headerWindow = aerial && this.incomingAerial && !this.incomingShot &&
       this.ball.vy < 0 && this.ball.y >= 1.35 && this.ball.y <= 2.65;
@@ -1820,6 +1823,10 @@ export class Match {
       if (this.offsidePassIds.has(p.id)) continue;
       // Throw-in taker must not reclaim until someone else has touched the ball.
       if (this.throwInOpen && this.throwInTakerId && p.id === this.throwInTakerId) continue;
+      const runningOn = p === this.throughRunner && p.id === this.passTargetId;
+      // Let the ball pass the trailing foot before collecting or striking.
+      if (runningOn && (this.ball.x - p.x) * p.attackSign < .12 &&
+          (this.ball.vx - p.vx) * p.attackSign > 1 && this.ball.y <= .85) continue;
       if (aerial) {
         const { reach, yMax } = aerialContestReach(p, ballSpeed);
         if (p.distTo(this.ball.x, this.ball.z) < reach && this.ball.y < yMax) near.push(p);
@@ -1832,7 +1839,7 @@ export class Match {
           ? 1.08 : (ballSpeed < .85 ? 1.55 : 1.42) *
           (designated ? 1.28 : .94 + Math.min(.14, (height - 1.7) * .35));
         if (p.distTo(this.ball.x, this.ball.z) < reach &&
-            ballSpeed < (designated ? 13.5 : 10) + p.attrs.control * .06 &&
+            (runningOn ? Math.hypot(this.ball.vx - p.vx, this.ball.vz - p.vz) : ballSpeed) < (designated ? 13.5 : 10) + p.attrs.control * .06 &&
             this.ball.y < Math.min(1.72, .55 + height * .55)) near.push(p);
       }
     }
@@ -1998,6 +2005,7 @@ export class Match {
     this.ball.ownerId = null;
     this.ballState = "loose";
     this.userReceive = undefined;
+    this.throughRunner = null;
     // Drop stale flight parking so TeamAI can chase the live ball again.
     this.longPassLanding = null;
     this.passTargetId = null;
@@ -3444,6 +3452,7 @@ export class Match {
     passer.giveAndGoTimer = this.combination ? 2.6 : returnDist >= 10 ? 1.55 : 0.35;
     this.longPassLanding = { x: destX, z: destZ };
     this.passVector = normalize2(kick.vx, kick.vz);
+    this.throughRunner = passType === "through" && !openingKick ? target : null;
     this.passTargetId = target?.id ?? null;
     if (openingKick) {
       this.clearOffsidePhase();
@@ -4280,6 +4289,7 @@ export class Match {
   }
 
   private releaseDelivery(): void {
+    this.throughRunner = null;
     this.userReceive = undefined;
     this.clearAftertouch();
     this.passTargetId = null;
@@ -4390,14 +4400,16 @@ export class Match {
     if (!target || target.kickTimer > 0 || homeSkip.has(target.id) || awaySkip.has(target.id)) return;
     const moveEx = this.moveExtras();
     // Offside designated receiver still chases so interference can award the flag.
+    const through = target === this.throughRunner && !offsideTarget;
     const plan = planReceiveRun(target, this.ball, {
+      through,
       frictionMul: this.tuning.ballFrictionMultiplier,
       speedMul: (moveEx.speedMul ?? 1) * (offsideTarget ? 1.08 : 1),
     });
     if (!offsideTarget && !target.isGK && (!target.reception || this.time >= target.reception.nextScan)) {
       target.reception = scanReception(target,this.opponentsOf(target),this.time);
     }
-    const stance = !offsideTarget && receiveStance(target, this.ball, plan, this.opponentsOf(target));
+    const stance = !through && !offsideTarget && receiveStance(target, this.ball, plan, this.opponentsOf(target));
     const kick = this.userReceive?.receiver === target ? this.userReceive.kick : undefined;
     // Let the normal turn rate open the hips in the final steps. A late
     // command cannot instantly rotate a player who is facing the passer.
