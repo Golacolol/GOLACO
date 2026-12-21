@@ -10,6 +10,19 @@ describe("live match input", () => {
     vi.unstubAllGlobals();
   });
 
+  it.each(["Space","Enter"])("consumes %s when skipping a presentation", code => {
+    manager = new InputManager();
+    window.dispatchEvent(new KeyboardEvent("keydown",{code}));
+    expect(manager.update(1/60).skip).toBe(true);
+    manager.keyboard.consumePresentationKeys();
+    window.dispatchEvent(new KeyboardEvent("keydown",{code,repeat:true}));
+    expect(manager.update(1/60)).toMatchObject({pass:false,passHeld:false,skip:false});
+    window.dispatchEvent(new KeyboardEvent("keyup",{code}));
+    expect(manager.update(1/60).pass).toBe(false);
+    window.dispatchEvent(new KeyboardEvent("keydown",{code}));
+    expect(manager.update(1/60).skip).toBe(true);
+  });
+
   it("consumes Space through release when skipping a collection", () => {
     manager = new InputManager();
     window.dispatchEvent(new KeyboardEvent("keydown", {code:"Space"}));

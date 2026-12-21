@@ -52,3 +52,17 @@ export function creativeFinish(charge: number, distance: number, aim: number, ke
   const effort = phase - 1;
   return { z: side * (2.35 + .68 * effort), height: .85 + effort, lift: null, speed: 18 + 7 * effort };
 }
+
+/** A cutback can be redirected with the inside foot. A bouncing ball or
+ * a stretch across the weaker foot costs precision, especially under pressure. */
+export function firstTimeContact(side: number, preferred: "L" | "R" | undefined,
+  height: number, vertical: number, across: number, technique: number) {
+  const right = Math.abs(side) > .22 ? side > 0 : preferred ? preferred === "R" : side >= 0;
+  const weak = !!preferred && (preferred === "R") !== right;
+  const volley = clamp((height-.2)/.55,0,1);
+  const stretch = clamp((Math.abs(side)-.52)/.55,0,1);
+  const difficulty = (weak ? .18 : 0) + .26*stretch + volley*(.16+.08*clamp(Math.abs(vertical)/5,0,1));
+  const control = 1-difficulty*(1-.55*stat01(technique));
+  const redirect = clamp((Math.abs(across)-3)/11,0,1)*(1-volley);
+  return { right, control, redirect, volley };
+}

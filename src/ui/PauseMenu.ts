@@ -41,9 +41,20 @@ export class PauseMenu {
     return this.items[this.selected] ?? this.items[0] ?? { action: "resume", label: "Resume" };
   }
 
-  render(match?: Match | null, flick?: FlickMatchConfig, table?: TableMatchConfig): void {
+  render(match?: Match | null, flick?: FlickMatchConfig, table?: TableMatchConfig, soccer?: {walls:boolean}): void {
     this.root.hidden = false;
     this.items = this.buildItems(match ?? null);
+    if (soccer) {
+      this.items = [
+        {action:"resume",label:"Resume"},
+        {action:"formation",label:"Formation"},
+        {action:"soccerWalls",label:"Walls " + (soccer.walls ? "On" : "Off")},
+        {action:"onscreen",label:"Controls " + (this.onscreenControls ? "On" : "Off")},
+        {action:"audio",label:"Audio " + (this.audioEnabled ? "On" : "Off")},
+        {action:"soccerRestart",label:"Restart"},
+        {action:"quit",label:"Quit to Menu"},
+      ];
+    }
     if (table) {
       this.items.push({action:"autoRod", label:"Auto rod", pressed:table.autoRod,
         icon:'<path d="M4 2v20M12 2v20M20 2v20M1 6h6m10 12h6"/><circle cx="12" cy="12" r="4"/>'});
@@ -143,6 +154,10 @@ export class PauseMenu {
         icon: '<circle cx="12" cy="5" r="3"/><path d="M6 16v-2a6 5 0 0 1 12 0v2"/><ellipse cx="12" cy="18" rx="10" ry="3"/>' },
       { action: "groundCounters", label: "Player counters — names and numbers", pressed: !!(match.homeShowPortraits && match.awayShowPortraits),
         icon: '<circle cx="12" cy="12" r="10"/><path d="M9 7h6l-4 7m-3 3h8"/>' },
+      { action: "replaysEnabled", label: "Goal replays", pressed: !!match.replaysEnabled,
+        icon: '<path d="M4 10a8.5 8.5 0 1 1 1 7M4 4v6h6"/><path d="M10 9v7l6-3.5Z"/>' },
+      { action: "broadcastEnabled", label: "Broadcast", pressed: !!match.broadcastEnabled,
+        icon: '<rect x="2" y="4" width="20" height="14" rx="3"/><path d="M8 21h8M12 18v3M7 9v4m5-6v8m5-6v4"/>' },
       { action: "ballGoldRing", label: "Gold ball ring", pressed: !!match.ballGoldRing,
         icon: '<circle cx="12" cy="9" r="7"/><path d="m12 6 3 2-1 3h-4L9 8zM12 6V2m-2 9-3 3m7-3 3 3M5 16c-8 3 0 6 7 6s15-3 7-6"/>' },
     );

@@ -6680,3 +6680,35 @@ table .portrait { width: 36px; height: 36px; margin: 0; }
 @media (max-width: 740px) {
   .table-hud .rod-slider, .flick-hud .flick-orbit { top:calc(max(8px,env(safe-area-inset-top)) + 50px); }
 }
+
+.pause-quick:not(.flick-quick) { gap: clamp(3px, .9vw, 8px); }
+.pause-quick:not(.flick-quick) .pause-toggle { min-width: 0; flex: 0 1 42px; }
+.match-film:not([hidden]) {
+  position: fixed; inset: 0; z-index: 500; display: flex; flex-direction: column;
+  justify-content: end; align-items: center; width: 100%; height: 100%; border: 0;
+  padding: 0 3vw max(8vh, env(safe-area-inset-bottom)); color: white; cursor: pointer;
+  background: linear-gradient(transparent 62%, #03140daa); pointer-events: auto;
+}
+.match-film strong { background: #e7c071; color: #082b24; font: 800 clamp(12px,2.4vh,19px) system-ui;
+  padding: .3em 1.2em; letter-spacing: .08em; text-transform: uppercase; }
+.match-film span { background: #041d19ee; padding: .45em 1.2em; font: 700 clamp(16px,4vh,34px) system-ui;
+  white-space: pre-wrap; border-bottom: 2px solid #e7c071; }
+.match-film::after { content: "Skip  ›"; position: absolute; right: 3vw; top: 5vh;
+  padding: .4em .9em; border-radius: 20px; background: #03140dbb; font: 600 13px system-ui; }
+
+.soccer-hud:not([hidden]) {
+  position: absolute; inset: 0; pointer-events: none; display: flex; flex-direction: column;
+  align-items: center; padding-top: max(6px,env(safe-area-inset-top)); color: white;
+  font: 800 clamp(14px,3vh,26px)/1.12 system-ui; font-variant-numeric: tabular-nums;
+}
+.soccer-score,.soccer-status,.soccer-banner,.soccer-finish button {
+  background: #071833ee; box-shadow: 0 4px 16px #0004; white-space: pre-wrap;
+  border-radius: 4px; padding: .32em .9em; text-align: center;
+}
+.soccer-score { border-inline: 5px solid #4cffd8; font-style: italic; letter-spacing: .055em; }
+.soccer-status { color: #71ffdb; font-size: max(11px,.6em); }
+.soccer-banner { position:absolute; top:34%; max-width:86%; border-bottom: 3px solid #ffdc51; }
+.soccer-finish { position:absolute; top:55%; }
+.soccer-finish button { pointer-events:auto; color:#65ffdc; margin:.35em; border:1px solid; font:inherit; padding:.6em 1em; cursor:pointer; }
+.soccer-power { width:140px; height:7px; margin-top:4px; border-radius:4px;
+  background:linear-gradient(90deg,#5affd6,#ffca49 var(--charge),#011126cc var(--charge)); }

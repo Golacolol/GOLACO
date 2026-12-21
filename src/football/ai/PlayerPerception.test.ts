@@ -69,3 +69,13 @@ it("sends a third player into an open channel while respecting the offside line"
   third.x=21;
   expect(planCombination(runner,receiver,rivals,team)?.third).toBeUndefined();
 });
+
+it("keeps the first stride clear of a defender crossing the receiving lane",()=>{
+  const receiver=player("receiver",0,0,94);
+  const marker=player("marker",1.2,-2,70,"CB","away");
+  marker.vz=4/readPlay(receiver).horizon;
+  const open=scanReception(receiver,[],0);
+  const guarded=scanReception(receiver,[marker],0);
+  expect(guarded.x).toBeLessThan(open.x);
+  expect(guarded.lead).toBeLessThan(open.lead);
+});

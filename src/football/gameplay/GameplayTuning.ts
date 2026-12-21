@@ -1,5 +1,5 @@
 /**
- * REAL / ARCADE share Match AI (ARCADE = multipliers only).
+ * Legacy Match tuning for simulation tools. Live SOCCER runs its own engine.
  * TABLE is a separate foosball engine (`src/football/table/`) — no Match AI path.
  * FLICK is Subbuteo-style Flickball (`src/football/flick/`) — no Match AI path.
  * MITEAM is user pack-building football (Match AI via REAL tuning).
@@ -117,7 +117,7 @@ export function tuningFor(mode: GameplayMode | undefined): GameplayTuning {
 
 export const MODE_BLURBS: Record<GameplayMode, string> = {
   REAL: "Tactical, ratings-driven, measured football.",
-  ARCADE: "Faster, freer, more chaos — same AI, expressive multipliers only.",
+  ARCADE: "Indoor 7 v 7 with rebound walls and seven-second shootouts from halfway.",
   TABLE: "Foosball rods — twist, slide, spin. AI or hotseat 2P.",
   FLICK: "Subbuteo Flickball — pull back and flick. You keep your GK vs AI.",
   MITEAM: "Build a User XI from silver packs, then play friendlies.",

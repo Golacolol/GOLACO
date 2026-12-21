@@ -849,7 +849,7 @@ export function updateGoalkeeper(
       + Math.min(.075, (opts?.traffic ?? 0) * .015))
       / clamp(reactionMul, .7, 1.4);
     const t = (gk.x - ball.x) / ball.vx;
-    const read = clamp((gk.keeperReadTime - delay) / .13, 0, 1);
+
     const horizon = clamp(t,0,.7);
     let projectedZ = ball.z+ball.vz*horizon;
     if (Math.abs(ball.spinY)>.02 && horizon>0) {
@@ -858,11 +858,15 @@ export function updateGoalkeeper(
       projectedZ = path.z;
     }
     const lateral = projectedZ - gk.z;
+    // A keeper shuffling across a cutback must plant before pushing back.
+    const plant = keeperPlantDelay(gk.vz,lateral,reflexesPre);
+    const read = clamp((gk.keeperReadTime - delay - plant) / .13, 0, 1);
     // Recover depth on a distant shot, then set the feet before contact.
     if (t<.46 || (gk.x-gk.ownGoalX())*gk.attackSign<2.3) aim.x = gk.x;
     aim.rush = false;
     aim.z = clamp(gk.z + lateral * read, -GOAL_WIDTH / 2, GOAL_WIDTH / 2);
-    if (read > .35 && t > 0 && t < .25 && Math.abs(lateral) > .95 &&
+    const launch = .19 + .065*reflexesPre + .03*clamp(Math.abs(lateral)-1,0,1);
+    if (read > .35 && t > 0 && t < launch && Math.abs(lateral) > .95 &&
         Math.abs(gk.z + lateral) < GOAL_WIDTH / 2 + .65 && gk.diveTimer <= 0) {
       startDive(gk, lateral, DIVE_DURATION_FULL);
       gk.vz = Math.sign(lateral) * (2.6 + reflexesPre * 1.6);
@@ -986,7 +990,8 @@ export function updateGoalkeeper(
         holdBiasMul: opts?.holdBiasMul,
         diveReachMul: opts?.diveReachMul,
       });
-  if (!forceHold && (punch || kind !== "hold")) {
+  const fingertips = liveShot && !softClaim && extension > .35 && claimDist > catchRange*.86;
+  if (!forceHold && (punch || fingertips || kind !== "hold")) {
     parryBall(gk, ball, catchRange, punch && !liveShot, opts?.opponents);
     // Crowded high crosses: punch further upfield.
     if (punch && !liveShot && ball.y > 1.7) {
@@ -1008,4 +1013,9 @@ export function updateGoalkeeper(
     startDive(gk, Math.sign(lateral) || gk.diveDirZ || 1, DIVE_DURATION_CLAIM);
   }
   return "hold";
+}
+
+export function keeperPlantDelay(vz: number, lateral: number, reflexes: number) {
+  if (Math.abs(lateral) < .45 || lateral*vz >= 0) return 0;
+  return clamp((Math.abs(vz)-.8)/4,0,1) * (.115-.055*reflexes);
 }

@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { GOAL_HEIGHT, GOAL_WIDTH } from "../constants";
 import { shotPercent } from "../controls/ShotCharge";
-import { creativeFinish, timedStrike } from "./TimedStrike";
+import { creativeFinish, timedStrike, firstTimeContact } from "./TimedStrike";
 
 const setup = {
   charge:.5, strength:82, technique:78, energy:.94, alignment:.91,
@@ -44,4 +44,15 @@ it("chips up to quarter power, then picks the open or directed corner", () => {
   expect(corner.lift).toBeNull();
   expect(corner.z).toBeLessThan(-2.9);
   expect(creativeFinish(.45, 13, 1, 1, 0).z).toBeGreaterThan(2.7);
+});
+
+it("uses the reachable foot and distinguishes a cutback from a bouncing stretch", () => {
+  const clean = firstTimeContact(.3,"R",.11,0,13,85);
+  const stretch = firstTimeContact(-.9,"R",.7,-3,13,85);
+  expect(clean.right).toBe(true);
+  expect(stretch.right).toBe(false);
+  expect(clean.redirect).toBeGreaterThan(stretch.redirect);
+  expect(stretch.volley).toBeGreaterThan(.8);
+  expect(stretch.control).toBeLessThan(clean.control);
+  expect(firstTimeContact(-.9,"L",.7,-3,13,85).control).toBeGreaterThan(stretch.control);
 });

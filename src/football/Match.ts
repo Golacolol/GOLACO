@@ -1,5 +1,5 @@
 import { UserReceive, firstTimeAccuracy } from "./controls/UserReceive";
-import { creativeFinish, timedStrike, strikeHeight } from "./ball/TimedStrike";
+import { creativeFinish, timedStrike, strikeHeight, firstTimeContact } from "./ball/TimedStrike";
 import { SHOT_PEAK, SHOT_CANCEL, shotPower } from "./controls/ShotCharge";
 import { stepEndLine } from "./stadium/EndLine";
 import { planBallReturn, stepBallReturn, type BallReturn } from "./stadium/CrowdReturn";
@@ -409,6 +409,8 @@ export class Match {
   private recentPassIds: string[] = [];
   private idleHoldT = 0;
   private pressingWithPass = false;
+  replaysEnabled = false;
+  broadcastEnabled = false;
   userOwnRuns = false;
   private userReceive?: UserReceive;
   private contactKick?: InputIntent;
@@ -3495,7 +3497,11 @@ export class Match {
     const isHeader = this.ball.y > 1.45;
     // Real hips vs goal — human and AI both gated by facing, not a flat 0.75.
     const hips = bodyAlignment(passer.facing, goalX - passer.x, aim.x - passer.z);
-    const touchScale = firstTouchKickScale(passer.firstTouchTimer) * firstTimeAccuracy(intent.firstTimeAge, hips);
+    const contact = intent.firstTimeAge !== undefined && !isHeader ? firstTimeContact(
+      (this.ball.x-passer.x)*Math.cos(passer.facing)-(this.ball.z-passer.z)*Math.sin(passer.facing),
+      passer.preferredFoot, this.ball.y, this.ball.vy, this.ball.vz, passer.attrs.finishing) : null;
+    const touchScale = firstTouchKickScale(passer.firstTouchTimer) *
+      firstTimeAccuracy(intent.firstTimeAge, hips) * (contact?.control ?? 1);
     const alignment = clamp(Math.min(hips, alignmentHint) * touchScale, 0.12, 1);
     const result = computeShot({
       distance: distGoal,
@@ -3537,6 +3543,16 @@ export class Match {
       result.dx *= accuracy;
       result.dy *= accuracy;
     }
+    if (contact && release?.kind === "clean" && !intent.creativeShot) {
+      // Redirect a square pass low, using the pace already on the ball.
+      // Preserve explicit aiming and the original power window.
+      result.power *= contact.control * (1 + .05*contact.redirect);
+      result.dx *= (1 - .2*contact.redirect) / contact.control;
+      if (!intent.independentAim) {
+        result.dy += contact.volley * (.16 - .06*this.ball.vy);
+        result.dy -= .32 * contact.redirect;
+      }
+    }
     const late = release && release.kind !== "clean";
     const creative = intent.creativeShot && release?.kind === "clean"
       ? creativeFinish(hold01, distGoal, aim.x, this.opponentsOf(passer).find(p=>p.isGK)?.z ?? 0, passer.z)
@@ -3567,7 +3583,7 @@ export class Match {
         : aimedLift;
     this.clearOwner();
     this.recordOffsidePhase(passer);
-    passer.kickSwingRight = charged && passer.preferredFoot ? passer.preferredFoot==="R" : this.preferRightKickFoot(passer, dx, dz);
+    passer.kickSwingRight = contact?.right ?? (charged && passer.preferredFoot ? passer.preferredFoot==="R" : this.preferRightKickFoot(passer, dx, dz));
     passer.strike(0.36, "shot", release?.effort ?? clamp(power/30, .3, 1));
     passer.firstTouchTimer = Math.max(passer.firstTouchTimer, 0.1);
     this.shotTarget = null;
@@ -6411,6 +6427,14 @@ export class Match {
       p.mesh.position.z = lerp(p.prevZ, p.z, t);
       p.mesh.rotation.y = lerpAngle(p.prevFacing, p.facing, t);
     }
+    this.refreshShadows();
+  }
+
+  presentationMarkers() {
+    return [this.ball.goldRing, this.shotMarker, this.landMarker, this.passDebugLine];
+  }
+
+  refreshShadows() {
     this.shadows.update([...this.allPlayers().filter(p => p.side==="home" ? !this.homeHidePlayers : !this.awayHidePlayers),
       ...this.officials.players()],this.ball);
   }

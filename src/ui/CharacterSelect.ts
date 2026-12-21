@@ -1,3 +1,4 @@
+import { soccerLineup } from "../football/soccer/SoccerLineup";
 import { isTableLayout, TABLE_FORMATS, type TableLayoutId } from "../football/table/TableLayouts";
 import { appearanceFields, readAppearance } from "./AppearanceFields";
 import type { GameDatabase, SquadPlayer } from "../core/Database";
@@ -20,11 +21,10 @@ import {
 } from "../football/miteam/MiTeam";
 import { miteamCrestChoices } from "../football/miteam/MiTeamPool";
 import {
-  FORMATION_NAMES,
+  FORMATION_NAMES, SOCCER_FORMATIONS, isSoccerFormation,
   getFormation,
   remapPlayersToFormation,
   USER_FORMATION,
-  type FormationName,
 } from "../football/teams/Formation";
 import {
   normalizeFormationName,
@@ -998,13 +998,13 @@ export class CharacterSelect {
           secondaryColor: config.team.secondaryColor ?? secondaryColor,
         }
       : null;
-    const formation = normalizeFormationName(config.formation);
+    const formation = config.formation && isSoccerFormation(config.formation) ? config.formation : normalizeFormationName(config.formation);
     const formationSelection =
-      config.formationSelection === USER_FORMATION ? USER_FORMATION : normalizeFormationName(config.formationSelection ?? formation);
+      isSoccerFormation(formation) ? formation : config.formationSelection === USER_FORMATION ? USER_FORMATION : normalizeFormationName(config.formationSelection ?? formation);
     const playStyle = isPlayStyleId(config.playStyle ?? undefined) ? config.playStyle! : "auto";
     const form = getFormation(formation);
     const slots = config.starterSlots;
-    let xi: TeamSelectSlot[] = config.starters.slice(0, 11).map((player, i) => ({
+    let xi: TeamSelectSlot[] = config.starters.slice(0, form.length).map((player, i) => ({
       slot: slots?.[i] ?? form[i]?.id ?? `S${i}`,
       player,
     }));
@@ -1217,6 +1217,7 @@ export class CharacterSelect {
   }
 
   private formationSelectOptions(): string[] {
+    if (isSoccerFormation(this.formation)) return SOCCER_FORMATIONS;
     const names: string[] = [...FORMATION_NAMES];
     if ((this.userTactics || this.formationSelection === USER_FORMATION) && !names.includes(USER_FORMATION)) {
       names.unshift(USER_FORMATION);
@@ -1414,6 +1415,19 @@ export class CharacterSelect {
     }
   }
 
+  selectBestSeven(name=this.formation): void {
+    if (!isSoccerFormation(name) || !isSoccerFormation(this.formation)) return;
+    const pool = [...this.xi.map(row=>row.player),...this.bench];
+    const byId = new Map(pool.map(p=>[p.player.id,p]));
+    const best = soccerLineup(pool,{formation:name,starters:[]});
+    this.xi = best.starters.map(s=>({slot:s.slot,player:byId.get(s.playerId)!}));
+    this.bench = pool.filter(p=>!this.xi.some(row=>row.player===p));
+    this.formation = this.formationSelection = name;
+    this.slotOffsets.clear();
+    this.syncPlayersList();
+    this.markDirtyIfNeeded();
+  }
+
   setFormation(name: string): void {
     if (name === USER_FORMATION) {
       const user = this.userTactics;
@@ -1425,7 +1439,14 @@ export class CharacterSelect {
       this.markDirtyIfNeeded();
       return;
     }
-    const next = normalizeFormationName(name);
+    if (isSoccerFormation(this.formation)) {
+      if (!isSoccerFormation(name) || name===this.formation) return;
+      if (this.context==="select") {
+        this.selectBestSeven(name);
+        return;
+      }
+    }
+    const next = isSoccerFormation(name) ? name : normalizeFormationName(name);
     this.retainWorkingAsUserIfNeeded();
     const from = this.formation;
     this.formation = next;
@@ -1543,7 +1564,7 @@ export class CharacterSelect {
       dx: clamp(dx, -MAX_OFFSET_X, MAX_OFFSET_X),
       dz: clamp(dz, -MAX_OFFSET_Z, MAX_OFFSET_Z),
     });
-    this.formationSelection = USER_FORMATION;
+    if (!isSoccerFormation(this.formation)) this.formationSelection = USER_FORMATION;
     this.userBoardDirty = true;
     this.retainWorkingAsUserIfNeeded();
     this.markDirtyIfNeeded();
@@ -2049,7 +2070,7 @@ export class CharacterSelect {
     }
     if (el instanceof HTMLSelectElement && el.matches("[data-char='form']")) {
       const form = el.value;
-      if (form === USER_FORMATION || FORMATION_NAMES.includes(form as FormationName)) {
+      if (this.formationSelectOptions().includes(form)) {
         this.setFormation(form);
         this.render();
       }
@@ -2462,7 +2483,9 @@ export class CharacterSelect {
                 : `<button type="button" class="formation-chip chalk-chip ${this.chalkMode ? "on" : ""}" data-char="chalk"${titleAttr("Chalk — draw on the pitch. Right-click to wipe.")} aria-pressed="${this.chalkMode ? "true" : "false"}">Chalk</button>
                   <button type="button" class="formation-chip ${usePlayerImages ? "on" : ""}" data-char="png" aria-pressed="${usePlayerImages}" aria-label="PNG player images"${titleAttr("Toggle player PNGs or names and shirt numbers")}>PNG</button>`
             }
-            <label class="formation-select-wrap">
+            ${isSoccerFormation(this.formation)
+              ? '<button type="button" class="formation-chip" data-char="best-seven" title="Pick the strongest seven by position and reset their positions">Best 7</button>'
+              : `<label class="formation-select-wrap">
               <span class="visually-hidden">Play style</span>
               <select class="formation-chip formation-select play-style-select on" data-char="play-style" aria-label="Play style">
                 ${(["auto", ...PLAY_STYLE_IDS] as PlayStyleChoice[])
@@ -2472,7 +2495,7 @@ export class CharacterSelect {
                   )
                   .join("")}
               </select>
-            </label>
+            </label>`}
             <label class="formation-select-wrap">
               <span class="visually-hidden">Formation</span>
               <select class="formation-chip formation-select form-select on" data-char="form" aria-label="Formation">
@@ -2520,7 +2543,7 @@ export class CharacterSelect {
           </aside>
           ${pitchWell}
           <aside class="team-bench">
-            <div class="team-bench-title">SUBSTITUTES</div>
+            <div class="team-bench-title">SUBSTITUTES${isSoccerFormation(this.formation) ? " · "+this.bench.length : ""}</div>
             <div class="team-bench-list">
               ${this.bench
                 .map((p) => {

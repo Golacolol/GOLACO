@@ -3,6 +3,15 @@ import { DEFAULT_KEY_BINDINGS, type KeyBindings, mergeKeyBindings } from "./KeyB
 
 export class KeyboardControls {
   private keys = new Set<string>();
+  private consumed = new Set<string>();
+
+  /** Keep a presentation skip from becoming a kick or skipping the celebration. */
+  consumePresentationKeys() {
+    for (const key of ["Enter",this.bindings.pass,this.bindings.shoot]) {
+      if (this.keys.delete(key)) this.consumed.add(key);
+    }
+    this.passLatch = this.shootLatch = false;
+  }
   private quickLatch = 0;
   private passLatch = false;
   private shootLatch = false;
@@ -35,12 +44,13 @@ export class KeyboardControls {
   }
 
   private onDown = (e: KeyboardEvent): void => {
-    this.keys.add(e.code);
+    if (!this.consumed.has(e.code)) this.keys.add(e.code);
     if (["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.code)) e.preventDefault();
   };
 
   private onUp = (e: KeyboardEvent): void => {
     this.keys.delete(e.code);
+    this.consumed.delete(e.code);
   };
 
   private held(code: string): boolean {

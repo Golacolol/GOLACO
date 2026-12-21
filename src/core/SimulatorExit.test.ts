@@ -1,6 +1,7 @@
 /** @vitest-environment jsdom */
 import { describe, expect, it, vi } from "vitest";
 import { AppState } from "./AppState";
+import { DEFAULT_SETTINGS } from "./SaveManager";
 import { Game } from "./Game";
 import { FootballState } from "../football/FootballState";
 import { AUTOPLAY_NEXT_MATCH_HOLD } from "../football/constants";
@@ -132,4 +133,19 @@ it("switches both teams' ground counters without changing Formation images or se
     });
   }
   expect(save.save).toHaveBeenCalledTimes(2);
+});
+
+it("starts with both presentation options off and saves them independently", () => {
+  const settings = {...DEFAULT_SETTINGS};
+  const match = {replaysEnabled:false, broadcastEnabled:false};
+  const save = {data:{settings},save:vi.fn()};
+  const game: Game = Object.assign(Object.create(Game.prototype),{match,save,renderPause:vi.fn()});
+  expect(settings.replaysEnabled).toBe(false);
+  expect(settings.broadcastEnabled).toBe(false);
+  game["handlePauseAction"]("replaysEnabled");
+  expect(match).toEqual({replaysEnabled:true,broadcastEnabled:false});
+  game["handlePauseAction"]("broadcastEnabled");
+  game["handlePauseAction"]("replaysEnabled");
+  expect(settings).toMatchObject({replaysEnabled:false,broadcastEnabled:true});
+  expect(save.save).toHaveBeenCalledTimes(3);
 });

@@ -253,6 +253,11 @@ export function updateTeamAI(
     !p.sentOff && !p.sliding && !p.celebrating && p.slideRecoverTimer <= 0 &&
     ["DM","CM"].includes(classifyFootballRole(p)))
     .sort((a,b) => a.distTo(ball.x+7*towardsGoal,ball.z*.55)-b.distTo(ball.x+7*towardsGoal,ball.z*.55))[0];
+  // Keep one late option behind the forwards, even in a flat midfield.
+  const trailer = wideAttack ? us.filter(p => p !== onBall && !p.sentOff &&
+    ["CM","AM"].includes(classifyFootballRole(p)) && p.energy.value > .22)
+    .sort((a,b) => b.anchorX*attackSign - a.anchorX*attackSign ||
+      Math.abs(a.anchorZ)-Math.abs(b.anchorZ))[0] : undefined;
   const central = wideAttack ? us.filter(p => p !== onBall && !p.sentOff && classifyFootballRole(p) === "CF")
     .sort((a, b) => (b.anchorZ - a.anchorZ) * Math.sign(ball.z)) : [];
 
@@ -766,7 +771,14 @@ export function updateTeamAI(
       const near = central[0] === p;
       const depth = Math.max(line - 0.9, ball.x * attackSign - 0.5);
       const weight = clamp((ball.x * attackSign - 24) / 10, 0, 1) * width;
-      if (near || farWing || role === "CF" || role === "AM") {
+      if (p === trailer) {
+        // Hold outside the box until the winger reaches the byline.
+        const arrival = clamp((ball.x*attackSign - 36)/9, 0, 1);
+        const lane = -side * (.7 + 1.15 * (1-arrival));
+        target.x += (attackSign*Math.min(depth,32+arrival*(6+aw*2))-target.x)*weight;
+        target.z += (lane-target.z)*weight;
+        boxRun = weight > .55 && arrival > .25;
+      } else if (near || farWing || role === "CF" || role === "AM") {
         boxRun = weight > .55;
         const runX = role === "AM" ? 35 + 4 * penetration : near ? 46 : farWing ? 42 + 3 * penetration : 43;
         const runZ = role === "AM" ? 1 : near ? 3.8 : farWing ? -7.5 + 2 * penetration : -2.2;
@@ -777,7 +789,7 @@ export function updateTeamAI(
     // Trail a progressive pass in a separate lane while the receiver turns.
     // Leave the holding midfielder and centre-backs behind the play.
     const follow = p.followPass;
-    const joining = follow && !breakForward && !thirdRun && !boxRun && !defending && !p.hasBall &&
+    const joining = follow && p !== trailer && !breakForward && !thirdRun && !boxRun && !defending && !p.hasBall &&
       !["CB","DM","GK"].includes(classifyFootballRole(p)) && p.energy.value > .2;
     if (joining) {
       const depth = Math.max(0,offsideLineX(them,attackSign)*attackSign,ball.x*attackSign);
@@ -816,6 +828,10 @@ export function updateTeamAI(
     if (onBall && !onBall.isGK && !p.hasBall && !extras?.setPiece && classifyFootballRole(p) === "CF") {
       const limit = Math.max(0, line, ball.x * attackSign);
       recovering = p.x * attackSign > limit;
+      if (!recovering && !wideAttack && !breakForward && !thirdRun && limit > 6 &&
+          p.x*attackSign > limit-8 && target.x*attackSign > limit-5) {
+        target.z = bendAroundMarker(p, them, target.z, aw);
+      }
       const buffer = recovering ? 2.4 : .95 + clamp(p.vx * attackSign * .2, 0, 1.6);
       target.x = attackSign * Math.min(target.x * attackSign, limit - buffer);
     }
@@ -921,3 +937,19 @@ export function updateTeamAI(
   };
 }
 
+
+/** Peel off a marker's shoulder before release. The onside limit still owns depth. */
+export function bendAroundMarker(p: Player, opponents: Player[], lane: number, awareness: number) {
+  let marker: Player | undefined;
+  let gap = 5;
+  for (const opponent of opponents) {
+    if (opponent.isGK || opponent.sentOff || (opponent.x-p.x)*p.attackSign < -.5) continue;
+    const d = p.distTo(opponent.x,opponent.z);
+    if (d < gap) { marker = opponent; gap = d; }
+  }
+  if (!marker) return lane;
+  const side = Math.sign(p.z-marker.z || p.anchorZ || lane || 1);
+  const shoulder = marker.z + side * (3.2+awareness*1.8);
+  const weight = clamp((5-gap)/2.5,0,1);
+  return lane + (shoulder-lane)*weight;
+}

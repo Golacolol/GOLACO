@@ -61,6 +61,24 @@ function squad(): SquadPlayer[] {
 }
 
 describe("character select", () => {
+  it("renders seven SOCCER slots and keeps every other player available when changing shape",()=>{
+    const view = new CharacterSelect(document.createElement("div"));
+    const roster=["GK","CB","CB","LM","RM","CM","ST","GK","LB","RB","ST","CM","AM","RW","LW","DM","CM","ST"]
+      .map((pos,i)=>makePlayer(String(i),"Player "+i,pos,i+1));
+    view.setSquad("Argyle",roster.slice(0,7),"#007A3D",{formation:"2-3-1",roster});
+    view.setControlMode("TEAM");
+    view.render();
+    expect(view.root.querySelectorAll(".bench-card")).toHaveLength(11);
+    expect(view.root.querySelector('[data-char="best-seven"]')).toBeTruthy();
+    expect(view.root.querySelector('[data-char="play-style"]')).toBeNull();
+    view.setFormation("3-2-1");
+    expect(view.xi.map(row=>row.slot)).toEqual(["GK","LB","CB","RB","LCM","RCM","ST"]);
+    expect(view.xi[1].player.player.id).toBe("8");
+    view.placePlayerOnSlot("17","ST");
+    expect(view.getEditedLineup().starters[6].playerId).toBe("17");
+    expect(view.bench).toHaveLength(11);
+  });
+
   it("switches PNGs beside Chalk without changing the lineup or selection", () => {
     const view = new CharacterSelect(document.createElement("div"));
     const starters = squad();

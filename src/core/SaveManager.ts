@@ -94,6 +94,9 @@ export interface SavedSettings extends MatchNotifications {
   formationOverlays: boolean;
   onscreenControls?: boolean;
   mirrorTouchControls: boolean;
+  soccerWalls?: boolean;
+  replaysEnabled: boolean;
+  broadcastEnabled: boolean;
   userOwnRuns?: boolean;
   switchMode?: import("../football/players/PlayerSelection").SwitchMode;
   /** Ring under the intended pass receiver while aiming. Default off. */
@@ -219,6 +222,9 @@ export const DEFAULT_SETTINGS: SavedSettings = {
   ballGoldRing: false,
   formationOverlays: false,
   mirrorTouchControls: false,
+  soccerWalls: true,
+  replaysEnabled: false,
+  broadcastEnabled: false,
   userOwnRuns: false,
   notificationsEnabled: false,
   showShotFeedback: false,

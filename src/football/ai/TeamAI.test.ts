@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { Player } from "../players/Player";
 import type { PlayerAttributes } from "../../data/schema";
 import { Ball } from "../ball/Ball";
-import { updateTeamAI } from "./TeamAI";
+import { bendAroundMarker, updateTeamAI } from "./TeamAI";
 
 const attrs: PlayerAttributes = {
   pace: 70,
@@ -257,4 +257,14 @@ it("marks the second striker while teammates chase the parry and cover the line"
   expect(marker.desiredZ).toBeCloseTo(-3.4);
   expect(chase.desiredZ).toBeCloseTo(5.4);
   expect(cover.desiredX).toBeCloseTo(keeper.ownGoalX()+1.65);
+});
+
+it("bends a forward run away from a close marker and leaves clear runs alone", () => {
+  const forward = make("nine",24,1,"ST");
+  const marker = make("back",26,0,"CB","away");
+  expect(bendAroundMarker(forward,[marker],0,.9)).toBeGreaterThan(3);
+  marker.z = 2;
+  expect(bendAroundMarker(forward,[marker],0,.9)).toBeLessThan(0);
+  marker.x = 10;
+  expect(bendAroundMarker(forward,[marker],0,.9)).toBe(0);
 });

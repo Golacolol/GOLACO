@@ -8,9 +8,12 @@ import * as THREE from "three";
 import { GameDatabase } from "../../core/Database";
 import { SaveManager } from "../../core/SaveManager";
 import { EventBus } from "../../core/EventBus";
+import { MatchPresentation } from "../camera/MatchPresentation";
 import { MatchCamera } from "../camera/MatchCamera";
 import { updatePlayerAnimation } from "../players/PlayerVisual";
 import { boxCarry } from "../ai/BoxCarry";
+import { SoccerMatch } from "../soccer/SoccerMatch";
+import { soccerLineup } from "../soccer/SoccerLineup";
 import { Match } from "../Match";
 import { CharacterSelect } from "../../ui/CharacterSelect";
 import { getFormation } from "../teams/Formation";
@@ -86,6 +89,65 @@ function installCanvasStub(): void {
 describe("60 Hz match regression", () => {
   beforeAll(() => {
     installCanvasStub();
+  });
+
+  it("plays seven-a-side, swaps from the extended bench and settles ties with seven-second duels",async()=>{
+    const save=new SaveManager(), db=await GameDatabase.load(save);
+    const fixture=buildLabFixture(db,"classic_arsenal_2003_04","classic_chelsea_2004_05",180,"watch");
+    fixture.venueId="home_park";
+    const match=new SoccerMatch(new THREE.Scene(),document.createElement("div"),db,fixture,save.data.settings,"home",false);
+    try {
+      const e=match.engine, input=new InputIntent();
+      expect(e.players.length).toBe(14);
+      const pool=db.getSquad(fixture.homeTeamId);
+      const edit=soccerLineup(pool);
+      const sub=pool.find(p=>p.player.primaryPosition!=="GK" && !edit.starters.some(s=>s.playerId===p.player.id))!;
+      edit.starters[6].playerId=sub.player.id;
+      match.changeLineup("home",edit);
+      expect(e.owner?.id).toBe(sub.player.id);
+      expect(e.selected).toBe(e.owner);
+      expect(db.getLineup(fixture.homeLineupId,fixture.homeTeamId).starters.length).toBe(11);
+      input.skip=true;
+      match.update(1/60,input);
+      e.half=2;
+      e.elapsed=180;
+      e.update(1/60,input);
+      expect(e.shootout).toBe(true);
+      e.update(1/60,input);
+      expect(e.timer).toBe(7);
+      expect(e.ball.x).toBe(0);
+      for(let i=0;i<419;i++) e.update(1/60,input);
+      expect(e.phase).toBe("duel");
+      e.update(1/60,input);
+      expect(e.attempts.home).toBe(1);
+      expect(e.phase).toBe("result");
+      for(let i=0;i<7;i++) {
+        e.update(.01,input);
+        e.update(.01,input);
+        expect(e.phase).toBe("duel");
+        e["resolveDuel"](i===5);
+        if (i===5) expect(e.winner).toBeNull();
+      }
+      e.update(.01,input);
+      expect(e.winner).toBe("home");
+      expect(e.attempts).toEqual({home:4,away:4});
+      expect(e.score).toEqual({home:0,away:0});
+    } finally {match.dispose();}
+  });
+
+  it("finishes an AI SOCCER match including a forced full-time tie",async()=>{
+    const save=new SaveManager(), db=await GameDatabase.load(save);
+    const fixture=buildLabFixture(db,"classic_arsenal_2003_04","classic_chelsea_2004_05",180,"watch");
+    const match=new SoccerMatch(new THREE.Scene(),document.createElement("div"),db,fixture,save.data.settings,"away",true);
+    try {
+      const e=match.engine,input=new InputIntent();
+      for(let i=0;i<60*340 && !e.winner;i++) {
+        if (e.elapsed>179.96) e.score.home=e.score.away;
+        e.update(1/60,input);
+      }
+      expect(e.shootout).toBe(true);
+      expect(e.winner).toBeTruthy();
+    } finally {match.dispose();}
   });
 
   it("keeps AI and human throwers and corner takers outside until release", async () => {
@@ -1432,6 +1494,48 @@ describe("watching a live fixture", () => {
       match["registerGoal"]("home");
       expect(match.lastGoal).toMatchObject({ scorerId:p!.id, assistId:provider!.id, shotType:"header" });
     } finally { match.dispose(); }
+  });
+
+  it("shows independent skippable broadcasts and goal replays without changing the live match", async () => {
+    const m = await watchFixture();
+    const film = new MatchPresentation(document.createElement("div"));
+    try {
+      m.startPlay();
+      film.kickoff(m);
+      expect(film.active).toBe(false);
+      m.broadcastEnabled = true;
+      film.kickoff(m);
+      expect(film.active).toBe(true);
+      film.draw(m,cam => expect(cam).not.toBe(m.camera.camera));
+      film.overlay.click();
+      film.tick(.01,false);
+      expect(film.active).toBe(false);
+      m.broadcastEnabled = false;
+      m.replaysEnabled = true;
+      m.state = FootballState.PLAYING;
+      const scorer = m.home.players.find(p=>!p.isGK)!;
+      for (let i=0;i<20;i++) {
+        m.ball.mesh.position.x = 30+i;
+        scorer.mesh!.position.x = 29+i;
+        film.afterUpdate(m,FootballState.PLAYING,.05);
+      }
+      m.ball.lastTouchId = scorer.id;
+      m["registerGoal"]("home");
+      film.afterUpdate(m,FootballState.PLAYING,.02);
+      expect(film.active).toBe(true);
+      const score = m.homeScore, elapsed = m.clock.elapsed;
+      film.draw(m,() => {
+        expect(m.ball.mesh.position.x).toBeCloseTo(30);
+        expect(scorer.mesh!.position.x).toBeCloseTo(29);
+      });
+      expect(m.ball.mesh.position.x).toBe(49);
+      expect(scorer.mesh!.position.x).toBe(48);
+      film.tick(.1,true);
+      expect(film.active).toBe(false);
+      expect(m.homeScore).toBe(score);
+      expect(m.clock.elapsed).toBe(elapsed);
+      expect(m.state).toBe(FootballState.GOAL_CELEBRATION);
+    } finally { m.dispose(); }
   });
 
   it("restarts with the conceding team, then the original visitors after half time", async () => {

@@ -18,6 +18,7 @@ import {
   keeperPuntAim,
   keeperRestartReady,
   keeperDiveReach,
+  keeperPlantDelay,
   keeperSaveKind,
   parryBall,
   KEEPER_DISTRIBUTE_MAX,
@@ -899,4 +900,11 @@ describe.each(["home", "away"] as const)("second chances at the %s end", side =>
     });
     expect(keeper.z).toBeGreaterThan(.3);
   });
+});
+
+it("takes time to plant against lateral momentum, with a quicker reset for good reflexes", () => {
+  expect(keeperPlantDelay(4,2,.6)).toBe(0);
+  expect(keeperPlantDelay(0,-2,.6)).toBe(0);
+  expect(keeperPlantDelay(4,-2,.9)).toBeGreaterThan(0);
+  expect(keeperPlantDelay(4,-2,.9)).toBeLessThan(keeperPlantDelay(4,-2,.4));
 });

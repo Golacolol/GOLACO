@@ -153,7 +153,22 @@ const FORMATIONS: Record<FormationName, FormationSlot[]> = {
   ],
 };
 
+function seven(...rows: [string,number,number][]): FormationSlot[] {
+  return [{id:"GK",role:"GK",x:.05,z:0}, ...rows.map(([id,x,z])=>({id,role:slotRole(id),x,z}))];
+}
+
+const SOCCER_SHAPES: Record<string,FormationSlot[]> = {
+  "2-3-1": seven(["LCB",.22,-.2],["RCB",.22,.2],["LM",.49,-.36],["RM",.49,.36],["CM",.45,0],["ST",.8,0]),
+  "3-2-1": seven(["LB",.26,-.33],["CB",.18,0],["RB",.26,.33],["LCM",.53,-.2],["RCM",.53,.2],["ST",.8,0]),
+  "2-2-2": seven(["LCB",.22,-.2],["RCB",.22,.2],["LCM",.48,-.28],["RCM",.48,.28],["LST",.76,-.17],["RST",.76,.17]),
+};
+export const SOCCER_FORMATIONS = Object.keys(SOCCER_SHAPES);
+export function isSoccerFormation(name?: string) {
+  return !!name && SOCCER_FORMATIONS.includes(name);
+}
+
 export function getFormation(name: string): FormationSlot[] {
+  if (isSoccerFormation(name)) return SOCCER_SHAPES[name];
   if (name === USER_FORMATION) return FORMATIONS["4-2-3-1"];
   return FORMATIONS[(name as FormationName) ?? "4-2-3-1"] ?? FORMATIONS["4-2-3-1"];
 }

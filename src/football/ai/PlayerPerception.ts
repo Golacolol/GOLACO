@@ -54,8 +54,13 @@ export function scanReception(p:Player, opponents:Player[], time:number): Recept
       if (o.sentOff || o.slideRecoverTimer>0) continue;
       const ox = o.x+o.vx*horizon, oz = o.z+o.vz*horizon;
       const gap = Math.hypot(tx-ox,tz-oz);
-      const midway = Math.hypot(p.x+dx-ox,p.z+dz-oz);
-      clearance = Math.min(clearance,gap,midway+.65);
+      // Check the path too. A defender crossing the first stride can be
+      // clear of the destination by the end of the player's look-ahead.
+      const rx=o.x-p.x, rz=o.z-p.z;
+      const vx=o.vx*horizon-dx*2.4, vz=o.vz*horizon-dz*2.4;
+      const t=clamp(-(rx*vx+rz*vz)/Math.max(.001,vx*vx+vz*vz),.18,1);
+      const crossing=Math.hypot(rx+t*vx,rz+t*vz);
+      clearance = Math.min(clearance,gap,crossing+.65);
     }
     const stride = (dx*p.vx + dz*p.vz)/Math.max(3,p.speed);
     const foot = p.preferredFoot === "R" ? -dir : p.preferredFoot === "L" ? dir : 0;
