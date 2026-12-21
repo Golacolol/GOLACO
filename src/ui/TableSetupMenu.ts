@@ -1,3 +1,4 @@
+import { TABLE_FORMATS } from "../football/table/TableLayouts";
 import {
   DEFAULT_TABLE_CONFIG,
   normalizeTableConfig,
@@ -90,9 +91,8 @@ export class TableSetupMenu {
         <p class="hint">Rods, twist &amp; spin — French baby-foot or modern. AI or hotseat 2P.</p>
         <label>Table layout
           <select id="ts-layout">
-            <option value="FRENCH_CLASSIC" ${c.layoutId === "FRENCH_CLASSIC" ? "selected" : ""}>French classic (1-2-5-3)</option>
-            <option value="TOURNAMENT_MODERN" ${c.layoutId === "TOURNAMENT_MODERN" ? "selected" : ""}>Tournament modern</option>
-            <option value="OPEN_CUSTOM" ${c.layoutId === "OPEN_CUSTOM" ? "selected" : ""}>Open custom men</option>
+            ${Object.entries(TABLE_FORMATS).map(([id,label]) =>
+              `<option value="${id}" ${c.layoutId === id ? "selected" : ""}>${label}</option>`).join("")}
           </select>
         </label>
         <label>Men per rod (DEF / MID / ATT) — mirrored; GK always 1</label>

@@ -917,6 +917,7 @@ export class Game {
     const s = this.save.data.settings;
     const draft = this.chars.tabletopKind === "TABLE" ? this.chars.tableSetup : null;
     return normalizeTableConfig({
+      autoRod: s.tableAutoRod,
       layoutId: draft?.layoutId ?? s.tableLayoutId,
       opponent: draft?.opponent ?? s.tableOpponent,
       difficulty: draft?.difficulty ?? s.tableDifficulty,
@@ -972,7 +973,21 @@ export class Game {
     this.clearMatch();
     this.clearWorld();
     this.scenes.mode = GameMode.TABLE;
-    this.tableMatch = new TableMatch(this.scene, innerWidth / innerHeight, this.ui, cfg);
+    const fixture = this.atMenuVenue(this.pendingFixture ?? this.listedFixture());
+    const home = this.db.getTeam(fixture.homeTeamId);
+    const away = this.db.getTeam(fixture.awayTeamId);
+    const saved = this.save.data.settings;
+    this.audio.prepareStadiumAmbience();
+    this.tableMatch = new TableMatch(this.scene, innerWidth / innerHeight, this.ui, cfg, {
+      stadium: this.db.getStadium(fixture.venueId),
+      advertising: this.db.advertising,
+      kits: resolveMatchKits(home,away),
+      homePrimary: home.primaryColor, awayPrimary: away.primaryColor,
+      homeName: home.name, awayName: away.name,
+      homeAbbr: home.abbreviation, awayAbbr: away.abbreviation,
+      timeOfDay: saved.timeOfDay,
+      graphics: saved.graphicsPreset ?? "HIGH",
+    });
     this.appState = AppState.MATCH;
     this.audio.ui();
   }
@@ -2069,13 +2084,20 @@ export class Game {
     this.tableMatch?.hud.hide();
     this.flickMatch?.hud.hide();
     if (this.match) this.match.userOwnRuns = !!this.save.data.settings.userOwnRuns;
-    this.pause.render(this.match, this.flickMatch?.config);
+    this.pause.render(this.match, this.flickMatch?.config, this.tableMatch?.config);
   }
 
   private handlePauseAction(action: string, _btn?: HTMLElement): void {
     if (action === "resume") this.resumeMatch();
     else if (action === "quit") this.quitMatch();
     else if (action === "audio") this.togglePauseAudio();
+    else if (this.tableMatch && action === "autoRod") {
+      const config = this.tableMatch.config;
+      config.autoRod = !config.autoRod;
+      this.save.data.settings.tableAutoRod = config.autoRod;
+      this.save.save();
+      this.renderPause();
+    }
     else if (this.flickMatch && (action === "walls" || action === "guide" || action === "hints")) {
       const cfg = this.flickMatch.config;
       cfg[action] = !cfg[action];
@@ -2551,7 +2573,7 @@ export class Game {
     if (this.match && (this.appState === AppState.MATCH || this.appState === AppState.ATTRACT || this.appState === AppState.PRE_MATCH)) {
       if (this.appState !== AppState.PRE_MATCH) this.match.poseFrame(alpha);
     }
-    const exposure = this.match?.env.exposure ?? this.flickMatch?.env.exposure ?? this.menuEnvironment().exposure;
+    const exposure = this.match?.env.exposure ?? this.flickMatch?.env.exposure ?? this.tableMatch?.env.exposure ?? this.menuEnvironment().exposure;
     if (exposure !== this.lastExposure) {
       this.lastExposure = exposure;
       this.renderer.toneMappingExposure = exposure;

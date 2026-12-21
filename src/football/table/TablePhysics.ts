@@ -16,6 +16,15 @@ export function stepTableBall(
   rods: TableRodState[],
   dt: number,
 ): TableGoalSide {
+  const steps = Math.max(1,Math.min(24,Math.ceil(Math.hypot(ball.vx,ball.vz)*dt/ball.radius)));
+  for (let i=0;i<steps;i++) {
+    const scored = stepContact(ball,dims,rods,dt/steps);
+    if (scored) return scored;
+  }
+  return null;
+}
+
+function stepContact(ball: TableBallState, dims: TableDims, rods: TableRodState[], dt:number): TableGoalSide {
   ball.x += ball.vx * dt;
   ball.z += ball.vz * dt;
 
@@ -30,14 +39,14 @@ export function stepTableBall(
 
   const xLim = dims.length / 2 - ball.radius - 0.02;
   const halfGoal = dims.goalWidth / 2;
-  if (ball.x > xLim) {
-    if (Math.abs(ball.z) < halfGoal) return "home";
-    ball.x = xLim;
-    ball.vx = -Math.abs(ball.vx) * WALL_REST;
-  } else if (ball.x < -xLim) {
-    if (Math.abs(ball.z) < halfGoal) return "away";
-    ball.x = -xLim;
-    ball.vx = Math.abs(ball.vx) * WALL_REST;
+  if (Math.abs(ball.x) > xLim) {
+    const end = Math.sign(ball.x);
+    if (Math.abs(ball.z) <= halfGoal-ball.radius) {
+      if (Math.abs(ball.x) >= dims.length/2+ball.radius) return end>0 ? "home" : "away";
+    } else {
+      ball.x = end*xLim;
+      ball.vx = -end*Math.abs(ball.vx)*WALL_REST;
+    }
   }
 
   for (const rod of rods) {
@@ -58,6 +67,9 @@ export function stepTableBall(
 }
 
 function collideRod(ball: TableBallState, rod: TableRodState, dims: TableDims): void {
+  // Once the feet swing above the ball it can pass beneath the row.
+  const footReach = dims.manHeight*.46;
+  if (.65 - (footReach+.067)*Math.cos(rod.angle) > ball.radius*2) return;
   const men = rodWorldMen(rod);
   const attackDir = rod.spec.side === "home" ? 1 : -1;
   const striking = rod.strikeArc > 0.02 || Math.abs(rod.spinVel) > 3;
@@ -67,7 +79,7 @@ function collideRod(ball: TableBallState, rod: TableRodState, dims: TableDims): 
   const rad = dims.manRadius + ball.radius + (striking ? 0.07 : still ? 0.04 : 0.01);
 
   for (const man of men) {
-    const dx = ball.x - man.x;
+    const dx = ball.x - (man.x + footReach*footPhase);
     const dz = ball.z - man.z;
     const dist = Math.hypot(dx, dz);
     if (dist > rad + 0.04 || dist < 1e-6) continue;
@@ -75,7 +87,7 @@ function collideRod(ball: TableBallState, rod: TableRodState, dims: TableDims): 
     const nx = dx / dist;
     const nz = dz / dist;
     const overlap = rad - dist;
-    ball.x += nx * Math.max(0, overlap);
+    if (!striking) ball.x += nx * Math.max(0, overlap);
     ball.z += nz * Math.max(0, overlap);
 
     if (striking) {
@@ -83,7 +95,7 @@ function collideRod(ball: TableBallState, rod: TableRodState, dims: TableDims): 
       const drive = Math.min(9, 3.2 + Math.abs(rod.spinVel) * 0.32);
       const along = ball.vx * attackDir;
       ball.vx = attackDir * Math.max(along, drive);
-      ball.vz += (dz !== 0 ? Math.sign(dz) : footPhase) * drive * 0.08;
+      if (along < drive) ball.vz += Math.max(-1,Math.min(1,dz/rad))*drive*.22;
       continue;
     }
 
@@ -92,7 +104,7 @@ function collideRod(ball: TableBallState, rod: TableRodState, dims: TableDims): 
     const rvx = ball.vx;
     const rvz = ball.vz;
     const vn = rvx * nx + rvz * nz;
-    if (vn >= 0 && !active) continue;
+    if (vn >= 0 && !still) continue;
 
     const j = -(1 + MAN_REST) * vn;
     ball.vx += j * nx;

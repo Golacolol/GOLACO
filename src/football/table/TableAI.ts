@@ -58,6 +58,7 @@ export class TableAI {
   profile: TableAIProfile;
   private thinkT = 0;
   private targetRod = 1;
+  private selected = [1];
   private spinHold = 0;
   private kicking = false;
 
@@ -96,26 +97,31 @@ export class TableAI {
       this.targetRod = best;
       if (Math.random() < p.multiRodChance && awayRods.length > 1) {
         const secondary = Math.max(0, Math.min(awayRods.length - 1, best + (Math.random() < 0.5 ? -1 : 1)));
-        intent.selected = [best, secondary];
+        this.selected = [best, secondary];
       } else {
-        intent.selected = [best];
+        this.selected = [best];
       }
     }
 
-    if (!intent.selected.length) intent.selected = [this.targetRod];
+    intent.selected = this.selected;
 
     const rod = awayRods[this.targetRod] ?? awayRods[0];
     if (!rod) return;
 
-    const err = (ball.z - rod.slide * rod.maxSlide) / Math.max(0.2, dims.width / 2);
+    // Aim with the nearest reachable figure, including the two-man defence.
+    const offset = ball.z - rod.slide*rod.maxSlide;
+    const reachable = rod.manZs.filter(z=>Math.abs(ball.z-z)<=rod.maxSlide+dims.manRadius);
+    const local = (reachable.length ? reachable : rod.manZs).reduce((a,b)=>
+      Math.abs(offset-a) < Math.abs(offset-b) ? a : b);
+    const err = (offset-local) / Math.max(.2,rod.maxSlide);
     const noise = (Math.random() - 0.5) * p.aimError;
     intent.slide = Math.max(-1, Math.min(1, (err + noise) * p.slideGain));
 
     const lined =
-      Math.abs(ball.z - rod.slide * rod.maxSlide) < dims.manRadius * 2.8 + p.aimError * 0.8 &&
+      Math.abs(offset-local) < dims.manRadius * 2.8 + p.aimError * 0.8 &&
       Math.abs(ball.x - rod.spec.x) < 0.55 + Math.abs(ball.vx) * 0.08;
 
-    const ballComing = ball.vx * Math.sign(rod.spec.x) > -0.5 || Math.abs(ball.x) > Math.abs(rod.spec.x) - 0.8;
+    const ballComing = (rod.spec.x-ball.x)*ball.vx >= 0 || Math.abs(ball.x-rod.spec.x) < .4;
 
     // Strike on press; rare long holds for spin.
     if (lined && ballComing && Math.random() < p.spinAggression * 0.12 + 0.04) {

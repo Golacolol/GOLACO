@@ -1,3 +1,4 @@
+import type { TableMatchConfig } from "../football/table/TableSetup";
 import type { FlickMatchConfig } from "../football/flick/FlickSetup";
 import { fitGameTitle } from "./GameTitle";
 import type { Match } from "../football/Match";
@@ -40,9 +41,14 @@ export class PauseMenu {
     return this.items[this.selected] ?? this.items[0] ?? { action: "resume", label: "Resume" };
   }
 
-  render(match?: Match | null, flick?: FlickMatchConfig): void {
+  render(match?: Match | null, flick?: FlickMatchConfig, table?: TableMatchConfig): void {
     this.root.hidden = false;
     this.items = this.buildItems(match ?? null);
+    if (table) {
+      this.items = this.items.filter(item => item.action !== "formation");
+      this.items.push({action:"autoRod", label:"Auto rod", pressed:table.autoRod,
+        icon:'<path d="M4 2v20M12 2v20M20 2v20M1 6h6m10 12h6"/><circle cx="12" cy="12" r="4"/>'});
+    }
     if (flick) {
       this.items = this.items.filter(item => item.action !== "formation");
       this.items.push(
@@ -59,10 +65,10 @@ export class PauseMenu {
           <span class="title-line">GOLAÇO<span class="title-emoji" aria-hidden="true">⚽️</span>SOCCER</span>
         </div>
         ${this.note ? `<p class="pause-note">${this.note}</p>` : ""}
-        ${shortcuts.length ? `<div class="pause-quick ${flick ? "flick-quick" : ""}" role="group" aria-label="${flick ? "Flickball" : "Player"} settings">
+        ${shortcuts.length ? `<div class="pause-quick ${flick || table ? "flick-quick" : ""}" role="group" aria-label="${flick ? "Flickball" : table ? "Foosball" : "Player"} settings">
           ${shortcuts.map(item => `<button type="button" class="pause-toggle" data-pause="${item.action}"
             aria-label="${item.label}" title="${item.label}" aria-pressed="${item.pressed}">
-            <svg viewBox="0 0 24 24" aria-hidden="true">${item.icon}</svg>${flick ? `<span>${item.label} ${item.pressed ? "On" : "Off"}</span>` : ""}
+            <svg viewBox="0 0 24 24" aria-hidden="true">${item.icon}</svg>${flick || table ? `<span>${item.label} ${item.pressed ? "On" : "Off"}</span>` : ""}
           </button>`).join("")}
         </div>` : ""}
         ${this.items.filter(item => !item.icon)

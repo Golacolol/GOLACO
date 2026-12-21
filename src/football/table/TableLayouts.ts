@@ -3,7 +3,19 @@
  * Home attacks +x; rods ordered GK → DEF → MID → ATT for each side.
  */
 
-export type TableLayoutId = "FRENCH_CLASSIC" | "TOURNAMENT_MODERN" | "OPEN_CUSTOM";
+export const TABLE_FORMATS = {
+  FRENCH_CLASSIC: "French classic · 1-2-5-3",
+  TOURNAMENT_MODERN: "Tournament · 1-2-5-3",
+  AMERICAN_THREE: "American · 3-2-5-3",
+  SPANISH_CLASSIC: "Spanish clásico · 1-3-3-4",
+  VALENCIAN: "Valencian · 1-2-3-5",
+  OPEN_CUSTOM: "Open custom",
+} as const;
+export type TableLayoutId = keyof typeof TABLE_FORMATS;
+
+export function isTableLayout(value: string): value is TableLayoutId {
+  return Object.prototype.hasOwnProperty.call(TABLE_FORMATS,value);
+}
 
 export type TableSkin = "wood_aged" | "tournament_slick" | "custom_matte";
 
@@ -30,7 +42,7 @@ export interface RodSpec {
   /** Number of men on this rod. */
   men: number;
   side: "home" | "away";
-  /** Index 0..4 within the side (for key bindings 1–5 / 6–0). */
+  /** Index 0..3 within the side. */
   index: number;
 }
 
@@ -48,25 +60,24 @@ const BASE_DIMS: TableDims = {
   length: 12.2,
   width: 6.8,
   wallHeight: 0.55,
-  playY: 0.42,
+  playY: 0,
   goalWidth: 2.1,
   /** Deep enough that the ball can vanish into the black mouth. */
   goalDepth: 0.72,
-  ballRadius: 0.11,
+  ballRadius: 0.17,
   manRadius: 0.16,
-  manHeight: 0.55,
-  rodRadius: 0.045,
+  manHeight: 1.18,
+  rodRadius: 0.065,
 };
 
 /** Classic baby-foot 1-2-5-3. */
 const FRENCH_MEN: [number, number, number, number] = [1, 2, 5, 3];
 
 function rodXs(length: number, tight: boolean): { home: number[]; away: number[] } {
-  const half = length / 2;
-  // From each goal toward midfield: GK, DEF, MID, ATT
-  const inset = tight ? [0.55, 1.85, 3.55, 5.05] : [0.62, 2.05, 3.85, 5.35];
-  const home = inset.map((d) => -half + d);
-  const away = inset.map((d) => half - d);
+  // Eight interleaved stations. Keep role indices stable for the digit keys.
+  const pitch = (length - 2*(tight ? .65 : .72))/7;
+  const home = [-3.5,-2.5,-.5,1.5].map(station=>station*pitch);
+  const away = home.map(x=>-x);
   return { home, away };
 }
 
@@ -81,8 +92,7 @@ function buildRods(
   for (let i = 0; i < 4; i++) {
     rods.push({ role: roles[i], x: home[i], men: men[i], side: "home", index: i });
   }
-  // Away keys: 6=GK, 7=DEF, 8=MID, 9=ATT, 0 unused spare — plan says 6-0 for 5 rods;
-  // we use 4 rods + index 0..3 mapped to 6,7,8,9 (0 selects all away).
+  // Away keys 6–9 select individual rods and 0 selects all.
   for (let i = 0; i < 4; i++) {
     rods.push({ role: roles[i], x: away[i], men: men[i], side: "away", index: i });
   }
@@ -135,24 +145,26 @@ export function layoutById(
 ): TableLayout {
   if (id === "TOURNAMENT_MODERN") return tournamentModernLayout();
   if (id === "OPEN_CUSTOM") return openCustomLayout(customMen ?? FRENCH_MEN);
+  if (id === "AMERICAN_THREE" || id === "SPANISH_CLASSIC" || id === "VALENCIAN") {
+    const men: TableLayout["menPerRod"] = id === "AMERICAN_THREE" ? [3,2,5,3]
+      : id === "SPANISH_CLASSIC" ? [1,3,3,4] : [1,2,3,5];
+    const layout = id === "AMERICAN_THREE" ? tournamentModernLayout() : frenchClassicLayout();
+    return { ...layout, id, label: TABLE_FORMATS[id], menPerRod: men,
+      rods: buildRods(men,layout.dims.length,id==="AMERICAN_THREE") };
+  }
   return frenchClassicLayout();
 }
 
-/**
- * Centre-to-centre spacing along a rod.
- * Clear gap between man surfaces ≤ ~ball diameter so the ball cannot settle
- * in a channel where a slide/strike cannot reach it (real-table behaviour).
- */
-export function manCenterSpacing(dims: TableDims): number {
-  const maxClearGap = dims.ballRadius * 2 * 0.88;
-  return 2 * dims.manRadius + maxClearGap;
+/** Leave passing lanes at rest. Sliding the whole row covers the gaps. */
+export function manCenterSpacing(dims: TableDims, men = 5): number {
+  return Math.min(dims.width*.34, (dims.width - .42)/men);
 }
 
 /** Max slide offset so outermost men can cover the side walls. */
 export function maxSlideForRod(men: number, dims: TableDims): number {
   if (men <= 0) return 0;
   if (men === 1) return Math.max(0, dims.width / 2 - dims.manRadius - 0.14);
-  const spacing = manCenterSpacing(dims);
+  const spacing = manCenterSpacing(dims,men);
   const outer = spacing * ((men - 1) / 2);
   const margin = dims.manRadius + 0.1;
   return Math.max(0, dims.width / 2 - outer - margin);
@@ -162,7 +174,7 @@ export function maxSlideForRod(men: number, dims: TableDims): number {
 export function manLocalZs(men: number, dims: TableDims): number[] {
   if (men <= 0) return [];
   if (men === 1) return [0];
-  const spacing = manCenterSpacing(dims);
+  const spacing = manCenterSpacing(dims,men);
   const zs: number[] = [];
   const half = ((men - 1) / 2) * spacing;
   for (let i = 0; i < men; i++) {
@@ -171,7 +183,7 @@ export function manLocalZs(men: number, dims: TableDims): number[] {
   return zs;
 }
 
-/** Clear gap between adjacent man surfaces (must stay ≤ ball diameter). */
+/** Clear gap on the five-player midfield rod. */
 export function manClearGap(dims: TableDims): number {
   return manCenterSpacing(dims) - 2 * dims.manRadius;
 }

@@ -42,9 +42,10 @@ describe("table layouts", () => {
     expect(manLocalZs(1, dims)).toEqual([0]);
   });
 
-  it("keeps clear gaps between men smaller than the ball so it cannot settle untouchable", () => {
+  it("leaves passing lanes while keeping the whole midfield reachable by sliding", () => {
     const dims = frenchClassicLayout().dims;
-    expect(manClearGap(dims)).toBeLessThanOrEqual(dims.ballRadius * 2);
+    expect(manClearGap(dims)).toBeGreaterThan(dims.ballRadius * 2);
+    expect(manClearGap(dims)).toBeLessThan(2*maxSlideForRod(5,dims)+2*dims.ballRadius);
     const zs = manLocalZs(5, dims);
     for (let i = 1; i < zs.length; i++) {
       expect(zs[i]! - zs[i - 1]!).toBeCloseTo(manCenterSpacing(dims), 5);

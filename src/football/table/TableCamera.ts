@@ -1,20 +1,24 @@
 import * as THREE from "three";
 import type { TableDims } from "./TableLayouts";
 
-export type TableViewMode = "BIRD" | "BIRD_TILT" | "SIDE";
+export const TABLE_VIEWS = ["CLOSE","MEDIUM","WIDE","BIRD_TILT","BIRD","BIRD_FAR"] as const;
+export type TableViewMode = typeof TABLE_VIEWS[number];
 
-const VIEW_ORDER: TableViewMode[] = ["BIRD", "BIRD_TILT", "SIDE"];
+// Vertical framing relative to a full-pitch view, and tilt away from overhead.
+const framing: Record<TableViewMode, [number,number]> = {
+  CLOSE: [.52, 50], MEDIUM: [.76, 42], WIDE: [1.23, 36],
+  BIRD_TILT: [1.12, 22], BIRD: [.78, 0], BIRD_FAR: [1.29, 0],
+};
 
 export class TableCamera {
   readonly camera: THREE.PerspectiveCamera;
-  view: TableViewMode = "BIRD";
-  /** 1 = default fit; higher = closer. */
+  view: TableViewMode = "BIRD_TILT";
   zoom = 1;
-  private look = new THREE.Vector3(0, 0, 0);
-  private upBird = new THREE.Vector3(0, 0, -1);
+  private focus = new THREE.Vector3();
+  private target = new THREE.Vector3();
 
   constructor(aspect: number) {
-    this.camera = new THREE.PerspectiveCamera(42, aspect, 0.1, 200);
+    this.camera = new THREE.PerspectiveCamera(42, aspect, .3, 900);
   }
 
   setAspect(aspect: number): void {
@@ -23,36 +27,24 @@ export class TableCamera {
   }
 
   cycleView(): TableViewMode {
-    const i = VIEW_ORDER.indexOf(this.view);
-    this.view = VIEW_ORDER[(i + 1) % VIEW_ORDER.length];
+    this.view = TABLE_VIEWS[(TABLE_VIEWS.indexOf(this.view)+1)%TABLE_VIEWS.length];
     return this.view;
   }
 
   adjustZoom(delta: number): void {
-    this.zoom = Math.max(0.65, Math.min(2.4, this.zoom + delta));
+    this.zoom = THREE.MathUtils.clamp(this.zoom + delta,.7,2);
   }
 
-  update(dims: TableDims, ballX = 0, ballZ = 0): void {
-    const cover = Math.max(dims.length, dims.width) * 1.15;
-    const halfV = Math.tan((this.camera.fov * Math.PI) / 360);
-    const baseH = cover / (2 * halfV);
-    const h = baseH / this.zoom;
-
-    if (this.view === "BIRD") {
-      this.camera.up.copy(this.upBird);
-      this.camera.position.set(ballX * 0.08, h, ballZ * 0.08);
-      this.look.set(ballX * 0.12, 0, ballZ * 0.12);
-      this.camera.lookAt(this.look);
-    } else if (this.view === "BIRD_TILT") {
-      this.camera.up.set(0, 1, 0);
-      this.camera.position.set(ballX * 0.1, h * 0.85, h * 0.35 + ballZ * 0.05);
-      this.look.set(ballX * 0.15, 0, ballZ * 0.1);
-      this.camera.lookAt(this.look);
-    } else {
-      this.camera.up.set(0, 1, 0);
-      this.camera.position.set(0, h * 0.45, dims.width * 0.95 + h * 0.15);
-      this.look.set(ballX * 0.2, 0, 0);
-      this.camera.lookAt(this.look);
-    }
+  update(dims: TableDims, ballX=0, ballZ=0, scale=1, dt=1/60): void {
+    const [size, tilt] = framing[this.view];
+    const angle = THREE.MathUtils.degToRad(tilt);
+    const span = Math.max(dims.length / this.camera.aspect, dims.width)*scale;
+    const distance = span * 1.26 * size / (2*Math.tan(THREE.MathUtils.degToRad(this.camera.fov/2))*this.zoom);
+    const follow = 1-THREE.MathUtils.smoothstep(size/this.zoom,.38,1.15);
+    this.target.set(ballX*scale*follow,0,ballZ*scale*follow);
+    this.focus.lerp(this.target,1-Math.exp(-dt*10));
+    this.camera.up.set(0,Math.sin(angle),-Math.cos(angle));
+    this.camera.position.set(0,distance*Math.cos(angle),distance*Math.sin(angle)).add(this.focus);
+    this.camera.lookAt(this.focus);
   }
 }

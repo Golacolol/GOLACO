@@ -94,6 +94,18 @@ export class TableInput {
     this.keys.delete(e.code);
   };
 
+  reset(): void {
+    this.keys.clear();
+    this.homePressedEdge = this.awayPressedEdge = false;
+    this.homeWasHeld = this.awayWasHeld = false;
+    this.homeHold = this.awayHold = 0;
+    this.prevHomeMask = this.prevAwayMask = "";
+  }
+
+  holdingRod(side: "home" | "away"): boolean {
+    return (side === "home" ? this.readHomeMask() : this.readAwayMask()).length > 0;
+  }
+
   private held(code: string): boolean {
     return this.keys.has(code);
   }

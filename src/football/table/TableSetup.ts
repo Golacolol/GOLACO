@@ -1,4 +1,4 @@
-import type { TableLayoutId } from "./TableLayouts";
+import { isTableLayout, type TableLayoutId } from "./TableLayouts";
 import type { TableAIDifficulty } from "./TableAI";
 
 export type TableOpponent = "AI" | "HUMAN";
@@ -11,6 +11,7 @@ export interface TableMatchConfig {
   difficulty: TableAIDifficulty;
   /** First to this many goals (default 5). */
   firstTo: number;
+  autoRod: boolean;
   homeColor?: number;
   awayColor?: number;
 }
@@ -21,10 +22,12 @@ export const DEFAULT_TABLE_CONFIG: TableMatchConfig = {
   opponent: "AI",
   difficulty: "NORMAL",
   firstTo: 5,
+  autoRod: false,
 };
 
 export function normalizeTableConfig(partial?: Partial<TableMatchConfig> | null): TableMatchConfig {
   const base = { ...DEFAULT_TABLE_CONFIG, ...(partial ?? {}) };
+  if (!isTableLayout(base.layoutId)) base.layoutId = DEFAULT_TABLE_CONFIG.layoutId;
   const men = base.customMen ?? DEFAULT_TABLE_CONFIG.customMen;
   base.customMen = [
     1,

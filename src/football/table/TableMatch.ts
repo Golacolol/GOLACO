@@ -11,6 +11,25 @@ import { TableVisual } from "./TableVisual";
 import { TableHUD } from "./TableHUD";
 import { normalizeTableConfig, type TableMatchConfig } from "./TableSetup";
 
+import { Stadium } from "../stadium/Stadium";
+import { GOAL_WIDTH, GOAL_DEPTH } from "../constants";
+import { resolveEnvironment, type TimeOfDay } from "../environment/Environment";
+import type { StadiumRecord, AdvertisingBoardRecord, TeamKit } from "../../data/schema";
+
+interface TableWorld {
+  stadium: StadiumRecord;
+  advertising: AdvertisingBoardRecord[];
+  homePrimary: string;
+  awayPrimary: string;
+  homeName: string;
+  awayName: string;
+  homeAbbr: string;
+  awayAbbr: string;
+  kits: {home: TeamKit; away: TeamKit};
+  timeOfDay: TimeOfDay;
+  graphics: "LOW" | "MEDIUM" | "HIGH" | "VERY_HIGH";
+}
+
 export type TableMatchPhase = "serve" | "play" | "goal" | "over";
 
 export class TableMatch {
@@ -29,42 +48,58 @@ export class TableMatch {
   awayScore = 0;
   phase: TableMatchPhase = "serve";
   winner: "home" | "away" | null = null;
+  private pauseRequested = false;
   private serveT = 0;
   private goalT = 0;
   private stuckT = 0;
   /** Side that just scored — drives the ball into the goal abyss during `goal` phase. */
   private lastScorer: "home" | "away" | null = null;
   private nextServeToward: "home" | "away" = "away";
-  private light: THREE.DirectionalLight;
-  private amb: THREE.AmbientLight;
+  readonly stadium: Stadium;
+  readonly env: ReturnType<typeof resolveEnvironment>;
+  private readonly scale: number;
   private disposed = false;
-  paused = false;
+  private stopped = false;
+  get paused(): boolean { return this.stopped; }
+  set paused(value: boolean) {
+    this.stopped = value;
+    this.input.reset();
+  }
 
   constructor(
     private scene: THREE.Scene,
     aspect: number,
     uiParent: HTMLElement,
-    config?: Partial<TableMatchConfig>,
+    config: Partial<TableMatchConfig>,
+    private readonly world: TableWorld,
   ) {
     this.config = normalizeTableConfig(config);
     this.layout = layoutById(this.config.layoutId, this.config.customMen);
+    const {dims} = this.layout;
+    // Keep simulation distances in table units and project uniformly onto this venue.
+    this.scale = world.stadium.pitchLength / dims.length;
+    dims.width = world.stadium.pitchWidth / this.scale;
+    dims.goalDepth = GOAL_DEPTH / this.scale;
+    this.env = resolveEnvironment(world.timeOfDay,"MILD");
+    this.stadium = new Stadium(scene,world.stadium,world.advertising,world.homePrimary,world.awayPrimary,this.env,world.kits);
+    this.stadium.applyEnvironment(this.env,world.graphics);
+    const goalScale = dims.goalWidth * this.scale / GOAL_WIDTH;
+    this.stadium.goals.scale.set(1,goalScale,goalScale);
     this.camera = new TableCamera(aspect);
     this.rods = this.layout.rods.map((spec) => createRodState(spec, this.layout.dims));
     this.ball = createTableBall(this.layout.dims);
-    this.visual = new TableVisual(this.layout);
+    this.visual = new TableVisual(this.layout,world.kits);
+    this.visual.group.scale.setScalar(this.scale);
     this.input = new TableInput();
     this.intent = createTableIntent();
     this.ai = new TableAI(this.config.difficulty);
-    this.hud = new TableHUD(uiParent);
-
-    this.amb = new THREE.AmbientLight(0xfff5e8, 0.55);
-    this.light = new THREE.DirectionalLight(0xffe8cc, 1.15);
-    this.light.position.set(4, 14, 6);
-    this.light.castShadow = true;
-    this.scene.add(this.amb);
-    this.scene.add(this.light);
+    this.hud = new TableHUD(uiParent, world.homeAbbr, world.awayAbbr, world.kits);
     this.scene.add(this.visual.group);
-    this.scene.background = new THREE.Color(0x1a1510);
+    this.hud.onTool = tool => {
+      if (tool==="pause") this.pauseRequested = true;
+      else if (tool==="view") this.camera.cycleView();
+      else this.camera.adjustZoom(tool==="in" ? .12 : -.12);
+    };
 
     this.hud.show();
     this.beginServe(this.nextServeToward);
@@ -110,12 +145,25 @@ export class TableMatch {
   update(dt: number): { pauseRequested: boolean } {
     if (this.disposed) return { pauseRequested: false };
     this.input.poll(this.intent, dt);
-    if (this.intent.pause) return { pauseRequested: true };
+    if (this.intent.pause || this.pauseRequested) {
+      this.pauseRequested = false;
+      return { pauseRequested: true };
+    }
     if (this.paused) return { pauseRequested: false };
 
     if (this.intent.cycleView) this.camera.cycleView();
     if (this.intent.zoomIn) this.camera.adjustZoom(0.03);
     if (this.intent.zoomOut) this.camera.adjustZoom(-0.03);
+
+    if (this.config.autoRod) {
+      for (const side of ["home","away"] as const) {
+        if ((side === "away" && this.config.opponent === "AI") || this.input.holdingRod(side)) continue;
+        const rods = side === "home" ? this.homeRods() : this.awayRods();
+        const nearest = rods.reduce((a,b)=>Math.abs(a.spec.x-this.ball.x)<=Math.abs(b.spec.x-this.ball.x) ? a : b);
+        this.intent[side].selected = [nearest.spec.index];
+        this.intent[side].selectAll = false;
+      }
+    }
 
     // AI fills away intent when needed
     if (this.config.opponent === "AI" && this.phase === "play") {
@@ -200,13 +248,22 @@ export class TableMatch {
       this.intent.home.selected,
       this.intent.away.selected,
     );
-    this.camera.update(this.layout.dims, this.ball.x, this.ball.z);
+    this.camera.update(this.layout.dims, this.ball.x, this.ball.z, this.scale, dt);
+    this.stadium.update(dt,this.camera.camera.position,this.camera.view.startsWith("BIRD"));
+    const {homeAbbr,awayAbbr,homeName,awayName,kits} = this.world;
+    this.stadium.scoreboard.draw({
+      homeAbbr,awayAbbr,homeName,awayName,home:this.homeScore,away:this.awayScore,
+      clock:"First to "+this.config.firstTo, state:this.phase.toUpperCase(),
+      homeColor:kits.home.shirt, awayColor:kits.away.shirt,
+    });
     this.hud.update({
       home: this.homeScore,
+      autoRod: this.config.autoRod,
+      active: this.intent.home.selected.map(i=>this.rods[i].spec.role).join("+"),
       away: this.awayScore,
       firstTo: this.config.firstTo,
       opponent: this.config.opponent,
-      difficulty: this.config.difficulty,
+
       view: this.camera.view,
       serving: this.phase === "serve" ? this.nextServeToward : null,
       winner: this.winner,
@@ -226,7 +283,6 @@ export class TableMatch {
     this.hud.dispose();
     this.visual.dispose();
     this.scene.remove(this.visual.group);
-    this.scene.remove(this.light);
-    this.scene.remove(this.amb);
+    this.stadium.dispose();
   }
 }

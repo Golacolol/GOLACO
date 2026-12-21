@@ -1,182 +1,136 @@
 import * as THREE from "three";
-import type { TableLayout, TableSkin } from "./TableLayouts";
+import type { TeamKit } from "../../data/schema";
+import type { TableLayout } from "./TableLayouts";
 import type { TableRodState } from "./TableRod";
 import type { TableBallState } from "./TableBall";
 
-const SKIN: Record<
-  TableSkin,
-  { play: number; rail: number; cabinet: number; home: number; away: number }
-> = {
-  wood_aged: {
-    play: 0x2f6b3a,
-    rail: 0x5c3a1e,
-    cabinet: 0x3d2814,
-    home: 0xc4a35a,
-    away: 0x3a4a6b,
-  },
-  tournament_slick: {
-    play: 0x1e7a3c,
-    rail: 0x1a1a1e,
-    cabinet: 0x2a2a32,
-    home: 0xe8e8ef,
-    away: 0xb83232,
-  },
-  custom_matte: {
-    play: 0x356b45,
-    rail: 0x4a5560,
-    cabinet: 0x2e3640,
-    home: 0xd4c48a,
-    away: 0x4a6a9a,
-  },
-};
+const enamel = (color: string | number) => new THREE.MeshStandardMaterial({color,roughness:.37,metalness:.06});
+
+function part(parent: THREE.Group, geometry: THREE.BufferGeometry, mat: THREE.Material,
+  x: number, y: number, z: number, name=""): THREE.Mesh {
+  const mesh = new THREE.Mesh(geometry,mat);
+  mesh.name = name;
+  mesh.position.set(x,y,z);
+  mesh.castShadow = true;
+  parent.add(mesh);
+  return mesh;
+}
+
+// Each mould is cloned along its rod, sharing the paint and geometry.
+function striker(kit: TeamKit, split: boolean, keeper: boolean): THREE.Group {
+  const model = new THREE.Group();
+  model.name = "foosball-striker";
+  const shirt = enamel(keeper ? "#f1ae29" : kit.shirt);
+  const shorts = enamel(kit.shorts), socks = enamel(kit.socks);
+  const trim = enamel(kit.trim || "#ffffff"), boots = enamel(0x17212b);
+  const skin = enamel(0xc38660), hair = enamel(0x302720);
+  const torso = part(model,new THREE.CylinderGeometry(.193,.142,.38,12),shirt,0,.05,0);
+  torso.scale.x = .77;
+  part(model,new THREE.CylinderGeometry(.15,.155,.13,12),shorts,0,-.18,0).scale.x=.8;
+  part(model,new THREE.CylinderGeometry(.095,.124,.055,12),trim,0,.255,0);
+  part(model,new THREE.SphereGeometry(.128,14,10),skin,0,.38,0).scale.y=1.13;
+  part(model,new THREE.SphereGeometry(.135,14,7,0,Math.PI*2,0,1.3),hair,-.008,.392,0);
+  part(model,new THREE.BoxGeometry(.04,.046,.04),skin,.124,.38,0);
+  for (const side of [-1,1]) {
+    part(model,new THREE.CapsuleGeometry(.066,.14,3,8),shirt,0,.082,.18*side).rotation.x=.22*side;
+    part(model,new THREE.CapsuleGeometry(.046,.093,3,8),skin,.033,-.07,.181*side).rotation.z=.32;
+    part(model,new THREE.SphereGeometry(.014,6,5),boots,.116,.416,.051*side);
+  }
+  for (const side of split ? [-1,1] : [0]) {
+    const z = .105*side;
+    part(model,new THREE.BoxGeometry(.133,.245,split?.09:.19),socks,0,-.36,z);
+    part(model,new THREE.BoxGeometry(.143,.036,split?.095:.20),trim,0,-.322,z);
+    part(model,new THREE.BoxGeometry(.202,.135,split?.115:.294),boots,.022,-.54,z,"kick-foot");
+  }
+  return model;
+}
 
 export class TableVisual {
   readonly group = new THREE.Group();
   private ballMesh: THREE.Mesh;
-  private rodGroups: THREE.Group[] = [];
-  private manMeshes: THREE.Mesh[][] = [];
-  private selectMats: THREE.MeshStandardMaterial[] = [];
-  private layout: TableLayout;
+  private rows: THREE.Group[] = [];
+  private sleeves: THREE.MeshStandardMaterial[] = [];
+  private shadow: THREE.Mesh;
+  private rollAxis = new THREE.Vector3();
 
-  constructor(layout: TableLayout) {
-    this.layout = layout;
-    this.buildCabinet();
-    this.buildRods();
-    const ballGeo = new THREE.SphereGeometry(layout.dims.ballRadius, 16, 12);
-    const ballMat = new THREE.MeshStandardMaterial({ color: 0xf2f2f2, roughness: 0.45 });
-    this.ballMesh = new THREE.Mesh(ballGeo, ballMat);
-    this.ballMesh.castShadow = true;
-    this.group.add(this.ballMesh);
+  constructor(layout: TableLayout, kits: {home:TeamKit;away:TeamKit}) {
+    const {dims} = layout;
+    const chrome = new THREE.MeshStandardMaterial({color:0xcedbe4,metalness:.48,roughness:.25});
+    const split = layout.id==="SPANISH_CLASSIC" || layout.id==="VALENCIAN";
+    const bars = new THREE.CylinderGeometry(dims.rodRadius,dims.rodRadius,dims.width+.68,12);
+    const bearing = new THREE.CylinderGeometry(.14,.14,.24,14);
+    const hub = new THREE.CylinderGeometry(.092,.092,.54,12);
+    for (const spec of layout.rods) {
+      const axis = new THREE.Group();
+      axis.position.set(spec.x,dims.playY+.65,0);
+      this.group.add(axis);
+      part(axis,bars,chrome,0,0,0,"steel-rod").rotation.x = Math.PI/2;
+      const kit = kits[spec.side];
+      const paint = enamel(kit.shirt);
+      this.sleeves.push(paint);
+      for (const end of [-1,1]) {
+        part(axis,bearing,paint,0,0,end*(dims.width/2+.12)).rotation.x=Math.PI/2;
+      }
+      const row = new THREE.Group();
+      axis.add(row);
+      this.rows.push(row);
+      const mould = striker(kit,split,spec.role==="GK");
+      part(mould,hub,paint,0,0,0).rotation.x=Math.PI/2;
+      if (spec.side==="away") mould.rotation.y = Math.PI;
+      for (let i=0;i<spec.men;i++) row.add(mould.clone());
+    }
+    this.ballMesh = part(this.group,new THREE.SphereGeometry(dims.ballRadius,24,16),enamel(0xfffbe9),0,0,0,"foosball");
+    // Twelve dark panels give the small ball a readable rolling motion.
+    const patches = new THREE.IcosahedronGeometry(1,0);
+    const normals = patches.getAttribute("position");
+    const unique = new Set<string>();
+    const panel = new THREE.CircleGeometry(dims.ballRadius*.32,5);
+    const ink = enamel(0x20323e);
+    for (let i=0;i<normals.count;i++) {
+      const dir = new THREE.Vector3().fromBufferAttribute(normals,i);
+      const key = dir.toArray().join(",");
+      if (unique.has(key)) continue;
+      unique.add(key);
+      const patch = new THREE.Mesh(panel,ink);
+      patch.position.copy(dir).multiplyScalar(dims.ballRadius*1.004);
+      patch.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),dir);
+      this.ballMesh.add(patch);
+    }
+    patches.dispose();
+    this.shadow = part(this.group,new THREE.CircleGeometry(dims.ballRadius*1.14,20),
+      new THREE.MeshBasicMaterial({color:0x05140c,transparent:true,opacity:.43,depthWrite:false}),0,.025,0);
+    this.shadow.castShadow=false;
+    this.shadow.rotation.x=-Math.PI/2;
   }
 
-  private buildCabinet(): void {
-    const { dims, skin } = this.layout;
-    const c = SKIN[skin];
-    const cab = new THREE.Mesh(
-      new THREE.BoxGeometry(dims.length + 0.6, 0.55, dims.width + 0.6),
-      new THREE.MeshStandardMaterial({ color: c.cabinet, roughness: 0.72 }),
-    );
-    cab.position.y = 0.05;
-    this.group.add(cab);
-
-    const play = new THREE.Mesh(
-      new THREE.BoxGeometry(dims.length, 0.06, dims.width),
-      new THREE.MeshStandardMaterial({ color: c.play, roughness: 0.88 }),
-    );
-    play.position.y = dims.playY - 0.03;
-    play.receiveShadow = true;
-    this.group.add(play);
-
-    const railMat = new THREE.MeshStandardMaterial({ color: c.rail, roughness: 0.55 });
-    const railH = dims.wallHeight;
-    const specs: [number, number, number, number, number, number][] = [
-      [dims.length + 0.2, railH, 0.1, 0, dims.playY + railH / 2, dims.width / 2 + 0.05],
-      [dims.length + 0.2, railH, 0.1, 0, dims.playY + railH / 2, -dims.width / 2 - 0.05],
-      [0.1, railH, dims.width + 0.2, dims.length / 2 + 0.05, dims.playY + railH / 2, 0],
-      [0.1, railH, dims.width + 0.2, -dims.length / 2 - 0.05, dims.playY + railH / 2, 0],
-    ];
-    for (const [w, h, d, x, y, z] of specs) {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), railMat);
-      m.position.set(x, y, z);
-      this.group.add(m);
+  sync(rods: TableRodState[], ball: TableBallState, home: number[], away: number[]): void {
+    const dx = ball.x-this.ballMesh.position.x, dz = ball.z-this.ballMesh.position.z;
+    const travel = Math.hypot(dx,dz);
+    if (travel > 0 && travel < 1) {
+      this.ballMesh.rotateOnWorldAxis(this.rollAxis.set(dz,0,-dx).normalize(),travel/ball.radius);
     }
-
-    // Deep black mouths so a scored ball can vanish into the abyss.
-    const goalMat = new THREE.MeshStandardMaterial({ color: 0x050505, roughness: 0.02 });
-    for (const sign of [-1, 1] as const) {
-      const g = new THREE.Mesh(
-        new THREE.BoxGeometry(dims.goalDepth * 1.15, dims.wallHeight * 1.05, dims.goalWidth * 1.05),
-        goalMat,
-      );
-      g.position.set(sign * (dims.length / 2 + dims.goalDepth * 0.42), dims.playY + 0.02, 0);
-      this.group.add(g);
-    }
-  }
-
-  private buildRods(): void {
-    const { dims, skin } = this.layout;
-    const c = SKIN[skin];
-    this.rodGroups = [];
-    this.manMeshes = [];
-    this.selectMats = [];
-
-    for (const spec of this.layout.rods) {
-      const rg = new THREE.Group();
-      // Rod axis along Z at fixed X
-      rg.position.set(spec.x, dims.playY + dims.manHeight * 0.42, 0);
-
-      const bar = new THREE.Mesh(
-        new THREE.CylinderGeometry(dims.rodRadius, dims.rodRadius, dims.width * 1.2, 8),
-        new THREE.MeshStandardMaterial({ color: 0x9a9aa4, metalness: 0.7, roughness: 0.32 }),
-      );
-      bar.rotation.x = Math.PI / 2;
-      rg.add(bar);
-
-      const color = spec.side === "home" ? c.home : c.away;
-      const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.5 });
-      this.selectMats.push(mat);
-      const men: THREE.Mesh[] = [];
-      for (let i = 0; i < spec.men; i++) {
-        const body = new THREE.Mesh(
-          new THREE.CapsuleGeometry(dims.manRadius * 0.8, dims.manHeight * 0.4, 3, 6),
-          mat,
-        );
-        body.castShadow = true;
-        // Hang below rod axis so Z-rotation sweeps feet through play
-        body.position.y = -dims.manHeight * 0.28;
-        rg.add(body);
-        men.push(body);
-      }
-      this.group.add(rg);
-      this.rodGroups.push(rg);
-      this.manMeshes.push(men);
-    }
-  }
-
-  sync(rods: TableRodState[], ball: TableBallState, selectedHome: number[], selectedAway: number[]): void {
-    this.ballMesh.position.set(ball.x, ball.y, ball.z);
-    // Hide once the ball is deep inside either goal mouth.
-    const half = this.layout.dims.length / 2;
-    const inAbyss =
-      Math.abs(ball.x) > half + this.layout.dims.goalDepth * 0.35 &&
-      Math.abs(ball.z) < this.layout.dims.goalWidth * 0.55;
-    this.ballMesh.visible = !inAbyss || ball.y > this.layout.dims.playY - 0.05;
-    const hang = -this.layout.dims.manHeight * 0.28;
-
-    for (let i = 0; i < rods.length; i++) {
-      const rod = rods[i];
-      const rg = this.rodGroups[i];
-      if (!rg || !rod) continue;
-      // Rotate around rod axis (Z)
-      rg.rotation.set(0, 0, rod.angle);
-
-      const slideZ = rod.slide * rod.maxSlide;
-      const meshes = this.manMeshes[i];
-      for (let m = 0; m < meshes.length; m++) {
-        const lz = rod.manZs[m] ?? 0;
-        meshes[m].position.set(0, hang, lz + slideZ);
-      }
-
-      const sel =
-        rod.spec.side === "home"
-          ? selectedHome.includes(rod.spec.index)
-          : selectedAway.includes(rod.spec.index);
-      const mat = this.selectMats[i];
-      if (mat) {
-        mat.emissive.setHex(sel ? 0x446622 : 0x000000);
-        mat.emissiveIntensity = sel ? 0.4 : 0;
-      }
-    }
+    this.ballMesh.position.set(ball.x,ball.y,ball.z);
+    this.shadow.position.set(ball.x,.025,ball.z);
+    this.shadow.visible = ball.y>0;
+    rods.forEach((rod,i)=>{
+      const row=this.rows[i];
+      row.rotation.z=rod.angle;
+      row.position.z=rod.slide*rod.maxSlide;
+      row.children.forEach((man,j)=>{ man.position.z=rod.manZs[j]; });
+      const active=(rod.spec.side==="home"?home:away).includes(rod.spec.index);
+      this.sleeves[i].emissive.setHex(active ? 0xffb224 : 0);
+    });
   }
 
   dispose(): void {
-    this.group.traverse((obj) => {
+    const resources = new Set<THREE.BufferGeometry | THREE.Material>();
+    this.group.traverse(obj=>{
       if (obj instanceof THREE.Mesh) {
-        obj.geometry.dispose();
-        const mat = obj.material;
-        if (Array.isArray(mat)) mat.forEach((m) => m.dispose());
-        else (mat as THREE.Material).dispose();
+        resources.add(obj.geometry);
+        for (const mat of [obj.material].flat()) resources.add(mat);
       }
     });
+    resources.forEach(x=>x.dispose());
+    this.group.removeFromParent();
   }
 }

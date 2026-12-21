@@ -1,3 +1,4 @@
+import { isTableLayout, type TableLayoutId } from "../football/table/TableLayouts";
 import { MATCH_LEVELS, type MatchLevel } from "../football/gameplay/GameplayTuning";
 import { DEFAULT_KEY_BINDINGS, mergeKeyBindings, type KeyBindings } from "../football/controls/KeyBindings";
 import { DEFAULT_CAMERA_ZOOM, DEFAULT_KICK_OFF_TIME, DEFAULT_MATCH_DURATION, DEFAULT_TEAM_ID } from "../football/constants";
@@ -33,7 +34,8 @@ export interface SavedSettings extends MatchNotifications {
   invertShotY: boolean;
   gameplayMode: "REAL" | "ARCADE" | "TABLE" | "FLICK" | "MITEAM";
   /** TABLE foosball defaults. */
-  tableLayoutId: "FRENCH_CLASSIC" | "TOURNAMENT_MODERN" | "OPEN_CUSTOM";
+  tableLayoutId: TableLayoutId;
+  tableAutoRod: boolean;
   tableOpponent: "AI" | "HUMAN";
   matchLevel: MatchLevel;
   tableDifficulty: "EASY" | "NORMAL" | "HARD" | "EXPERT";
@@ -161,6 +163,7 @@ export const DEFAULT_SETTINGS: SavedSettings = {
   invertShotY: false,
   gameplayMode: "REAL",
   tableLayoutId: "FRENCH_CLASSIC",
+  tableAutoRod: false,
   tableOpponent: "AI",
   matchLevel: "NORMAL",
   tableDifficulty: "NORMAL",
@@ -288,11 +291,7 @@ export class SaveManager {
       if (settings.menuKitChoice !== "home" && settings.menuKitChoice !== "away") {
         settings.menuKitChoice = "home";
       }
-      if (
-        settings.tableLayoutId !== "FRENCH_CLASSIC" &&
-        settings.tableLayoutId !== "TOURNAMENT_MODERN" &&
-        settings.tableLayoutId !== "OPEN_CUSTOM"
-      ) {
+      if (!isTableLayout(settings.tableLayoutId)) {
         settings.tableLayoutId = "FRENCH_CLASSIC";
       }
       if (settings.tableOpponent !== "AI" && settings.tableOpponent !== "HUMAN") settings.tableOpponent = "AI";

@@ -1,3 +1,4 @@
+import { isTableLayout, TABLE_FORMATS } from "../football/table/TableLayouts";
 import { bindTimeWeatherSelects, weatherOptionsHtml } from "./MatchSetup";
 import { clampWeatherForTime, type WeatherChoice } from "../football/environment/Environment";
 import type { SavedSettings } from "../core/SaveManager";
@@ -236,9 +237,8 @@ export class SettingsMenu {
           <p class="hint">Also on the main menu. TABLE = foosball, FLICK = Flickball. MiTeam lives under League Fixtures on the main menu. Play Next opens Formation — settings live where PLAYER SELECT normally is (and below as defaults).</p>
           <label>TABLE layout
             <select id="table-layout">
-              <option value="FRENCH_CLASSIC" ${settings.tableLayoutId === "FRENCH_CLASSIC" ? "selected" : ""}>French classic</option>
-              <option value="TOURNAMENT_MODERN" ${settings.tableLayoutId === "TOURNAMENT_MODERN" ? "selected" : ""}>Tournament modern</option>
-              <option value="OPEN_CUSTOM" ${settings.tableLayoutId === "OPEN_CUSTOM" ? "selected" : ""}>Open custom</option>
+              ${Object.entries(TABLE_FORMATS).map(([id,label]) =>
+              `<option value="${id}" ${settings.tableLayoutId === id ? "selected" : ""}>${label}</option>`).join("")}
             </select>
           </label>
           <label>TABLE opponent
@@ -577,9 +577,7 @@ export class SettingsMenu {
     const tableLayout = root.querySelector("#table-layout") as HTMLSelectElement | null;
     if (
       tableLayout &&
-      (tableLayout.value === "FRENCH_CLASSIC" ||
-        tableLayout.value === "TOURNAMENT_MODERN" ||
-        tableLayout.value === "OPEN_CUSTOM")
+      isTableLayout(tableLayout.value)
     ) {
       out.tableLayoutId = tableLayout.value;
     }

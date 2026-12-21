@@ -1,3 +1,4 @@
+import { isTableLayout, TABLE_FORMATS, type TableLayoutId } from "../football/table/TableLayouts";
 import { appearanceFields, readAppearance } from "./AppearanceFields";
 import type { GameDatabase, SquadPlayer } from "../core/Database";
 import type { SaveManager } from "../core/SaveManager";
@@ -513,7 +514,7 @@ export type FlickSetupDraft = {
 };
 
 export type TableSetupDraft = {
-  layoutId: "FRENCH_CLASSIC" | "TOURNAMENT_MODERN" | "OPEN_CUSTOM";
+  layoutId: TableLayoutId;
   opponent: "AI" | "HUMAN";
   difficulty: "EASY" | "NORMAL" | "HARD" | "EXPERT";
   firstTo: number;
@@ -2003,9 +2004,8 @@ export class CharacterSelect {
       <div class="tabletop-fields">
         <label>Table layout
           <select data-tt="table-layout">
-            <option value="FRENCH_CLASSIC" ${s.layoutId === "FRENCH_CLASSIC" ? "selected" : ""}>French classic</option>
-            <option value="TOURNAMENT_MODERN" ${s.layoutId === "TOURNAMENT_MODERN" ? "selected" : ""}>Tournament modern</option>
-            <option value="OPEN_CUSTOM" ${s.layoutId === "OPEN_CUSTOM" ? "selected" : ""}>Open custom</option>
+            ${Object.entries(TABLE_FORMATS).map(([id,label]) =>
+              `<option value="${id}" ${s.layoutId === id ? "selected" : ""}>${label}</option>`).join("")}
           </select>
         </label>
         ${custom}
@@ -2083,9 +2083,7 @@ export class CharacterSelect {
       const s = this.tableSetup;
       if (key === "table-layout" && el instanceof HTMLSelectElement) {
         if (
-          el.value === "FRENCH_CLASSIC" ||
-          el.value === "TOURNAMENT_MODERN" ||
-          el.value === "OPEN_CUSTOM"
+          isTableLayout(el.value)
         ) {
           s.layoutId = el.value;
         }
