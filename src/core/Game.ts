@@ -2040,6 +2040,7 @@ export class Game {
     this.syncSimulatorBanner(0);
     this.touch.setTapContext(null);
     this.touch.sync(false, false);
+    this.pause.switchMode = this.save.data.settings.switchMode ?? "nearest";
     this.pause.showRestartNotifications = this.save.data.settings.showRestartNotifications !== false;
     this.pause.showMatchShortcuts = this.save.data.settings.showMatchShortcuts !== false;
     this.pause.onscreenControls = this.onscreenControls;
@@ -2055,9 +2056,11 @@ export class Game {
     if (action === "resume") this.resumeMatch();
     else if (action === "quit") this.quitMatch();
     else if (action === "audio") this.togglePauseAudio();
-    else if (action === "onscreen" || action === "shortcuts" || action === "notifications") {
+    else if (action === "selection" || action === "onscreen" || action === "shortcuts" || action === "notifications") {
       const settings = this.save.data.settings;
-      if (action === "onscreen") settings.onscreenControls = !this.onscreenControls;
+      if (action === "selection") settings.switchMode = settings.switchMode === "position" ? "role" :
+        settings.switchMode === "role" ? "nearest" : "position";
+      else if (action === "onscreen") settings.onscreenControls = !this.onscreenControls;
       else if (action === "notifications") settings.showRestartNotifications = settings.showRestartNotifications === false;
       else settings.showMatchShortcuts = settings.showMatchShortcuts === false;
       this.save.save();
@@ -2189,12 +2192,13 @@ export class Game {
 
   private update = (dt: number): void => {
     const live = this.appState === AppState.MATCH ? this.match : null;
+    if (live) live.switchMode = this.save.data.settings.switchMode ?? "nearest";
     this.touch.setTapContext(live?.state === FootballState.GOAL_CELEBRATION ? "goal" :
       live?.collectingEndBall ? "collection" : null);
     this.touch.sync(!!live && (this.onscreenControls || this.touchDevice) && live.state !== FootballState.FULL_TIME &&
       live.state !== FootballState.HALF_TIME && live.state !== FootballState.GOAL_CELEBRATION,
       !!live && (live.state === FootballState.KICK_OFF ? live.kickoffSide :
-        live.possessing?.side ?? live.ball.lastTouchSide) !== live.userSide,
+        live.restartSide ?? live.ball.lastTouchSide) !== live.userSide,
       !!live && !live.autoplay, !this.onscreenControls);
     const intent = this.input.update(dt, this.touch, !!this.match?.collectingEndBall &&
       (this.appState === AppState.MATCH || this.appState === AppState.ATTRACT));

@@ -4623,7 +4623,7 @@ table .portrait { width: 36px; height: 36px; margin: 0; }
   text-align: center;
 }
 .match-card {
-  background: linear-gradient(120deg,#0e2735f7,#071621fa 60%,#102d37f7);
+  background: linear-gradient(120deg,#0e2735a6,#071621b8 60%,#102d37a6);
   box-shadow: 0 16px 50px #00122173, inset 0 1px #ffffff29;
   border-radius: 12px;
   color: #f7fcff;
@@ -6112,7 +6112,7 @@ table .portrait { width: 36px; height: 36px; margin: 0; }
 .touch-actions {
   bottom: calc(var(--lift) + 8px);
   grid-template-columns: repeat(3, var(--key));
-  grid-template-areas: "close triangle press" "square . circle" ". cross .";
+  grid-template-areas: "close triangle swap" "square cross circle" ". skill .";
 }
 .touch-tools {
   top: max(8px, env(safe-area-inset-top));
@@ -6140,9 +6140,10 @@ table .portrait { width: 36px; height: 36px; margin: 0; }
 .touch-actions button:nth-child(2) { grid-area: circle; color: #ff9990; }
 .touch-actions button:nth-child(3) { grid-area: cross; color: #9cd5ff; }
 .touch-actions button:nth-child(4) { grid-area: triangle; color: #85f2cc; }
-.touch-actions button:nth-child(5) { grid-area: close; }
-.touch-actions button:nth-child(6) { grid-area: press; }
-.touch-actions button:nth-child(-n+4) { border-color: currentColor; background: #081c29d9; }
+.touch-actions button:nth-child(5) { grid-area: skill; color: #ffda87; }
+.touch-actions button:nth-child(7) { grid-area: close; }
+.touch-actions button:nth-child(6) { grid-area: swap; }
+.touch-actions button:nth-child(-n+5) { border-color: currentColor; background: #081c29d9; }
 .touch-pad.sprinting .touch-ring { border-color: #85f2cc; box-shadow: 0 0 0 5px #85f2cc65; }
 .touch-pad.sprinting span { background: #85f2cc; }
 .touch-tools button[data-action="pause"] { grid-column: 2; }
@@ -6273,26 +6274,7 @@ table .portrait { width: 36px; height: 36px; margin: 0; }
   }
   .touch-tools button[data-action="view"] { grid-column: 2; }
 }
-.menu-hero h1:has(.touch-fullscreen:not([hidden])) {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.menu-hero h1 .touch-fullscreen:not([hidden]) {
-  order: -1;
-  display: grid;
-  place-items: center;
-  flex: 0 0 auto;
-  width: clamp(32px, 9vmin, 44px);
-  aspect-ratio: 1;
-  padding: 0;
-  background: #081c29b8;
-  border: 1px solid #def7ffad;
-  border-radius: 10px;
-  color: white;
-  touch-action: manipulation;
-}
-.menu-hero h1 .touch-fullscreen svg { width: 60%; }
+.menu-hero .title-line[role="button"] { cursor: pointer; touch-action: manipulation; }
 .menu-hero h1 .fullscreen-hint { position: fixed; z-index: 50; }
 
 /* Compact broadcast notices, below the clock and clear of the touch controls. */

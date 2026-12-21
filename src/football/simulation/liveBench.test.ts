@@ -396,7 +396,11 @@ describe("watching a live fixture", () => {
           stadium.syncRoofVisibility(new THREE.Vector3(0,16,0));
           expect(roof.visible).toBe(true);
           stadium.syncRoofVisibility(new THREE.Vector3(id==="san_siro"?-100:100,20,-85));
-          expect(roof.visible).toBe(false);
+          expect(roof.visible).toBe(true);
+          const mat = (roof as THREE.Mesh).material as THREE.Material;
+          expect(mat.clippingPlanes?.some(p => p.normal.y < 0)).toBe(true);
+          stadium.syncRoofVisibility(new THREE.Vector3(100,60,-85), true);
+          expect(mat.clippingPlanes?.every(p => p.normal.y > 0)).toBe(true);
           if(id==="stadio_olimpico") expect(stadium.group.getObjectByName("Olimpico blue running track")).toBeTruthy();
         }
       } finally {m.dispose();}
@@ -410,7 +414,7 @@ describe("watching a live fixture", () => {
         match.autoplay=auto;
         match.state=auto ? FootballState.AUTOPLAY : FootballState.PLAYING;
         const p=match.home.players.find(p=>p.slot.includes("ST"))!;
-        const fire=(charge:number)=>{
+        const fire=(charge:number, creativeShot=false)=>{
           match["clearOwner"]();
           Object.assign(p,{x:HALF_LENGTH-14,z:0,facing:Math.PI/2,kickTimer:0});
           Object.assign(match.ball,{x:p.x+.6,y:.11,z:0,vx:0,vy:0,vz:0});
@@ -418,7 +422,7 @@ describe("watching a live fixture", () => {
           match["takePossession"](p);
           p.firstTouchTimer=0;
           for(const held of [true,false]) {
-            const intent=Object.assign(new InputIntent(),{shootHeld:held,shoot:!held,shootHold:charge*SHOT_PEAK,shootPressed:held});
+            const intent=Object.assign(new InputIntent(),{shootHeld:held,shoot:!held,shootHold:charge*SHOT_PEAK,shootPressed:held,creativeShot});
             match["handleActions"](match["readShotButton"](intent),1/60);
           }
           const speed=Math.hypot(match.ball.vx,match.ball.vz);
@@ -444,6 +448,12 @@ describe("watching a live fixture", () => {
         expect(misses).toBeGreaterThan(20);
         expect(reachable).toBeGreaterThan(0);
         expect(match.stats.shots).toBe(42);
+        if (!auto) {
+          const chip = fire(.2,true), corner = fire(.49,true);
+          expect(chip.peak).toBeGreaterThan(1.8);
+          expect(corner.speed).toBeGreaterThan(chip.speed);
+          expect(Math.abs(corner.z)).toBeGreaterThan(1.6);
+        }
       } finally {match.dispose();}
     });
   });
@@ -1092,7 +1102,7 @@ describe("watching a live fixture", () => {
       expect(sign.parent!.visible).toBe(true);
       stadium.syncRoofVisibility(new THREE.Vector3(0, 13, -60));
       expect(south.every(s => s.mesh.visible)).toBe(true);
-      expect(sign.parent!.getObjectByName("standRoof")!.visible).toBe(false);
+      expect(sign.parent!.getObjectByName("standRoof")!.visible).toBe(true);
       stadium.syncRoofVisibility(new THREE.Vector3(0, 20, 0));
       expect(stadium.crowd.sections.every(s => s.mesh.visible)).toBe(true);
       expect(sign.parent!.visible).toBe(true);
@@ -1395,8 +1405,12 @@ describe("watching a live fixture", () => {
         names.forEach((name,i)=>{
           const stand = stadium.group.getObjectByName(name)!;
           expect(stand.visible).toBe(true);
-          expect(stand.getObjectByName("standRoof")!.visible).toBe(!hidden.some(n=>n===i));
+          const roof = stand.getObjectByName("standRoof") as THREE.Mesh;
+          expect(roof.visible).toBe(true);
+          const material = Array.isArray(roof.material) ? roof.material[0] : roof.material;
+          expect(material.clippingPlanes?.some((plane: THREE.Plane) => plane.normal.y < 0)).toBe(hidden.some(n=>n===i));
         });
+        expect(stadium.ads.group.children.every(ad => ad.visible)).toBe(true);
         expect(stadium.group.getObjectByName("Players' tunnel")!.children.length).toBeGreaterThan(12);
         for (const section of stadium.crowd.sections) {
           expect(section.mesh.visible).toBe(true);
@@ -1413,6 +1427,21 @@ describe("watching a live fixture", () => {
           }
         }
       }
+    } finally { match.dispose(); }
+  });
+
+  it("restores all terraces and boards for an overhead lens outside the pitch", async () => {
+    const match = await watchFixture();
+    try {
+      const stadium = match.stadium;
+      const camera = new THREE.Vector3(67,14,54);
+      stadium.syncRoofVisibility(camera);
+      const boards = stadium.ads.group.children as THREE.Mesh<THREE.BoxGeometry, THREE.MeshStandardMaterial>[];
+      expect(boards.some(b => b.material.opacity < 1 && b.material.opacity > 0)).toBe(true);
+      stadium.syncRoofVisibility(camera,true);
+      expect(boards.every(b => b.material.opacity === 1)).toBe(true);
+      expect([...stadium["sightlines"].values()].every(p => p.normal.y > 0)).toBe(true);
+      expect(stadium.ads.group.children.every(ad => ad.visible)).toBe(true);
     } finally { match.dispose(); }
   });
 

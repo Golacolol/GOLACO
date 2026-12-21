@@ -2,7 +2,7 @@
 export function takesOverSimulation(input: InputIntent): boolean {
   if (!input.anyGameplay) return false;
   if (input.moveX || input.moveZ || input.keeperCharge || input.passHeld || input.sprint || input.jockey ||
-      input.chip || input.through || input.cross) return true;
+      input.creativeShot || input.loftedPass || input.chip || input.through || input.cross) return true;
   return !(input.quickPass || input.shouldersHeld || input.shootPressed || input.shootHeld || input.shoot);
 }
 
@@ -28,6 +28,10 @@ export class InputIntent {
   shoot = false;
   shootHeld = false;
   cross = false;
+  creativeShot = false;
+  loftedPass = false;
+  standingTackle = false;
+  switchDirection: -1 | 0 | 1 = 0;
   switchPlayer = false;
   pause = false;
   celebrateA = false;
@@ -61,6 +65,8 @@ export class InputIntent {
     this.shoot = false;
     this.cross = false;
     this.zoomDelta = 0;
+    this.creativeShot = this.loftedPass = this.standingTackle = false;
+    this.switchDirection = 0;
     this.switchPlayer = false;
     this.pause = false;
     this.celebrateA = false;

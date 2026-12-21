@@ -17,6 +17,7 @@ export class PauseMenu {
   audioEnabled = true;
   onscreenControls = false;
   showMatchShortcuts = true;
+  switchMode: Match["switchMode"] = "nearest";
   showRestartNotifications = true;
 
   constructor(parent: HTMLElement, private readonly mobile = false) {
@@ -87,6 +88,8 @@ export class PauseMenu {
       { action: "audio", label: this.audioEnabled ? "Audio: On" : "Audio: Off" },
       ...(match ? [
         { action: "notifications", label: `Notifications ${this.showRestartNotifications ? "On" : "Off"}` },
+        ...(this.mobile || this.onscreenControls ? [{ action: "selection",
+          label: "X/Y " + ({nearest:"Nearest", position:"By position", role:"Def / Att"})[this.switchMode] }] : []),
         { action: "onscreen", label: `Controls ${this.onscreenControls ? "On" : "Off"}` },
       ] : []),
       ...(match && !this.mobile ? [

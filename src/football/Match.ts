@@ -1,4 +1,4 @@
-import { timedStrike, strikeHeight } from "./ball/TimedStrike";
+import { creativeFinish, timedStrike, strikeHeight } from "./ball/TimedStrike";
 import { SHOT_PEAK, SHOT_CANCEL, shotPower } from "./controls/ShotCharge";
 import { stepEndLine } from "./stadium/EndLine";
 import { planBallReturn, stepBallReturn, type BallReturn } from "./stadium/CrowdReturn";
@@ -442,6 +442,7 @@ export class Match {
   get halfTimeLeft(): number {
     return this.halfTimeT;
   }
+  switchMode: import("./players/PlayerSelection").SwitchMode = "nearest";
   private switchLock = 0;
 
   get controllingKeeper(): boolean {
@@ -1019,7 +1020,7 @@ export class Match {
     // Practice spot free kicks reuse FREE_KICK state but stay in open play, not restart flow.
     if (isRestartState(this.state) && this.practice !== "spot") {
       this.stepRestart(dt, intent);
-      this.camera.update(dt, this.ball, this.cameraFocusPlayer(), this.state);
+      this.camera.update(dt, this.ball, this.cameraFocusPlayer(), this.state, { freeKickTaker: this.userFreeKickTaker });
       this.syncVisuals(dt);
       this.drawScoreboard();
       this.debug.ballSpeed = ballSpeed(this.ball);
@@ -1066,7 +1067,8 @@ export class Match {
     if (intent.switchPlayer && !(intent.quickPass && this.possessing === this.controlled) &&
         !this.autoplay && this.state === FootballState.PLAYING) {
       if (intent.quickPass) intent = Object.assign(new InputIntent(), intent, { quickPass: 0 });
-      this.controlled = cyclePlayer(this.allPlayers(), this.userSide, this.controlled, this.ball.x, this.ball.z);
+      this.controlled = cyclePlayer(this.allPlayers(), this.userSide, this.controlled, this.ball.x, this.ball.z,
+        intent.switchDirection, this.switchMode);
       this.switchLock = this.teamControl ? 1.35 : 0;
       this.events.emit("PLAYER_SELECTED", { playerId: this.controlled.id });
     }
@@ -1092,7 +1094,8 @@ export class Match {
           2,
         )
       : [];
-    const primaryPresser = !manualKeeper && intent.passHeld && !userHasBall && !this.autoplay ? pressRanked[0] ?? null : null;
+    const primaryPresser = !manualKeeper && intent.passHeld && !userHasBall && !this.autoplay ? (intent.standingTackle && this.switchLock > 0 && !this.controlled.isGK
+      ? this.controlled : pressRanked[0] ?? null) : null;
     const secondaryPresser =
       intent.secondaryPressHeld && !userHasBall && !this.autoplay
         ? pressRanked.find((p) => p.id !== primaryPresser?.id) ?? (!intent.passHeld ? pressRanked[0] ?? null : null)
@@ -1142,7 +1145,7 @@ export class Match {
       // Resolve shoulders before the switch and tackle handlers. Keep the
       // original controller sample intact for other fixed steps.
       intent = Object.assign(new InputIntent(), intent, {
-        switchPlayer: false, tackle: false, pass: true, passHold: .32,
+        switchPlayer: false, tackle: false, pass: true, passHold: intent.loftedPass ? intent.passHold : .32,
       });
     }
     if (this.possessing) this.possessionTime += dt;
@@ -1391,13 +1394,15 @@ export class Match {
           : 0;
       const braced = this.possessing.jockeying && this.possessing.shieldCooldown<=0 &&
         Math.abs(this.possessing.shieldSide)>.15;
-      const secureNeed = this.charging === this.possessing ? .2 : dash > .35 ? .45 : braced ? .92 : .78;
+      const challenge = intent.standingTackle && primaryPresser && primaryPresser.side !== this.possessing.side &&
+        primaryPresser.distTo(this.ball.x, this.ball.z) < 1.85 ? primaryPresser : null;
+      const secureNeed = challenge || this.charging === this.possessing ? .2 : dash > .35 ? .45 : braced ? .92 : .78;
       if (this.possessionTime > secureNeed) {
         const disturb = tryDefenderDisturbance(
           this.ball,
           this.possessing,
-          this.opponentsOf(this.possessing),
-          this.tuning.defenderDisturbMultiplier * (this.charging === this.possessing ? 1.4 : .32 + dash * 1.15),
+          challenge ? [challenge] : this.opponentsOf(this.possessing),
+          this.tuning.defenderDisturbMultiplier * (challenge ? 2.2 : this.charging === this.possessing ? 1.4 : .32 + dash * 1.15),
           Math.random,
           dt,
         );
@@ -1508,7 +1513,7 @@ export class Match {
     this.checkRestarts();
     if (this.practice === "spot") this.tickSpotKick(dt);
     this.assertSingleOwner();
-    this.camera.update(dt, this.ball, this.cameraFocusPlayer(), this.state, { landing: this.longPassLanding });
+    this.camera.update(dt, this.ball, this.cameraFocusPlayer(), this.state, { landing: this.longPassLanding, freeKickTaker: this.userFreeKickTaker });
     this.syncVisuals(dt);
     this.drawScoreboard();
     this.updateShotMarker(intent);
@@ -2190,7 +2195,11 @@ export class Match {
   private quickPass(passer: Player, intent: InputIntent): boolean {
     if (!intent.quickPass) return false;
     const target = quickPassTarget(passer, this.teamOf(passer).players, this.opponentsOf(passer),
-      this.ball.x, intent.quickPass, intent.moveZ);
+      this.ball.x, intent.quickPass, intent.moveZ, loftRange(intent));
+    if (!target && intent.loftedPass) {
+      this.executePass(passer, null, intent, "long", normalize2(passer.attackSign, intent.moveZ));
+      return true;
+    }
     if (!target) {
       this.toast(intent.quickPass > 0 ? "NO FORWARD OPTION" : "NO BACK PASS");
       return false;
@@ -2198,7 +2207,7 @@ export class Match {
     const dir = normalize2(target.x - passer.x, target.z - passer.z);
     this.passTargetId = target.id;
     this.passVector = dir;
-    this.executePass(passer, target, intent, "short", dir);
+    this.executePass(passer, target, intent, intent.loftedPass ? "long" : "short", dir);
     if (this.autoplay) this.toast(`${passer.displayName} → ${target.displayName}`);
     return true;
   }
@@ -2223,6 +2232,10 @@ export class Match {
         return;
       }
       if (passer.keeperAtFeet) {
+        if (userOnBall && intent.loftedPass) {
+          if (intent.pass) this.quickPass(passer, intent);
+          return;
+        }
         if (intent.quickPass === 1 || intent.pass || this.possessionTime > 1.8) {
           const outlet = quickPassTarget(passer,this.teamOf(passer).players,this.opponentsOf(passer),this.ball.x,1,0);
           if (outlet) this.executePass(passer,outlet,intent,"short",normalize2(outlet.x-passer.x,outlet.z-passer.z));
@@ -2230,7 +2243,7 @@ export class Match {
         }
         return;
       }
-      if (userOnBall && (intent.pass || intent.through || intent.cross || intent.shoot || intent.passHold > 0.85)) {
+      if (userOnBall && (intent.pass || intent.through || intent.cross || intent.shoot || (!intent.loftedPass && intent.passHold > 0.85))) {
         this.handleUserKeeperRelease(passer, intent);
         return;
       }
@@ -2855,10 +2868,10 @@ export class Match {
   private handleUserKeeperRelease(gk: Player, intent: InputIntent): void {
     this.faceKeeperToPlay(gk);
     const dir = this.aimDir(intent, gk);
-    const wantPunt = intent.shoot || intent.passHold > 0.9 || intent.through;
+    const wantPunt = intent.loftedPass || intent.shoot || intent.passHold > 0.9 || intent.through;
     if (wantPunt) {
       // Real hands-punts ~35–50 m — do not stack post-solver power on top of passKickVector.
-      const aimX = gk.x + gk.attackSign * (38 + intent.passHold * 10);
+      const aimX = gk.x + gk.attackSign * (38 + Math.min(1.1, intent.passHold) * 10);
       const aimZ = clamp((dir.z || 0) * 22, -22, 22);
       const kick = passKickVector(this.ball.x, this.ball.z, aimX, aimZ, "long");
       this.ball.y = 0.28;
@@ -3205,7 +3218,10 @@ export class Match {
       destX = space.x;
       destZ = space.z;
     }
-    const offset = rotate2(destX - passer.x, destZ - passer.z, result.angleError);
+    // A longer loft leads the receiver further and widens the delivery error.
+    const range = openingKick ? 0 : loftRange(intent);
+    const offset = rotate2(destX - passer.x + dir.x * 7 * range, destZ - passer.z + dir.z * 7 * range,
+      result.angleError * (1 + 1.8 * range));
     destX = passer.x + offset.x;
     destZ = passer.z + offset.z;
     if (passer.isGK) destZ = clampInboundZ(destZ, TOUCHLINE_SAFE_MARGIN + 1);
@@ -3241,7 +3257,7 @@ export class Match {
     kickBall(this.ball, kick.vx * weight, kick.vz * weight, loftVy);
     // Instant directional passes have no hold phase. Show the delivered pace briefly.
     this.passFeedback = { player: passer, until: this.time + .32,
-      power: intent.quickPass ? clamp(Math.hypot(this.ball.vx, this.ball.vz) / 30, 0, 1) : hold01 };
+      power: intent.quickPass && !intent.loftedPass ? clamp(Math.hypot(this.ball.vx, this.ball.vz) / 30, 0, 1) : hold01 };
     if (delivery==="cross" || delivery==="long") {
       const quality = stat01(passer.attrs.crossing ?? passer.attrs.longPassing);
       const spin = delivery==="cross" ? .48+.55*quality : .16+.24*quality;
@@ -3361,7 +3377,7 @@ export class Match {
       shotKind: longShot || hold01 > 0.85 ? "long" : distGoal < 12 ? "close" : hold01 > 0.7 ? "power" : "normal",
       overcharged: false,
     });
-    const driven = charged && !isHeader && !intent.independentAim;
+    const driven = charged && !isHeader && !intent.independentAim && !intent.creativeShot;
     const release = charged && !isHeader ? timedStrike({
       charge:hold01, strength:passer.attrs.shotPower,
       technique:distGoal > 20 ? passer.attrs.longShots : passer.attrs.finishing,
@@ -3391,9 +3407,13 @@ export class Match {
       result.dy *= accuracy;
     }
     const late = release && release.kind !== "clean";
-    const targetZ = late ? release.z : aim.x + result.dx;
+    const creative = intent.creativeShot && release?.kind === "clean"
+      ? creativeFinish(hold01, distGoal, aim.x, this.opponentsOf(passer).find(p=>p.isGK)?.z ?? 0, passer.z)
+      : null;
+    if (creative) result.power = Math.min(result.power, creative.speed);
+    const targetZ = late ? release.z : (creative?.z ?? aim.x) + result.dx;
     const targetY = late ? release.height : release
-      ? release.height + result.dy * (.08 + .55*release.effort)
+      ? (creative?.height ?? release.height) + result.dy * (.08 + .55*release.effort)
       : aim.y + result.dy;
     const dx = goalX - this.ball.x;
     const dz = targetZ - this.ball.z;
@@ -3410,7 +3430,7 @@ export class Match {
       + (0.5 * BALL_GRAVITY - 0.65) * flightT, -3, isHeader ? 6.5 : 12);
     // A distant or underpowered strike may bounce before goal. Do not
     // turn it into a lob by trying to fly the entire distance.
-    const lift = release?.kind === "high" ? Math.min(18, Math.max(aimedLift, targetY / flightT + .5*BALL_GRAVITY*flightT))
+    const lift = creative ? creative.lift ?? aimedLift : release?.kind === "high" ? Math.min(18, Math.max(aimedLift, targetY / flightT + .5*BALL_GRAVITY*flightT))
       : release && (driven || release.effort < .66)
         ? clamp(aimedLift, 0, Math.min(7, power * (.048 + .22*release.effort)))
         : aimedLift;
@@ -3435,7 +3455,7 @@ export class Match {
     this.pendingPassFrom = null;
     if (!isHeader) {
       const technique = stat01(placed ? passer.attrs.finishing : passer.attrs.longShots);
-      const spin = (placed ? .86 : .62)*technique*clamp((dist-6)/13,0,1);
+      const spin = (creative ? creative.lift ? .12 : 1.1 : placed ? .86 : .62)*technique*clamp((dist-6)/13,0,1);
       shapeFlight(this.ball,this.spinSign(passer)*spin,dist);
     }
     this.shotKind = isHeader ? "header" : "open";
@@ -4990,6 +5010,13 @@ export class Match {
     if (u >= 1) this.placeRestartReady(prep.plan);
   }
 
+  private get userFreeKickTaker() {
+    if (this.state !== FootballState.FREE_KICK || this.autoplay || this.restartSide !== this.userSide) return null;
+    const prep = this.restartPrep;
+    if (prep) return prep.phase === "place" && prep.takerId ? this.playerById(prep.takerId) : null;
+    return this.possessing;
+  }
+
   get restartSide(): Player["side"] | undefined {
     return this.restartPrep?.plan.takingSide ?? this.possessing?.side;
   }
@@ -4999,6 +5026,9 @@ export class Match {
   }
 
   private stepRestart(dt: number, intent: InputIntent): void {
+    // Screen right points towards negative Z when shooting towards the left goal.
+    if (this.userFreeKickTaker?.attackSign === -1)
+      intent = Object.assign(new InputIntent(), intent, { aimX: -intent.aimX });
     if (this.restartPrep) {
       if (intent.skipCollection && this.collectingEndBall) {
         this.placeRestartReady(this.restartPrep.plan);
@@ -5200,7 +5230,7 @@ export class Match {
       taker.vz = 0;
     } else if (kind === FootballState.CORNER) {
       this.cornerFollowThrough = {player:taker,x:taker.x,z:taker.z,t:0};
-      const short = intent.pass && !this.autoplay && taker.id === this.controlled.id
+      const short = intent.pass && !intent.loftedPass && !this.autoplay && taker.id === this.controlled.id
         ? this.teamOf(taker).players.find(p => !p.isGK && !p.sentOff && p !== taker && p.distTo(this.ball.x,this.ball.z)<11)
         : null;
       if (short) {
@@ -5305,7 +5335,7 @@ export class Match {
         return;
       }
       const dir = this.aimDir(intent, taker);
-      const wantCross = (!userTake && fk.action === "CROSS") || intent.cross;
+      const wantCross = (!userTake && fk.action === "CROSS") || intent.cross || intent.loftedPass;
       const passType: PassType = wantCross
         ? "cross"
         : intent.through
@@ -5424,7 +5454,7 @@ export class Match {
         passingLaneQuality(taker,outlet.x,outlet.z,opps,.5)>.7 &&
         !opps.some(p=>!p.sentOff && p.distTo(outlet.x,outlet.z)<4);
       const wantLong = userTake
-        ? intent.shoot || intent.through || intent.cross || intent.passHold > .57
+        ? intent.shoot || intent.through || intent.cross || intent.loftedPass || intent.passHold > .57
         : !safeShort || Math.random()<.58;
       const sideAim = userTake ? dir.z : 0;
       const target = wantLong
@@ -5516,19 +5546,22 @@ export class Match {
       keeperZ:this.opponentsOf(taker).find(p=>p.isGK)?.z ?? 0,
     });
     const clean = !release || release.kind === "clean";
-    const targetZ = clean ? aim.x + result.dx : release.z;
-    const targetY = (release?.height ?? aim.y) + (clean ? result.dy*(release?.effort ?? 1) : 0);
+    const creative = intent.creativeShot && release?.kind === "clean"
+      ? creativeFinish(hold01, taker.distTo(goalX,0), aim.x, this.opponentsOf(taker).find(p=>p.isGK)?.z ?? 0, taker.z)
+      : null;
+    const targetZ = clean ? (creative?.z ?? aim.x) + result.dx : release.z;
+    const targetY = (creative?.height ?? release?.height ?? aim.y) + (clean ? result.dy*(release?.effort ?? 1) : 0);
     const dx = goalX - this.ball.x;
     const dz = targetZ - this.ball.z;
     const dist = Math.hypot(dx, dz) || 1;
-    const power = (release?.speed ??
+    const power = (creative && release ? Math.min(creative.speed,release.speed) : release?.speed ??
       (18.5 + hold01 * 9 + stat01(taker.attrs.shotPower) * 3.5 + setTech * 2)) * this.tuning.shotPowerMultiplier;
     const flightT = clamp(dist / Math.max(12, power * 0.7), 0.5, 1.45);
     const aimH = clamp(targetY, 0.4, 2.35);
     const t = clamp(Math.expm1(.014*dist)/(.014*power),.13,1.65);
-    const lift = release ? clamp((targetY-.28)/t + .5*BALL_GRAVITY*t,0,
-      release.kind === "high" ? 18 : .5+9*release.effort**2)
-      : clamp(aimH / flightT + 0.5 * BALL_GRAVITY * flightT * 0.68, 3.4, 9.5);
+    const lift = creative?.lift ?? (release ? clamp((targetY-.28)/t + .5*BALL_GRAVITY*t,0,
+      release.kind === "high" ? 18 : creative ? 12 : .5+9*release.effort**2)
+      : clamp(aimH / flightT + 0.5 * BALL_GRAVITY * flightT * 0.68, 3.4, 9.5));
     if (this.ball.y < 0.25) this.ball.y = 0.28;
     kickBall(this.ball, (dx / dist) * power, (dz / dist) * power, lift);
     const bend = !ai && Math.abs(curl)>.12 ? Math.sign(curl)*taker.attackSign : this.spinSign(taker);
@@ -6037,7 +6070,7 @@ export class Match {
     this.ball.setGoldRing(this.ballGoldRing);
     this.stadium.dugouts?.followPlay(-this.ball.x,-this.ball.z,
       this.state === FootballState.GOAL_CELEBRATION ? this.lastGoal?.scoringTeam ?? null : null);
-    this.stadium.update(dt, this.camera.camera.position);
+    this.stadium.update(dt, this.camera.camera.position, this.camera.overhead);
     this.officials.update(dt, this.ball.x, this.ball.z, this.officialsPhase());
     const focus = this.homeHudRing || this.awayHudRing
       ? hudFocusPlayers(this.possessing, this.allPlayers(), this.ball.x, this.ball.z, this.userSide)
@@ -6184,7 +6217,11 @@ export class Match {
     const fullHeight = penalty ? 1.45 : isRestartState(this.state) || intent.independentAim
       ? aim.y : intent.jockey ? .48 : 1.32;
     const z = penalty ? clamp(this.aimDir(intent,this.possessing).z*5.2,-3.24,3.24) : aim.x;
-    this.shotMarker.position.set(goalX, strikeHeight(this.shootCharge,fullHeight), z);
+    const creative = !penalty && intent.creativeShot && this.shootCharge <= .5 && !this.shotFading
+      ? creativeFinish(this.shootCharge, this.possessing.distTo(goalX,0), aim.x,
+          this.opponentsOf(this.possessing).find(p=>p.isGK)?.z ?? 0, this.possessing.z)
+      : null;
+    this.shotMarker.position.set(goalX, creative?.height ?? strikeHeight(this.shootCharge,fullHeight), creative?.z ?? z);
     this.shotMarker.rotation.y = this.possessing.attackSign > 0 ? Math.PI / 2 : -Math.PI / 2;
   }
 
@@ -6194,4 +6231,9 @@ export class Match {
     this.scene.remove(this.sceneRoot);
     this.stadium.dispose();
   }
+}
+
+
+function loftRange(intent: InputIntent) {
+  return intent.loftedPass ? clamp((intent.passHold - .2) / .9, 0, 1) : 0;
 }

@@ -591,7 +591,7 @@ function nearestOpp(mate: Player, opponents: Player[]): number {
 /** Shoulder passes use the attack axis, independent of the carrier's hips. */
 export function quickPassTarget(
   passer: Player, teammates: Player[], opponents: Player[], ballX: number,
-  direction: -1 | 1, lateral: number,
+  direction: -1 | 1, lateral: number, range = 0,
 ): Player | null {
   let best: Player | null = null;
   let score = -Infinity;
@@ -606,12 +606,12 @@ export function quickPassTarget(
     if (p.id === passer.id || p.isGK || p.sentOff || p.sliding || p.side !== passer.side) continue;
     const progress = (p.x - passer.x) * direction * passer.attackSign;
     const d = passer.distTo(p.x, p.z);
-    if ((progress < .8 && !allowSupport) || d < 2 || d > 36 || offsideDepthM(p, ballX, rivals) > 0) continue;
+    if ((progress < .8 && !allowSupport) || d < 2 || d > 36 + 12 * range || offsideDepthM(p, ballX, rivals) > 0) continue;
     if ((direction < 0 || progress < .8) && isAcrossOwnGoalBoxPass(passer, p.x, p.z)) continue;
     const lane = passingLaneQuality(passer, p.x, p.z, rivals);
     const space = rivals.reduce((gap, r) => Math.min(gap, r.distTo(p.x, p.z)), 5);
     const quality = lane * 3.8 + space * .25 + progress / d * 1.4
-      + lateral * (p.z - passer.z) / d * 2.7 - Math.abs(d - 11) * .09;
+      + lateral * (p.z - passer.z) / d * 2.7 - Math.abs(d - (11 + 26 * range)) * (.09 + .12 * range);
     if (progress < .8) {
       const arrival = clamp(p.vx*passer.attackSign/6,0,1);
       const value = quality + arrival - Math.max(0,-progress)*.12;

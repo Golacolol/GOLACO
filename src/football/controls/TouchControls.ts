@@ -1,11 +1,13 @@
 import type { InputIntent } from "./InputIntent";
 
-type Action = "pass" | "shoot" | "back" | "forward" | "keeper" | "close" |
+type Action = "creative" | "pass" | "shoot" | "back" | "forward" | "keeper" | "close" |
   "switch" | "slide" | "press" | "support" | "pause" | "view";
-const attack: Action[] = ["back", "forward", "shoot", "pass", "close", "switch"];
-const defend: Action[] = ["press", "support", "slide", "keeper", "close", "switch"];
-const symbols = ["□", "○", "×", "△"];
-const labels = { back: "Back", forward: "Fwd", shoot: "Shoot", pass: "Pass",
+const attack: Action[] = ["shoot", "forward", "pass", "back", "creative", "switch", "close"];
+const defend: (Action | undefined)[] = ["support", "close", "press", "keeper", "slide", "switch", undefined];
+const symbols = ["□", "○", "×", "△", "Y"];
+const kicks: Action[] = ["shoot", "creative", "pass", "forward"];
+const holdThreshold = .18;
+const labels = { back: "Back", forward: "Loft", shoot: "Shoot", pass: "Pass", creative: "Chip",
   switch: "Swap", support: "Help", slide: "Slide", keeper: "Rush" };
 
 /** Independent captured pointers let one thumb steer while the other charges a kick. */
@@ -20,6 +22,7 @@ export class TouchControls {
   private held = new Map<number, Action>();
   private taps = new Set<Action>();
   private releases = new Set<Action>();
+  private durations = new Map<Action, number>();
   private idle = 0;
   private sprint = false;
   private persistent = false;
@@ -81,6 +84,8 @@ export class TouchControls {
       } else {
         const action = el.dataset.action as Action;
         if ([...this.held.values()].includes(action)) return;
+        if (kicks.includes(action) && [...this.held.values()].some(a => kicks.includes(a))) return;
+        this.durations.set(action, 0);
         this.held.set(e.pointerId, action);
         this.taps.add(action);
         el.classList.add("pressed");
@@ -98,7 +103,10 @@ export class TouchControls {
         this.held.delete(e.pointerId);
         (e.target as HTMLElement).closest("button")?.classList.remove("pressed");
         if (event !== "pointerup") this.taps.delete(action);
-        else if (action === "pass" || action === "shoot") this.releases.add(action);
+        else if (kicks.includes(action) ||
+          ((action === "press" || action === "slide") && (this.durations.get(action) ?? 0) < holdThreshold))
+          this.releases.add(action);
+        this.durations.delete(action);
       });
     }
     this.root.addEventListener("contextmenu", e => e.preventDefault());
@@ -108,6 +116,7 @@ export class TouchControls {
   }
 
   dispose() {
+    this.titleBinding?.abort();
     window.removeEventListener("blur", this.clear);
     window.removeEventListener("resize", this.clear);
     document.removeEventListener("visibilitychange", this.clear);
@@ -122,16 +131,30 @@ export class TouchControls {
     this.root.remove();
   }
 
-  // Reuse the same control across menu repaints, without restarting its idle timer.
+  private titleBinding?: AbortController;
+
   mountFullscreen(title?: HTMLElement) {
-    const host = title ?? this.root;
-    const wasInMatch = this.fullscreen.parentElement === this.root;
-    host.append(this.fullscreen, this.hint);
-    if (!title) this.revealButton(this.pauseButton);
-    if (!title || wasInMatch) {
-      this.hint.hidden = true;
+    this.titleBinding?.abort();
+    this.hint.hidden = true;
+    (title ?? this.root).append(this.hint);
+    if (!title) {
+      this.revealButton(this.pauseButton);
       this.revealButton(this.fullscreen);
+      return;
     }
+    const trigger = title.querySelector<HTMLElement>(".title-line") ?? title;
+    trigger.setAttribute("role", "button");
+    trigger.setAttribute("aria-label", "GOLAÇO Soccer, toggle fullscreen");
+    trigger.tabIndex = 0;
+    this.titleBinding = new AbortController();
+    const { signal } = this.titleBinding;
+    trigger.addEventListener("click", this.toggleFullscreen, { signal });
+    trigger.addEventListener("keydown", e => {
+      if (e.key !== "Enter" && e.key !== " ") return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (!e.repeat) void this.toggleFullscreen();
+    }, { signal });
   }
 
   private revealButton(button: HTMLButtonElement) {
@@ -252,6 +275,7 @@ export class TouchControls {
     this.tapStart = undefined;
     this.zoomDelta = 0;
     this.held.clear();
+    this.durations.clear();
     this.taps.clear();
     this.releases.clear();
     this.root.querySelectorAll(".pressed").forEach(el => el.classList.remove("pressed"));
@@ -276,7 +300,7 @@ export class TouchControls {
     if (this.defending !== defending) {
       // A finger held through a turnover must neither kick nor start a new action.
       for (const [id, action] of this.held) {
-        if (action !== "close" && action !== "pause" && action !== "view") {
+        if (action !== "pause" && action !== "view") {
           this.held.delete(id);
           this.root.querySelector(`[data-action="${action}"]`)?.classList.remove("pressed");
         }
@@ -287,11 +311,14 @@ export class TouchControls {
       this.buttons.forEach((el, i) => {
         const action = (defending ? defend : attack)[i];
         el.hidden = !action;
-        if (!action) return;
+        if (!action) { delete el.dataset.action; return; }
         el.dataset.action = action;
         const label = action === "close" ? (defending ? "Jockey" : "Close") :
           action === "press" ? "Press" : labels[action as keyof typeof labels];
-        el.setAttribute("aria-label", action === "keeper" ? "Hold for goalkeeper rush" : label);
+        el.setAttribute("aria-label", action === "press" ? "Tap X to switch back, hold to press and tackle" :
+          action === "slide" ? "Tap Y to switch forward, hold to slide" :
+          action === "creative" ? "Chip or aim for a corner" :
+          action === "keeper" ? "Hold for goalkeeper rush" : label);
         el.innerHTML = symbols[i] ? `<b aria-hidden="true">${symbols[i]}</b>${label}` : label;
       });
     }
@@ -315,19 +342,30 @@ export class TouchControls {
     intent.aimX += this.x;
     intent.aimY += this.z;
     if (this.x || this.z) intent.anyGameplay = true;
+    // Consecutive taps may arrive without an idle frame to reset the last charge.
+    if (this.taps.has("pass") || this.taps.has("forward")) intent.passHold = 0;
+    if (this.taps.has("shoot") || this.taps.has("creative")) intent.shootHold = 0;
     for (const action of this.held.values()) {
       if (action === "pause" || action === "view") continue;
       intent.anyGameplay = true;
       if (action === "keeper") intent.keeperCharge = true;
       if (action === "close") intent.jockey = true;
       if (action === "support") intent.secondaryPressHeld = true;
-      if (action === "press") intent.passHeld = true;
-      if (action === "back" || action === "forward") intent.shouldersHeld = true;
-      if (action === "pass" && !intent.passHeld) {
+      if (action === "press" || action === "slide") {
+        const elapsed = this.durations.get(action) ?? 0;
+        this.durations.set(action, elapsed + dt);
+        if (elapsed + dt < holdThreshold) continue;
+        if (action === "press") intent.standingTackle = intent.passHeld = true;
+        else if (elapsed < holdThreshold) intent.tackle = true;
+      }
+      if (action === "back") intent.shouldersHeld = true;
+      if (action === "forward") intent.loftedPass = true;
+      if (action === "creative") intent.creativeShot = true;
+      if ((action === "pass" || action === "forward") && !intent.passHeld) {
         intent.passHeld = true;
         intent.passHold += dt;
       }
-      if (action === "shoot" && !intent.shootHeld) {
+      if ((action === "shoot" || action === "creative") && !intent.shootHeld) {
         intent.shootHeld = true;
         intent.shootHold += dt;
       }
@@ -337,16 +375,24 @@ export class TouchControls {
       if (action === "pause") intent.pause = true;
       else if (action === "view") intent.cycleView = true;
       else intent.anyGameplay = true;
-      if (action === "shoot") intent.shootPressed = true;
-      if (action === "back" || action === "forward") intent.quickPass = action === "back" ? -1 : 1;
-      if (action === "slide") intent.tackle = true;
+      if (action === "shoot" || action === "creative") intent.shootPressed = true;
+      if (action === "back") intent.quickPass = -1;
       if (action === "switch") intent.switchPlayer = true;
     }
-    if (this.releases.has("pass")) {
+    if (this.releases.has("press") || this.releases.has("slide")) {
+      intent.switchPlayer = intent.anyGameplay = true;
+      intent.switchDirection = this.releases.has("press") ? -1 : 1;
+    }
+    if (this.releases.has("forward")) {
+      intent.quickPass = 1;
+      intent.loftedPass = true;
+    }
+    if (this.releases.has("pass") || this.releases.has("forward")) {
       intent.pass = intent.anyGameplay = true;
       intent.passHold = Math.max(dt, intent.passHold);
     }
-    if (this.releases.has("shoot")) {
+    if (this.releases.has("creative")) intent.creativeShot = true;
+    if (this.releases.has("shoot") || this.releases.has("creative")) {
       intent.shoot = intent.anyGameplay = true;
       intent.shootHold = Math.max(dt, intent.shootHold);
     }

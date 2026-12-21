@@ -93,3 +93,15 @@ it("swaps between the two nearest available players, including a keeper", () => 
   expect(cyclePlayer(players, "home", keeper, 11, 0)).toBe(far);
   expect(cyclePlayer([cb, off], "home", cb, 0, 0)).toBe(cb);
 });
+
+it("cycles positions both ways or picks the nearest eligible player in each line", () => {
+  const gk = make("gk",-45,0,"GK"), cb = make("cb",-8,0,"CB"), cm = make("cm",0,0,"CM");
+  const st = make("st",5,0,"ST"), off = make("off",1,0,"ST");
+  off.sentOff = true;
+  const team = [st,off,cm,cb,gk];
+  expect(cyclePlayer(team,"home",cm,0,0,-1,"role")).toBe(cb);
+  expect(cyclePlayer(team,"home",cm,0,0,1,"role")).toBe(st);
+  expect(cyclePlayer(team,"home",st,0,0,1,"position")).toBe(gk);
+  expect(cyclePlayer(team,"home",gk,0,0,-1,"position")).toBe(st);
+  expect(cyclePlayer(team,"home",cm,0,0,-1,"nearest")).toBe(st);
+});

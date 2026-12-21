@@ -274,7 +274,15 @@ export class SettingsMenu {
         return `
         <section class="settings-section">
           <h3>Controls</h3>
-          <p class="hint">Choose Controls On or Controls Off in the Pause menu to show or hide the touch layout. Push the stick to the outer ring to sprint. □ passes back, ○ passes forward, × shoots and △ passes. In defence hold △ to bring the keeper out.</p>
+          <label>Defensive taps on X / Y
+            <select id="switch-mode">
+              <option value="nearest">Nearest to ball</option>
+              <option value="position" ${settings.switchMode === "position" ? "selected" : ""}>Previous / next by position</option>
+              <option value="role" ${settings.switchMode === "role" ? "selected" : ""}>Nearest defence / attack</option>
+            </select>
+          </label>
+          <p class="hint">Toggle touch controls in Pause. Push the stick to its edge to sprint. □ shoots, × passes and △ passes back. Tap ○ for a forward loft or hold for a longer, riskier ball. Release Y up to 25% to chip or at 26–50% to aim for a corner.</p>
+          <p class="hint">In defence, tap × or Y to switch. By position, × goes back and Y goes forward. By role, × selects defence and Y selects attack. Hold × to close down and tackle, Y to slide or △ to rush the keeper.</p>
           <p class="hint">L2 / LT keeps the ball close. R2 / RT pushes it ahead. In possession, L1 / LB passes back and R1 / RB passes forward. In defence they switch player and tackle.</p>
           <p class="hint">In simulation, quick passes and shots direct the current carrier. Tap shoot for a low strike. Release at 40–50% for a firm finish. Above 50% you risk a miss or an easy save. Hold until the meter empties to feint. Move to take control. Stop playing for one second to let the AI take over again.</p>
           <p class="hint">Click a control, then press the new key. Arrow keys always move as well.</p>
@@ -595,6 +603,8 @@ export class SettingsMenu {
     if (vol) out.masterVolume = Math.min(1, Math.max(0, Number(vol.value) / 100));
     const gfx = root.querySelector("#gfx") as HTMLSelectElement | null;
     const images = root.querySelector<HTMLSelectElement>("#player-images");
+    const mode = root.querySelector<HTMLSelectElement>("#switch-mode")?.value;
+    if (mode === "nearest" || mode === "position" || mode === "role") out.switchMode = mode;
     const notices = root.querySelector<HTMLInputElement>("#restart-notifications");
     if (notices) out.showRestartNotifications = notices.checked;
     const shortcuts = root.querySelector<HTMLInputElement>("#match-shortcuts");

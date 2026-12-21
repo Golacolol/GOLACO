@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { GOAL_HEIGHT, GOAL_WIDTH } from "../constants";
 import { shotPercent } from "../controls/ShotCharge";
-import { timedStrike } from "./TimedStrike";
+import { creativeFinish, timedStrike } from "./TimedStrike";
 
 const setup = {
   charge:.5, strength:82, technique:78, energy:.94, alignment:.91,
@@ -36,4 +36,12 @@ it("increases the share of misses with excess power or poor balance", () => {
     timedStrike({...setup,charge,pressure},i/100)).filter(s=>s.kind==="wide"||s.kind==="high").length;
   expect(misses(1,.2)).toBeGreaterThan(misses(.51,.2)+30);
   expect(misses(.6,1)).toBeGreaterThan(misses(.6,0));
+});
+
+it("chips up to quarter power, then picks the open or directed corner", () => {
+  expect(creativeFinish(.25, 13, 0, 1, 0).lift).toBeGreaterThan(8);
+  const corner = creativeFinish(.5, 13, 0, 1, 0);
+  expect(corner.lift).toBeNull();
+  expect(corner.z).toBeLessThan(-2.9);
+  expect(creativeFinish(.45, 13, 1, 1, 0).z).toBeGreaterThan(2.7);
 });

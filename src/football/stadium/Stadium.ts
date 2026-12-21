@@ -47,7 +47,6 @@ export class Stadium {
   private readonly architecture: ReturnType<typeof venueArchitecture>;
   private viewKey = "";
   private readonly sightlines = new Map<StandSide, THREE.Plane>();
-  private readonly roofs = new Map<THREE.Object3D, StandSide[]>();
   private readonly benchCamera = new THREE.Vector3();
   private readonly club: THREE.Color;
   private pitch: THREE.Group;
@@ -172,14 +171,14 @@ export class Stadium {
     this.applyEnvironment(env, graphics);
   }
 
-  update(dt: number, cam?: THREE.Vector3): void {
+  update(dt: number, cam?: THREE.Vector3, overhead = false): void {
     if (this.ripple && !this.ripple(dt)) this.ripple = undefined;
     this.sky.update(dt);
     this.crowd.update(dt);
     this.dugouts?.update(dt);
     if (cam) {
       this.precip.update(dt, cam);
-      this.syncRoofVisibility(cam);
+      this.syncRoofVisibility(cam, overhead);
     }
   }
 
@@ -194,7 +193,6 @@ export class Stadium {
       });
       object.traverse(child => {
         if (!(child instanceof THREE.Mesh)) return;
-        if (child.name === "standRoof") this.roofs.set(child,sides);
         const clip = (mat:THREE.Material) => {
           const key = mat.uuid + sides.join("/");
           const cached = copies.get(key);
@@ -210,15 +208,13 @@ export class Stadium {
   }
 
   /** Keep the lower terraces below the ray from the lens to the near touchline. */
-  syncRoofVisibility(cam: THREE.Vector3): void {
-    this.dugouts?.setCamera(this.benchCamera.set(-cam.x,cam.y,-cam.z));
-    const hidden = hiddenSides(cam);
-    // Sightlines to the nearest touchline are the shallowest. Test
-    // advertising and technical areas even when the lens is high up.
+  syncRoofVisibility(cam: THREE.Vector3, overhead = false): void {
+    this.ads.setCamera(cam, overhead);
+    this.dugouts?.setCamera(this.benchCamera.set(-cam.x,cam.y,overhead ? 0 : -cam.z));
+    // A vertical lens can cross a touchline without looking through a stand.
+    const hidden = overhead ? new Set<StandSide>() : hiddenSides(cam);
     const edgeX = Math.abs(cam.x) - HALF_LENGTH;
     const edgeZ = Math.abs(cam.z) - HALF_WIDTH;
-    const hideEnds = edgeX > 1 && cam.y < edgeX * 1.1;
-    const hideSides = edgeZ > 1 && cam.y < edgeZ * 1.1;
     for (const [side,plane] of this.sightlines) {
       if (!hidden.has(side)) {
         plane.setComponents(0,1,0,100);
@@ -229,15 +225,10 @@ export class Stadium {
       const axis = side === "east" || side === "south" ? slope : -slope;
       plane.setComponents(end ? axis : 0,-1,end ? 0 : axis,-slope*(end ? HALF_LENGTH : HALF_WIDTH)-.45).normalize();
     }
-    const key = [...hidden].join(",") + [hideEnds,hideSides,cam.x>0,cam.z>0].join("/");
+    // Roofs share the same clipping planes as terraces. Leave the boards intact.
+    const key = [...hidden].join(",");
     if (this.viewKey === key) return;
     this.viewKey = key;
-    for (const [roof,sides] of this.roofs) roof.visible = !sides.some(side => hidden.has(side));
-    for (const ad of this.ads.group.children) {
-      const {x,z} = ad.position;
-      const end = Math.abs(x) > HALF_LENGTH;
-      ad.visible = end ? !(hideEnds && cam.x*x > 0) : !(hideSides && cam.z*z > 0);
-    }
     this.crowd.syncFaces();
   }
 

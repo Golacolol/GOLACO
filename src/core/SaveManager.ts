@@ -76,6 +76,7 @@ export interface SavedSettings {
   formationOverlays: boolean;
   onscreenControls?: boolean;
   showMatchShortcuts?: boolean;
+  switchMode?: import("../football/players/PlayerSelection").SwitchMode;
   showRestartNotifications?: boolean;
   /** Ring under the intended pass receiver while aiming. Default off. */
   showPassTargetHighlight: boolean;

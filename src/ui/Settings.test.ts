@@ -38,3 +38,14 @@ it("keeps the restart notification choice separate from shortcuts on mobile", ()
   notices.click();
   expect(menu.read().showRestartNotifications).toBe(false);
 });
+
+it("round-trips X and Y switching from mobile settings", () => {
+  const menu = new SettingsMenu(document.createElement("div"), true);
+  menu.render(DEFAULT_SETTINGS, [], {section:"controls"});
+  const mode = menu.root.querySelector<HTMLSelectElement>("#switch-mode")!;
+  expect(mode.value).toBe("nearest");
+  mode.value = "role";
+  expect(menu.read().switchMode).toBe("role");
+  menu.render({...DEFAULT_SETTINGS,...menu.read()}, [], {section:"controls"});
+  expect(menu.root.querySelector<HTMLSelectElement>("#switch-mode")!.value).toBe("role");
+});

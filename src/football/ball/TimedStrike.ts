@@ -40,3 +40,15 @@ export function timedStrike(s: StrikeSetup, roll = Math.random()) {
   return { kind:"keeper", speed:speed*(.84-.16*excess),
     z:clamp(s.keeperZ,-3,3)+.34*side, height:.7+.45*excess, effort } as const;
 }
+
+// Y uses the first half of the clean window for a loft over a rushing keeper.
+export function creativeFinish(charge: number, distance: number, aim: number, keeper: number, origin: number) {
+  const phase = charge / SHOT_LIMIT * 2;
+  if (phase <= 1) {
+    const time = .86 + .38 * phase;
+    return { z: aim, height: 1, lift: 7 + 2.2 * phase, speed: clamp(distance / time, 5, 11 + 7 * phase) };
+  }
+  const side = Math.abs(aim) > .4 ? Math.sign(aim) : -Math.sign(keeper || origin || 1);
+  const effort = phase - 1;
+  return { z: side * (2.35 + .68 * effort), height: .85 + effort, lift: null, speed: 18 + 7 * effort };
+}

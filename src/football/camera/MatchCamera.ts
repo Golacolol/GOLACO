@@ -319,16 +319,37 @@ export class MatchCamera {
     else if (ZOOMABLE_VIEWS.includes(this.viewMode)) this.adjustViewZoom(delta);
   }
 
+  private behindTaker = false;
+
+  get overhead() {
+    return !this.behindTaker && isBirdView(this.viewMode);
+  }
+
   update(
     dt: number,
     ball: Ball,
     focus: Player | null,
     state: FootballState,
-    extras?: { landing?: { x: number; z: number } | null },
+    extras?: { landing?: { x: number; z: number } | null; freeKickTaker?: Player | null },
   ): void {
-    this.track(dt, ball, focus, state, extras);
+    const taker = state === FootballState.FREE_KICK && extras?.freeKickTaker;
+    if (!!taker !== this.behindTaker) {
+      this.behindTaker = !!taker;
+      this.beginTransition(this.viewMode);
+    }
+    if (taker) {
+      const dx = taker.oppGoalX() - ball.x;
+      const distance = Math.hypot(dx, ball.z) || 1;
+      const x = dx / distance, z = -ball.z / distance;
+      const back = this.camera.aspect < 1 ? 9 : 7;
+      this.camera.up.set(0,1,0);
+      this.camera.position.set(ball.x - x*back - z*1.1, 3.1, ball.z - z*back + x*1.1);
+      this.camera.lookAt(ball.x + 6*x, 1, ball.z + 6*z);
+    } else {
+      this.track(dt, ball, focus, state, extras);
+    }
     this.seedView = false;
-    const targetFov = VIEW[this.viewMode].fov;
+    const targetFov = taker ? 50 : VIEW[this.viewMode].fov;
     if (this.transitionDuration > 0) {
       this.transitionTime += dt;
       const t = Math.min(1, this.transitionTime / this.transitionDuration);

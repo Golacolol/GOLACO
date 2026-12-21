@@ -254,3 +254,12 @@ it.each([-1,1])("lets a leading striker use K for a square ball or lay-off (%i)"
   support.sentOff=true;
   expect(pass(1)).toBeNull();
 });
+
+it("prefers the K outlet on a tap and a distant runner on a charged loft", () => {
+  const p = make("carrier",0,0), short = make("short",11,0), far = make("far",35,0);
+  const team = [p,short,far];
+  team.forEach(player => player.attackSign = 1);
+  const rivals = [make("cb",43,8,"CB","away"), make("keeper",50,0,"GK","away")];
+  expect(quickPassTarget(p,team,rivals,0,1,0,0)).toBe(short);
+  expect(quickPassTarget(p,team,rivals,0,1,0,1)).toBe(far);
+});

@@ -184,3 +184,16 @@ it.each([30,60,120])("eases a long Player handover and a reversed heading at %i 
   }
   expect(rig.camera.position.x).toBeCloseTo(20.28);
 });
+
+it.each([-1,1])("frames a user free kick facing goal and restores bird view, direction %s", sign => {
+  const rig = new MatchCamera(16/9);
+  const ball = { x: 28*sign, y:.11, z:8, vx:0, vz:0 } as Ball;
+  const taker = { x:27*sign,z:8,oppGoalX:()=>52.5*sign } as Player;
+  rig.setViewMode("BIRD");
+  rig.update(2,ball,taker,FootballState.FREE_KICK,{freeKickTaker:taker});
+  expect((taker.x-rig.camera.position.x)*sign).toBeGreaterThan(4);
+  expect(rig.overhead).toBe(false);
+  rig.update(2,ball,taker,FootballState.PLAYING);
+  expect(rig.overhead).toBe(true);
+  expect(rig.camera.position.y).toBeGreaterThan(10);
+});

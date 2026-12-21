@@ -71,14 +71,13 @@ describe("mobile match controls", () => {
     try {
       const title = document.createElement("h1");
       touch.mountFullscreen(title);
-      const full = title.querySelector<HTMLElement>(".touch-fullscreen")!;
+      expect(title.querySelector(".touch-fullscreen")).toBeNull();
+      expect(title.getAttribute("role")).toBe("button");
+      const full = touch.root.querySelector<HTMLElement>(".touch-fullscreen")!;
       const pause = key("pause");
       const dimmed = (el: HTMLElement) => el.classList.contains("dimmed");
-      vi.advanceTimersByTime(179999);
-      expect(dimmed(full)).toBe(false);
-      touch.mountFullscreen(document.createElement("h1"));
-      vi.advanceTimersByTime(1);
-      expect(dimmed(full)).toBe(true);
+      title.click();
+      expect(title.querySelector<HTMLElement>(".fullscreen-hint")!.hidden).toBe(false);
       touch.mountFullscreen();
       expect(touch.root.contains(full)).toBe(true);
       expect(dimmed(full)).toBe(false);
@@ -96,11 +95,11 @@ describe("mobile match controls", () => {
     } finally { vi.useRealTimers(); }
   });
 
-  it("keeps Swap fixed and changes the cross without triggering a kick on turnover", () => {
+  it("keeps Swap fixed and changes Y without triggering a kick on turnover", () => {
     touch.sync(true, false, true);
-    const swap = key("switch"), cross = key("shoot");
+    const swap = key("switch"), cross = key("creative");
     expect(swap.textContent).toBe("Swap");
-    expect(cross.textContent).toContain("Shoot");
+    expect(cross.textContent).toContain("Chip");
     pointer(swap, "pointerdown", 1);
     expect(frame().switchPlayer).toBe(true);
     expect(frame().switchPlayer).toBe(false);
@@ -110,7 +109,8 @@ describe("mobile match controls", () => {
     expect(key("slide")).toBe(cross);
     expect(cross.textContent).toContain("Slide");
     pointer(cross, "pointerdown", 2);
-    expect(frame().tackle).toBe(true);
+    expect(frame(.2).tackle).toBe(true);
+    expect(frame().tackle).toBe(false);
     touch.sync(true, false, true);
     pointer(cross, "pointerup", 2);
     expect(frame().shoot).toBe(false);
@@ -226,12 +226,37 @@ describe("mobile match controls", () => {
     pointer(pad,"pointerdown",1,80);
     const press = key("press");
     pointer(press,"pointerdown",2);
-    expect(frame().passHeld).toBe(true);
+    expect(frame(.2)).toMatchObject({passHeld:true, standingTackle:true});
     touch.sync(true, false);
     pointer(press,"pointerup",2);
     touch.sync(true, false);
     expect(frame().pass).toBe(false);
     expect(key("pass")).toBeTruthy();
+  });
+
+  it("reserves short defensive taps for selection and cancels lost touches", () => {
+    touch.sync(true,true,true);
+    for (const action of ["press","slide"]) {
+      pointer(key(action),"pointerdown",1);
+      expect(frame(.1)).toMatchObject({passHeld:false,tackle:false,switchPlayer:false});
+      pointer(key(action),"pointerup",1);
+      expect(frame()).toMatchObject({switchPlayer:true,switchDirection:action==="press"?-1:1,tackle:false,pass:false});
+      pointer(key(action),"pointerdown",2);
+      pointer(key(action),"pointercancel",2);
+      expect(frame().switchPlayer).toBe(false);
+    }
+  });
+
+  it("charges lofts and creative shots until release", () => {
+    pointer(key("forward"),"pointerdown",1);
+    expect(frame(.75)).toMatchObject({passHeld:true,quickPass:0});
+    pointer(key("forward"),"pointerup",1);
+    expect(frame()).toMatchObject({pass:true,passHold:.75,loftedPass:true,quickPass:1});
+    pointer(key("creative"),"pointerdown",2);
+    expect(frame(.4)).toMatchObject({shootHeld:true,creativeShot:true});
+    pointer(key("creative"),"pointerup",2);
+    expect(frame()).toMatchObject({shoot:true,shootHold:.4,creativeShot:true});
+    expect(frame().creativeShot).toBe(false);
   });
 
   it("sprints at the outer ring and eases off without losing direction", () => {
@@ -252,10 +277,12 @@ describe("mobile match controls", () => {
     touch.sync(true,false,true);
     frame(4);
     expect(actions.hidden).toBe(false);
-    expect(["back","forward","shoot","pass"].map(k=>key(k).querySelector("b")?.textContent))
-      .toEqual(["□","○","×","△"]);
+    expect(["shoot","forward","pass","back","creative"].map(k=>key(k).querySelector("b")?.textContent))
+      .toEqual(["□","○","×","△","Y"]);
     pointer(key("forward"),"pointerdown",2);
-    expect(frame().quickPass).toBe(1);
+    expect(frame().quickPass).toBe(0);
+    pointer(key("forward"),"pointerup",2);
+    expect(frame()).toMatchObject({quickPass:1, loftedPass:true, pass:true});
     pointer(pad,"pointerdown",1,100);
     touch.sync(true,false,true,true);
     expect(frame().sprint).toBe(false);
@@ -283,7 +310,7 @@ describe("mobile match controls", () => {
     pointer(triangle,"pointerup",3);
     expect(frame().pass).toBe(false);
     pointer(triangle,"pointerdown",4);
-    expect(frame().passHeld).toBe(true);
+    expect(frame().quickPass).toBe(-1);
     touch.sync(true,true,true);
     pointer(triangle,"pointerup",4);
     expect(frame().pass).toBe(false);

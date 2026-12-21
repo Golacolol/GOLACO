@@ -69,6 +69,28 @@ export class AdvertisingBoards {
     });
   }
 
+  /** Fade only where a board rises above the ray to the near pitch boundary. */
+  setCamera(cam: THREE.Vector3, overhead: boolean) {
+    for (const board of this.boards) {
+      const {x,z} = board.position;
+      const end = Math.abs(x) > PITCH_LENGTH / 2;
+      const edge = (end ? PITCH_LENGTH : PITCH_WIDTH) / 2;
+      const axis = end ? x : z;
+      const depth = (end ? cam.x : cam.z) * Math.sign(axis) - edge;
+      const gap = Math.abs(axis) - edge;
+      const clearance = !overhead && depth > gap ? cam.y * gap / depth : 2;
+      const opacity = THREE.MathUtils.clamp(1 + clearance - (BOARD.centreY + BOARD.height/2), .42, 1);
+      const mat = board.material as THREE.MeshStandardMaterial;
+      if (mat.opacity === opacity) continue;
+      mat.opacity = opacity;
+      if (mat.transparent !== (opacity < 1)) {
+        mat.transparent = opacity < 1;
+        mat.depthWrite = !mat.transparent;
+        mat.needsUpdate = true;
+      }
+    }
+  }
+
   applyRecords(records: AdvertisingBoardRecord[]): void {
     this.boards.forEach((mesh, i) => {
       const rec = records[i % Math.max(1, records.length)];
