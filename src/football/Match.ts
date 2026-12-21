@@ -60,6 +60,8 @@ import { receiveStance, planReceiveRun, receiveIsAerialOwned } from "./ai/Receiv
 import {
   applySetPieceShape,
   chooseSetPieceScript,
+  chooseCorner,
+  type CornerRoutine,
   type SetPieceContext,
   type SetPieceKind,
 } from "./ai/SetPieceAI";
@@ -421,6 +423,8 @@ export class Match {
   private queuedKick: { id: string; remaining: number; input: InputIntent } | null = null;
   private quickStrike: InputIntent | null = null;
   private wallHold = 0;
+  private cornerPlan?: CornerRoutine;
+  private lastCorner: Partial<Record<"home"|"away",CornerRoutine>> = {};
   private restartMarks: SetPieceContext["marks"];
   private restartElapsed = 0;
   private restartSpot: { x: number; z: number } | null = null;
@@ -4793,7 +4797,8 @@ export class Match {
     if (plan.type === "THROW_IN") this.plantRestart(taker,this.restartSpot,plan.type);
     // Keep the same wall and runs through placement, even for an early strike.
     if (plan.type !== "FREE_KICK" || !prepared) {
-      this.arrangeSetPiece(plan.type, plan.takingSide, plan.ballX, plan.ballZ, taker.id);
+      this.arrangeSetPiece(plan.type, plan.takingSide, plan.ballX, plan.ballZ, taker.id, false,
+        prepared && plan.type==="CORNER" ? this.cornerPlan : undefined);
     }
     // Goal kicks included — user must be able to shape a long ball to the strikers.
     if (!this.autoplay && taker.side === this.userSide) this.controlled = taker;
@@ -5461,33 +5466,50 @@ export class Match {
       taker.vz = 0;
     } else if (kind === FootballState.CORNER) {
       this.cornerFollowThrough = {player:taker,x:taker.x,z:taker.z,t:0};
-      const short = intent.pass && !intent.loftedPass && !this.autoplay && taker.id === this.controlled.id
-        ? this.teamOf(taker).players.find(p => !p.isGK && !p.sentOff && p !== taker && p.distTo(this.ball.x,this.ball.z)<11)
-        : null;
-      if (short) {
-        const kick = passKickVector(this.ball.x,this.ball.z,short.x,short.z,"short");
+      const manual = !this.autoplay && taker===this.controlled;
+      const mates=this.teamOf(taker).players.filter(p=>!p.isGK && !p.sentOff && p!==taker);
+      const opponents=this.opponentsOf(taker);
+      const plan=manual ? undefined : this.cornerPlan ?? chooseCorner(taker.attrs.vision,this.lastCorner[taker.side]);
+      const flank=Math.sign(this.ball.z || 1);
+      const safe=(p:Player)=>!p.sliding && p.slideRecoverTimer<=0 &&
+        !opponents.some(o=>!o.sentOff && o.distTo(p.x,p.z)<2.6) &&
+        passingLaneQuality(taker,p.x,p.z,opponents,.35)>.5;
+      const short = (manual ? intent.pass && !intent.loftedPass : plan==="short")
+        ? mates.find(p=>p.distTo(this.ball.x,this.ball.z)<11 && (manual || safe(p))) : undefined;
+      const edge = plan==="edge" ? mates.find(p=>
+        p.distTo(taker.oppGoalX()-forward*18,flank*13)<3 && safe(p)) : undefined;
+      const outlet=short ?? edge;
+      if (outlet) {
+        if (!manual) this.lastCorner[taker.side]=short ? "short" : "edge";
+        const kick = passKickVector(this.ball.x,this.ball.z,outlet.x,outlet.z,"short");
         kickBall(this.ball,kick.vx,kick.vz,kick.vy);
-        this.passTargetId = short.id;
+        this.passTargetId = outlet.id;
         this.incomingAerial = false;
         this.longPassLanding = null;
         this.stats.passes++;
       } else {
         // Pick a run across the near post, centre or far post. Both teams
         // can contest the same descending ball before its first bounce.
-        const lane = Math.floor(Math.random()*3);
-        const tx = taker.oppGoalX() - taker.attackSign * ([6.5,9,8][lane] + Math.random()*1.5);
-        const tz = Math.sign(this.ball.z || 1) * ([4,0,-4][lane] + Math.random()*2-1);
+        // If the defence closes the outlet, deliver into the box instead.
+        const cross = plan && plan!=="short" && plan!=="edge" ? plan :
+          (["near_post","centre","far_post"] as const)[Math.floor(Math.random()*3)];
+        if (!manual) this.lastCorner[taker.side]=cross;
+        const lane = cross==="near_post" ? 0 : cross==="centre" ? 1 : 2;
+        const tx = taker.oppGoalX() - forward * ([6.5,9,8][lane] + Math.random()*1.5);
+        const tz = flank * ([4,0,-4][lane] + Math.random()*2-1);
         const score = (p: Player) => p.distTo(tx,tz) - 3*stat01(p.attrs.heading ?? p.attrs.finishing)
           - 2*stat01(p.attrs.jumping ?? p.attrs.strength);
-        const target = this.teamOf(taker).players.filter(p=>!p.sentOff && !p.isGK && p!==taker)
-          .sort((a,b)=>score(a)-score(b))[0];
+        const target = mates.sort((a,b)=>score(a)-score(b))[0];
         const quality = stat01(taker.attrs.crossing ?? taker.attrs.passing);
         const reach = Math.hypot(tx-this.ball.x,tz-this.ball.z);
         const kick = passKickVector(this.ball.x,this.ball.z,tx,tz,"cross");
         kickBall(this.ball,kick.vx,kick.vz,kick.vy);
-        shapeFlight(this.ball,this.spinSign(taker)*(.65+.5*quality),reach);
+        const driven = !manual && cross==="near_post";
+        const floated = !manual && cross==="far_post";
+        shapeFlight(this.ball,this.spinSign(taker)*(.65+.5*quality)*(driven ? .55 : 1),reach);
         // Correct the curved flight for head height, including drag and wind.
-        const flightTime = clamp(reach/23.5,1.26,1.64);
+        const flightTime = driven ? 1.08 : floated ? 1.69 : clamp(reach/23.5,1.26,1.64);
+        const height = driven ? 1.58 : 2.05;
         const frames = Math.round(flightTime*60);
         const error = 2.2 + (1-quality)*6;
         const aimX = tx + (Math.random()-.5)*error, aimZ = tz + (Math.random()-.5)*error;
@@ -5496,7 +5518,7 @@ export class Match {
           for(let j=0;j<frames;j++) stepBall(trial,1/60,this.tuning.ballFrictionMultiplier,this.env.windZ);
           this.ball.vx += (aimX-trial.x)*1.4/flightTime;
           this.ball.vz += (aimZ-trial.z)*1.4/flightTime;
-          this.ball.vy += (2.05-trial.y)*1.15/flightTime;
+          this.ball.vy += (height-trial.y)*1.15/flightTime;
         }
         this.stats.crosses += 1;
         this.stats.passes += 1;
@@ -5504,7 +5526,7 @@ export class Match {
         this.longPassLanding = { x: tx, z: tz };
         this.passTargetId = target?.id ?? null;
         this.setPieceDelivery = {
-          kind: "CORNER",
+          kind: "CORNER", script:cross,
           takingSide: taker.side,
           ballX: this.ball.x,
           ballZ: this.ball.z,
@@ -6187,12 +6209,12 @@ export class Match {
     ballZ: number,
     takerId?: string | null,
     soft = false,
+    preparedCorner?: CornerRoutine,
   ): void {
     const taker = takerId ? this.playerById(takerId) : null;
-    const script =
-      kind === "CORNER" || kind === "FREE_KICK"
-        ? chooseSetPieceScript(kind, ballZ, taker?.attrs.vision ?? 55)
-        : undefined;
+    const vision=taker?.attrs.vision ?? 55;
+    this.cornerPlan=kind==="CORNER" ? preparedCorner ?? chooseCorner(vision,this.lastCorner[takingSide]) : undefined;
+    const script=kind==="FREE_KICK" ? chooseSetPieceScript(kind,ballZ,vision) : this.cornerPlan;
     this.restartMarks = applySetPieceShape(
       this.allPlayers(),
       {

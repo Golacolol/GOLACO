@@ -213,7 +213,7 @@ export function choosePassTarget(
   intentX: number,
   intentZ: number,
   passType: PassType,
-  opts?: { forbidIds?: string[]; style?: "attack" | "buildup"; playStyle?: PlayStyleProfile; extraLead?: number; preferOpen?: boolean },
+  opts?: { forbidIds?: string[]; style?: "attack" | "buildup"; playStyle?: PlayStyleProfile; extraLead?: number; preferOpen?: boolean; readRuns?: boolean },
 ): Player | null {
   void ball;
   const perception = readPlay(passer);
@@ -441,7 +441,13 @@ export function choosePassTarget(
     // Penalise a defender moving into a currently open ground lane.
     const future = passType==="short" || passType==="through"
       ? passingLaneQuality(passer,lead.x,lead.z,opponents,perception.horizon) : laneClear;
-    const total = scored.total + visionBias + (opts?.preferOpen && open ? 1 : 0) - .55*perception.read*Math.max(0,laneClear-future);
+    // Reward the timing of an unmarked run only when the projected lane
+    // stays open. Explicit directional passes retain their normal weighting.
+    const run = mate.supportRun;
+    const timed = opts?.readRuns && run?.carrierId===passer.id && !offside && space>3 && future>.6 &&
+      (run.kind==="check" ? passType==="short" : passType==="through" && mate.vx*attackX>2);
+    const runBonus = timed ? .4*perception.read*future : 0;
+    const total = scored.total + visionBias + runBonus + (opts?.preferOpen && open ? 1 : 0) - .55*perception.read*Math.max(0,laneClear-future);
     if (total > bestScore) {
       bestScore = total;
       best = mate;

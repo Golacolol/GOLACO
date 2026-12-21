@@ -393,7 +393,7 @@ export function applyStudioMotion(p,r,dt){
       shot?Math.min(1,p.windUp*1.65):p.passWindUp,0,true)
     return
   }
-  if(p.firstTouchTimer>0||p.windUp>0||p.disappointment>0||Math.abs(p.signal)>.01) return
+  if(p.firstTouchTimer>0||p.windUp>0||p.disappointment>0) return
   if(p.isGK && (holding||p.gait==='IDLE')){
     const progress=holding?Math.min(1,(catches.get(p)??.34)+dt/.31):0
     if(holding) catches.set(p,progress)

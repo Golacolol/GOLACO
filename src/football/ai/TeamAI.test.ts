@@ -268,3 +268,66 @@ it("bends a forward run away from a close marker and leaves clear runs alone", (
   marker.x = 10;
   expect(bendAroundMarker(forward,[marker],0,.9)).toBe(0);
 });
+
+describe("coordinated movement in open play",()=>{
+  it.each([1,-1])("checks short while a midfielder goes beyond in direction %i",dir=>{
+    const carrier=make("carrier",7*dir,0,"CM");
+    const nine=make("nine",20*dir,0,"ST");
+    const mid=make("mid",13*dir,5,"CAM");
+    const back=make("back",22*dir,0,"CB","away");
+    const keeper=make("keeper",50*dir,0,"GK","away");
+    const players=[carrier,nine,mid,back,keeper];
+    for(const p of players) p.attackSign=p.side==="home"?dir:-dir;
+    const ball=new Ball();
+    carrier.hasBall=true;
+    ball.ownerId=carrier.id;
+    ball.x=carrier.x;
+    const tick=()=>updateTeamAI(players,"home",ball,"home",1/60,new Set([carrier.id]));
+    tick();
+    expect(nine.supportRun?.kind).toBe("check");
+    expect(nine.desiredX*dir).toBeLessThan(20);
+    expect(mid.supportRun?.kind).toBe("beyond");
+    expect(mid.desiredZ).toBeGreaterThan(0);
+    expect(mid.desiredX*dir).toBeGreaterThan(20);
+    back.x=18*dir;
+    tick();
+    expect(mid.desiredX*dir).toBeLessThan(18);
+    carrier.hasBall=false;
+    updateTeamAI(players,"home",ball,"away",1/60,new Set());
+    expect(mid.supportRun).toBeNull();
+    expect(nine.supportRun).toBeNull();
+  });
+
+  it.each([1,-1])("cuts inside the winger when the outside lane is blocked on flank %i",side=>{
+    const winger=make("wing",10,22*side,"RW"), fb=make("fb",6,21*side,"RB");
+    const block=make("block",17,25*side,"LB","away"), cb=make("cb",32,1,"CB","away");
+    const keeper=make("keeper",50,0,"GK","away");
+    winger.hasBall=true;
+    const ball=new Ball();
+    ball.x=winger.x; ball.z=winger.z; ball.ownerId=winger.id;
+    const players=[winger,fb,block,cb,keeper];
+    updateTeamAI(players,"home",ball,"home",1/60,new Set([winger.id]));
+    expect(fb.supportRun?.kind).toBe("underlap");
+    expect(fb.desiredZ*side).toBeLessThan(winger.z*side);
+    updateTeamAI(players,"home",ball,"home",1/60,new Set([winger.id,fb.id]));
+    expect(fb.supportRun).toBeNull();
+  });
+
+  it("tracks a bursting wide runner without pulling a centre-back away or commandeering a user",()=>{
+    const winger=make("carrier",18,22,"RW"), runner=make("fb",21,24,"RB");
+    const marker=make("marker",25,23,"LB","away"), cb=make("cb",28,0,"CB","away");
+    const keeper=make("keeper",50,0,"GK","away");
+    const ball=new Ball();
+    winger.hasBall=true;
+    ball.x=winger.x; ball.z=winger.z; ball.ownerId=winger.id;
+    const tick=(skip=new Set<string>())=>updateTeamAI([winger,runner,marker,cb,keeper],"away",ball,"home",1/60,skip,{autoClosers:false});
+    tick();
+    expect(marker.trackedRunnerId).toBeNull();
+    runner.vx=6;
+    tick();
+    expect(marker.trackedRunnerId).toBe(runner.id);
+    expect(cb.trackedRunnerId).toBeNull();
+    tick(new Set([marker.id]));
+    expect(marker.trackedRunnerId).toBeNull();
+  });
+});

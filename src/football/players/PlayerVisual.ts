@@ -979,11 +979,6 @@ export function updatePlayerAnimation(player: Player, dt: number, time: number):
   const rig = asRig(mesh);
   if (!rig) return;
   rig.head.rotation.y = player.lookYaw;
-  if (Math.abs(player.signal) > .01 && !player.hasBall && !player.celebrating && !player.sliding) {
-    const arm = player.signal > 0 ? rig.rightArm : rig.leftArm;
-    arm.rotation.z += player.signal * 1.98;
-    arm.rotation.x *= 1 - .83*Math.abs(player.signal);
-  }
   if (player.disappointment > 0) {
     const weight = player.disappointment;
     rig.head.rotation.x += .46 * weight;
@@ -1030,6 +1025,24 @@ export function updatePlayerAnimation(player: Player, dt: number, time: number):
   previous[18] = rig.rightLeg.rotation.z = lerp(previous[18],spread-reach*beat,blend);
   mesh.rotation.x = mesh.rotation.z = 0;
   applyStudioMotion(player,rig,dt);
+  // Layer gestures over the normal gait so signalling never changes stride.
+  if (!player.hasBall && !player.celebrating && !player.sliding && !player.isGK &&
+      !player.kickTimer && !player.jumpTimer && !player.slideRecoverTimer) {
+    if (player.trackedRunnerId) {
+      const turn=player.lookYaw*.23;
+      rig.torso.rotation.y+=turn;
+      rig.head.rotation.y-=turn;
+    }
+    if (Math.abs(player.signal)>.01) {
+      const arm=player.signal>0 ? rig.rightArm : rig.leftArm;
+      const fore=player.signal>0 ? rig.rightFore : rig.leftFore;
+      const weight=Math.abs(player.signal);
+      const checking=player.supportRun?.kind==="check";
+      arm.rotation.z+=player.signal*(checking ? .85 : 1.98);
+      arm.rotation.x=lerp(arm.rotation.x,checking ? -.65 : -.18,weight);
+      fore.rotation.x=lerp(fore.rotation.x,checking ? .8 : .17,weight);
+    }
+  }
   if (player.cornerRally && !player.keeperGrounded && !player.hasBall)
     directCornerDefence(player, rig, player.cornerRally);
 }

@@ -8,7 +8,23 @@ import type { Side } from "../players/Player";
 export type SetPieceKind = "CORNER" | "GOAL_KICK" | "THROW_IN" | "FREE_KICK" | "PENALTY";
 
 /** Corner / FK delivery script (OpenSWOS-style routines, reimplemented). */
-export type SetPieceScript = "near_post" | "far_post" | "short" | "edge" | "wall_charge";
+export type CornerRoutine = "near_post" | "centre" | "far_post" | "short" | "edge";
+export type SetPieceScript = CornerRoutine | "wall_charge";
+
+/** Three quarters into the box. A strong reader is a little more likely
+ * to spot a short option. Reroll a repeat once, independently per team. */
+export function chooseCorner(vision:number, previous?:CornerRoutine, rng:()=>number=Math.random):CornerRoutine {
+  const pick=():CornerRoutine=>{
+    const roll=rng();
+    if (roll<.16+.04*clamp(vision/100,0,1)) return "short";
+    if (roll<.26) return "edge";
+    if (roll<.51) return "near_post";
+    if (roll<.77) return "centre";
+    return "far_post";
+  };
+  const first=pick();
+  return first===previous ? pick() : first;
+}
 
 export interface SetPieceContext {
   kind: SetPieceKind;
@@ -34,13 +50,7 @@ export function chooseSetPieceScript(
   vision = 50,
   rng: () => number = Math.random,
 ): SetPieceScript {
-  if (kind === "CORNER") {
-    const roll = rng();
-    if (roll < 0.22) return "short";
-    if (roll < 0.48) return "near_post";
-    if (roll < 0.78) return "far_post";
-    return "edge";
-  }
+  if (kind === "CORNER") return chooseCorner(vision,undefined,rng);
   if (kind === "FREE_KICK") {
     if (Math.abs(ballZ) > 16) return rng() < 0.45 ? "far_post" : "near_post";
     if (vision > 70 && rng() < 0.35) return "wall_charge";
@@ -184,7 +194,13 @@ export function planSetPieceMarks(players: Player[], ctx: SetPieceContext): Map<
   });
   attackers.forEach((p,i)=>{
     let m = setPieceTarget(p,ctx);
-    if (corner) m = i===5 ? fromGoal(6,HALF_WIDTH-4) : fromGoal(box[i][0],box[i][1]);
+    if (corner) {
+      m = i===5 ? fromGoal(6,HALF_WIDTH-4) : fromGoal(box[i][0],box[i][1]);
+      // Keep an outlet beside the flag and a separate cut-back option.
+      if (ctx.script==="edge" && i===6) m=fromGoal(18,13);
+      if (ctx.script==="near_post" && i===0) m=fromGoal(9,5);
+      if (ctx.script==="far_post" && i===1) m=fromGoal(11,-6);
+    }
     if (close) {
       if (i<4) m = fromGoal(line+2.3+(i%2),lanes[i]);
       else if (i===4) m = fromGoal(depth+1,Math.abs(ctx.ballZ)+4.6);

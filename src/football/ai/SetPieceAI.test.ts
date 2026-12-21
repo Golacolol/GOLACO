@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { PlayerAttributes } from "../../data/schema";
 import { HALF_LENGTH, HALF_WIDTH } from "../constants";
 import { Player } from "../players/Player";
-import { applySetPieceShape, setPieceTarget } from "./SetPieceAI";
+import { applySetPieceShape, chooseCorner, setPieceTarget } from "./SetPieceAI";
 import { inPenaltyArea, inSixYardArea } from "../pitch/PitchZones";
 
 const attrs: PlayerAttributes = {
@@ -241,4 +241,13 @@ it("moves receivers and markers during the run-up while the wall stays planted",
     }
   }
   expect(moving).toEqual(new Set(["home","away"]));
+});
+
+it("favours the box while varying delivery and rerolling repeated routines",()=>{
+  const rolls=Array.from({length:100},(_,i)=>chooseCorner(50,undefined,()=>(i+.5)/100));
+  expect(rolls.filter(s=>s==="short")).toHaveLength(18);
+  expect(rolls.filter(s=>s==="edge")).toHaveLength(8);
+  expect(rolls.filter(s=>s==="near_post" || s==="centre" || s==="far_post")).toHaveLength(74);
+  const repeat=[.1,.99];
+  expect(chooseCorner(50,"short",()=>repeat.shift()!)).toBe("far_post");
 });

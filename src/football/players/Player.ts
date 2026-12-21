@@ -134,6 +134,9 @@ export class Player {
   handRelease = false;
   followPass: {x:number; z:number; remaining:number} | null = null;
   giveAndGoTimer = 0;
+  supportRun: import("../ai/OffBallRuns").SupportRun | null = null;
+  runScan = 0;
+  trackedRunnerId: string | null = null;
   runTargetX = 0;
   runTargetZ = 0;
   gait: Gait = "IDLE";

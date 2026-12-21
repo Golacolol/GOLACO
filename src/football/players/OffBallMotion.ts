@@ -13,8 +13,10 @@ export function updateAttention(p: Player, ball: Ball, carrier: Player | null,
     const attack = carrier && carrier.side === p.side;
     const phase = (time + p.shirtNumber*.719) % (3.9-p.attrs.vision*.012);
     const glance = Math.max(0,Math.sin(Math.PI*Math.min(1,phase/.84)));
+    const run = p.supportRun;
+    const showing = run?.kind==="check";
     const offering = attack && !p.hasBall && !p.isGK && distance > 5 && distance < 25 &&
-      p.vx*p.attackSign > 2 && p.speed > 3 && p.giveAndGoTimer > .3;
+      ((p.vx*p.attackSign > 2 && p.speed > 3 && (p.giveAndGoTimer > .3 || !!run)) || showing);
     let tx = dx, tz = dz;
     if (!p.hasBall && !p.isGK && !target && glance > 0 && distance > 5) {
       let nearest = 6;
@@ -27,6 +29,15 @@ export function updateAttention(p: Player, ball: Ball, carrier: Player | null,
         tz = lerp(dz/distance,(o.z-p.z)/Math.max(.1,d),glance);
       }
     }
+    // A tracking defender alternates between the assigned runner and the
+    // carrier, even when another attacker is closer.
+    const runner = p.trackedRunnerId && opponents.find(o=>o.id===p.trackedRunnerId);
+    if (runner && !attack && distance>2 && !p.isGK) {
+      const gap=Math.max(.1,p.distTo(runner.x,runner.z));
+      const check=.5-.5*Math.cos(4.5*time+p.shirtNumber);
+      tx=lerp(dx/distance,(runner.x-p.x)/gap,check);
+      tz=lerp(dz/distance,(runner.z-p.z)/gap,check);
+    }
     if (target && p.reception && distance > 4) {
       const age = time - p.reception.scannedAt;
       const turn = age >= 0 && age < .2 ? Math.sin(Math.PI*age/.2) * .78 : 0;
@@ -35,11 +46,13 @@ export function updateAttention(p: Player, ball: Ball, carrier: Player | null,
     }
     const delta = Math.atan2(tx,tz)-p.facing;
     if (distance > 1 && !p.hasBall) {
-      const interest = target || p.isGK || offering ? 1 : p.speed < 3 ? .78 : .35 + .45*glance;
+      const interest = target || p.isGK || offering || runner ? 1 : p.speed < 3 ? .78 : .35 + .45*glance;
       look = clamp(Math.atan2(Math.sin(delta),Math.cos(delta)),-1.11,1.11)*interest;
     }
     if (offering && !opponents.some(o=>!o.sentOff && o.distTo(p.x,p.z)<2.3)) {
-      signal = Math.sign(p.z-carrier.z || 1)*p.attackSign*clamp((p.giveAndGoTimer-.3)*2,0,1);
+      const strength = run ? Math.sin(Math.PI*clamp((1.9-run.remaining)/.95,0,1)) :
+        clamp((p.giveAndGoTimer-.3)*2,0,1);
+      signal = Math.sign((run?.z ?? p.z)-carrier.z || 1)*p.attackSign*strength;
     }
   }
   p.lookYaw = lerp(p.lookYaw,look,1-Math.exp(-dt*9));

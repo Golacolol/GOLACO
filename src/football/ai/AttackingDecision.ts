@@ -211,6 +211,7 @@ export function decideAttack(ctx: AttackContext): AttackDecision {
       footRole === "CM");
   const forbid = new Set(ctx.forbidIds ?? []);
   const passOpts = {
+    readRuns: true,
     forbidIds: ctx.forbidIds,
     style: wantBuildup ? ("buildup" as const) : ("attack" as const),
     playStyle: style,

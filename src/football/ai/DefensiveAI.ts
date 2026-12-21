@@ -473,3 +473,32 @@ export function trackForward(cb: Player, striker: Player, ball: Ball, lineX: num
   const shade = clamp((ball.z - striker.z) * .08, -1, 1);
   return { x: dir * depth, z: striker.z + striker.vz * anticipation + shade };
 }
+
+/** Respond to the visible burst, without reading the attacking team's plan.
+ * Leave the first presser and centre-back assignments intact. */
+export function pickUpRuns(marks:Map<Player,Player>, defenders:Player[], opponents:Player[],
+    lineX:number, ball:Ball, flight?:{receiverId:string; offside?:ReadonlySet<string>}) {
+  if (!defenders.length) return;
+  const dir=-defenders[0].attackSign;
+  const assigned=new Set(marks.values());
+  const runners=opponents.filter(p=>!p.hasBall && !p.sentOff && !p.isGK && !p.sliding &&
+    !assigned.has(p) && p.x*dir>2 && (p.x-ball.x)*dir > -4 &&
+    (p.vx*dir>2.6 || flight?.receiverId===p.id) &&
+    (flight ? !flight.offside?.has(p.id) : p.x*dir<=Math.max(lineX*dir,ball.x*dir)+.4));
+  runners.sort((a,b)=>(b.x-a.x)*dir + (b.vx-a.vx)*dir*.55);
+  for (const runner of runners) {
+    let marker:Player|undefined, best=13;
+    for (const p of defenders) {
+      if (marks.has(p) || p.sentOff || p.sliding || p.slideRecoverTimer>0 || p.celebrating) continue;
+      const wide=/^[LR]W?B$/.test(p.slot);
+      if (!wide && !/DM|CM|^[LR]M$/.test(p.slot)) continue;
+      if (wide && (Math.abs(runner.z)<9 || p.z*runner.z<0)) continue;
+      const read=awareness01(p)*.65+reactions01(p)*.35;
+      const gap=p.distTo(runner.x+runner.vx*read*.5,runner.z+runner.vz*read*.5);
+      const cost=gap + (wide && Math.abs(runner.z)>16 ? -1 : 0) - read*2 -
+        (p.trackedRunnerId===runner.id ? 2 : 0);
+      if (cost<best) { best=cost; marker=p; }
+    }
+    if (marker) marks.set(marker,runner);
+  }
+}

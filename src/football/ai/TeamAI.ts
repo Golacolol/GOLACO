@@ -1,3 +1,4 @@
+import { coordinateRuns, runTarget } from "./OffBallRuns";
 import { recoveryRun } from "./LooseBall";
 import { wantsShield } from "../players/Shield";
 import { offsideLineX } from "../rules/Offside";
@@ -8,6 +9,7 @@ import { attackingSupport } from "./AttackingAI";
 import {
   awareness01,
   assignCentreBacks,
+  pickUpRuns,
   trackForward,
   blockLineDepth,
   centreBackLineX,
@@ -244,12 +246,17 @@ export function updateTeamAI(
   const tracking = openDefence && (!looseBall || !!flight);
   const available = coveringCbs.filter(p => !skipIds.has(p.id));
   const marks = tracking ? assignCentreBacks(available, them, liveLine, ball, flight) : null;
+  if (marks) pickUpRuns(marks,us.filter(p=>!skipIds.has(p.id) && !closerIds.has(p.id)),them,liveLine,ball,flight);
+  for (const p of us) p.trackedRunnerId=marks?.get(p)?.id ?? null;
   marks?.forEach(p => markedIds.add(p.id));
+  const openPlay = !extras?.kickOff && !extras?.keeperHold && !extras?.setPiece && !defending;
+  const legalDepth = Math.max(0,line,ball.x*attackSign);
+  coordinateRuns(us,them,openPlay && !(extras?.combination && extras.combination.runner.giveAndGoTimer>0) ? onBall : null,skipIds,legalDepth,dt);
   const stepped = tracking && closers.find(p => p.slot.includes("CB"));
   const coverBack = stepped && available.filter(p => !marks?.has(p))
     .sort((a,b) => a.distTo(stepped.x,stepped.z) - b.distTo(stepped.x,stepped.z))[0];
   const transition = openDefence && counterPress ? clamp(1-(extras?.possessionChangeAge ?? 99)/2.4,0,1) : 0;
-  const screen = transition && us.filter(p => !skipIds.has(p.id) && !closerIds.has(p.id) &&
+  const screen = transition && us.filter(p => !marks?.has(p) && !skipIds.has(p.id) && !closerIds.has(p.id) &&
     !p.sentOff && !p.sliding && !p.celebrating && p.slideRecoverTimer <= 0 &&
     ["DM","CM"].includes(classifyFootballRole(p)))
     .sort((a,b) => a.distTo(ball.x+7*towardsGoal,ball.z*.55)-b.distTo(ball.x+7*towardsGoal,ball.z*.55))[0];
@@ -803,9 +810,17 @@ export function updateTeamAI(
     if (p.hasBall && p.reception && p.firstTouchTimer > 0 && !extras?.setPiece) {
       target = {x:p.x+p.reception.x*2.4, z:p.z+p.reception.z*2.4};
     }
+    const run = p.supportRun && !joining && !breakForward && !thirdRun && !boxRun && !p.hasBall;
+    if (run) target=runTarget(p,legalDepth);
     const mark = marks?.get(p);
     if (mark) {
       const track = trackForward(p, mark, ball, liveLine, !!flight);
+      // Midfielders and full-backs track from the runner’s current depth.
+      if (!p.slot.includes("CB")) {
+        const lead = .12+.33*aw;
+        track.x=mark.x+mark.vx*lead+towardsGoal*1.45;
+        track.z=mark.z+mark.vz*lead-clamp(mark.z*.08,-1.25,1.25);
+      }
       const weight = flight || mark.vx*towardsGoal > 2 ? .9 + .09*aw : .63 + .28*aw;
       target.x += (track.x - target.x) * weight;
       target.z += (track.z - target.z) * weight;
@@ -828,7 +843,7 @@ export function updateTeamAI(
     if (onBall && !onBall.isGK && !p.hasBall && !extras?.setPiece && classifyFootballRole(p) === "CF") {
       const limit = Math.max(0, line, ball.x * attackSign);
       recovering = p.x * attackSign > limit;
-      if (!recovering && !wideAttack && !breakForward && !thirdRun && limit > 6 &&
+      if (!recovering && !run && !wideAttack && !breakForward && !thirdRun && limit > 6 &&
           p.x*attackSign > limit-8 && target.x*attackSign > limit-5) {
         target.z = bendAroundMarker(p, them, target.z, aw);
       }
@@ -894,7 +909,7 @@ export function updateTeamAI(
     const overlapEnergyOk = dropRole === "FB" ? p.energy.value > 0.06 : p.energy.value > 0.12;
     const wantSprint =
       (energyOk &&
-        (((boxRun || breakForward || thirdRun || joining) && dist > 4 && (target.x - p.x) * attackSign > 0) ||
+        (((run || boxRun || breakForward || thirdRun || joining) && dist > 4 && (target.x - p.x) * attackSign > 0) ||
           urgent || (recovering && dist > 3) || (mark && dist > 4.5) ||
           (far && defending) ||
           wideDrop ||
@@ -911,7 +926,8 @@ export function updateTeamAI(
     // Side-step while tracking a nearby forward. Turn and sprint on a break.
     const jockey = !!mark && dist < 4.5 && !wantSprint && p.speed < 5;
     movePlayer(p, dt, dx, dz, wantSprint || fbLag > 10, shield || jockey, {
-      facingHints: jockey ? [{dirX:ball.x-p.x,dirZ:ball.z-p.z,priority:55}] : undefined,
+      facingHints: jockey || (run && p.supportRun?.kind==="check" && dist<2.5)
+        ? [{dirX:ball.x-p.x,dirZ:ball.z-p.z,priority:55}] : undefined,
       hasBall: p.hasBall,
       pressure: 0,
       ...moveEx,
