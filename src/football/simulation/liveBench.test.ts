@@ -1530,6 +1530,39 @@ describe("watching a live fixture", () => {
     } finally { m.dispose(); }
   });
 
+  it.each(["slide","chest"] as const)("slides the scorer and teammates in sequence for %s",async kind=>{
+    const m=await watchFixture();
+    try {
+      m.startPlay();
+      m.autoplay=false;
+      const [scorer,first,second]=m.home.players.filter(p=>!p.isGK);
+      m.ball.lastTouchId=scorer.id;
+      m["registerGoal"]("home");
+      Object.assign(scorer,{x:33,z:21,facing:Math.PI/2,vx:0,vz:0,
+        celebrationKind:kind==="chest"?"chest":"arms",runTargetX:34,runTargetZ:21});
+      Object.assign(first,{x:31,z:22,vx:0,vz:0});
+      Object.assign(second,{x:30,z:19,vx:0,vz:0});
+      const input=new InputIntent();
+      input.celebrateB=kind==="slide";
+      for(let i=0;i<6;i++) m["updateCelebration"](1/60,input);
+      expect(first.celebrationKind).not.toBe(kind);
+      for(let i=0;i<40;i++) m["updateCelebration"](1/60,input);
+      expect(first.celebrationKind).toBe(kind);
+      expect(second.celebrationKind).toBe(kind);
+      expect(first.celebrationPoseTime).toBeGreaterThan(second.celebrationPoseTime);
+      expect(first.speed).toBeGreaterThan(1);
+      expect(second.speed).toBeGreaterThan(1);
+      for(let i=0;i<58;i++) m["updateCelebration"](1/60,input);
+      expect(scorer.x).toBeGreaterThan(37);
+      expect(scorer.speed).toBeCloseTo(0);
+      expect(first.x).toBeGreaterThan(34);
+      expect(m.home.gk().celebrating).toBe(false);
+      expect(m.away.players.every(p=>!p.celebrating)).toBe(true);
+      m["updateCelebration"](1/60,Object.assign(new InputIntent(),{moveX:-1}));
+      expect(first.celebrationKind).not.toBe(kind);
+    } finally {m.dispose();}
+  });
+
   it("breaks an automatic slide, keeps the pack following and walks defenders back",async()=>{
     const m = await watchFixture();
     try {

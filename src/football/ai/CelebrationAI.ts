@@ -1,5 +1,6 @@
 import { clamp } from "../../core/math";
 import type { Ball } from "../ball/Ball";
+import { applyPitchBounds } from "../players/PlayerMovement";
 import { turnFacingToward } from "../players/FacingControl";
 import { BALL_RADIUS, GOAL_WIDTH, HALF_LENGTH, HALF_WIDTH } from "../constants";
 import type { Player } from "../players/Player";
@@ -198,4 +199,34 @@ export function retrieveGoalBall(p: Player, ball: Ball, dt: number): void {
   ball.x += (p.x + reach*Math.sin(p.facing) - ball.x)*blend;
   ball.z += (p.z + reach*Math.cos(p.facing) - ball.z)*blend;
   ball.y = BALL_RADIUS + u*(1.08-BALL_RADIUS);
+}
+
+/** Find a clear lane, then coast to rest as the player finishes the pose. */
+export function slideCelebration(p: Player, dt: number, leader: Player = p): void {
+  const duration = p.celebrationKind === "chest" ? 1.35 : 1.15;
+  const t = p.celebrationPoseTime;
+  if (t === 0) {
+    const distance = (leader === p ? 4.3 : 3.6) + clamp(p.speed/10,0,1);
+    const heading = leader === p && p.speed > 1 ? Math.atan2(p.vx,p.vz) : leader.facing;
+    // Search either side of the approach so a slide can turn along the line.
+    for (let i=0;i<=24;i++) {
+      const angle = heading + (i%2 ? 1 : -1)*Math.ceil(i/2)*Math.PI/12;
+      const dx = distance*Math.sin(angle), dz = distance*Math.cos(angle);
+      if (Math.abs(p.x+dx)>HALF_LENGTH-.65 || Math.abs(p.z+dz)>HALF_WIDTH-.65) continue;
+      p.facing = angle;
+      p.vx = 2*dx/duration;
+      p.vz = 2*dz/duration;
+      break;
+    }
+  }
+  // Integrate constant friction over the portion of the frame still moving.
+  const remaining = Math.max(0,duration-t);
+  const step = Math.min(dt,remaining);
+  const ratio = remaining > 0 ? (remaining-step)/remaining : 0;
+  p.x += p.vx*step*(1+ratio)/2;
+  p.z += p.vz*step*(1+ratio)/2;
+  p.vx *= ratio;
+  p.vz *= ratio;
+  p.celebrationPoseTime += dt;
+  applyPitchBounds(p);
 }

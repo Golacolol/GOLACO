@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   celebrateAI,
+  slideCelebration,
   celebrationStaysPut,
   celebrationTarget,
   CELEBRATION_ROUTINES,
@@ -62,4 +63,22 @@ describe("goal celebration variety", () => {
     expect(mate.celebrating).toBe(true);
     expect(Math.hypot(st.runTargetX - st.x, st.runTargetZ - st.z)).toBeGreaterThan(2);
   });
+});
+
+it.each([30,60,120])("slides into open grass from either corner at %i Hz",hz=>{
+  for (const sign of [-1,1]) {
+    const p=striker();
+    const x=sign*(HALF_LENGTH-.7),z=sign*(HALF_WIDTH-.7);
+    Object.assign(p,{x,z,facing:sign===1?Math.PI/4:-3*Math.PI/4,celebrationKind:"slide"});
+    let speed=Infinity;
+    for(let i=0;i<2*hz;i++) {
+      slideCelebration(p,1/hz);
+      expect(p.speed).toBeLessThanOrEqual(speed);
+      expect(Math.abs(p.x)).toBeLessThan(HALF_LENGTH);
+      expect(Math.abs(p.z)).toBeLessThan(HALF_WIDTH);
+      speed=p.speed;
+    }
+    expect(speed).toBe(0);
+    expect(p.distTo(x,z)).toBeCloseTo(4.3);
+  }
 });
