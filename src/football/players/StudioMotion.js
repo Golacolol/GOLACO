@@ -351,6 +351,20 @@ export function applyStudioMotion(p,r,dt){
   for(const calf of [r.leftCalf,r.rightCalf]) ankle(calf).rotation.set(0,0,0)
   const holding=p.isGK&&p.hasBall&&!p.keeperAtFeet
   if(!holding) catches.delete(p)
+  if(p.celebrating && p.speed>.45 && (p.celebrationKind==='retrieve' ||
+    (!p.celebrationPoseTime && (p.celebrationKind==='salute'||p.celebrationKind==='chest')))){
+    locomotion(p,r,dt)
+    if(p.celebrationKind==='salute'){
+      r.rightArm.rotation.set(-3.08+.045*Math.sin(p.stridePhase),0,.21)
+      r.rightFore.rotation.x=-.13
+    } else if(p.celebrationKind==='retrieve' && p.celebrationPoseTime>0){
+      r.torso.rotation.set(.1,0,0)
+      r.leftArm.rotation.set(-.48,0,.19)
+      r.rightArm.rotation.set(-.48,0,-.19)
+      r.leftFore.rotation.x=r.rightFore.rotation.x=-1.38
+    }
+    return
+  }
   if(p.sliding||p.slideRecoverTimer>0||p.celebrating||p.getUpTimer>0||p.pokeTimer>0) return
   if(p.throwTimer>0){
     footballAction(r,'Throw-in',p.throwPreparing?0:1-p.throwTimer/.58)

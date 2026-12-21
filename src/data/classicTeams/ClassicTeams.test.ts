@@ -6,6 +6,7 @@ import { resolveAttributesDetailed, deriveOverall, validatePlayerAttributes } fr
 import { GameDatabase } from "../../core/Database";
 import { SaveManager } from "../../core/SaveManager";
 import { DEFAULT_TEAM_ID } from "../../football/constants";
+import { buildMenuTeamOptions } from "../../ui/menuTeamSelect";
 import { LEAGUE_LABEL } from "../../ui/MatchSetup";
 import {
   eligibleTeamPool,
@@ -19,8 +20,23 @@ import {
 } from "../../football/simulation/MatchSimulationLab";
 
 describe("Classic Teams V4 expansion", () => {
-  it("defines exactly 112 classic teams", () => {
-    expect(CLASSIC_TEAM_DEFINITIONS).toHaveLength(112);
+  it("defines exactly 113 classic teams", () => {
+    expect(CLASSIC_TEAM_DEFINITIONS).toHaveLength(113);
+  });
+
+  it("loads Falmouth Town on the Classics dial with a full match squad at Bickland Park", async () => {
+    const db = await GameDatabase.load(new SaveManager());
+    const id = "classic_falmouth_town_2026_27";
+    const team = db.getTeam(id);
+    expect(buildMenuTeamOptions([team])).toMatchObject([{ group: "CLASSIC", label: "Falmouth Town AFC", eraLabel: "26-27" }]);
+    expect(db.getStadium(team.defaultStadiumId)).toMatchObject({ name: "Bickland Park", standConfiguration: "four" });
+    const squad = db.getSquad(id);
+    expect(squad).toHaveLength(23);
+    const starters = db.getLineup(undefined,id).starters.map(row => row.playerId);
+    expect(starters).toHaveLength(11);
+    expect(squad.filter(p => starters.includes(p.player.id))).toHaveLength(11);
+    expect(squad.find(p => p.membership.captain)?.player.name).toBe("Jared Sims");
+    expect(db.nextFixture(id, true).awayTeamId).not.toBe(id);
   });
 
   it("keeps the original 11 display names and adds the V2 set", () => {
@@ -256,7 +272,7 @@ describe("Classic Teams V4 expansion", () => {
     expect(db.getTeam("classic_liverpool_1987_88").awayKit).toBeDefined();
   });
 
-  it("gives non-Plymouth classic homes the deluxe bowl; Home Park stays four-stand", async () => {
+  it("keeps Home Park and Bickland Park four-stand and other classic grounds deluxe", async () => {
     const save = new SaveManager();
     const db = await GameDatabase.load(save);
     expect(db.getStadium("home_park").standConfiguration).toBe("four");
@@ -264,7 +280,7 @@ describe("Classic Teams V4 expansion", () => {
       "four",
     );
     for (const def of CLASSIC_TEAM_DEFINITIONS) {
-      if (def.teamId.includes("plymouth_argyle")) continue;
+      if (def.teamId.includes("plymouth_argyle") || def.stadiumId === "bickland_park") continue;
       expect(
         db.getStadium(def.stadiumId).standConfiguration,
         `${def.displayName} @ ${def.stadiumId}`,
@@ -301,7 +317,7 @@ describe("Match Simulation Lab pools", () => {
     const save = new SaveManager();
     const db = await GameDatabase.load(save);
     const classicPool = eligibleTeamPool(db, { includeCurrentTeams: false, includeClassicTeams: true });
-    expect(classicPool.length).toBe(112);
+    expect(classicPool.length).toBe(113);
     expect(classicPool.every((t) => isClassicTeamId(t.id))).toBe(true);
     expect(resolveSimulationMode({
       matchCount: 1,

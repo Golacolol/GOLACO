@@ -56,7 +56,7 @@ export class Player {
   hasBall = false;
   celebrating = false;
   disappointment = 0;
-  celebrationKind: "arms" | "slide" | "jump" | "team" | "point" | "knee" | "none" = "none";
+  celebrationKind: "salute" | "chest" | "retrieve" | "arms" | "slide" | "jump" | "team" | "point" | "knee" | "none" = "none";
   celebrationPoseTime = 0;
   celebrationSlot = -1;
   windUp = 0;

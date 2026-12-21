@@ -242,12 +242,12 @@ export class GameDatabase {
     this.applyClassicDeluxeStadiums();
   }
 
-  /** Non-Plymouth classic homes use the wrap-around deluxe bowl. */
+  /** Keep the local grounds at their authored scale. */
   private applyClassicDeluxeStadiums(): void {
     for (const def of CLASSIC_TEAM_DEFINITIONS) {
       if (def.teamId.includes("plymouth_argyle") || def.stadiumId === "home_park") continue;
       const stadium = this.stadiums.get(def.stadiumId);
-      if (!stadium || stadium.standConfiguration === "deluxe") continue;
+      if (!stadium || stadium.venueType === "SMALL_STADIUM" || stadium.standConfiguration === "deluxe") continue;
       this.stadiums.set(def.stadiumId, { ...stadium, standConfiguration: "deluxe" });
     }
   }

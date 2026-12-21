@@ -1,5 +1,7 @@
 import { clamp } from "../../core/math";
-import { HALF_LENGTH, HALF_WIDTH } from "../constants";
+import type { Ball } from "../ball/Ball";
+import { turnFacingToward } from "../players/FacingControl";
+import { BALL_RADIUS, GOAL_WIDTH, HALF_LENGTH, HALF_WIDTH } from "../constants";
 import type { Player } from "../players/Player";
 import { celebrationCorner } from "./KickOff";
 
@@ -13,8 +15,10 @@ export const CELEBRATION_ROUTINES = [
   "knee",
   "point",
   "group",
+  "salute",
+  "chest",
 ] as const;
-export type CelebrationRoutine = (typeof CELEBRATION_ROUTINES)[number];
+export type CelebrationRoutine = (typeof CELEBRATION_ROUTINES)[number] | "retrieve";
 
 export function pickCelebrationRoutine(rng: () => number = Math.random): CelebrationRoutine {
   const i = Math.min(CELEBRATION_ROUTINES.length - 1, Math.floor(rng() * CELEBRATION_ROUTINES.length));
@@ -27,6 +31,14 @@ export function celebrationTarget(scorer: Player, routine: CelebrationRoutine): 
   const farTouch = (scorer.z >= 0 ? -1 : 1) * (HALF_WIDTH - 1.4);
   const goalX = scorer.oppGoalX();
 
+  if (routine === "retrieve") return { x: goalX, z: 0 };
+  if (routine === "salute" || routine === "chest") {
+    const flank = Math.abs(scorer.z) > HALF_WIDTH - 14 ? -Math.sign(nearTouch) : Math.sign(nearTouch);
+    return {
+      x: clamp(scorer.x - attack * (routine === "salute" ? 11 : 4), -HALF_LENGTH + 4, HALF_LENGTH - 4),
+      z: scorer.z + flank * (routine === "salute" ? 13 : 10),
+    };
+  }
   if (routine === "corner") return celebrationCorner(scorer);
 
   if (routine === "crowd") {
@@ -79,6 +91,7 @@ export function celebrationStaysPut(routine: CelebrationRoutine): boolean {
 }
 
 function defaultPose(routine: CelebrationRoutine): Player["celebrationKind"] {
+  if (routine === "salute" || routine === "chest" || routine === "retrieve") return routine;
   if (routine === "slide" || routine === "knee" || routine === "point") return routine;
   if (routine === "byline") return "jump";
   if (routine === "channel" || routine === "group") return "team";
@@ -89,8 +102,9 @@ export function celebrateAI(
   scorer: Player,
   teammates: Player[],
   rng: () => number = Math.random,
+  retrieve = false,
 ): CelebrationRoutine {
-  const routine = pickCelebrationRoutine(rng);
+  const routine = retrieve ? "retrieve" : pickCelebrationRoutine(rng);
   const target = celebrationTarget(scorer, routine);
   scorer.celebrating = true;
   scorer.celebrationSlot = -1;
@@ -102,6 +116,8 @@ export function celebrateAI(
   scorer.desiredX = target.x;
   scorer.desiredZ = target.z;
   scorer.celebrationKind = defaultPose(routine);
+
+  if (retrieve) return routine; // Everyone else heads straight to the restart.
 
   const pack = teammates
     .filter((p) => p.id !== scorer.id && !p.sentOff && !p.isGK && p.distTo(scorer.x, scorer.z) < 30)
@@ -149,4 +165,37 @@ export function clearCelebration(players: Player[]): void {
     p.celebrationPoseTime = 0;
     p.celebrationSlot = -1;
   }
+}
+
+// The normal movement boundary stops short of the line. Only during this
+// dead-ball routine can the scorer enter the net, through the goal mouth.
+export function retrieveGoalBall(p: Player, ball: Ball, dt: number): void {
+  const carry = p.celebrationPoseTime > 0;
+  const mouth = GOAL_WIDTH / 2 - .65;
+  const wide = !carry && Math.abs(p.z) > mouth + .15;
+  const x = carry ? 0 : wide ? p.oppGoalX() - p.attackSign : ball.x - .46 * p.attackSign;
+  const z = carry ? 0 : clamp(ball.z, -mouth, mouth);
+  const gap = p.distTo(x,z);
+  const ready = !carry && !wide && gap < .17 && ball.y < .4;
+  if (carry || ready) p.celebrationPoseTime += dt;
+  const t = p.celebrationPoseTime;
+  const speed = t > 0 && t < 1 ? 0 : Math.min(8.6, gap * 5, p.speed + dt * 16);
+  const rate = speed / Math.max(.01, gap);
+  p.vx = (x-p.x)*rate;
+  p.vz = (z-p.z)*rate;
+  p.x += p.vx * dt;
+  p.z += p.vz * dt;
+  if (t >= .65) turnFacingToward(p,-p.x,-p.z,dt);
+  else if (gap < .55 && !wide) turnFacingToward(p,ball.x-p.x,ball.z-p.z,dt);
+  else turnFacingToward(p,p.vx,p.vz,dt);
+  if (!t) return;
+  ball.vx = ball.vy = ball.vz = ball.spinX = ball.spinY = 0;
+  // Reach down before lifting, then cradle the ball against the running torso.
+  const lift = clamp((t-.32)/.42,0,1);
+  const u = lift*lift*(3-2*lift);
+  const reach = .49 - .14*u;
+  const blend = t >= .32 ? 1 : Math.min(1,dt*14);
+  ball.x += (p.x + reach*Math.sin(p.facing) - ball.x)*blend;
+  ball.z += (p.z + reach*Math.cos(p.facing) - ball.z)*blend;
+  ball.y = BALL_RADIUS + u*(1.08-BALL_RADIUS);
 }

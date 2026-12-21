@@ -19,6 +19,8 @@ export class TouchControls {
   private stick: number | null = null;
   private x = 0;
   private z = 0;
+  // Physical contact outlives an action cancelled on a change of possession.
+  private actionPointers = new Set<number>();
   private held = new Map<number, Action>();
   private taps = new Set<Action>();
   private releases = new Set<Action>();
@@ -78,15 +80,15 @@ export class TouchControls {
       const el = (e.target as HTMLElement).closest<HTMLElement>("button,.touch-pad");
       if (!el || el === this.fullscreen || this.root.hidden || e.button !== 0) return;
       e.preventDefault();
+      el.setPointerCapture(e.pointerId);
       if (el === this.pad && this.root.classList.contains("idle")) this.revealButton(this.fullscreen);
       if (el !== this.viewButton && el !== this.pauseButton) {
-        this.idle = 0;
-        this.root.classList.remove("idle", "asleep");
+        if (el !== this.pad) this.actionPointers.add(e.pointerId);
+        this.reveal(true);
       }
       if (el === this.pad) {
         if (this.stick !== null) return;
         this.stick = e.pointerId;
-        this.reveal(true);
         this.move(e);
       } else {
         const action = el.dataset.action as Action;
@@ -97,13 +99,13 @@ export class TouchControls {
         this.taps.add(action);
         el.classList.add("pressed");
       }
-      el.setPointerCapture(e.pointerId);
     });
     this.root.addEventListener("pointermove", e => {
       if (e.pointerId === this.stick) this.move(e);
     });
     for (const event of ["pointerup", "pointercancel", "lostpointercapture"] as const) {
       this.root.addEventListener(event, e => {
+        if (this.actionPointers.delete(e.pointerId) || this.stick === e.pointerId) this.idle = 0;
         if (this.stick === e.pointerId) this.centre();
         const action = this.held.get(e.pointerId);
         if (!action) return;
@@ -309,6 +311,7 @@ export class TouchControls {
   };
 
   private cancelButtons() {
+    this.actionPointers.clear();
     this.held.clear();
     this.durations.clear();
     this.taps.clear();
@@ -376,8 +379,7 @@ export class TouchControls {
       this.advance = false;
     }
     if (this.root.hidden) return;
-    const usingPad = this.stick !== null || (this.held.size > 0 &&
-      [...this.held.values()].some(action => action !== "view" && action !== "pause"));
+    const usingPad = this.stick !== null || this.actionPointers.size > 0;
     if (usingPad) this.idle = 0;
     else if (!this.pauseOnly && (this.idle += dt) >= 3) {
       if (this.pad.classList.contains("active")) this.reveal(false, this.idle);

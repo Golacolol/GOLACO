@@ -157,3 +157,31 @@ it("updates 22 independent rigs and follows match actions without moving the sim
   expect(keeper.mesh!.userData.rig.leftFore.rotation.x).toBeLessThan(-1.5)
   expect(keeper.vz).toBe(4)
 })
+
+it("keeps one arm aloft during a running salute and recovers from a prone slide", () => {
+  const player = kitPlayer(false, "#126532");
+  const rig = player.mesh!.userData.rig;
+  player.celebrating = true;
+  player.celebrationKind = "salute";
+  player.vx = 7;
+  const stride: number[] = [];
+  for (let i=0;i<38;i++) {
+    updatePlayerAnimation(player,1/60,i/60);
+    expect(rig.rightArm.rotation.x).toBeLessThan(-2.7);
+    stride.push(rig.leftLeg.rotation.x);
+  }
+  expect(Math.max(...stride)-Math.min(...stride)).toBeGreaterThan(.5);
+  player.celebrationKind = "chest";
+  player.vx = 0;
+  for (let i=1;i<=144;i++) {
+    player.celebrationPoseTime = i/60;
+    updatePlayerAnimation(player,1/60,i/60);
+    if (i === 55) {
+      expect(rig.torso.rotation.x).toBeGreaterThan(1.4);
+      expect(rig.bodyRoot.position.y).toBeLessThan(-.68);
+      expect(rig.leftLeg.rotation.x).toBeGreaterThan(1.4);
+    }
+  }
+  expect(rig.bodyRoot.position.y).toBeCloseTo(0,2);
+  expect(rig.torso.rotation.x).toBeCloseTo(0,2);
+});

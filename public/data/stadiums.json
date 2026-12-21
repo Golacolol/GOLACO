@@ -8048,5 +8048,35 @@
     "lightingPreset": "EVENING_FLOODLIGHT",
     "crowdDensity": 0.82,
     "audioProfile": "premier_stadium"
+  },
+  {
+    "id": "bickland_park",
+    "name": "Bickland Park",
+    "venueType": "SMALL_STADIUM",
+    "pitchLength": 105,
+    "pitchWidth": 68,
+    "standConfiguration": "four",
+    "crowdCapacity": 3572,
+    "crowdSections": [
+      { "id": "bickland_west", "support": "HOME", "stand": "west", "density": 0.66 },
+      { "id": "bickland_east", "support": "AWAY", "stand": "east", "density": 0.18 },
+      { "id": "bickland_north", "support": "HOME", "stand": "north", "density": 0.52 },
+      { "id": "bickland_south", "support": "HOME", "stand": "south", "density": 0.28 }
+    ],
+    "scoreboard": {
+      "type": "TRADITIONAL_SCOREBOARD",
+      "position": [0, 6.2, -38],
+      "rotation": [0, 0, 0],
+      "width": 8,
+      "height": 3.2
+    },
+    "floodlights": true,
+    "tunnel": true,
+    "benches": true,
+    "advertisingSetId": "community_default",
+    "environment": "park",
+    "lightingPreset": "DAY",
+    "crowdDensity": 0.38,
+    "audioProfile": "community"
   }
 ]

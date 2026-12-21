@@ -1445,6 +1445,41 @@ describe("watching a live fixture", () => {
     } finally { match.dispose(); }
   });
 
+  it.each(["home","away"] as const)("retrieves a late consolation goal for %s and heads to the centre", async side => {
+    const m = await watchFixture();
+    try {
+      m.startPlay();
+      m.autoplay = false;
+      m.userSide = side;
+      m.clock.elapsed = .8*m.clock.duration;
+      if (side === "home") m.awayScore = 2;
+      else m.homeScore = 2;
+      const scorer = m[side].players.find(p=>!p.isGK)!;
+      const sign = scorer.attackSign;
+      Object.assign(scorer, {x:sign*40,z:8});
+      Object.assign(m.ball, {x:sign*(HALF_LENGTH+.2), y:.8, z:-2, vx:sign*16, lastTouchId:scorer.id});
+      m["registerGoal"](side);
+      expect(scorer.celebrationKind).toBe("retrieve");
+      const idle = new InputIntent();
+      for (let i=0;i<240;i++) m.update(1/60,idle);
+      expect(scorer.celebrationPoseTime).toBeGreaterThan(.8);
+      expect(m.ball.y).toBeCloseTo(1.08);
+      expect(scorer.distTo(m.ball.x,m.ball.z)).toBeLessThan(.55);
+      expect(scorer.x*sign).toBeLessThan(HALF_LENGTH);
+      if (side === "home") {
+        for (let i=0;i<360;i++) m.update(1/60,idle);
+        expect(scorer.distTo(0,0)).toBeLessThan(5);
+      } else {
+        m.update(1/60,Object.assign(new InputIntent(),{moveZ:1}));
+        expect(scorer.celebrationKind).toBe("arms");
+        expect(m.ball.y).toBeLessThan(.2);
+      }
+      m.update(1/60,Object.assign(new InputIntent(),{skip:true}));
+      expect(m.state).toBe(FootballState.KICK_OFF);
+      expect(m.kickoffSide).not.toBe(side);
+    } finally { m.dispose(); }
+  });
+
   it("breaks an automatic slide, keeps the pack following and walks defenders back",async()=>{
     const m = await watchFixture();
     try {

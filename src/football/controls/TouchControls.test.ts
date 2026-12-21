@@ -310,6 +310,27 @@ describe("mobile match controls", () => {
     expect(frame().passHeld).toBe(true);
   });
 
+  it("waits for the last action finger even across possession changes", () => {
+    touch.sync(true,true,true);
+    const x = key("press"), circle = key("double");
+    frame(2.9);
+    pointer(x,"pointerdown",1);
+    pointer(circle,"pointerdown",2);
+    frame(4);
+    pointer(x,"pointerup",1);
+    touch.sync(true,false,true);
+    expect(frame(11).passHeld).toBe(false);
+    expect(actions.hidden).toBe(false);
+    expect(pad.classList.contains("active")).toBe(true);
+    pointer(circle,"pointercancel",2);
+    frame(2.9);
+    expect(actions.hidden).toBe(false);
+    frame(.2);
+    expect(actions.hidden).toBe(true);
+    frame(7);
+    expect(touch.root.classList.contains("asleep")).toBe(true);
+  });
+
   it("keeps the celebration stick separate from a tap to skip", () => {
     touch.setTapContext("goal");
     touch.sync(true,false,true);

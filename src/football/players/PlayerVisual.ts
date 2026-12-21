@@ -1100,7 +1100,32 @@ function animateTarget(player: Player, dt: number, _time: number): void {
     const swing = t > 0 ? 0 : Math.sin(player.stridePhase) * amp;
     player.y = Math.abs(swing) * .04;
     const wave = Math.sin(t * 4.2);
-    if (!t) {
+    if (pose === "retrieve" && t > 0) {
+      const bend = smooth(t/.32) * (1-smooth((t-.32)/.42));
+      rig.bodyRoot.position.y = -.81*(1-Math.cos(.94*bend));
+      rig.leftArm.rotation.z = .19;
+      rig.rightArm.rotation.z = -.19;
+      poseLimbs({la:-.48-.6*bend, ra:-.48-.6*bend, lf:1.38-1.23*bend, rf:1.38-1.23*bend,
+        ll:-.91*bend,rl:-1.03*bend,lc:1.83*bend,rc:1.76*bend,lean:.1+1.07*bend,headPitch:.24-.49*bend});
+    } else if (pose === "salute") {
+      poseLimbs({la:.1+swing*.8,ra:-2.93+.06*wave,lf:1.2,rf:.15,ll:-swing,rl:swing,lean:t ? .02 : .13,headPitch:-.16});
+      rig.rightArm.rotation.z = .22;
+    } else if (pose === "chest" && t > 0) {
+      const flat = smooth(t/.38)*(1-smooth((t-1.35)/.72));
+      const push = Math.sin(Math.PI*clamp((t-1.32)/.78,0,1));
+      // Keep the knees and boots above the turf as the leading leg folds under.
+      const left = 1.53*flat-1.08*push, right = 1.53*flat-.52*push;
+      const leftKnee = (.36+.17*wave)*flat+1.55*push;
+      const rightKnee = (.36-.17*wave)*flat+1.15*push;
+      const support = (hip: number, knee: number) =>
+        .43*Math.cos(hip) + Math.max(0, .38*Math.cos(hip+knee)) - .81;
+      rig.bodyRoot.position.y = Math.max(-.72*flat-.1*push, support(left,leftKnee), support(right,rightKnee));
+      rig.leftArm.rotation.z = -.48*flat;
+      rig.rightArm.rotation.z = .48*flat;
+      poseLimbs({la:-2.91*flat+1.48*push,ra:-2.91*flat+1.48*push,
+        lf:.12+.78*push,rf:.12+.78*push,ll:left,rl:right,lc:leftKnee,rc:rightKnee,
+        lean:1.49*flat+.34*push,headPitch:-.64*flat});
+    } else if (!t) {
       // Keep running until the jump or slide actually begins.
       rig.leftArm.rotation.z = -1.18;
       rig.rightArm.rotation.z = 1.18;

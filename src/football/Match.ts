@@ -15,7 +15,7 @@ import type { FixtureRecord, KitChoice, TeamKit } from "../data/schema";
 import type { MiTeamSave } from "../core/SaveManager";
 import { MITEAM_TEAM_ID } from "../core/SaveManager";
 import { resolveMiTeamPlayerKit } from "./miteam/MiTeam";
-import { celebrateAI, celebrationSpot, celebrationStaysPut, clearCelebration, concedeReaction, type CelebrationRoutine } from "./ai/CelebrationAI";
+import { celebrateAI, retrieveGoalBall, celebrationSpot, celebrationStaysPut, clearCelebration, concedeReaction, type CelebrationRoutine } from "./ai/CelebrationAI";
 import {
   updateGoalkeeper,
   decideKeeperDistribution,
@@ -5800,7 +5800,10 @@ export class Match {
       p.vx *= .72;
       p.vz *= .72;
     }
-    this.celebrationRoutine = celebrateAI(this.celebrationLeader, scorers);
+    const margin = team === "home" ? this.homeScore - this.awayScore : this.awayScore - this.homeScore;
+    const late = this.clock.elapsed >= .75 * this.clock.duration;
+    const retrieve = margin < 0 && (late || Math.random() < .5);
+    this.celebrationRoutine = celebrateAI(this.celebrationLeader, scorers, Math.random, retrieve);
     concedeReaction(conceders);
     for (const team of [conceders, scorers]) {
       for (const [p, target] of kickOffPositions(team, team === conceders, true)) {
@@ -5817,6 +5820,7 @@ export class Match {
   }
 
   private advanceGoalBall(dt: number): void {
+    if (this.celebrationLeader?.celebrationKind === "retrieve" && this.celebrationLeader.celebrationPoseTime > 0) return;
     const impact = stepScoredBall(this.ball, dt);
     if (impact > 0) this.stadium.hitNet(this.ball.x, this.ball.y, this.ball.z, impact);
   }
@@ -5828,6 +5832,7 @@ export class Match {
     if (!scorer) { this.endCelebration(); return; }
     const user = scorer.side === this.userSide && !this.autoplay;
     const steering = user && Math.hypot(intent.moveX, intent.moveZ) > .14;
+    const fetching = scorer.celebrationKind === "retrieve";
     if (steering) {
       if (!this.manualCelebration) {
         // Rejoin even if a previous automatic pose or huddle already ended.
@@ -5854,6 +5859,10 @@ export class Match {
         this.celebrationSteered = true;
       }
     }
+    if (fetching && scorer.celebrationKind !== "retrieve") {
+      this.ball.y = BALL_RADIUS;
+      applyPitchBounds(scorer);
+    }
     const moveEx = { ...this.moveExtras(), drainMul: 0 };
     const elapsed = this.celebrationElapsed;
     const regroup = (p: Player) => {
@@ -5875,12 +5884,15 @@ export class Match {
     };
     const stay = celebrationStaysPut(this.celebrationRoutine);
     const distance = scorer.distTo(scorer.runTargetX, scorer.runTargetZ);
-    const sliding = scorer.celebrationKind === "slide";
+    const chest = scorer.celebrationKind === "chest";
+    const sliding = chest || scorer.celebrationKind === "slide";
     const arrived = scorer.celebrationPoseTime > 0 || (stay && elapsed > 1.25) ||
       this.celebrationSteered || distance < (sliding ? 3.2 : 1.3);
     const returning = !this.celebrationSteered && (this.celebrationTime < 2.6 ||
       scorer.celebrationPoseTime > 2.9 || !scorer.celebrating);
-    if (returning) {
+    if (scorer.celebrationKind === "retrieve") {
+      retrieveGoalBall(scorer, this.ball, dt);
+    } else if (returning) {
       scorer.celebrating = false;
       regroup(scorer);
     } else if (steering) {
@@ -5891,8 +5903,9 @@ export class Match {
       movePlayer(scorer,dt,scorer.runTargetX-scorer.x,scorer.runTargetZ-scorer.z,true,false,moveEx);
     } else {
       scorer.celebrationPoseTime += dt;
-      const glide = sliding && scorer.celebrationPoseTime < .94;
-      const decay = glide ? Math.exp(-dt * 2.8) : 0;
+      const glide = sliding && scorer.celebrationPoseTime < (chest ? 1.38 : .94);
+      const drag = chest ? (scorer.celebrationPoseTime < .28 ? .65 : 3.4) : 2.8;
+      const decay = glide ? Math.exp(-dt * drag) : 0;
       scorer.vx *= decay;
       scorer.vz *= decay;
       scorer.x += scorer.vx * dt;
@@ -5912,7 +5925,8 @@ export class Match {
         regroup(p);
         continue;
       }
-      const spot = celebrationSpot(scorer, p.celebrationSlot, this.manualCelebration && scorer.speed > .5);
+      const following = this.manualCelebration || chest || scorer.celebrationKind === "salute";
+      const spot = celebrationSpot(scorer, p.celebrationSlot, following && scorer.speed > .5);
       const dx = spot.x - p.x, dz = spot.z - p.z;
       const gap = Math.hypot(dx,dz);
       if (gap > .38) {

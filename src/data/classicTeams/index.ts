@@ -43,6 +43,7 @@ import { CLASSIC_MANUTD_1992_93 } from "./teams/manutd199293";
 import { CLASSIC_LIVERPOOL_2007_08 } from "./teams/liverpool200708";
 import { CLASSIC_TOTTENHAM_1990_91 } from "./teams/tottenham199091";
 import { CLASSIC_CHELSEA_1996_97 } from "./teams/chelsea199697";
+import { CLASSIC_FALMOUTH_TOWN_2026_27 } from "./teams/falmouthTown202627";
 import { CLASSIC_V4_DEFINITIONS } from "./v4Expansion";
 
 export * from "./types";
@@ -137,6 +138,7 @@ export const CLASSIC_TEAM_DEFINITIONS: ClassicTeamDefinition[] = [
   CLASSIC_TOTTENHAM_1990_91,
   CLASSIC_CHELSEA_1996_97,
   ...CLASSIC_V4_DEFINITIONS,
+  CLASSIC_FALMOUTH_TOWN_2026_27,
 ];
 
 export function getClassicTeamDefinitions(): ClassicTeamDefinition[] {
