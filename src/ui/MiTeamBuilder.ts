@@ -101,11 +101,17 @@ function escapeAttr(s: string): string {
 
 export type MiTeamBuilderAction = "back" | "start" | "deleted";
 
+// Fit the taller sealed foil and reserve a separate row for touch controls.
+export function packArtScale(width: number, height: number): number {
+  return Math.max(0, Math.min(1, (width - 10) / 320, (height - 54) / 458));
+}
+
 /**
  * Formation-like MiTeam pack builder: PLAYER SELECT / TEAM SELECT / MITEAM options.
  */
 export class MiTeamBuilder {
   readonly root: HTMLElement;
+  private packObserver?: ResizeObserver;
   private db!: GameDatabase;
   private save!: SaveManager;
   private filter: MiTeamPoolFilter = { kind: "all" };
@@ -143,6 +149,7 @@ export class MiTeamBuilder {
   }
 
   hide(): void {
+    this.packObserver?.disconnect();
     this.root.classList.remove("open");
     this.root.style.display = "none";
     window.removeEventListener("keydown", this.onWindowKeyDown);
@@ -978,6 +985,18 @@ export class MiTeamBuilder {
         </div>
       </div>
     `;
+
+    this.packObserver?.disconnect();
+    const well = this.root.querySelector<HTMLElement>(".miteam-pack-well");
+    if (well && !this.cardEditing && typeof ResizeObserver !== "undefined") {
+      this.packObserver ??= new ResizeObserver(([entry]) => {
+        if (!entry) return;
+        const { width, height } = entry.contentRect;
+        const host = entry.target as HTMLElement;
+        host.style.setProperty("--pack-scale", String(packArtScale(width, height)));
+      });
+      this.packObserver.observe(well);
+    }
 
     if (this.controlMode === "PLAYER" && !this.cardEditing) {
       const card = this.root.querySelector<HTMLElement>(".player-card");

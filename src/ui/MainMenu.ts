@@ -123,6 +123,10 @@ export class MainMenu {
     this.root.className = "menu-screen";
     this.rolls = new MenuDialDrag(this.root);
     parent.appendChild(this.root);
+    window.visualViewport?.addEventListener("resize", this.fitViewport);
+    window.addEventListener("resize", this.fitViewport);
+    document.addEventListener("fullscreenchange", this.refitFullscreen);
+    document.addEventListener("webkitfullscreenchange", this.refitFullscreen);
     this.hide();
   }
 
@@ -137,6 +141,7 @@ export class MainMenu {
   ): void {
     this.rolls.resetBindings();
     this.root.hidden = false;
+    this.fitViewport();
     this.timeOfDay = view.timeOfDay;
     this.weather = clampWeatherForTime(this.timeOfDay,view.weather ?? "MILD");
     this.gameplayMode = view.gameplayMode;
@@ -294,6 +299,31 @@ export class MainMenu {
     scheduleFitMenuLabels(this.root);
   }
 
+  private viewportFrame = 0;
+
+  private fitViewport = () => {
+    if (this.root.hidden) return;
+    const viewport = window.visualViewport;
+    if (viewport && viewport.scale !== 1) return;
+    const height = Math.min(window.innerHeight, viewport?.height || window.innerHeight);
+    this.root.style.setProperty("--visible-menu-height", Math.floor(height) + "px");
+  };
+
+  private refitFullscreen = () => {
+    if (this.root.hidden) return;
+    this.fitViewport();
+    // WebKit can report the old viewport during fullscreenchange.
+    cancelAnimationFrame(this.viewportFrame);
+    this.viewportFrame = requestAnimationFrame(() => {
+      this.viewportFrame = requestAnimationFrame(() => {
+        if (this.root.hidden) return;
+        this.fitViewport();
+        this.root.scrollTop = 0;
+        fitMenuLabels(this.root);
+      });
+    });
+  };
+
   /** Re-fit title / club line whenever the hero column gains a real width (show, resize). */
   private observeFitTargets(): void {
     if (typeof ResizeObserver === "undefined") {
@@ -310,6 +340,10 @@ export class MainMenu {
   }
 
   setPanel(panel: MenuPanel, fade = true, clubLeague?: EnglishLeague): void {
+    if (this.panel === "menu" && panel !== "menu") {
+      const height = this.root.querySelector<HTMLElement>(".menu-list")?.offsetHeight;
+      if (height) this.root.style.setProperty("--original-menu-height", height + "px");
+    }
     if (panel === "league" || panel === "fixtures") this.leagueFixturesTab = panel;
     if (panel === "menu") {
       this.predictionsMode = "predict";
@@ -794,6 +828,7 @@ export class MainMenu {
   /** Freeze dials and drop any pending club commit (call when leaving the menu / starting a match). */
   lockTeamSelect(): void {
     this.teamSelectLocked = true;
+    this.rolls.cancel();
     if (this.clubCommitTimer) {
       clearTimeout(this.clubCommitTimer);
       this.clubCommitTimer = null;
@@ -893,6 +928,7 @@ export class MainMenu {
     this.oppositionCommitTimer = setTimeout(() => {
       this.oppositionCommitTimer = null;
       if (this.teamSelectLocked) return;
+      if (this.rolls.selecting) return this.scheduleOppositionCommit(teamId);
       this.onOppositionChange?.(teamId);
     }, 140);
   }
@@ -1018,6 +1054,7 @@ export class MainMenu {
     this.clubCommitTimer = setTimeout(() => {
       this.clubCommitTimer = null;
       if (this.teamSelectLocked) return;
+      if (this.rolls.selecting) return this.scheduleClubCommit(teamId);
       this.pendingTeamId = null;
       this.onClubChange?.(teamId);
     }, 140);
@@ -1038,6 +1075,12 @@ export class MainMenu {
   }
 
   dispose(): void {
+    window.visualViewport?.removeEventListener("resize", this.fitViewport);
+    window.removeEventListener("resize", this.fitViewport);
+    document.removeEventListener("fullscreenchange", this.refitFullscreen);
+    document.removeEventListener("webkitfullscreenchange", this.refitFullscreen);
+    cancelAnimationFrame(this.viewportFrame);
+    this.rolls.cancel();
     if (this.clubCommitTimer) clearTimeout(this.clubCommitTimer);
     if (this.oppositionCommitTimer) clearTimeout(this.oppositionCommitTimer);
     this.fitObserver?.disconnect();
@@ -1221,13 +1264,17 @@ function escapeHtml(s: string): string {
   return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 }
 
-/** Double-rAF so flex widths / web fonts settle before measuring; refit after fonts load. */
+// A fast flick can cross several clubs per frame. Measure the final labels once.
+const pendingMenuFits = new WeakSet<HTMLElement>();
 function scheduleFitMenuLabels(root: HTMLElement): void {
+  if (pendingMenuFits.has(root)) return;
+  pendingMenuFits.add(root);
   requestAnimationFrame(() => {
-    requestAnimationFrame(() => fitMenuLabels(root));
+    pendingMenuFits.delete(root);
+    fitMenuLabels(root);
   });
   const fonts = document.fonts;
-  if (fonts?.ready) {
+  if (fonts?.status === "loading") {
     void fonts.ready.then(() => {
       if (root.isConnected) fitMenuLabels(root);
     });

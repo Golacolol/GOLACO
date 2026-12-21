@@ -6344,3 +6344,113 @@ table .portrait { width: 36px; height: 36px; margin: 0; }
 @keyframes restart-in {
   from { opacity: 0; transform: translate(-50%, -4px); }
 }
+
+/* The menu list defines the original panel height. Scroll long content inside it. */
+@media (min-width: 641px) and (min-height: 541px) {
+  .menu-shell.panel-open {
+    align-items: stretch;
+    --menu-panel-height: var(--original-menu-height, 500px);
+  }
+}
+
+/* Keep both columns inside the visible landscape viewport on first paint,
+   including while the browser toolbar or the web fonts are settling. */
+@media (orientation: landscape) and (max-height: 540px) {
+  .menu-screen {
+    height: min(100dvh, var(--visible-menu-height, 100dvh));
+    padding-block: max(4px, env(safe-area-inset-top)) max(4px, env(safe-area-inset-bottom));
+  }
+  .menu-screen .menu-shell {
+    height: min(100%, 500px);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: minmax(0, 1fr);
+    align-items: stretch;
+  }
+  .menu-screen .menu-shell.panel-open .menu-hero { display: flex; }
+  .menu-screen .menu-shell .menu-list,
+  .menu-screen .menu-shell.panel-open .menu-list.menu-embed {
+    height: 100%;
+    max-height: 100%;
+    min-height: 0;
+  }
+  .menu-screen .menu-shell .menu-list:not(.menu-embed) > .menu-item {
+    flex: 1 1 0;
+    min-height: 0;
+    padding-block: 0;
+  }
+  .menu-screen .menu-item-hint {
+    max-width: 100%;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .menu-screen .menu-hero-stack {
+    display: grid;
+    grid-template-rows: auto auto repeat(4, minmax(0, 1fr));
+    row-gap: clamp(2px, 1dvh, 5px);
+    --menu-space: 0px;
+  }
+  .menu-screen .menu-hero-stack > .menu-fixture {
+    height: auto;
+    min-height: 0;
+    max-height: none;
+    margin: 0;
+  }
+  .menu-screen .menu-hero .sim-timer {
+    align-self: center;
+    margin-top: 3px;
+    padding-block: 2px;
+    max-width: 100%;
+  }
+}
+@media (orientation: landscape) and (max-height: 340px) {
+  .menu-screen .menu-hero h1 { font-size: 6dvh; }
+  .menu-screen .club-crest.team-badge { max-height: 7dvh; max-width: 7dvh; }
+  .menu-screen .menu-hero .menu-fixture { padding-block: 0; }
+  .menu-screen .menu-hero .sim-timer { font-size: 10px; padding-block: 0; }
+}
+
+/* Scale the complete artwork, including fixed-size details, while keeping
+   the pack controls and card editor at normal touch size. */
+.miteam-builder .miteam-pack-well {
+  padding: 4px;
+  --pack-scale: 1;
+  --miteam-card-w: calc(312px * var(--pack-scale));
+}
+.miteam-pack-well .miteam-pack-layered {
+  padding: 4px 4px 48px;
+  height: 100%;
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+  overflow: hidden;
+}
+.miteam-pack-well .miteam-pack-foil-layer,
+.miteam-pack-well .miteam-pack-under .player-card-shell,
+.miteam-pack-well .miteam-reveal .player-card-select {
+  zoom: var(--pack-scale);
+  flex: none;
+  max-width: none;
+}
+.miteam-pack-well .miteam-pack-foil-layer { width: 320px; }
+.miteam-pack-well .miteam-pack-under .player-card-shell,
+.miteam-pack-well .miteam-reveal .player-card-select {
+  width: 312px;
+  height: 433.68px;
+}
+.miteam-pack-well .miteam-pack-under.miteam-pack-revealed > .miteam-keep-row {
+  width: min(312px, 96cqw);
+  max-width: none;
+  left: 50%;
+  right: auto;
+  translate: -50% 0;
+  margin-top: 6px;
+  gap: 4px;
+}
+.miteam-pack-well .miteam-keep-row :is(button, select) {
+  min-height: 34px;
+  padding-inline: 6px;
+  min-width: 0;
+}
+.miteam-pack-well .miteam-reveal { padding: 2px 0; }
+.miteam-pack-well .miteam-reveal-card-wrap { width: min(312px, 100%); }
+.miteam-pack-well .miteam-card-head { justify-content: space-between; }

@@ -65,6 +65,36 @@ describe("MainMenu LEAGUE mode button", () => {
     return menu;
   }
 
+  it("remeasures after fullscreen settles and carries the menu height into fixtures", () => {
+    const viewport = Object.assign(new EventTarget(), { height: 320, scale: 1 });
+    vi.stubGlobal("visualViewport", viewport);
+    const menu = paint(false);
+    const frames: FrameRequestCallback[] = [];
+    const raf = vi.spyOn(window, "requestAnimationFrame").mockImplementation(fn => frames.push(fn));
+    const height = () => menu.root.style.getPropertyValue("--visible-menu-height");
+    try {
+      expect(height()).toBe("320px");
+      menu.root.scrollTop = 24;
+      document.dispatchEvent(new Event("fullscreenchange"));
+      viewport.height = 392;
+      frames.shift()!(0);
+      frames.shift()!(16);
+      expect(height()).toBe("392px");
+      expect(menu.root.scrollTop).toBe(0);
+      Object.defineProperty(menu.root.querySelector(".menu-list"), "offsetHeight", { value: 382 });
+      menu.setPanel("league");
+      menu.setPanel("fixtures");
+      expect(menu.root.style.getPropertyValue("--original-menu-height")).toBe("382px");
+      viewport.height = 320;
+      viewport.dispatchEvent(new Event("resize"));
+      expect(height()).toBe("320px");
+    } finally {
+      menu.dispose();
+      raf.mockRestore();
+      vi.unstubAllGlobals();
+    }
+  });
+
   function touch(el: HTMLElement, type: string, clientY: number) {
     el.dispatchEvent(Object.assign(new MouseEvent(type, { bubbles: true, clientY }), {
       pointerId: 1, pointerType: "touch", isPrimary: true,
@@ -90,6 +120,27 @@ describe("MainMenu LEAGUE mode button", () => {
     touch(dial, "pointerup", 92);
     dial.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
     expect(change).toHaveBeenLastCalledWith("stadio_olimpico");
+  });
+
+  it("waits to commit the club when a finger pauses on the dial", () => {
+    vi.useFakeTimers();
+    const menu = paint(false, [team("alpha", "Alpha", "ALP")]);
+    try {
+      menu.unlockTeamSelect();
+      const change = vi.fn();
+      menu.onClubChange = change;
+      const dial = menu.root.querySelector<HTMLElement>("[data-team-spin]")!;
+      touch(dial, "pointerdown", 120);
+      touch(menu.root, "pointermove", 96);
+      vi.advanceTimersByTime(450);
+      expect(change).not.toHaveBeenCalled();
+      touch(menu.root, "pointerup", 96);
+      vi.advanceTimersByTime(150);
+      expect(change).toHaveBeenCalledTimes(1);
+    } finally {
+      menu.dispose();
+      vi.useRealTimers();
+    }
   });
 
   it("continues a roll across replaced kits and stops on cancellation", () => {
