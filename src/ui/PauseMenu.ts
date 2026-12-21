@@ -45,16 +45,13 @@ export class PauseMenu {
     this.root.hidden = false;
     this.items = this.buildItems(match ?? null);
     if (table) {
-      this.items = this.items.filter(item => item.action !== "formation");
       this.items.push({action:"autoRod", label:"Auto rod", pressed:table.autoRod,
         icon:'<path d="M4 2v20M12 2v20M20 2v20M1 6h6m10 12h6"/><circle cx="12" cy="12" r="4"/>'});
     }
     if (flick) {
-      this.items = this.items.filter(item => item.action !== "formation");
       this.items.push(
         { action: "walls", label: "Walls", pressed: flick.walls, icon: '<path d="M3 3v18M21 3v18M6 17l11-6-9-5m0 5V6h5"/>' },
         { action: "guide", label: "Aim bar", pressed: flick.guide, icon: '<circle cx="5" cy="19" r="3"/><path d="M8 16 20 4m-9 0h9v9"/>' },
-        { action: "hints", label: "Hints", pressed: flick.hints, icon: '<circle cx="12" cy="12" r="10"/><path d="M9 9a3 3 0 1 1 4 3q-1 1-1 3m0 2v1"/>' },
       );
     }
     if (this.selected >= this.items.length) this.selected = 0;

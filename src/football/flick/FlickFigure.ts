@@ -49,11 +49,11 @@ export function createFigure(
 /** Minimum drag (m) before a flick registers. */
 export const FLICK_MIN_PULL = 0.55;
 /**
- * Cap on launch speed (m/s). With FLICK_FIGURE_FRICTION this coasts ~63m —
- * enough for a strong flick from deep in one's half into the far box.
+ * The old cap marks the start of the red range. Short pulls retain their feel.
  */
-export const FLICK_MAX_POWER = 118;
-/** Drag metres → launch speed. ~7.5m pull hits the cap; ~4m still covers ~30m. */
+export const FLICK_RED_POWER = 118;
+export const FLICK_MAX_POWER = 136;
+/** Drag metres → launch speed. ~9.7m pull hits the cap; ~4m still covers ~30m. */
 export const FLICK_POWER_SCALE = 14;
 
 /** Launch speed from a pull-back vector (before applying to a figure). */

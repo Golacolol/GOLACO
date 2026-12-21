@@ -36,6 +36,7 @@ export interface SavedSettings extends MatchNotifications {
   /** TABLE foosball defaults. */
   tableLayoutId: TableLayoutId;
   tableAutoRod: boolean;
+  tableSensitivity: number;
   tableOpponent: "AI" | "HUMAN";
   matchLevel: MatchLevel;
   tableDifficulty: "EASY" | "NORMAL" | "HARD" | "EXPERT";
@@ -49,7 +50,7 @@ export interface SavedSettings extends MatchNotifications {
   flickTurnBased: boolean;
   flickWalls: boolean;
   flickGuide: boolean;
-  flickHints: boolean;
+  flickWallsChosen: boolean;
   /** Main menu Team Select kit dial — HOME or AWAY for the user club. */
   menuKitChoice: "home" | "away";
   timeOfDay: "DAY" | "EVENING" | "NIGHT";
@@ -164,6 +165,7 @@ export const DEFAULT_SETTINGS: SavedSettings = {
   gameplayMode: "REAL",
   tableLayoutId: "FRENCH_CLASSIC",
   tableAutoRod: false,
+  tableSensitivity: 100,
   tableOpponent: "AI",
   matchLevel: "NORMAL",
   tableDifficulty: "NORMAL",
@@ -173,9 +175,9 @@ export const DEFAULT_SETTINGS: SavedSettings = {
   flickDifficulty: "NORMAL",
   flickFirstTo: 5,
   flickTurnBased: true,
-  flickWalls: false,
+  flickWalls: true,
   flickGuide: true,
-  flickHints: true,
+  flickWallsChosen: false,
   menuKitChoice: "home",
   timeOfDay: "EVENING",
   weather: "FORECAST",
@@ -243,6 +245,7 @@ export class SaveManager {
       const parsed = JSON.parse(raw) as Partial<SaveData>;
       const rawSettings = (parsed.settings ?? {}) as Partial<SavedSettings> & { hudPlayerRings?: boolean };
       const settings = { ...DEFAULT_SETTINGS, ...rawSettings, keyBindings: mergeKeyBindings(rawSettings.keyBindings) };
+      if (!rawSettings.flickWallsChosen) settings.flickWalls = true;
       if (settings.titleFont === "anton") settings.titleFont = DEFAULT_TITLE_FONT;
       if (!("homeHudRing" in rawSettings) && rawSettings.hudPlayerRings) {
         settings.homeHudRing = true;

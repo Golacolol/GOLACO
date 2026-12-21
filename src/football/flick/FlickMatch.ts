@@ -14,7 +14,7 @@ import {
 } from "./FlickFigure";
 import { FlickHUD } from "./FlickHUD";
 import { FlickInput, pickFigureAt } from "./FlickInput";
-import { ballThreatensGoal, clampGkPosition, FLICK_PITCH } from "./FlickPitch";
+import { keeperSwing, FLICK_PITCH } from "./FlickPitch";
 import {
   checkFlickOutOfPlay,
   collideFigureBall,
@@ -29,16 +29,12 @@ import {
   type FlickMatchConfig,
   type FlickWorldContext,
 } from "./FlickSetup";
+import { getFormation } from "../teams/Formation";
+import type { SquadPlayer } from "../../core/Database";
+import type { FormationSideConfig } from "../../ui/CharacterSelect";
 import { FlickVisual } from "./FlickVisual";
 
 export type FlickMatchPhase = "kickoff" | "aim" | "moving" | "settle" | "goal" | "over" | "restart";
-
-/**
- * Who may flick right now.
- * - outfieldTurn: active side's outfield (and GK in hotseat)
- * - gkWindow: human GK while AI outfield turn when ball threatens human goal
- */
-export type FlickControlMode = "outfield" | "gkWindow";
 
 export class FlickMatch {
   readonly config: FlickMatchConfig;
@@ -49,6 +45,9 @@ export class FlickMatch {
   readonly input: FlickInput;
   readonly ai: FlickAI;
   readonly hud: FlickHUD;
+  onFormation?: ()=>void;
+  private players = new Map<string,SquadPlayer>();
+  private kickoff = kickoffFormation(FLICK_PITCH);
   readonly stadium: Stadium;
   readonly env: ReturnType<typeof resolveEnvironment>;
 
@@ -57,14 +56,13 @@ export class FlickMatch {
   phase: FlickMatchPhase = "kickoff";
   /** Side about to take (or taking) the outfield flick. */
   turnSide: FlickSide = "home";
-  controlMode: FlickControlMode = "outfield";
   winner: "home" | "away" | null = null;
   private stopped = false;
   get paused(): boolean { return this.stopped; }
   set paused(value: boolean) {
     this.stopped = value;
     this.input.reset();
-    this.pointerWasDown = false;
+    this.keeper = this.keeperDrag = null;
     this.selectedId = null;
     this.restartDrag = null;
   }
@@ -73,16 +71,11 @@ export class FlickMatch {
   private kickoffT = 0.6;
   private goalT = 0;
   private selectedId: string | null = null;
-  private pointerWasDown = false;
   private pullStart: {x:number; z:number} | null = null;
-  /** What the last completed flick was — drives turn advance vs GK window. */
-  private lastFlickKind: "outfield" | "gk" | null = null;
-  /** After AI outfield settle with threat: wait for human GK before advancing turn. */
-  private pendingGkAfterAi = false;
-  /** True when the flick in flight came from the post-AI GK window. */
-  private flickedGkFromWindow = false;
-  /** Seconds left to flick GK before the window auto-skips. */
-  private gkWindowT = 0;
+  // Keeper handling is independent of both the turn and the outfield drag.
+  private keeper: FlickFigureState | null = null;
+  private keeperTarget: number | null = null;
+  private keeperDrag: {startZ:number;pointerZ:number} | null = null;
   /** Side that last scored — conceding side takes the next kickoff. */
   private lastScorer: FlickSide | null = null;
   /** Last side to strike the ball — drives Subbuteo throw-in / corner awards. */
@@ -126,6 +119,8 @@ export class FlickMatch {
 
     this.hud.onTool = tool => {
       if (tool === "pause") this.input.getAim().pause = true;
+      else if (tool === "formation") this.onFormation?.();
+      else if (tool === "left" || tool === "right") this.camera.rotate(tool==="left"?-1:1);
       else if (tool === "view") this.camera.cycleView();
       else this.camera.adjustZoom(tool === "in" ? .12 : -.12);
     };
@@ -149,8 +144,34 @@ export class FlickMatch {
     this.beginKickoff("home");
   }
 
+  setFormation(side:FlickSide, team:FormationSideConfig): void {
+    const shape=getFormation(team.formation ?? "4-4-2");
+    const sign=side==="home"?1:-1;
+    const pieces=this.figures.filter(f=>f.side===side);
+    if(this.taker?.figure.side===side) this.taker=null;
+    shape.forEach((slot,i)=>{
+      const piece=pieces[i];
+      const j=team.starterSlots?.indexOf(slot.id) ?? -1;
+      const player=team.starters[j<0?i:j];
+      if(player) this.players.set(piece.id,player);
+      const offset=team.slotOffsets?.find(item=>item.slot===slot.id);
+      const start=this.kickoff.find(f=>f.id===piece.id)!;
+      start.slot=slot.id;
+      if (!piece.isGK) {
+        start.x=sign*(THREE.MathUtils.clamp(slot.x+(offset?.dx ?? 0),.12,.94)-1)*FLICK_PITCH.length/2;
+        start.z=sign*THREE.MathUtils.clamp(slot.z+(offset?.dz ?? 0),-.46,.46)*FLICK_PITCH.width;
+      }
+      Object.assign(piece,start);
+    });
+  }
+
   /** Bind pointer to the game canvas (call once after construct when canvas is known). */
   attachCanvas(canvas: HTMLCanvasElement): void {
+    this.input.canPanAt = hit => !this.paused && this.camera.canPan &&
+      (this.phase === "aim" || this.phase === "moving" || this.phase === "settle" ||
+        (this.phase === "restart" && !this.taker)) &&
+      !pickFigureAt(this.figures,hit.x,hit.z,()=>true,1);
+    this.input.onPan = (dx,dz) => this.camera.pan(dx,dz);
     this.input.attach(canvas, this.camera.camera, FLICK_PITCH.playY);
   }
 
@@ -164,9 +185,9 @@ export class FlickMatch {
 
   private beginKickoff(nextTurn: FlickSide): void {
     this.phase = "kickoff";
+    this.keeper = this.keeperDrag = null;
     this.kickoffT = 0.55;
     this.turnSide = nextTurn;
-    this.controlMode = "outfield";
     this.selectedId = null;
     this.input.clearSelection();
     // Reset positions lightly — full formation only at match start already done;
@@ -184,17 +205,7 @@ export class FlickMatch {
   private enterAim(): void {
     this.phase = "aim";
     this.selectedId = null;
-    this.input.clearSelection();
-    // GK window is turn-based only — open play lets the human flick GK anytime.
-    if (this.config.turnBased && this.pendingGkAfterAi) {
-      this.controlMode = "gkWindow";
-      this.gkWindowT = 7;
-      this.ai.resetThink();
-      this.turnFlashT = 0;
-      return;
-    }
-    this.pendingGkAfterAi = false;
-    this.controlMode = "outfield";
+    if (!this.keeperDrag) this.input.clearSelection();
     if (this.shouldRunAi()) this.ai.resetThink();
     // Pulse the side that can flick now (human turn, or both in open play).
     this.beginTurnFlash();
@@ -212,7 +223,7 @@ export class FlickMatch {
       for (const f of this.figures) if (f.side === this.turnSide && !f.isGK) ids.add(f.id);
       return ids;
     }
-    if (this.phase !== "aim" || this.controlMode === "gkWindow") return ids;
+    if (this.phase !== "aim") return ids;
     for (const f of this.figures) {
       if (this.canSelectFigure(f)) ids.add(f.id);
     }
@@ -227,7 +238,6 @@ export class FlickMatch {
   private shouldRunAi(): boolean {
     if (this.config.opponent !== "AI") return false;
     if (this.phase !== "aim") return false;
-    if (this.controlMode === "gkWindow") return false;
     if (!this.config.turnBased) return true;
     return this.turnSide === this.aiSide();
   }
@@ -236,7 +246,6 @@ export class FlickMatch {
   canSelectFigure(f: FlickFigureState): boolean {
     if (this.phase !== "aim") return false;
     if (f.isGK) return false;
-    if (this.controlMode === "gkWindow") return false;
     if (!this.config.turnBased) {
       if (this.config.opponent === "HUMAN") return true;
       return f.side === this.humanSide();
@@ -257,16 +266,14 @@ export class FlickMatch {
   private applyFlick(fig: FlickFigureState, pullDx: number, pullDz: number): void {
     if (fig.isGK) return;
     if (!applyFlickImpulse(fig, pullDx, pullDz)) return;
-    this.flickedGkFromWindow = this.controlMode === "gkWindow";
-    this.lastFlickKind = this.flickedGkFromWindow ? "gk" : "outfield";
+    this.camera.followBall();
+    this.camera.rotation=0;
     this.flickedFigureId = fig.id;
     this.restartBanner = null;
-    if (this.controlMode === "gkWindow") this.pendingGkAfterAi = false;
     this.phase = "moving";
     this.settleT = 0;
     this.selectedId = null;
-    this.input.clearSelection();
-    this.controlMode = "outfield";
+    if (!this.keeperDrag) this.input.clearSelection();
   }
 
   /** True once the piece that was flicked has come to rest (ball may still roll). */
@@ -291,16 +298,13 @@ export class FlickMatch {
       f.settled = true;
     }
     this.flickedFigureId = null;
-    this.pendingGkAfterAi = false;
-    this.flickedGkFromWindow = false;
     this.turnSide = restart.awardTo;
-    this.controlMode = "outfield";
     this.restartBanner =
       restart.kind === "throwIn" ? "THROW-IN" : restart.kind === "corner" ? "CORNER" : "GOAL KICK";
     this.phase = "restart";
     this.restartT = 0.85;
     this.restart = restart.kind === "goalKick" ? null : restart;
-    this.pointerWasDown = false;
+    this.keeper = this.keeperDrag = null;
     if (this.restart) this.beginTurnFlash();
     this.selectedId = null;
     this.input.clearSelection();
@@ -382,57 +386,35 @@ export class FlickMatch {
     }
   }
 
-  /**
-   * Keepers do not flick — slide them in the box with WASD/arrows, or drag.
-   * Called every frame during live play so the human can save while the AI attacks.
-   */
-  private updateGkControl(dt: number): void {
-    for (const f of this.figures) {
-      if (!f.isGK) continue;
-      f.vx = 0;
-      f.vz = 0;
-      f.settled = true;
-      const pinned = clampGkPosition(f.x, f.z, f.side, FLICK_PITCH);
-      f.x = pinned.x;
-      f.z = pinned.z;
+  private updateKeeper(dt:number, poll: ReturnType<FlickInput["poll"]>): void {
+    if (poll.cancelled) {
+      this.keeper = this.keeperDrag = null;
+      return;
     }
-
-    // Drag place: follow pointer while a GK is selected.
-    const aim = this.input.getAim();
-    if (this.selectedId && aim.active) {
-      const fig = this.figures.find((f) => f.id === this.selectedId);
-      if (fig?.isGK && this.canDragGk(fig)) {
-        const placed = clampGkPosition(aim.dragX, aim.dragZ, fig.side, FLICK_PITCH);
-        fig.x = placed.x;
-        fig.z = placed.z;
-        return;
+    if (poll.press) {
+      const hit=poll.press;
+      this.keeperTarget = null;
+      this.keeper=pickFigureAt(this.figures,hit.x,hit.z,f=>this.canDragGk(f),1);
+      this.keeperDrag=this.keeper ? {startZ:this.keeper.z,pointerZ:hit.z} : null;
+    }
+    if (!this.keeper) return;
+    const axes=this.input.gkMoveAxes();
+    const move=THREE.MathUtils.clamp(axes.z-axes.x,-1,1);
+    if (move) this.keeperTarget = null;
+    if (this.keeperDrag) {
+      const drag=poll.dragZ-this.keeperDrag.pointerZ;
+      if (Math.abs(drag)>.02 || this.keeperTarget !== null) {
+        this.keeperTarget = keeperSwing(this.keeper.side,this.keeperDrag.startZ+drag).z;
       }
+      if (!poll.active) this.keeperDrag=null;
     }
-
-    const axes = this.input.gkMoveAxes();
-    if (axes.x === 0 && axes.z === 0) return;
-    const speed = 16;
-    const selectedGk = this.selectedId
-      ? this.figures.find((f) => f.id === this.selectedId && f.isGK)
-      : null;
-    for (const f of this.figures) {
-      if (!f.isGK || !this.canDragGk(f)) continue;
-      // Hotseat: keys drive the selected keeper, otherwise home.
-      if (this.config.opponent === "HUMAN") {
-        if (selectedGk ? f.id !== selectedGk.id : f.side !== "home") continue;
-      }
-      // Away defends +X: "forward" (W) steps toward midfield (−X).
-      const dx = (f.side === "home" ? axes.x : -axes.x) * speed * dt;
-      const dz = axes.z * speed * dt;
-      const next = clampGkPosition(f.x + dx, f.z + dz, f.side, FLICK_PITCH);
-      f.x = next.x;
-      f.z = next.z;
-    }
+    const target = this.keeperTarget ?? this.keeper.z + move*20*dt;
+    const next=this.keeper.z+THREE.MathUtils.clamp(target-this.keeper.z,-32*dt,32*dt);
+    Object.assign(this.keeper,keeperSwing(this.keeper.side,next));
   }
 
   private advanceTurn(): void {
     this.turnSide = this.turnSide === "home" ? "away" : "home";
-    this.pendingGkAfterAi = false;
     this.enterAim();
   }
 
@@ -455,9 +437,10 @@ export class FlickMatch {
     }
     if (scored === "home") this.ball.x = Math.max(this.ball.x, hl + this.ball.radius + 0.15);
     else this.ball.x = Math.min(this.ball.x, -hl - this.ball.radius - 0.15);
+    this.camera.followBall();
     this.phase = "goal";
+    this.keeper = this.keeperDrag = null;
     this.goalT = 1.2;
-    this.pendingGkAfterAi = false;
     this.selectedId = null;
     this.input.clearSelection();
     if (this.homeScore >= this.config.firstTo) this.winner = "home";
@@ -476,32 +459,9 @@ export class FlickMatch {
 
     // Open play: no turns — reopen aim so human and AI can both contest the next flick.
     if (!this.config.turnBased) {
-      this.flickedGkFromWindow = false;
-      this.pendingGkAfterAi = false;
       this.enterAim();
       return;
     }
-
-    // AI just flicked outfield → optional human GK window, then human's turn.
-    if (this.lastFlickKind === "outfield" && this.config.opponent === "AI" && this.turnSide === this.aiSide()) {
-      if (ballThreatensGoal(this.ball.x, this.ball.z, this.humanSide(), FLICK_PITCH)) {
-        this.pendingGkAfterAi = true;
-        this.enterAim();
-        return;
-      }
-      this.advanceTurn();
-      return;
-    }
-
-    // Human finished GK save after AI attack → now human outfield turn.
-    if (this.flickedGkFromWindow && this.config.opponent === "AI") {
-      this.flickedGkFromWindow = false;
-      this.turnSide = this.humanSide();
-      this.pendingGkAfterAi = false;
-      this.enterAim();
-      return;
-    }
-    this.flickedGkFromWindow = false;
 
     this.advanceTurn();
   }
@@ -516,7 +476,7 @@ export class FlickMatch {
       this.lastScorer ?? (this.ball.x > 0 ? "home" : "away");
     const conceded: FlickSide = scorer === "home" ? "away" : "home";
     // Respawn formation for clean restart.
-    const fresh = kickoffFormation(FLICK_PITCH);
+    const fresh = this.kickoff;
     for (let i = 0; i < this.figures.length; i++) {
       const src = fresh[i];
       const dst = this.figures[i];
@@ -540,8 +500,13 @@ export class FlickMatch {
     if (poll.pause) return { pauseRequested: true };
     if (this.paused) return { pauseRequested: false };
 
+    if (poll.rotation) this.camera.rotate(poll.rotation);
     if (poll.zoom) this.camera.adjustZoom(poll.zoom);
     if (poll.cycleView) this.camera.cycleView();
+
+    if (this.phase === "aim" || this.phase === "moving" || this.phase === "settle") {
+      this.updateKeeper(dt,poll);
+    }
 
     if (this.phase === "kickoff") {
       this.kickoffT -= dt;
@@ -557,12 +522,10 @@ export class FlickMatch {
         this.stepLiveWorld(dt);
       }
       if (this.phase === "aim") {
-        this.updateGkControl(dt);
         this.updateAim(dt, poll);
       }
     } else if (this.phase === "moving" || this.phase === "settle") {
       this.stepLiveWorld(dt);
-      this.updateGkControl(dt);
       // stepLiveWorld may have already switched to goal / restart.
       if (this.phase !== "moving" && this.phase !== "settle") {
         // Goal / out-of-play already handled inside stepLiveWorld.
@@ -586,6 +549,7 @@ export class FlickMatch {
     this.camera.update(FLICK_PITCH, this.ball.x, this.ball.z);
     this.camera.camera.updateMatrixWorld();
     this.stadium.update(dt, this.camera.camera.position);
+    this.hud.updatePitch(this.figures,this.ball,this.players,this.taker?.figure.id ?? this.keeper?.id ?? this.selectedId ?? this.flickedFigureId);
     this.hud.update({
       home: this.homeScore,
       away: this.awayScore,
@@ -595,9 +559,8 @@ export class FlickMatch {
       view: this.camera.view,
       turn: this.turnLabel(),
       turnBased: this.config.turnBased,
-      gkWindow: this.controlMode === "gkWindow" && this.phase === "aim",
       winner: this.winner,
-      hints: this.config.hints,
+
       banner:
         this.phase === "goal"
           ? "GOAL!"
@@ -605,9 +568,7 @@ export class FlickMatch {
             ? this.restart && !this.isAiOutfieldTurn()
               ? this.restartBanner + (this.taker ? " · PULL BACK TO FLICK" : " · SELECT A COUNTER")
               : this.restartBanner
-            : this.controlMode === "gkWindow" && this.phase === "aim"
-              ? "YOUR GK — POSITION TO SAVE"
-              : null,
+            : null,
     });
 
     return { pauseRequested: false };
@@ -624,112 +585,39 @@ export class FlickMatch {
 
   private turnLabel(): string {
     if (!this.config.turnBased) return "OPEN PLAY";
-    if (this.controlMode === "gkWindow") return `${this.humanSide().toUpperCase()} GK`;
     return this.turnSide.toUpperCase();
   }
 
   private updateAim(dt: number, poll: ReturnType<FlickInput["poll"]>): void {
-    const aim = this.input.getAim();
-    const down = aim.active;
-    const selected = this.selectedId
-      ? this.figures.find((f) => f.id === this.selectedId) ?? null
-      : null;
-    const draggingGk = !!(selected?.isGK);
-
-    // GK window: position the keeper (keys/drag), then auto-advance — no flick.
-    if (this.controlMode === "gkWindow") {
-      this.ai.resetThink();
-      this.gkWindowT -= dt;
-      this.handleGkOrOutfieldPick(down);
-      if (!down && this.pointerWasDown && draggingGk) {
-        this.selectedId = null;
-        this.input.clearSelection();
+    if (poll.cancelled) {
+      this.selectedId=null;
+      this.input.clearSelection();
+    } else if (poll.press && !this.keeper) {
+      const hit=poll.press;
+      const fig=pickFigureAt(this.figures,hit.x,hit.z,f=>this.canSelectFigure(f),FLICK_PITCH.figureRadius*.45);
+      if (fig) {
+        this.pullStart=hit;
+        this.selectedId=fig.id;
+        this.input.setSelectedFigure(fig.id);
       }
-      this.pointerWasDown = down;
-      if (this.gkWindowT <= 0) {
-        this.pendingGkAfterAi = false;
-        this.turnSide = this.humanSide();
-        this.enterAim();
-      }
-      return;
     }
 
-    // Classic turn-based: AI exclusively owns outfield flicks on its turn (GK still movable).
-    if (this.config.turnBased && this.isAiOutfieldTurn()) {
-      this.handleGkOrOutfieldPick(down);
-      if (!down && this.pointerWasDown && draggingGk) {
-        this.selectedId = null;
-        this.input.clearSelection();
-      }
-      this.pointerWasDown = down;
-      if (draggingGk) return;
-      const decision = this.ai.update(dt, this.figures, this.ball, this.aiSide());
-      if (decision) {
-        const fig = this.figures.find((f) => f.id === decision.figureId);
-        if (fig && !fig.isGK) this.applyFlick(fig, decision.pullDx, decision.pullDz);
-      }
-      return;
-    }
-
-    // Use the initial contact even if a quick flick finished between frames.
-    this.handleGkOrOutfieldPick(down,poll.press);
-
-    // Open play: AI reacts on its difficulty timer while the human can also aim.
-    if (!this.config.turnBased && this.shouldRunAi() && !this.selectedId) {
-      const decision = this.ai.update(dt, this.figures, this.ball, this.aiSide());
-      if (decision) {
-        const fig = this.figures.find((f) => f.id === decision.figureId);
-        if (fig && !fig.isGK) {
-          this.applyFlick(fig, decision.pullDx, decision.pullDz);
-          this.pointerWasDown = false;
-          return;
+    // A selected keeper never delays an AI kick, including while being dragged.
+    if (this.shouldRunAi()) {
+      if (this.selectedId) this.ai.resetThink();
+      else {
+        const decision=this.ai.update(dt,this.figures,this.ball,this.aiSide());
+        if (decision) {
+          const fig=this.figures.find(f=>f.id===decision.figureId);
+          if (fig) this.applyFlick(fig,decision.pullDx,decision.pullDz);
         }
       }
-    } else if (!this.config.turnBased && this.shouldRunAi() && this.selectedId) {
-      this.ai.resetThink();
     }
-
-    if (poll.cancelled) {
-      this.selectedId = null;
+    if (!poll.active && this.selectedId && this.pullStart) {
+      const fig=this.figures.find(f=>f.id===this.selectedId);
+      if (fig) this.applyFlick(fig,poll.dragX-this.pullStart.x,poll.dragZ-this.pullStart.z);
+      this.selectedId=null;
       this.input.clearSelection();
-      if (!this.config.turnBased && this.shouldRunAi()) this.ai.resetThink();
-    }
-
-    // Release: flick outfield, or finish GK place.
-    if (!down && (this.pointerWasDown || poll.press) && this.selectedId) {
-      const fig = this.figures.find((f) => f.id === this.selectedId);
-      if (fig?.isGK) {
-        this.selectedId = null;
-        this.input.clearSelection();
-      } else if (fig) {
-        const pullDx = aim.dragX - (this.pullStart?.x ?? fig.x);
-        const pullDz = aim.dragZ - (this.pullStart?.z ?? fig.z);
-        this.applyFlick(fig, pullDx, pullDz);
-        this.selectedId = null;
-        this.input.clearSelection();
-      }
-    }
-
-    this.pointerWasDown = down;
-  }
-
-  private handleGkOrOutfieldPick(down: boolean, press?: {x:number; z:number} | null): void {
-    if (!press && (!down || this.pointerWasDown)) return;
-    const aim = this.input.getAim();
-    const hit = press ?? { x: aim.dragX, z: aim.dragZ };
-    const pad = FLICK_PITCH.figureRadius * 0.45;
-    const gk = pickFigureAt(this.figures, hit.x, hit.z, (f) => this.canDragGk(f), pad);
-    if (gk) {
-      this.selectedId = gk.id;
-      this.input.setSelectedFigure(gk.id);
-      return;
-    }
-    if (this.controlMode === "gkWindow") return;
-    const fig = pickFigureAt(this.figures, hit.x, hit.z, (f) => this.canSelectFigure(f), pad);
-    if (fig) {
-      this.pullStart = hit;
-      this.selectedId = fig.id;
-      this.input.setSelectedFigure(fig.id);
     }
   }
 
@@ -758,7 +646,7 @@ export class FlickMatch {
     this.visual.sync(
       this.figures,
       this.ball,
-      this.taker?.figure.id ?? this.selectedId,
+      this.taker?.figure.id ?? this.keeper?.id ?? this.selectedId,
       this.config.guide ? aim : null,
       flashIds && flashIds.size
         ? { ids: flashIds, phase: this.turnFlashPhase }

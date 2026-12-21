@@ -22,7 +22,7 @@ export interface FlickMatchConfig {
   turnBased: boolean;
   walls: boolean;
   guide: boolean;
-  hints: boolean;
+
 }
 
 /** REAL stadium host for Flickball — same world as Match, different rules. */
@@ -48,9 +48,9 @@ export const DEFAULT_FLICK_CONFIG: FlickMatchConfig = {
   awayColor: 0xffffff,
   humanSide: "home",
   turnBased: true,
-  walls: false,
+  walls: true,
   guide: true,
-  hints: true,
+
 };
 
 export function normalizeFlickConfig(partial?: Partial<FlickMatchConfig> | null): FlickMatchConfig {
@@ -60,6 +60,7 @@ export function normalizeFlickConfig(partial?: Partial<FlickMatchConfig> | null)
   if (base.humanSide !== "away") base.humanSide = "home";
   const diffs: FlickAIDifficulty[] = ["EASY", "NORMAL", "HARD", "EXPERT"];
   if (!diffs.includes(base.difficulty)) base.difficulty = "NORMAL";
+  base.walls = base.walls !== false;
   base.turnBased = base.turnBased !== false;
   return base;
 }

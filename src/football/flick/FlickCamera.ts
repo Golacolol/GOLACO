@@ -9,6 +9,29 @@ export class FlickCamera {
   readonly camera: THREE.PerspectiveCamera;
   view: FlickViewMode = "BIRD_TILT";
   zoom = 1;
+  rotation = 0;
+  private focus: THREE.Vector3 | null = null;
+
+  get canPan(): boolean {
+    return this.view !== "SIDE" && this.zoom > 1;
+  }
+
+  pan(dx: number, dz: number): void {
+    if (!this.canPan || (!dx && !dz)) return;
+    this.focus ??= this.look.clone();
+    this.focus.x = THREE.MathUtils.clamp(this.focus.x + dx, -FLICK_PITCH.length/2, FLICK_PITCH.length/2);
+    this.focus.z = THREE.MathUtils.clamp(this.focus.z + dz, -FLICK_PITCH.width/2, FLICK_PITCH.width/2);
+  }
+
+  followBall(): void {
+    this.focus = null;
+  }
+
+  private vertical = new THREE.Vector3(0,1,0);
+
+  rotate(steps: number): void {
+    this.rotation = (this.rotation + steps*Math.PI/12) % (2*Math.PI);
+  }
   private look = new THREE.Vector3(0, 0, 0);
   private upBird = new THREE.Vector3(0, 0, -1);
 
@@ -23,6 +46,7 @@ export class FlickCamera {
   }
 
   cycleView(): FlickViewMode {
+    this.followBall();
     const i = VIEW_ORDER.indexOf(this.view);
     this.view = VIEW_ORDER[(i + 1) % VIEW_ORDER.length]!;
     return this.view;
@@ -30,6 +54,7 @@ export class FlickCamera {
 
   adjustZoom(delta: number): void {
     this.zoom = Math.max(0.7, Math.min(2.2, this.zoom + delta));
+    if (!this.canPan) this.followBall();
   }
 
   update(dims: FlickPitchDims = FLICK_PITCH, ballX = 0, ballZ = 0): void {
@@ -46,17 +71,24 @@ export class FlickCamera {
       this.camera.up.copy(this.upBird);
       this.camera.position.set(x + ballX * 0.04, h, z + ballZ * 0.04);
       this.look.set(x + ballX * 0.08, y0, z + ballZ * 0.08);
-      this.camera.lookAt(this.look);
     } else if (this.view === "BIRD_TILT") {
       this.camera.up.set(0, 1, 0);
       this.camera.position.set(x + ballX * 0.05, h * 0.82, z + h * 0.42 + ballZ * 0.03);
       this.look.set(x + ballX * 0.1, y0, z + ballZ * 0.06);
-      this.camera.lookAt(this.look);
     } else {
       this.camera.up.set(0, 1, 0);
       this.camera.position.set(x, h * 0.38, z + dims.width * 0.72 + h * 0.08);
       this.look.set(x + ballX * 0.12, y0, z);
-      this.camera.lookAt(this.look);
     }
+    if (this.focus && this.canPan) {
+      this.camera.position.x += this.focus.x - this.look.x;
+      this.camera.position.z += this.focus.z - this.look.z;
+      this.look.copy(this.focus);
+    }
+    if (this.rotation) {
+      this.camera.position.sub(this.look).applyAxisAngle(this.vertical,this.rotation).add(this.look);
+      this.camera.up.applyAxisAngle(this.vertical,this.rotation);
+    }
+    this.camera.lookAt(this.look);
   }
 }

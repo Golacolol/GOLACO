@@ -12,6 +12,7 @@ export interface TableMatchConfig {
   /** First to this many goals (default 5). */
   firstTo: number;
   autoRod: boolean;
+  sensitivity: number;
   homeColor?: number;
   awayColor?: number;
 }
@@ -23,6 +24,7 @@ export const DEFAULT_TABLE_CONFIG: TableMatchConfig = {
   difficulty: "NORMAL",
   firstTo: 5,
   autoRod: false,
+  sensitivity: 100,
 };
 
 export function normalizeTableConfig(partial?: Partial<TableMatchConfig> | null): TableMatchConfig {
@@ -35,6 +37,7 @@ export function normalizeTableConfig(partial?: Partial<TableMatchConfig> | null)
     Math.max(1, Math.min(5, men[2] ?? 5)),
     Math.max(1, Math.min(5, men[3] ?? 3)),
   ];
+  base.sensitivity = Math.min(200,Math.max(25,Math.round((Number(base.sensitivity)||100)/5)*5));
   base.firstTo = Math.max(1, Math.min(21, base.firstTo || 5));
   if (base.opponent !== "HUMAN") base.opponent = "AI";
   return base;

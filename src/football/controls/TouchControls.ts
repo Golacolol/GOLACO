@@ -146,10 +146,11 @@ export class TouchControls {
 
   private titleBinding?: AbortController;
 
-  mountFullscreen(title?: HTMLElement) {
+  mountFullscreen(title?: HTMLElement, matchHost: HTMLElement = this.root) {
+    matchHost.append(this.fullscreen);
     this.titleBinding?.abort();
     this.hint.hidden = true;
-    (title ?? this.root).append(this.hint);
+    (title ?? matchHost).append(this.hint);
     if (!title) {
       this.revealButton(this.viewButton);
       this.revealButton(this.pauseButton);

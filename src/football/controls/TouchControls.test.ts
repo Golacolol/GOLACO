@@ -66,6 +66,20 @@ describe("mobile match controls", () => {
     expect(frame().skip).toBe(false);
   });
 
+  it("shares the fullscreen toggle between both tabletop HUDs and regular play",()=>{
+    for (const name of ["table-hud","flick-hud"]) {
+      const host=document.createElement("div");
+      host.className=name;
+      touch.mountFullscreen(undefined,host);
+      const button=host.querySelector<HTMLButtonElement>(".touch-fullscreen")!;
+      expect(button.getAttribute("aria-label")).toBe("Enter fullscreen");
+      button.click();
+      expect(host.querySelector<HTMLElement>(".fullscreen-hint")!.hidden).toBe(false);
+    }
+    touch.mountFullscreen();
+    expect(touch.root.querySelectorAll(".touch-fullscreen")).toHaveLength(1);
+  });
+
   it("resets fullscreen on match start and dims Pause and fullscreen independently", () => {
     vi.useFakeTimers();
     try {

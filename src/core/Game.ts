@@ -97,6 +97,7 @@ export class Game {
   match: Match | null = null;
   tableMatch: TableMatch | null = null;
   flickMatch: FlickMatch | null = null;
+  private flickSides?: Record<FormationSide,FormationSideConfig>;
   preferredPlayerId: string | null = null;
   private teamControl = false;
   /** Listed fixture started via SIMULATE (AI watch); do not chain attract matches. */
@@ -907,7 +908,7 @@ export class Game {
       firstTo: draft?.firstTo ?? s.flickFirstTo,
       walls: s.flickWalls,
       guide: s.flickGuide,
-      hints: s.flickHints,
+
       turnBased: draft ? draft.turnBased !== false : s.flickTurnBased !== false,
       humanSide: "home",
     });
@@ -918,6 +919,7 @@ export class Game {
     const draft = this.chars.tabletopKind === "TABLE" ? this.chars.tableSetup : null;
     return normalizeTableConfig({
       autoRod: s.tableAutoRod,
+      sensitivity: s.tableSensitivity,
       layoutId: draft?.layoutId ?? s.tableLayoutId,
       opponent: draft?.opponent ?? s.tableOpponent,
       difficulty: draft?.difficulty ?? s.tableDifficulty,
@@ -978,7 +980,22 @@ export class Game {
     const away = this.db.getTeam(fixture.awayTeamId);
     const saved = this.save.data.settings;
     this.audio.prepareStadiumAmbience();
+    const squad = (teamId:string,lineupId?:string)=>{
+      const xi=this.db.getStartingSquad(this.db.getLineup(lineupId,teamId));
+      const ids=new Set(xi.map(p=>p.player.id));
+      return [...xi,...this.db.getSquad(teamId).filter(p=>!ids.has(p.player.id))];
+    };
     this.tableMatch = new TableMatch(this.scene, innerWidth / innerHeight, this.ui, cfg, {
+      players:{home:squad(home.id,fixture.homeLineupId),away:squad(away.id,fixture.awayLineupId)},
+      onSensitivity:value=>{this.save.data.settings.tableSensitivity=value;this.save.save();},
+      onNewGame:()=>this.quitMatch(),
+      onFormation:()=>{
+        if (!this.tableMatch || this.appState!==AppState.MATCH) return;
+        this.appState=AppState.PAUSED;
+        this.tableMatch.paused=true;
+        this.pause.reset();
+        this.openPauseFormation("radar");
+      },
       stadium: this.db.getStadium(fixture.venueId),
       advertising: this.db.advertising,
       kits: resolveMatchKits(home,away),
@@ -988,6 +1005,8 @@ export class Game {
       timeOfDay: saved.timeOfDay,
       graphics: saved.graphicsPreset ?? "HIGH",
     });
+    this.tableMatch.attachCanvas(this.canvas);
+    this.touch.mountFullscreen(undefined, this.tableMatch.hud.root);
     this.appState = AppState.MATCH;
     this.audio.ui();
   }
@@ -1020,7 +1039,21 @@ export class Game {
       homeAbbr: home.abbreviation,
       awayAbbr: away.abbreviation,
     });
+    this.flickSides={
+      home:this.formationSideConfig(home.id,fixture.homeLineupId),
+      away:this.formationSideConfig(away.id,fixture.awayLineupId),
+    };
+    this.flickMatch.setFormation("home",this.flickSides.home);
+    this.flickMatch.setFormation("away",this.flickSides.away);
+    this.flickMatch.onFormation=()=>{
+      if (!this.flickMatch || this.appState!==AppState.MATCH) return;
+      this.appState=AppState.PAUSED;
+      this.flickMatch.paused=true;
+      this.pause.reset();
+      this.openPauseFormation("radar");
+    };
     this.flickMatch.attachCanvas(this.canvas);
+    this.touch.mountFullscreen(undefined, this.flickMatch.hud.root);
     this.appState = AppState.MATCH;
     void this.audio.startStadiumAmbience();
     this.audio.ui();
@@ -1965,6 +1998,7 @@ export class Game {
     this.tableMatch = null;
     this.flickMatch?.dispose();
     this.flickMatch = null;
+    this.flickSides = undefined;
     this.hud?.dispose();
     this.hud = null;
     this.clearWorld();
@@ -2098,13 +2132,13 @@ export class Game {
       this.save.save();
       this.renderPause();
     }
-    else if (this.flickMatch && (action === "walls" || action === "guide" || action === "hints")) {
+    else if (this.flickMatch && (action === "walls" || action === "guide")) {
       const cfg = this.flickMatch.config;
       cfg[action] = !cfg[action];
       const settings = this.save.data.settings;
       settings.flickWalls = cfg.walls;
       settings.flickGuide = cfg.guide;
-      settings.flickHints = cfg.hints;
+      if (action==="walls") settings.flickWallsChosen=true;
       this.save.save();
       this.renderPause();
     }
@@ -2123,7 +2157,6 @@ export class Game {
       this.renderPause();
     } else if (action === "settings") this.openSettings();
     else if (action === "formation") {
-      if (this.tableMatch || this.flickMatch) return;
       this.openPauseFormation();
     } else if (action === "back") {
       this.pause.back();
@@ -2167,6 +2200,26 @@ export class Game {
   }
 
   private openPauseFormation(origin: "pause" | "radar" = "pause"): void {
+    if (this.flickMatch && this.flickSides) {
+      this.pauseFormationOpen=origin;
+      this.pause.hide();
+      this.flickMatch.hud.hide();
+      this.applyInfoOverlaysSetting();
+      this.chars.setTabletopMode(null);
+      this.chars.setContext("pause");
+      this.chars.setDualFormationSides(this.flickSides,"home",{purpose:"match",
+        userMatchTeam:this.db.getTeam((this.pendingFixture ?? this.listedFixture()).homeTeamId),userIsAwaySide:false});
+      this.chars.setControlMode("TEAM");
+      this.chars.render();
+      return;
+    }
+    if (this.tableMatch) {
+      this.pauseFormationOpen=origin;
+      this.pause.hide();
+      this.tableMatch.hud.hide();
+      this.tableMatch.openFormation(apply=>this.closePauseFormation(apply));
+      return;
+    }
     if (!this.match) return;
     const team = this.match.userTeam();
     this.applyInfoOverlaysSetting();
@@ -2194,6 +2247,23 @@ export class Game {
 
   private closePauseFormation(apply: boolean): void {
     if (!this.pauseFormationOpen) return;
+    this.tableMatch?.closeFormation(apply);
+    if (apply && this.flickMatch && this.flickSides) {
+      const edits=this.chars.getEditedLineups(true);
+      for (const side of ["home","away"] as const) {
+        const edit=edits[side];
+        if (!edit) continue;
+        const config=this.flickSides[side];
+        const squad=config.roster ?? config.starters;
+        config.formation=edit.formation;
+        config.formationSelection=edit.selection;
+        config.starters=edit.starters.map((slot,i)=>squad.find(p=>p.player.id===slot.playerId) ?? config.starters[i]);
+        config.starterSlots=edit.starters.map(s=>s.slot);
+        config.slotOffsets=edit.starters.map(s=>({slot:s.slot,dx:s.offsetX ?? 0,dz:s.offsetZ ?? 0}));
+        config.userTactics=edit.userTactics;
+        this.flickMatch.setFormation(side,config);
+      }
+    }
     if (apply && this.match) {
       const edits = this.chars.getEditedLineups(true);
       for (const side of ["home","away"] as const) {
@@ -2213,8 +2283,10 @@ export class Game {
       this.resumeMatch();
       return;
     }
-    this.chars.setContext("select");
-    this.chars.hide();
+    if (!this.tableMatch) {
+      this.chars.setContext("select");
+      this.chars.hide();
+    }
     this.pauseFormationOpen = false;
     this.renderPause();
   }
@@ -2229,8 +2301,10 @@ export class Game {
 
   private resumeMatch(): void {
     if (this.pauseFormationOpen) {
-      this.chars.setContext("select");
-      this.chars.hide();
+      if (!this.tableMatch) {
+        this.chars.setContext("select");
+        this.chars.hide();
+      }
       this.pauseFormationOpen = false;
     }
     this.pause.reset();

@@ -102,3 +102,14 @@ export function clampGkPosition(
     z: Math.max(b.minZ, Math.min(b.maxZ, z)),
   };
 }
+
+/** Sweep on a fixed arm pivoting just behind the goal line. */
+export function keeperSwing(side: "home" | "away", lateral: number, d: FlickPitchDims = FLICK_PITCH) {
+  const sign = side === "home" ? 1 : -1;
+  const limit = gkMoveBounds(side,d).maxZ;
+  const z = Math.max(-limit,Math.min(limit,lateral));
+  const reach = halfLength(d)*.08;
+  const arm = Math.max(limit+.2,reach+.45);
+  const forward = Math.sqrt(arm*arm-z*z);
+  return { x: sign*(reach-halfLength(d)+forward-arm), z, facing: Math.atan2(sign*forward,z) };
+}

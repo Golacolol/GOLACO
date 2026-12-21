@@ -1,3 +1,4 @@
+import { TABLE_SPIN_ENGAGE_SECONDS } from "./TableRod";
 /**
  * TABLE foosball input — separate from football KeyboardControls.
  * Home: 1–5 select (latched), Space kick, WASD/arrows slide.
@@ -7,6 +8,7 @@
 export interface TableSideIntent {
   /** Rod indices 0..3 selected (multi). Empty = none. */
   selected: number[];
+  directRod?: boolean;
   /** Slide along rod: −1..1 (negative = toward −Z). */
   slide: number;
   kickHeld: boolean;
@@ -67,18 +69,49 @@ export class TableInput {
   private prevHomeMask = "";
   private prevAwayMask = "";
 
+  private bindings?: AbortController;
+  private grips = new Map<"home"|"away", {id:number; index:number; seconds:number; released:boolean}>();
+
+  attach(canvas: HTMLElement, pick: (e:PointerEvent)=>{side:"home"|"away";index:number}|null): void {
+    this.bindings?.abort();
+    this.bindings = new AbortController();
+    const options = {signal:this.bindings.signal};
+    canvas.addEventListener("pointerdown",e=>{
+      if (e.button!==0) return;
+      const rod=pick(e);
+      if (!rod || this.grips.has(rod.side)) return;
+      e.preventDefault();
+      canvas.setPointerCapture?.(e.pointerId);
+      this.grips.set(rod.side,{id:e.pointerId,index:rod.index,seconds:0,released:false});
+      if (rod.side==="home") this.homeSelected=[rod.index];
+      else this.awaySelected=[rod.index];
+    },options);
+    canvas.addEventListener("pointerup",e=>{
+      for (const grip of this.grips.values()) if (grip.id===e.pointerId) grip.released=true;
+    },options);
+    const cancel=(e:PointerEvent)=>{
+      for (const [side,grip] of this.grips) {
+        if (grip.id===e.pointerId && !grip.released) this.grips.delete(side);
+      }
+    };
+    canvas.addEventListener("pointercancel",cancel,options);
+    canvas.addEventListener("lostpointercapture",cancel,options);
+    window.addEventListener("blur",()=>this.reset(),options);
+  }
+
   constructor() {
     window.addEventListener("keydown", this.onDown, true);
     window.addEventListener("keyup", this.onUp, true);
   }
 
   dispose(): void {
+    this.bindings?.abort();
     window.removeEventListener("keydown", this.onDown, true);
     window.removeEventListener("keyup", this.onUp, true);
   }
 
   private onDown = (e: KeyboardEvent): void => {
-    if (e.repeat) return;
+    if (e.repeat || e.target instanceof HTMLSelectElement || e.target instanceof HTMLInputElement || e.target instanceof HTMLButtonElement) return;
     const was = this.keys.has(e.code);
     this.keys.add(e.code);
     if (!was && (e.code === "Space")) this.homePressedEdge = true;
@@ -95,6 +128,7 @@ export class TableInput {
   };
 
   reset(): void {
+    this.grips.clear();
     this.keys.clear();
     this.homePressedEdge = this.awayPressedEdge = false;
     this.homeWasHeld = this.awayWasHeld = false;
@@ -204,6 +238,21 @@ export class TableInput {
       kickPressed: awayPressed,
       selectAll: this.awaySelected.length === 4,
     };
+
+    // Pin the touched rod through release, even for taps between frames.
+    for (const [side,grip] of this.grips) {
+      const action=intent[side];
+      action.selected=[grip.index];
+      action.selectAll=false;
+      action.kickPressed=grip.seconds===0;
+      action.kickHeld=!grip.released;
+      grip.seconds+=dt;
+      action.kickHoldSeconds=grip.seconds;
+      // Finish a tap's initial swing. Brake continuous spin on release.
+      action.kickReleased=grip.released && grip.seconds>=TABLE_SPIN_ENGAGE_SECONDS;
+      action.directRod=true;
+      if (grip.released) this.grips.delete(side);
+    }
 
     const view = this.held("KeyV");
     intent.cycleView = view && !this.viewLatch;

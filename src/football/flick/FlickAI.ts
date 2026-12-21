@@ -1,6 +1,6 @@
 import type { FlickBallState } from "./FlickBall";
 import {
-  FLICK_MAX_POWER,
+  FLICK_RED_POWER,
   FLICK_MIN_PULL,
   pullLengthForPower,
   type FlickFigureState,
@@ -95,7 +95,7 @@ export function decideFlickAI(
   // Power = coast-to-ball + leftover contact speed (range), so long flicks still hit hard.
   const [lo, hi] = FLICK_AI_CONTACT_SPEED[difficulty];
   const contactSpeed = (lo + Math.random() * (hi - lo)) * profile.powerMul;
-  const needPower = Math.min(FLICK_MAX_POWER, powerForCoastDistance(distBall) + contactSpeed);
+  const needPower = Math.min(FLICK_RED_POWER, powerForCoastDistance(distBall) + contactSpeed);
   let pullLen = pullLengthForPower(needPower);
   pullLen = Math.max(FLICK_MIN_PULL + 0.15, pullLen);
 

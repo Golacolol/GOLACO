@@ -10,6 +10,7 @@ export interface FlickAimState {
   cancelled: boolean;
   pause: boolean;
   zoom: number;
+  rotation: number;
   press: {x:number; z:number} | null;
   cycleView: boolean;
 }
@@ -23,6 +24,7 @@ export function createFlickAimState(): FlickAimState {
     cancelled: false,
     pause: false,
     zoom: 0,
+    rotation: 0,
     press: null,
     cycleView: false,
   };
@@ -69,6 +71,10 @@ export function pickFigureAt(
 }
 
 export class FlickInput {
+  canPanAt?: (hit: FlickPointerHit) => boolean;
+  onPan?: (dx: number, dz: number) => void;
+  private panPoint: {x:number; y:number} | null = null;
+  private pointerId: number | null = null;
   private canvas: HTMLElement | null = null;
   private camera: THREE.Camera | null = null;
   private playY = 0.32;
@@ -82,6 +88,8 @@ export class FlickInput {
     if (e.key === "+" || e.code === "Equal" || e.code === "NumpadAdd") this.aim.zoom += .12;
     if (e.key === "-" || e.code === "Minus" || e.code === "NumpadSubtract") this.aim.zoom -= .12;
     if (e.code === "Escape" && !e.defaultPrevented) this.aim.pause = true;
+    if (e.code === "KeyQ") this.aim.rotation--;
+    if (e.code === "KeyE") this.aim.rotation++;
     if (e.code === "KeyV") this.aim.cycleView = true;
   };
 
@@ -101,38 +109,53 @@ export class FlickInput {
 
   private onPointerDown = (e: PointerEvent): void => {
     if (e.button === 2) {
+      this.clearSelection();
       this.aim.cancelled = true;
       this.aim.active = false;
       this.aim.figureId = null;
       return;
     }
-    if (e.button !== 0 || !this.camera) return;
+    if (e.button !== 0 || !this.camera || this.pointerId !== null) return;
     const ndc = this.ndc(e);
     if (!ndc) return;
     const hit = hitPitchPlane(ndc.x, ndc.y, this.camera, this.playY);
     if (!hit) return;
+    this.pointerId = e.pointerId;
+    this.canvas?.setPointerCapture?.(e.pointerId);
+    if (this.canPanAt?.(hit)) {
+      this.panPoint = ndc;
+      return;
+    }
     this.aim.dragX = hit.x;
     this.aim.dragZ = hit.z;
     this.aim.press = { x:hit.x, z:hit.z };
     this.aim.active = true;
     this.aim.cancelled = false;
-    (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
   };
 
   private onPointerMove = (e: PointerEvent): void => {
-    if (!this.aim.active || !this.camera) return;
+    if (this.pointerId !== e.pointerId || !this.camera) return;
     const ndc = this.ndc(e);
     if (!ndc) return;
     const hit = hitPitchPlane(ndc.x, ndc.y, this.camera, this.playY);
     if (!hit) return;
+    if (this.panPoint) {
+      // Project both points through the same camera, even after the previous pan.
+      const prev = hitPitchPlane(this.panPoint.x,this.panPoint.y,this.camera,this.playY);
+      if (prev) this.onPan?.(prev.x-hit.x,prev.z-hit.z);
+      this.panPoint = ndc;
+      return;
+    }
     this.aim.dragX = hit.x;
     this.aim.dragZ = hit.z;
   };
 
   private onPointerUp = (e: PointerEvent): void => {
     if (e.button !== 0) return;
-    if (!this.aim.active) return;
+    if (e.pointerId !== this.pointerId) return;
     this.onPointerMove(e);
+    this.pointerId = null;
+    this.panPoint = null;
     this.aim.active = false;
   };
 
@@ -142,6 +165,7 @@ export class FlickInput {
   };
 
   reset(): void {
+    this.clearSelection();
     this.keys.clear();
     this.aim = createFlickAimState();
   }
@@ -181,6 +205,7 @@ export class FlickInput {
   /** Snapshot for this frame; clears one-shot flags. */
   poll(): FlickAimState {
     const out = { ...this.aim };
+    this.aim.rotation = 0;
     this.aim.zoom = 0;
     this.aim.press = null;
     this.aim.pause = false;
@@ -218,6 +243,8 @@ export class FlickInput {
   }
 
   clearSelection(): void {
+    this.pointerId = null;
+    this.panPoint = null;
     this.aim.press = null;
     this.aim.figureId = null;
     this.aim.active = false;

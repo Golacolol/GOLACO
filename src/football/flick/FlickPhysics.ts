@@ -82,21 +82,25 @@ function resolveCircle(
 export function collideFigures(a: FlickFigureState, b: FlickFigureState): void {
   const hit = resolveCircle(a.x, a.z, a.radius, b.x, b.z, b.radius);
   if (!hit) return;
-  const push = hit.overlap * 0.52;
-  a.x -= hit.ox * push;
-  a.z -= hit.oz * push;
-  b.x += hit.ox * push;
-  b.z += hit.oz * push;
+  // Keeper bases are attached to a pivot. Rebound the free counter.
+  if (a.isGK && b.isGK) return;
+  const shareA = a.isGK ? 0 : b.isGK ? 1 : .5;
+  const shareB = 1-shareA;
+  const push = hit.overlap * 1.04;
+  a.x -= hit.ox * push * shareA;
+  a.z -= hit.oz * push * shareA;
+  b.x += hit.ox * push * shareB;
+  b.z += hit.oz * push * shareB;
   // Elastic-ish exchange along normal.
   const relVx = a.vx - b.vx;
   const relVz = a.vz - b.vz;
   const vn = relVx * hit.ox + relVz * hit.oz;
   if (vn <= 0) return;
-  const j = -vn * .8;
-  a.vx += hit.ox * j;
-  a.vz += hit.oz * j;
-  b.vx -= hit.ox * j;
-  b.vz -= hit.oz * j;
+  const j = -vn * 1.6;
+  a.vx += hit.ox * j * shareA;
+  a.vz += hit.oz * j * shareA;
+  b.vx -= hit.ox * j * shareB;
+  b.vz -= hit.oz * j * shareB;
   a.settled = false;
   b.settled = false;
 }

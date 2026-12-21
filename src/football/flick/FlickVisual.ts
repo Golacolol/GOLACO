@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import type { FlickBallState } from "./FlickBall";
-import { FLICK_MAX_POWER, pullLengthForPower, type FlickFigureState } from "./FlickFigure";
+import { FLICK_MAX_POWER, FLICK_RED_POWER, pullLengthForPower, type FlickFigureState } from "./FlickFigure";
 import { FLICK_PITCH, type FlickPitchDims } from "./FlickPitch";
 
 interface FigureMesh {
@@ -27,7 +27,7 @@ export class FlickVisual {
   readonly group = new THREE.Group();
   private ballMesh: THREE.Mesh;
   private figures = new Map<string, FigureMesh>();
-  private aimLine: THREE.Mesh<THREE.BoxGeometry, THREE.MeshBasicMaterial>;
+  private aimLine: THREE.Mesh<THREE.CapsuleGeometry, THREE.MeshBasicMaterial>;
   private aimRing: THREE.Mesh;
   private dims: FlickPitchDims;
   private homeColor: number;
@@ -52,7 +52,7 @@ export class FlickVisual {
     this.group.add(this.ballMesh);
 
     const aimMat = new THREE.MeshBasicMaterial({ color: 0xffe08a, transparent: true, opacity: .93, depthTest: false, depthWrite: false });
-    this.aimLine = new THREE.Mesh(new THREE.BoxGeometry(1,.04,.62), aimMat);
+    this.aimLine = new THREE.Mesh(new THREE.CapsuleGeometry(.31,1,6,16).rotateZ(Math.PI/2), aimMat);
     this.aimLine.name = "strikeBar";
     this.aimLine.renderOrder = 10;
     this.aimLine.visible = false;
@@ -262,14 +262,23 @@ export class FlickVisual {
       const y = this.dims.playY + 0.08;
       const dx = aim.toX-aim.fromX, dz = aim.toZ-aim.fromZ;
       const pull = Math.hypot(dx,dz);
-      const power = Math.min(1,pull/pullLengthForPower(FLICK_MAX_POWER));
-      const length = 12*power;
+      const normalPull = pullLengthForPower(FLICK_RED_POWER);
+      const length = 12*Math.min(pull,pullLengthForPower(FLICK_MAX_POWER))/normalPull;
       const angle = Math.atan2(dz,dx);
       this.aimLine.visible = pull > .01;
-      this.aimLine.scale.x = length;
+      // Scale only the straight section, keeping both end caps circular.
+      const positions=this.aimLine.geometry.getAttribute("position");
+      const normals=this.aimLine.geometry.getAttribute("normal");
+      const straight=Math.max(0,length-.62);
+      for(let i=0;i<positions.count;i++) {
+        positions.setX(i,Math.sign(positions.getX(i))*straight/2+.31*normals.getX(i));
+      }
+      positions.needsUpdate=true;
+      this.aimLine.geometry.computeBoundingSphere();
+      this.aimLine.scale.y=.08;
       this.aimLine.rotation.y = -angle;
       this.aimLine.position.set(aim.fromX + Math.cos(angle)*length/2, y, aim.fromZ + Math.sin(angle)*length/2);
-      this.aimLine.material.color.setHex(power >= 1 ? 0xff8547 : 0xffe08a);
+      this.aimLine.material.color.setHex(pull >= normalPull ? 0xff2639 : 0xffe08a);
       this.aimRing.visible = true;
       this.aimRing.position.set(aim.fromX, this.dims.playY + 0.04, aim.fromZ);
       const s = 1 + Math.min(2.5, pull * 0.08);

@@ -1,8 +1,9 @@
 /** @vitest-environment jsdom */
-import { expect, it, vi } from "vitest";
+import { beforeAll, expect, it, vi } from "vitest";
 import * as THREE from "three";
 import { PauseMenu } from "../../ui/PauseMenu";
 import { resolveEnvironment } from "../environment/Environment";
+import { flickPowerFromPull } from "./FlickFigure";
 import { FlickMatch } from "./FlickMatch";
 import { FLICK_PITCH } from "./FlickPitch";
 import type { FlickWorldContext } from "./FlickSetup";
@@ -13,9 +14,14 @@ vi.mock("../stadium/Stadium",()=>({Stadium:class {
   dispose() {}
 }}));
 
-function game(ai=false) {
+beforeAll(()=>{
+  const ctx=new Proxy({},{get:()=>()=>undefined});
+  vi.spyOn(HTMLCanvasElement.prototype,"getContext").mockReturnValue(ctx as ReturnType<HTMLCanvasElement["getContext"]>);
+});
+
+function game(ai=false, turnBased=false) {
   const match=new FlickMatch(new THREE.Scene(),1.8,document.createElement("div"),
-    {opponent:ai?"AI":"HUMAN",turnBased:false},{
+    {opponent:ai?"AI":"HUMAN",turnBased},{
     homePrimary:"#008866",awayPrimary:"#ee0000",homeKit:{shirt:"#008866"},awayKit:{shirt:"#ee0000"},
     env:resolveEnvironment("NIGHT","SNOWY"),homeAbbr:"PLY",awayAbbr:"FAL"
   } as FlickWorldContext);
@@ -48,6 +54,7 @@ it.each(["throwIn","corner"] as const)("waits for the awarded side to pick and f
     m.update(.02);
     const bar=m.visual.group.getObjectByName("strikeBar") as THREE.Mesh;
     expect(bar.isMesh && bar.visible).toBe(true);
+    expect(bar.geometry.type).toBe("CapsuleGeometry");
     aim.active=false;
     m.update(.02);
     expect(m.phase).toBe("moving");
@@ -86,9 +93,10 @@ it("keeps lighting dry, uses the compact score, zooms and offers Flickball short
     expect(m.update(.02).pauseRequested).toBe(true);
     const menu=new PauseMenu(document.createElement("div"));
     menu.render(null,m.config);
-    expect(menu.root.querySelector('[data-pause="formation"]')).toBeNull();
-    expect(menu.root.querySelector('[data-pause="walls"]')?.getAttribute("aria-pressed")).toBe("false");
-    expect(menu.root.querySelectorAll(".pause-toggle")).toHaveLength(3);
+    expect(menu.root.querySelector('[data-pause="formation"]')).toBeTruthy();
+    expect(menu.root.querySelector('[data-pause="walls"]')?.getAttribute("aria-pressed")).toBe("true");
+    expect(menu.root.querySelectorAll(".pause-toggle")).toHaveLength(2);
+    expect(menu.root.querySelector('[data-pause="hints"]')).toBeNull();
     menu.hide();
   } finally {m.dispose();}
 });
@@ -103,4 +111,147 @@ it("reads quick flicks between frames from the initial finger position",()=>{
     expect(f.vx).toBeGreaterThan(0);
     expect(f.vz).toBeCloseTo(0);
   } finally {m.dispose();}
+});
+
+it("orbits the pitch until a valid flick and retains zoom and view",()=>{
+  const m=game();
+  try {
+    m.attachCanvas(document.createElement("canvas"));
+    m.camera.adjustZoom(.25);
+    for (const view of ["BIRD","BIRD_TILT","SIDE"] as const) {
+      m.camera.view=view;
+      m.camera.rotation=0;
+      m.update(.01);
+      const before=m.camera.camera.quaternion.clone();
+      window.dispatchEvent(new KeyboardEvent("keydown",{code:"KeyQ"}));
+      m.update(.01);
+      expect(m.camera.camera.quaternion.angleTo(before)).toBeGreaterThan(.1);
+      m.hud.root.querySelector<HTMLButtonElement>('[data-tool="right"]')!.click();
+      m.update(.01);
+      expect(m.camera.camera.quaternion.angleTo(before)).toBeCloseTo(0);
+    }
+    const f=m.figures.find(f=>!f.isGK)!;
+    m.camera.rotate(3);
+    m["applyFlick"](f,.1,0);
+    expect(m.camera.rotation).not.toBe(0);
+    m["applyFlick"](f,3,0);
+    expect(m.camera.rotation).toBe(0);
+    expect(m.camera.zoom).toBe(1.25);
+    expect(m.camera.view).toBe("SIDE");
+  } finally {m.dispose();}
+});
+
+it("opens Formation from the radar and restores edited slots after a goal",()=>{
+  const m=game();
+  try {
+    const callback=vi.fn();
+    m.onFormation=callback;
+    m.hud.root.querySelector<HTMLButtonElement>(".radar")!.click();
+    expect(callback).toHaveBeenCalledOnce();
+    expect(m.hud.root.querySelector("[data-help]")).toBeNull();
+    const starters=Array.from({length:11},(_,i)=>({
+      shirtNumber:i+1,overall:82,player:{id:"p"+i,name:"Test "+i,displayName:"Player "+i,primaryPosition:i?"CM":"GK"}
+    } as import("../../core/Database").SquadPlayer));
+    m.setFormation("home",{teamName:"Plymouth",starters,formation:"4-3-3"});
+    m.update(.01);
+    expect(m.hud.root.querySelector('[data-card="home"] .name')?.textContent).toMatch(/PLAYER/);
+    const wing=m.figures.find(f=>f.side==="home" && f.slot==="RW")!;
+    const start=wing.x;
+    wing.x=5;
+    m["onGoalDone"]();
+    expect(wing.x).toBe(start);
+    expect(m.config.walls).toBe(true);
+  } finally {m.dispose();}
+});
+
+it("extends the gold strike guide into a capped red power range",()=>{
+  const m=game();
+  try {
+    const bar=m.visual.group.getObjectByName("strikeBar") as THREE.Mesh<THREE.CapsuleGeometry,THREE.MeshBasicMaterial>;
+    for (const [pull,power,colour] of [[8,112,0xffe08a],[9,126,0xff2639],[15,136,0xff2639]]) {
+      m.visual.sync(m.figures,m.ball,null,{fromX:0,fromZ:0,toX:pull,toZ:0});
+      expect(bar.material.color.getHex()).toBe(colour);
+      expect(flickPowerFromPull(pull,0)).toBe(power);
+    }
+  } finally { m.dispose(); }
+});
+
+it("hands play straight back after an AI attack without requiring a keeper move",()=>{
+  const m=game(true,true);
+  try {
+    m.turnSide="away";
+    m.ball.x=-40;
+    m.phase="settle";
+    m["afterSettle"]();
+    expect(m.turnSide).toBe("home");
+    expect(m.phase).toBe("aim");
+    expect(m.figures.some(f=>m.canSelectFigure(f))).toBe(true);
+  } finally { m.dispose(); }
+});
+
+it("requires keeper selection and lets the AI shoot during a drag",()=>{
+  const m=game(true,true);
+  try {
+    m.attachCanvas(document.createElement("canvas"));
+    m["advanceTurn"]();
+    const gk=m.figures.find(f=>f.isGK && f.side==="home")!;
+    expect(m.canDragGk(m.figures.find(f=>f.isGK && f.side==="away")!)).toBe(false);
+    window.dispatchEvent(new KeyboardEvent("keydown",{code:"ArrowRight"}));
+    m.update(1/60);
+    window.dispatchEvent(new KeyboardEvent("keyup",{code:"ArrowRight"}));
+    expect(gk.z).toBe(0);
+    const aim=m.input.getAim();
+    const x=gk.x;
+    Object.assign(aim,{press:{x,z:0},active:true,dragX:x,dragZ:2.5});
+    for(let i=0;i<120 && m.phase==="aim";i++) m.update(1/60);
+    expect(m.phase).toBe("moving");
+    expect(aim.active).toBe(true);
+    expect(gk.x).toBeLessThan(x);
+    expect(gk.z).toBeCloseTo(2.5);
+  } finally { m.dispose(); }
+});
+
+it.each(["home","away"] as const)("lets the %s keeper swipe across to save a live shot",side=>{
+  const m=game(false,true);
+  try {
+    const gk=m.figures.find(f=>f.isGK && f.side===side)!;
+    const sign=side==="home"?1:-1;
+    m.turnSide=side==="home"?"away":"home";
+    m.phase="moving";
+    Object.assign(m.ball,{x:gk.x+sign*6,z:2.5,vx:-sign*24,vz:0});
+    Object.assign(m.input.getAim(),{press:{x:gk.x,z:0},dragX:gk.x,dragZ:2.5,active:false});
+    for(let i=0;i<20;i++) m.update(1/60);
+    expect(m.ball.vx*sign).toBeGreaterThan(0);
+    expect(m["lastTouchSide"]).toBe(side);
+    expect(m.turnSide).not.toBe(side);
+  } finally { m.dispose(); }
+});
+
+it.each(["BIRD","BIRD_TILT"] as const)("pans a zoomed %s pitch and resumes tracking on a flick",view=>{
+  const m=game();
+  try {
+    const canvas=document.createElement("canvas");
+    canvas.getBoundingClientRect=()=>new DOMRect(0,0,900,500);
+    m.attachCanvas(canvas);
+    m.camera.view=view;
+    m.camera.adjustZoom(.9);
+    m.update(.01);
+    const camera=m.camera.camera;
+    const x=camera.position.x;
+    const send=(type:string,clientX:number)=>canvas.dispatchEvent(Object.assign(
+      new MouseEvent(type,{clientX,clientY:250,button:0}),{pointerId:1}));
+    send("pointerdown",450);
+    send("pointermove",530);
+    m.update(.01);
+    expect(camera.position.x).toBeLessThan(x-1);
+    const moved=camera.position.x;
+    send("pointerup",530);
+    m.update(.01);
+    expect(camera.position.x).toBeCloseTo(moved);
+    expect(m.phase).toBe("aim");
+    m["applyFlick"](m.figures.find(f=>!f.isGK)!,3,0);
+    m.update(.01);
+    expect(camera.position.x).toBeCloseTo(x);
+    expect(m.camera.zoom).toBeCloseTo(1.9);
+  } finally { m.dispose(); }
 });

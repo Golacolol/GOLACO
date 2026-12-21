@@ -16,6 +16,7 @@ export {
   pullLengthForPower,
   kickoffFormation,
   FLICK_MIN_PULL,
+  FLICK_RED_POWER,
   FLICK_MAX_POWER,
   FLICK_POWER_SCALE,
   type FlickFigureState,
@@ -42,7 +43,7 @@ export {
   type FlickRestart,
   type FlickRestartKind,
 } from "./FlickPhysics";
-export { FlickMatch, type FlickMatchPhase, type FlickControlMode } from "./FlickMatch";
+export { FlickMatch, type FlickMatchPhase } from "./FlickMatch";
 export { FlickCamera, type FlickViewMode } from "./FlickCamera";
 export { FlickInput, createFlickAimState, hitPitchPlane, pickFigureAt } from "./FlickInput";
 export { FlickAI, decideFlickAI, powerForCoastDistance, FLICK_AI_PROFILES } from "./FlickAI";

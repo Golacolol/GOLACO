@@ -2,6 +2,7 @@
 import { beforeAll, expect, it, vi } from "vitest";
 import * as THREE from "three";
 import venues from "../../../public/data/stadiums.json";
+import type { SquadPlayer } from "../../core/Database";
 import type { StadiumRecord } from "../../data/schema";
 import { PauseMenu } from "../../ui/PauseMenu";
 import { TableMatch } from "./TableMatch";
@@ -50,7 +51,7 @@ it("plays in the chosen venue with auto rod, manual override and view controls",
   const home={shirt:"#006554",shorts:"#ffffff",socks:"#114433"};
   const away={shirt:"#ff4444",shorts:"#111111",socks:"#ffffff"};
   const m=new TableMatch(scene,1.75,ui,{autoRod:true,opponent:"HUMAN",layoutId:"SPANISH_CLASSIC"},{
-    stadium, advertising:[], kits:{home,away},homeName:"Plymouth",awayName:"Falmouth",
+    players:{home:[],away:[]},stadium, advertising:[], kits:{home,away},homeName:"Plymouth",awayName:"Falmouth",
     homeAbbr:"PLY",awayAbbr:"FAL",homePrimary:home.shirt,awayPrimary:away.shirt,timeOfDay:"DAY",graphics:"LOW"
   });
   const key=(code:string,down=true)=>window.dispatchEvent(new KeyboardEvent(down?"keydown":"keyup",{code}));
@@ -77,10 +78,110 @@ it("plays in the chosen venue with auto rod, manual override and view controls",
     m.update(1/60);
     expect(m.camera.view).not.toBe(before);
     key("KeyV",false);
+    const canvas=document.createElement("canvas");
+    canvas.getBoundingClientRect=()=>new DOMRect(0,0,875,500);
+    m.attachCanvas(canvas);
+    const touch=(type:string,i:number)=>{
+      m.camera.camera.updateMatrixWorld();
+      const v=new THREE.Vector3(m.rods[i].spec.x,m.layout.dims.playY+.65,0)
+        .multiplyScalar(m.visual.group.scale.x).project(m.camera.camera);
+      canvas.dispatchEvent(Object.assign(new MouseEvent(type,{
+        button:0,clientX:(1+v.x)*437.5,clientY:(1-v.y)*250
+      }),{pointerId:7,pointerType:"touch"}));
+    };
+    touch("pointerdown",0);
+    touch("pointerup",0);
+    m.update(1/60);
+    expect(m.intent.home.selected).toEqual([0]);
+    expect(m.rods[0].strikeArc).toBeGreaterThan(0);
+    touch("pointerdown",1);
+    for (let i=0;i<30;i++) m.update(1/60);
+    expect(m.intent.home.selected).toEqual([1]);
+    expect(m.rods[1].spinVel).toBeGreaterThan(5);
+    const speed=m.rods[1].spinVel;
+    touch("pointerup",0);
+    m.update(1/60);
+    expect(m.rods[1].spinVel).toBeLessThan(speed*.2);
+    m.update(1/60);
+    expect(m.intent.home.directRod).toBeFalsy();
     const pause=new PauseMenu(ui);
     pause.render(null,undefined,m.config);
     expect(pause.root.querySelector('[data-pause="autoRod"]')?.getAttribute("aria-pressed")).toBe("true");
     pause.hide();
   } finally {m.dispose();}
   expect(scene.children).not.toContain(m.stadium.group);
+});
+
+it("shows squad details, applies slide sensitivity, edits rods and restarts after a win",()=>{
+  const ui=document.createElement("div");
+  const kit={shirt:"#008855",shorts:"#ffffff",socks:"#114433"};
+  const players=Array.from({length:16},(_,i)=>({
+    shirtNumber:i+1,overall:75,player:{id:"p"+i,name:"Test Player"+i,displayName:"Player"+i,primaryPosition:i?"CM":"GK"}
+  } as SquadPlayer));
+  const onSensitivity=vi.fn(),onNewGame=vi.fn();
+  const m=new TableMatch(new THREE.Scene(),1.75,ui,{firstTo:1,opponent:"HUMAN"},{
+    players:{home:players,away:players},stadium:venues[0] as StadiumRecord,advertising:[],
+    kits:{home:kit,away:kit},homeName:"Plymouth",awayName:"Falmouth",
+    homeAbbr:"PLY",awayAbbr:"FAL",homePrimary:kit.shirt,awayPrimary:kit.shirt,timeOfDay:"DAY",graphics:"LOW",
+    onSensitivity,onNewGame,onFormation:()=>{
+      m.paused=true;
+      m.openFormation(apply=>{m.closeFormation(apply);m.paused=false;});
+    }
+  });
+  const click=(selector:string)=>ui.querySelector<HTMLButtonElement>(selector)!.click();
+  try {
+    m.update(.8);
+    expect(ui.querySelector('[data-card="home"] .name')?.textContent).toMatch(/PLAYER/);
+    expect(ui.querySelector('[data-card="away"] .stats')?.textContent).toContain("OVR 75");
+    const slider=ui.querySelector("input")!;
+    window.dispatchEvent(new KeyboardEvent("keydown",{code:"KeyD"}));
+    m.update(1/60);
+    const normal=m.rods[2].slide;
+    expect(normal).toBeGreaterThan(0);
+    slider.value="150";
+    slider.dispatchEvent(new Event("input"));
+    slider.dispatchEvent(new Event("change"));
+    expect(onSensitivity).toHaveBeenCalledWith(150);
+    m.update(1/60);
+    expect(m.rods[2].slide-normal).toBeCloseTo(1.5*normal);
+    window.dispatchEvent(new KeyboardEvent("keyup",{code:"KeyD"}));
+    const spot=m.ball.x;
+    const change=()=>{
+      click(".radar");
+      expect(m.paused).toBe(true);
+      const shape=ui.querySelector<HTMLSelectElement>('[aria-label="home formation"]')!;
+      shape.value="SPANISH_CLASSIC";
+      shape.dispatchEvent(new Event("change"));
+    };
+    change();
+    click("[data-cancel]");
+    expect(m.rods[1].spec.men).toBe(2);
+    change();
+    click("[data-apply]");
+    expect(m.rods[1].spec.men).toBe(3);
+    expect(m.rods[5].spec.men).toBe(2);
+    expect(m.rods[3].manZs).toHaveLength(4);
+    expect(m.ball.x).toBe(spot);
+    expect(m.paused).toBe(false);
+    for(const side of [1,-1]) {
+      Object.assign(m.ball,{x:side*m.layout.dims.length/2,z:0,vx:side*10,vz:0});
+      m.update(.04);
+      m.update(1.5);
+      expect(m.phase).toBe("over");
+      expect(ui.querySelector<HTMLElement>(".table-result")!.hidden).toBe(false);
+      expect(ui.querySelector(".table-result strong")?.textContent).toContain(side===1?"Plymouth":"Falmouth");
+      if (side===1) {
+        click('[data-tool="restart"]');
+        expect(m.phase).toBe("serve");
+        expect(m.homeScore+m.awayScore).toBe(0);
+        expect(m.rods[3].manZs).toHaveLength(4);
+        expect(m.config.sensitivity).toBe(150);
+        expect(ui.querySelector<HTMLElement>(".table-result")!.hidden).toBe(true);
+        m.update(.8);
+      } else {
+        click('[data-tool="new"]');
+        expect(onNewGame).toHaveBeenCalledOnce();
+      }
+    }
+  } finally {m.dispose();}
 });
