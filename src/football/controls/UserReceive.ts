@@ -5,29 +5,17 @@ import { SHOT_CANCEL } from "./ShotCharge";
 
 /** A single instruction belongs to one receiver and one delivery. */
 export class UserReceive {
-  manual: boolean;
+  get manual() { return this.ownRuns && !this.kick; }
   awayTime = 0;
   handedOff = false;
   kick?: InputIntent;
   private requestedAt = 0;
-  private inheritedAim: boolean;
 
-  constructor(readonly receiver: Player, ownRuns: boolean, private readonly start: number,
-    private readonly x: number, private readonly z: number) {
-    this.manual = ownRuns;
-    this.inheritedAim = Math.hypot(x, z) > .15;
-  }
+  constructor(readonly receiver: Player, private readonly ownRuns: boolean) {}
 
   sample(input: InputIntent, time: number) {
-    const moving = Math.hypot(input.moveX, input.moveZ) > .15;
-    // Give the passer a moment to release the aiming stick. A new direction
-    // takes over immediately, including during this short grace period.
-    if (!moving || Math.hypot(input.moveX - this.x, input.moveZ - this.z) > .2 ||
-        time - this.start > .16) this.inheritedAim = false;
-    if (moving && !this.inheritedAim) this.manual = true;
-    if (this.handedOff) return;
     const shot = input.shoot || input.shootHeld || input.shootPressed;
-    const pass = input.pass || input.passHeld || input.through || input.chip || input.cross;
+    const pass = input.quickPass || input.pass || input.passHeld || input.through || input.chip || input.cross;
     if (!shot && !pass) return;
     if (shot && input.shootHold >= SHOT_CANCEL) {
       this.kick = undefined;
@@ -36,7 +24,7 @@ export class UserReceive {
     if (!this.kick || this.kick.shoot !== shot || input.shootPressed ||
         (!this.kick.shootHeld && !this.kick.passHeld)) this.requestedAt = time;
     this.kick = Object.assign(new InputIntent(), input, {
-      shoot: shot, pass: !shot, through: !shot && input.through,
+      shoot: shot, pass: !shot, through: !shot && (input.through || input.throughHeld),
       chip: !shot && input.chip, cross: !shot && input.cross,
       quickPass: shot ? 0 : input.quickPass || (input.loftedPass ? 1 : 0),
     });
@@ -45,7 +33,7 @@ export class UserReceive {
   contact(time: number) {
     if (!this.kick) return;
     return Object.assign(new InputIntent(), this.kick, {
-      shootHeld: false, passHeld: false, firstTimeAge: time - this.requestedAt,
+      shootHeld: false, passHeld: false, throughHeld: false, firstTimeAge: time - this.requestedAt,
     });
   }
 }

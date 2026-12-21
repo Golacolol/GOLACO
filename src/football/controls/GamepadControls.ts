@@ -71,7 +71,11 @@ export class GamepadControls {
     }
     this.shootLatch = b;
 
-    if (y && !this.throughLatch) intent.through = true;
+    if (y) {
+      intent.throughHeld = true;
+      if (!intent.passHeld) intent.passHold = (this.throughLatch ? intent.passHold : 0) + dt;
+      intent.passHeld = true;
+    } else if (this.throughLatch) intent.through = true;
     this.throughLatch = y;
     // Left-stick click = chip (explicit loft).
     const l3 = buttons[10]?.pressed ?? false;

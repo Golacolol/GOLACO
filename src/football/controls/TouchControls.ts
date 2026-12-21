@@ -1,13 +1,13 @@
 import type { InputIntent } from "./InputIntent";
 
-type Action = "creative" | "pass" | "shoot" | "back" | "forward" | "keeper" | "close" |
-  "switch" | "slide" | "press" | "double" | "support" | "pause" | "view";
-const attack: Action[] = ["shoot", "forward", "pass", "back", "creative", "switch", "close"];
+type Action = "creative" | "pass" | "shoot" | "through" | "forward" | "keeper" | "close" |
+  "back" | "switch" | "slide" | "press" | "double" | "support" | "pause" | "view";
+const attack: Action[] = ["shoot", "forward", "pass", "through", "creative", "switch", "close"];
 const defend: (Action | undefined)[] = ["support", "double", "press", "keeper", "slide", "switch", "close"];
 const symbols = ["□", "○", "×", "△", "Y"];
-const kicks: Action[] = ["shoot", "creative", "pass", "forward"];
+const kicks: Action[] = ["shoot", "creative", "pass", "forward", "through"];
 const holdThreshold = .18;
-const labels = { back: "Back", forward: "Loft", shoot: "Shoot", pass: "Pass", creative: "Chip",
+const labels = { through: "Through", forward: "Loft", shoot: "Shoot", pass: "Pass", creative: "Back",
   switch: "Swap", support: "Help", double: "2 Press", slide: "Slide", keeper: "Rush" };
 
 /** Independent captured pointers let one thumb steer while the other charges a kick. */
@@ -125,6 +125,8 @@ export class TouchControls {
         this.held.delete(e.pointerId);
         (e.target as HTMLElement).closest("button")?.classList.remove("pressed");
         if (event !== "pointerup") this.taps.delete(action);
+        else if (action === "creative" && (this.durations.get(action) ?? 0) < holdThreshold)
+          this.releases.add("back");
         else if (kicks.includes(action) ||
           ((action === "press" || action === "slide") && (this.durations.get(action) ?? 0) < holdThreshold))
           this.releases.add(action);
@@ -383,7 +385,8 @@ export class TouchControls {
         el.setAttribute("aria-label", action === "press" ? "Tap X to switch back, hold to press and tackle" :
           action === "double" ? "Hold Circle to send two teammates to press the ball carrier" :
           action === "slide" ? "Tap Y to switch forward, hold to slide" :
-          action === "creative" ? "Chip or aim for a corner" :
+          action === "creative" ? "Tap Y to pass back, hold to chip or aim for a corner" :
+          action === "through" ? "Hold Triangle for a longer through ball" :
           action === "keeper" ? "Hold for goalkeeper rush" : label);
         el.innerHTML = symbols[i] ? `<b aria-hidden="true">${symbols[i]}</b>${label}` : label;
       });
@@ -414,7 +417,7 @@ export class TouchControls {
     intent.aimY += this.z;
     if (this.x || this.z) intent.anyGameplay = true;
     // Consecutive taps may arrive without an idle frame to reset the last charge.
-    if (this.taps.has("pass") || this.taps.has("forward")) intent.passHold = 0;
+    if (this.taps.has("pass") || this.taps.has("forward") || this.taps.has("through")) intent.passHold = 0;
     if (this.taps.has("shoot") || this.taps.has("creative")) intent.shootHold = 0;
     for (const action of this.held.values()) {
       if (action === "pause" || action === "view") continue;
@@ -430,10 +433,19 @@ export class TouchControls {
         if (action === "press") intent.standingTackle = intent.passHeld = true;
         else if (elapsed < holdThreshold) intent.tackle = true;
       }
-      if (action === "back") intent.shouldersHeld = true;
+      if (action === "through") intent.throughHeld = true;
       if (action === "forward") intent.loftedPass = true;
-      if (action === "creative") intent.creativeShot = true;
-      if ((action === "pass" || action === "forward") && !intent.passHeld) {
+      if (action === "creative") {
+        const elapsed = this.durations.get(action) ?? 0;
+        this.durations.set(action, elapsed + dt);
+        if (elapsed + dt < holdThreshold) continue;
+        if (elapsed < holdThreshold) {
+          intent.shootPressed = true;
+          intent.shootHold = elapsed;
+        }
+        intent.creativeShot = true;
+      }
+      if ((action === "pass" || action === "forward" || action === "through") && !intent.passHeld) {
         intent.passHeld = true;
         intent.passHold += dt;
       }
@@ -447,13 +459,20 @@ export class TouchControls {
       if (action === "pause") intent.pause = true;
       else if (action === "view") intent.cycleView = true;
       else intent.anyGameplay = true;
-      if (action === "shoot" || action === "creative") intent.shootPressed = true;
-      if (action === "back") intent.quickPass = -1;
+      if (action === "shoot") intent.shootPressed = true;
       if (action === "switch") intent.switchPlayer = true;
     }
     if (this.releases.has("press") || this.releases.has("slide")) {
       intent.switchPlayer = intent.anyGameplay = true;
       intent.switchDirection = this.releases.has("press") ? -1 : 1;
+    }
+    if (this.releases.has("back")) {
+      intent.quickPass = -1;
+      intent.anyGameplay = true;
+    }
+    if (this.releases.has("through")) {
+      intent.through = intent.anyGameplay = true;
+      intent.passHold = Math.max(dt, intent.passHold);
     }
     if (this.releases.has("forward")) {
       intent.quickPass = 1;

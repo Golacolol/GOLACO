@@ -45,6 +45,7 @@ export class Stadium {
   readonly dugouts: Dugouts | null;
   private cuts: { object: THREE.Object3D; sides: StandSide[] }[] = [];
   private readonly architecture: ReturnType<typeof venueArchitecture>;
+  private readonly roofs: THREE.Object3D[] = [];
   private viewKey = "";
   private readonly sightlines = new Map<StandSide, THREE.Plane>();
   private readonly benchCamera = new THREE.Vector3();
@@ -130,6 +131,7 @@ export class Stadium {
       this.group.add(feature.object);
       if (feature.sides.length) this.cuts.push(feature);
     }
+    this.group.traverse(obj => { if (obj.name === "standRoof" || obj.name === "standLights") this.roofs.push(obj); });
     this.prepareSightlines();
     if (record.environment === "park") this.buildPark();
     this.applyEnvironment(env);
@@ -171,14 +173,14 @@ export class Stadium {
     this.applyEnvironment(env, graphics);
   }
 
-  update(dt: number, cam?: THREE.Vector3, overhead = false): void {
+  update(dt: number, cam?: THREE.Vector3, overhead = false, hideRoofs = false): void {
     if (this.ripple && !this.ripple(dt)) this.ripple = undefined;
     this.sky.update(dt);
     this.crowd.update(dt);
     this.dugouts?.update(dt);
     if (cam) {
       this.precip.update(dt, cam);
-      this.syncRoofVisibility(cam, overhead);
+      this.syncRoofVisibility(cam, overhead, hideRoofs);
     }
   }
 
@@ -208,7 +210,7 @@ export class Stadium {
   }
 
   /** Keep the lower terraces below the ray from the lens to the near touchline. */
-  syncRoofVisibility(cam: THREE.Vector3, overhead = false): void {
+  syncRoofVisibility(cam: THREE.Vector3, overhead = false, hideRoofs = false): void {
     this.ads.setCamera(cam, overhead);
     this.dugouts?.setCamera(this.benchCamera.set(-cam.x,cam.y,overhead ? 0 : -cam.z));
     // A vertical lens can cross a touchline without looking through a stand.
@@ -225,10 +227,10 @@ export class Stadium {
       const axis = side === "east" || side === "south" ? slope : -slope;
       plane.setComponents(end ? axis : 0,-1,end ? 0 : axis,-slope*(end ? HALF_LENGTH : HALF_WIDTH)-.45).normalize();
     }
-    // Roofs share the same clipping planes as terraces. Leave the boards intact.
-    const key = [...hidden].join(",");
+    const key = (hideRoofs ? "open:" : "") + [...hidden].join(",");
     if (this.viewKey === key) return;
     this.viewKey = key;
+    for (const roof of this.roofs) roof.visible = !hideRoofs;
     this.crowd.syncFaces();
   }
 

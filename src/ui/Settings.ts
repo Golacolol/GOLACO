@@ -287,7 +287,7 @@ export class SettingsMenu {
           <label class="check"><input id="mirror-touch-controls" type="checkbox" ${settings.mirrorTouchControls ? "checked" : ""}/> Mirror touch controls</label>
           <p class="hint">Move the joystick to the right and the action buttons to the left. Pause, View and Fullscreen also switch sides.</p>
           <label class="check"><input id="user-own-runs" type="checkbox" ${settings.userOwnRuns ? "checked" : ""}/> User Own Runs</label>
-          <p class="hint">Off lets the receiver meet the pass automatically. Steer to take over at any time. Turn this on to control the run from the start. Run away to leave the ball for a teammate.</p>
+          <p class="hint">Off lets the receiver meet the pass automatically. Turn it on to steer the run or leave the pass for a teammate. In either mode, pressing pass or shoot sends your player to meet the ball.</p>
           <p class="hint">Press pass or shoot before the ball arrives for a first-time kick. Face your target and time the press close to contact for better accuracy.</p>
           <label>Defensive taps on X / Y
             <select id="switch-mode">
@@ -296,7 +296,7 @@ export class SettingsMenu {
               <option value="role" ${settings.switchMode === "role" ? "selected" : ""}>Nearest defence / attack</option>
             </select>
           </label>
-          <p class="hint">Toggle touch controls in Pause. Push the stick to its edge to sprint. □ shoots, × passes and △ passes back. Tap ○ for a forward loft or hold for a longer, riskier ball. Release Y up to 25% to chip or at 26–50% to aim for a corner.</p>
+          <p class="hint">Toggle touch controls in Pause. Push the stick to its edge to sprint. □ shoots, × passes and △ plays a through ball. Hold △ to lead the runner further. Tap Y to pass back. Tap ○ for a forward loft or hold for a longer, riskier ball. Hold Y and release up to 25% to chip or at 26–50% to aim for a corner.</p>
           <p class="hint">In defence, tap × or Y to switch. By position, × goes back and Y goes forward. By role, × selects defence and Y selects attack. Hold × to close down and tackle, Y to slide or △ to rush the keeper.</p>
           <p class="hint">L2 / LT keeps the ball close. R2 / RT pushes it ahead. In possession, L1 / LB passes back and R1 / RB passes forward. In defence they switch player and tackle.</p>
           <p class="hint">In simulation, quick passes and shots direct the current carrier. Tap shoot for a low strike. Release at 40–50% for a firm finish. Above 50% you risk a miss or an easy save. Hold until the meter empties to feint. Move to take control. Stop playing for one second to let the AI take over again.</p>

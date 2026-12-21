@@ -574,7 +574,7 @@ export class FlickMatch {
     this.syncVisual();
     this.camera.update(FLICK_PITCH, this.ball.x, this.ball.z);
     this.camera.camera.updateMatrixWorld();
-    this.stadium.update(dt, this.camera.camera.position);
+    this.stadium.update(dt, this.camera.camera.position, this.camera.view === "BIRD", this.camera.view === "BIRD");
     this.hud.updatePitch(this.figures,this.ball,this.players,this.taker?.figure.id ?? this.keeper?.id ?? this.selectedId ?? this.flickedFigureId);
     this.hud.update({
       home: this.homeScore,

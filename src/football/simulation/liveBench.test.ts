@@ -665,13 +665,51 @@ describe("watching a live fixture", () => {
   it("lets the user break a receiver run and sends a teammate without switching", async () => {
     const m = await watchFixture();
     try {
-      const {receiver,backup} = userDelivery(m);
+      const {receiver,backup} = userDelivery(m,true);
       const away = Object.assign(new InputIntent(), {moveX:1});
       for (let i=0;i<15;i++) m.update(1/60,away);
       expect(m.controlled.id).toBe(receiver.id);
       expect(receiver.x).toBeGreaterThan(-4.95);
       expect(m.passTargetId).toBe(backup.id);
       expect(backup.desiredX).toBeLessThan(backup.x);
+      m.update(1/60, Object.assign(new InputIntent(), {quickPass:-1}));
+      expect(m.passTargetId).toBe(receiver.id);
+      expect(m["userReceive"]?.kick?.quickPass).toBe(-1);
+    } finally { m.dispose(); }
+  });
+
+  it.each([true,false])("meets the ball while aiming a held shot, own runs %s", async manual => {
+    const m = await watchFixture();
+    try {
+      const {receiver} = userDelivery(m,manual);
+      for (let i=1;i<=23;i++) m.update(.025,Object.assign(new InputIntent(), {
+        moveX:1,shootHeld:true,shootHold:i*.025,
+      }));
+      expect(m.receiveShotPower).toBeCloseTo(.5);
+      expect(receiver.x).toBeLessThan(-5.1);
+      m.update(1/60,Object.assign(new InputIntent(),{shoot:true,shootHold:.575}));
+      for (let i=0;i<90 && !m.stats.shots;i++) m.update(1/60,new InputIntent());
+      expect(m.stats.shots).toBe(1);
+    } finally { m.dispose(); }
+  });
+
+  it.each(["shoot","through"] as const)("commits a held %s at contact during a manual run", async action => {
+    const m = await watchFixture();
+    try {
+      const {receiver} = userDelivery(m,true);
+      const held = (power:number) => Object.assign(new InputIntent(), action === "shoot"
+        ? {shootHeld:true,shootHold:power*SHOT_PEAK}
+        : {passHeld:true,throughHeld:true,passHold:power*1.1});
+      for (let i=1;i<=20;i++) m.update(1/60,held(.45*i/20));
+      expect(receiver.x).toBeLessThan(-5.1);
+      Object.assign(m.ball, {x:receiver.x-.55,z:receiver.z,vx:8,vz:0,vy:0,y:.11});
+      m.update(1/60,held(.5));
+      expect(m.ball.lastTouchId).toBe(receiver.id);
+      expect(m.stats.shots).toBe(action === "shoot" ? 1 : 0);
+      expect(m.stats.throughBalls).toBe(action === "through" ? 1 : 0);
+      expect(m["consumedHold"]).toBe(action === "shoot" ? "shoot" : "pass");
+      m.update(1/60,Object.assign(new InputIntent(),{[action]:true}));
+      expect(m["userReceive"]?.kick).toBeUndefined();
     } finally { m.dispose(); }
   });
 
@@ -1759,7 +1797,12 @@ describe("watching a live fixture", () => {
       stadium.syncRoofVisibility(camera);
       const boards = stadium.ads.group.children as THREE.Mesh<THREE.BoxGeometry, THREE.MeshStandardMaterial>[];
       expect(boards.some(b => b.material.opacity < 1 && b.material.opacity > 0)).toBe(true);
+      const roof = stadium.group.getObjectByName("standRoof")!;
+      stadium.syncRoofVisibility(camera,true,true);
+      expect(roof.visible).toBe(false);
+      expect(stadium.crowd.sections.every(section => section.mesh.visible)).toBe(true);
       stadium.syncRoofVisibility(camera,true);
+      expect(roof.visible).toBe(true);
       expect(boards.every(b => b.material.opacity === 1)).toBe(true);
       expect([...stadium["sightlines"].values()].every(p => p.normal.y > 0)).toBe(true);
       expect(stadium.ads.group.children.every(ad => ad.visible)).toBe(true);

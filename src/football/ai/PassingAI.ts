@@ -213,7 +213,7 @@ export function choosePassTarget(
   intentX: number,
   intentZ: number,
   passType: PassType,
-  opts?: { forbidIds?: string[]; style?: "attack" | "buildup"; playStyle?: PlayStyleProfile },
+  opts?: { forbidIds?: string[]; style?: "attack" | "buildup"; playStyle?: PlayStyleProfile; extraLead?: number; preferOpen?: boolean },
 ): Player | null {
   void ball;
   const perception = readPlay(passer);
@@ -242,7 +242,7 @@ export function choosePassTarget(
     // Score lanes / alignment to the same lead point executePass aims at.
     const lead =
       passType === "through" || passType === "chip"
-        ? throughBallAim(passer, mate, opponents)
+        ? throughBallAim(passer, mate, opponents, opts?.extraLead)
         : passLeadPoint(mate);
     const dx = lead.x - passer.x;
     const dz = lead.z - passer.z;
@@ -441,7 +441,7 @@ export function choosePassTarget(
     // Penalise a defender moving into a currently open ground lane.
     const future = passType==="short" || passType==="through"
       ? passingLaneQuality(passer,lead.x,lead.z,opponents,perception.horizon) : laneClear;
-    const total = scored.total + visionBias - .55*perception.read*Math.max(0,laneClear-future);
+    const total = scored.total + visionBias + (opts?.preferOpen && open ? 1 : 0) - .55*perception.read*Math.max(0,laneClear-future);
     if (total > bestScore) {
       bestScore = total;
       best = mate;
@@ -468,6 +468,7 @@ export function throughBallAim(
   passer: Player,
   mate: Player,
   opponents: Player[] = [],
+  extraLead = 0,
 ): { x: number; z: number } {
   const fwd = passer.attackSign;
   const pace01 = mate.attrs.pace / 100;
@@ -480,7 +481,7 @@ export function throughBallAim(
   const line = opponents.length >= 2 ? offsideLineX(opponents, fwd) : mate.x;
   const breaking = (line - mate.x) * fwd < 5 && speed > 2;
   const lead = clamp((2.4 + pace01 * 2.5 + speed * .48) * horizon * (.8 + vision01 * .25)
-    + (breaking ? 1.3 : 0), 2.2, 12);
+    + (breaking ? 1.3 : 0), 2.2, 12) + extraLead;
   let x = mate.x + fwd * lead;
   const keeper = opponents.find(p => p.isGK && !p.sentOff);
   if (keeper && (keeper.x - mate.x) * fwd > 0) {

@@ -14,6 +14,7 @@ export function dressStand(group: THREE.Group, venue: StadiumRecord, width: numb
   const unit = new THREE.BoxGeometry();
   const dummy = new THREE.Object3D();
   const steel: THREE.Matrix4[] = [], seats: THREE.Matrix4[] = [], lights: THREE.Matrix4[] = [];
+  const trusses: THREE.Matrix4[] = [];
   const stripe: THREE.Matrix4[] = [], steps: THREE.Matrix4[] = [], glass: THREE.Matrix4[] = [];
   function box(batch: THREE.Matrix4[], x: number,y: number,z: number,w: number,h: number,d: number,
     angle = 0, pitch = 0) {
@@ -58,14 +59,14 @@ export function dressStand(group: THREE.Group, venue: StadiumRecord, width: numb
     if (i === bays) continue;
     box(glass,x+span/2,roof-2.67,back-.06,span-.23,1.8,.13);
     for (const sign of [-1,1]) {
-      box(steel,x+span*(sign < 0 ? .25 : .75),roof-.78,front,
+      box(trusses,x+span*(sign < 0 ? .25 : .75),roof-.78,front,
         Math.hypot(span/2,1.12),.095,.12,sign*Math.atan2(1.12,span/2));
       box(lights,x+span/2,roof-1.46,sign < 0 ? front-.07 : back-.34,span*.79,.14,.23);
     }
-    if (i%2 === 0) box(steel,x,roof-.37,mayflower ? 10.3 : rows*depth*.42,.16,.4,mayflower ? 14.5 : rows*depth+4);
+    if (i%2 === 0) box(trusses,x,roof-.37,mayflower ? 10.3 : rows*depth*.42,.16,.4,mayflower ? 14.5 : rows*depth+4);
   }
   if (covered) {
-    box(steel,0,roof-1.36,front,canopy,.15,.25);
+    box(trusses,0,roof-1.36,front,canopy,.15,.25);
     box(stripe,0,roof-.24,front-.16,canopy,.33,.16);
     box(steps,0,roof-.47,front-.16,canopy,.08,.16);
   }
@@ -81,6 +82,7 @@ export function dressStand(group: THREE.Group, venue: StadiumRecord, width: numb
   mount("seatLettering",white,0xf8f9eb);
   mount("foldingSeats",seats,colour.clone().multiplyScalar(.69));
   mount("accessSteps",steps,0xd7d6c9);
+  mount("standRoof",trusses,0x89969c);
   mount("trussAndRails",steel,0x89969c);
   mount("clubFascia",stripe,colour);
   mount("hospitalityGlass",glass,0x395261);

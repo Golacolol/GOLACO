@@ -4,6 +4,7 @@ import { Player } from "../players/Player";
 import { Ball } from "../ball/Ball";
 import {
   choosePassTarget,
+  throughBallAim,
   isAcrossOwnGoalBoxPass,
   isFlatCrossFieldPass,
   layoffOptionBonus,
@@ -140,6 +141,15 @@ describe("choosePassTarget", () => {
     expect(isAcrossOwnGoalBoxPass(passer, across.x, across.z)).toBe(true);
     const target = choosePassTarget(passer, [passer, across, outlet], [], ball, 0, 0, "short", { style: "buildup" });
     expect(target?.id).toBe("cb");
+  });
+
+  it("leads the runner further on a hold while leaving a cushion to the keeper", () => {
+    const passer = make("cm", 10, 0);
+    const runner = make("st", 20, 0, "RST");
+    const tap = throughBallAim(passer, runner);
+    expect(throughBallAim(passer, runner, [], 7).x).toBeCloseTo(tap.x + 7);
+    const keeper = make("gk", 30, 0, "GK", "away");
+    expect(throughBallAim(passer, runner, [keeper], 7).x).toBeCloseTo(25.5);
   });
 
   it("never picks an offside striker for a through ball", () => {

@@ -1066,7 +1066,7 @@ export class Match {
       if (!(shot ? intent.shootHeld : intent.passHeld)) this.consumedHold = undefined;
       intent = Object.assign(new InputIntent(), intent, shot
         ? { shoot: false, shootPressed: false, shootHeld: false, shootHold: 0 }
-        : { pass: false, passHeld: false, passHold: 0, quickPass: 0, loftedPass: false });
+        : { pass: false, passHeld: false, passHold: 0, quickPass: 0, loftedPass: false, through: false, throughHeld: false });
     }
     this.pressure = this.possessing ? computePressure(this.possessing, this.opponentsOf(this.possessing)).value : 0;
     this.switchLock = Math.max(0, this.switchLock - dt);
@@ -1124,6 +1124,11 @@ export class Match {
     const receive = this.userReceive;
     if (receive && receive.receiver === this.controlled) {
       receive.sample(intent, this.time);
+      if (receive.kick && receive.handedOff) {
+        receive.handedOff = false;
+        receive.awayTime = 0;
+        this.passTargetId = receive.receiver.id;
+      }
       if (receive.manual) this.leavePass(receive, intent, dt);
     }
     const skip = new Set<string>();
@@ -1159,9 +1164,9 @@ export class Match {
       } else if (offsideControlled) {
         skip.add(this.controlled.id);
       } else if (!this.possessing && this.passTargetId === this.controlled.id &&
-                 (receive ? !receive.manual : !this.userOwnRuns && Math.hypot(intent.moveX, intent.moveZ) < 0.15) &&
+                 (receive ? !receive.manual : !this.userOwnRuns) &&
                  !primaryPresser) {
-        // Let receive steering meet the ball until the user takes the stick.
+        // Let receive steering meet the ball until contact, leaving the stick free for aim.
       } else if (primaryPresser) {
         this.controlled = primaryPresser;
         this.driveUserPress(primaryPresser, dt, moveEx);
@@ -2418,7 +2423,9 @@ export class Match {
       passType === "chip" ? "through" : passType,
       // A deliberate human return pass is a legitimate one-two.
       { forbidIds: Math.hypot(intent.moveX, intent.moveZ, intent.aimX, intent.aimY) > 0.25
-          ? [] : this.passForbidIds(passer) },
+          ? [] : this.passForbidIds(passer),
+        preferOpen: intent.firstTimeAge !== undefined && !intent.through,
+        extraLead: throughLead(intent) },
     );
     this.passTargetId = target?.id ?? null;
     this.passVector = dir;
@@ -3262,7 +3269,7 @@ export class Match {
       target ? passer.distTo(target.x, target.z) : delivery === "long" || delivery === "cross" ? 28 : 14;
     // Distance-based long: ground "shorts" beyond ~22m should loft and count as long outlets.
     if (delivery === "short" && distance >= 22) delivery = "long";
-    else if (delivery === "through" && distance >= 28) delivery = "long";
+    else if (delivery === "through" && distance >= 28 && !intent.through) delivery = "long";
     const align = intent.firstTimeAge !== undefined && target
       ? bodyAlignment(passer.facing, target.x - passer.x, target.z - passer.z)
       : bodyAlignment(passer.facing, dir.x, dir.z);
@@ -3322,7 +3329,8 @@ export class Match {
       destZ = aim.z;
     }
     if ((delivery === "through" || delivery === "chip") && target) {
-      const space = throughBallAim(passer, target, this.opponentsOf(passer));
+      const extraLead = !this.autoplay && passer === this.controlled ? throughLead(intent) : 0;
+      const space = throughBallAim(passer, target, this.opponentsOf(passer), extraLead);
       destX = space.x;
       destZ = space.z;
     }
@@ -3448,7 +3456,7 @@ export class Match {
       this.controlled = target;
       this.switchLock = 0;
       this.queuedKick = null;
-      this.userReceive = new UserReceive(target, this.userOwnRuns, this.time, intent.moveX, intent.moveZ);
+      this.userReceive = new UserReceive(target, this.userOwnRuns);
     } else if (
       target &&
       target.side === this.userSide &&
@@ -6292,7 +6300,7 @@ export class Match {
     this.ball.setGoldRing(this.ballGoldRing);
     this.stadium.dugouts?.followPlay(-this.ball.x,-this.ball.z,
       this.state === FootballState.GOAL_CELEBRATION ? this.lastGoal?.scoringTeam ?? null : null);
-    this.stadium.update(dt, this.camera.camera.position, this.camera.overhead);
+    this.stadium.update(dt, this.camera.camera.position, this.camera.overhead, this.camera.overhead && this.camera.viewMode === "BIRD");
     this.officials.update(dt, this.ball.x, this.ball.z, this.officialsPhase());
     const focus = this.homeHudRing || this.awayHudRing
       ? hudFocusPlayers(this.possessing, this.allPlayers(), this.ball.x, this.ball.z, this.userSide)
@@ -6461,6 +6469,10 @@ export class Match {
   }
 }
 
+
+function throughLead(intent: InputIntent): number {
+  return intent.through ? 7 * clamp((intent.passHold - .18) / .92, 0, 1) : 0;
+}
 
 function loftRange(intent: InputIntent) {
   return intent.loftedPass ? clamp((intent.passHold - .2) / .9, 0, 1) : 0;

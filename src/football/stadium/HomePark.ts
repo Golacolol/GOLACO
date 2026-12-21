@@ -76,28 +76,33 @@ export function homeCorner(sign: number) {
   const unit = new THREE.BoxGeometry();
   const dummy = new THREE.Object3D();
   const count = 18;
-  const inst = new THREE.InstancedMesh(unit,new THREE.MeshStandardMaterial({roughness:.74}), count*23);
-  let n = 0;
+  const inst = new THREE.InstancedMesh(unit,new THREE.MeshStandardMaterial({roughness:.74}), count*18);
+  const roof = new THREE.InstancedMesh(unit,inst.material,count*5);
+  roof.name = "standRoof";
+  let n = 0, top = 0;
   for (let c = 0; c < count; c++) {
     const angle = (c+.5)*Math.PI/(2*count);
+    let batch = inst;
     const radial = (radius: number, y: number, depth: number, height: number, tint: number) => {
       dummy.position.set(sign*(HALF_LENGTH+Math.sin(angle)*radius),y,-HALF_WIDTH-Math.cos(angle)*radius);
       dummy.rotation.y = -sign*angle;
       dummy.scale.set((radius+depth*.5)*Math.PI/(2*count)*1.04,height,depth);
       dummy.updateMatrix();
-      inst.setMatrixAt(n,dummy.matrix);
-      inst.setColorAt(n++,new THREE.Color(tint));
+      const index = batch === roof ? top++ : n++;
+      batch.setMatrixAt(index,dummy.matrix);
+      batch.setColorAt(index,new THREE.Color(tint));
     };
     for (let r = 0; r < 16; r++) radial(8.6+r*.92,1.15+r*.58,.94,.4,c%6 === 0 ? 0xb7b7ac : ARGYLE_GREEN);
     radial(23.8,7+Math.cos(angle)*.5,1,14+Math.cos(angle),0x38564d);
+    radial(8.6,.64,1,1.28,ARGYLE_GREEN);
+    batch = roof;
     radial(7.3,14.32+Math.cos(angle)*1.1,.15,.12,0xabb3ac);
     radial(21,14.32+Math.cos(angle)*1.1,.15,.12,0xabb3ac);
-    radial(8.6,.64,1,1.28,ARGYLE_GREEN);
     radial(15,cornerRoofHeight(angle),19.6,.36,0xb1bcb9);
     radial(5.4,15+Math.cos(angle)*1.1,.21,.68,ARGYLE_GREEN);
     radial(5.4,14.6+Math.cos(angle)*1.1,.18,.1,0xfaf5df);
   }
-  group.add(inst);
+  group.add(inst,roof);
   return group;
 }
 

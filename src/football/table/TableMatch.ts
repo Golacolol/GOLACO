@@ -346,7 +346,7 @@ export class TableMatch {
       this.intent.away.selected,
     );
     this.camera.update(this.layout.dims, this.ball.x, this.ball.z, this.scale, dt);
-    this.stadium.update(dt,this.camera.camera.position,this.camera.view.startsWith("BIRD"));
+    this.stadium.update(dt,this.camera.camera.position,this.camera.view.startsWith("BIRD"),this.camera.view === "BIRD");
     const {homeAbbr,awayAbbr,homeName,awayName,kits} = this.world;
     this.stadium.scoreboard.draw({
       homeAbbr,awayAbbr,homeName,awayName,home:this.homeScore,away:this.awayScore,

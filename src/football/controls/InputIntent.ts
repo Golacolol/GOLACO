@@ -22,6 +22,7 @@ export class InputIntent {
   secondaryPressHeld = false;
   doublePressHeld = false;
   through = false;
+  throughHeld = false;
   /** Explicit lofted chip (separate from through). */
   chip = false;
   shootPressed = false;
@@ -61,6 +62,7 @@ export class InputIntent {
     this.quickPass = 0;
     this.pass = false;
     this.through = false;
+    this.throughHeld = false;
     this.chip = false;
     this.shootPressed = false;
     this.shouldersHeld = false;

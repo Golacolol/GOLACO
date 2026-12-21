@@ -2678,7 +2678,8 @@ export class Game {
         : this.camera.camera;
     // Visibility must follow the interpolated camera, including replays and the menu.
     const stadium = this.match?.stadium ?? this.menuStadium;
-    stadium?.syncRoofVisibility(cam.position);
+    const overhead = !!this.match && this.appState !== AppState.PRE_MATCH && this.camera.overhead;
+    stadium?.syncRoofVisibility(cam.position, overhead, overhead && this.camera.viewMode === "BIRD");
     this.renderer.render(this.scene, cam);
   };
 

@@ -72,7 +72,7 @@ Controller (standard mapping):
 - A — pass
 - B — shoot
 - X — cross
-- Y — through pass
+- Y — through pass (hold for more distance)
 - L3 — chip
 - L1 / LB — quick pass back in possession, switch player in defence
 - R1 / RB — quick pass forward in possession, tackle in defence
