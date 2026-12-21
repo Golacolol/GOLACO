@@ -205,7 +205,7 @@ export class Game {
     this.chars.onOppositionChange = (teamId) => this.onQuickOppositionChange(teamId);
     this.miteam = new MiTeamBuilder(this.ui);
     this.miteam.onAction = (act) => this.handleMiTeamAction(act);
-    this.pause = new PauseMenu(this.ui, this.mobile);
+    this.pause = new PauseMenu(this.ui);
     this.settings = new SettingsMenu(this.ui, this.mobile);
     this.settings.onSectionChange = (section) => {
       if (this.menu.panel === "options") this.menu.optionsSection = section;
@@ -2046,12 +2046,18 @@ export class Game {
     if (fromRadar) this.openPauseFormation("radar");
   }
 
+  private get matchDetailsEnabled(): boolean {
+    const settings = this.save.data.settings;
+    // Options can enable just one overlay. One press silences any visible details.
+    return settings.showRestartNotifications !== false ||
+      (!this.mobile && settings.showMatchShortcuts !== false);
+  }
+
   private renderPause(): void {
     this.syncSimulatorBanner(0);
     this.touch.setTapContext(null);
     this.touch.sync(false, false);
-    this.pause.showRestartNotifications = this.save.data.settings.showRestartNotifications !== false;
-    this.pause.showMatchShortcuts = this.save.data.settings.showMatchShortcuts !== false;
+    this.pause.showMatchDetails = this.matchDetailsEnabled;
     this.pause.onscreenControls = this.onscreenControls;
     this.pause.audioEnabled = this.save.data.settings.audioEnabled !== false;
     this.matchCard.hide();
@@ -2073,11 +2079,14 @@ export class Game {
       this.save.data.settings[action] = enabled;
       this.save.save();
       this.renderPause();
-    } else if (action === "onscreen" || action === "shortcuts" || action === "notifications") {
+    } else if (action === "onscreen" || action === "details") {
       const settings = this.save.data.settings;
       if (action === "onscreen") settings.onscreenControls = !this.onscreenControls;
-      else if (action === "notifications") settings.showRestartNotifications = settings.showRestartNotifications === false;
-      else settings.showMatchShortcuts = settings.showMatchShortcuts === false;
+      else {
+        const enabled = !this.matchDetailsEnabled;
+        settings.showRestartNotifications = enabled;
+        settings.showMatchShortcuts = enabled;
+      }
       this.save.save();
       this.renderPause();
     } else if (action === "settings") this.openSettings();
