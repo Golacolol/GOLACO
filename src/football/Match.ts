@@ -154,7 +154,7 @@ import { staminaMatchDrainScale } from "./players/PlayerEnergy";
 import { controlPlayer } from "./players/PlayerController";
 import { autoSelectPlayer, cyclePlayer, selectSetPieceTaker } from "./players/PlayerSelection";
 import { applyStudioFigure, disposeStudioFigure, updateFigureDetail } from "../ui/StudioFootballer";
-import { createPlayerVisual, portraitStackIndex, setBodyVisible, setControlledMarker, setHudMarker, setPassTargetMarker, setPortraitDecal, updatePlayerAnimation } from "./players/PlayerVisual";
+import { createPlayerVisual, poseGroundMarkers, portraitStackIndex, setBodyVisible, setControlledMarker, setHudMarker, setPassTargetMarker, setPortraitDecal, updatePlayerAnimation } from "./players/PlayerVisual";
 import { computePressure } from "./players/PressureModel";
 import {
   approachFromBehind,
@@ -6245,11 +6245,12 @@ export class Match {
       }
       updatePlayerAnimation(p, dt, this.time);
       if (p.mesh) updateFigureDetail(p.mesh, this.camera.camera.position);
-      setControlledMarker(p, p.id === this.controlled.id, p.side === "home" ? 0xffffff : 0xffdd55);
+      const controlled = p.id === this.controlled.id;
+      setControlledMarker(p, controlled, p.side === "home" ? 0xffffff : 0xffdd55);
       const onHud =
         (p.side === "home" && this.homeHudRing && p.id === focus.home?.id) ||
         (p.side === "away" && this.awayHudRing && p.id === focus.away?.id);
-      setHudMarker(p, onHud, p.side === "home" ? homeColor : awayColor);
+      setHudMarker(p, onHud, p.side === "home" ? homeColor : awayColor, controlled);
       const onPassTarget =
         this.showPassTargetHighlight &&
         !!this.passTargetId &&
@@ -6304,6 +6305,7 @@ export class Match {
       p.mesh.position.y = lerp(p.prevY, p.y, t);
       p.mesh.position.z = lerp(p.prevZ, p.z, t);
       p.mesh.rotation.y = lerpAngle(p.prevFacing, p.facing, t);
+      poseGroundMarkers(p.mesh, this.camera.camera.position);
       // Re-apply after interpolated facing so flat/upright world orientation stays correct.
       const hide = p.side === "home" ? this.homeHidePlayers : this.awayHidePlayers;
       const showPortrait =

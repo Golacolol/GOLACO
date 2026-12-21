@@ -88,6 +88,13 @@ it.each(["home","away"] as const)("uses the formation shirt layout in the %s bar
     setPlayerImages(false);
     draw();
     expect(card.querySelector("img")).toBeNull();
+    player.yellowCards = 1;
+    draw();
+    expect(card.classList.contains("booked")).toBe(true);
+    expect(card.textContent).not.toContain("YELLOW");
+    player.yellowCards = 0;
+    draw();
+    expect(card.classList.contains("booked")).toBe(false);
     const badge = card.querySelector<HTMLElement>(".portrait-badge-kit")!;
     expect(badge.style.backgroundColor).toBe("rgb(17, 34, 51)");
     expect(badge.firstElementChild?.textContent).toBe("VAN DER SAR");

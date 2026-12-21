@@ -1,7 +1,7 @@
 /** @vitest-environment jsdom */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as THREE from "three";
-import { createPlayerVisual, sampleSleeveColor, updatePlayerAnimation } from "./PlayerVisual";
+import { createPlayerVisual, poseGroundMarkers, sampleSleeveColor, setControlledMarker, setHudMarker, updatePlayerAnimation } from "./PlayerVisual";
 import { Player } from "./Player";
 import type { PlayerAttributes } from "../../data/schema";
 
@@ -23,6 +23,32 @@ function kitPlayer(keeper: boolean, shirt: string, skinTone = .55) {
 }
 
 describe("default footballer", () => {
+  it("keeps the directional ring grounded through jumps, zoom and player switches", () => {
+    const p = kitPlayer(false, "#124633");
+    const mesh = p.mesh!;
+    const ring = mesh.getObjectByName("controlMarker") as THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
+    const hud = mesh.getObjectByName("hudMarker")!;
+    expect(ring.visible).toBe(false);
+    setControlledMarker(p, true, 0xffdd55);
+    setHudMarker(p, true, 0x124633, true);
+    expect(ring.visible).toBe(true);
+    expect(ring.material.color.getHex()).toBe(0xffdd55);
+    expect(ring.material.depthWrite).toBe(false);
+    expect(hud.scale.x).toBeGreaterThan(1);
+    mesh.position.y = .65;
+    mesh.rotation.y = Math.PI / 2;
+    poseGroundMarkers(mesh, new THREE.Vector3(0, 10, 0));
+    const tip = ring.localToWorld(new THREE.Vector3(0, -.79, 0));
+    expect(tip.x).toBeCloseTo(.79);
+    expect(tip.y).toBeCloseTo(.045);
+    poseGroundMarkers(mesh, new THREE.Vector3(0, 100, 0));
+    expect(ring.localToWorld(new THREE.Vector3(0, -.79, 0)).x).toBeCloseTo(.79 * 1.32);
+    setControlledMarker(p, false, 0xffffff);
+    setHudMarker(p, true, 0x124633);
+    expect(ring.visible).toBe(false);
+    expect(hud.scale.x).toBe(1);
+  });
+
   it("keeps each studio figure's skin colour across the face and limbs", () => {
     const a = kitPlayer(false,"#123456",.15).mesh!;
     const b = kitPlayer(false,"#123456",.92).mesh!;

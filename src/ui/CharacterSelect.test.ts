@@ -755,7 +755,7 @@ describe("character select", () => {
     expect(view.root.querySelector('[data-char="pause-apply"]')?.classList.contains("needs-apply")).toBe(false);
     expect(view.root.querySelector('[data-char="pause-back"]')?.textContent).toBe("BACK");
     expect(view.root.querySelector('[data-char="mode-player"]')).toBeNull();
-    expect(view.root.textContent).toContain("3 substitutions remaining");
+    expect(view.root.querySelector(".team-select-head .eyebrow + .pause-form-note")?.textContent).toContain("3 substitutions remaining");
     expect(view.root.querySelector(".pitch-kit")).toBeNull();
     const badge = view.root.querySelector(".pitch-token .portrait-badge-kit") as HTMLElement | null;
     expect(badge?.querySelector(".num")?.textContent).toBeTruthy();
@@ -1155,7 +1155,13 @@ describe("kitMarkerHtml", () => {
       textColor: "#ffffff",
       className: "kit-marker-roster",
     });
-    expect(html.indexOf(">COOPER</span>")).toBeLessThan(html.indexOf('class="num">8<'));
+    const host = document.createElement("div");
+    host.innerHTML = html;
+    expect(host.querySelector(".roster-kit .sur + .num")?.textContent).toBe("8");
+    expect(host.querySelector(".roster-kit .sur")?.textContent).toBe("COOPER");
+    host.innerHTML = kitMarkerHtml({ name: "M. Alexander-Arnold" }, 66, { className: "kit-marker-roster" });
+    expect(host.querySelector(".roster-kit .sur")?.getAttribute("textLength")).toBe("88");
+    expect(host.querySelector(".roster-kit .num")?.textContent).toBe("66");
   });
 
   it("renders full compound surnames on kit badges", () => {

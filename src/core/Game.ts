@@ -2058,6 +2058,7 @@ export class Game {
     this.hud?.hide();
     this.tableMatch?.hud.hide();
     this.flickMatch?.hud.hide();
+    if (this.match) this.match.userOwnRuns = !!this.save.data.settings.userOwnRuns;
     this.pause.render(this.match);
   }
 
@@ -2065,7 +2066,14 @@ export class Game {
     if (action === "resume") this.resumeMatch();
     else if (action === "quit") this.quitMatch();
     else if (action === "audio") this.togglePauseAudio();
-    else if (action === "onscreen" || action === "shortcuts" || action === "notifications") {
+    else if (this.match && (action === "userOwnRuns" || action === "showPassTargetHighlight" ||
+      action === "homeHudRing" || action === "awayHudRing" || action === "ballGoldRing")) {
+      const enabled = !this.match[action];
+      this.match[action] = enabled;
+      this.save.data.settings[action] = enabled;
+      this.save.save();
+      this.renderPause();
+    } else if (action === "onscreen" || action === "shortcuts" || action === "notifications") {
       const settings = this.save.data.settings;
       if (action === "onscreen") settings.onscreenControls = !this.onscreenControls;
       else if (action === "notifications") settings.showRestartNotifications = settings.showRestartNotifications === false;

@@ -229,7 +229,7 @@ export function surnameLetterSpacingEm(surname: string): number {
  */
 export function fitKitSurnameElements(root: ParentNode): void {
   const nodes = root.querySelectorAll<HTMLElement>(
-    ".portrait-badge-kit .sur, .kit-marker-caption .kit-marker-name, .pitch-name",
+    ".portrait-badge-kit span.sur, .kit-marker-caption .kit-marker-name, .pitch-name",
   );
   for (const el of nodes) {
     const caption = el.closest<HTMLElement>(".kit-marker-caption");
@@ -434,7 +434,13 @@ export function kitMarkerHtml(
       : `<span class="sur" style="${surStyle}">${escapePortrait(surname.trim())}</span>`);
   const numSpan = `<span class="num">${shirtNumber}</span>`;
   // Formation card and match details share the shirt-back layout.
-  const badgeInner = roster || hudSize ? `${badgeLabel}${numSpan}` : `${numSpan}${badgeLabel}`;
+  // Scale the complete kit back inside the actual frame, including hidden photo fallbacks.
+  const badgeInner = roster
+    ? `<svg class="roster-kit" viewBox="0 0 100 100" fill="currentColor">
+        <text class="sur" x="50" y="26" text-anchor="middle" textLength="${Math.min(88, surname.length * 10)}" lengthAdjust="spacingAndGlyphs">${escapePortrait(surname)}</text>
+        <text class="num" x="50" y="86" text-anchor="middle">${shirtNumber}</text>
+      </svg>`
+    : hudSize ? `${badgeLabel}${numSpan}` : `${numSpan}${badgeLabel}`;
   const badge = `<div class="portrait-badge portrait-badge-kit" style="background:${escapePortrait(primary)};color:${escapePortrait(text)}">${badgeInner}</div>`;
   const badgeHidden = `<div class="portrait-badge portrait-badge-kit" hidden style="background:${escapePortrait(primary)};color:${escapePortrait(text)}">${badgeInner}</div>`;
 

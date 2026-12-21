@@ -291,12 +291,9 @@ export class MatchHUD {
       bar.style.width = `${player.energy.percent}%`;
       bar.classList.toggle("boost", player.boosting);
     }
+    el.classList.toggle("booked", player.yellowCards >= 1);
     if (stats) {
-      const book =
-        player.yellowCards >= 1 ? `YELLOW${player.yellowCards > 1 ? `×${player.yellowCards}` : ""}` : "";
-      stats.textContent = player.boosting
-        ? `SPEED BURST · ENERGY ${player.energy.percent}%`
-        : book;
+      stats.textContent = player.boosting ? `SPEED BURST · ENERGY ${player.energy.percent}%` : "";
     }
     const meter = el.querySelector<HTMLElement>(".kick-power")!;
     const shot = match.possessing === player ? match.shootCharge

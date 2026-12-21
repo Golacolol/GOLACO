@@ -82,3 +82,17 @@ it.each([true,false])("pauses from the small pitch and resumes directly on close
   expect(match.leavePause).toHaveBeenCalledOnce();
   expect(game["pauseFormationOpen"]).toBe(false);
 });
+
+it.each(["userOwnRuns", "showPassTargetHighlight", "ballGoldRing", "homeHudRing", "awayHudRing"])(
+  "saves the pause shortcut %s and updates the current match", action => {
+    const save = { data: { settings: { [action]: false } }, save: vi.fn() };
+    const match = { [action]: false };
+    const game: Game = Object.assign(Object.create(Game.prototype), { match, save, renderPause: vi.fn() });
+    for (const enabled of [true, false]) {
+      game["handlePauseAction"](action);
+      expect(match[action]).toBe(enabled);
+      expect(save.data.settings[action]).toBe(enabled);
+    }
+    expect(save.save).toHaveBeenCalledTimes(2);
+  },
+);

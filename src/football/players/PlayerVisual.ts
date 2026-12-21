@@ -610,6 +610,41 @@ function shortsStencil(num: number) {
   return map;
 }
 
+// One mipmapped stencil for the whole squad. Canvas down becomes local +Z
+// on the pitch, so the open end follows the player's interpolated facing.
+let controlMap: THREE.CanvasTexture | undefined;
+function controlTexture(): THREE.CanvasTexture {
+  if (controlMap) return controlMap;
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 256;
+  const ctx = canvas.getContext("2d")!;
+  ctx.lineCap = ctx.lineJoin = "round";
+  for (const outline of [true, false]) {
+    ctx.strokeStyle = outline ? "#101822" : "#ffffff";
+    ctx.lineWidth = outline ? 29 : 17;
+    ctx.beginPath();
+    ctx.arc(128, 128, 87, Math.PI * .65, Math.PI * 2.35);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(104, 207);
+    ctx.lineTo(128, 229);
+    ctx.lineTo(152, 207);
+    ctx.stroke();
+  }
+  controlMap = new THREE.CanvasTexture(canvas);
+  controlMap.colorSpace = THREE.SRGBColorSpace;
+  return controlMap;
+}
+
+export function poseGroundMarkers(mesh: THREE.Group, camera: THREE.Vector3): void {
+  const ground = mesh.userData.groundMarkers as THREE.Group | undefined;
+  if (!ground) return;
+  ground.position.y = -mesh.position.y;
+  // Keep the marker readable at broadcast distances without covering nearby players.
+  const distance = camera.distanceTo(mesh.position);
+  ground.scale.setScalar(1 + .32 * THREE.MathUtils.smoothstep(distance, 22, 70));
+}
+
 export function createPlayerVisual(player: Player, kit: TeamKit, keeper: boolean): PlayerRig {
   const group = new THREE.Group();
   const bodyRoot = new THREE.Group();
@@ -774,14 +809,21 @@ export function createPlayerVisual(player: Player, kit: TeamKit, keeper: boolean
   bodyRoot.add(leftL.leg, rightL.leg);
   group.add(bodyRoot);
 
+  const ground = new THREE.Group();
+  group.add(ground);
+  group.userData.groundMarkers = ground;
   const marker = new THREE.Mesh(
-    new THREE.RingGeometry(0.42, 0.54, 32),
-    new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, side: THREE.DoubleSide }),
+    new THREE.PlaneGeometry(2, 2),
+    new THREE.MeshBasicMaterial({
+      map: controlTexture(), transparent: true, depthWrite: false, toneMapped: false,
+    }),
   );
   marker.rotation.x = -Math.PI / 2;
-  marker.position.y = 0.03;
+  marker.position.y = 0.045;
   marker.name = "controlMarker";
-  group.add(marker);
+  marker.visible = false;
+  marker.renderOrder = 4;
+  ground.add(marker);
 
   const hudMarker = new THREE.Mesh(
     new THREE.RingGeometry(0.58, 0.78, 40),
@@ -797,7 +839,7 @@ export function createPlayerVisual(player: Player, kit: TeamKit, keeper: boolean
   hudMarker.position.y = 0.04;
   hudMarker.name = "hudMarker";
   hudMarker.renderOrder = 3;
-  group.add(hudMarker);
+  ground.add(hudMarker);
 
   const passTargetMarker = new THREE.Mesh(
     new THREE.RingGeometry(0.5, 0.68, 32),
@@ -814,7 +856,7 @@ export function createPlayerVisual(player: Player, kit: TeamKit, keeper: boolean
   passTargetMarker.name = "passTargetMarker";
   passTargetMarker.renderOrder = 4;
   passTargetMarker.visible = false;
-  group.add(passTargetMarker);
+  ground.add(passTargetMarker);
 
   const portraitMat = new THREE.MeshBasicMaterial({
     transparent: true,
@@ -1418,16 +1460,18 @@ export function setControlledMarker(player: Player, active: boolean, color: numb
   const marker = player.mesh?.getObjectByName("controlMarker") as THREE.Mesh | undefined;
   if (!marker) return;
   const mat = marker.material as THREE.MeshBasicMaterial;
-  mat.color.setHex(color);
-  mat.opacity = active ? 0.9 : 0;
+  marker.visible = active;
+  if (active) mat.color.setHex(color);
 }
 
-export function setHudMarker(player: Player, active: boolean, color: number): void {
+export function setHudMarker(player: Player, active: boolean, color: number, controlled = false): void {
   const marker = player.mesh?.getObjectByName("hudMarker") as THREE.Mesh | undefined;
   if (!marker) return;
   const mat = marker.material as THREE.MeshBasicMaterial;
   mat.color.setHex(color);
-  mat.opacity = active ? 0.95 : 0;
+  // Keep the optional kit colour outside the control ring.
+  marker.scale.setScalar(controlled ? 1.34 : 1);
+  mat.opacity = controlled ? 0.82 : 0.95;
   marker.visible = active;
 }
 

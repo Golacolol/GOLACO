@@ -1706,6 +1706,18 @@ export class CharacterSelect {
     this.fitObserver.observe(pitch);
   }
 
+  private substitutionNote(): string {
+    if (this.context !== "pause" || this.pauseSubsRemaining == null) return "";
+    const original = this.pauseOriginalStarterIds;
+    const pending = original ? this.xi.filter(row => !original.has(row.player.player.id)).length : 0;
+    const left = Math.max(0, this.pauseSubsRemaining - pending);
+    const label = `${left || "No"} substitution${left === 1 ? "" : "s"} remaining`;
+    const detail = pending ? ` · ${pending} scheduled for the next stoppage` : "";
+    return `<div class="pause-form-note" role="status" title="${label}${detail}">
+      <span>${label}</span><span>${left} sub${left === 1 ? "" : "s"} left</span>${pending ? `<small> · ${pending} queued</small>` : ""}
+    </div>`;
+  }
+
   private teamTitleHtml(label?: string): string {
     const text = label ?? this.teamName;
     const badge = this.teamBadge
@@ -1721,7 +1733,7 @@ export class CharacterSelect {
           { className: "char-team-crest", size: 44 },
         )
       : "";
-    return `<div class="char-team-title">${badge}<div class="eyebrow">${escapeHtml(text)}</div></div>`;
+    return `<div class="char-team-title">${badge}<div class="eyebrow">${escapeHtml(text)}</div>${this.substitutionNote()}</div>`;
   }
 
   private playerCardFlipNavHtml(_sp: SquadPlayer): string {
@@ -2865,21 +2877,7 @@ export class CharacterSelect {
 
   private modeNavHtml(mode: ControlMode): string {
     if (this.context === "pause") {
-      const matchLeft = this.pauseSubsRemaining;
-      const pending =
-        this.pauseOriginalStarterIds != null
-          ? this.xi.filter((row) => !this.pauseOriginalStarterIds!.has(row.player.player.id)).length
-          : 0;
-      const left = matchLeft == null ? null : Math.max(0, matchLeft - pending);
-      const subNote =
-        left == null
-          ? ""
-          : left <= 0
-            ? `<p class="hint pause-form-note">No substitutions remaining · you can still change shape and swap starters</p>`
-            : `<p class="hint pause-form-note">${left} substitution${left === 1 ? "" : "s"} remaining</p>`;
       return `
-      ${subNote}
-      ${pending ? `<span class="hint">${pending} scheduled for the next stoppage</span>` : ""}
       <div class="char-nav">
         <button type="button" data-char="pause-back">BACK</button>
         <button type="button" data-char="pause-apply" class="${this.dirtyApply ? "needs-apply" : ""}">APPLY</button>

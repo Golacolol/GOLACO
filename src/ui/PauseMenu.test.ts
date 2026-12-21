@@ -63,3 +63,18 @@ it("keeps Controls but omits Shortcuts on mobile", () => {
   expect(menu.root.querySelector('[data-pause="notifications"]')?.textContent).toBe("Notifications Off");
   expect(menu.root.querySelector('[data-pause="shortcuts"]')).toBeNull();
 });
+
+it("puts match shortcuts above Resume without changing the default selection", () => {
+  const menu = new PauseMenu(document.createElement("div"), true);
+  menu.render({ userSide: "away", userOwnRuns: true, awayHudRing: true } as Match);
+  const row = menu.root.querySelector(".pause-quick")!;
+  expect(row.nextElementSibling?.getAttribute("data-pause")).toBe("resume");
+  expect(menu.current().action).toBe("resume");
+  expect(row.querySelectorAll("button svg")).toHaveLength(4);
+  expect(row.querySelector('[data-pause="userOwnRuns"]')?.getAttribute("aria-pressed")).toBe("true");
+  expect(row.querySelector('[data-pause="awayHudRing"]')?.getAttribute("aria-pressed")).toBe("true");
+  menu.move(-1);
+  expect(menu.current().action).toBe("ballGoldRing");
+  menu.render(null);
+  expect(menu.root.querySelector(".pause-quick")).toBeNull();
+});
