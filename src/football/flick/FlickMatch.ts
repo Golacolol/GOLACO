@@ -1,3 +1,4 @@
+import { SimulationControl } from "../SimulationControl";
 import * as THREE from "three";
 import { hexColor } from "../../core/math";
 import { resolveEnvironment } from "../environment/Environment";
@@ -91,6 +92,7 @@ export class FlickMatch {
   private turnFlashT = 0;
   private turnFlashPhase = 0;
   private disposed = false;
+  readonly control: SimulationControl;
 
   constructor(
     private scene: THREE.Scene,
@@ -99,8 +101,10 @@ export class FlickMatch {
     config: Partial<FlickMatchConfig> | undefined,
     world: FlickWorldContext,
   ) {
+    this.control = new SimulationControl(!!world.simulation);
     this.config = normalizeFlickConfig({
       ...config,
+      ...(world.simulation ? {opponent:"AI" as const} : {}),
       homeColor: hexColor(world.homePrimary),
       awayColor: hexColor(world.awayPrimary),
     });
@@ -231,7 +235,7 @@ export class FlickMatch {
   }
 
   private isAiOutfieldTurn(): boolean {
-    return this.config.opponent === "AI" && this.turnSide === this.aiSide();
+    return this.control.automatic || (this.config.opponent === "AI" && this.turnSide === this.aiSide());
   }
 
   /** AI may flick now: its turn in classic mode, or anytime settled in open play. */
@@ -239,7 +243,7 @@ export class FlickMatch {
     if (this.config.opponent !== "AI") return false;
     if (this.phase !== "aim") return false;
     if (!this.config.turnBased) return true;
-    return this.turnSide === this.aiSide();
+    return this.isAiOutfieldTurn();
   }
 
   /** Outfield flick targets only — GKs are positioned, never flicked. */
@@ -251,7 +255,7 @@ export class FlickMatch {
       return f.side === this.humanSide();
     }
     if (f.side !== this.turnSide) return false;
-    if (this.isAiOutfieldTurn()) return false;
+    if (this.config.opponent === "AI" && f.side !== this.humanSide()) return false;
     return true;
   }
 
@@ -268,6 +272,10 @@ export class FlickMatch {
     if (!applyFlickImpulse(fig, pullDx, pullDz)) return;
     this.camera.followBall();
     this.camera.rotation=0;
+    // Alternate automated open-play kicks while allowing manual flicks on either cycle.
+    if (this.control.enabled && !this.config.turnBased) {
+      this.turnSide = fig.side === "home" ? "away" : "home";
+    }
     this.flickedFigureId = fig.id;
     this.restartBanner = null;
     this.phase = "moving";
@@ -494,12 +502,30 @@ export class FlickMatch {
     this.beginKickoff(conceded);
   }
 
+  private updateSimulationControl(dt: number, poll: ReturnType<FlickInput["poll"]>): void {
+    const restart = !!this.restart && this.turnSide === this.humanSide();
+    // Let a spectator claim the next legal flick while the other side is moving.
+    // The usual selection rules still decide when the counter can actually strike.
+    const hit = poll.press && this.phase !== "goal" && this.phase !== "over" &&
+      pickFigureAt(this.figures,poll.press.x,poll.press.z,f=>f.side===this.humanSide(),1);
+    const axes = this.input.gkMoveAxes();
+    const playing = !!(hit || this.selectedId || this.keeperDrag || this.restartDrag ||
+      (restart && this.taker && poll.press) || (this.keeper && (axes.x || axes.z)));
+    const automatic = this.control.automatic;
+    this.control.update(dt,playing);
+    if (automatic !== this.control.automatic) {
+      if (this.control.automatic) this.keeper = null;
+      if (this.phase === "aim" && this.turnSide === this.humanSide()) this.ai.resetThink();
+    }
+  }
+
   update(dt: number): { pauseRequested: boolean } {
     if (this.disposed) return { pauseRequested: false };
     const poll = this.input.poll();
     if (poll.pause) return { pauseRequested: true };
     if (this.paused) return { pauseRequested: false };
 
+    if (this.control.enabled) this.updateSimulationControl(dt,poll);
     if (poll.rotation) this.camera.rotate(poll.rotation);
     if (poll.zoom) this.camera.adjustZoom(poll.zoom);
     if (poll.cycleView) this.camera.cycleView();
@@ -606,7 +632,7 @@ export class FlickMatch {
     if (this.shouldRunAi()) {
       if (this.selectedId) this.ai.resetThink();
       else {
-        const decision=this.ai.update(dt,this.figures,this.ball,this.aiSide());
+        const decision=this.ai.update(dt,this.figures,this.ball,this.control.automatic ? this.turnSide : this.aiSide());
         if (decision) {
           const fig=this.figures.find(f=>f.id===decision.figureId);
           if (fig) this.applyFlick(fig,decision.pullDx,decision.pullDz);

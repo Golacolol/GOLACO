@@ -1,3 +1,4 @@
+import { SimulationControl } from "../SimulationControl";
 import * as THREE from "three";
 import { layoutById } from "./TableLayouts";
 import type { TableLayout } from "./TableLayouts";
@@ -19,6 +20,7 @@ import type { StadiumRecord, AdvertisingBoardRecord, TeamKit } from "../../data/
 import { TableFormation, type TablePlayers } from "./TableFormation";
 
 interface TableWorld {
+  simulation?: boolean;
   players: TablePlayers;
   onFormation?: ()=>void;
   onNewGame?: ()=>void;
@@ -49,6 +51,8 @@ export class TableMatch {
   readonly input: TableInput;
   readonly intent: TableIntent;
   ai: TableAI;
+  private homeAI: TableAI;
+  readonly control: SimulationControl;
   readonly hud: TableHUD;
 
   homeScore = 0;
@@ -80,7 +84,9 @@ export class TableMatch {
     config: Partial<TableMatchConfig>,
     private readonly world: TableWorld,
   ) {
-    this.config = normalizeTableConfig(config);
+    this.control = new SimulationControl(!!world.simulation);
+    this.config = normalizeTableConfig(world.simulation ? {...config,opponent:"AI"} : config);
+    this.homeAI = new TableAI(this.config.difficulty);
     this.layout = layoutById(this.config.layoutId, this.config.customMen);
     const {dims} = this.layout;
     // Keep simulation distances in table units and project uniformly onto this venue.
@@ -178,6 +184,8 @@ export class TableMatch {
     this.homeScore=this.awayScore=0;
     this.winner=this.lastScorer=null;
     this.input.reset();
+    this.control.reset();
+    this.homeAI=new TableAI(this.config.difficulty);
     this.ai=new TableAI(this.config.difficulty);
     this.rods.forEach((rod,i)=>{this.rods[i]=createRodState(rod.spec,this.layout.dims);});
     this.nextServeToward="away";
@@ -217,7 +225,7 @@ export class TableMatch {
     const sign = side === "home" ? 1 : -1;
     for (const rod of rods) {
       if (!selected.includes(rod.spec.index)) continue;
-      const human = side==="home" || this.config.opponent==="HUMAN";
+      const human = side==="home" ? !this.control.automatic : this.config.opponent==="HUMAN";
       stepRodSlide(rod,slide,dt,2.15*(human ? this.config.sensitivity/100 : 1));
       stepRodKick(rod, kickHeld, kickHold, kickReleased, dt, sign, kickPressed);
     }
@@ -236,6 +244,10 @@ export class TableMatch {
     if (this.intent.zoomIn) this.camera.adjustZoom(0.03);
     if (this.intent.zoomOut) this.camera.adjustZoom(-0.03);
 
+    const home = this.intent.home;
+    this.control.update(dt, !!home.directRod || this.input.holdingRod("home") ||
+      home.slide !== 0 || home.kickPressed || home.kickHeld || home.kickReleased);
+
     if (this.config.autoRod) {
       for (const side of ["home","away"] as const) {
         if ((side === "away" && this.config.opponent === "AI") || this.intent[side].directRod || this.input.holdingRod(side)) continue;
@@ -246,6 +258,9 @@ export class TableMatch {
       }
     }
 
+    if (this.control.automatic && this.phase === "play") {
+      this.homeAI.tick(dt, this.ball, this.homeRods(), this.layout.dims, home);
+    }
     // AI fills away intent when needed
     if (this.config.opponent === "AI" && this.phase === "play") {
       this.ai.tick(dt, this.ball, this.awayRods(), this.layout.dims, this.intent.away);

@@ -954,17 +954,17 @@ export class Game {
    * When gameplay is TABLE or FLICK, start that engine with Options defaults.
    * Returns true if a non-football match was launched.
    */
-  private launchTableOrFlick(fixture?: FixtureRecord): boolean {
+  private launchTableOrFlick(fixture?: FixtureRecord, simulation = false): boolean {
     const mode = this.save.data.settings.gameplayMode;
     if (mode !== "TABLE" && mode !== "FLICK") return false;
     this.menu.hide();
     if (fixture) this.pendingFixture = fixture;
-    if (mode === "TABLE") this.beginTableMatch(this.tableConfigFromSave());
-    else this.beginFlickMatch(this.flickConfigFromSave());
+    if (mode === "TABLE") this.beginTableMatch(this.tableConfigFromSave(), simulation);
+    else this.beginFlickMatch(this.flickConfigFromSave(), simulation);
     return true;
   }
 
-  private beginTableMatch(cfg: TableMatchConfig): void {
+  private beginTableMatch(cfg: TableMatchConfig, simulation = false): void {
     this.save.data.settings.tableLayoutId = cfg.layoutId;
     this.save.data.settings.tableOpponent = cfg.opponent;
     this.save.data.settings.tableDifficulty = cfg.difficulty;
@@ -986,6 +986,7 @@ export class Game {
       return [...xi,...this.db.getSquad(teamId).filter(p=>!ids.has(p.player.id))];
     };
     this.tableMatch = new TableMatch(this.scene, innerWidth / innerHeight, this.ui, cfg, {
+      simulation,
       players:{home:squad(home.id,fixture.homeLineupId),away:squad(away.id,fixture.awayLineupId)},
       onSensitivity:value=>{this.save.data.settings.tableSensitivity=value;this.save.save();},
       onNewGame:()=>this.quitMatch(),
@@ -1011,7 +1012,7 @@ export class Game {
     this.audio.ui();
   }
 
-  private beginFlickMatch(cfg: FlickMatchConfig): void {
+  private beginFlickMatch(cfg: FlickMatchConfig, simulation = false): void {
     this.save.data.settings.flickOpponent = cfg.opponent;
     this.save.data.settings.flickDifficulty = cfg.difficulty;
     this.save.data.settings.flickFirstTo = cfg.firstTo;
@@ -1028,6 +1029,7 @@ export class Game {
     const saved = this.save.data.settings;
     this.audio.prepareStadiumAmbience();
     this.flickMatch = new FlickMatch(this.scene, innerWidth / innerHeight, this.ui, cfg, {
+      simulation,
       stadium: this.db.getStadium(fixture.venueId),
       advertising: this.db.advertising,
       homePrimary: home.primaryColor,
@@ -2528,7 +2530,7 @@ export class Game {
       this.audio.prepareStadiumAmbience();
       this.attractHold = 0;
       this.simBannerPlayT = 0;
-      this.launchTableOrFlick(this.pendingFixture ?? undefined);
+      this.launchTableOrFlick(this.pendingFixture ?? undefined, true);
       return;
     }
     // Arm bed in this call stack when Simulator was clicked; idle auto-start falls back to muted.

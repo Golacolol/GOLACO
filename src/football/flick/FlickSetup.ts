@@ -27,6 +27,7 @@ export interface FlickMatchConfig {
 
 /** REAL stadium host for Flickball — same world as Match, different rules. */
 export interface FlickWorldContext {
+  simulation?: boolean;
   stadium: StadiumRecord;
   advertising: AdvertisingBoardRecord[];
   homePrimary: string;

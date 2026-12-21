@@ -19,10 +19,10 @@ beforeAll(()=>{
   vi.spyOn(HTMLCanvasElement.prototype,"getContext").mockReturnValue(ctx as ReturnType<HTMLCanvasElement["getContext"]>);
 });
 
-function game(ai=false, turnBased=false) {
+function game(ai=false, turnBased=false, simulation=false) {
   const match=new FlickMatch(new THREE.Scene(),1.8,document.createElement("div"),
     {opponent:ai?"AI":"HUMAN",turnBased},{
-    homePrimary:"#008866",awayPrimary:"#ee0000",homeKit:{shirt:"#008866"},awayKit:{shirt:"#ee0000"},
+    simulation,homePrimary:"#008866",awayPrimary:"#ee0000",homeKit:{shirt:"#008866"},awayKit:{shirt:"#ee0000"},
     env:resolveEnvironment("NIGHT","SNOWY"),homeAbbr:"PLY",awayAbbr:"FAL"
   } as FlickWorldContext);
   match.update(.6);
@@ -254,4 +254,78 @@ it.each(["BIRD","BIRD_TILT"] as const)("pans a zoomed %s pitch and resumes track
     expect(camera.position.x).toBeCloseTo(x);
     expect(m.camera.zoom).toBeCloseTo(1.9);
   } finally { m.dispose(); }
+});
+
+it.each([true,false])("simulates both Flickball sides with turns set to %s",turns=>{
+  const m=game(false,turns,true);
+  try {
+    expect(m.config.opponent).toBe("AI");
+    expect(m.control.automatic).toBe(true);
+    for(const side of ["home","away"]) {
+      for(let i=0;i<60 && m.phase==="aim";i++) m.update(1/60);
+      expect(m.phase).toBe("moving");
+      expect(m.figures.find(f=>f.id===m["flickedFigureId"])?.side).toBe(side);
+      m["afterSettle"]();
+    }
+  } finally { m.dispose(); }
+});
+
+it("allows a held aim, ignores pause time and resumes after ten idle seconds",()=>{
+  const m=game(false,true,true);
+  try {
+    const f=m.figures.find(f=>!f.isGK && f.side==="home")!;
+    const aim=m.input.getAim();
+    Object.assign(aim,{press:{x:f.x,z:f.z},active:true,dragX:f.x,dragZ:f.z});
+    m.update(.02);
+    expect(m.control.automatic).toBe(false);
+    m.update(11);
+    expect(m.control.automatic).toBe(false);
+    aim.active=false;
+    m.update(.01);
+    m.update(6);
+    m.paused=true;
+    m.update(20);
+    m.paused=false;
+    m.input.getAim().zoom=.12;
+    m.update(3.99);
+    expect(m.control.automatic).toBe(false);
+    expect(m.phase).toBe("aim");
+    m.update(.01);
+    expect(m.control.automatic).toBe(true);
+    m.update(.7);
+    expect(m.phase).toBe("moving");
+  } finally {m.dispose();}
+});
+
+it("resumes an abandoned throw-in and leaves manual matches human controlled",()=>{
+  for(const simulation of [true,false]) {
+    const m=game(true,true,simulation);
+    try {
+      m["applyRestart"]({kind:"throwIn",awardTo:"home",x:0,z:33});
+      const f=m.figures.find(f=>!f.isGK && f.side==="home")!;
+      m.input.getAim().press={x:f.x,z:f.z};
+      m.update(.01);
+      expect(m.control.automatic).toBe(false);
+      m.update(10);
+      expect(m.phase).toBe(simulation?"moving":"restart");
+    } finally {m.dispose();}
+  }
+});
+
+it("claims the next legal flick without interrupting the opposition",()=>{
+  const m=game(true,true,true);
+  try {
+    m["advanceTurn"]();
+    const f=m.figures.find(f=>!f.isGK && f.side==="home")!;
+    m.input.getAim().press={x:f.x,z:f.z};
+    m.update(.01);
+    expect(m.control.automatic).toBe(false);
+    expect(m.canSelectFigure(f)).toBe(false);
+    m.update(.75);
+    expect(m.phase).toBe("moving");
+    expect(m.figures.find(p=>p.id===m["flickedFigureId"])?.side).toBe("away");
+    m["afterSettle"]();
+    expect(m.canSelectFigure(f)).toBe(true);
+    expect(m["shouldRunAi"]()).toBe(false);
+  } finally {m.dispose();}
 });

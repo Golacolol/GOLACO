@@ -185,3 +185,46 @@ it("shows squad details, applies slide sensitivity, edits rods and restarts afte
     }
   } finally {m.dispose();}
 });
+
+it("hands a simulated team to the touched rod or keyboard and resumes after ten idle seconds",()=>{
+  const kit={shirt:"#008855",shorts:"#ffffff",socks:"#114433"};
+  const m=new TableMatch(new THREE.Scene(),1.75,document.createElement("div"),{opponent:"HUMAN"},{
+    simulation:true,players:{home:[],away:[]},stadium:venues[0] as StadiumRecord,advertising:[],
+    kits:{home:kit,away:kit},homeName:"Plymouth",awayName:"Falmouth",
+    homeAbbr:"PLY",awayAbbr:"FAL",homePrimary:kit.shirt,awayPrimary:kit.shirt,timeOfDay:"DAY",graphics:"LOW",
+  });
+  try {
+    const home=vi.spyOn(m["homeAI"],"tick");
+    const away=vi.spyOn(m.ai,"tick");
+    m.update(.8);
+    m.update(.01);
+    expect(home).toHaveBeenCalledOnce();
+    expect(away).toHaveBeenCalledOnce();
+    const canvas=document.createElement("canvas");
+    canvas.getBoundingClientRect=()=>new DOMRect(0,0,875,500);
+    m.attachCanvas(canvas);
+    m.camera.camera.updateMatrixWorld();
+    const v=new THREE.Vector3(m.rods[0].spec.x,m.layout.dims.playY+.65,0)
+      .multiplyScalar(m.visual.group.scale.x).project(m.camera.camera);
+    const send=(type:string)=>canvas.dispatchEvent(Object.assign(new MouseEvent(type,{
+      button:0,clientX:(1+v.x)*437.5,clientY:(1-v.y)*250
+    }),{pointerId:9,pointerType:"touch"}));
+    send("pointerdown");
+    m.update(.02);
+    expect(m.intent.home.kickPressed).toBe(true);
+    expect(home).toHaveBeenCalledOnce();
+    expect(away).toHaveBeenCalledTimes(2);
+    send("pointerup");
+    m.update(.02);
+    // Keep the ball away from either goal while measuring idle time.
+    const idle=()=>{ Object.assign(m.ball,{x:0,z:0,vx:.2,vz:0}); m.update(.1); };
+    for(let i=0;i<90;i++) idle();
+    window.dispatchEvent(new KeyboardEvent("keydown",{code:"KeyW"}));
+    m.update(.02);
+    window.dispatchEvent(new KeyboardEvent("keyup",{code:"KeyW"}));
+    for(let i=0;i<99;i++) idle();
+    expect(home).toHaveBeenCalledOnce();
+    m.update(.1);
+    expect(home).toHaveBeenCalledTimes(2);
+  } finally {m.dispose();}
+});
