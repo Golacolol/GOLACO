@@ -78,6 +78,8 @@ export class Player {
   /** Brief window where dribble magnet is off after a poke / heavy touch. */
   ballControlLockout = 0;
   touchTimer = 0.3;
+  runningTouch = false;
+  dribbleFoot = 1;
   readonly preferredFoot?: "L" | "R";
   reception: import("../ai/PlayerPerception").Reception | null = null;
   tackleCooldown = 0;

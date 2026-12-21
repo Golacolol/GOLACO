@@ -130,6 +130,51 @@ export function stepDribble(ball: Ball, player: Player, pressureOrOpts: number |
     return "keep";
   }
 
+  // A running touch has a launch, a free roll and a catch-up. No position
+  // correction while the ball is in front, even if the carrier turns away.
+  if (!receive && (player.runningTouch || (!close && player.speed >= 5.3))) {
+    const dragRate = 2.1;
+    const drag = Math.exp(-dragRate*dt);
+    const travel = (1-drag)/dragRate;
+    ball.x += ball.vx*travel;
+    ball.z += ball.vz*travel;
+    ball.vx *= drag;
+    ball.vz *= drag;
+    ball.y = BALL_RADIUS;
+    ball.vy = 0;
+    const dx = ball.x-player.x, dz = ball.z-player.z;
+    const gap = Math.hypot(dx,dz);
+    const lead = dx*stride.x + dz*stride.z;
+    if (gap > 2.8 || (lead < -.6 && gap > 1.15)) return "loose";
+    if (gap > 1.03 && lead > 0 && player.speed > 3) {
+      player.runningTouch = true;
+      return "keep";
+    }
+    if (!close && player.speed >= 5.3 && lead >= -.4 && gap <= 1.08) {
+      const rollingAway = ball.vx*stride.x + ball.vz*stride.z > player.speed;
+      if (player.runningTouch && player.touchTimer > 0 && (lead > .45 || rollingAway)) return "keep";
+      const risk = pressure * (.025 + dash*.16) * (1.1-drib);
+      if (pressure > .3 && rng() < risk) return "loose";
+      // Integrate exponential turf drag backwards so the next foot meets
+      // the rolling ball about 70 cm in front at the end of the stride.
+      const burst = clamp((player.speed-5.3)/3.7,0,1);
+      const duration = (.39 + burst*.25 + dash*.055) * (1-.18*pressure);
+      const impulse = dragRate / (1-Math.exp(-dragRate*duration));
+      const forward = (player.speed*duration + .72-lead)*impulse;
+      const lateral = -dx*stride.z + dz*stride.x;
+      player.dribbleFoot *= -1;
+      const scatter = (rng()-.5) * (.1 + (1-drib)*.28 + pressure*.32);
+      const across = (.14*player.dribbleFoot + scatter-lateral)*impulse;
+      ball.vx = stride.x*forward - stride.z*across;
+      ball.vz = stride.z*forward + stride.x*across;
+      player.touchTimer = duration*.75;
+      player.runningTouch = true;
+      return "keep";
+    }
+    player.runningTouch = false;
+    player.touchTimer = 0;
+  }
+
   // Carry momentum between contacts. Previously only the positional pull
   // moved the ball, so the carrier would run straight through it.
   if (player.touchTimer > 0) {

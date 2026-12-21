@@ -48,8 +48,8 @@ export function seasonPlayer(record: PlayerRecord): PlayerRecord {
     if (typeof height === "number") p.heightCm = height;
     if (typeof weight === "number") p.weightKg = weight;
   }
-  if (activeIds.has(p.id)) p.appearance.skinTone = DEFAULT_RENDER_TONE;
-  if (measurement?.[0] === p.name) Object.assign(p.appearance, portraits[p.id]);
+  if (activeIds.has(p.id) && !Number.isFinite(p.appearance.skinTone)) p.appearance.skinTone = DEFAULT_RENDER_TONE;
+  if (!p.appearance.customLook && measurement?.[0] === p.name) Object.assign(p.appearance, portraits[p.id]);
   return p;
 }
 
@@ -71,6 +71,11 @@ export function mergeSavedPlayer(old: PlayerRecord, current: PlayerRecord, saved
   if (saved.heightCm === old.heightCm) result.heightCm = current.heightCm;
   if (saved.weightKg === old.weightKg) result.weightKg = current.weightKg;
   if (saved.appearance?.customLook) return result;
+  // Earlier releases saved the same preset across all unresolved active squads.
+  if (activeIds.has(old.id) && saved.appearance?.skinTone === DEFAULT_RENDER_TONE &&
+      !portraits[old.id] && current.appearance?.skinTone != null) {
+    result.appearance.skinTone = current.appearance.skinTone;
+  }
   for (const field of ["skinTone","hairStyle","hairColor","beard"] as const) {
     if (saved.appearance?.[field] === old.appearance?.[field]) {
       Object.assign(result.appearance, { [field]: current.appearance?.[field] });

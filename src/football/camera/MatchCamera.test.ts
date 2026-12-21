@@ -197,3 +197,11 @@ it.each([-1,1])("frames a user free kick facing goal and restores bird view, dir
   expect(rig.overhead).toBe(true);
   expect(rig.camera.position.y).toBeGreaterThan(10);
 });
+
+it("keeps manual celebration movement aligned with the stick when the scorer turns", () => {
+  const frame = (facing:number) => computeCameraTarget("MEDIUM","BALL",{x:52,z:0},
+    {x:34,z:12,facing,hasBall:false},FootballState.GOAL_CELEBRATION,{manualCelebration:true});
+  expect(frame(0)).toEqual(frame(Math.PI));
+  expect(frame(0).lookX).toBe(34);
+  expect(frame(0).targetZ).toBeGreaterThan(12);
+});

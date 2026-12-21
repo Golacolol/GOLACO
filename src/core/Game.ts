@@ -2196,7 +2196,8 @@ export class Game {
     this.touch.setTapContext(live?.state === FootballState.GOAL_CELEBRATION ? "goal" :
       live?.collectingEndBall ? "collection" : null);
     this.touch.sync(!!live && (this.onscreenControls || this.touchDevice) && live.state !== FootballState.FULL_TIME &&
-      live.state !== FootballState.HALF_TIME && live.state !== FootballState.GOAL_CELEBRATION,
+      live.state !== FootballState.HALF_TIME &&
+      (live.state !== FootballState.GOAL_CELEBRATION || live.userCelebration),
       !!live && (live.state === FootballState.KICK_OFF ? live.kickoffSide :
         live.restartSide ?? live.ball.lastTouchSide) !== live.userSide,
       !!live && !live.autoplay, !this.onscreenControls);
@@ -2302,12 +2303,12 @@ export class Game {
         return;
       }
       if (this.match.startedInSimulation) {
-        this.match.updateWatchControl(dt, intent);
+        if (!this.match.userCelebration || this.match.autoplay) this.match.updateWatchControl(dt, intent);
       } else if (this.match.autoplay && takesOverSimulation(intent)) {
         this.match.autoplay = false;
         if (this.match.state === FootballState.AUTOPLAY) this.match.state = FootballState.PLAYING;
         void this.audio.retryStadiumIfNeeded();
-      } else if (!this.match.autoplay && this.input.idleSeconds() > AUTOPLAY_IDLE_SECONDS) {
+      } else if (!this.match.userCelebration && !this.match.autoplay && this.input.idleSeconds() > AUTOPLAY_IDLE_SECONDS) {
         this.match.autoplay = true;
       }
       if (intent.anyGameplay) void this.audio.retryStadiumIfNeeded();

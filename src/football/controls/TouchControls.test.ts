@@ -81,10 +81,14 @@ describe("mobile match controls", () => {
       touch.mountFullscreen();
       expect(touch.root.contains(full)).toBe(true);
       expect(dimmed(full)).toBe(false);
-      vi.advanceTimersByTime(120000);
-      pointer(full, "pointerdown", 1);
-      vi.advanceTimersByTime(60000);
+      vi.advanceTimersByTime(2999);
       expect(dimmed(full)).toBe(false);
+      vi.advanceTimersByTime(1);
+      expect(dimmed(full)).toBe(true);
+      pointer(full, "pointerdown", 1);
+      expect(dimmed(full)).toBe(false);
+      vi.advanceTimersByTime(177000);
+      expect(dimmed(full)).toBe(true);
       expect(dimmed(pause)).toBe(true);
       pointer(pause, "pointerdown", 2);
       expect(frame().pause).toBe(true);
@@ -172,9 +176,40 @@ describe("mobile match controls", () => {
     }
   });
 
-  it("reveals actions on movement, normalises diagonals and returns watched games to idle", () => {
-    pointer(pad, "pointerdown", 1);
+  it("dims persistent controls but takes the first input immediately", () => {
+    touch.sync(true,false,true);
+    frame(3);
+    expect(touch.root.classList.contains("idle")).toBe(true);
+    pointer(pad,"pointerdown",1,100);
+    expect(frame().moveX).toBe(1);
+    expect(touch.root.classList.contains("idle")).toBe(false);
+    pointer(pad,"pointerup",1);
+    frame(3);
+    pointer(key("pass"),"pointerdown",2);
+    expect(touch.root.classList.contains("idle")).toBe(false);
+    expect(frame().passHeld).toBe(true);
+  });
+
+  it("keeps the celebration stick separate from a tap to skip", () => {
+    touch.setTapContext("goal");
+    touch.sync(true,false,true);
+    pointer(pad,"pointerdown",1,100);
+    expect(frame()).toMatchObject({moveX:1,skip:false});
     expect(actions.hidden).toBe(true);
+    pointer(pad,"pointerup",1);
+    expect(frame().skip).toBe(false);
+    pointer(pitch,"pointerdown",2);
+    pointer(pitch,"pointerup",2);
+    expect(frame().skip).toBe(true);
+    touch.setTapContext(null);
+    touch.sync(true,false,true);
+    expect(actions.hidden).toBe(false);
+  });
+
+  it("reveals actions on touch, normalises diagonals and returns watched games to idle", () => {
+    expect(actions.hidden).toBe(true);
+    pointer(pad, "pointerdown", 1);
+    expect(actions.hidden).toBe(false);
     expect(takesOverSimulation(frame())).toBe(false);
     pointer(pad, "pointermove", 1, 68);
     expect(actions.hidden).toBe(false);

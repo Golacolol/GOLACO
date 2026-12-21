@@ -98,6 +98,7 @@ export function computeCameraTarget(
     aspect?: number;
     birdZoom?: number;
     viewZoom?: number;
+    manualCelebration?: boolean;
   },
 ): CameraTarget {
   const framing = VIEW[viewMode] ?? VIEW.MEDIUM;
@@ -159,6 +160,11 @@ export function computeCameraTarget(
     lookX = trackMode === "BALL" ? ball.x : lookX;
   }
   if (state === FootballState.GOAL_CELEBRATION && focus) {
+    // Keep the stick axes stable when the scorer reverses direction.
+    if (extras?.manualCelebration) {
+      return {targetX: focus.x, targetY: 9, targetZ: focus.z + 13,
+        lookX: focus.x, lookY: 1, lookZ: focus.z};
+    }
     const fx = Math.sin(focus.facing ?? Math.PI / 2);
     const fz = Math.cos(focus.facing ?? Math.PI / 2);
     targetX = focus.x - fx * 9;
@@ -330,7 +336,7 @@ export class MatchCamera {
     ball: Ball,
     focus: Player | null,
     state: FootballState,
-    extras?: { landing?: { x: number; z: number } | null; freeKickTaker?: Player | null },
+    extras?: { landing?: { x: number; z: number } | null; freeKickTaker?: Player | null; manualCelebration?: boolean },
   ): void {
     const taker = state === FootballState.FREE_KICK && extras?.freeKickTaker;
     if (!!taker !== this.behindTaker) {
@@ -367,7 +373,7 @@ export class MatchCamera {
   }
 
   private track(dt: number, ball: Ball, focus: Player | null, state: FootballState,
-    extras?: { landing?: { x: number; z: number } | null }): void {
+    extras?: { landing?: { x: number; z: number } | null; manualCelebration?: boolean }): void {
     const bird = isBirdView(this.viewMode);
     const playerView = isPlayerView(this.viewMode);
     const aerialLive = ball.y > (this.aerialLatch ? 0.9 : 1.25);
@@ -376,6 +382,7 @@ export class MatchCamera {
 
     const focusIn = this.smoothFocus(dt, ball, focus, bird || playerView);
     const framed = computeCameraTarget(this.viewMode, this.trackMode, focusIn.ball, focusIn.focus, state, {
+      manualCelebration: extras?.manualCelebration,
       landing: bird ? extras?.landing : extras?.landing ?? null,
       aerial: bird ? aerial : aerial && aerial.t > 0.2 ? aerial : null,
       aspect: this.camera.aspect,

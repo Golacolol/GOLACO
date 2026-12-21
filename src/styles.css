@@ -6082,9 +6082,15 @@ table .portrait { width: 36px; height: 36px; margin: 0; }
   left: max(10px, env(safe-area-inset-left));
   padding: 10px;
   opacity: .52;
-  transition: opacity .18s;
+  transition: opacity .25s;
 }
 .touch-pad.active { opacity: .93; }
+/* Keep the original hit areas and stick travel when the visuals recede. */
+.touch-actions, .touch-ring { transition: opacity .25s, transform .25s; }
+.touch-football.idle .touch-pad { opacity: .26; }
+.touch-football.idle .touch-actions { opacity: .36; }
+.touch-football.idle .touch-ring { transform: scale(.82); }
+.touch-pad:active .touch-ring { transition: none; }
 .touch-ring {
   width: var(--pad);
   height: var(--pad);
@@ -6264,7 +6270,8 @@ table .portrait { width: 36px; height: 36px; margin: 0; }
 
 
 :is(.touch-fullscreen, .touch-tools [data-action="pause"]) { transition: opacity .35s ease; }
-:is(.touch-fullscreen, .touch-tools [data-action="pause"]).dimmed:not(:active):not(:focus-visible) { opacity: .2; }
+.touch-tools [data-action="pause"].dimmed:not(:active):not(:focus-visible) { opacity: .2; }
+.touch-football .touch-fullscreen.dimmed:not(:active):not(:focus-visible) { opacity: .08; }
 @media (orientation: portrait) {
   .touch-tools button[data-action="pause"] {
     position: fixed;

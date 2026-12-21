@@ -17,13 +17,40 @@ export function sampleSeats<T>(items: T[], count: number, random = Math.random) 
 
 type Seat = { source: THREE.InstancedMesh; index: number };
 const grid = 16, tile = 96;
+
+// Follow the ellipsoid on the supporter model, including from oblique angles.
+function faceSurface() {
+  const geo = new THREE.PlaneGeometry(2, 2, 12, 12);
+  const positions = geo.getAttribute("position");
+  const uv = geo.getAttribute("uv");
+  for (let i=0; i<positions.count; i++) {
+    const u = positions.getX(i), v = positions.getY(i);
+    const x = u*Math.sqrt(1-v*v/2), y = v*Math.sqrt(1-u*u/2);
+    const z = Math.sqrt(1-.83*(x*x+y*y));
+    positions.setXYZ(i,.113*x,.67+.143*y,.035+.14*z);
+    uv.setXY(i,.5+.5*x,.5+.5*y);
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
 export class CrowdFaces {
-  private pages: { mesh: THREE.InstancedMesh<THREE.CircleGeometry, THREE.MeshBasicMaterial>; seats: Seat[] }[] = [];
+  private pages: { mesh: THREE.InstancedMesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>; seats: Seat[] }[] = [];
   private transform = new THREE.Matrix4();
   private disposed = false;
 
-  constructor(group: THREE.Group, sources: THREE.InstancedMesh[], files = photos) {
-    if (!files.length || typeof Image === "undefined") return;
+  constructor(group: THREE.Group, sources: THREE.InstancedMesh[], files?: string[]) {
+    if (typeof Image === "undefined") return;
+    if (files === undefined && import.meta.env.DEV && import.meta.env.MODE !== "test") {
+      // Re-scan at match creation so adding/removing a file needs no server restart.
+      void fetch("/api/crowd-faces", {cache:"no-store"})
+        .then(response => response.ok ? response.json() : photos)
+        .catch(() => photos)
+        .then(names => this.assign(group, sources, names));
+    } else this.assign(group, sources, files ?? photos);
+  }
+
+  private assign(group: THREE.Group, sources: THREE.InstancedMesh[], files: string[]) {
+    if (this.disposed || !files.length) return;
     const seats = sampleSeats(sources.flatMap(source =>
       Array.from({ length: source.count }, (_,index) => ({ source, index }))), files.length);
     const images = sampleSeats(files, seats.length);
@@ -45,6 +72,7 @@ export class CrowdFaces {
       canvas.width = canvas.height = side * tile;
       const ctx = canvas.getContext("2d");
       if (!ctx) return;
+      const loaded = new Set<number>();
       let next = 0;
       const worker = async () => {
         while (next < batch.length && !this.disposed) {
@@ -54,19 +82,23 @@ export class CrowdFaces {
           try { await pic.decode(); } catch { continue; }
           if (this.disposed) return;
           const size = Math.min(pic.naturalWidth, pic.naturalHeight);
+          if (!size) continue;
           ctx.drawImage(pic, (pic.naturalWidth-size)/2, (pic.naturalHeight-size)/2, size, size,
             i % side * tile, Math.floor(i/side)*tile, tile, tile);
+          loaded.add(i);
         }
       };
       await Promise.all(Array.from({length: 4},worker));
       if (this.disposed) return;
+      if (!loaded.size) continue;
+      const chosen = [...loaded];
       const map = new THREE.CanvasTexture(canvas);
       map.colorSpace = THREE.SRGBColorSpace;
-      const geo = new THREE.CircleGeometry(1, 14).scale(.112,.139,1).translate(0,.67,.169);
-      const offsets = new Float32Array(batch.length * 2);
-      batch.forEach((_,i) => {
-        offsets[2*i] = i % side;
-        offsets[2*i+1] = side - 1 - Math.floor(i/side);
+      const geo = faceSurface();
+      const offsets = new Float32Array(chosen.length * 2);
+      chosen.forEach((cell,i) => {
+        offsets[2*i] = cell % side;
+        offsets[2*i+1] = side - 1 - Math.floor(cell/side);
       });
       geo.setAttribute("portraitCell", new THREE.InstancedBufferAttribute(offsets,2));
       const mat = new THREE.MeshBasicMaterial({ map, alphaTest: .5 });
@@ -78,10 +110,10 @@ export class CrowdFaces {
           `#include <uv_vertex>
            vMapUv = (portraitCell + .025 + vMapUv * .95) / ${side}.0;`);
       };
-      const mesh = new THREE.InstancedMesh(geo, mat, batch.length);
+      const mesh = new THREE.InstancedMesh(geo, mat, chosen.length);
       mesh.name = "supporterPortraits";
       mesh.frustumCulled = false;
-      this.pages.push({mesh, seats: batch});
+      this.pages.push({mesh, seats: chosen.map(i => batch[i])});
       this.sync();
       group.add(mesh);
     }
@@ -101,6 +133,7 @@ export class CrowdFaces {
   dispose() {
     this.disposed = true;
     for (const {mesh} of this.pages) {
+      mesh.removeFromParent();
       mesh.material.map?.dispose();
       mesh.material.dispose();
       mesh.geometry.dispose();

@@ -51,3 +51,15 @@ it("round trips visual edits independently of the portrait photo", () => {
   host.querySelector<HTMLSelectElement>('[data-edit-field="beard"]')!.value="none";
   expect(read().beard).toBeUndefined();
 });
+
+it("preserves roster tones, repairs legacy presets and honours custom looks", () => {
+  const records = (players as PlayerRecord[]).filter(p => !portraits[p.id] && p.appearance?.skinTone != null);
+  expect(records.length).toBeGreaterThan(2000);
+  expect(records.every(p => seasonPlayer(p).appearance?.skinTone === p.appearance?.skinTone)).toBe(true);
+  const old = records.find(p => p.id === "player_arsenal_kepa_arrizabalaga_13")!;
+  const current = seasonPlayer(old);
+  const saved = {...old,appearance:{...old.appearance,skinTone:.94}};
+  expect(mergeSavedPlayer(old,current,saved).appearance?.skinTone).toBe(.28);
+  const custom = {...saved,appearance:{...saved.appearance,customLook:true}};
+  expect(mergeSavedPlayer(old,current,custom).appearance?.skinTone).toBe(.94);
+});

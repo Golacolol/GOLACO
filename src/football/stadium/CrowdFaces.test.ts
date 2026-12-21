@@ -39,3 +39,40 @@ it("keeps a portrait on its supporter through movement and camera cuts", async (
     vi.restoreAllMocks();
   }
 });
+
+it("assigns each decodable image to a distinct occupied seat and leaves an empty folder alone", async () => {
+  const group = new THREE.Group();
+  const fans = new THREE.InstancedMesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial(), 8);
+  for (let i=0; i<8; i++) fans.setMatrixAt(i, new THREE.Matrix4().makeTranslation(i+1,0,0));
+  const drawImage = vi.fn();
+  const canvas: {getContext(type:"2d"): CanvasRenderingContext2D | null} = HTMLCanvasElement.prototype;
+  vi.spyOn(canvas,"getContext").mockReturnValue({drawImage} as unknown as CanvasRenderingContext2D);
+  vi.stubGlobal("Image",class {
+    naturalWidth = 160;
+    naturalHeight = 160;
+    src = "";
+    async decode() { if (this.src === "bad.png") throw new Error("bad image"); }
+  });
+  const empty = new CrowdFaces(group,[fans],[]);
+  expect(group.children).toHaveLength(0);
+  const faces = new CrowdFaces(group,[fans],["first.png","second.webp","bad.png","third.jpg"]);
+  try {
+    await vi.waitFor(()=>expect(group.children).toHaveLength(1));
+    const mesh = group.children[0] as THREE.InstancedMesh;
+    expect(mesh.count).toBe(3);
+    const seats = new Set<number>();
+    for (let i=0;i<mesh.count;i++) {
+      const matrix = new THREE.Matrix4();
+      mesh.getMatrixAt(i,matrix);
+      seats.add(matrix.elements[12]);
+    }
+    expect(seats.size).toBe(3);
+    expect(drawImage.mock.calls.map(([pic])=>pic.src).sort()).toEqual(["first.png","second.webp","third.jpg"]);
+  } finally {
+    faces.dispose();
+    empty.dispose();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  }
+  expect(group.children).toHaveLength(0);
+});

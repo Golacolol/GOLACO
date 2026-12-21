@@ -13,10 +13,17 @@ function listImageFiles(dir: string): string[] {
     .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
 }
 
+const crowdDir = path.resolve("crowd-faces");
 function crowdPhotoNames() {
-  return listImageFiles(path.resolve("crowd-faces")).filter(name =>
-    !name.startsWith(".") && !name.toLowerCase().endsWith(".gif") &&
-    fs.lstatSync(path.resolve("crowd-faces",name)).isFile());
+  if (!fs.existsSync(crowdDir)) return [];
+  return fs.readdirSync(crowdDir, {withFileTypes:true})
+    .filter(entry => entry.isFile() && !entry.name.startsWith(".") &&
+      /\.(jpe?g|png|webp|gif|avif)$/i.test(entry.name))
+    .map(entry => entry.name);
+}
+
+function crowdPhotoUrls() {
+  return crowdPhotoNames().map(name => "./crowd-faces/" + encodeURIComponent(name));
 }
 
 function writePlayerImageManifest(imagesDir: string, outFile: string): string[] {
@@ -81,6 +88,10 @@ function playerImagesPlugin(): Plugin {
       server.middlewares.use((req, res, next) => {
         const url = req.url?.split("?")[0] ?? "";
 
+        if (url === "/api/crowd-faces" && req.method === "GET") {
+          sendJson(res, 200, crowdPhotoUrls());
+          return;
+        }
         if (url === "/api/player-images" && req.method === "GET") {
           const names = listImageFiles(imagesDir);
           sendJson(res, 200, { images: names.map((n) => `images/${n}`) });
@@ -169,6 +180,12 @@ function playerImagesPlugin(): Plugin {
         next();
       });
     },
+    generateBundle() {
+      for (const name of crowdPhotoNames()) {
+        this.emitFile({ type: "asset", fileName: "crowd-faces/" + name,
+          source: fs.readFileSync(path.join(crowdDir, name)) });
+      }
+    },
     closeBundle() {
       const outDir = path.resolve(root, "dist");
       const destDir = path.join(outDir, "images");
@@ -177,11 +194,6 @@ function playerImagesPlugin(): Plugin {
         fs.copyFileSync(path.join(imagesDir, name), path.join(destDir, name));
       }
       writePlayerImageManifest(imagesDir, path.join(outDir, "data", "playerImages.json"));
-      const crowdDir = path.join(outDir,"crowd-faces");
-      for (const name of crowdPhotoNames()) {
-        fs.mkdirSync(crowdDir,{recursive:true});
-        fs.copyFileSync(path.join(root,"crowd-faces",name),path.join(crowdDir,name));
-      }
       copyAudioAssets(root, outDir);
     },
   };
@@ -190,7 +202,7 @@ function playerImagesPlugin(): Plugin {
 export default defineConfig(({ command }) => ({
   base: command === "build" ? "./" : "/",
   define: {
-    __CROWD_PHOTOS__: JSON.stringify(crowdPhotoNames().map(n => "./crowd-faces/" + encodeURIComponent(n))),
+    __CROWD_PHOTOS__: JSON.stringify(crowdPhotoUrls()),
   },
   plugins: [playerImagesPlugin()],
   server: {

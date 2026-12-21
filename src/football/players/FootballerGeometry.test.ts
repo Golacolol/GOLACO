@@ -14,15 +14,25 @@ beforeEach(() => {
 });
 afterEach(() => { vi.restoreAllMocks(); });
 
-function kitPlayer(keeper: boolean, shirt: string) {
+function kitPlayer(keeper: boolean, shirt: string, skinTone = .55) {
   const p = new Player({ id: shirt, name: "Player", displayName: "Player", shirtNumber: 9,
     position: keeper ? "GK" : "ST", slot: keeper ? "GK" : "ST", side: "home",
-    attrs: { stamina: 85 } as PlayerAttributes, overall: 72 });
+    appearance: {skinTone}, attrs: { stamina: 85 } as PlayerAttributes, overall: 72 });
   p.mesh = createPlayerVisual(p, { shirt, shorts: "#223344", socks: "#bbee22", trim: "#ffa012" }, keeper).group;
   return p;
 }
 
 describe("default footballer", () => {
+  it("keeps each studio figure's skin colour across the face and limbs", () => {
+    const a = kitPlayer(false,"#123456",.15).mesh!;
+    const b = kitPlayer(false,"#123456",.92).mesh!;
+    const colour = (group: THREE.Group, name: string) =>
+      (group.getObjectByName(name) as THREE.Mesh<THREE.BufferGeometry,THREE.MeshStandardMaterial>).material.color.getHex();
+    expect(colour(a,"face")).not.toBe(colour(b,"face"));
+    for (const player of [a,b]) for (const part of ["neck","thigh","knee"])
+      expect(colour(player,part)).toBe(colour(player,"face"));
+  });
+
   it("shares boot details and number stencils, with independent kit ink and padded gloves",()=>{
     const a = kitPlayer(false,"#124633").mesh!;
     const b = kitPlayer(true,"#ffe811").mesh!;

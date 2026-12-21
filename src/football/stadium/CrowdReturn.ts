@@ -27,7 +27,7 @@ export function planBallReturn(ball: Ball, source: ReturnSource, x: number, z: n
 
 /** Follow the ball out, cushion it, lift it overhead, then release a
  * gravity-shaped throw and one low bounce at the collection point. */
-export function stepBallReturn(ball:Ball, plan:BallReturn, elapsed:number, x:number, z:number) {
+export function stepBallReturn(ball:Ball, plan:BallReturn, elapsed:number, x:number, z:number, catchHeight?:number) {
   const {start,source,arrival,release,flight} = plan;
   const smooth = (n:number) => { const t=clamp(n,0,1); return t*t*(3-2*t); };
   const after = elapsed-release;
@@ -45,10 +45,10 @@ export function stepBallReturn(ball:Ball, plan:BallReturn, elapsed:number, x:num
   } else {
     const u = clamp(after/flight,0,1);
     const bounce = clamp((after-flight)/.32,0,1);
-    const along = .93*u + .07*bounce;
+    const along = catchHeight === undefined ? .93*u + .07*bounce : u;
     ball.x = lerp(source.x,x,along);
     ball.z = lerp(source.z,z,along);
-    ball.y = lerp(source.y,BALL_RADIUS,u) + 4.905*flight*flight*u*(1-u) + .52*bounce*(1-bounce);
+    ball.y = lerp(source.y,catchHeight ?? BALL_RADIUS,u) + 4.905*flight*flight*u*(1-u) + .52*bounce*(1-bounce);
   }
-  return after >= flight+.32;
+  return after >= flight + (catchHeight === undefined ? .32 : 0);
 }

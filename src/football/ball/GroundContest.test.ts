@@ -146,12 +146,23 @@ it.each([30,60,120])("keeps a straight unopposed sprint in stride at %i Hz", hz 
   const ball = new Ball();
   ball.x = player.x+1.3;
   ball.vx = 9;
+  let pushes = 0, furthest = 0, closest = Infinity;
   for (let i=0;i<5*hz;i++) {
     player.x += 9/hz;
+    const previous = ball.vx;
     expect(stepDribble(ball,player,{dt:1/hz,pressure:0,magnetMul:.5,rng:()=>.5})).toBe("keep");
     expect(ball.x-player.x).toBeGreaterThan(0);
     expect(ball.x-player.x).toBeLessThan(2.5);
+    if (ball.vx > previous + 2) {
+      pushes++;
+      expect(ball.x-player.x).toBeLessThan(1.1);
+    }
+    furthest = Math.max(furthest,ball.x-player.x);
+    closest = Math.min(closest,ball.x-player.x);
   }
+  expect(pushes).toBeGreaterThan(5);
+  expect(pushes).toBeLessThan(11);
+  expect(furthest-closest).toBeGreaterThan(.8);
 });
 
 it("uses the protected foot and braces only against side or rear contact", async () => {

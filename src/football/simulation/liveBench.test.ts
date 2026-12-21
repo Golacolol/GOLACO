@@ -1311,6 +1311,75 @@ describe("watching a live fixture", () => {
     } finally { match.dispose(); }
   });
 
+  it("breaks an automatic slide, keeps the pack following and walks defenders back",async()=>{
+    const m = await watchFixture();
+    try {
+      m.startPlay();
+      m.autoplay = false;
+      const [scorer,mate] = m.home.players.filter(p=>!p.isGK);
+      const defender = m.away.players.find(p=>!p.isGK)!;
+      Object.assign(scorer,{x:38,z:6});
+      Object.assign(mate,{x:36,z:7});
+      Object.assign(defender,{x:42,z:18});
+      m.ball.lastTouchId = scorer.id;
+      m["registerGoal"]("home");
+      expect(m.userCelebration).toBe(true);
+      Object.assign(scorer,{celebrationKind:"slide",celebrationPoseTime:.4});
+      mate.celebrating = false;
+      const steer = Object.assign(new InputIntent(),{moveX:-1,anyGameplay:true});
+      for (let i=0;i<180;i++) m.update(1/60,steer);
+      expect(m.controlled).toBe(scorer);
+      expect(scorer.x).toBeLessThan(30);
+      expect(scorer.celebrationKind).toBe("arms");
+      expect(mate.x).toBeLessThan(32);
+      expect(mate.celebrating).toBe(true);
+      expect(defender.distTo(42,18)).toBeGreaterThan(2);
+      expect(defender.sprinting).toBe(false);
+      for (let i=0;i<200;i++) m.update(1/60,new InputIntent());
+      expect(mate.celebrating).toBe(true);
+      m.update(1/60,Object.assign(new InputIntent(),{skip:true}));
+      expect(m.state).toBe(FootballState.KICK_OFF);
+    } finally {m.dispose();}
+  });
+
+  it.each([-1,1])("returns a routine throw-in to the taker on flank %i",async flank=>{
+    const m = await watchFixture();
+    try {
+      m.startPlay();
+      m.autoplay = false;
+      const start = () => {
+        m.ball.reset(10,flank*(HALF_WIDTH+.15));
+        m.ball.vz = flank*8;
+        m["beginRestart"]({type:"THROW_IN",takingSide:"home",ballX:10,ballZ:flank*HALF_WIDTH});
+      };
+      start();
+      expect(m.collectingEndBall).toBe(true);
+      const taker = m.controlled;
+      let caught = false, peak = 0;
+      for (let i=0;i<900 && m.collectingEndBall;i++) {
+        const {x,z} = taker;
+        m.update(1/60,new InputIntent());
+        expect(taker.distTo(x,z)).toBeLessThan(.2);
+        peak = Math.max(peak,m.ball.y);
+        if (m["restartPrep"]?.phase==="place") {
+          expect(taker.throwPreparing).toBe(true);
+          expect(m.ball.y).toBeGreaterThan(taker.height);
+          caught = true;
+        }
+      }
+      expect(caught).toBe(true);
+      expect(peak).toBeGreaterThan(2);
+      expect(m.possessing).toBe(taker);
+      expect(taker.z*flank).toBeGreaterThan(HALF_WIDTH);
+      expect(Math.cos(taker.facing)*flank).toBeLessThan(-.95);
+      start();
+      m.update(1/60,Object.assign(new InputIntent(),{skipCollection:true}));
+      expect(m.collectingEndBall).toBe(false);
+      expect(m.state).toBe(FootballState.THROW_IN);
+      expect(m.possessing?.throwPreparing).toBe(true);
+    } finally {m.dispose();}
+  });
+
   it("celebrates an own goal with the scoring team and lands a single jump", async () => {
     const match = await watchFixture();
     try {

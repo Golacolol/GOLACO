@@ -52,7 +52,7 @@ import {
 import { isPlayStyleId, resolvePlayStyle, type PlayStyleId, type PlayStyleProfile } from "./ai/PlayStyle";
 import { decisionTelemetry } from "./ai/DecisionTelemetry";
 import { decideFreeKick } from "./ai/FreeKickDecision";
-import { AI_CELEBRATION_SECONDS, chooseKickOffReceiver, KICK_OFF_PASS_DELAY, USER_CELEBRATION_MAX } from "./ai/KickOff";
+import { kickOffPositions, AI_CELEBRATION_SECONDS, chooseKickOffReceiver, KICK_OFF_PASS_DELAY, USER_CELEBRATION_MAX } from "./ai/KickOff";
 import { planCombination, canReturn, releaseDelay, type Combination } from "./ai/CombinationPlay";
 import { receiveStance, planReceiveRun, receiveIsAerialOwned } from "./ai/ReceiveModel";
 import {
@@ -456,6 +456,11 @@ export class Match {
   private celebrationLeader: Player | null = null;
   private celebrationElapsed = 0;
   private celebrationSteered = false;
+  private manualCelebration = false;
+
+  get userCelebration() {
+    return this.state === FootballState.GOAL_CELEBRATION && this.celebrationLeader?.side === this.userSide;
+  }
   private celebrationRoutine: CelebrationRoutine = "corner";
   private spotResetT = 0;
   private spotGoal = false;
@@ -989,7 +994,8 @@ export class Match {
       this.updateCelebration(dt, intent);
       // Let the net impact read before the overhead camera pans to the scorer.
       const holdNet = isBirdView(this.camera.viewMode) && this.celebrationElapsed < .28;
-      this.camera.update(dt, this.ball, holdNet ? null : this.celebrationLeader ?? this.cameraFocusPlayer(), this.state);
+      this.camera.update(dt, this.ball, holdNet ? null : this.celebrationLeader ?? this.cameraFocusPlayer(),
+        this.state, { manualCelebration: this.manualCelebration });
       this.syncVisuals(dt);
       this.drawScoreboard();
       return;
@@ -1884,6 +1890,7 @@ export class Match {
   }
 
   private clearOwner(): void {
+    if (this.possessing) this.possessing.runningTouch = false;
     this.regainFrom = null;
     this.combination = null;
     this.feintBy = null;
@@ -1939,6 +1946,7 @@ export class Match {
   }
 
   private takePossession(player: Player, aerial = false, caught = false): void {
+    player.runningTouch = false;
     this.incomingShot = false;
     const fromId = this.pendingPassFrom;
     const from = fromId ? this.playerById(fromId) : null;
@@ -4470,7 +4478,7 @@ export class Match {
       Math.abs(exitX) > HALF_LENGTH + 1.85 ||
       exitY > 3.4;
 
-    if (plan.type === "GOAL_KICK" || plan.type === "CORNER" || plan.type === "FREE_KICK" || deepStands) {
+    if (plan.type === "GOAL_KICK" || plan.type === "CORNER" || plan.type === "FREE_KICK" || plan.type === "THROW_IN" || deepStands) {
       // Open-play action timers stop during a restart. Free the collector
       // from any unfinished tackle, but let a diving keeper get back up.
       this.slideTimed.clear();
@@ -4480,7 +4488,7 @@ export class Match {
         p.kickTimer = p.kickDuration = p.pokeTimer = 0;
       }
     }
-    if (plan.type === "GOAL_KICK" || plan.type === "CORNER" || (deepStands && plan.type === "THROW_IN")) {
+    if (plan.type === "GOAL_KICK" || plan.type === "CORNER" || plan.type === "THROW_IN") {
       const goalKick = plan.type === "GOAL_KICK";
       const corner = plan.type === "CORNER";
       const end = goalKick || corner;
@@ -4495,7 +4503,7 @@ export class Match {
       // the player partway to the flag rather than demanding a 35m throw.
       const pickX = end ? sign*(HALF_LENGTH-1.7) : plan.ballX;
       const pickZ = goalKick ? flank * clamp(Math.abs(exitZ)*.56,6.2,16)
-        : corner ? flank * clamp(Math.abs(projectedZ)+12,12,HALF_WIDTH-2) : plan.ballZ;
+        : corner ? flank * clamp(Math.abs(projectedZ)+12,12,HALF_WIDTH-2) : flank * (HALF_WIDTH + .43);
       const retrieval = source ? planBallReturn(this.ball,source,pickX,pickZ) : undefined;
       const taker = goalKick ? (plan.takingSide === "home" ? this.home.gk() : this.away.gk()) :
         autoSelectPlayer(this.allPlayers(),plan.takingSide,plan.ballX,plan.ballZ);
@@ -4507,7 +4515,7 @@ export class Match {
       };
       this.arrangeSetPiece(plan.type,plan.takingSide,plan.ballX,plan.ballZ,taker.id,true);
       if (!this.autoplay && taker.side === this.userSide && !goalKick) this.controlled = taker;
-      this.toast(restartLabel(plan.type) + (end ? " · SPACE TO SKIP" : ""));
+      this.toast(restartLabel(plan.type) + " · SPACE TO SKIP");
       this.snapshotPoses();
       return;
     }
@@ -4561,6 +4569,7 @@ export class Match {
 
   /** Plant taker + ball at the restart spot (after any collect / throw-back ceremony). */
   private placeRestartReady(plan: RestartPlan): void {
+    this.restartPrep?.retrieval?.source.pose(0);
     const prepared = this.restartPrep?.takerId ? this.playerById(this.restartPrep.takerId) : null;
     this.restartPrep = null;
     this.restartElapsed = 0;
@@ -4606,6 +4615,40 @@ export class Match {
     if (!prep) return;
     const moveEx = this.moveExtras();
     const spot = this.restartSpot ?? { x: prep.plan.ballX, z: prep.plan.ballZ };
+
+    if (prep.kind === "stands_return") {
+      const taker = prep.takerId ? this.playerById(prep.takerId) : null;
+      const relay = prep.retrieval;
+      if (!taker || !relay) {
+        this.placeRestartReady(prep.plan);
+        return;
+      }
+      const side = Math.sign(prep.pickZ);
+      const outward = Math.atan2(relay.source.x - prep.pickX, relay.source.z - prep.pickZ);
+      prep.t += dt;
+      if (prep.phase === "return") {
+        // Run beyond the soft pitch boundary and face the fan before the catch.
+        this.approachRestart(taker, {x:prep.pickX,z:prep.pickZ,facing:outward}, dt, 7.4);
+        const gap = taker.distTo(prep.pickX,prep.pickZ);
+        if (gap > 1.4) prep.t = Math.min(prep.t,relay.release);
+        if (prep.t >= relay.release + relay.flight - .27) {
+          taker.throwPreparing = true;
+          taker.throwTimer = .18;
+        }
+        if (!stepBallReturn(this.ball,relay,prep.t,prep.pickX,prep.pickZ+side*.13,taker.height+.13)) return;
+        prep.phase = "place";
+        prep.t = 0;
+      }
+      // Turn back to the pitch with the ball above both hands.
+      const u = clamp(prep.t/.55,0,1);
+      taker.vx = taker.vz = 0;
+      taker.facing = lerpAngle(outward, Math.atan2(0,-side), u*u*(3-2*u));
+      this.ball.x = taker.x + .13*Math.sin(taker.facing);
+      this.ball.z = taker.z + .13*Math.cos(taker.facing);
+      this.ball.y = taker.height + .13;
+      if (u >= 1) this.placeRestartReady(prep.plan);
+      return;
+    }
 
     if (prep.phase === "return") {
       prep.t += dt;
@@ -4656,10 +4699,6 @@ export class Match {
         }
         if (!stepBallReturn(this.ball,prep.retrieval,prep.t,prep.pickX,prep.pickZ)) return;
         prep.retrieval = undefined;
-        if (prep.kind === "stands_return") {
-          this.placeRestartReady(prep.plan);
-          return;
-        }
         prep.phase = "collect";
         prep.t = 0;
         return;
@@ -5022,7 +5061,7 @@ export class Match {
   }
 
   get collectingEndBall(): boolean {
-    return this.restartPrep?.kind === "goal_kick" || this.restartPrep?.kind === "corner";
+    return this.restartPrep?.kind === "goal_kick" || this.restartPrep?.kind === "corner" || this.restartPrep?.kind === "stands_return";
   }
 
   private stepRestart(dt: number, intent: InputIntent): void {
@@ -5645,7 +5684,7 @@ export class Match {
     const userGoal = team === this.userSide && !this.autoplay;
     this.celebrationElapsed = 0;
     this.celebrationTime = userGoal ? USER_CELEBRATION_MAX : AI_CELEBRATION_SECONDS * this.tuning.celebrationDurationMultiplier;
-    this.celebrationSteered = false;
+    this.manualCelebration = this.celebrationSteered = false;
     this.kickoffSide = team === "home" ? "away" : "home";
     const scorers = team === "home" ? this.home.players : this.away.players;
     const conceders = team === "home" ? this.away.players : this.home.players;
@@ -5661,6 +5700,12 @@ export class Match {
     }
     this.celebrationRoutine = celebrateAI(this.celebrationLeader, scorers);
     concedeReaction(conceders);
+    for (const team of [conceders, scorers]) {
+      for (const [p, target] of kickOffPositions(team, team === conceders, true)) {
+        p.desiredX = target.x;
+        p.desiredZ = target.z;
+      }
+    }
     const levels = goalCrowdLevels(team);
     this.stadium.crowd.setReaction("HOME", team === "home" ? "cheer" : "down", levels.home);
     this.stadium.crowd.setReaction("AWAY", team === "away" ? "cheer" : "down", levels.away);
@@ -5681,8 +5726,23 @@ export class Match {
     if (!scorer) { this.endCelebration(); return; }
     const user = scorer.side === this.userSide && !this.autoplay;
     const steering = user && Math.hypot(intent.moveX, intent.moveZ) > .14;
-    if (steering) this.celebrationSteered = true;
-    if (user) {
+    if (steering) {
+      if (!this.manualCelebration) {
+        // Rejoin even if a previous automatic pose or huddle already ended.
+        const pack = this.teamOf(scorer).players
+          .filter(p => p !== scorer && !p.sentOff && !p.isGK)
+          .sort((a,b) => a.distTo(scorer.x, scorer.z) - b.distTo(scorer.x, scorer.z));
+        pack.forEach((p,i) => {
+          p.celebrating = i < 5;
+          p.celebrationSlot = p.celebrating ? i : -1;
+          p.celebrationPoseTime = 0;
+          if (p.celebrating) p.celebrationKind = i % 2 ? "team" : "arms";
+        });
+        this.controlled = scorer;
+        this.manualCelebration = this.celebrationSteered = true;
+      }
+      scorer.celebrationKind = "arms";
+    } else if (user) {
       const pose = intent.celebrateA || intent.pass ? "arms" : intent.celebrateB || intent.shoot ? "slide"
         : intent.celebrateX || intent.cross ? "jump" : intent.celebrateY || intent.through ? "team" : null;
       if (pose && pose !== scorer.celebrationKind) {
@@ -5696,20 +5756,15 @@ export class Match {
     const elapsed = this.celebrationElapsed;
     const regroup = (p: Player) => {
       const conceded = p.side !== scorer.side;
-      const delay = .4 + (p.shirtNumber % 5) * .24;
+      const delay = conceded ? .08 + (p.shirtNumber % 5) * .09 : .4 + (p.shirtNumber % 5) * .24;
       const keeper = p.isGK;
-      const forward = p.slot.includes("ST") || p.position === "ST";
-      const x = keeper ? p.ownGoalX() + p.attackSign * (conceded ? 1.2 : 7)
-        : forward ? -p.attackSign * (conceded ? 1 : 11)
-        : -p.attackSign * Math.max(5, Math.abs(p.anchorX));
-      const z = keeper ? (conceded ? clamp(this.ball.z, -3, 3) : 0)
-        : forward ? Math.sign(p.anchorZ || 1) * 2 : p.anchorZ;
+      const x = p.desiredX, z = p.desiredZ;
       const gap = p.distTo(x, z);
       const waiting = elapsed < delay;
       p.disappointment = conceded ? clamp((delay + 2.6 - elapsed) / 1.6, 0, 1) : 0;
-      const moving = !waiting && gap > .65;
+      const moving = !waiting && gap > .35;
       movePlayer(p, dt, moving ? x-p.x : 0, moving ? z-p.z : 0, false, false, {
-        ...moveEx, speedMul: clamp(gap / 5, .2, 1) * (keeper ? .31 : conceded && elapsed < 3 ? .34 : .64),
+        ...moveEx, speedMul: clamp(gap / 2, .35, 1) * (keeper ? .29 : conceded ? .27 : .64),
       });
       if (!moving) {
         const look = waiting && conceded ? this.ball : { x: 0, z: 0 };
@@ -5748,13 +5803,14 @@ export class Match {
     }
     for (const p of this.allPlayers()) {
       if (p === scorer || p.sentOff) continue;
-      if (!p.celebrating || returning || p.celebrationPoseTime > 2 + .19 * p.celebrationSlot ||
-          this.celebrationTime < 2.2 + .13 * p.celebrationSlot) {
+      const finishedPose = p.celebrationPoseTime > 2 + .19 * p.celebrationSlot ||
+        this.celebrationTime < 2.2 + .13 * p.celebrationSlot;
+      if (!p.celebrating || returning || (!this.manualCelebration && finishedPose)) {
         p.celebrating = false;
         regroup(p);
         continue;
       }
-      const spot = celebrationSpot(scorer, p.celebrationSlot);
+      const spot = celebrationSpot(scorer, p.celebrationSlot, this.manualCelebration && scorer.speed > .5);
       const dx = spot.x - p.x, dz = spot.z - p.z;
       const gap = Math.hypot(dx,dz);
       if (gap > .38) {
@@ -5778,7 +5834,7 @@ export class Match {
     clearCelebration(this.allPlayers());
     this.stadium.crowd.setReaction("HOME", "idle", 0.25);
     this.stadium.crowd.setReaction("AWAY", "idle", 0.25);
-    this.celebrationSteered = false;
+    this.manualCelebration = this.celebrationSteered = false;
     // Apply queued subs on the kick-off restart (not mid-celebration) so the
     // change and HUD card appear when play resumes.
     this.state = FootballState.KICK_OFF;

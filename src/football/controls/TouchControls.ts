@@ -77,9 +77,12 @@ export class TouchControls {
       const el = (e.target as HTMLElement).closest<HTMLElement>("button,.touch-pad");
       if (!el || el === this.fullscreen || this.root.hidden || e.button !== 0) return;
       e.preventDefault();
+      this.idle = 0;
+      this.root.classList.remove("idle");
       if (el === this.pad) {
         if (this.stick !== null) return;
         this.stick = e.pointerId;
+        this.reveal(true);
         this.move(e);
       } else {
         const action = el.dataset.action as Action;
@@ -160,7 +163,7 @@ export class TouchControls {
   private revealButton(button: HTMLButtonElement) {
     button.classList.remove("dimmed");
     window.clearTimeout(this.fadeTimers.get(button));
-    this.fadeTimers.set(button, window.setTimeout(() => button.classList.add("dimmed"), 180_000));
+    this.fadeTimers.set(button, window.setTimeout(() => button.classList.add("dimmed"), button === this.fullscreen ? 3_000 : 180_000));
   }
 
   private syncFullscreen = () => {
@@ -199,7 +202,13 @@ export class TouchControls {
 
   setTapContext(context: "goal" | "collection" | null) {
     if (this.tapContext === context) return;
+    const leavingGoal = this.tapContext === "goal";
     this.tapContext = context;
+    if (leavingGoal) this.clear();
+    if (context === "goal") {
+      this.cancelButtons();
+      this.reveal(false);
+    }
     this.tapStart = undefined;
     this.advance = false;
     this.fingers.clear();
@@ -262,9 +271,10 @@ export class TouchControls {
 
   private reveal(show: boolean) {
     this.idle = 0;
-    this.root.querySelector<HTMLElement>(".touch-actions")!.hidden = !show;
+    this.root.classList.remove("idle");
+    this.root.querySelector<HTMLElement>(".touch-actions")!.hidden = !show || this.tapContext === "goal";
     this.root.querySelector<HTMLElement>(".touch-tools")!.hidden = false;
-    this.root.querySelector<HTMLElement>('[data-action="view"]')!.hidden = !show;
+    this.root.querySelector<HTMLElement>('[data-action="view"]')!.hidden = !show || this.tapContext === "goal";
     this.pad.classList.toggle("active", show);
   }
 
@@ -274,13 +284,17 @@ export class TouchControls {
     this.fingers.clear();
     this.tapStart = undefined;
     this.zoomDelta = 0;
+    this.cancelButtons();
+    this.reveal(false);
+  };
+
+  private cancelButtons() {
     this.held.clear();
     this.durations.clear();
     this.taps.clear();
     this.releases.clear();
     this.root.querySelectorAll(".pressed").forEach(el => el.classList.remove("pressed"));
-    this.reveal(false);
-  };
+  }
 
   sync(active: boolean, defending: boolean, persistent = false, pauseOnly = false) {
     if (!active) {
@@ -333,7 +347,10 @@ export class TouchControls {
     }
     if (this.root.hidden) return;
     if (this.stick !== null || this.held.size) this.idle = 0;
-    else if (!this.persistent && this.pad.classList.contains("active") && (this.idle += dt) >= 3) this.reveal(false);
+    else if (!this.pauseOnly && (this.idle += dt) >= 3) {
+      if (!this.persistent && this.pad.classList.contains("active")) this.reveal(false);
+      this.root.classList.add("idle");
+    }
 
     intent.zoomDelta += this.zoomDelta;
     this.zoomDelta = 0;

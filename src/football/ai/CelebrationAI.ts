@@ -124,9 +124,10 @@ export function celebrateAI(
 }
 
 /** A fan of teammates behind the scorer, with space for a second row. */
-export function celebrationSpot(scorer: Player, slot: number) {
-  const angle = Math.atan2(-scorer.z, -scorer.x) + ([0, -.86, .86, -1.65, 1.65, -.44, .44][slot] ?? 0);
-  const radius = slot >= 5 ? 2.45 : 1.28;
+export function celebrationSpot(scorer: Player, slot: number, following = false) {
+  const behind = following ? Math.atan2(-scorer.vz,-scorer.vx) : Math.atan2(-scorer.z, -scorer.x);
+  const angle = behind + ([0, -.86, .86, -1.65, 1.65, -.44, .44][slot] ?? 0);
+  const radius = following ? 1.9 + slot * .28 : slot >= 5 ? 2.45 : 1.28;
   return {
     x: clamp(scorer.x + radius * Math.cos(angle), -HALF_LENGTH + .5, HALF_LENGTH - .5),
     z: clamp(scorer.z + radius * Math.sin(angle), -HALF_WIDTH + .5, HALF_WIDTH - .5),

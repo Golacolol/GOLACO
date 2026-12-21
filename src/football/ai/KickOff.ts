@@ -41,14 +41,42 @@ export function chooseKickOffReceiver(
   return top[i]!.player;
 }
 
-export function applyKickOffShape(players: Player[], kicking: boolean): void {
+/** Preview the restart without moving anyone during the celebration. */
+export function kickOffPositions(players: Player[], kicking: boolean, fromAnchors = false) {
+  const positions = new Map(players.map(p => [p, {
+    x: fromAnchors ? p.anchorX : p.x, z: fromAnchors ? p.anchorZ : p.z,
+  }]));
+  const distance = (p: Player) => {
+    const point = positions.get(p)!;
+    return Math.hypot(point.x,point.z);
+  };
   const own = -(players[0]?.attackSign ?? 1);
   const eligible = players.filter(p => !p.sentOff && !p.isGK);
   const strikers = eligible.filter(p => p.slot.includes("ST")).slice(0, 2);
   if (!strikers.length && eligible.length) {
-    strikers.push(eligible.sort((a,b) => a.distTo(0,0) - b.distTo(0,0))[0]!);
+    strikers.push(eligible.sort((a,b) => distance(a) - distance(b))[0]!);
   }
   const circle = CENTRE_CIRCLE_RADIUS + 1.35;
+  for (const [p, point] of positions) {
+    if (p.isGK) continue;
+    if (kicking && p === strikers[0]) {
+      point.x = point.z = 0;
+    } else if (kicking && p === strikers[1]) {
+      point.x = own * 4.2;
+      point.z = -3.6;
+    } else {
+      // Compress into the own half while preserving depth order.
+      const depth = point.x * own;
+      const compressed = depth > 24 ? depth : Math.max(2, 15 + depth*.375);
+      const clearCircle = Math.sqrt(Math.max(0,circle*circle-point.z*point.z));
+      point.x = own * Math.max(compressed, clearCircle);
+    }
+  }
+  return positions;
+}
+
+export function applyKickOffShape(players: Player[], kicking: boolean): void {
+  const positions = kickOffPositions(players, kicking);
 
   for (const p of players) {
     p.vx = 0;
@@ -61,35 +89,11 @@ export function applyKickOffShape(players: Player[], kicking: boolean): void {
     p.kickTimer = p.kickDuration = p.ballControlLockout = p.firstTouchTimer = 0;
     p.jumpTimer = p.getUpTimer = p.diveTimer = p.throwTimer = p.headerCooldown = p.keeperReadTime = 0;
     p.runTargetX = p.runTargetZ = p.giveAndGoTimer = p.y = 0;
-    if (p.isGK) continue;
-    if (kicking && strikers.includes(p)) continue;
-    // Compress the formation into the own half without reversing its
-    // depth order. A high winger must still start ahead of the full-back.
-    const depth = p.x * own;
-    const compressed = depth > 24 ? depth : Math.max(2, 15 + depth*.375);
-    const clearCircle = Math.sqrt(Math.max(0,circle*circle-p.z*p.z));
-    p.x = own * Math.max(compressed, clearCircle);
-
-  }
-
-  for (const p of players) {
-    if (p.x || p.z) p.facing = Math.atan2(-p.x, -p.z);
-  }
-  if (!kicking) return;
-  const [first, second] = strikers;
-  if (first) {
-    first.x = 0;
-    first.z = 0;
-    // Face own half for the tap-back; hips square to the receiver once they are placed.
-    first.facing = first.attackSign > 0 ? -Math.PI / 2 : Math.PI / 2;
-  }
-  if (second) {
-    // Sit ~5.5 m from the spot so chooseKickOffReceiver can pick the partner ST.
-    second.x = own * 4.2;
-    second.z = first && first.z >= 0 ? -3.6 : 3.6;
-    // Receiver faces the ball / taker, not the same way as the tap-back.
-    if (first) second.facing = Math.atan2(first.x - second.x, first.z - second.z);
-    else second.facing = second.attackSign > 0 ? Math.PI / 2 : -Math.PI / 2;
+    const point = positions.get(p)!;
+    p.x = point.x;
+    p.z = point.z;
+    // The taker faces the tap-back, everyone else faces the ball.
+    p.facing = p.x || p.z ? Math.atan2(-p.x, -p.z) : -p.attackSign * Math.PI / 2;
   }
 }
 
