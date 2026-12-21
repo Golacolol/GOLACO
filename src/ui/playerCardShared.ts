@@ -128,6 +128,7 @@ export type PlayerCardRenderState = {
   flipped: boolean;
   /** Cumulative rotateY for side-aware flips (0 = front; odd×180 = back). */
   flipY?: number;
+  surnameOnly?: boolean;
   profileView: ProfileStatsMode;
   /** Hex / radar size on the sports card front (default 172). */
   profileSize?: number;
@@ -255,9 +256,14 @@ function photoHtml(sp: SquadPlayer, team: PlayerCardTeamContext): string {
   return crestBlock;
 }
 
-function shirtHtml(sp: SquadPlayer, team: PlayerCardTeamContext, className = "player-card-shirt"): string {
+function shirtHtml(sp: SquadPlayer, team: PlayerCardTeamContext, surnameOnly = false, className = "player-card-shirt"): string {
   const text = contrastingKitText(team.teamColor, team.teamSecondaryColor);
   const surname = kitSurname(sp.player.displayName || sp.player.name);
+  if (surnameOnly) {
+    return `<div class="${className} player-card-surname-only" style="background:${escapeAttr(team.teamColor)};color:${escapeAttr(text)};--name-length:${Math.max(1, surname.length)}">
+      <span class="player-card-shirt-name">${escapeHtml(surname)}</span>
+    </div>`;
+  }
   return `<div class="${className}" style="background:${escapeAttr(team.teamColor)};color:${escapeAttr(text)}">
     <span class="player-card-shirt-name">${escapeHtml(surname)}</span>
     <span class="player-card-shirt-num">${sp.shirtNumber}</span>
@@ -309,7 +315,7 @@ function sportsCardHtml(sp: SquadPlayer, team: PlayerCardTeamContext, state: Pla
         </div>
         ${photoHtml(sp, team)}
         ${profileStatsBlock(sp.attrs, { mode: state.profileView, size: state.profileSize ?? 148 })}
-        ${shirtHtml(sp, team)}
+        ${shirtHtml(sp, team, state.surnameOnly)}
       </div>
       <div class="player-card-face player-card-back">
         <div class="player-card-back-head">
@@ -317,7 +323,7 @@ function sportsCardHtml(sp: SquadPlayer, team: PlayerCardTeamContext, state: Pla
             <em class="player-card-meta-label">POS</em>
             <span class="player-card-pos-code">${escapeHtml(sp.player.primaryPosition)}</span>
           </div>
-          ${shirtHtml(sp, team, "player-card-shirt player-card-shirt-back")}
+          ${shirtHtml(sp, team, state.surnameOnly, "player-card-shirt player-card-shirt-back")}
           <div class="player-card-back-meta player-card-back-meta-end">
             <em class="player-card-meta-label player-card-meta-label-end">OVR</em>
             <span class="player-card-ovr-value">${Math.round(sp.overall)}</span>

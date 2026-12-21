@@ -5840,14 +5840,26 @@ table .portrait { width: 36px; height: 36px; margin: 0; }
   margin-top: auto;
   padding: 5px 9px 6px;
 }
-.miteam-reveal .player-card-shirt-name,
-.miteam-pack-under .player-card-shirt-name {
-  font-size: 13px;
+.player-card-shirt.player-card-surname-only {
+  container-type: inline-size;
+  min-height: 58px;
 }
-.miteam-reveal .player-card-shirt-num,
-.miteam-pack-under .player-card-shirt-num {
-  font-size: 30px;
-  line-height: 1;
+.player-card-shirt-back.player-card-surname-only {
+  min-height: 42px;
+  margin-top: 0;
+  padding: 2px 4px;
+}
+.player-card-surname-only .player-card-shirt-name {
+  font-size: 24px;
+  font-size: clamp(14px, calc(145cqi / var(--name-length)), 32px);
+  letter-spacing: 0.03em;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.player-card-shirt-back.player-card-surname-only .player-card-shirt-name {
+  font-size: 18px;
+  font-size: clamp(12px, calc(145cqi / var(--name-length)), 22px);
 }
 .miteam-reveal-card-wrap .miteam-keep-row {
   position: absolute;
