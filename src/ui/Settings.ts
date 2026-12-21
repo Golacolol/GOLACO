@@ -289,6 +289,8 @@ export class SettingsMenu {
           <label class="check"><input id="user-own-runs" type="checkbox" ${settings.userOwnRuns ? "checked" : ""}/> User Own Runs</label>
           <p class="hint">Off lets the receiver meet the pass automatically. Turn it on to steer the run or leave the pass for a teammate. In either mode, pressing pass or shoot sends your player to meet the ball.</p>
           <p class="hint">Press pass or shoot before the ball arrives for a first-time kick. Face your target and time the press close to contact for better accuracy.</p>
+          <label class="check"><input id="manual-swap" type="checkbox" ${settings.manualSwap ? "checked" : ""}/> Manual Swap</label>
+          <p class="hint">Off selects the best player to defend or reach a loose ball. On keeps your selection until you swap. Passes still transfer control to the receiver.</p>
           <label>Defensive taps on X / Y
             <select id="switch-mode">
               <option value="nearest">Nearest to ball</option>
@@ -297,9 +299,9 @@ export class SettingsMenu {
             </select>
           </label>
           <p class="hint">Toggle touch controls in Pause. Push the stick to its edge to sprint. □ shoots, × passes and △ plays a through ball. Hold △ to lead the runner further. Tap Y to pass back. Tap ○ for a forward loft or hold for a longer, riskier ball. Hold Y and release up to 25% to chip or at 26–50% to aim for a corner.</p>
-          <p class="hint">In defence, tap × or Y to switch. By position, × goes back and Y goes forward. By role, × selects defence and Y selects attack. Hold × to close down and tackle, Y to slide or △ to rush the keeper.</p>
+          <p class="hint">In defence, tap × or Y to switch. By position, × goes back and Y goes forward. By role, × selects defence and Y selects attack. Hold × to close down and tackle, ○ for Double, Y to slide or △ to rush the keeper.</p>
           <p class="hint">L2 / LT keeps the ball close. R2 / RT pushes it ahead. In possession, L1 / LB passes back and R1 / RB passes forward. In defence they switch player and tackle.</p>
-          <p class="hint">In simulation, quick passes and shots direct the current carrier. Tap shoot for a low strike. Release at 40–50% for a firm finish. Above 50% you risk a miss or an easy save. Hold until the meter empties to feint. Move to take control. Stop playing for one second to let the AI take over again.</p>
+          <p class="hint">In simulation, quick passes and shots direct the current carrier. Tap shoot for a low strike. Release at 40–50% for a firm finish. Above 50% you risk a miss or an easy save. Hold until the meter empties to feint. Move to take control. Stop playing for ten seconds to let the AI take over again.</p>
           <p class="hint">Click a control, then press the new key. Arrow keys always move as well. F toggles fullscreen. The chip key also triggers the sliding goal celebration.</p>
           <div class="bind-grid">
             ${BIND_ORDER.map((act) => {
@@ -633,6 +635,8 @@ export class SettingsMenu {
     if (mirror) out.mirrorTouchControls = mirror.checked;
     const runs = root.querySelector<HTMLInputElement>("#user-own-runs");
     if (runs) out.userOwnRuns = runs.checked;
+    const swap = root.querySelector<HTMLInputElement>("#manual-swap");
+    if (swap) out.manualSwap = swap.checked;
     const mode = root.querySelector<HTMLSelectElement>("#switch-mode")?.value;
     if (mode === "nearest" || mode === "position" || mode === "role") out.switchMode = mode;
     const master = root.querySelector<HTMLInputElement>("#notifications-enabled");

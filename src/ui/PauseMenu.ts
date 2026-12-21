@@ -147,6 +147,8 @@ export class PauseMenu {
     if (match) items.push(
       { action: "userOwnRuns", label: "User Own Runs", pressed: !!match.userOwnRuns,
         icon: '<circle cx="15" cy="4" r="2"/><path d="m4 11 4-4 5 1 3 5h5M13 8l-3 6 5 3-1 5M10 14l-3 5H2"/>' },
+      { action: "manualSwap", label: "Manual Swap", pressed: !!match.manualSwap,
+        icon: '<path d="M3 7h17m-5-5 5 5-5 5M21 17H4m5 5-5-5 5-5"/>' },
       { action: "showPassTargetHighlight", label: "Highlight pass target", pressed: !!match.showPassTargetHighlight,
         icon: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 1v5m0 12v5M1 12h5m12 0h5"/>' },
       { action: match.userSide === "away" ? "awayHudRing" : "homeHudRing", label: "Your team’s HUD player ring",

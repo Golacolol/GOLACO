@@ -2210,6 +2210,7 @@ export class Game {
     if (this.soccer) this.soccer.hud.hidden=true;
     this.tableMatch?.hud.hide();
     this.flickMatch?.hud.hide();
+    if (this.match) this.match.manualSwap = !!this.save.data.settings.manualSwap;
     if (this.match) this.match.userOwnRuns = !!this.save.data.settings.userOwnRuns;
     this.syncPresentationSettings();
     this.pause.render(this.match, this.flickMatch?.config, this.tableMatch?.config, this.soccer?.engine);
@@ -2252,7 +2253,7 @@ export class Game {
       this.save.save();
       this.renderPause();
     }
-    else if (this.match && (action === "userOwnRuns" || action === "replaysEnabled" || action === "broadcastEnabled" || action === "showPassTargetHighlight" ||
+    else if (this.match && (action === "manualSwap" || action === "userOwnRuns" || action === "replaysEnabled" || action === "broadcastEnabled" || action === "showPassTargetHighlight" ||
       action === "homeHudRing" || action === "awayHudRing" || action === "ballGoldRing")) {
       const enabled = !this.match[action];
       this.match[action] = enabled;
@@ -2474,6 +2475,7 @@ export class Game {
       }
       return;
     }
+    if (live) live.manualSwap = !!this.save.data.settings.manualSwap;
     if (live) live.userOwnRuns = !!this.save.data.settings.userOwnRuns;
     if (live) live.switchMode = this.save.data.settings.switchMode ?? "nearest";
     this.touch.setTapContext(live?.state === FootballState.GOAL_CELEBRATION ? "goal" :
@@ -2598,12 +2600,14 @@ export class Game {
         return;
       }
       if (this.match.startedInSimulation) {
-        if (!this.match.userCelebration || this.match.autoplay) this.match.updateWatchControl(dt, intent);
+        this.match.updateWatchControl(dt, intent);
       } else if (this.match.autoplay && takesOverSimulation(intent)) {
         this.match.autoplay = false;
         if (this.match.state === FootballState.AUTOPLAY) this.match.state = FootballState.PLAYING;
         void this.audio.retryStadiumIfNeeded();
-      } else if (!this.match.userCelebration && !this.match.autoplay && this.input.idleSeconds() > AUTOPLAY_IDLE_SECONDS) {
+      } else if (!this.match.userCelebration && !this.match.autoplay &&
+          !(this.match.state === FootballState.KICK_OFF && this.match.kickoffSide === this.match.userSide) &&
+          this.input.idleSeconds() > AUTOPLAY_IDLE_SECONDS) {
         this.match.autoplay = true;
       }
       if (intent.anyGameplay) void this.audio.retryStadiumIfNeeded();

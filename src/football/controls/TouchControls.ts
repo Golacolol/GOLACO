@@ -8,7 +8,7 @@ const symbols = ["□", "○", "×", "△", "Y"];
 const kicks: Action[] = ["shoot", "creative", "pass", "forward", "through"];
 const holdThreshold = .18;
 const labels = { through: "Through", forward: "Loft", shoot: "Shoot", pass: "Pass", creative: "Back",
-  switch: "Swap", support: "Help", double: "2 Press", slide: "Slide", keeper: "Rush" };
+  switch: "Swap", support: "Help", double: "Double", slide: "Slide", keeper: "Rush" };
 
 /** Independent captured pointers let one thumb steer while the other charges a kick. */
 export class TouchControls {

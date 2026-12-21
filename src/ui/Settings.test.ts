@@ -87,11 +87,15 @@ it("defaults User Own Runs to assisted and saves manual control", () => {
   const menu = new SettingsMenu(document.createElement("div"), true);
   menu.render(DEFAULT_SETTINGS, [], { section: "controls" });
   const runs = () => menu.root.querySelector<HTMLInputElement>("#user-own-runs")!;
+  const swap = () => menu.root.querySelector<HTMLInputElement>("#manual-swap")!;
+  expect(swap().checked).toBe(false);
+  swap().click();
   expect(runs().checked).toBe(false);
   runs().click();
   expect(menu.read().userOwnRuns).toBe(true);
   menu.render({ ...DEFAULT_SETTINGS, ...menu.read() }, [], { section: "controls" });
   expect(runs().checked).toBe(true);
+  expect(swap().checked).toBe(true);
 });
 
 it("reflects a pause toggle on reopening without resetting the selected feedback", () => {

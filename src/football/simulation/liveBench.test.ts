@@ -201,6 +201,10 @@ describe("60 Hz match regression", () => {
       try {
         match.startPlay();
         const input = new InputIntent();
+        for (let i=0;i<720;i++) match.update(1/60,input);
+        expect(match.state).toBe(FootballState.KICK_OFF);
+        expect(match.clock.elapsed).toBe(0);
+        expect(match.possessing).toBe(match.controlled);
         input.passHeld = true;
         for (let i = 0; i < 12; i++) {
           input.passHold += 1 / 60;
@@ -1058,7 +1062,79 @@ describe("watching a live fixture", () => {
     } finally { match.dispose(); }
   });
 
-  it("hands back watched play after one idle second and allows another intervention", async () => {
+  it("lets the away user open the second half before returning to the selected player",async()=>{
+    const db = await GameDatabase.load(new SaveManager());
+    const fixture = buildLabFixture(db,"classic_arsenal_2003_04","classic_chelsea_2004_05",180,"manual");
+    const preferredPlayerId = db.getLineup(fixture.awayLineupId,fixture.awayTeamId).starters[1].playerId;
+    const match = new Match(new THREE.Scene(),new MatchCamera(1),db,{
+      fixture,preferredPlayerId,userSide:"away",teamControl:false,autoplay:false,gameplayMode:"REAL",graphicsPreset:"LOW",
+    },new EventBus());
+    try {
+      match.startPlay();
+      const input=new InputIntent();
+      for(let i=0;i<180 && !match.stats.passes;i++) match.update(1/60,input);
+      expect(match.stats.passes).toBe(1);
+      match["beginSecondHalf"]();
+      for(let i=0;i<120;i++) match.update(1/60,input);
+      expect(match.state).toBe(FootballState.KICK_OFF);
+      expect(match.controlled).toBe(match.possessing);
+      expect(match.controlled.id).not.toBe(preferredPlayerId);
+      input.pass=true;
+      match.update(1/60,input);
+      expect(match.stats.passes).toBe(2);
+      expect(match.controlled.id).toBe(preferredPlayerId);
+    } finally { match.dispose(); }
+  });
+
+  it("resumes an unattended simulator kickoff and accepts immediate takeover again",async()=>{
+    const match=await watchFixture();
+    try {
+      match.startPlay();
+      const move=Object.assign(new InputIntent(),{moveX:1,anyGameplay:true});
+      const idle=new InputIntent();
+      match.updateWatchControl(1/60,move);
+      expect(match.controlled).toBe(match.possessing);
+      for(let i=0;i<599;i++) {
+        match.updateWatchControl(1/60,idle);
+        match.update(1/60,idle);
+      }
+      expect(match.stats.passes).toBe(0);
+      match.updateWatchControl(1/60,idle);
+      match.update(1/60,idle);
+      expect(match.autoplay).toBe(true);
+      expect(match.stats.passes).toBe(1);
+      match.updateWatchControl(1/60,move);
+      expect(match.autoplay).toBe(false);
+      expect(match.controlled.id).toBe(match.passTargetId);
+    } finally { match.dispose(); }
+  });
+
+  it("keeps manual defensive selection until Swap, then restores assisted defending",async()=>{
+    const m=await watchFixture();
+    try {
+      m.startPlay();
+      m.autoplay=false;
+      m.state=FootballState.PLAYING;
+      m["clearOwner"]();
+      const [far,near]=m.home.players.filter(p=>!p.isGK);
+      Object.assign(far,{x:-35,z:20});
+      m.ball.reset(-12,28);
+      Object.assign(near,{x:-15,z:28});
+      m.controlled=far;
+      m.manualSwap=true;
+      m["followTeamControl"]();
+      expect(m.controlled).toBe(far);
+      const input=Object.assign(new InputIntent(),{switchPlayer:true});
+      m.update(1/60,input);
+      expect(m.controlled.id).toBe(near.id);
+      m.controlled=far;
+      m.manualSwap=false;
+      m["followTeamControl"]();
+      expect(m.controlled.id).toBe(near.id);
+    } finally {m.dispose();}
+  });
+
+  it("hands back watched play after ten idle seconds and allows another intervention", async () => {
     const match = await watchFixture();
     try {
       match.startPlay();
@@ -1068,9 +1144,9 @@ describe("watching a live fixture", () => {
       for (const fps of [30,60,120]) {
         match.updateWatchControl(1/fps,move);
         expect(match.state).toBe(FootballState.PLAYING);
-        for (let i=0;i<fps-1;i++) match.updateWatchControl(1/fps,idle);
+        for (let i=0;i<10*fps-1;i++) match.updateWatchControl(1/fps,idle);
         match.updateWatchControl(1/fps,move);
-        for (let i=0;i<fps-1;i++) match.updateWatchControl(1/fps,idle);
+        for (let i=0;i<10*fps-1;i++) match.updateWatchControl(1/fps,idle);
         expect(match.autoplay).toBe(false);
         match.updateWatchControl(1/fps,idle);
         expect(match.autoplay).toBe(true);
@@ -1078,7 +1154,7 @@ describe("watching a live fixture", () => {
       }
       match.state = FootballState.KICK_OFF;
       match.updateWatchControl(.01, move);
-      match.updateWatchControl(1, idle);
+      match.updateWatchControl(10, idle);
       expect(match.state).toBe(FootballState.KICK_OFF);
       expect(match.autoplay).toBe(true);
     } finally { match.dispose(); }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Player } from "./Player";
 import type { PlayerAttributes } from "../../data/schema";
-import { autoSelectPlayer, cyclePlayer } from "./PlayerSelection";
+import { autoSelectPlayer, cyclePlayer, selectLivePlayer } from "./PlayerSelection";
 
 const attrs: PlayerAttributes = {
   pace: 70,
@@ -104,4 +104,18 @@ it("cycles positions both ways or picks the nearest eligible player in each line
   expect(cyclePlayer(team,"home",st,0,0,1,"position")).toBe(gk);
   expect(cyclePlayer(team,"home",gk,0,0,-1,"position")).toBe(st);
   expect(cyclePlayer(team,"home",cm,0,0,-1,"nearest")).toBe(st);
+});
+
+it("holds an even contest but switches for a clear interception or a recovering defender",()=>{
+  const current=make("a",-2,0,"CB"), other=make("b",3,0,"CB");
+  const ball={x:.6,z:0,vx:0,vz:0};
+  const choose=()=>selectLivePlayer([other,current],current,ball,null,false);
+  expect(choose()).toBe(current);
+  ball.vx=11;
+  expect(choose()).toBe(other);
+  ball.vx=0;
+  current.slideRecoverTimer=.4;
+  expect(choose()).toBe(other);
+  other.sentOff=true;
+  expect(choose()).toBe(current);
 });

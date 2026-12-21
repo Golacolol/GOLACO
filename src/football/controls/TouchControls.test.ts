@@ -450,6 +450,7 @@ describe("mobile match controls", () => {
   it("holds Circle for a double press and never lofts the ball on a turnover", () => {
     touch.sync(true, true, true);
     const circle = key("double");
+    expect(circle.textContent).toContain("Double");
     expect(circle.querySelector("b")?.textContent).toBe("○");
     expect(key("close").textContent).toBe("Jockey");
     pointer(circle, "pointerdown", 1);

@@ -92,7 +92,7 @@ it.each([true,false])("pauses from the small pitch and resumes directly on close
   expect(game["pauseFormationOpen"]).toBe(false);
 });
 
-it.each(["userOwnRuns", "showPassTargetHighlight", "ballGoldRing", "homeHudRing", "awayHudRing"])(
+it.each(["manualSwap", "userOwnRuns", "showPassTargetHighlight", "ballGoldRing", "homeHudRing", "awayHudRing"])(
   "saves the pause shortcut %s and updates the current match", action => {
     const save = { data: { settings: { [action]: false } }, save: vi.fn() };
     const match = { [action]: false };

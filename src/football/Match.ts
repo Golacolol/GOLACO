@@ -1,3 +1,4 @@
+import { SIMULATION_IDLE_SECONDS } from "./SimulationControl";
 import { UserReceive, firstTimeAccuracy } from "./controls/UserReceive";
 import { creativeFinish, timedStrike, strikeHeight, firstTimeContact } from "./ball/TimedStrike";
 import { SHOT_PEAK, SHOT_CANCEL, shotPower } from "./controls/ShotCharge";
@@ -152,7 +153,7 @@ import {
 } from "./Substitution";
 import { staminaMatchDrainScale } from "./players/PlayerEnergy";
 import { controlPlayer } from "./players/PlayerController";
-import { autoSelectPlayer, cyclePlayer, selectSetPieceTaker } from "./players/PlayerSelection";
+import { autoSelectPlayer, selectLivePlayer, cyclePlayer, selectSetPieceTaker } from "./players/PlayerSelection";
 import { applyStudioFigure, disposeStudioFigure, updateFigureDetail } from "../ui/StudioFootballer";
 import { createPlayerVisual, poseGroundMarkers, portraitStackIndex, setBodyVisible, setControlledMarker, setHudMarker, setPassTargetMarker, setPortraitDecal, updatePlayerAnimation } from "./players/PlayerVisual";
 import { computePressure } from "./players/PressureModel";
@@ -411,6 +412,8 @@ export class Match {
   private pressingWithPass = false;
   replaysEnabled = false;
   broadcastEnabled = false;
+  manualSwap = false;
+  private nextAutoSwap = 0;
   userOwnRuns = false;
   private userReceive?: UserReceive;
   private contactKick?: InputIntent;
@@ -541,7 +544,7 @@ export class Match {
     this.stadium.applyEnvironment(this.env, options.graphicsPreset ?? "HIGH");
     this.ball.setContrast(this.env.highContrastBall);
     this.preferredPlayerId = options.preferredPlayerId ?? this.userTeam().players.find((p) => !p.isGK)!.id;
-    this.teamControl = options.teamControl ?? false;
+    this.teamControl = options.autoplay || (options.teamControl ?? false);
     this.homeHudRing = options.homeHudRing ?? false;
     this.awayHudRing = options.awayHudRing ?? false;
     this.homeShowPortraits = options.homeShowPortraits ?? false;
@@ -937,18 +940,36 @@ export class Match {
       if (!takesOverSimulation(input)) return;
       this.watchIdle = 0;
       this.autoplay = false;
+      this.suggestion = null;
+      if ((this.state === FootballState.KICK_OFF || isRestartState(this.state)) && this.possessing?.side === this.userSide) {
+        this.controlled = this.possessing;
+      } else if (this.state === FootballState.AUTOPLAY || this.state === FootballState.PLAYING) {
+        if (this.possessing?.side === this.userSide) this.controlled = this.possessing;
+        else this.followTeamControl(true);
+      }
       if (this.state === FootballState.AUTOPLAY) this.state = FootballState.PLAYING;
       return;
     }
-    if (input.anyGameplay || input.quickPass || input.shoot || input.pass ||
+    if (input.anyGameplay || input.quickPass || input.shoot || input.pass || input.shootHeld || input.passHeld ||
         input.chip || input.through || input.shouldersHeld) {
       this.watchIdle = 0;
       return;
     }
     this.watchIdle += dt;
-    if (this.watchIdle < 1 - 1e-8) return;
+    if (this.watchIdle < SIMULATION_IDLE_SECONDS - 1e-8) return;
+    // Preserve the live pass and restart state, but release all manual overrides.
+    this.userReceive = this.contactKick = this.consumedHold = undefined;
     this.queuedKick = null;
-    this.shootCharge = 0;
+    this.pressingWithPass = this.cancelledShot = this.shotFading = false;
+    this.shootCharge = this.passCharge = this.switchLock = 0;
+    if (this.charging) this.charging.windUp = 0;
+    this.charging = this.feintBy = this.shotTarget = null;
+    this.clearAftertouch();
+    if (this.userCelebration) {
+      this.manualCelebration = this.celebrationSteered = false;
+      const remaining = AI_CELEBRATION_SECONDS * this.tuning.celebrationDurationMultiplier - this.celebrationElapsed;
+      this.celebrationTime = Math.min(this.celebrationTime, Math.max(0,remaining));
+    }
     this.autoplay = true;
     if (this.state === FootballState.PLAYING) this.state = FootballState.AUTOPLAY;
   }
@@ -1152,7 +1173,7 @@ export class Match {
           2,
         )
       : [];
-    const primaryPresser = !manualKeeper && intent.passHeld && !userHasBall && !this.autoplay ? (intent.standingTackle && this.switchLock > 0 && !this.controlled.isGK
+    const primaryPresser = !manualKeeper && intent.passHeld && !userHasBall && !this.autoplay ? ((this.manualSwap || this.switchLock > 0 || this.teamControl) && !this.controlled.isGK
       ? this.controlled : pressRanked[0] ?? null) : null;
     const secondaryPresser =
       intent.secondaryPressHeld && !userHasBall && !this.autoplay
@@ -2377,7 +2398,7 @@ export class Match {
     }
     if (this.state === FootballState.KICK_OFF) {
       this.shootCharge = 0;
-      if (intent.pass || intent.through || intent.cross) {
+      if (intent.pass || intent.through || intent.cross || intent.quickPass) {
         const back = chooseKickOffReceiver(passer, this.teamOf(passer).players);
         const aimed = Math.hypot(intent.aimX, intent.aimY) > 0.2;
         const dir = aimed
@@ -2398,9 +2419,13 @@ export class Match {
             )
           : back;
         this.executePass(passer, target, intent, "short", dir);
-      } else if (!intent.passHeld && this.possessionTime > 0.95) {
-        // Idle user on the spot — auto-open rather than leave the ball for opponents.
-        this.thinkKickOff(passer, dt);
+        if (!this.teamControl) {
+          const preferred = this.userTeam().players.find(p=>p.id===this.preferredPlayerId && !p.sentOff);
+          if (preferred && preferred!==this.controlled) {
+            this.controlled = preferred;
+            this.userReceive = undefined;
+          }
+        }
       }
       return;
     }
@@ -6071,12 +6096,12 @@ export class Match {
     this.takePossession(kicker);
     this.ballState = "owned";
     const preferred = this.allPlayers().find((p) => p.id === this.preferredPlayerId);
-    if (this.teamControl && side === this.userSide) this.controlled = kicker;
+    if (side === this.userSide) this.controlled = kicker;
     else if (preferred && preferred.side === this.userSide) this.controlled = preferred;
     this.snapshotPoses();
   }
 
-  private followTeamControl(): void {
+  private followTeamControl(takingOver = false): void {
     if (!this.possessing && this.userReceive?.handedOff) return;
     if (!this.possessing && this.passTargetId && this.ball.lastTouchSide === this.userSide) {
       const receiver = this.playerById(this.passTargetId);
@@ -6089,11 +6114,13 @@ export class Match {
       this.controlled = this.possessing;
       return;
     }
-    const possessingSide = this.possessing?.side ?? (this.ball.lastTouchSide as "home" | "away" | null) ?? null;
-    this.controlled = autoSelectPlayer(this.allPlayers(), this.userSide, this.ball.x, this.ball.z, true, {
-      possessingSide: this.possessing ? possessingSide : null,
-      aerial: this.incomingAerial || this.ball.y > 1.25,
-    });
+    if (!takingOver && (this.manualSwap || this.time < this.nextAutoSwap)) return;
+    const pick = selectLivePlayer(this.userTeam().players, this.controlled, this.ball,
+      this.possessing, this.incomingAerial || this.ball.y > 1.25);
+    if (pick !== this.controlled) {
+      this.controlled = pick;
+      this.nextAutoSwap = this.time + .55;
+    }
   }
 
   private walkOffTime = 0;
@@ -6347,7 +6374,7 @@ export class Match {
       }
       updatePlayerAnimation(p, dt, this.time);
       if (p.mesh) updateFigureDetail(p.mesh, this.camera.camera.position);
-      const controlled = p.id === this.controlled.id;
+      const controlled = !this.autoplay && p.id === this.controlled.id;
       setControlledMarker(p, controlled, p.side === "home" ? 0xffffff : 0xffdd55);
       const onHud =
         (p.side === "home" && this.homeHudRing && p.id === focus.home?.id) ||

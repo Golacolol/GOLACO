@@ -68,6 +68,39 @@ export function autoSelectPlayer(
   return best ?? players.find((p) => p.side === side)!;
 }
 
+/** Live defending and loose balls. Compare reachable interceptions over the
+ * next half second. A small advantage for the incumbent avoids alternating
+ * between two equally useful defenders as they run side by side. */
+export function selectLivePlayer(team: Player[], current: Player,
+  ball: {x:number; z:number; vx:number; vz:number}, carrier: Player | null, aerial: boolean): Player {
+  let best = current;
+  let bestScore = Infinity;
+  const vx = carrier?.vx ?? ball.vx, vz = carrier?.vz ?? ball.vz;
+  for (const p of team) {
+    if (p.isGK || p.sentOff || p.celebrating) continue;
+    const pace = (5.5 + p.attrs.pace*.035) * (.8+.2*p.energy.value);
+    const gap = p.distTo(ball.x,ball.z);
+    let intercept = gap;
+    for (const t of [.18,.36,.54]) {
+      const dx = ball.x + vx*t - p.x - p.vx*.12;
+      const dz = ball.z + vz*t - p.z - p.vz*.12;
+      const reach = pace*(t-.12);
+      intercept = Math.min(intercept, Math.max(0,Math.hypot(dx,dz)-reach) + t*3);
+    }
+    let score = intercept + gap*.18;
+    if (carrier) {
+      const goalSide = (p.x-ball.x)*p.attackSign < 0;
+      if (goalSide) score -= Math.min(2,gap*.35);
+      score += defensiveRoleBias(p)*.18 - awareness01(p)*.9;
+    }
+    if (aerial) score -= aerialReachBonus(p)*4 + (p.attrs.heading ?? 50)/65;
+    if (p.sliding || p.slideRecoverTimer>0) score += 6;
+    if (p===current) score -= 1.45;
+    if (score<bestScore) { best=p; bestScore=score; }
+  }
+  return best;
+}
+
 export type SwitchMode = "nearest" | "position" | "role";
 
 function line(p: Player) {

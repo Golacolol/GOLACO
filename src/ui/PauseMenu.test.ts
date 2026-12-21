@@ -74,8 +74,8 @@ it("puts match shortcuts above Resume without changing the default selection", (
   const row = menu.root.querySelector(".pause-quick")!;
   expect(row.nextElementSibling?.getAttribute("data-pause")).toBe("resume");
   expect(menu.current().action).toBe("resume");
-  expect(row.querySelectorAll("button svg")).toHaveLength(7);
-  for (const key of ["replaysEnabled","broadcastEnabled"])
+  expect(row.querySelectorAll("button svg")).toHaveLength(8);
+  for (const key of ["manualSwap","replaysEnabled","broadcastEnabled"])
     expect(row.querySelector('[data-pause="'+key+'"]')?.getAttribute("aria-pressed")).toBe("false");
   expect(row.querySelector('[data-pause="groundCounters"]')?.getAttribute("aria-pressed")).toBe("false");
   expect(row.querySelector('[data-pause="userOwnRuns"]')?.getAttribute("aria-pressed")).toBe("true");
