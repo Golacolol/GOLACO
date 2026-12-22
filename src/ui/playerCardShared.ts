@@ -299,7 +299,7 @@ function ratingsHtml(sp: SquadPlayer, editing: boolean): string {
   </div>`;
 }
 
-function sportsCardHtml(sp: SquadPlayer, team: PlayerCardTeamContext, state: PlayerCardRenderState): string {
+export function sportsCardHtml(sp: SquadPlayer, team: PlayerCardTeamContext, state: Pick<PlayerCardRenderState, "flipped" | "flipY" | "profileView" | "profileSize" | "surnameOnly">): string {
   const flipY = state.flipY ?? (state.flipped ? 180 : 0);
   const flipped = isPlayerCardShowingBack(flipY);
   const teamLabel = formatPlayerCardTeamName(team.teamName) || "TEAM";

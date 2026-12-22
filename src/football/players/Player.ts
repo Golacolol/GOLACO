@@ -116,6 +116,8 @@ export class Player {
   /** Goalkeeper dive / stretch save pose. */
   diveTimer = 0;
   keeperReadTime = 0;
+  /** Height in metres of the shot at the gloves, for animation only. */
+  saveHeight = 1.05;
   getUpTimer = 0;
   getUpDuration = 0;
   get keeperGrounded(): boolean { return this.isGK && (this.diveTimer > 0 || this.getUpTimer > 0); }

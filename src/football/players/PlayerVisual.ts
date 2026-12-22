@@ -1305,9 +1305,12 @@ function animateTarget(player: Player, dt: number, _time: number): void {
     const phase = divePhase(prog);
     const roll = diveRoll01(prog);
     mesh.rotation.z = side * 1.35 * roll;
-    mesh.rotation.x = phase === "stretch" ? 0.42 : phase === "land" ? 0.22 : 0.18;
-    // Stretch lifts slightly off the turf; land settles low.
-    player.y = .19 * Math.sin(Math.PI * Math.min(1,prog/.82));
+    const high = clamp((player.saveHeight - .25) / 1.95, 0, 1);
+    const flight = Math.sin(Math.PI * Math.min(1, prog / .82));
+    mesh.rotation.x = .22 + (.26 - .18*high)*flight;
+    // Keep low blocks close to the grass and delay the roll on high tips.
+    mesh.rotation.z *= 1 - .32*high*flight;
+    player.y = (.085 + .39*high) * flight;
     mesh.position.y = player.y;
     if (player.hasBall) {
       poseLimbs({la:-1.12,ra:-1.12,lf:1.32,rf:1.32,ll:.15,rl:.28,lc:.5,rc:.54,lean:.25,headPitch:.08});

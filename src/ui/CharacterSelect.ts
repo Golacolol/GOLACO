@@ -63,6 +63,7 @@ import { nextProfileStatsMode, profileStatsBlock, type ProfileStatsMode } from "
 import {
   applyPlayerCardFlip,
   formatPlayerCardTeamName,
+  sportsCardHtml,
   isPlayerCardShowingBack,
   nextPlayerCardFlipY,
   playerCardFlipSideFromClientX,
@@ -1800,16 +1801,6 @@ export class CharacterSelect {
     </div>`;
   }
 
-  private playerCardShirtHtml(sp: SquadPlayer, className = "player-card-shirt"): string {
-    const look = this.clubLookFor(sp.player.id);
-    const text = contrastingKitText(look.teamColor, look.teamSecondaryColor);
-    const surname = kitSurname(sp.player.displayName || sp.player.name);
-    return `<div class="${className}" style="background:${escapeAttr(look.teamColor)};color:${escapeAttr(text)}">
-      <span class="player-card-shirt-name">${escapeHtml(surname)}</span>
-      <span class="player-card-shirt-num">${sp.shirtNumber}</span>
-    </div>`;
-  }
-
   private playerCardCrestHtml(sp: SquadPlayer): string {
     const look = this.clubLookFor(sp.player.id);
     const team = look.team;
@@ -1872,40 +1863,9 @@ export class CharacterSelect {
 
   /** Flipable sports card for PLAYER SELECT — front: shirt + PNG + hex; back: full ratings. */
   private playerSportsCardHtml(sp: SquadPlayer, _opts: { variant: "select" }): string {
-    const flipped = this.cardFlipped;
-    const hexSize = 148;
-    const look = this.clubLookFor(sp.player.id);
-    const teamLabel = formatPlayerCardTeamName(look.teamName) || "TEAM";
-    return `<div class="player-card player-card-select${flipped ? " is-flipped" : ""}" data-char="card-face" data-face="${flipped ? "back" : "front"}" style="--card-accent:${escapeAttr(look.teamColor)};--card-flip-y:${this.cardFlipY}deg"${titleAttr("Flip card")} role="button" tabindex="0">
-      <div class="player-card-inner">
-        <div class="player-card-face player-card-front">
-          <div class="player-card-top">
-            <em class="player-card-meta-label">POS</em>
-            <span class="player-card-team">${escapeHtml(teamLabel)}</span>
-            <em class="player-card-meta-label player-card-meta-label-end">OVR</em>
-            <span class="player-card-pos-code">${escapeHtml(sp.player.primaryPosition)}</span>
-            <span class="player-card-ovr-holo">${Math.round(sp.overall)}</span>
-          </div>
-          ${this.playerCardPhotoHtml(sp)}
-          ${profileStatsBlock(sp.attrs, { mode: this.profileView, size: hexSize })}
-          ${this.playerCardShirtHtml(sp)}
-        </div>
-        <div class="player-card-face player-card-back">
-          <div class="player-card-back-head">
-            <div class="player-card-back-meta">
-              <em class="player-card-meta-label">POS</em>
-              <span class="player-card-pos-code">${escapeHtml(sp.player.primaryPosition)}</span>
-            </div>
-            ${this.playerCardShirtHtml(sp, "player-card-shirt player-card-shirt-back")}
-            <div class="player-card-back-meta player-card-back-meta-end">
-              <em class="player-card-meta-label player-card-meta-label-end">OVR</em>
-              <span class="player-card-ovr-value">${Math.round(sp.overall)}</span>
-            </div>
-          </div>
-          <div class="player-card-back-body">${this.playerCardRatingsHtml(sp, false)}</div>
-        </div>
-      </div>
-    </div>`;
+    return sportsCardHtml(sp, this.clubLookFor(sp.player.id), {
+      flipped: this.cardFlipped, flipY: this.cardFlipY, profileView: this.profileView,
+    });
   }
 
   /** Editable details (first) then statistics — used by EDIT mode / right-click. */

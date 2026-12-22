@@ -222,26 +222,28 @@ html, body, #app { margin: 0; height: 100%; overflow: hidden; background: #04110
   min-width: 0;
   overflow: hidden;
 }
+/* A raised card must receive taps ahead of the touch controls underneath it. */
+.hud-bottom:has(.hud-player-sheet:not([hidden])) { z-index: 19; }
 .hud-player-sheet {
   position: absolute;
-  left: 0;
-  right: 0;
-  bottom: calc(100% + 12px);
-  width: 100%;
-  max-width: 100%;
-  box-sizing: border-box;
-  overflow: hidden;
+  bottom: calc(100% + 8px);
+  width: 280px;
   z-index: 13;
   pointer-events: auto;
-  background: rgba(7, 20, 13, 0.96);
-  border: 1px solid rgba(197, 165, 114, 0.55);
-  border-radius: 12px;
-  padding: 12px 12px 10px;
   color: var(--paper);
-  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55);
-  transform: translateY(-8px);
-  opacity: 1;
   transition: opacity 0.9s ease, transform 0.22s ease-out;
+}
+.hud-home-slot .hud-player-sheet { left: 0; transform-origin: bottom left; }
+.hud-opp-slot .hud-player-sheet { right: 0; transform-origin: bottom right; }
+.hud-player-sheet .player-card { cursor: pointer; }
+@media (max-height: 510px), (max-width: 600px) {
+  .hud-player-sheet { scale: .78; }
+}
+@media (max-height: 400px), (max-width: 460px) {
+  .hud-player-sheet { scale: .63; }
+}
+@media (max-height: 340px), (max-width: 370px) {
+  .hud-player-sheet { scale: .53; }
 }
 .hud-player-sheet[hidden] { display: none !important; }
 .hud-player-sheet.fade-out {
@@ -249,52 +251,11 @@ html, body, #app { margin: 0; height: 100%; overflow: hidden; background: #04110
   transform: translateY(10px);
   pointer-events: none;
 }
-.hud-player-sheet .kit-marker-hud-sheet {
-  --marker-size: 72px;
-  margin: 0 auto 8px;
-}
-.hud-player-sheet .sheet-num { color: var(--gold); font-size: 22px; font-weight: 800; text-align: center; }
-.hud-player-sheet .sheet-name {
-  font-size: 13px;
-  line-height: 1.2;
-  text-align: center;
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  margin-top: 2px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  max-width: 100%;
-  padding: 0 2px;
-}
-.hud-player-sheet .sheet-meta {
-  text-align: center;
-  font-size: 11px;
-  opacity: 0.78;
-  margin: 4px 0 10px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.hud-player-sheet .char-stats { margin: 0; }
-.hud-player-sheet .profile-stats {
-  max-width: 100%;
-  margin-left: auto;
-  margin-right: auto;
-  justify-content: center;
-}
-.hud-player-sheet .profile-hex-svg {
-  width: min(112px, 100%);
-  height: auto;
-  max-width: 100%;
-}
-.hud-card .tag { font-size: 9px; letter-spacing: 0.14em; color: var(--gold); margin-bottom: 2px; }
-.hud-card .kit-marker-hud { --marker-size: 48px; }
-:is(.hud-card, .hud-player-sheet) .kit-marker {
+.hud-card .kit-marker {
   width: var(--marker-size);
   height: var(--marker-size);
 }
-:is(.hud-card, .hud-player-sheet) .kit-marker .portrait {
+.hud-card .kit-marker .portrait {
   width: 100%;
   height: 100%;
   margin: 0;
@@ -305,7 +266,7 @@ html, body, #app { margin: 0; height: 100%; overflow: hidden; background: #04110
   box-shadow: 0 2px 5px #0006;
   overflow: hidden;
 }
-:is(.hud-card, .hud-player-sheet) .kit-marker .portrait-badge-kit {
+.hud-card .kit-marker .portrait-badge-kit {
   border-radius: 0;
   box-sizing: border-box;
   padding: 0 1px;
@@ -313,14 +274,14 @@ html, body, #app { margin: 0; height: 100%; overflow: hidden; background: #04110
   background-image: linear-gradient(160deg,#ffffff12,transparent 50%,#0002) !important;
   font-family: "Oswald", "Arial Narrow", Impact, sans-serif;
 }
-:is(.hud-card, .hud-player-sheet) .kit-marker .portrait-badge-kit .num {
+.hud-card .kit-marker .portrait-badge-kit .num {
   color: inherit;
   font-size: calc(var(--marker-size) * .55);
   font-weight: 800;
   letter-spacing: -.02em;
   line-height: .95;
 }
-:is(.hud-card, .hud-player-sheet) .kit-marker .portrait-badge-kit .sur {
+.hud-card .kit-marker .portrait-badge-kit .sur {
   width: 100%;
   height: auto;
   flex: none;
@@ -328,7 +289,7 @@ html, body, #app { margin: 0; height: 100%; overflow: hidden; background: #04110
   padding: 0;
   letter-spacing: .03em;
 }
-:is(.hud-card, .hud-player-sheet) .kit-marker-caption { display: none; }
+.hud-card .kit-marker-caption { display: none; }
 .hud-card .row {
   display: flex;
   gap: 8px;
@@ -452,9 +413,6 @@ html, body, #app { margin: 0; height: 100%; overflow: hidden; background: #04110
   .hud-card .kit-marker-hud { --marker-size: 40px; }
   .hud-card .row { font-size: 11px; gap: 5px; }
   .hud-card .stats { font-size: 9px; }
-  .hud-player-sheet { padding: 8px 8px 8px; }
-  .hud-player-sheet .kit-marker-hud-sheet { --marker-size: 56px; }
-  .hud-player-sheet .profile-hex-svg { width: min(96px, 100%); }
 }
 @media (max-width: 640px) {
   .hud-bottom {
@@ -469,9 +427,6 @@ html, body, #app { margin: 0; height: 100%; overflow: hidden; background: #04110
   .hud-card .name { font-size: 10px; letter-spacing: 0.02em; }
   .hud-card .pos { display: none; }
   .hud-card .ovr { position: absolute; right: 6px; top: 5px; font-size: 8px; }
-  .hud-player-sheet .sheet-num { font-size: 18px; }
-  .hud-player-sheet .sheet-name { font-size: 12px; letter-spacing: 0.03em; }
-  .hud-player-sheet .profile-hex-svg { width: min(84px, 100%); }
 }
 
 .menu-screen, .char-select, .editor-screen, .pause-menu {
@@ -6252,7 +6207,8 @@ table .portrait { width: 36px; height: 36px; margin: 0; }
   box-shadow: 0 2px 5px #00162444;
 }
 .touch-actions button { display: grid; place-content: center; justify-items: center; }
-.touch-actions b { font: 700 calc(var(--key) * .52)/1 Arial,sans-serif; pointer-events: none; }
+.touch-actions b { width: calc(var(--key) * .48); aspect-ratio: 1; pointer-events: none; }
+.touch-actions svg { display: block; width: 100%; height: 100%; }
 .touch-actions button:nth-child(1) { grid-area: square; color: #ffb5e5; }
 .touch-actions button:nth-child(2) { grid-area: circle; color: #ff9990; }
 .touch-actions button:nth-child(3) { grid-area: cross; color: #9cd5ff; }
@@ -6384,11 +6340,8 @@ table .portrait { width: 36px; height: 36px; margin: 0; }
 
 
 :is(.touch-fullscreen, .touch-tools button) { transition: opacity .35s ease; }
-.touch-tools button.dimmed { opacity: .08; }
-.touch-football .touch-fullscreen.dimmed { opacity: .2; }
-@media (hover: hover) {
-  .touch-football .touch-fullscreen.dimmed:hover { opacity: 1; }
-}
+.touch-tools button.dimmed,
+.touch-football .touch-fullscreen.dimmed { opacity: .08; }
 .touch-football .touch-fullscreen.dimmed:focus-visible { opacity: 1; }
 @media (orientation: portrait) {
   .touch-tools button[data-action="pause"] {

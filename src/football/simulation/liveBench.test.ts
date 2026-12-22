@@ -6,7 +6,9 @@ import { GOAL_HEIGHT, GOAL_WIDTH, HALF_LENGTH, HALF_WIDTH } from "../constants";
 import { beforeAll, describe, expect, it } from "vitest";
 import * as THREE from "three";
 import { GameDatabase } from "../../core/Database";
-import { SaveManager } from "../../core/SaveManager";
+import { MatchHUD } from "../ui/MatchHUD";
+import { startDive } from "../players/PoseMotion";
+import { SaveManager, DEFAULT_SETTINGS } from "../../core/SaveManager";
 import { EventBus } from "../../core/EventBus";
 import { MatchPresentation } from "../camera/MatchPresentation";
 import { MatchCamera } from "../camera/MatchCamera";
@@ -365,6 +367,74 @@ describe("watching a live fixture", () => {
       fixture,matchLevel,preferredPlayerId:"",userSide:"home",autoplay:true,gameplayMode:"REAL",graphicsPreset:"LOW",
     },new EventBus());
   }
+
+  it("opens both Formation cards, pins them through a focus change and flips back", async () => {
+    const m = await watchFixture();
+    try {
+      const hud = new MatchHUD(document.createElement("div"), true, true);
+      hud.show();
+      hud.render(m, true, DEFAULT_SETTINGS);
+      for (const side of ["home", "away"] as const) {
+        const button = hud.root.querySelector<HTMLElement>(`[data-kind="${side}"]`)!;
+        const sheet = hud.root.querySelector<HTMLElement>(`[data-sheet="${side}"]`)!;
+        button.click();
+        expect(sheet.hidden).toBe(false);
+        const card = sheet.querySelector<HTMLElement>(".player-card")!;
+        expect(card.dataset.face).toBe("front");
+        expect(card.querySelector(".player-card-shirt-name")?.textContent).toBeTruthy();
+        card.click();
+        expect(card.dataset.face).toBe("back");
+        expect(card.querySelectorAll(".player-card-rating-row").length).toBeGreaterThan(4);
+        m.possessing = m[side].gk();
+        hud["updateDom"](m, true, DEFAULT_SETTINGS);
+        expect(sheet.querySelector(".player-card")).toBe(card);
+        card.click();
+        expect(card.dataset.face).toBe("front");
+        button.click();
+        expect(sheet.hidden).toBe(true);
+      }
+    } finally { m.dispose(); }
+  });
+
+  it("varies save height, mirrors the leading glove and gathers a catch", async () => {
+    const m = await watchFixture();
+    try {
+      const p = m.home.gk(), rig = p.mesh!.userData.rig;
+      startDive(p, 1, .6);
+      p.diveTimer = .3;
+      const sample = (height: number, dir: number) => {
+        p.saveHeight = height;
+        p.diveDirZ = p.attackSign * dir;
+        updatePlayerAnimation(p, 1/60, 0);
+        return { y: p.y, left: rig.leftArm.rotation.x, right: rig.rightArm.rotation.x };
+      };
+      const low = sample(.15, 1), high = sample(2.1, 1), opposite = sample(2.1, -1);
+      expect(high.y).toBeGreaterThan(low.y + .2);
+      expect(low.left).toBeLessThan(low.right);
+      expect(high.left).toBeGreaterThan(high.right);
+      expect(opposite.left).toBeCloseTo(high.right);
+      p.hasBall = true;
+      const contact = sample(2.1, -1);
+      expect(contact.left).toBeCloseTo(opposite.left, 1);
+      for (let i=0; i<15; i++) sample(2.1, -1);
+      expect(rig.leftArm.rotation.x).toBeCloseTo(rig.rightArm.rotation.x);
+    } finally { m.dispose(); }
+  });
+
+  it("starts officials clear of kick-off and holds position through small central touches", async () => {
+    const m = await watchFixture();
+    try {
+      const [ref, far, near] = m.officials.players();
+      expect(ref.distTo(0,0)).toBeGreaterThan(6);
+      expect(far.x).toBeGreaterThan(0);
+      expect(near.x).toBeLessThan(0);
+      for (let i=0; i<120; i++) m.officials.update(1/60, .1, i%2 ? -.1 : .1);
+      expect(ref.z).toBeLessThan(-6);
+      for (let i=0; i<180; i++) m.officials.update(1/60, 25, -14);
+      expect(ref.x).toBeGreaterThan(5);
+      expect(ref.z).toBeGreaterThan(-5);
+    } finally { m.dispose(); }
+  });
 
   it.each(["EASY","NORMAL","HARD"] as const)("applies %s only to the live opponent", async level=>{
     const m=await watchFixture("home_park",level);

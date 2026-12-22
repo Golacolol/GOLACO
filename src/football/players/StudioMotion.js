@@ -199,14 +199,15 @@ function runPose(r,clock){
 // Normalised action phases are shared by the match timers and the Studio.
 const actionLengths={Header:1.65,'Throw-in':2.05,Save:2.65,Catch:2.2}
 const easePhase=(t,a,b)=>fr.smoothstep(t,a,b)
-function footballAction(r,name,t,side=1,holding=false){
+function footballAction(r,name,t,side=1,gather=0,height=1.05){
   const header=name==='Header', throwing=name==='Throw-in', save=name==='Save'
   const load=1-easePhase(t,.02,.24)
   const snap=easePhase(t,.29,.49)*(1-easePhase(t,.53,.89))
   const land=easePhase(t,.72,.96)
   const release=easePhase(t,0,.51), recover=easePhase(t,.49,1)
   const extend=easePhase(t,.03,.44)*(1-easePhase(t,.62,.96))
-  const catchBall=holding?1:easePhase(t,.28,.66)
+  const high=easePhase(height,.2,2.15)
+  const catchBall=easePhase(t,.28,.66)
   const lean=header?-.17+.32*load+.45*snap+.24*land:
     throwing?-.09+.43*release-.30*recover:save?.19-.14*extend:.19-.12*catchBall
   r.torso.rotation.set(lean,0,0)
@@ -229,17 +230,20 @@ function footballAction(r,name,t,side=1,holding=false){
       knee=.26+.13*release
       hip=-knee*.47+s*.09
     }else if(save){
-      const reach=extend*(holding?0:1)
-      upper=-.44-2.23*reach-.31*land
-      elbow=-.87+.64*reach
-      spread=.29-.43*reach
-      knee=.57-.31*extend+.18*s*side*extend
-      hip=-.27+.39*s*side*extend
+      // Lower glove sweeps the grass. The upper arm reaches over on high shots.
+      const lower=s*side<0
+      const lead=lower?1-high:high
+      const reach=extend*(1-gather)
+      upper=-.48-(1.2+.68*high+.55*lead)*reach-.31*land+.55*gather
+      elbow=-.87+(.28+.47*lead)*reach-.88*gather
+      spread=.29-(.24+.22*lead)*reach-.45*gather
+      knee=.57-.31*extend+.18*s*side*extend+.27*land
+      hip=-.27+.39*s*side*extend-.16*land
     }else{
-      upper=-.36+.49*catchBall-.42*extend
+      upper=-.36+.49*catchBall-(.12+1.26*high)*extend
       elbow=-.72-1.03*catchBall+.25*extend
       spread=.35-.51*easePhase(t,.04,.32)
-      knee=.64-.24*catchBall
+      knee=.64-.24*catchBall+.36*(1-high)*extend
       hip=-knee*.49
     }
     arm.rotation.set(upper,0,s*spread)
@@ -351,6 +355,7 @@ export function applyStudioMotion(p,r,dt){
   for(const calf of [r.leftCalf,r.rightCalf]) ankle(calf).rotation.set(0,0,0)
   const holding=p.isGK&&p.hasBall&&!p.keeperAtFeet
   if(!holding) catches.delete(p)
+  else catches.set(p,Math.min(1,(catches.get(p)??0)+dt/.31))
   if(p.celebrating && p.speed>.45 && (p.celebrationKind==='retrieve' ||
     (!p.celebrationPoseTime && (p.celebrationKind==='salute'||p.celebrationKind==='chest')))){
     locomotion(p,r,dt)
@@ -371,11 +376,25 @@ export function applyStudioMotion(p,r,dt){
     return
   }
   if(p.diveTimer>0){
-    footballAction(r,'Save',1-p.diveTimer/(p.diveDuration||.65),p.diveDirZ*p.attackSign,p.hasBall)
+    const gather=easePhase(catches.get(p)??0,0,.72)
+    footballAction(r,'Save',1-p.diveTimer/(p.diveDuration||.65),p.diveDirZ*p.attackSign,gather,p.saveHeight)
     return
   }
   if(p.jumpTimer>0){
     footballAction(r,'Header',1-p.jumpTimer/(p.jumpDuration||.52))
+    return
+  }
+  // The parry cooldown shares the kick timer. Follow the shot with both
+  // hands, leaving the legs free to take recovery steps.
+  if(p.isGK && p.keeperReset>0 && p.kickTimer>0 && !p.kickDuration && !p.handRelease){
+    const push=easePhase(p.kickTimer,0,.16)
+    const high=easePhase(p.saveHeight,.2,2.15)
+    for(const s of [-1,1]){
+      const arm=s<0?r.leftArm:r.rightArm, fore=s<0?r.leftFore:r.rightFore
+      arm.rotation.set(-.36-(.58+1.42*high)*push,0,s*(.35-.25*push))
+      fore.rotation.x=-.72+.54*push
+    }
+    r.torso.rotation.x=.19+(.32-.44*high)*push
     return
   }
   if(p.kickTimer>0){
@@ -395,11 +414,18 @@ export function applyStudioMotion(p,r,dt){
   }
   if(p.firstTouchTimer>0||p.windUp>0||p.disappointment>0) return
   if(p.isGK && (holding||p.gait==='IDLE')){
-    const progress=holding?Math.min(1,(catches.get(p)??.34)+dt/.31):0
-    if(holding) catches.set(p,progress)
-    footballAction(r,'Catch',progress)
+    const progress=holding ? .34+.66*catches.get(p) : 0
+    footballAction(r,'Catch',progress,1,0,p.saveHeight)
     if(holding) return
-    r.torso.rotation.x+=.015*Math.sin(p.stridePhase)
+    const set=easePhase(p.keeperReadTime,0,.14)
+    r.torso.rotation.x+=.015*Math.sin(p.stridePhase)+.13*set
+    for(const s of [-1,1]){
+      const limb=s<0?'left':'right'
+      r[limb+'Arm'].rotation.z+=s*.24*set
+      r[limb+'Leg'].rotation.x-=.13*set
+      r[limb+'Calf'].rotation.x+=.26*set
+      ankle(r[limb+'Calf']).rotation.x-=.13*set
+    }
     return
   }
   if(p.jockeying||p.gait==='IDLE') return

@@ -85,10 +85,9 @@ export function assistantTargetX(ballX: number, coversPositiveHalf: boolean): nu
 }
 
 /** Diagonal referee spot: behind play, clear of the ball corridor. */
-export function refereeTarget(ballX: number, ballZ: number): { x: number; z: number } {
-  const sideBias = ballZ >= 0 ? -1 : 1;
+export function refereeTarget(ballX: number, ballZ: number, sideBias = ballZ >= 0 ? -1 : 1): { x: number; z: number } {
   return {
-    x: clamp(ballX - Math.sign(ballX || 1) * 5.5, -HALF_LENGTH + 10, HALF_LENGTH - 10),
+    x: clamp(ballX - Math.tanh(ballX / 7) * 5.5, -HALF_LENGTH + 10, HALF_LENGTH - 10),
     z: clamp(ballZ * 0.42 + sideBias * 7.5, -HALF_WIDTH + 8, HALF_WIDTH - 8),
   };
 }
@@ -193,12 +192,14 @@ export class MatchOfficials {
   readonly group = new THREE.Group();
   private actors: OfficialActor[] = [];
   private time = 0;
+  private refereeSide = -1;
 
   constructor() {
     this.group.name = "matchOfficials";
-    this.spawn("ref", "match_ref", 1, REF_KIT, 0, 0);
-    this.spawn("arFar", "match_ar_far", 2, AR_KIT, -12, AR_FAR_Z);
-    this.spawn("arNear", "match_ar_near", 3, AR_KIT, 12, AR_NEAR_Z);
+    const mark = refereeSetPieceTarget("kick_off", 0, 0);
+    this.spawn("ref", "match_ref", 1, REF_KIT, mark.x, mark.z);
+    this.spawn("arFar", "match_ar_far", 2, AR_KIT, 8, AR_FAR_Z);
+    this.spawn("arNear", "match_ar_near", 3, AR_KIT, -8, AR_NEAR_Z);
     for (const a of this.actors) {
       if (a.role !== "ref" && a.player.mesh) addFlag(a.player.mesh);
     }
@@ -237,9 +238,11 @@ export class MatchOfficials {
   }
 
   private updateReferee(p: Player, dt: number, ballX: number, ballZ: number, phase: OfficialsPhase): void {
+    // Hold the viewing side through small touches across the centre of the pitch.
+    if (Math.abs(ballZ) > 5) this.refereeSide = -Math.sign(ballZ);
     const aim = isPassiveOfficialsPhase(phase)
       ? refereeSetPieceTarget(phase, ballX, ballZ)
-      : refereeTarget(ballX, ballZ);
+      : refereeTarget(ballX, ballZ, this.refereeSide);
     const dist = Math.hypot(aim.x - p.x, aim.z - p.z);
     // Spot-kicks / penalties: once near the mark, stand still and watch.
     if (isPassiveOfficialsPhase(phase) && dist < SET_PIECE_HOLD_EPS) {

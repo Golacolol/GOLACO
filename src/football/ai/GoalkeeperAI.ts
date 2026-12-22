@@ -1,6 +1,6 @@
 import { motionCopy, stepBall } from "../ball/BallPhysics";
 import { clamp } from "../../core/math";
-import { BALL_RADIUS, GOAL_WIDTH, HALF_LENGTH, HALF_WIDTH } from "../constants";
+import { BALL_GRAVITY, BALL_RADIUS, GOAL_WIDTH, HALF_LENGTH, HALF_WIDTH } from "../constants";
 import { inPenaltyArea, inSixYardArea } from "../pitch/PitchZones";
 import type { Ball } from "../ball/Ball";
 import { preferKeeperPunch } from "../ball/AerialContest";
@@ -749,6 +749,7 @@ export function decideKeeperDistribution(opts: {
 }
 
 export function parryBall(gk: Player, ball: Ball, reach = 1.5, punch = false, opponents: readonly Player[] = []): void {
+  gk.saveHeight = ball.y;
   const speed = Math.max(8, Math.hypot(ball.vx, ball.vz));
   const away = gk.attackSign;
   const reflexes = (gk.attrs.gkReflexes ?? gk.attrs.composure) / 100;
@@ -852,11 +853,14 @@ export function updateGoalkeeper(
 
     const horizon = clamp(t,0,.7);
     let projectedZ = ball.z+ball.vz*horizon;
+    let projectedHeight = ball.y + horizon*(ball.vy - .5*BALL_GRAVITY*horizon);
     if (Math.abs(ball.spinY)>.02 && horizon>0) {
       const path = motionCopy(ball);
       for (let i=0;i<28 && (path.x-gk.x)*gk.attackSign>0;i++) stepBall(path,1/40);
       projectedZ = path.z;
+      projectedHeight = path.y;
     }
+    if (!gk.keeperGrounded) gk.saveHeight = Math.max(BALL_RADIUS, projectedHeight);
     const lateral = projectedZ - gk.z;
     // A keeper shuffling across a cutback must plant before pushing back.
     const plant = keeperPlantDelay(gk.vz,lateral,reflexesPre);
@@ -1001,6 +1005,7 @@ export function updateGoalkeeper(
     return "parry";
   }
   gk.keeperReset = 0;
+  gk.saveHeight = ball.y;
   // Claim into the hands — ball sits at chest once Match takes possession.
   ball.reset(gk.x - gk.attackSign * 0.35, gk.z);
   ball.y = 1.05;

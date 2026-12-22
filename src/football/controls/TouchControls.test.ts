@@ -191,7 +191,7 @@ describe("mobile match controls", () => {
     expect(place).toHaveBeenCalledOnce();
   });
 
-  it("restores the exit icon after a slow fullscreen transition and on pitch or pad wake", async () => {
+  it("refreshes the fullscreen icon after a slow transition and stays dim on pitch and pad touches", async () => {
     vi.useFakeTimers();
     const full = touch.root.querySelector<HTMLButtonElement>(".touch-fullscreen")!;
     const page = document.documentElement;
@@ -213,12 +213,16 @@ describe("mobile match controls", () => {
       expect(dim()).toBe(true);
       pointer(pitch, "pointerdown", 1);
       pointer(pitch, "pointerup", 1);
-      expect(dim()).toBe(false);
+      expect(dim()).toBe(true);
       frame(10);
       vi.advanceTimersByTime(3000);
       pointer(pad, "pointerdown", 2);
-      expect(dim()).toBe(false);
+      expect(dim()).toBe(true);
       expect(frame().cycleView).toBe(false);
+      pointer(pad, "pointerup", 2);
+      pointer(full, "pointerdown", 3);
+      expect(dim()).toBe(false);
+      pointer(full, "pointerup", 3);
       vi.advanceTimersByTime(3000);
       Reflect.deleteProperty(document, "fullscreenElement");
       document.dispatchEvent(new Event("webkitfullscreenchange"));
@@ -538,6 +542,12 @@ describe("mobile match controls", () => {
     expect(actions.hidden).toBe(false);
     expect(["shoot","forward","pass","through","creative"].map(k=>key(k).querySelector("b")?.textContent))
       .toEqual(["□","○","×","△","Y"]);
+    const icons = actions.querySelectorAll("b svg");
+    expect(icons).toHaveLength(5);
+    for (const icon of icons) {
+      expect(icon.getAttribute("viewBox")).toBe("0 0 24 24");
+      expect(icon.getAttribute("stroke-width")).toBe("2.5");
+    }
     pointer(key("forward"),"pointerdown",2);
     expect(frame().quickPass).toBe(0);
     pointer(key("forward"),"pointerup",2);

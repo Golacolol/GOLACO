@@ -10,7 +10,7 @@ import { hudFocusPlayers } from "./HudFocus";
 import type { KeyBindings } from "../controls/KeyBindings";
 import { HUD_CARD_RAISE_MS, hudSheetFading, hudSheetShowing } from "./HudCardRaise";
 import { subAnnounceFading, type SubAnnouncement } from "../Substitution";
-import { profileStatsBlock } from "../../ui/ProfileHex";
+import { applyPlayerCardFlip, nextPlayerCardFlipY, playerCardFlipSideFromClientX, sportsCardHtml } from "../../ui/playerCardShared";
 
 export class MatchHUD {
   readonly root: HTMLElement;
@@ -32,8 +32,8 @@ export class MatchHUD {
   private radarCanvas!: HTMLCanvasElement;
   private lastHomeId = "";
   private lastAwayId = "";
-  private lastHomeSheetId = "";
-  private lastAwaySheetId = "";
+  private sheetMatch?: Match;
+  private sheetFocus?: ReturnType<typeof hudFocusPlayers>;
   private lastDom = 0;
   private built = false;
   private homeSheetUntil = 0;
@@ -51,6 +51,9 @@ export class MatchHUD {
   setBindings(_bindings: KeyBindings): void {}
 
   hide(): void {
+    this.sheetMatch = this.sheetFocus = undefined;
+    this.homeSheetUntil = this.awaySheetUntil = 0;
+    this.syncSheets(performance.now());
     this.root.hidden = true;
   }
 
@@ -113,25 +116,44 @@ export class MatchHUD {
       e.stopPropagation();
       this.toggleSheet("away");
     });
-    this.homeSheet.addEventListener("click", (e) => {
-      e.stopPropagation();
-      this.toggleSheet("home");
-    });
-    this.awaySheet.addEventListener("click", (e) => {
-      e.stopPropagation();
-      this.toggleSheet("away");
-    });
+    for (const side of ["home", "away"] as const) {
+      const sheet = side === "home" ? this.homeSheet : this.awaySheet;
+      const flip = (e: MouseEvent | KeyboardEvent) => {
+        e.stopPropagation();
+        if (e instanceof KeyboardEvent && e.key !== "Enter" && e.key !== " ") return;
+        e.preventDefault();
+        const card = sheet.querySelector<HTMLElement>(".player-card");
+        if (!card || (e instanceof KeyboardEvent && e.repeat)) return;
+        const edge = e instanceof MouseEvent ? playerCardFlipSideFromClientX(card, e.clientX) : "right";
+        const angle = parseFloat(card.style.getPropertyValue("--card-flip-y")) || 0;
+        applyPlayerCardFlip(card, nextPlayerCardFlipY(angle, edge));
+        this.setSheetUntil(side, performance.now() + HUD_CARD_RAISE_MS);
+      };
+      sheet.addEventListener("click", flip);
+      sheet.addEventListener("keydown", flip);
+    }
     this.built = true;
   }
 
+  private setSheetUntil(side: "home" | "away", until: number): void {
+    if (side === "home") this.homeSheetUntil = until;
+    else this.awaySheetUntil = until;
+    this.syncSheets(performance.now());
+  }
+
   private toggleSheet(side: "home" | "away"): void {
-    const now = performance.now();
-    if (side === "home") {
-      this.homeSheetUntil = hudSheetShowing(this.homeSheetUntil, now) ? 0 : now + HUD_CARD_RAISE_MS;
-    } else {
-      this.awaySheetUntil = hudSheetShowing(this.awaySheetUntil, now) ? 0 : now + HUD_CARD_RAISE_MS;
-    }
-    this.syncSheets(now);
+    const sheet = side === "home" ? this.homeSheet : this.awaySheet;
+    if (!sheet.hidden) return this.setSheetUntil(side, 0);
+    const team = this.sheetMatch?.[side];
+    const player = this.sheetFocus?.[side];
+    const sp = team?.roster.find(entry => entry.player.id === player?.id);
+    if (!team || !sp) return;
+    const record = team.record;
+    sheet.innerHTML = sportsCardHtml(sp, {
+      team: record, teamName: record.name, teamColor: record.primaryColor,
+      teamSecondaryColor: record.secondaryColor,
+    }, { flipped: false, profileView: "hex" });
+    this.setSheetUntil(side, performance.now() + HUD_CARD_RAISE_MS);
   }
 
   private syncSheets(now: number): void {
@@ -213,8 +235,10 @@ export class MatchHUD {
     if (match.controllingKeeper) focus[match.userSide] = match.controlled;
     this.fillCard(this.homeEl, focus.home, match, false);
     this.fillCard(this.awayEl, focus.away, match, true);
-    this.fillSheet(this.homeSheet, focus.home, match, false);
-    this.fillSheet(this.awaySheet, focus.away, match, true);
+    // Only build the raised card on demand. Its identity stays fixed through possession changes.
+    if (this.sheetMatch !== match) this.homeSheetUntil = this.awaySheetUntil = 0;
+    this.sheetMatch = match;
+    this.sheetFocus = focus;
     const subs = enabled && notifications.showSubNotifications ? match.subAnnouncements : [];
     this.syncSubBanner(this.homeSubEl, subs.find((a) => a.side === "home") ?? null);
     this.syncSubBanner(this.awaySubEl, subs.find((a) => a.side === "away") ?? null);
@@ -311,35 +335,6 @@ export class MatchHUD {
     meter.setAttribute("aria-valuenow", String(percent));
     meter.setAttribute("aria-valuetext", percent ? `${shot ? "Shot" : "Pass"} ${percent}%` : "Ready");
     meter.style.setProperty("--power", `${percent}%`);
-  }
-
-  private fillSheet(el: HTMLElement, player: Player | null, match: Match, opp: boolean): void {
-    if (!player) {
-      if (opp) this.lastAwaySheetId = "";
-      else this.lastHomeSheetId = "";
-      el.innerHTML = "";
-      return;
-    }
-    const key = usePlayerImages ? player.id : `kit:${player.id}`;
-    const cache = opp ? this.lastAwaySheetId : this.lastHomeSheetId;
-    if (key === cache && el.innerHTML) return;
-    if (opp) this.lastAwaySheetId = key;
-    else this.lastHomeSheetId = key;
-    const team = player.side === "home" ? match.home : match.away;
-    const { primaryColor, secondaryColor } = team.record;
-    el.style.setProperty("--hud-primary", primaryColor);
-    el.style.setProperty("--hud-secondary", secondaryColor);
-    const a = player.attrs;
-    el.innerHTML = `
-      ${kitMarkerHtml(player, player.shirtNumber, {
-          primaryColor, textColor: contrastingKitText(primaryColor, secondaryColor),
-          className: "kit-marker-hud-sheet",
-        })}
-      <div class="sheet-num">#${player.shirtNumber}</div>
-      <div class="sheet-name">${escapeHtml(player.displayName.toUpperCase())}</div>
-      <div class="sheet-meta">${team.record.abbreviation} · ${player.position} · OVR ${player.overall}</div>
-      ${profileStatsBlock(a, { compact: true, mode: "hex", size: 112 })}
-    `;
   }
 
   private drawRadar(match: Match): void {

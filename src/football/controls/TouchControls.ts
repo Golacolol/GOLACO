@@ -4,7 +4,14 @@ type Action = "creative" | "pass" | "shoot" | "through" | "forward" | "keeper" |
   "back" | "switch" | "slide" | "press" | "double" | "support" | "pause" | "view";
 const attack: Action[] = ["shoot", "forward", "pass", "through", "creative", "switch", "close"];
 const defend: (Action | undefined)[] = ["support", "double", "press", "keeper", "slide", "switch", "close"];
-const symbols = ["□", "○", "×", "△", "Y"];
+// Shared optical bounds avoid font-dependent glyph sizes on Android and iOS.
+const symbols = [
+  ["□", '<rect x="4" y="4" width="16" height="16" rx="1"/>'],
+  ["○", '<circle cx="12" cy="12" r="9"/>'],
+  ["×", '<path d="M4 4L20 20M20 4L4 20"/>'],
+  ["△", '<path d="M12 3L22 20H2Z"/>'],
+  ["Y", '<path d="M4 4L12 13L20 4M12 13V21"/>'],
+].map(([label, shape]) => `<b aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><title>${label}</title>${shape}</svg></b>`);
 const kicks: Action[] = ["shoot", "creative", "pass", "forward", "through"];
 const holdThreshold = .18;
 const labels = { through: "Through", forward: "Loft", shoot: "Shoot", pass: "Pass", creative: "Back",
@@ -94,7 +101,6 @@ export class TouchControls {
       if (!el || el === this.fullscreen || this.root.hidden || e.button !== 0) return;
       e.preventDefault();
       el.setPointerCapture(e.pointerId);
-      if (el === this.pad && this.root.classList.contains("idle")) this.revealButton(this.fullscreen);
       if (el !== this.viewButton && el !== this.pauseButton) {
         if (el !== this.pad) this.actionPointers.add(e.pointerId);
         this.reveal(true);
@@ -254,7 +260,6 @@ export class TouchControls {
   // Only fingers that start on the pitch count. A stick + kick is never a pinch.
   private pinch = (e: PointerEvent) => {
     if (e.type === "pointerdown" && !this.root.hidden) {
-      this.revealButton(this.fullscreen);
       if (this.root.classList.contains("idle")) {
         this.idle = 0;
         this.root.classList.remove("asleep");
@@ -388,7 +393,7 @@ export class TouchControls {
           action === "creative" ? "Tap Y to pass back, hold to chip or aim for a corner" :
           action === "through" ? "Hold Triangle for a longer through ball" :
           action === "keeper" ? "Hold for goalkeeper rush" : label);
-        el.innerHTML = symbols[i] ? `<b aria-hidden="true">${symbols[i]}</b>${label}` : label;
+        el.innerHTML = (symbols[i] ?? "") + label;
       });
     }
   }
