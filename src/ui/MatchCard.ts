@@ -29,7 +29,7 @@ export class MatchCard {
   private liveMatch?: Match;
   private collapseTimer?: number;
 
-  constructor(parent: HTMLElement, private readonly mobile = false) {
+  constructor(parent: HTMLElement, _mobile = false) {
     this.root = document.createElement("div");
     this.root.className = "match-card";
     this.root.hidden = true;
@@ -126,7 +126,7 @@ export class MatchCard {
         </div>
       </div>
       ${scorers}
-      ${goal ? (this.mobile || match.autoplay ? "" : '<div class="match-card-meta">Enter / Space to continue</div>') :
+      ${goal ? "" :
         `<div class="match-card-meta">${escapeHtml(match.stadium.record.name)}${phase === "kickoff" ? " · " + escapeHtml(match.kickOffTime || DEFAULT_KICK_OFF_TIME) : ""}</div>`}
     `;
     this.clock = this.root.querySelector<HTMLElement>(".match-card-clock")!;

@@ -6,6 +6,7 @@ import { isRestartState, restartLabel } from "../Restarts";
 import { kitMarkerHtml, portraitHtml, usePlayerImages } from "../../ui/Portrait";
 import { contrastingKitText } from "../../ui/kitContrast";
 import type { Player } from "../players/Player";
+import { topSpeedFromPace } from "../players/PlayerMovement";
 import { hudFocusPlayers } from "./HudFocus";
 import type { KeyBindings } from "../controls/KeyBindings";
 import { HUD_CARD_RAISE_MS, hudSheetFading, hudSheetShowing } from "./HudCardRaise";
@@ -143,7 +144,9 @@ export class MatchHUD {
 
   private toggleSheet(side: "home" | "away"): void {
     const sheet = side === "home" ? this.homeSheet : this.awaySheet;
-    if (!sheet.hidden) return this.setSheetUntil(side, 0);
+    if (!sheet.hidden && !sheet.classList.contains("fade-out")) {
+      return this.setSheetUntil(side, performance.now());
+    }
     const team = this.sheetMatch?.[side];
     const player = this.sheetFocus?.[side];
     const sp = team?.roster.find(entry => entry.player.id === player?.id);
@@ -232,7 +235,10 @@ export class MatchHUD {
     if (kind) kind.textContent = match.spotKick?.kind === "PENALTY" ? "PENALTY" : "FREE KICK";
 
     const focus = hudFocusPlayers(match.possessing, match.allPlayers(), match.ball.x, match.ball.z, match.userSide);
-    if (match.controllingKeeper) focus[match.userSide] = match.controlled;
+    // Keep the meter on the runner the user is actually driving, even off the ball.
+    if (!match.autoplay && match.controlled && match.controlled.side === match.userSide) {
+      focus[match.userSide] = match.controlled;
+    }
     this.fillCard(this.homeEl, focus.home, match, false);
     this.fillCard(this.awayEl, focus.away, match, true);
     // Only build the raised card on demand. Its identity stays fixed through possession changes.
@@ -309,18 +315,23 @@ export class MatchHUD {
             <span class="pos">${player.position}</span>
             <span class="ovr">OVR ${player.overall}</span>
           </div>
-          <div class="energy"><span></span></div>
+          <div class="energy" role="img"><span></span><i></i></div>
           <div class="kick-power" role="meter" aria-label="Kick power" aria-valuemin="0" aria-valuemax="100"><span></span></div>
           <div class="stats"></div>
         </div>
       `;
     }
-    const bar = el.querySelector(".energy span") as HTMLElement | null;
+    const bar = el.querySelector<HTMLElement>(".energy")!;
     const stats = el.querySelector(".stats");
-    if (bar) {
-      bar.style.width = `${player.energy.percent}%`;
-      bar.classList.toggle("boost", player.boosting);
-    }
+    const energy = player.energy;
+    const reserve = Math.round(100*(energy.secondWind ? energy.effortRemaining : energy.sprintReserve ?? 1));
+    const speed = Math.round(100*Math.min(1,(player.speed || 0)/topSpeedFromPace(player.attrs?.pace ?? 70,true,false)));
+    bar.style.setProperty("--stamina", energy.percent+"%");
+    bar.style.setProperty("--capacity", Math.round(100*(energy.capacity ?? 1))+"%");
+    bar.style.setProperty("--reserve", reserve+"%");
+    bar.style.setProperty("--pace", speed+"%");
+    bar.dataset.effort = energy.secondWind ? "late" : energy.canSprint === false ? "rest" : player.boosting ? "burst" : "ready";
+    bar.setAttribute("aria-label", `Stamina ${energy.percent}%, ${energy.secondWind ? "final effort" : "sprint"} ${reserve}%, speed ${speed}%`);
     el.classList.toggle("booked", player.yellowCards >= 1);
     if (stats) {
       stats.textContent = player.boosting ? `SPEED BURST · ENERGY ${player.energy.percent}%` : "";

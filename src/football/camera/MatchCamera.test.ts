@@ -1,3 +1,4 @@
+import { Vector3 } from "three";
 import { describe, expect, it } from "vitest";
 import type { Ball } from "../ball/Ball";
 import type { Player } from "../players/Player";
@@ -204,4 +205,28 @@ it("keeps manual celebration movement aligned with the stick when the scorer tur
   expect(frame(0)).toEqual(frame(Math.PI));
   expect(frame(0).lookX).toBe(34);
   expect(frame(0).targetZ).toBeGreaterThan(12);
+});
+
+it.each([...ZOOMABLE_VIEWS, "BIRD" as const])("keeps fast passes above the HUD at maximum %s zoom", mode => {
+  for (const aspect of [16/9, 19.5/9, 9/16]) {
+    const rig = new MatchCamera(aspect);
+    rig.setViewMode(mode);
+    rig.setCameraZoom(3);
+    const ball = { x: 46, y: .11, z: -34, vx: 0, vz: 0, vy: 0 } as Ball;
+    const focus = { x: 35, z: -13, facing: 1.57, hasBall: false } as Player;
+    for (let i=0;i<120;i++) rig.update(1/60,ball,focus,FootballState.PLAYING);
+    for (const direction of [1,-1]) {
+      ball.vz = 34*direction;
+      for (let i=0;i<120;i++) {
+        ball.z += ball.vz/60;
+        rig.update(1/60,ball,focus,FootballState.PLAYING);
+        rig.camera.updateMatrixWorld();
+        const screen = new Vector3(ball.x,ball.y,ball.z).project(rig.camera);
+        expect(Math.abs(screen.x)).toBeLessThan(.81);
+        expect(screen.y).toBeGreaterThan(-.57);
+        expect(screen.y).toBeLessThan(.81);
+        expect(screen.z).toBeLessThan(1);
+      }
+    }
+  }
 });

@@ -43,7 +43,7 @@ const BIND_ORDER: BindAction[] = [
   "pause",
 ];
 
-type OptionsSection = "match" | "gameplay" | "controls" | "audio" | "display" | "notifications" | "advanced";
+type OptionsSection = "match" | "gameplay" | "player" | "controls" | "audio" | "display" | "notifications" | "advanced";
 
 export type { OptionsSection };
 
@@ -51,6 +51,7 @@ export type { OptionsSection };
 export const OPTIONS_SECTIONS: { id: OptionsSection; label: string; title: string; hint: string }[] = [
   { id: "match", label: "Match", title: "Match Settings", hint: "Length, weather and time of day defaults" },
   { id: "gameplay", label: "Gameplay", title: "Gameplay", hint: "FOOTBALL / SOCCER mode and aim" },
+  { id: "player", label: "Player", title: "Player Settings", hint: "Team, runs and player switching" },
   { id: "controls", label: "Controls", title: "Controls", hint: "Touch layout and keyboard bindings" },
   { id: "audio", label: "Audio", title: "Audio", hint: "Master volume and mute" },
   { id: "display", label: "Display", title: "Display", hint: "Graphics, camera, HUD and boards" },
@@ -73,6 +74,7 @@ export class SettingsMenu {
   private ads: AdvertisingBoardRecord[] = [];
   /** Player-facing Options section (tabs). */
   section: OptionsSection = "match";
+  private liveFixture?: { home: string; away: string; simulation: boolean };
   private pending: Partial<SavedSettings> = {};
   private base: SavedSettings | null = null;
   /** Where the active Options UI is painted (overlay card or menu embed host). */
@@ -127,10 +129,11 @@ export class SettingsMenu {
   render(
     settings: SavedSettings,
     ads: AdvertisingBoardRecord[] = [],
-    opts?: { embedHost?: HTMLElement; section?: OptionsSection },
+    opts?: { embedHost?: HTMLElement; section?: OptionsSection; liveFixture?: SettingsMenu["liveFixture"] },
   ): void {
     this.bindings = mergeKeyBindings(settings.keyBindings);
     this.listening = null;
+    this.liveFixture = opts?.liveFixture;
     this.pending = {};
     this.base = { ...settings, keyBindings: { ...mergeKeyBindings(settings.keyBindings) } };
     if (ads.length) this.ads = ads.map((a) => ({ ...a }));
@@ -280,12 +283,18 @@ export class SettingsMenu {
           <label class="check"><input id="pass-target" type="checkbox" ${settings.showPassTargetHighlight ? "checked" : ""}/> Highlight pass target</label>
           <p class="hint">Shows a ring under the intended receiver while you aim a pass. Off by default.</p>
         </section>`;
-      case "controls":
+      case "player":
         return `
         <section class="settings-section">
-          <h3>Controls</h3>
-          <label class="check"><input id="mirror-touch-controls" type="checkbox" ${settings.mirrorTouchControls ? "checked" : ""}/> Mirror touch controls</label>
-          <p class="hint">Move the joystick to the right and the action buttons to the left. Pause, View and Fullscreen also switch sides.</p>
+          <h3>Player Settings</h3>
+          <label>${this.liveFixture ? "Team for this match" : "Simulation team"}
+            <select id="player-side">
+              <option value="home">Home${this.liveFixture ? " · " + escapeAttr(this.liveFixture.home) : ""}</option>
+              <option value="away" ${settings.simulationSide === "away" ? "selected" : ""}>Away${this.liveFixture ? " · " + escapeAttr(this.liveFixture.away) : ""}</option>
+            </select>
+          </label>
+          <p class="hint">${this.liveFixture && !this.liveFixture.simulation ? "Switch sides for this match only." : "Take over this side whenever you join a Football simulation. After ten seconds of inactivity the AI resumes."}</p>
+          <p class="hint">Green shows stamina. The thin blue strip shows sprint reserve and the white marker shows speed. Ease off when the strip turns red. Gold signals a final effort in a close game.</p>
           <label class="check"><input id="user-own-runs" type="checkbox" ${settings.userOwnRuns ? "checked" : ""}/> User Own Runs</label>
           <p class="hint">Off lets the receiver meet the pass automatically. Turn it on to steer the run or leave the pass for a teammate. In either mode, pressing pass or shoot sends your player to meet the ball.</p>
           <p class="hint">Press pass or shoot before the ball arrives for a first-time kick. Face your target and time the press close to contact for better accuracy.</p>
@@ -298,6 +307,13 @@ export class SettingsMenu {
               <option value="role" ${settings.switchMode === "role" ? "selected" : ""}>Nearest defence / attack</option>
             </select>
           </label>
+        </section>`;
+      case "controls":
+        return `
+        <section class="settings-section">
+          <h3>Controls</h3>
+          <label class="check"><input id="mirror-touch-controls" type="checkbox" ${settings.mirrorTouchControls ? "checked" : ""}/> Mirror touch controls</label>
+          <p class="hint">Move the joystick to the right and the action buttons to the left. Pause, View and Fullscreen also switch sides.</p>
           <p class="hint">Toggle touch controls in Pause. Push the stick to its edge to sprint. □ shoots, × passes and △ plays a through ball. Hold △ to lead the runner further. Tap Y to pass back. Tap ○ for a forward loft or hold for a longer, riskier ball. Hold Y and release up to 25% to chip or at 26–50% to aim for a corner.</p>
           <p class="hint">In defence, tap × or Y to switch. By position, × goes back and Y goes forward. By role, × selects defence and Y selects attack. Hold × to close down and tackle, ○ for Double, Y to slide or △ to rush the keeper.</p>
           <p class="hint">L2 / LT keeps the ball close. R2 / RT pushes it ahead. In possession, L1 / LB passes back and R1 / RB passes forward. In defence they switch player and tackle.</p>
@@ -633,6 +649,8 @@ export class SettingsMenu {
     const images = root.querySelector<HTMLSelectElement>("#player-images");
     const mirror = root.querySelector<HTMLInputElement>("#mirror-touch-controls");
     if (mirror) out.mirrorTouchControls = mirror.checked;
+    const side = root.querySelector<HTMLSelectElement>("#player-side")?.value;
+    if (side === "home" || side === "away") out.simulationSide = side;
     const runs = root.querySelector<HTMLInputElement>("#user-own-runs");
     if (runs) out.userOwnRuns = runs.checked;
     const swap = root.querySelector<HTMLInputElement>("#manual-swap");

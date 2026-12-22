@@ -42,7 +42,7 @@ export const PRE_MATCH_CARD_SECONDS = 5;
 export const MATCH_CARD_FADE_SECONDS = 0.9;
 export const MATCH_CARD_FADE_LEAD = 1.05;
 export const HUD_CARD_RAISE_SECONDS = 20;
-export const HUD_CARD_FADE_SECONDS = 0.9;
+export const HUD_CARD_FADE_SECONDS = 0.34;
 export const AUTOPLAY_IDLE_SECONDS = 60;
 export const AUTOPLAY_NEXT_MATCH_HOLD = 5;
 /** Delay before the simulate / take-over banner appears after kick-off. */

@@ -80,6 +80,11 @@ export class Player {
   touchTimer = 0.3;
   runningTouch = false;
   dribbleFoot = 1;
+  /** Local boot target for the impulse, independent of render frame rate. */
+  touchAge = Infinity;
+  touchForward = 0;
+  touchAcross = 0;
+  turnLean = 0;
   readonly preferredFoot?: "L" | "R";
   reception: import("../ai/PlayerPerception").Reception | null = null;
   tackleCooldown = 0;
@@ -93,6 +98,8 @@ export class Player {
   cornerRally?: { elapsed: number; target: Player | undefined; flank: number };
   slideStartDistance = 0;
   slideFoot = 1;
+  // Direction of a trip over an opponent’s extended leg. Zero for the tackler.
+  tripSide = 0;
   /** After a header — blocks chain-heading the same flight / immediate re-headers. */
   headerCooldown = 0;
   /** Active slide challenge toward the ball. */
@@ -183,7 +190,7 @@ export class Player {
     this.preferredFoot = init.preferredFoot === "left" ? "L" : init.preferredFoot === "right" ? "R" : init.preferredFoot;
     this.attrs = init.attrs;
     this.overall = init.overall;
-    this.energy = new PlayerEnergy(init.attrs.stamina);
+    this.energy = new PlayerEnergy(init.attrs.stamina, init.attrs.balance, init.attrs.composure);
     this.appearance = {
       skinTone: init.appearance?.skinTone ?? 0.55,
       beard: init.appearance?.beard,

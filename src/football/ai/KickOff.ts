@@ -84,7 +84,9 @@ export function applyKickOffShape(players: Player[], kicking: boolean): void {
     p.hasBall = p.sliding = p.sprinting = p.boosting = p.jockeying = false;
     p.shieldSide = p.shieldTime = p.shieldCooldown = p.keeperReset = 0;
     p.touchTimer = 0.3;
-    p.pokeTimer = p.contactLean = p.slideDuration = 0;
+    p.touchAge = Infinity;
+    p.turnLean = 0;
+    p.pokeTimer = p.contactLean = p.tripSide = p.slideDuration = 0;
     p.slideTimer = p.slideRecoverTimer = p.slideRecoverMax = p.tackleCooldown = 0;
     p.kickTimer = p.kickDuration = p.ballControlLockout = p.firstTouchTimer = 0;
     p.jumpTimer = p.getUpTimer = p.diveTimer = p.throwTimer = p.headerCooldown = p.keeperReadTime = 0;

@@ -53,6 +53,17 @@ it("keeps the same power track in place for idle, passing, shooting and losing p
   const draw = () => hud["fillCard"](card, player, match, false);
   draw();
   const meter = card.querySelector<HTMLElement>(".kick-power")!;
+  const energy = card.querySelector<HTMLElement>(".energy")!;
+  Object.assign(player.energy,{ sprintReserve:.1, capacity:.82, canSprint:false });
+  draw();
+  expect(energy.style.getPropertyValue("--stamina")).toBe("75%");
+  expect(energy.style.getPropertyValue("--reserve")).toBe("10%");
+  expect(energy.style.getPropertyValue("--capacity")).toBe("82%");
+  expect(energy.dataset.effort).toBe("rest");
+  Object.assign(player.energy,{ secondWind:true, effortRemaining:.65 });
+  draw();
+  expect(energy.dataset.effort).toBe("late");
+  expect(energy.style.getPropertyValue("--reserve")).toBe("65%");
   expect(meter.hidden).toBe(false);
   expect(meter.dataset.kind).toBe("idle");
   pass = .53;

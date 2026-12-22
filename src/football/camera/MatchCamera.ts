@@ -237,6 +237,8 @@ export class MatchCamera {
   /** Sideline CLOSE/MEDIUM/WIDE zoom: 1 = original framing; higher = closer. */
   viewZoom = DEFAULT_CAMERA_ZOOM;
   private look = new THREE.Vector3();
+  private ballRay = new THREE.Vector3();
+  private inverseView = new THREE.Quaternion();
   private pos = new THREE.Vector3(0, VIEW.MEDIUM.y / DEFAULT_CAMERA_ZOOM, VIEW.MEDIUM.z / DEFAULT_CAMERA_ZOOM);
   // Tracking runs independently of the pose shown during a view change.
   private previous = new THREE.PerspectiveCamera();
@@ -354,6 +356,10 @@ export class MatchCamera {
     } else {
       this.track(dt, ball, focus, state, extras);
     }
+    if (!taker && supportsViewZoom(this.viewMode) &&
+        (state === FootballState.PLAYING || state === FootballState.AUTOPLAY)) {
+      this.keepBallInFrame(ball);
+    }
     this.seedView = false;
     const targetFov = taker ? 50 : VIEW[this.viewMode].fov;
     if (this.transitionDuration > 0) {
@@ -370,6 +376,31 @@ export class MatchCamera {
     }
     this.camera.updateProjectionMatrix();
     this.capture(this.current, this.camera);
+  }
+
+  /** Move the rig parallel to the grass only when the real ball crosses a safe
+   * screen edge. Reserve extra room at the bottom for the radar and controls. */
+  private keepBallInFrame(ball: Ball): void {
+    const camera = this.camera;
+    const ray = this.ballRay.set(ball.x,ball.y,ball.z).sub(camera.position)
+      .applyQuaternion(this.inverseView.copy(camera.quaternion).invert());
+    const tan = Math.tan(THREE.MathUtils.degToRad(Math.min(camera.fov,VIEW[this.viewMode].fov)) / 2);
+    const depth = Math.max(.01,-ray.z);
+    const x = ray.x / (depth*tan*camera.aspect), y = ray.y / (depth*tan);
+    const safeX = THREE.MathUtils.clamp(x,-.79,.79);
+    const safeY = THREE.MathUtils.clamp(y,-.55,.79);
+    if (safeX === x && safeY === y) return;
+    // Intersect the safe edge ray with the horizontal plane through the ball.
+    ray.set(safeX*tan*camera.aspect,safeY*tan,-1).applyQuaternion(camera.quaternion);
+    if (ray.y >= -.05 || ball.y >= camera.position.y) return;
+    const distance = (ball.y-camera.position.y)/ray.y;
+    const dx = ball.x-camera.position.x-ray.x*distance;
+    const dz = ball.z-camera.position.z-ray.z*distance;
+    this.pos.x += dx;
+    this.pos.z += dz;
+    this.look.x += dx;
+    this.look.z += dz;
+    camera.position.copy(this.pos);
   }
 
   private track(dt: number, ball: Ball, focus: Player | null, state: FootballState,

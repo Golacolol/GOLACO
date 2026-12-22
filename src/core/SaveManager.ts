@@ -97,6 +97,7 @@ export interface SavedSettings extends MatchNotifications {
   soccerWalls?: boolean;
   replaysEnabled: boolean;
   broadcastEnabled: boolean;
+  simulationSide?: "home" | "away";
   manualSwap?: boolean;
   userOwnRuns?: boolean;
   switchMode?: import("../football/players/PlayerSelection").SwitchMode;
@@ -226,6 +227,7 @@ export const DEFAULT_SETTINGS: SavedSettings = {
   soccerWalls: true,
   replaysEnabled: false,
   broadcastEnabled: false,
+  simulationSide: "home",
   manualSwap: false,
   userOwnRuns: false,
   notificationsEnabled: false,

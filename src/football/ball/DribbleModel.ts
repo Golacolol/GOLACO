@@ -82,6 +82,7 @@ export function stepDribble(ball: Ball, player: Player, pressureOrOpts: number |
   const rng = opts.rng ?? Math.random;
 
   player.touchTimer -= dt;
+  player.touchAge += dt;
   const dash = dashCarryRisk01(player);
   // Dash kills close control — effective touch quality collapses near top speed.
   const control = clamp(stat01(player.attrs.control) * (1 - dash * 0.62), 0.08, 1);
@@ -183,6 +184,9 @@ export function stepDribble(ball: Ball, player: Player, pressureOrOpts: number |
       const forward = (player.speed*duration + .72-lead)*impulse;
       const lateral = -dx*stride.z + dz*stride.x;
       player.dribbleFoot *= -1;
+      player.touchAge = 0;
+      player.touchForward = dx*fx + dz*fz;
+      player.touchAcross = dx*fz - dz*fx;
       const scatter = (rng()-.5) * (.1 + (1-drib)*.28 + pressure*.32);
       const across = (.14*player.dribbleFoot + scatter-lateral)*impulse;
       ball.vx = stride.x*forward - stride.z*across;
@@ -227,6 +231,12 @@ export function stepDribble(ball: Ball, player: Player, pressureOrOpts: number |
     ball.z += dz*pull;
     if (ball.y < BALL_RADIUS + 0.35) ball.y = BALL_RADIUS;
 
+    if (player.speed > .75 && !receive) {
+      player.dribbleFoot *= -1;
+      player.touchAge = 0;
+      player.touchForward = (ball.x-player.x)*fx + (ball.z-player.z)*fz;
+      player.touchAcross = (ball.x-player.x)*fz - (ball.z-player.z)*fx;
+    }
     const intent = player.speed * (0.88 + dash * 0.3);
     const keep = lerp(0.18, 0.1, magnetMul);
     ball.vx = ball.vx * keep + player.vx * 0.62 + fx * intent * (0.22 + control * 0.1);

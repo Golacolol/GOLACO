@@ -326,3 +326,36 @@ describe("speed burst", () => {
     expect(burst.energy.value).toBeLessThan(sprint.energy.value);
   });
 });
+
+describe("repeated sprint efforts", () => {
+  it.each([30,60,120])("forces a held sprint down to a jog and recovers at rest (%i Hz)", hz => {
+    const runner = make("runner",-49,0,"home");
+    runner.facing = Math.PI/2;
+    let peak = 0;
+    for (let i=0;i<hz*11;i++) {
+      movePlayer(runner,1/hz,1,0,true,false);
+      peak = Math.max(peak, runner.speed);
+    }
+    expect(peak).toBeGreaterThan(8);
+    expect(runner.speed).toBeLessThan(peak*.75);
+    expect(runner.sprinting).toBe(false);
+    expect(runner.energy.canSprint).toBe(false);
+    for (let i=0;i<hz*10;i++) movePlayer(runner,1/hz,0,0,false,false);
+    expect(runner.energy.canSprint).toBe(true);
+    expect(runner.energy.sprintReserve).toBeLessThan(1);
+    expect(runner.energy.value).toBeLessThan(1);
+    expect(runner.energy.value).toBeCloseTo(runner.energy.capacity);
+    movePlayer(runner,1/hz,1,0,true,false);
+    expect(runner.sprinting).toBe(true);
+  });
+
+  it("cuts off a continuous boost and does not charge a stationary player",()=>{
+    const p = make("boost",-40,0,"home");
+    for(let i=0;i<100;i++) movePlayer(p,.05,0,0,true,false,{boost:true});
+    expect(p.energy.sprintReserve).toBe(1);
+    for(let i=0;i<100;i++) movePlayer(p,.05,1,0,true,false,{boost:true});
+    expect(p.boosting).toBe(false);
+    expect(p.sprinting).toBe(false);
+    expect(p.energy.canSprint).toBe(false);
+  });
+});

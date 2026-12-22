@@ -591,7 +591,7 @@ export class Game {
         applyClubNameAppearance(this.save.data.settings);
         this.applyAudioSettings();
         if (this.match) {
-          this.settings.render(this.save.data.settings, this.db.advertising);
+          this.renderMatchOptions();
         } else if (this.menu.panel === "options" && this.menu.optionsSection) {
           this.paintMainMenu();
         } else if (this.settings.isOpen && !this.settings.isEmbedded) {
@@ -615,7 +615,12 @@ export class Game {
   private saveCurrent(): void {
     if (this.settings.isOpen) {
       const prior = this.save.data.settings;
-      const next = { ...prior, ...this.settings.read() };
+      const patch = this.settings.read();
+      if (this.match && patch.simulationSide) {
+        this.match.selectUserSide(patch.simulationSide);
+        if (!this.match.startedInSimulation) delete patch.simulationSide;
+      }
+      const next = { ...prior, ...patch };
       if (next.homePortraitUpright !== prior.homePortraitUpright || next.awayPortraitUpright !== prior.awayPortraitUpright) {
         next.groundCounters = false;
       }
@@ -1444,12 +1449,20 @@ export class Game {
     }
   }
 
+  private renderMatchOptions(): void {
+    const m = this.match;
+    const settings = this.save.data.settings;
+    this.settings.render(m ? { ...settings, simulationSide: m.userSide } : settings, this.db.advertising, {
+      liveFixture: m ? { home: m.home.record.name, away: m.away.record.name, simulation: m.startedInSimulation } : undefined,
+    });
+  }
+
   private openSettings(): void {
     this.menu.hide();
     this.pause.hide();
     this.appState = this.match ? AppState.PAUSED : AppState.SETTINGS;
     if (this.match) this.match.enterPause();
-    this.settings.render(this.save.data.settings, this.db.advertising);
+    this.renderMatchOptions();
     if (!this.match) this.appState = AppState.SETTINGS;
   }
 
@@ -1906,7 +1919,7 @@ export class Game {
     this.preMatchT = 0;
     const fixture = this.pendingFixture ?? this.listedFixture();
     const saved = this.save.data.settings;
-    const userSide = this.userSideFor(fixture);
+    const userSide = autoplay ? saved.simulationSide ?? "home" : this.userSideFor(fixture);
     const userKitChoice = this.practice === "spot" ? "auto" : this.chars.kitChoice;
     this.match = new Match(
       this.scene,
@@ -1967,6 +1980,7 @@ export class Game {
       this.launchMatch();
       return;
     }
+    this.match.showOpeningCrests();
     this.matchCard.show(this.match, "kickoff");
     // Whistle fires once on KICKOFF when play actually starts (not here — avoids a double blast).
   }
@@ -2719,7 +2733,10 @@ export class Game {
     this.preMatchT = 0;
     this.appState = AppState.PRE_MATCH;
     this.spawnAutoplayMatch();
-    if (this.match) this.matchCard.show(this.match, "kickoff");
+    if (this.match) {
+      this.match.showOpeningCrests();
+      this.matchCard.show(this.match, "kickoff");
+    }
   }
 
   /** After FT, return to the main menu so the 60s idle countdown can start another sim. */
@@ -2755,7 +2772,7 @@ export class Game {
       this.db,
       {
         fixture,
-        userSide: "home",
+        userSide: saved.simulationSide ?? "home",
         autoplay: true,
         gameplayMode:
           saved.gameplayMode === "TABLE" || saved.gameplayMode === "FLICK" || saved.gameplayMode === "MITEAM"

@@ -10,7 +10,7 @@ export function recoveryRun(team: Player[], ball: Ball, skip: Set<string>,
   const runners = team.filter(p => !p.isGK && !p.sentOff && !p.celebrating && !p.sliding &&
     !skip.has(p.id) && p.slideRecoverTimer <= 0 && p.kickTimer <= 0 && p.ballControlLockout <= 0)
     .map(p => ({
-      p, speed: topSpeedFromPace(p.attrs.pace, true, false) * p.energy.speedMultiplier * speedMul,
+      p, speed: topSpeedFromPace(p.attrs.pace, p.energy.canSprint, false) * p.energy.speedMultiplier * speedMul,
       delay: (100 - (p.attrs.reactions ?? 60)) * .002,
     }));
   const {x,y,z,vx,vy,vz,spinX,spinY} = ball;

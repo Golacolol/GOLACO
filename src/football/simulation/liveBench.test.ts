@@ -1,4 +1,5 @@
 import { parryBall, longGoalKick, keeperOutletAimPoint } from "../ai/GoalkeeperAI";
+import { stepDribble } from "../ball/DribbleModel";
 import { motionCopy, stepBall } from "../ball/BallPhysics";
 import { SHOT_PEAK } from "../controls/ShotCharge";
 import { GOAL_HEIGHT, GOAL_WIDTH, HALF_LENGTH, HALF_WIDTH } from "../constants";
@@ -368,6 +369,27 @@ describe("watching a live fixture", () => {
     },new EventBus());
   }
 
+  it("places the opening crests on the correct halves and removes them after kickoff", async () => {
+    const m = await watchFixture();
+    try {
+      m.showOpeningCrests();
+      const group = m.stadium.group.getObjectByName("Opening club crests")!;
+      expect(group.children).toHaveLength(2);
+      for (const team of [m.home,m.away]) {
+        expect(group.getObjectByName(team.record.id)!.position.x * team.gk().ownGoalX()).toBeGreaterThan(0);
+      }
+      const crest = group.children[0] as THREE.Mesh<THREE.PlaneGeometry,THREE.MeshBasicMaterial>;
+      const initial = crest.material.opacity;
+      m.startPlay();
+      expect(crest.material.opacity).toBe(initial);
+      for (let i=0;i<36;i++) m.update(1/60,new InputIntent());
+      expect(crest.material.opacity).toBeGreaterThan(0);
+      expect(crest.material.opacity).toBeLessThan(initial);
+      for (let i=0;i<45;i++) m.update(1/60,new InputIntent());
+      expect(group.parent).toBeNull();
+    } finally { m.dispose(); }
+  });
+
   it("opens both Formation cards, pins them through a focus change and flips back", async () => {
     const m = await watchFixture();
     try {
@@ -391,6 +413,8 @@ describe("watching a live fixture", () => {
         card.click();
         expect(card.dataset.face).toBe("front");
         button.click();
+        expect(sheet.classList.contains("fade-out")).toBe(true);
+        hud["syncSheets"](performance.now()+400);
         expect(sheet.hidden).toBe(true);
       }
     } finally { m.dispose(); }
@@ -1296,6 +1320,30 @@ describe("watching a live fixture", () => {
     } finally {m.dispose();}
   });
 
+  it("reaches with alternating boots on dribble impulses and leans into cuts",async()=>{
+    const m = await watchFixture();
+    try {
+      const p = m.home.players[5], rig = p.mesh!.userData.rig;
+      Object.assign(p,{x:0,z:0,vx:0,vz:7,facing:0,prevFacing:0,sprinting:true,hasBall:true});
+      for (const boot of ["right","left"]) {
+        p.touchTimer = 0;
+        m.ball.reset(0,.7);
+        m.ball.vz = 7;
+        expect(stepDribble(m.ball,p,{pressure:0,dt:1/60,rng:()=>.5})).toBe("keep");
+        expect(p.touchAge).toBe(0);
+        const ball = [m.ball.x,m.ball.z,m.ball.vz];
+        updatePlayerAnimation(p,1/60,0);
+        const hip=rig[boot+"Leg"].rotation.x;
+        const knee=rig[boot+"Calf"].rotation.x;
+        expect(-.43*Math.sin(hip)-.38*Math.sin(hip+knee)).toBeGreaterThan(.36);
+        expect([m.ball.x,m.ball.z,m.ball.vz]).toEqual(ball);
+      }
+      p.prevFacing = -.1;
+      updatePlayerAnimation(p,1/60,1/60);
+      expect(p.turnLean).toBeLessThan(0);
+    } finally { m.dispose(); }
+  });
+
   it("shows for a pass without breaking stride and lowers the arm when marked",async()=>{
     const m=await watchFixture();
     try {
@@ -1868,6 +1916,94 @@ describe("watching a live fixture", () => {
         expect(stadium.group.getObjectByName(side+" manager")!.visible).toBe(true);
       }
     } finally { match.dispose(); }
+  });
+
+  it("keeps the chosen side across simulation takeovers and switches only on request", async () => {
+    const m = await watchFixture();
+    try {
+      m.startPlay();
+      m.state = FootballState.AUTOPLAY;
+      m["takePossession"](m.away.players[6]);
+      m.controlled = m.away.players[6]; // stale selection from a previous fixture
+      const move = Object.assign(new InputIntent(), { moveX: 1, anyGameplay: true });
+      m.updateWatchControl(1/60,move);
+      expect(m.controlled.side).toBe("home");
+      m.enterPause();
+      m.selectUserSide("away");
+      expect(m.controlled).toBe(m.possessing);
+      m.leavePause();
+      m.updateWatchControl(10,new InputIntent());
+      expect(m.autoplay).toBe(true);
+      m["takePossession"](m.home.players[5]);
+      m.updateWatchControl(1/60,move);
+      expect(m.controlled.side).toBe("away");
+      expect(m.userSide).toBe("away");
+      m.selectUserSide("home");
+      expect(m.controlled).toBe(m.possessing);
+    } finally { m.dispose(); }
+  });
+
+  it("keeps opponent keeper distribution independent of user pass input", async () => {
+    const m = await watchFixture();
+    try {
+      m.startPlay();
+      m.state = FootballState.PLAYING;
+      m.autoplay = false;
+      const keeper = m.away.gk();
+      m["takePossession"](keeper);
+      keeper.keeperAtFeet = true;
+      m["handleActions"](Object.assign(new InputIntent(),{pass:true}),1/60);
+      expect(m.possessing).toBe(keeper);
+      expect(m.stats.passes).toBe(0);
+    } finally { m.dispose(); }
+  });
+
+  it("keeps a runner upright on a ball-only slide and refuses an out-of-reach clearance", async () => {
+    const m = await watchFixture();
+    try {
+      m.startPlay();
+      m.state = FootballState.PLAYING;
+      const p = m.home.players[4], victim = m.away.players[5];
+      Object.assign(p,{x:0,z:0,slideDuration:.5,slideDirX:1,slideDirZ:0});
+      Object.assign(victim,{x:1.6,z:1});
+      m["takePossession"](victim);
+      m["applySlideOutcome"](p,victim,"CLEAN_WIN");
+      m["endSlide"](p,false);
+      expect(victim.tripSide).toBe(0);
+      expect(victim.slideRecoverTimer).toBe(0);
+      m["clearOwner"]();
+      Object.assign(m.ball,{x:3,y:.11,z:0});
+      expect(m["tryGroundClearance"](p,Object.assign(new InputIntent(),{pass:true}))).toBe(false);
+    } finally { m.dispose(); }
+  });
+
+  it.each(["pass","shoot"] as const)("trips the carrier on contact and clears with %s before getting up", async action => {
+    const m = await watchFixture();
+    try {
+      m.startPlay();
+      m.state = FootballState.PLAYING;
+      m.autoplay = false;
+      const p = m.home.players[5], victim = m.away.players[5];
+      Object.assign(p,{x:0,z:0,slideDuration:.5,slideDirX:1,slideDirZ:0});
+      Object.assign(victim,{x:.85,z:.1});
+      m["takePossession"](victim);
+      m["applySlideOutcome"](p,victim,"CLEAN_WIN");
+      m["endSlide"](p,false);
+      expect(victim.tripSide).not.toBe(0);
+      for (let i=0;i<13;i++) {
+        m["updateSlides"](1/60);
+        updatePlayerAnimation(victim,1/60,i/60);
+      }
+      expect(victim.mesh!.userData.rig.bodyRoot.position.y).toBeLessThan(-.3);
+      Object.assign(m.ball,{x:.6,y:.11,z:0});
+      m.update(1/60,Object.assign(new InputIntent(),{[action]:true}));
+      expect(p.slideRecoverTimer).toBeGreaterThan(0);
+      expect(m.possessing).toBeNull();
+      expect(m.ball.lastTouchId).toBe(p.id);
+      expect(m.ball.vx*p.attackSign).toBeGreaterThan(5);
+      expect(m.passTargetId).toBeNull();
+      expect(m.stats.shots+m.stats.passes).toBe(0);
+    } finally { m.dispose(); }
   });
 
   it("leads with the boot, cannot slide through a high ball and recovers", async () => {

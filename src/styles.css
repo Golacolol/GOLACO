@@ -231,11 +231,28 @@ html, body, #app { margin: 0; height: 100%; overflow: hidden; background: #04110
   z-index: 13;
   pointer-events: auto;
   color: var(--paper);
-  transition: opacity 0.9s ease, transform 0.22s ease-out;
+  overflow: hidden;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
 }
 .hud-home-slot .hud-player-sheet { left: 0; transform-origin: bottom left; }
 .hud-opp-slot .hud-player-sheet { right: 0; transform-origin: bottom right; }
-.hud-player-sheet .player-card { cursor: pointer; }
+/* Slide the complete card behind the details bar. Its inner face rotates independently. */
+.hud-player-sheet .player-card {
+  cursor: pointer;
+  transition: transform .32s cubic-bezier(.2,.72,.26,1);
+}
+.hud-player-sheet .player-card:focus:not(:focus-visible) { outline: none; }
+.hud-player-sheet .player-card:focus-visible { outline: 2px solid var(--gold); outline-offset: -3px; }
+.hud-player-sheet img { -webkit-user-drag: none; }
+.hud-player-sheet:not(.fade-out) .player-card { animation: hud-drawer-open .34s cubic-bezier(.2,.72,.26,1); }
+@keyframes hud-drawer-open { from { transform: translateY(101%); } to { transform: translateY(0); } }
+.hud-player-sheet.fade-out .player-card { transform: translateY(101%); }
+@media (prefers-reduced-motion: reduce) {
+  .hud-player-sheet .player-card, .hud-player-sheet:not(.fade-out) .player-card,
+  .hud-player-sheet .player-card-inner { animation: none; transition: none; }
+}
 @media (max-height: 510px), (max-width: 600px) {
   .hud-player-sheet { scale: .78; }
 }
@@ -247,8 +264,6 @@ html, body, #app { margin: 0; height: 100%; overflow: hidden; background: #04110
 }
 .hud-player-sheet[hidden] { display: none !important; }
 .hud-player-sheet.fade-out {
-  opacity: 0;
-  transform: translateY(10px);
   pointer-events: none;
 }
 .hud-card .kit-marker {
@@ -314,8 +329,35 @@ html, body, #app { margin: 0; height: 100%; overflow: hidden; background: #04110
   white-space: nowrap;
 }
 .hud-card .ovr { color: #9fe7b8; font-size: 11px; }
-.hud-card .energy { height: 5px; background: #133; margin: 3px 0; border-radius: 99px; overflow: hidden; }
-.hud-card .energy span { display: block; height: 100%; background: linear-gradient(90deg, #1d8a4a, #7dffb0); }
+/* Shared footprint for match stamina, recoverable sprint and current pace. */
+.hud-card .energy {
+  position: relative;
+  display: grid;
+  grid-template-rows: 4px 3px;
+  gap: 1px;
+  margin: 2px 0;
+  border-radius: 2px;
+  overflow: hidden;
+  background: #06141b;
+  --sprint-color: #53d6ee;
+}
+.hud-card .energy span {
+  background: linear-gradient(to right, #69ec96 var(--stamina), #28513e var(--stamina) var(--capacity), #303438 var(--capacity));
+}
+.hud-card .energy i {
+  background: linear-gradient(to right, var(--sprint-color) var(--reserve), var(--sprint-track, #213945) var(--reserve));
+}
+.hud-card .energy::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 clamp(0px, var(--pace), calc(100% - 2px));
+  width: 2px;
+  background: white;
+  box-shadow: 0 0 0 1px #02111988;
+}
+.hud-card .energy[data-effort="rest"] { --sprint-color: #ff785d; --sprint-track: #733327; }
+.hud-card .energy[data-effort="burst"] { --sprint-color: #ff9e3d; }
+.hud-card .energy[data-effort="late"] { --sprint-color: #ffda62; }
 .kick-power {
   height: 6px;
   border-radius: 99px;
@@ -344,7 +386,7 @@ html, body, #app { margin: 0; height: 100%; overflow: hidden; background: #04110
 }
 .kick-power.hot span { background: #ff6457; }
 @media (max-width: 980px), (max-height: 540px) {
-  .hud-card .energy { margin: 2px 0; height: 4px; }
+  .hud-card .energy { margin: 1px 0; grid-template-rows: 3px 2px; }
   .kick-power { height: 4px; }
 }
 .hud-card .stats {
@@ -4010,7 +4052,7 @@ select.formation-chip.formation-select option {
   background: #0c1f14;
   cursor: pointer;
 }
-.energy span.boost { background: linear-gradient(90deg, #c45a12, #ffb347); }
+
 
 .editor-card.wide { min-width: min(920px, 94vw); max-height: 80vh; overflow: auto; }
 .editor-card label { display: block; margin: 10px 0; }

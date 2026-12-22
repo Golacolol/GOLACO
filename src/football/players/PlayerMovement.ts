@@ -1,6 +1,6 @@
 import { shielding } from "./Shield";
 import { normalize2, stat01 } from "../../core/math";
-import { HALF_LENGTH, HALF_WIDTH, SPEED_BURST_DRAIN, SPEED_BURST_MIN_ENERGY, SPEED_BURST_SPEED_MUL } from "../constants";
+import { HALF_LENGTH, HALF_WIDTH, SPEED_BURST_DRAIN, SPEED_BURST_SPEED_MUL } from "../constants";
 import { applyFacingHints, moveFacingHint, type FacingHint } from "./FacingControl";
 import type { Player } from "./Player";
 
@@ -58,7 +58,6 @@ export function movePlayer(
 ): void {
   if (player.sentOff) return;
   if (player.sliding) return;
-  if (player.sliding) return;
   if (player.slideRecoverTimer > 0) {
     player.slideRecoverTimer = Math.max(0, player.slideRecoverTimer - dt);
     player.vx *= Math.pow(0.12, dt);
@@ -79,9 +78,9 @@ export function movePlayer(
   let intent = arrived ? { x: 0, z: 0 } : normalize2(dirX, dirZ);
   intent = deflectFromBoundary(player, intent);
   const hasIntent = !arrived && Math.hypot(intent.x, intent.z) > 0.05;
-  const wantBoost = !!(extras?.boost && !jockey && !player.isGK && player.energy.value > SPEED_BURST_MIN_ENERGY);
+  const wantBoost = !!(extras?.boost && hasIntent && player.energy.canBoost && !jockey && !player.isGK);
   player.boosting = wantBoost;
-  player.sprinting = ((sprint && hasIntent) || (wantBoost && hasIntent)) && !jockey && !player.isGK;
+  player.sprinting = (sprint || !!extras?.boost) && hasIntent && player.energy.canSprint && !jockey && !player.isGK;
   player.jockeying = jockey && !player.isGK;
 
   const pace = player.attrs.pace;
@@ -119,17 +118,6 @@ export function movePlayer(
     player.energy.accelMultiplier *
     (extras?.accelMul ?? 1) *
     (wantBoost && hasIntent ? 1.18 : 1);
-  // Tired players stop committing to sprint even when the stick asks for it.
-  if (player.sprinting && player.energy.sprintWillingness < 0.48) {
-    player.sprinting = false;
-    max = topSpeedFromPace(pace, false, player.jockeying, extras?.hasBall && player.jockeying);
-    max *= player.energy.speedMultiplier;
-    if (player.isGK) max *= 0.92;
-    max *= extras?.speedMul ?? 1;
-    max *= extras?.grip ?? 1;
-    if (player.jockeying && (extras?.hasBall ?? player.hasBall)) max *= 0.9;
-  }
-
   const targetVx = intent.x * max;
   const targetVz = intent.z * max;
   const prevSpeed = player.speed;
@@ -185,7 +173,7 @@ export function movePlayer(
   let intensity = energyIntensity(player, extras?.hasBall ?? player.hasBall, extras?.pressure ?? 0) * (extras?.drainMul ?? 1);
   if (bracing) intensity += .68 + .09*player.speed;
   if (wantBoost) intensity = SPEED_BURST_DRAIN * (extras?.drainMul ?? 1);
-  player.energy.update(dt, intensity, wantBoost ? 0.08 : 0.12, extras?.matchDrainScale ?? 1);
+  player.energy.movement(dt, intensity, player.sprinting, wantBoost, extras?.matchDrainScale ?? 1);
   player.tackleCooldown = Math.max(0, player.tackleCooldown - dt);
 }
 

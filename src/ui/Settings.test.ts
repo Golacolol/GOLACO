@@ -63,12 +63,12 @@ it("keeps notification choices across tabs with the master off", () => {
 
 it("round-trips X and Y switching from mobile settings", () => {
   const menu = new SettingsMenu(document.createElement("div"), true);
-  menu.render(DEFAULT_SETTINGS, [], {section:"controls"});
+  menu.render(DEFAULT_SETTINGS, [], {section:"player"});
   const mode = menu.root.querySelector<HTMLSelectElement>("#switch-mode")!;
   expect(mode.value).toBe("nearest");
   mode.value = "role";
   expect(menu.read().switchMode).toBe("role");
-  menu.render({...DEFAULT_SETTINGS,...menu.read()}, [], {section:"controls"});
+  menu.render({...DEFAULT_SETTINGS,...menu.read()}, [], {section:"player"});
   expect(menu.root.querySelector<HTMLSelectElement>("#switch-mode")!.value).toBe("role");
 });
 
@@ -85,7 +85,7 @@ it("swaps Save and Reset in the options card and menu panel", () => {
 
 it("defaults User Own Runs to assisted and saves manual control", () => {
   const menu = new SettingsMenu(document.createElement("div"), true);
-  menu.render(DEFAULT_SETTINGS, [], { section: "controls" });
+  menu.render(DEFAULT_SETTINGS, [], { section: "player" });
   const runs = () => menu.root.querySelector<HTMLInputElement>("#user-own-runs")!;
   const swap = () => menu.root.querySelector<HTMLInputElement>("#manual-swap")!;
   expect(swap().checked).toBe(false);
@@ -93,7 +93,7 @@ it("defaults User Own Runs to assisted and saves manual control", () => {
   expect(runs().checked).toBe(false);
   runs().click();
   expect(menu.read().userOwnRuns).toBe(true);
-  menu.render({ ...DEFAULT_SETTINGS, ...menu.read() }, [], { section: "controls" });
+  menu.render({ ...DEFAULT_SETTINGS, ...menu.read() }, [], { section: "player" });
   expect(runs().checked).toBe(true);
   expect(swap().checked).toBe(true);
 });
@@ -120,4 +120,15 @@ it("saves the mirrored touch layout and restores it in the embedded controls pan
   const embedHost = document.createElement("div");
   menu.render(saved, [], { section: "controls", embedHost });
   expect(embedHost.querySelector<HTMLInputElement>("#mirror-touch-controls")!.checked).toBe(true);
+});
+
+it("defaults to Home and keeps a new simulation side across tabs", () => {
+  const menu = new SettingsMenu(document.createElement("div"));
+  menu.render(DEFAULT_SETTINGS, [], { section: "player" });
+  const side = menu.root.querySelector<HTMLSelectElement>("#player-side")!;
+  expect(side.value).toBe("home");
+  side.value = "away";
+  menu.root.querySelector<HTMLButtonElement>('[data-options-tab="controls"]')!.click();
+  expect(menu.root.querySelector("#player-side")).toBeNull();
+  expect(menu.read().simulationSide).toBe("away");
 });

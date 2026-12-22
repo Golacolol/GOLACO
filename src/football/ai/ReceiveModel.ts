@@ -50,7 +50,7 @@ export function planReceiveRun(
   const ground = Math.hypot(ball.vx, ball.vz);
   const baseMul = opts?.speedMul ?? 1;
   const jog = topSpeedFromPace(receiver.attrs.pace, false, false) * baseMul * receiver.energy.speedMultiplier;
-  const sprint = topSpeedFromPace(receiver.attrs.pace, true, false) * baseMul * receiver.energy.speedMultiplier;
+  const sprint = topSpeedFromPace(receiver.attrs.pace, receiver.energy.canSprint, false) * baseMul * receiver.energy.speedMultiplier;
   if (opts?.through && ball.vx * receiver.attackSign > 1) {
     const run = throughRun(receiver, ball, sprint, opts.frictionMul);
     if (run) return { ...run, sprint: true, speedMul: baseMul * run.speedMul, accelMul: 1.05 };

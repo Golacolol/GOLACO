@@ -25,7 +25,7 @@ describe("match overlay card", () => {
   });
 });
 
-it.each([true, false])("keeps the scorer and shows the keyboard prompt only on desktop, mobile=%s", mobile => {
+it.each([true, false])("keeps the scorer and hides the keyboard prompt on all devices, mobile=%s", mobile => {
   const card = new MatchCard(document.createElement("div"), mobile);
   const team = (name: string) => ({ record: { id: name, name, abbreviation: name }, kit: { shirt: "#005533" } });
   card.show({
@@ -34,7 +34,7 @@ it.each([true, false])("keeps the scorer and shows the keyboard prompt only on d
     clock: { duration: 90 },
   } as unknown as import("../football/Match").Match, "goal");
   expect(card.root.textContent).toContain("Smith");
-  expect(card.root.textContent?.includes("Enter / Space to continue")).toBe(!mobile);
+  expect(card.root.textContent?.includes("Enter / Space to continue")).toBe(false);
 });
 
 it("opens the live score for five seconds and never closes a subsequent goal card", () => {

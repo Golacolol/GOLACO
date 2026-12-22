@@ -1222,6 +1222,28 @@ function animateTarget(player: Player, dt: number, _time: number): void {
     const flat = player.slideDuration > 0 ? slideFlat01(player.sliding, progress, recovery) : 0;
     player.y = mesh.position.y = 0;
     mesh.rotation.z = mesh.rotation.x = 0;
+    const sweep = player.kickTimer > 0 && !player.kickDuration
+      ? Math.sin(Math.PI * clamp(player.kickTimer/.23, 0, 1)) : 0;
+    if (player.tripSide) {
+      // Pitch over the trapped leg, brace with the hands, then bring one knee underneath.
+      const ease = THREE.MathUtils.smoothstep;
+      const down = ease(recovery, 0, .29) * (1-ease(recovery, .49, 1));
+      const plant = ease(recovery, .3, .58) * (1-ease(recovery, .67, 1));
+      const right = player.tripSide > 0;
+      rig.bodyRoot.position.y = -.69*down - .11*plant;
+      rig.torso.rotation.z = .34*player.tripSide*down;
+      rig.torso.rotation.y = -.24*player.tripSide*plant;
+      rig.leftArm.rotation.z -= .43*down;
+      rig.rightArm.rotation.z += .43*down;
+      const brace = -.76*down - .26*plant;
+      const tucked = -.55*down - .91*plant;
+      const free = .55*down - .82*sweep;
+      poseLimbs({la:brace,ra:brace,lf:.47*down,rf:.47*down,
+        ll:right ? free : tucked,rl:right ? tucked : free,
+        lc:right ? .91*down : 1.6*down,rc:right ? 1.6*down : .91*down,
+        lean:1.12*down-.26*plant,headPitch:-.46*down});
+      return;
+    }
     if (!player.slideDuration) {
       // Stumble after contact or a cancelled tackle, without a full slide.
       const buckle = 1 - recovery;
@@ -1237,7 +1259,7 @@ function animateTarget(player: Player, dt: number, _time: number): void {
     rig.torso.rotation.y = player.slideFoot * .32 * flat;
     rig.torso.rotation.z = player.slideFoot * .24 * flat;
     const extension = player.sliding ? bootExtension(progress) : flat;
-    const lead = -1.38 * extension, trail = -1.84 * flat - .26 * plant;
+    const lead = -1.38 * extension - .48*sweep, trail = -1.84 * flat - .26 * plant;
     rig.leftArm.rotation.z -= (right ? .69 : .31) * flat;
     rig.rightArm.rotation.z += (right ? .31 : .69) * flat;
 

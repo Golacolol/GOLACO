@@ -707,7 +707,7 @@ describe("MainMenu LEAGUE mode button", () => {
     expect(menu.panel).toBe("options");
     expect(menu.optionsSection).toBeNull();
     expect(menu.root.querySelector('[data-options-section="match"]')?.textContent).toContain("Match Settings");
-    expect(menu.root.querySelectorAll("[data-options-section]").length).toBe(7);
+    expect(menu.root.querySelectorAll("[data-options-section]").length).toBe(8);
     expect(menu.root.querySelector('[data-options-section="notifications"]')?.textContent).toContain("Notifications");
 
     menu.openOptionsSection("controls");
