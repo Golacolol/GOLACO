@@ -6,7 +6,6 @@ import {
   listProfileAttrSpokes,
   type ProfileAxes,
   type ProfileAttrSpoke,
-  type ProfileAxisId,
 } from "../football/players/PlayerStats";
 import type { PlayerAttributes } from "../data/schema";
 import { titleAttr } from "./infoOverlays";
@@ -93,21 +92,6 @@ function radarSvg(opts: {
   return `<svg class="profile-hex-svg ${className}" viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" aria-hidden="true">${rings}${spokes}${shape}${labelHtml}</svg>`;
 }
 
-/**
- * Hex radar shape for the formation / player card.
- * Detail mode uses bar rows instead — keep the same outer footprint via profileStatsBlock.
- */
-export function profileHexSvg(axes: ProfileAxes, size = 132): string {
-  return radarSvg({
-    values: PROFILE_AXIS_IDS.map((id) => axes[id]),
-    labels: PROFILE_AXIS_IDS.map((id) => PROFILE_AXIS_SHORT[id]),
-    size,
-    className: "profile-hex-six",
-    showLabels: true,
-    labelClass: "profile-hex-label",
-  });
-}
-
 /** N-gon of every registered attribute — same box size as the six-axis hex. */
 export function profileFullSvg(spokes: ProfileAttrSpoke[], size = 132): string {
   const list = spokes.length >= 3 ? spokes : [{ key: "pace" as const, short: "—", label: "—", value: 1 }];
@@ -123,14 +107,6 @@ export function profileFullSvg(spokes: ProfileAttrSpoke[], size = 132): string {
   });
 }
 
-/** Six axis bars — classic player-details layout. */
-export function profileDetailRows(axes: ProfileAxes): string {
-  return PROFILE_AXIS_IDS.map((id: ProfileAxisId) => {
-    const v = axes[id];
-    return `<div><span>${PROFILE_AXIS_LABELS[id].toUpperCase()}</span><b>${v}</b><i style="width:${v}%"></i></div>`;
-  }).join("");
-}
-
 /**
  * Toggleable hex ↔ full N-gon ↔ bars — one fixed footprint so the panel does not jump.
  */
@@ -139,16 +115,26 @@ export function profileStatsBlock(
   opts?: { compact?: boolean; mode?: ProfileStatsMode; size?: number },
 ): string {
   const axes = deriveProfileAxes(attrs);
+  // Show specialist ratings in the same footprint as the outfield summary.
+  const keeper = listProfileAttrSpokes(attrs).filter(s => s.key.startsWith("gk"));
+  const summary = keeper.length
+    ? [...keeper.map(s => ({ ...s, label: s.label.replace(/^GK /, "") })),
+       { short: PROFILE_AXIS_SHORT.mental, label: PROFILE_AXIS_LABELS.mental, value: axes.mental }]
+    : PROFILE_AXIS_IDS.map(id => ({ short: PROFILE_AXIS_SHORT[id], label: PROFILE_AXIS_LABELS[id], value: axes[id] }));
   const mode: ProfileStatsMode = opts?.mode ?? "hex";
   const compact = opts?.compact ? " profile-stats-compact" : "";
   const size = opts?.size ?? (opts?.compact ? 168 : 188);
   let body: string;
   if (mode === "hex") {
-    body = profileHexSvg(axes, size);
+    body = radarSvg({
+      values: summary.map(s => s.value), labels: summary.map(s => s.short),
+      size, className: "profile-hex-six", showLabels: true, labelClass: "profile-hex-label",
+    });
   } else if (mode === "full") {
     body = profileFullSvg(listProfileAttrSpokes(attrs), size);
   } else {
-    body = `<div class="char-stats ${opts?.compact ? "char-stats-compact " : ""}profile-detail-bars">${profileDetailRows(axes)}</div>`;
+    body = `<div class="char-stats ${opts?.compact ? "char-stats-compact " : ""}profile-detail-bars">${summary.map(({label, value}) =>
+      `<div><span>${label.toUpperCase()}</span><b>${value}</b><i style="width:${value}%"></i></div>`).join("")}</div>`;
   }
   return `<div class="profile-stats${compact}" data-char="profile-toggle" data-mode="${mode}" data-size="${size}"${titleAttr(profileModeTitle(mode))} role="button" tabindex="0" style="width:${size}px;height:${size}px">
     ${body}

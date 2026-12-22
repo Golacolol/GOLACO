@@ -100,6 +100,7 @@ export function startDive(player: Player, side: number, duration: number): void 
     player.diveTimer = Math.min(player.diveTimer, d * 0.85);
     return;
   }
+  player.smothering = false;
   player.diveDuration = d;
   player.diveTimer = d;
 }
@@ -166,6 +167,7 @@ export function advanceKeeperPose(p: Player, dt: number) {
     p.vx = p.vz = 0;
   }
   p.getUpTimer = Math.max(0,p.getUpTimer-dt);
+  if (!p.getUpTimer) p.smothering = false;
 }
 
 /** Height of the chest above the ground as the keeper rolls onto one knee. */

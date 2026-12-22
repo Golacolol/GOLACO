@@ -1,3 +1,4 @@
+import { resolveAttributes } from "../football/players/PlayerStats";
 /** @vitest-environment jsdom */
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -482,7 +483,7 @@ describe("character select", () => {
     expect(view.current().player.name).toBe("Ryan Hardie Esq");
     if (pace) expect(view.current().player.pace).toBe(91);
     expect(view.current().player.acceleration).toBeUndefined();
-    expect(view.current().attrs.acceleration).toBe(91);
+    expect(view.current().attrs.acceleration).toBe(resolveAttributes(view.current().player).acceleration);
     expect(view.root.querySelector(".player-card-edit-panel")).toBeNull();
     expect(view.root.querySelector('[data-char="card-edit"]')?.textContent).toBe("EDIT");
   });

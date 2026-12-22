@@ -205,7 +205,8 @@ html, body, #app { margin: 0; height: 100%; overflow: hidden; background: #04110
   padding: 6px 8px 7px;
   border-radius: 8px;
   display: grid;
-  grid-template-columns: 48px minmax(0, 1fr);
+  --hud-marker-size: 48px;
+  grid-template-columns: var(--hud-marker-size) minmax(0, 1fr);
   gap: 8px;
   align-items: center;
   min-width: 0;
@@ -266,49 +267,30 @@ html, body, #app { margin: 0; height: 100%; overflow: hidden; background: #04110
 .hud-player-sheet.fade-out {
   pointer-events: none;
 }
-.hud-card .kit-marker {
-  --marker-size: 48px;
+/* Use the same square for a PNG and its shirt-back fallback. */
+.hud-card .kit-marker,
+.hud-card .kit-marker .portrait {
   display: block;
-  aspect-ratio: 1;
   box-sizing: border-box;
-  width: var(--marker-size);
-  height: var(--marker-size);
+  width: var(--hud-marker-size);
+  height: var(--hud-marker-size);
+  min-height: var(--hud-marker-size);
+  aspect-ratio: 1;
+  margin: 0;
 }
 .hud-card .kit-marker .portrait {
-  width: 100%;
-  height: 100%;
-  margin: 0;
-  box-sizing: border-box;
   background: var(--hud-primary);
   border: 2px solid #000000dd;
-  border-radius: calc(var(--marker-size) * .14);
+  border-radius: calc(var(--hud-marker-size) * .14);
   box-shadow: 0 2px 5px #0006;
   overflow: hidden;
 }
 .hud-card .kit-marker .portrait-badge-kit {
-  width: 100%;
-  height: 100%;
+  display: grid;
+  grid-template: minmax(0,1fr) / minmax(0,1fr);
   border-radius: 0;
-  box-sizing: border-box;
-  padding: 0 1px;
-  gap: 2px;
-  background-image: linear-gradient(160deg,#ffffff12,transparent 50%,#0002) !important;
-  font-family: "Oswald", "Arial Narrow", Impact, sans-serif;
-}
-.hud-card .kit-marker .portrait-badge-kit .num {
-  color: inherit;
-  font-size: calc(var(--marker-size) * .55);
-  font-weight: 800;
-  letter-spacing: -.02em;
-  line-height: .95;
-}
-.hud-card .kit-marker .portrait-badge-kit .sur {
-  width: 100%;
-  height: auto;
-  flex: none;
-  margin: 0;
   padding: 0;
-  letter-spacing: .03em;
+  background-image: linear-gradient(160deg,#ffffff12,transparent 50%,#0002) !important;
 }
 .hud-card .kit-marker-caption { display: none; }
 .hud-card .row {
@@ -456,9 +438,8 @@ html, body, #app { margin: 0; height: 100%; overflow: hidden; background: #04110
   .hud-card {
     padding: 5px 6px 6px;
     gap: 6px;
-    grid-template-columns: 40px minmax(0, 1fr);
+    --hud-marker-size: 40px;
   }
-  .hud-card .kit-marker-hud { --marker-size: 40px; }
   .hud-card .row { font-size: 11px; gap: 5px; }
   .hud-card .stats { font-size: 9px; }
 }
@@ -2200,11 +2181,13 @@ select.formation-chip.formation-select option {
   min-height: 0;
   font-family: "Oswald", "Arial Narrow", sans-serif;
 }
+.hud-card .kit-marker .roster-kit .sur,
 .team-roster-card .kit-marker-roster .roster-kit .sur {
   font-size: 18px;
   font-weight: 700;
   letter-spacing: 0;
 }
+.hud-card .kit-marker .roster-kit .num,
 .team-roster-card .kit-marker-roster .roster-kit .num {
   font-size: 62px;
   font-weight: 800;
@@ -2457,6 +2440,7 @@ select.formation-chip.formation-select option {
   cursor: pointer;
 }
 .player-card-team {
+  justify-self: center;
   grid-column: 2;
   grid-row: 1 / span 2;
   align-self: center;
@@ -2858,7 +2842,9 @@ select.formation-chip.formation-select option {
   font-size: 11px;
   letter-spacing: 0.03em;
 }
+.player-card-rating-row small { font-size: .8em; font-weight: 500; color: #aac8ba; }
 .player-card-rating-row b {
+  white-space: nowrap;
   color: var(--gold);
   font-variant-numeric: tabular-nums;
 }

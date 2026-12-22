@@ -18,7 +18,13 @@ import {
   resolveAttributesDetailed,
   validatePlayerAttributes,
 } from "./PlayerStats";
-import { shouldAiSlideTackle } from "./TackleModel";
+import { reactionDelay, tendencies } from "../ai/PlayerPerception";
+import { aerialContestReach } from "../ball/AerialContest";
+import { computePressure } from "./PressureModel";
+import { contactResistance } from "./PlayerMovement";
+import { selectSetPieceTaker } from "./PlayerSelection";
+import { penaltyScatter } from "../ball/TimedStrike";
+import { buildTackleContext, slideSkill, shouldAiSlideTackle } from "./TackleModel";
 
 const core = {
   pace: 70,
@@ -324,4 +330,67 @@ describe("attribute model V1", () => {
     expect(list[0]?.id).toBe("legacy");
     expect(list[0]?.inferred.length).toBeGreaterThan(0);
   });
+});
+
+describe("isolated rating calibration", () => {
+  const base = resolveAttributes(record());
+  const levels = [50, 70, 90];
+  it("separates top speed from the first step", () => {
+    expect(levels.map(v => +topSpeedFromPace(v, true, false).toFixed(3))).toEqual([8.175, 8.825, 9.475]);
+    expect(levels.map(v => +accelFromAttrs(70, v, false).toFixed(1))).toEqual([17.1, 19.5, 21.9]);
+  });
+  const opponent = makePlayer(base,"CM","away");
+  opponent.z = 4;
+  const tackle = (p: Player) => slideSkill(buildTackleContext(p,opponent,{x:0,z:1},.5,true));
+  const effects: Partial<Record<keyof PlayerAttributes, (p: Player) => number>> = {
+    defending: tackle,
+    tackling: tackle,
+    penalties: p => -penaltyScatter(p.attrs.penalties!/100, p.attrs.composure/100),
+    strength: p => contactResistance(p,1,0),
+    balance: p => contactResistance(p,1,0),
+    agility: p => turnRateFromAttrs(p.attrs.agility!,5,false),
+    stamina: p => {
+      let frames = 0;
+      while (p.energy.canSprint && frames < 3600) { p.energy.update(1/60,.9); frames++; }
+      return frames;
+    },
+    jumping: p => aerialContestReach(p,8).yMax,
+    vision: p => -reactionDelay(p,.5,false),
+    reactions: p => -reactionDelay(p,.5,false),
+    concentration: p => -reactionDelay(p,.5,false),
+    form: p => -computePressure(p,[opponent]).value,
+    composure: p => -computePressure(p,[opponent]).value,
+    control: p => -computePressure(p,[opponent]).value,
+    dribbling: p => tendencies(p).dribbler,
+    attackingAwareness: p => tendencies(p).poacher,
+    defensiveAwareness: p => closeDownRange(p),
+    aggression: p => closeDownRange(p),
+    shotPower: p => computeShot({attrs:p.attrs, distance:10, pressure:0, bodyAlignment:1, energy:1, hold01:.25}).power,
+    setPieces: p => [60,80].filter(setPieces => selectSetPieceTaker(
+      [p,makePlayer({...base,setPieces})],"home",0,0) === p).length,
+  };
+  for (const [key, measure] of Object.entries(effects)) {
+    it("improves the corresponding gameplay response for "+key, () => {
+      const values = levels.map(v => measure(makePlayer({...base,[key]:v})));
+      expect(values[0]).toBeLessThan(values[1]);
+      expect(values[1]).toBeLessThan(values[2]);
+    });
+  }
+  it.each(["passing","longPassing","crossing","finishing","heading","longShots","shooting"] as const)(
+    "reduces execution error with higher %s under identical pressure", key => {
+      const random = vi.spyOn(Math,"random").mockReturnValue(.75);
+      try {
+        const errors = levels.map(v => {
+          const attrs = {...base, [key]: v};
+          const ctx = { attrs, pressure:.3, bodyAlignment:1, energy:1, hold01:.5 };
+          if (key === "passing" || key === "longPassing" || key === "crossing") {
+            return Math.abs(computePassError({...ctx, distance:key === "passing" ? 10 : 38,
+              passType:key === "crossing" ? "cross" : key === "passing" ? "short" : "long"}).angleError);
+          }
+          return Math.abs(computeShot({...ctx, distance:key === "longShots" ? 32 : 8, isHeader:key === "heading"}).dx);
+        });
+        expect(errors[0]).toBeGreaterThan(errors[1]);
+        expect(errors[1]).toBeGreaterThan(errors[2]);
+      } finally { random.mockRestore(); }
+    });
 });

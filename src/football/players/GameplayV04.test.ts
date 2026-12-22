@@ -118,7 +118,7 @@ describe("energy drain", () => {
 });
 
 describe("slide tackling", () => {
-  it("defaults tackling/jumping from defending when omitted on records", () => {
+  it("estimates tackle timing and aerial ability separately when omitted", () => {
     const record = {
       id: "p",
       name: "p",
@@ -142,8 +142,9 @@ describe("slide tackling", () => {
       composure: 70,
     } as unknown as PlayerRecord;
     const resolved = resolveAttributes(record);
-    expect(resolved.tackling).toBe(82);
-    expect(resolved.jumping).toBe(Math.round((78 + 60) * 0.5));
+    expect(resolved.tackling).toBe(79);
+    expect(resolved.jumping).toBe(70);
+    expect(resolveAttributes({...record, jumping:99}).tackling).toBe(resolved.tackling);
   });
 
   it("can win possession on a close timed challenge on the ball", () => {
@@ -155,6 +156,8 @@ describe("slide tackling", () => {
     const ball = { x: 0.45, z: 0 };
     const ctx = buildTackleContext(def, att, ball, 0.8, true);
     expect(ctx.ballFirst).toBe(true);
+    def.attrs.jumping = 1;
+    expect(buildTackleContext(def, att, ball, 0.8, true)).toEqual(ctx);
     const outcomes = Array.from({ length: 50 }, () => resolveTackle(ctx));
     expect(outcomes.some((o) => o === "CLEAN_WIN" || o === "KNOCKED_LOOSE")).toBe(true);
   });

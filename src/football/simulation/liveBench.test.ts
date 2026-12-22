@@ -404,6 +404,9 @@ describe("watching a live fixture", () => {
         const card = sheet.querySelector<HTMLElement>(".player-card")!;
         expect(card.dataset.face).toBe("front");
         expect(card.querySelector(".player-card-shirt-name")?.textContent).toBeTruthy();
+        expect(card.querySelector(".player-card-shirt-num")).toBeNull();
+        expect(card.querySelector(".player-card-front .player-card-surname-only")).toBeTruthy();
+        expect(button.querySelector(".kit-marker-hud .roster-kit")?.getAttribute("viewBox")).toBe("0 0 100 100");
         card.click();
         expect(card.dataset.face).toBe("back");
         expect(card.querySelectorAll(".player-card-rating-row").length).toBeGreaterThan(4);
@@ -1149,7 +1152,8 @@ describe("watching a live fixture", () => {
     } finally { match.dispose(); }
   });
 
-  it.each(["home","away"] as const)("gathers a cushioned low drive in live play at the %s end",async side=>{
+  it.each([["home",.48],["away",.48],["home",1.05],["away",1.05]] as const)(
+    "gathers a central drive at the %s end at height %s",async (side,height)=>{
     const m=await watchFixture();
     try {
       m.startPlay();
@@ -1161,7 +1165,7 @@ describe("watching a live fixture", () => {
       const sign=keeper.attackSign;
       Object.assign(keeper,{x:keeper.ownGoalX()+sign*1.4,z:0,vx:0,vz:0,kickTimer:0});
       for (const p of m.allPlayers()) if (!p.isGK) p.x=0;
-      Object.assign(m.ball,{x:keeper.x+.6*sign,z:.1,y:.48,vx:-16*sign,vz:0,vy:0,
+      Object.assign(m.ball,{x:keeper.x+.6*sign,z:.1,y:height,vx:-16*sign,vz:0,vy:0,
         lastTouchId:striker.id,lastTouchSide:other,ownerId:null});
       m["incomingShot"]=true;
       const saves:string[]=[];
@@ -1170,7 +1174,8 @@ describe("watching a live fixture", () => {
       m.update(1/60,input);
       expect(m.ball.lastTouchId).toBe(keeper.id);
       expect(saves).toEqual([keeper.id]);
-      expect(m.possessing).toBeNull();
+      // Chest high is caught cleanly, the low drive needs a second touch.
+      expect(m.possessing).toBe(height < .6 ? null : keeper);
       for(let i=0;i<60 && !m.possessing;i++) m.update(1/60,input);
       expect(m.ball.ownerId).toBe(keeper.id);
       expect(keeper.keeperAtFeet).toBe(false);
@@ -1940,6 +1945,51 @@ describe("watching a live fixture", () => {
       expect(m.userSide).toBe("away");
       m.selectUserSide("home");
       expect(m.controlled).toBe(m.possessing);
+    } finally { m.dispose(); }
+  });
+
+  it("limits punt range according to keeper kicking", async () => {
+    const m = await watchFixture();
+    try {
+      m.startPlay();
+      m.state = FootballState.PLAYING;
+      const k = m.home.gk();
+      const ranges = [50,70,90].map(gkKicking => {
+        k.attrs.gkKicking = gkKicking;
+        k.x = -48;
+        k.z = 0;
+        m.ball.reset(k.x,k.z);
+        m["takePossession"](k,false,true);
+        m["puntKeeper"](k,{x:12,z:0});
+        return m["longPassLanding"]!.x - k.x;
+      });
+      expect(ranges).toEqual([43,47,51]);
+    } finally { m.dispose(); }
+  });
+
+  it.each([.08, .42, 1.2])("lets the user release a catch after holding pass for %s seconds", async hold => {
+    const m = await watchFixture();
+    try {
+      m.startPlay();
+      m.state = FootballState.PLAYING;
+      m.autoplay = false;
+      const k = m.home.gk();
+      const outlet = m.home.players.find(p => !p.isGK)!;
+      for (const p of m.home.players) p.x = 5;
+      Object.assign(k, { x:-48, z:0 });
+      Object.assign(outlet, { x:-38, z:1 });
+      m.ball.reset(k.x, k.z);
+      m["takePossession"](k, false, true);
+      m.controlled = outlet;
+      m["possessionTime"] = 2;
+      m["handleActions"](Object.assign(new InputIntent(),{passHeld:true, passHold:hold}),1/60);
+      expect(m.possessing).toBe(k);
+      m["handleActions"](Object.assign(new InputIntent(),{pass:true, passHold:hold}),1/60);
+      expect(k.handRelease).toBe(true);
+      expect(k.handThrow).toBe(hold >= .22);
+      expect(m.ball.y).toBeCloseTo(hold >= .22 ? 1.68 : .25);
+      expect(m.ball.vx).toBeGreaterThan(0);
+      expect(m.possessing).toBeNull();
     } finally { m.dispose(); }
   });
 

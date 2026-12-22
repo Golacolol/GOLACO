@@ -242,7 +242,7 @@ function blend(...parts: number[]): number {
 
 function isAttackingPos(pos: PositionCode | string): boolean {
   const p = String(pos);
-  return p.includes("ST") || p === "CF" || p.includes("W") || p === "AM" || p === "CAM" || p === "LAM" || p === "RAM";
+  return p.includes("ST") || p === "CF" || p === "LW" || p === "RW" || p === "AM" || p === "CAM" || p === "LAM" || p === "RAM";
 }
 
 /**
@@ -276,6 +276,21 @@ export function resolveAttributesDetailed(
   const stamina = roundStat(player.stamina ?? 60);
   const composure = roundStat(player.composure ?? 60);
 
+  // Missing values are estimates, not new facts about a player. Keep the
+  // primary skill dominant, and limit the influence of build on mobility.
+  const height = "heightCm" in player ? player.heightCm : undefined;
+  const weight = "weightKg" in player ? player.weightKg : undefined;
+  const stature = Number.isFinite(height) ? clamp((height! - 180)/10,-1,1) : 0;
+  const mass = Number.isFinite(weight) ? clamp((weight! - 76)/12,-1,1) : 0;
+  const attacking = isAttackingPos(pos);
+  const keeper = pos === "GK";
+  const acceleration = take("acceleration", pace + clamp(
+    .17*(dribbling-pace) + .09*(control-pace) - 1.5*stature - mass,-7,7));
+  const agility = take("agility", .4*dribbling + .35*control + .25*acceleration - 2*stature - mass);
+  const balance = take("balance", .45*strength + .35*control + .2*agility - 1.5*stature);
+  const reactions = take("reactions", .4*composure + .3*vision +
+    .3*(keeper ? player.gkReflexes ?? composure : attacking ? finishing : defending));
+  const defendingRead = take("defensiveAwareness", .75*defending + .15*vision + .1*composure);
   const attrs: PlayerAttributes = {
     pace,
     passing,
@@ -291,28 +306,21 @@ export function resolveAttributesDetailed(
     strength,
     stamina,
     composure,
-    acceleration: take("acceleration", pace),
-    agility: take("agility", blend(dribbling, control, pace)),
-    balance: take("balance", blend(strength, control)),
-    crossing: take("crossing", blend(passing, longPassing)),
-    heading: take(
-      "heading",
-      isAttackingPos(pos) ? blend(finishing, player.jumping ?? blend(strength, pace)) : blend(defending, player.jumping ?? blend(strength, pace)),
-    ),
-    penalties: take("penalties", blend(finishing, composure)),
-    setPieces: take("setPieces", blend(passing, shooting)),
-    aggression: take("aggression", blend(defending, strength)),
+    acceleration, agility, balance, reactions,
+    crossing: take("crossing", .5*longPassing + .35*passing + .15*control),
+    // Winning an aerial duel and directing the header are separate skills.
+    heading: take("heading", .6*(attacking ? finishing : defending)+.22*strength+.18*composure),
+    penalties: take("penalties", .5*finishing + .35*composure + .15*shooting),
+    setPieces: take("setPieces", .4*longPassing + .3*longShots + .2*shooting + .1*control),
+    aggression: take("aggression", .42*defending + .38*strength + .2*stamina),
+    // Without current form data, leave the pressure response neutral.
     form: take("form", composure),
-    // Default to composure (not vision blend) so inferred soft-fills do not shift gameplay.
     concentration: take("concentration", composure),
-    attackingAwareness: take(
-      "attackingAwareness",
-      isAttackingPos(pos) ? blend(vision, composure, finishing) : blend(vision, composure),
-    ),
-    reactions: take("reactions", blend(composure, vision)),
-    defensiveAwareness: take("defensiveAwareness", defending),
-    tackling: take("tackling", defending),
-    jumping: take("jumping", blend(strength, pace)),
+    attackingAwareness: take("attackingAwareness", attacking
+      ? .4*finishing + .35*vision + .25*reactions : .5*vision + .3*composure + .2*reactions),
+    defensiveAwareness: defendingRead,
+    tackling: take("tackling", .78*defending + .12*balance + .1*reactions),
+    jumping: take("jumping", .55*strength + .3*acceleration + .15*balance),
     gkDiving: typeof player.gkDiving === "number" ? roundStat(player.gkDiving) : player.gkDiving,
     gkHandling: typeof player.gkHandling === "number" ? roundStat(player.gkHandling) : player.gkHandling,
     gkPositioning: typeof player.gkPositioning === "number" ? roundStat(player.gkPositioning) : player.gkPositioning,

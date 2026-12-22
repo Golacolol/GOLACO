@@ -3,7 +3,7 @@ import { kickingRight, weakFootCost } from "./players/KickTechnique";
 import { OpeningCrests } from "./pitch/OpeningCrests";
 import { SIMULATION_IDLE_SECONDS } from "./SimulationControl";
 import { UserReceive, firstTimeAccuracy } from "./controls/UserReceive";
-import { creativeFinish, timedStrike, strikeHeight, firstTimeContact } from "./ball/TimedStrike";
+import { creativeFinish, penaltyScatter, timedStrike, strikeHeight, firstTimeContact } from "./ball/TimedStrike";
 import { SHOT_PEAK, SHOT_CANCEL, shotPower } from "./controls/ShotCharge";
 import { stepEndLine } from "./stadium/EndLine";
 import { planBallReturn, stepBallReturn, type BallReturn } from "./stadium/CrowdReturn";
@@ -27,6 +27,7 @@ import {
   keeperOutletAimPoint,
   isFullBackOutlet,
   keeperPassDelivery,
+  KEEPER_DISTRIBUTE_MAX,
   chooseGoalKickLongTarget,
   chooseKeeperOutlet,
   goalKickAimPoint,
@@ -1625,9 +1626,10 @@ export class Match {
       // Ball cradled in the hands at chest height (not dribbled at the feet).
       const fx = Math.sin(gk.facing);
       const fz = Math.cos(gk.facing);
-      this.ball.x = gk.x + fx * 0.32;
       const upright = keeperUpright(gk);
-      this.ball.z = gk.z + fz * .32 + gk.diveDirZ * .91 * (1-upright);
+      const reach = .32 + (gk.smothering ? .91 * (1-upright) : 0);
+      this.ball.x = gk.x + fx * reach;
+      this.ball.z = gk.z + fz * reach + (gk.smothering ? 0 : gk.diveDirZ * .91 * (1-upright));
       this.ball.y = gk.keeperAtFeet ? BALL_RADIUS : .27 + .81 * upright;
       this.ball.vx = 0;
       this.ball.vz = 0;
@@ -2480,7 +2482,8 @@ export class Match {
       }
       return;
     }
-    const userOnBall = passer === this.controlled && !this.autoplay;
+    // Manual switching can leave an outfielder selected after a save.
+    const userOnBall = !this.autoplay && passer.side === this.userSide && (passer.isGK || passer === this.controlled);
     if (passer.isGK) {
       this.shootCharge = 0;
       if (passer.keeperGrounded) return;
@@ -2500,10 +2503,11 @@ export class Match {
         }
         return;
       }
-      if (userOnBall && (intent.pass || intent.through || intent.cross || intent.shoot || (!intent.loftedPass && intent.passHold > 0.85))) {
+      if (userOnBall && (intent.pass || intent.through || intent.cross || intent.shoot)) {
         this.handleUserKeeperRelease(passer, intent);
         return;
       }
+      if (userOnBall && this.possessionTime < KEEPER_DISTRIBUTE_MAX) return;
       this.thinkKeeperDistribution(passer, dt);
       return;
     }
@@ -3132,61 +3136,33 @@ export class Match {
   private handleUserKeeperRelease(gk: Player, intent: InputIntent): void {
     this.faceKeeperToPlay(gk);
     const dir = this.aimDir(intent, gk);
-    const wantPunt = intent.loftedPass || intent.shoot || intent.passHold > 0.9 || intent.through;
+    const wantPunt = intent.loftedPass || intent.shoot || intent.through;
     if (wantPunt) {
-      // Real hands-punts ~35–50 m — do not stack post-solver power on top of passKickVector.
-      const aimX = gk.x + gk.attackSign * (38 + Math.min(1.1, intent.passHold) * 10);
-      const aimZ = clamp((dir.z || 0) * 22, -22, 22);
-      const kick = passKickVector(this.ball.x, this.ball.z, aimX, aimZ, "long");
-      this.ball.y = 0.28;
-      this.recordOffsidePhase(gk);
-      kickBall(this.ball, kick.vx * 0.97, kick.vz * 0.97, Math.min(Math.max(kick.vy, 5.2), 6.6));
-      this.clearOwner();
-      gk.handRelease = false;
-      gk.kickTimer = 0.95;
-      this.ball.lastTouchId = gk.id;
-      this.ball.lastTouchSide = gk.side;
-      this.ballState = "loose";
-      this.incomingAerial = true;
-      this.longPassLanding = { x: aimX, z: aimZ };
-      this.stats.longPasses += 1;
-      this.pendingPassFrom = gk.id;
+      this.puntKeeper(gk, { x: gk.x + gk.attackSign * (38 + Math.min(1.1, intent.passHold) * 10),
+        z: clamp(dir.z * 22, -22, 22) });
       return;
     }
     const forbid = this.passForbidIds(gk);
+    const throwOut = intent.pass && intent.passHold >= .22;
+    const teammates = this.teamOf(gk).players.filter(p => !p.sentOff &&
+      (!throwOut || gk.distTo(p.x,p.z) <= 30));
     const target =
       choosePassTarget(
         gk,
-        this.teamOf(gk).players,
+        teammates,
         this.opponentsOf(gk),
         this.ball,
         dir.x || gk.attackSign,
         dir.z,
         intent.cross ? "long" : "short",
         { forbidIds: forbid, style: "buildup" },
-      ) ?? chooseKeeperOutlet(gk, this.teamOf(gk).players, this.opponentsOf(gk), forbid);
+      ) ?? chooseKeeperOutlet(gk, teammates, this.opponentsOf(gk), forbid);
     if (!target) {
-      // Never swallow a pass press — clear long if no outlet is on.
-      const aimX = gk.x + gk.attackSign * 36;
-      const aimZ = clamp((dir.z || 0) * 16, -18, 18);
-      const kick = passKickVector(this.ball.x, this.ball.z, aimX, aimZ, "long");
-      this.ball.y = 0.28;
-      this.recordOffsidePhase(gk);
-      kickBall(this.ball, kick.vx * 0.97, kick.vz * 0.97, Math.min(Math.max(kick.vy, 5.2), 6.6));
-      this.clearOwner();
-      gk.handRelease = false;
-      gk.kickTimer = 0.95;
-      this.ball.lastTouchId = gk.id;
-      this.ball.lastTouchSide = gk.side;
-      this.ballState = "loose";
-      this.incomingAerial = true;
-      this.longPassLanding = { x: aimX, z: aimZ };
-      this.stats.longPasses += 1;
-      this.pendingPassFrom = gk.id;
+      this.puntKeeper(gk, { x: gk.x + gk.attackSign * 36, z: clamp(dir.z * 16, -18, 18) });
       return;
     }
     const dist = gk.distTo(target.x, target.z);
-    const delivery = keeperPassDelivery(dist, this.pressure);
+    const delivery = throwOut ? "throw" : keeperPassDelivery(dist, this.pressure);
     gk.facing = Math.atan2(target.x - gk.x, target.z - gk.z);
     if (delivery === "roll" || delivery === "throw") {
       this.executeKeeperHandRelease(gk, target, delivery);
@@ -3263,6 +3239,11 @@ export class Match {
   }
 
   private puntKeeper(gk: Player, decided: {x:number; z:number; targetId?:string|null}, halfway = false): void {
+    if (!halfway) {
+      const range = 33 + 20 * stat01(gk.attrs.gkKicking ?? gk.attrs.longPassing);
+      const scale = Math.min(1, range / Math.max(1, gk.distTo(decided.x, decided.z)));
+      if (scale < 1) decided = { x:gk.x + (decided.x-gk.x)*scale, z:gk.z + (decided.z-gk.z)*scale };
+    }
     const dx = decided.x - this.ball.x;
     const dz = decided.z - this.ball.z;
     gk.facing = Math.atan2(dx, dz);
@@ -3290,20 +3271,21 @@ export class Match {
   /** Roll or throw from the hands after a claim. */
   private executeKeeperHandRelease(gk: Player, target: Player, delivery: "throw" | "roll"): void {
     const aim = keeperOutletAimPoint(target);
-    const kicking = stat01(gk.attrs.gkKicking ?? gk.attrs.passing);
+    const releaseSkill = stat01(.6 * (gk.attrs.gkHandling ?? gk.attrs.control) + .4 * gk.attrs.passing);
     const impulse = keeperHandReleaseVector(
       this.ball.x,
       this.ball.z,
       aim.x,
       aim.z,
       delivery,
-      kicking,
+      releaseSkill,
     );
-    if (this.ball.y < 0.25) this.ball.y = 0.28;
+    this.ball.y = delivery === "throw" ? 1.68 : .25;
     this.recordOffsidePhase(gk);
     kickBall(this.ball, impulse.vx, impulse.vz, impulse.vy);
     this.incomingAerial = delivery === "throw" && impulse.vy > 2.6;
     this.clearOwner();
+    gk.handThrow = delivery === "throw";
     gk.handRelease = true;
     gk.kickTimer = 0.72;
     this.ball.lastTouchId = gk.id;
@@ -5139,9 +5121,10 @@ export class Match {
       // Cradle while walking to the six-yard spot.
       const fx = Math.sin(gk.facing);
       const fz = Math.cos(gk.facing);
-      this.ball.x = gk.x + fx * 0.32;
       const upright = keeperUpright(gk);
-      this.ball.z = gk.z + fz * .32 + gk.diveDirZ * .91 * (1-upright);
+      const reach = .32 + (gk.smothering ? .91 * (1-upright) : 0);
+      this.ball.x = gk.x + fx * reach;
+      this.ball.z = gk.z + fz * reach + (gk.smothering ? 0 : gk.diveDirZ * .91 * (1-upright));
       this.ball.y = .27 + .81 * upright;
       this.ball.vx = 0;
       this.ball.vz = 0;
@@ -5842,7 +5825,7 @@ export class Match {
       // Prefer near-post / far-post aim — not a central smear across the whole goal.
       const sidePick = this.autoplay ? (Math.random() < 0.5 ? -1 : 1) : Math.sign(this.aimDir(intent, taker).z || 1) || 1;
       const postBias = 2.55 + pen * 0.55;
-      const aimScatter = (1.15 - pen * 0.75) * (1.05 - composure * 0.35);
+      const aimScatter = penaltyScatter(pen, composure);
       const aimZ = this.autoplay
         ? sidePick * postBias + (Math.random() - 0.5) * aimScatter
         : this.aimDir(intent, taker).z * 5.2;

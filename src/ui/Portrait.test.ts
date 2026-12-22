@@ -2,7 +2,7 @@
 import { SettingsMenu } from "./Settings";
 import { DEFAULT_SETTINGS } from "../core/SaveManager";
 import { it, expect } from "vitest";
-import { kitMarkerHtml, portraitHtml, setPlayerImages } from "./Portrait";
+import { fitPlayerCardTeamNames, kitMarkerHtml, portraitHtml, setPlayerImages } from "./Portrait";
 
 it("uses name and number for both explicit and inferred PNGs without deleting assets", () => {
   const player = { id:"cooper", displayName:"M. Cooper", appearance:{portraitAsset:"/images/cooper.png"} };
@@ -39,4 +39,28 @@ it("sizes HUD surnames for the strip and expanded sheet independently of the pit
     host.innerHTML = kitMarkerHtml(player, 7, {className,primaryColor:"#123456",textColor:"#ffffff"});
     expect(host.querySelector<HTMLElement>(".kit-marker-name")?.style.fontSize).toBe(size);
   }
+});
+
+it("fits the full club and season between the position and overall after opening", () => {
+  const host = document.createElement("div");
+  host.innerHTML = '<span class="player-card-team">Manchester United 98/99</span>';
+  const label = host.firstElementChild as HTMLElement;
+  let width = 0;
+  Object.defineProperties(label, {
+    clientWidth: { get: () => width },
+    scrollWidth: { get: () => Math.ceil(parseFloat(label.style.fontSize) * 12) },
+  });
+  fitPlayerCardTeamNames(host);
+  expect(label.style.fontSize).toBe("");
+  width = 180;
+  fitPlayerCardTeamNames(host);
+  expect(label.scrollWidth).toBeLessThanOrEqual(width);
+  expect(label.textContent).toBe("Manchester United 98/99");
+  width = 104;
+  fitPlayerCardTeamNames(host);
+  expect(label.style.transform).toContain("scale(");
+  width = 300;
+  fitPlayerCardTeamNames(host);
+  expect(label.style.transform).toBe("");
+  expect(label.style.fontSize).toBe("24px");
 });

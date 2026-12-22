@@ -56,7 +56,7 @@ function outfield(id: string, side: "home" | "away", x: number, z: number, slot 
   return p;
 }
 
-function gk(side: "home" | "away" = "home"): Player {
+function gk(side: "home" | "away" = "home", ratings: Partial<PlayerAttributes> = {}): Player {
   const p = new Player({
     id: "gk",
     name: "M. Cooper",
@@ -65,7 +65,7 @@ function gk(side: "home" | "away" = "home"): Player {
     position: "GK",
     slot: "GK",
     side,
-    attrs,
+    attrs: {...attrs,...ratings},
     overall: 74,
   });
   p.x = side === "home" ? -HALF_LENGTH + 0.8 : HALF_LENGTH - 0.8;
@@ -907,4 +907,50 @@ it("takes time to plant against lateral momentum, with a quicker reset for good 
   expect(keeperPlantDelay(0,-2,.6)).toBe(0);
   expect(keeperPlantDelay(4,-2,.9)).toBeGreaterThan(0);
   expect(keeperPlantDelay(4,-2,.9)).toBeLessThan(keeperPlantDelay(4,-2,.4));
+});
+
+describe("keeper catch calibration", () => {
+  it("extends dive reach and adjusts free-kick cover depth independently", () => {
+    const ball = new Ball();
+    ball.reset(-22, 6);
+    const depths = [50,70,90].map(gkPositioning => {
+      const k = gk("home", {gkPositioning});
+      return goalkeeperTarget(k,ball,1,{setPieceHold:true}).x;
+    });
+    const reach = [.5,.7,.9].map(v => keeperDiveReach(v,.7));
+    for (const values of [depths,reach]) {
+      expect(values[0]).toBeLessThan(values[1]);
+      expect(values[1]).toBeLessThan(values[2]);
+    }
+  });
+  it("rewards handling and reflexes independently on matched shots", () => {
+    const count = (handling:number, reflexes:number) =>
+      Array.from({length:101}, (_,i) => 12 + i/10).filter(speed =>
+        keeperSaveKind(speed, handling, true, .6, {reflexes, ballY:1, holdBiasMul:.94}) === "hold").length;
+    for (const values of [[.5,.7,.9].map(v=>count(v,.7)), [.5,.7,.9].map(v=>count(.7,v))]) {
+      expect(values[2]).toBeGreaterThan(values[1]);
+      expect(values[1]).toBeGreaterThan(values[0]);
+    }
+    expect(keeperSaveKind(16,.78,true,.6,{ballY:1, holdBiasMul:.94})).toBe("hold");
+    expect(keeperSaveKind(16,.78,true,1.7,{ballY:1, holdBiasMul:.94})).toBe("parry");
+  });
+  it.each(["home","away"] as const)("dives forward over a loose ball and recovers on %s", side => {
+    const k = gk(side);
+    k.x = -k.attackSign*(HALF_LENGTH-4);
+    k.z = 0;
+    const b = new Ball();
+    b.reset(k.x + 1.68*k.attackSign,0);
+    b.vx = -3*k.attackSign;
+    b.lastTouchSide = side === "home" ? "away" : "home";
+    expect(updateGoalkeeper(k,b,1/60)).toBe("hold");
+    expect(k.smothering).toBe(true);
+    expect(k.keeperGrounded).toBe(true);
+    expect(b.ownerId).toBe(k.id);
+    k.hasBall = true;
+    advanceKeeperPose(k,k.diveDuration);
+    expect(keeperUpright(k)).toBeLessThan(.1);
+    advanceKeeperPose(k,1.5);
+    expect(k.smothering).toBe(false);
+    expect(k.keeperGrounded).toBe(false);
+  });
 });

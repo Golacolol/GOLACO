@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyOverride } from "../football/players/PlayerStats";
+import { applyOverride, PROFILE_ATTR_SPOKES } from "../football/players/PlayerStats";
 import type { TeamMembership } from "./schema";
 import { cycleAttractOpponent, GameDatabase, isClassicMenuTeam } from "../core/Database";
 import { SaveManager } from "../core/SaveManager";
@@ -72,8 +72,25 @@ it("resolves club overrides before automatic ratings without changing another cl
   db.players.set(player.id,player);
   const club: TeamMembership = {playerId:"one",teamId:"a",shirtNumber:8,squadRole:"FIRST_TEAM"};
   const adjusted = db.resolveSquadPlayer({...club,teamId:"b",ratingOverride:{pace:90,passing:88,overall:82}});
-  expect(adjusted.attrs).toMatchObject({pace:90,acceleration:90,crossing:81,overall:82});
-  expect(db.resolveSquadPlayer(club).attrs).toMatchObject({pace:66,acceleration:66,crossing:72});
+  expect(adjusted.attrs).toMatchObject({pace:90,acceleration:83,crossing:77,overall:82});
+  expect(db.resolveSquadPlayer(club).attrs).toMatchObject({pace:66,acceleration:65,crossing:71});
   expect(db.resolveSquadPlayer({...club,ratingOverride:{pace:90,acceleration:74}}).attrs.acceleration).toBe(74);
   expect(player).not.toHaveProperty("acceleration");
+});
+
+it("preserves authored ratings across every active squad and resolves valid player profiles", async () => {
+  const db = await GameDatabase.load(new SaveManager());
+  const failures: string[] = [];
+  for (const m of db.memberships) {
+    if (m.to) continue;
+    const {attrs, player} = db.resolveSquadPlayer(m);
+    for (const {key} of PROFILE_ATTR_SPOKES) {
+      const source = m.ratingOverride?.[key] ?? player[key];
+      if (key.startsWith("gk") && player.primaryPosition !== "GK" && source == null) continue;
+      const value = attrs[key];
+      if (value == null || !Number.isFinite(value) || value < 1 || value > 100 ||
+          (source != null && value !== source)) failures.push(m.playerId + "/" + key);
+    }
+  }
+  expect(failures).toEqual([]);
 });

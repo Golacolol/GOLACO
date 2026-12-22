@@ -156,6 +156,8 @@ export class Player {
   diveDirZ = 0;
   /** GK releasing the ball from the hands (throw / roll), not a foot kick. */
   keeperAtFeet = false;
+  smothering = false;
+  handThrow = false;
   handRelease = false;
   followPass: {x:number; z:number; remaining:number} | null = null;
   giveAndGoTimer = 0;

@@ -1349,8 +1349,8 @@ function animateTarget(player: Player, dt: number, _time: number): void {
     const plant = Math.sin(t*Math.PI);
     const brace = player.hasBall ? 0 : plant;
     player.y = mesh.position.y = 0;
-    mesh.rotation.z = side*1.34*(1-upright);
-    mesh.rotation.x = .22*(1-upright);
+    mesh.rotation.z = player.smothering ? 0 : side*1.34*(1-upright);
+    mesh.rotation.x = (player.smothering ? 1.35 : .22)*(1-upright);
     rig.bodyRoot.position.y = -.28*plant;
     rig.torso.rotation.y = side*.32*plant;
     rig.leftArm.rotation.z -= side > 0 ? .6*brace : 0;
@@ -1375,6 +1375,10 @@ function animateTarget(player: Player, dt: number, _time: number): void {
     mesh.rotation.x = .22 + (.26 - .18*high)*flight;
     // Keep low blocks close to the grass and delay the roll on high tips.
     mesh.rotation.z *= 1 - .32*high*flight;
+    if (player.smothering) {
+      mesh.rotation.z = 0;
+      mesh.rotation.x = .22 + 1.13*roll;
+    }
     player.y = (.085 + .39*high) * flight;
     mesh.position.y = player.y;
     if (player.hasBall) {
@@ -1567,17 +1571,21 @@ function animateTarget(player: Player, dt: number, _time: number): void {
   }
   if (player.kickTimer > 0 && (player.kickDuration > 0 || player.handRelease)) {
     if (player.handRelease) {
-      // Underarm roll / hand throw from the keeper.
+      const t = timerProgress(player.kickTimer, .72);
+      const swing = 1 - (1-t)**3;
+      const throwOut = player.handThrow;
+      rig.torso.rotation.y = (throwOut ? .52 : .24) * Math.sin(Math.PI * t);
+      rig.rightArm.rotation.z = .32 * (1-t);
       poseLimbs({
         la: -0.35,
-        ra: -1.85,
-        ll: -0.05,
+        ra: throwOut ? -2.85 + swing*2.5 : -1.32 + swing*1.1,
+        ll: -.32*(1-t),
         rl: 0.08,
         lf: 0.2,
         rf: 0.2,
-        lean: 0.12,
+        lean: (throwOut ? .28 : .64)*(1-t),
       });
-      rig.rightFore.rotation.x = -0.85;
+      rig.rightFore.rotation.x = -.25 - .48*(1-t);
       rig.leftFore.rotation.x = -0.25;
     } else {
       // Phased kick: wind-up → strike → follow-through. Swing the chosen foot.

@@ -2,6 +2,11 @@ import { clamp, stat01 } from "../../core/math";
 import { SHOT_LIMIT } from "../controls/ShotCharge";
 import { GOAL_WIDTH } from "../constants";
 
+/** Lateral spread in metres for AI penalties, using normalised ratings. */
+export function penaltyScatter(penalties: number, composure: number): number {
+  return (1.15 - penalties * .75) * (1.05 - composure * .35);
+}
+
 export interface StrikeSetup {
   charge: number;
   strength: number;

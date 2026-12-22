@@ -54,7 +54,7 @@ describe("player ratings", () => {
     expect(attrs.passing).toBe(90);
     expect(attrs.pace).toBe(70);
     const resolved = resolveAttributes(player("CM"));
-    expect(resolved.defensiveAwareness).toBe(resolved.defending);
+    expect(resolved.defensiveAwareness).toBe(72); // Includes vision and composure.
     const over = applyOverride(base, { defending: 80, defensiveAwareness: 92 });
     expect(over.defensiveAwareness).toBe(92);
     expect(player("CM").id).toBe("player_test");

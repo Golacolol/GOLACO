@@ -108,3 +108,10 @@ describe("full attribute radar spokes", () => {
     expect(nextProfileStatsMode("detail")).toBe("hex");
   });
 });
+
+it("shows the keeper's specialist skills in the compact profile", () => {
+  const html = profileStatsBlock({...attrs, gkHandling:88,gkPositioning:73,gkReflexes:81,gkDiving:78,gkKicking:66}, { mode:"detail" });
+  expect(html).toContain("HANDLING</span><b>88");
+  expect(html).toContain("KICKING</span><b>66");
+  expect(html).not.toContain("ATTACK</span>");
+});

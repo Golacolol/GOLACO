@@ -3,7 +3,7 @@ import { SHOT_LIMIT, shotPercent } from "../controls/ShotCharge";
 import type { Match } from "../Match";
 import { FootballState } from "../FootballState";
 import { isRestartState, restartLabel } from "../Restarts";
-import { kitMarkerHtml, portraitHtml, usePlayerImages } from "../../ui/Portrait";
+import { fitPlayerCardTeamNames, kitMarkerHtml, portraitHtml, usePlayerImages } from "../../ui/Portrait";
 import { contrastingKitText } from "../../ui/kitContrast";
 import type { Player } from "../players/Player";
 import { topSpeedFromPace } from "../players/PlayerMovement";
@@ -155,8 +155,13 @@ export class MatchHUD {
     sheet.innerHTML = sportsCardHtml(sp, {
       team: record, teamName: record.name, teamColor: record.primaryColor,
       teamSecondaryColor: record.secondaryColor,
-    }, { flipped: false, profileView: "hex" });
+    }, { flipped: false, profileView: "hex", surnameOnly: true });
     this.setSheetUntil(side, performance.now() + HUD_CARD_RAISE_MS);
+    // Hidden sheets have no measurable header until setSheetUntil reveals them.
+    fitPlayerCardTeamNames(sheet);
+    document.fonts?.ready.then(() => {
+      if (sheet.isConnected && !sheet.hidden) fitPlayerCardTeamNames(sheet);
+    });
   }
 
   private syncSheets(now: number): void {

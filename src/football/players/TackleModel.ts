@@ -23,7 +23,7 @@ export interface TackleContext {
   ballFirst: boolean;
   throughOnGoal: boolean;
   defenderTackling: number;
-  defenderJumping: number;
+  defenderStability: number;
   defenderDefending: number;
   defenderStrength: number;
   attackerControl: number;
@@ -78,8 +78,8 @@ export function tacklingStat(player: Player): number {
   return player.attrs.tackling ?? player.attrs.defending;
 }
 
-export function jumpingStat(player: Player): number {
-  return player.attrs.jumping ?? Math.round((player.attrs.strength + player.attrs.pace) * 0.5);
+export function slideStability(player: Player): number {
+  return (player.attrs.balance ?? player.attrs.strength) * .55 + (player.attrs.reactions ?? player.attrs.defending) * .45;
 }
 
 /** How much the defender is approaching from behind the attacker (0–1). */
@@ -153,7 +153,7 @@ export function buildTackleContext(
     ballFirst: ballReachedFirst(defender, attacker, ball),
     throughOnGoal: isThroughOnGoal(attacker, defender),
     defenderTackling: tacklingStat(defender),
-    defenderJumping: jumpingStat(defender),
+    defenderStability: slideStability(defender),
     defenderDefending: defender.attrs.defending,
     defenderStrength: defender.attrs.strength,
     attackerControl: attacker.attrs.control,
@@ -168,15 +168,19 @@ export function buildTackleContext(
   };
 }
 
+export function slideSkill(ctx: TackleContext): number {
+  return (
+    stat01(ctx.defenderTackling) * 0.5 +
+    stat01(ctx.defenderDefending) * 0.22 +
+    stat01(ctx.defenderStability) * 0.14 +
+    stat01(ctx.defenderStrength) * 0.14);
+}
+
 export function resolveTackle(ctx: TackleContext): TackleOutcome {
   // Still too far at contact check → miss (early / mistimed).
   if (ctx.distance > SLIDE_CONTACT + 0.35 && ctx.ballDistance > SLIDE_CONTACT + 0.25) return "MISS";
 
-  const skill =
-    stat01(ctx.defenderTackling) * 0.5 +
-    stat01(ctx.defenderDefending) * 0.22 +
-    stat01(ctx.defenderJumping) * 0.14 +
-    stat01(ctx.defenderStrength) * 0.14;
+  const skill = slideSkill(ctx);
   const att =
     stat01(ctx.attackerDribbling) * 0.4 +
     stat01(ctx.attackerControl) * 0.35 +
@@ -253,7 +257,7 @@ export function resolveLooseBallSlide(
 ): TackleOutcome {
   const dist = defender.distTo(ball.x, ball.z);
   if (dist > SLIDE_CONTACT + 0.4) return "MISS";
-  const skill = stat01(tacklingStat(defender)) * 0.55 + stat01(jumpingStat(defender)) * 0.25 + stat01(defender.attrs.control) * 0.2;
+  const skill = stat01(tacklingStat(defender)) * 0.55 + stat01(slideStability(defender)) * 0.25 + stat01(defender.attrs.control) * 0.2;
   const timing = timed ? 1.1 : 0.85;
   const ballSpeed = Math.hypot(ball.vx ?? 0, ball.vz ?? 0);
   const intercept = clamp(1.1 - dist, 0, 1) * 0.35 + clamp(ballSpeed / 18, 0, 1) * 0.15;

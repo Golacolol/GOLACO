@@ -290,9 +290,12 @@ export function fitKitSurnameElements(root: ParentNode): void {
 export function fitPlayerCardTeamNames(root: ParentNode): void {
   const nodes = root.querySelectorAll<HTMLElement>(".player-card-team");
   for (const el of nodes) {
+    el.style.width = "";
+    el.style.transform = "";
     const maxW = el.clientWidth;
     if (maxW < 8) continue;
     el.style.overflow = "hidden";
+    el.style.marginInlineEnd = "";
     el.style.textOverflow = "clip";
     el.style.whiteSpace = "nowrap";
     el.style.fontSize = "";
@@ -302,7 +305,7 @@ export function fitPlayerCardTeamNames(root: ParentNode): void {
     const floor = 11;
     el.style.fontSize = `${size}px`;
     el.style.letterSpacing = `${tracking}em`;
-    el.style.marginInlineEnd = `-${tracking}em`;
+
     let guard = 0;
     const over = () => el.scrollWidth > maxW + 0.5;
     while (over() && size > floor && guard < 48) {
@@ -313,8 +316,13 @@ export function fitPlayerCardTeamNames(root: ParentNode): void {
     while (over() && tracking > 0.02 && guard < 72) {
       tracking = Math.max(0.02, tracking - 0.01);
       el.style.letterSpacing = `${tracking}em`;
-      el.style.marginInlineEnd = `-${tracking}em`;
       guard += 1;
+    }
+    // Keep unusually long historical club/season labels on one line.
+    if (over()) {
+      const natural = el.scrollWidth + 2;
+      el.style.width = natural + "px";
+      el.style.transform = `scale(${maxW/natural},1.18)`;
     }
   }
 }
@@ -423,24 +431,19 @@ export function kitMarkerHtml(
   const surStyle = `font-size:${surSize}px;letter-spacing:${tracking}em;margin-inline-end:-${tracking}em`;
   // Under PNG: "12. SURNAME". The fallback remains hidden until an image fails.
   const caption = `<div class="kit-marker-caption" style="color:${escapePortrait(text)}"><span class="kit-marker-num">${shirtNumber}.</span><span class="kit-marker-name" style="${nameStyle}">${escapePortrait(captionLabel.trim())}</span></div>`;
-  // A fixed viewBox fits full surnames even when the fallback starts hidden
-  // behind a photo. Compress only the lettering, never the shirt number.
-  const hudName = hudSize
-    ? `<svg class="sur" viewBox="0 0 48 11"><text x="24" y="9" text-anchor="middle" fill="currentColor" font-size="10" textLength="${Math.min(46, surname.length * 5.6)}" lengthAdjust="spacingAndGlyphs">${escapePortrait(surname)}</text></svg>`
-    : "";
-  const badgeLabel = hudName || (
+  const badgeLabel = (
     usePlayerImages && badgeMode === "initials"
       ? `<span class="ini">${escapePortrait(initials)}</span>`
       : `<span class="sur" style="${surStyle}">${escapePortrait(surname.trim())}</span>`);
   const numSpan = `<span class="num">${shirtNumber}</span>`;
   // Formation card and match details share the shirt-back layout.
   // Scale the complete kit back inside the actual frame, including hidden photo fallbacks.
-  const badgeInner = roster
+  const badgeInner = roster || hudSize
     ? `<svg class="roster-kit" viewBox="0 0 100 100" fill="currentColor">
         <text class="sur" x="50" y="26" text-anchor="middle" textLength="${Math.min(88, surname.length * 10)}" lengthAdjust="spacingAndGlyphs">${escapePortrait(surname)}</text>
         <text class="num" x="50" y="86" text-anchor="middle">${shirtNumber}</text>
       </svg>`
-    : hudSize ? `${badgeLabel}${numSpan}` : `${numSpan}${badgeLabel}`;
+    : `${numSpan}${badgeLabel}`;
   const badge = `<div class="portrait-badge portrait-badge-kit" style="background:${escapePortrait(primary)};color:${escapePortrait(text)}">${badgeInner}</div>`;
   const badgeHidden = `<div class="portrait-badge portrait-badge-kit" hidden style="background:${escapePortrait(primary)};color:${escapePortrait(text)}">${badgeInner}</div>`;
 

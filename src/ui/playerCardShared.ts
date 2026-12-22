@@ -281,7 +281,8 @@ function ratingsHtml(sp: SquadPlayer, editing: boolean): string {
             field.optional && (stored === undefined || stored === null)
               ? ""
               : String(stored ?? sp.attrs[field.key] ?? "");
-          const ph = field.optional ? ` placeholder="auto"` : "";
+          const auto = sp.attrs[field.key];
+          const ph = field.optional ? ` placeholder="Auto${Number.isFinite(auto) ? " "+auto : ""}"` : "";
           return `<label class="player-card-stat">${field.label}<input data-edit-stat="${field.key}" type="number" min="1" max="100" value="${escapeAttr(value)}"${ph} /></label>`;
         })
         .join("");
@@ -292,8 +293,11 @@ function ratingsHtml(sp: SquadPlayer, editing: boolean): string {
   return `<div class="player-card-ratings">
     ${spokes
       .map(
-        (s) =>
-          `<div class="player-card-rating-row"><span>${escapeHtml(s.label)}</span><b>${s.value}</b><i style="width:${s.value}%"></i></div>`,
+        (s) => {
+          const source = Number.isFinite(sp.membership?.ratingOverride?.[s.key]) ? "Club" :
+            Number.isFinite(sp.player[s.key]) ? "Player" : "Auto";
+          return `<div class="player-card-rating-row" data-source="${source}" title="${source} rating"><span>${escapeHtml(s.label)}</span><b>${source==="Player" ? "" : `<small>${source}</small> `}${s.value}</b><i style="width:${s.value}%"></i></div>`;
+        },
       )
       .join("")}
   </div>`;
@@ -315,7 +319,7 @@ export function sportsCardHtml(sp: SquadPlayer, team: PlayerCardTeamContext, sta
         </div>
         ${photoHtml(sp, team)}
         ${profileStatsBlock(sp.attrs, { mode: state.profileView, size: state.profileSize ?? 148 })}
-        ${shirtHtml(sp, team, state.surnameOnly)}
+        ${shirtHtml(sp, team, true)}
       </div>
       <div class="player-card-face player-card-back">
         <div class="player-card-back-head">

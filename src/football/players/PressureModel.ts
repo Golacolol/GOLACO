@@ -17,7 +17,7 @@ export function computePressure(carrier: Player, opponents: Player[]): PressureS
   const faceX = Math.sin(carrier.facing);
   const faceZ = Math.cos(carrier.facing);
   for (const op of opponents) {
-    if (op.isGK) continue;
+    if (op.isGK || op.sentOff) continue;
     const dx = op.x - carrier.x;
     const dz = op.z - carrier.z;
     const d = Math.hypot(dx, dz);

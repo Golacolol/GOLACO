@@ -74,25 +74,23 @@ export function keeperSaveKind(
   const holdBias = clamp(extras?.holdBiasMul ?? 1, 0.65, 1.4);
   const diveReach = keeperDiveReach(diving, reflexes, extras?.diveReachMul ?? 1);
 
-  // Speed ceilings — above these the gloves can't smother cleanly.
-  // High reflexes push the hold window up so top keepers gather more firmly.
-  const parryHot = (17.6 - reflexes * 3.4) / holdBias;
-  const parryFirm = (13.8 - reflexes * 2.4) / holdBias;
-  if (speed >= parryHot) return "parry";
-  if (speed >= parryFirm && !inSix) return "parry";
+  // The body can back up the gloves on a central shot. Low skidders
+  // and stretched saves have less margin, even with fast reactions.
+  const central = clamp((1.1 - dist) / .6, 0, 1);
+  const chest = clamp(1 - Math.abs(ballY - 1.08) / .75, 0, 1);
+  const support = central * (3.6 + 1.8 * chest);
+  const stretch = 3 * Math.max(0, dist - 1.2);
+  const low = 2.5 * clamp((.85 - ballY) / .6, 0, 1);
+  const limit = 7.4 + 6 * handling + 2.5 * reflexes + (inSix ? .6 : 0)
+    + support - stretch - low;
+  if (speed >= Math.min(21.5, limit * holdBias ** 1.5)) return "parry";
   // High balls need diving reach; short keepers punch more.
   if (ballY > 2.15 && speed > 8.5 && diving < 0.7 / holdBias) return "parry";
   if (ballY > 2.45 && dist > 0.85 + diveReach * 0.25) return "parry";
 
   const holdDist = (inSix ? 1.95 + diving * 0.55 : 1.6 + diving * 0.62) * (0.92 + holdBias * 0.08);
-  // holdBiasMul still decides tip-vs-claim on mid-pace shots; reflexes expand the firm window.
-  const holdSpeedSix = (7.5 + handling * 5.0 + reflexes * 2.15) * holdBias;
-  const holdSpeedBox = (9.0 + handling * 4.2 + reflexes * 2.35) * holdBias;
-  if (inSix && speed < holdSpeedSix && dist < holdDist) return "hold";
-  if (!inSix && speed < holdSpeedBox && dist < holdDist) return "hold";
-  // Stretched dive at the limit of reach → tip over the bar / wide rather than claim.
-  if (dist > holdDist * 0.92 && speed > 7.5) return "parry";
-  return "parry";
+  if (dist > holdDist * .92 && speed > 7.5) return "parry";
+  return dist < holdDist ? "hold" : "parry";
 }
 
 /**
@@ -509,12 +507,12 @@ export function keeperHandReleaseVector(
   toX: number,
   toZ: number,
   delivery: "roll" | "throw",
-  kicking01 = 0.7,
+  releaseSkill = 0.7,
 ): { vx: number; vz: number; vy: number } {
   const dx = toX - fromX;
   const dz = toZ - fromZ;
   const dist = Math.max(1, Math.hypot(dx, dz));
-  const kickBonus = 1 + clamp(kicking01, 0, 1) * 0.08;
+  const kickBonus = 1 + clamp(releaseSkill, 0, 1) * 0.08;
   if (delivery === "roll") {
     const t = passFlightTime(dist, "short");
     const vy = 0.42;
@@ -940,6 +938,10 @@ export function updateGoalkeeper(
   const diveReach = keeperDiveReach(diving, reflexes, opts?.diveReachMul ?? 1);
   // Soft box gather only for truly slow bobbles — mid-pace rolls need a real close / dive.
   const softClaim = loose && speed < 6.6;
+  const forward = (ball.x - gk.x) * gk.attackSign;
+  const smother = loose && !teammateTouch && !gk.keeperGrounded && ball.y < .54 &&
+    speed < 10 && forward > .48 && Math.abs(ball.z - gk.z) < .72 &&
+    (forward > .88 || speed > 2 || (opts?.traffic ?? 0) > 0);
   const gatherRange = (softClaim ? (inSix ? 1.48 : 1.22)
     : speed > 15 ? 1.12 : speed > 11 ? 1.28 : inSix ? 1.52 : 1.32) +
     handling * 0.28 + reflexes * 0.1 + diveReach * (softClaim ? 0.06 : 0.2) +
@@ -949,9 +951,9 @@ export function updateGoalkeeper(
   // Reach grows with the actual dive instead of appearing in one frame.
   const extension = gk.diveTimer > 0 ? clamp((gk.diveDuration - gk.diveTimer) / .19, 0, 1) : 0;
   const stretch = wrongFoot ? .06 : tracking ? .19 + .34 * extension : .48;
-  const catchRange = shotThreat && !softClaim
+  const catchRange = smother ? 1.35 + .55 * diving + .2 * reflexes : shotThreat && !softClaim
     ? 0.64 + diveReach * stretch + handling * 0.12 : gatherRange;
-  if (shotThreat && !softClaim) {
+  if (shotThreat && !softClaim && !smother) {
     const depth = (ball.x - gk.x) * gk.attackSign;
     if (depth < -0.36 || depth > 0.83) return null;
     const high = Math.max(0, ball.y - 1.5);
@@ -970,7 +972,7 @@ export function updateGoalkeeper(
   const absLat = Math.abs(lateral);
   const liveShot = !!opts?.incomingShot;
   const hotDrive = shotThreat && speed > 13.5 && absLat > 0.7;
-  const wantDive = !gk.keeperGrounded && absLat > 0.5 && (liveShot || hotDrive) && !softClaim;
+  const wantDive = !smother && !gk.keeperGrounded && absLat > 0.5 && (liveShot || hotDrive) && !softClaim;
   if (wantDive) {
     gk.vz = Math.sign(lateral) * Math.min(5.4, absLat * 3.6);
     startDive(gk, Math.sign(lateral) || 1, DIVE_DURATION_FULL * (0.82 + diving * 0.18 + reflexes * 0.1));
@@ -1006,8 +1008,13 @@ export function updateGoalkeeper(
   }
   gk.keeperReset = 0;
   gk.saveHeight = ball.y;
-  // Claim into the hands — ball sits at chest once Match takes possession.
-  ball.reset(gk.x - gk.attackSign * 0.35, gk.z);
+  if (smother) {
+    startDive(gk, lateral, DIVE_DURATION_CLAIM);
+    gk.smothering = true;
+    gk.vx = gk.vz = 0;
+  }
+  // Claim into the hands — Match follows the keeper through recovery.
+  ball.reset(gk.x + gk.attackSign * 0.35, gk.z);
   ball.y = 1.05;
   ball.ownerId = gk.id;
   ball.lastTouchId = gk.id;
