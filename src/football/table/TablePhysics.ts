@@ -1,7 +1,7 @@
-import type { TableDims } from "./TableLayouts";
+import { cornerHeight,type TableDims } from "./TableLayouts";
 import type { TableBallState } from "./TableBall";
 import type { TableRodState } from "./TableRod";
-import { rodWorldMen } from "./TableRod";
+
 
 export type TableGoalSide = "home" | "away" | null;
 
@@ -16,15 +16,21 @@ export function stepTableBall(
   rods: TableRodState[],
   dt: number,
 ): TableGoalSide {
-  const steps = Math.max(1,Math.min(24,Math.ceil(Math.hypot(ball.vx,ball.vz)*dt/ball.radius)));
+  let speed=Math.hypot(ball.vx,ball.vz);
+  for(const rod of rods) speed=Math.max(speed,Math.abs(rod.slideVelocity),Math.abs(rod.spinVel)*dims.manHeight*.46);
+  const steps = Math.max(1,Math.min(48,Math.ceil(speed*dt/ball.radius)));
   for (let i=0;i<steps;i++) {
-    const scored = stepContact(ball,dims,rods,dt/steps);
+    const scored = stepContact(ball,dims,rods,dt/steps,dt*(steps-i-1)/steps);
     if (scored) return scored;
   }
   return null;
 }
 
-function stepContact(ball: TableBallState, dims: TableDims, rods: TableRodState[], dt:number): TableGoalSide {
+function stepContact(ball: TableBallState, dims: TableDims, rods: TableRodState[], dt:number, remaining:number): TableGoalSide {
+  if(cornerHeight(dims,ball.x,ball.z)>0) {
+    ball.vx-=Math.sign(ball.x)*2.2*dt;
+    ball.vz-=Math.sign(ball.z)*2.2*dt;
+  }
   ball.x += ball.vx * dt;
   ball.z += ball.vz * dt;
 
@@ -50,9 +56,10 @@ function stepContact(ball: TableBallState, dims: TableDims, rods: TableRodState[
   }
 
   for (const rod of rods) {
-    collideRod(ball, rod, dims);
+    collideRod(ball, rod, dims,remaining);
   }
 
+  ball.y=dims.playY+ball.radius+cornerHeight(dims,ball.x,ball.z);
   const damp = Math.exp(-FRICTION * dt);
   ball.vx *= damp;
   ball.vz *= damp;
@@ -66,53 +73,39 @@ function stepContact(ball: TableBallState, dims: TableDims, rods: TableRodState[
   return null;
 }
 
-function collideRod(ball: TableBallState, rod: TableRodState, dims: TableDims): void {
-  // Once the feet swing above the ball it can pass beneath the row.
-  const footReach = dims.manHeight*.46;
-  if (.65 - (footReach+.067)*Math.cos(rod.angle) > ball.radius*2) return;
-  const men = rodWorldMen(rod);
-  const attackDir = rod.spec.side === "home" ? 1 : -1;
-  const striking = rod.strikeArc > 0.02 || Math.abs(rod.spinVel) > 3;
-  const footPhase = Math.sin(rod.angle);
-  const still = Math.hypot(ball.vx, ball.vz) < 0.35;
-  // Slightly larger hitbox while swinging / when the ball is dead so gaps stay coverable.
-  const rad = dims.manRadius + ball.radius + (striking ? 0.07 : still ? 0.04 : 0.01);
-
-  for (const man of men) {
-    const dx = ball.x - (man.x + footReach*footPhase);
-    const dz = ball.z - man.z;
-    const dist = Math.hypot(dx, dz);
-    if (dist > rad + 0.04 || dist < 1e-6) continue;
-
-    const nx = dx / dist;
-    const nz = dz / dist;
-    const overlap = rad - dist;
-    if (!striking) ball.x += nx * Math.max(0, overlap);
-    ball.z += nz * Math.max(0, overlap);
-
-    if (striking) {
-      // Hard strike toward the opponent — ignore soft bounce that could reverse the shot.
-      const drive = Math.min(9, 3.2 + Math.abs(rod.spinVel) * 0.32);
-      const along = ball.vx * attackDir;
-      ball.vx = attackDir * Math.max(along, drive);
-      if (along < drive) ball.vz += Math.max(-1,Math.min(1,dz/rad))*drive*.22;
-      continue;
+function collideRod(ball:TableBallState,rod:TableRodState,dims:TableDims,remaining:number):void {
+  const reach=dims.manHeight*.46;
+  const angle=rod.angle-rod.spinVel*remaining;
+  if(.65-(reach+.067)*Math.cos(angle)>ball.radius*2) return;
+  const striking=rod.strikeArc>.02 || Math.abs(rod.spinVel)>3;
+  const radius=dims.manRadius+ball.radius+(striking?.07:.01);
+  const dx=ball.x-(rod.spec.x+reach*Math.sin(angle));
+  if(Math.abs(dx)>radius) return;
+  const slide=rod.slide*rod.maxSlide-rod.slideVelocity*remaining;
+  for(let i=0;i<rod.manZs.length;i++) {
+    const dz=ball.z-rod.manZs[i]-slide;
+    const dist=Math.hypot(dx,dz);
+    if(dist>=radius) continue;
+    const nx=dist>1e-6 ? dx/dist : 0;
+    const nz=dist>1e-6 ? dz/dist : Math.sign(rod.slideVelocity)||1;
+    const dir=rod.spec.side==="home"?1:-1;
+    if(striking) {
+      const drive=rod.powerSpin ? 12.6 : Math.min(9,3.2+Math.abs(rod.spinVel)*.32);
+      if(ball.vx*dir>=drive) continue;
+      ball.vx=dir*drive;
+      ball.vz+=dz/radius*drive*.22;
+    } else {
+      // Resolve relative to the moving boot. A lateral tap should transfer
+      // down the row without adding a kick along the length of the pitch.
+      ball.x+=nx*(radius-dist);
+      ball.z+=nz*(radius-dist);
+      const closing=(rod.slideVelocity-ball.vz)*nz-ball.vx*nx;
+      if(closing<=0) continue;
+      const impulse=(1+MAN_REST)*closing;
+      ball.vx+=nx*impulse;
+      ball.vz+=nz*impulse;
     }
-
-    // Passive block / soft bump — feet down, or ball nearly still next to a man (no dead settle).
-    const active = Math.abs(footPhase) > 0.15 || still;
-    const rvx = ball.vx;
-    const rvz = ball.vz;
-    const vn = rvx * nx + rvz * nz;
-    if (vn >= 0 && !still) continue;
-
-    const j = -(1 + MAN_REST) * vn;
-    ball.vx += j * nx;
-    ball.vz += j * nz;
-    if (active) {
-      ball.vx += attackDir * (still ? 0.85 : 0.35);
-      if (still) ball.vz += nz * 0.55;
-    }
+    ball.lastTouch={side:rod.spec.side,rod:rod.spec.index,man:i};
   }
 }
 

@@ -3,11 +3,20 @@ import { beforeAll, expect, it, vi } from "vitest";
 import * as THREE from "three";
 import venues from "../../../public/data/stadiums.json";
 import type { SquadPlayer } from "../../core/Database";
-import type { StadiumRecord } from "../../data/schema";
+import { Team } from "../teams/Team";
+import type { TeamRecord,LineupRecord,StadiumRecord } from "../../data/schema";
 import { PauseMenu } from "../../ui/PauseMenu";
 import { TableMatch } from "./TableMatch";
 import { TABLE_VIEWS, TableCamera } from "./TableCamera";
 import { layoutById, TABLE_FORMATS, type TableLayoutId } from "./TableLayouts";
+
+function teams(players:SquadPlayer[]=[]){
+  const club=(side:"home"|"away",name:string)=>new Team({
+    id:side,name,abbreviation:name.slice(0,3).toUpperCase(),primaryColor:"#008855",secondaryColor:"#fff",
+    defaultKit:{shirt:"#008855",shorts:"#fff",socks:"#fff"},
+  } as TeamRecord,{formation:"4-4-2",starters:[]} as unknown as LineupRecord,side,[],players);
+  return {home:club("home","Plymouth"),away:club("away","Falmouth")};
+}
 
 beforeAll(()=>{
   const context=new Proxy({
@@ -51,7 +60,7 @@ it("plays in the chosen venue with auto rod, manual override and view controls",
   const home={shirt:"#006554",shorts:"#ffffff",socks:"#114433"};
   const away={shirt:"#ff4444",shorts:"#111111",socks:"#ffffff"};
   const m=new TableMatch(scene,1.75,ui,{autoRod:true,opponent:"HUMAN",layoutId:"SPANISH_CLASSIC"},{
-    players:{home:[],away:[]},stadium, advertising:[], kits:{home,away},homeName:"Plymouth",awayName:"Falmouth",
+    teams:teams(),players:{home:[],away:[]},stadium, advertising:[], kits:{home,away},homeName:"Plymouth",awayName:"Falmouth",
     homeAbbr:"PLY",awayAbbr:"FAL",homePrimary:home.shirt,awayPrimary:away.shirt,timeOfDay:"DAY",graphics:"LOW"
   });
   const key=(code:string,down=true)=>window.dispatchEvent(new KeyboardEvent(down?"keydown":"keyup",{code}));
@@ -116,11 +125,11 @@ it("shows squad details, applies slide sensitivity, edits rods and restarts afte
   const ui=document.createElement("div");
   const kit={shirt:"#008855",shorts:"#ffffff",socks:"#114433"};
   const players=Array.from({length:16},(_,i)=>({
-    shirtNumber:i+1,overall:75,player:{id:"p"+i,name:"Test Player"+i,displayName:"Player"+i,primaryPosition:i?"CM":"GK"}
+    shirtNumber:i+1,overall:75,attrs:{stamina:75},player:{id:"p"+i,name:"Test Player"+i,displayName:"Player"+i,primaryPosition:i?"CM":"GK"}
   } as SquadPlayer));
   const onSensitivity=vi.fn(),onNewGame=vi.fn();
   const m=new TableMatch(new THREE.Scene(),1.75,ui,{firstTo:1,opponent:"HUMAN"},{
-    players:{home:players,away:players},stadium:venues[0] as StadiumRecord,advertising:[],
+    teams:teams(players),players:{home:players,away:players},stadium:venues[0] as StadiumRecord,advertising:[],
     kits:{home:kit,away:kit},homeName:"Plymouth",awayName:"Falmouth",
     homeAbbr:"PLY",awayAbbr:"FAL",homePrimary:kit.shirt,awayPrimary:kit.shirt,timeOfDay:"DAY",graphics:"LOW",
     onSensitivity,onNewGame,onFormation:()=>{
@@ -131,8 +140,8 @@ it("shows squad details, applies slide sensitivity, edits rods and restarts afte
   const click=(selector:string)=>ui.querySelector<HTMLButtonElement>(selector)!.click();
   try {
     m.update(.8);
-    expect(ui.querySelector('[data-card="home"] .name')?.textContent).toMatch(/PLAYER/);
-    expect(ui.querySelector('[data-card="away"] .stats')?.textContent).toContain("OVR 75");
+    expect(ui.querySelector('.hud-home-card .name')?.textContent).toMatch(/PLAYER/);
+    expect(ui.querySelector('.hud-opp-card .ovr')?.textContent).toContain("OVR 75");
     const slider=ui.querySelector("input")!;
     window.dispatchEvent(new KeyboardEvent("keydown",{code:"KeyD"}));
     m.update(1/60);
@@ -189,7 +198,7 @@ it("shows squad details, applies slide sensitivity, edits rods and restarts afte
 it("hands a simulated team to the touched rod or keyboard and resumes after ten idle seconds",()=>{
   const kit={shirt:"#008855",shorts:"#ffffff",socks:"#114433"};
   const m=new TableMatch(new THREE.Scene(),1.75,document.createElement("div"),{opponent:"HUMAN"},{
-    simulation:true,players:{home:[],away:[]},stadium:venues[0] as StadiumRecord,advertising:[],
+    simulation:true,teams:teams(),players:{home:[],away:[]},stadium:venues[0] as StadiumRecord,advertising:[],
     kits:{home:kit,away:kit},homeName:"Plymouth",awayName:"Falmouth",
     homeAbbr:"PLY",awayAbbr:"FAL",homePrimary:kit.shirt,awayPrimary:kit.shirt,timeOfDay:"DAY",graphics:"LOW",
   });
@@ -226,5 +235,54 @@ it("hands a simulated team to the touched rod or keyboard and resumes after ten 
     expect(home).toHaveBeenCalledOnce();
     m.update(.1);
     expect(home).toHaveBeenCalledTimes(2);
+  } finally {m.dispose();}
+});
+
+it.each(["home","away"] as const)("cycles in pitch order, spins, nudges and resets only idle rods for %s",humanSide=>{
+  const ui=document.createElement("div");
+  const kit={shirt:"#008855",shorts:"#ffffff",socks:"#114433"};
+  const m=new TableMatch(new THREE.Scene(),1.75,ui,{humanSide,resetRods:true,opponent:"AI"},{
+    teams:teams(),players:{home:[],away:[]},stadium:venues[0] as StadiumRecord,advertising:[],
+    kits:{home:kit,away:kit},homeName:"Plymouth",awayName:"Falmouth",
+    homeAbbr:"PLY",awayAbbr:"FAL",homePrimary:kit.shirt,awayPrimary:kit.shirt,timeOfDay:"DAY",graphics:"LOW"
+  });
+  const key=(code:string,down=true)=>window.dispatchEvent(new KeyboardEvent(down?"keydown":"keyup",{code}));
+  const tap=(code:string)=>{key(code);key(code,false);m.update(1/60);};
+  try {
+    m.update(.8);
+    const rods=m.rods.filter(r=>r.spec.side===humanSide);
+    const ai=vi.spyOn(humanSide==="home"?m.ai:m["homeAI"],"tick");
+    tap("ArrowRight");
+    expect(ai).toHaveBeenCalledOnce();
+    expect(m.intent[humanSide].selected).toEqual([humanSide==="home"?3:1]);
+    expect(m.intent[humanSide].slide).toBe(0);
+    tap("ArrowLeft");
+    tap("ShiftLeft");
+    expect(rods[2].powerSpin).toBe(true);
+    expect(Math.abs(rods[2].spinVel)).toBeGreaterThan(28);
+    rods[2].slide=.75;
+    tap("ArrowRight");
+    key("ArrowDown");
+    const frame=()=>{Object.assign(m.ball,{x:0,z:0,vx:.22,vz:0});m.update(1/60);};
+    for(let i=0;i<165;i++) frame();
+    expect(rods[2].slide).toBeCloseTo(.75);
+    for(let i=0;i<50;i++) frame();
+    expect(rods[2].slide).toBeCloseTo(0);
+    expect(rods[humanSide==="home"?3:1].slide).toBeCloseTo(1);
+    key("ArrowDown",false);
+    const button=ui.querySelector<HTMLButtonElement>('[data-tool="nudge"]')!;
+    button.click();
+    m.update(.01);
+    expect(Math.abs(m.ball.vz)).toBeGreaterThan(1);
+    expect(button.disabled).toBe(true);
+    expect(m.visual.group.getObjectsByProperty("name","corner-ramp")).toHaveLength(4);
+    expect(m.stadium.group.getObjectsByProperty("name","goal-chute")).toHaveLength(2);
+    expect(m.layout.dims.goalDepth).toBeGreaterThan(m.ball.radius*2);
+    m.stadium.group.updateMatrixWorld();
+    for(const sign of [-1,1]) {
+      const x=sign*(m.stadium.record.pitchLength/2+m.layout.dims.goalDepth*m.visual.group.scale.x/2);
+      const ray=new THREE.Raycaster(new THREE.Vector3(x,2,0),new THREE.Vector3(0,-1,0));
+      for(const name of ["grass","surround"]) expect(ray.intersectObject(m.stadium.group.getObjectByName(name)!)).toHaveLength(0);
+    }
   } finally {m.dispose();}
 });

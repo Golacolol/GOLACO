@@ -1,6 +1,8 @@
 /** @vitest-environment jsdom */
 import { beforeAll, expect, it, vi } from "vitest";
 import * as THREE from "three";
+import { Team } from "../teams/Team";
+import type { TeamRecord, LineupRecord } from "../../data/schema";
 import { PauseMenu } from "../../ui/PauseMenu";
 import { resolveEnvironment } from "../environment/Environment";
 import { flickPowerFromPull } from "./FlickFigure";
@@ -9,6 +11,8 @@ import { FLICK_PITCH } from "./FlickPitch";
 import type { FlickWorldContext } from "./FlickSetup";
 
 vi.mock("../stadium/Stadium",()=>({Stadium:class {
+  record={id:"test",name:"Test Stadium"};
+  scoreboard={draw:vi.fn()};
   applyEnvironment() {}
   update() {}
   dispose() {}
@@ -20,10 +24,13 @@ beforeAll(()=>{
 });
 
 function game(ai=false, turnBased=false, simulation=false) {
+  const club=(side:"home"|"away",abbreviation:string)=>new Team({
+    id:side,name:abbreviation,abbreviation,primaryColor:"#008866",secondaryColor:"#ffffff",defaultKit:{shirt:"#008866"},
+  } as TeamRecord,{formation:"4-4-2",starters:[]} as unknown as LineupRecord,side,[]);
   const match=new FlickMatch(new THREE.Scene(),1.8,document.createElement("div"),
     {opponent:ai?"AI":"HUMAN",turnBased},{
     simulation,homePrimary:"#008866",awayPrimary:"#ee0000",homeKit:{shirt:"#008866"},awayKit:{shirt:"#ee0000"},
-    env:resolveEnvironment("NIGHT","SNOWY"),homeAbbr:"PLY",awayAbbr:"FAL"
+    env:resolveEnvironment("NIGHT","SNOWY"),teams:{home:club("home","PLY"),away:club("away","FAL")}
   } as FlickWorldContext);
   match.update(.6);
   return match;
@@ -81,7 +88,7 @@ it("keeps lighting dry, uses the compact score, zooms and offers Flickball short
   try {
     expect(m.env.weather).toBe("MILD");
     expect(m.env.timeOfDay).toBe("NIGHT");
-    expect(m.hud.root.querySelector(".match-card.compact .match-card-club")?.textContent).toBe("PLY");
+    expect(m.hud.root.querySelector(".match-card.compact .match-card-club strong")?.textContent).toBe("PLY");
     m.attachCanvas(document.createElement("canvas"));
     window.dispatchEvent(new KeyboardEvent("keydown",{code:"Equal"}));
     m.update(.02);
@@ -95,7 +102,8 @@ it("keeps lighting dry, uses the compact score, zooms and offers Flickball short
     menu.render(null,m.config);
     expect(menu.root.querySelector('[data-pause="formation"]')).toBeTruthy();
     expect(menu.root.querySelector('[data-pause="walls"]')?.getAttribute("aria-pressed")).toBe("true");
-    expect(menu.root.querySelectorAll(".pause-toggle")).toHaveLength(2);
+    expect(menu.root.querySelectorAll(".pause-toggle")).toHaveLength(3);
+    expect(menu.root.querySelector('[data-pause="disallowWallGoals"]')?.getAttribute("aria-pressed")).toBe("false");
     expect(menu.root.querySelector('[data-pause="hints"]')).toBeNull();
     menu.hide();
   } finally {m.dispose();}
@@ -125,9 +133,15 @@ it("orbits the pitch until a valid flick and retains zoom and view",()=>{
       const before=m.camera.camera.quaternion.clone();
       window.dispatchEvent(new KeyboardEvent("keydown",{code:"KeyQ"}));
       m.update(.01);
-      expect(m.camera.camera.quaternion.angleTo(before)).toBeGreaterThan(.1);
+      const first=m.camera.camera.quaternion.angleTo(before);
+      expect(first).toBeGreaterThan(0);
+      expect(first).toBeLessThan(.1);
+      for(let i=0;i<36;i++) m.update(1/60);
+      expect(m.camera.camera.quaternion.angleTo(before)).toBeCloseTo(Math.PI/12,2);
       m.hud.root.querySelector<HTMLButtonElement>('[data-tool="right"]')!.click();
       m.update(.01);
+      expect(m.camera.camera.quaternion.angleTo(before)).toBeGreaterThan(.1);
+      for(let i=0;i<36;i++) m.update(1/60);
       expect(m.camera.camera.quaternion.angleTo(before)).toBeCloseTo(0);
     }
     const f=m.figures.find(f=>!f.isGK)!;
@@ -150,11 +164,11 @@ it("opens Formation from the radar and restores edited slots after a goal",()=>{
     expect(callback).toHaveBeenCalledOnce();
     expect(m.hud.root.querySelector("[data-help]")).toBeNull();
     const starters=Array.from({length:11},(_,i)=>({
-      shirtNumber:i+1,overall:82,player:{id:"p"+i,name:"Test "+i,displayName:"Player "+i,primaryPosition:i?"CM":"GK"}
+      shirtNumber:i+1,overall:82,attrs:{stamina:80},player:{id:"p"+i,name:"Test "+i,displayName:"Player "+i,primaryPosition:i?"CM":"GK"}
     } as import("../../core/Database").SquadPlayer));
     m.setFormation("home",{teamName:"Plymouth",starters,formation:"4-3-3"});
     m.update(.01);
-    expect(m.hud.root.querySelector('[data-card="home"] .name')?.textContent).toMatch(/PLAYER/);
+    expect(m.hud.root.querySelector('.hud-home-card .name')?.textContent).toMatch(/PLAYER/);
     const wing=m.figures.find(f=>f.side==="home" && f.slot==="RW")!;
     const start=wing.x;
     wing.x=5;
@@ -327,5 +341,59 @@ it("claims the next legal flick without interrupting the opposition",()=>{
     m["afterSettle"]();
     expect(m.canSelectFigure(f)).toBe(true);
     expect(m["shouldRunAi"]()).toBe(false);
+  } finally {m.dispose();}
+});
+
+it.each([-1,1])("rebounds a bank shot off a closed goal without stopping play, end %i",sign=>{
+  const m=game(false,true);
+  try {
+    m.config.disallowWallGoals=true;
+    Object.assign(m.ball,{x:0,z:FLICK_PITCH.width/2-.61,vz:15});
+    m.update(1/60);
+    expect(m.ball.wallBounce).toBe(true);
+    expect(m.ball.vz).toBeLessThan(0);
+    const half=FLICK_PITCH.length/2;
+    Object.assign(m.ball,{x:sign*(half-.7),z:1.7,vx:sign*120,vz:0});
+    m.update(1/60);
+    expect(m.ball.vx*sign).toBeLessThan(0);
+    expect(Math.abs(m.ball.x)).toBeLessThan(half-m.ball.radius);
+    expect(m.phase).toBe("aim");
+    expect(m.turnSide).toBe("home");
+    expect(m.homeScore+m.awayScore).toBe(0);
+  } finally {m.dispose();}
+});
+
+it("counts wall goals by default and restores both teams even on the winning goal",()=>{
+  const m=game();
+  try {
+    m.config.firstTo=1;
+    const starts=m.figures.map(f=>[f.x,f.z]);
+    for(const f of m.figures) f.z+=2;
+    Object.assign(m.ball,{x:FLICK_PITCH.length/2-.7,z:0,vx:110,wallBounce:true});
+    m.update(1/60);
+    expect(m.phase).toBe("goal");
+    expect(m.homeScore).toBe(1);
+    m.update(1.25);
+    expect(m.phase).toBe("over");
+    expect(m.figures.map(f=>[f.x,f.z])).toEqual(starts);
+    expect(m.hud.root.querySelector(".match-card-phase")?.textContent).toContain("PLY");
+  } finally {m.dispose();}
+});
+
+it("resets both formations without taking a turn or moving the ball",()=>{
+  const m=game(false,true);
+  try {
+    const starts=m.figures.map(f=>[f.x,f.z]);
+    m.homeScore=2;
+    m.turnSide="away";
+    m.ball.x=7;
+    for(const f of m.figures) Object.assign(f,{x:4,z:12,vx:10});
+    m.hud.root.querySelector<HTMLButtonElement>('[data-tool="right"] + [data-tool="reset"]')!.click();
+    expect(m.figures.map(f=>[f.x,f.z])).toEqual(starts);
+    expect(m.figures.every(f=>!f.vx && !f.vz)).toBe(true);
+    expect(m.ball.x).toBe(7);
+    expect(m.turnSide).toBe("away");
+    expect(m.homeScore).toBe(2);
+    expect(m.phase).toBe("aim");
   } finally {m.dispose();}
 });

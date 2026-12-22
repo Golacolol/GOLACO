@@ -82,12 +82,15 @@ export class Player {
   }
   /** Which foot swings on the current kick pose (true = right). */
   kickSwingRight = true;
+  plant?: import("./Footwork").Plant;
+  receiveStep?: ReturnType<typeof import("./Footwork").receivingStep> & { duration: number };
   firstTouchTimer = 0;
   /** Brief window where dribble magnet is off after a poke / heavy touch. */
   ballControlLockout = 0;
   touchTimer = 0.3;
   runningTouch = false;
   dribbleFoot = 1;
+  closeExit = 0;
   /** Local boot target for the impulse, independent of render frame rate. */
   touchAge = Infinity;
   touchForward = 0;

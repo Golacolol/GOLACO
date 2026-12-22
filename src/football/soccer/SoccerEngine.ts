@@ -1,5 +1,6 @@
 import { clamp } from "../../core/math";
 import type { InputIntent } from "../controls/InputIntent";
+import type { GoalEvent } from "../GoalEvent";
 import { Ball } from "../ball/Ball";
 import { HALF_LENGTH, HALF_WIDTH, GOAL_HEIGHT, GOAL_WIDTH } from "../constants";
 import { SimulationControl } from "../SimulationControl";
@@ -36,11 +37,19 @@ export class SoccerEngine {
   side: Side = "home";
   lastGoal = false;
   charge = 0;
+  readonly goals: GoalEvent[] = [];
+  passCharge = 0;
+  private handling = false;
   private hold = 0;
+  private deliveries = 0;
+  // Recent use of each flank, positive towards +Z. Favour the other side
+  // when two outlets are similarly open, decaying as play moves on.
+  private flankUse = {home:0,away:0};
   private lock = 0;
   private shot = false;
   private bend = 0;
   private receiver?: Player;
+  private destination?: {x:number;z:number};
   private taker?: Player;
   private keeper?: Player;
   private kickNumber = 0;
@@ -49,7 +58,7 @@ export class SoccerEngine {
   onSound?: (event:"kick"|"goal"|"whistle"|"save",side:Side)=>void;
 
   constructor(readonly teams: Record<Side,Player[]>, readonly user: Side,
-    readonly duration: number, simulation: boolean, level: MatchLevel) {
+    readonly duration: number, simulation: boolean, level: MatchLevel, private readonly venueId = "") {
     this.players = [...teams.home,...teams.away];
     this.control = new SimulationControl(simulation);
     this.selected = teams[user][6];
@@ -64,6 +73,7 @@ export class SoccerEngine {
       p.attackSign=prev.attackSign;
       p.x=prev.x; p.z=prev.z; p.facing=prev.facing;
       if (prev===this.owner) {
+        p.keeperAtFeet=prev.keeperAtFeet;
         this.owner=p;
         p.hasBall=true;
         this.ball.ownerId=this.ball.lastTouchId=p.id;
@@ -87,9 +97,12 @@ export class SoccerEngine {
 
   private resetPlayers() {
     this.owner = null;
+    this.handling=false;
+    this.passCharge=0;
     this.shot = false;
     this.bend = this.lock = this.charge = this.burst = 0;
     this.receiver = undefined;
+    this.destination = undefined;
     for (const p of this.players) {
       p.hasBall = p.sliding = p.sprinting = false;
       p.kickTimer = p.diveTimer = p.getUpTimer = p.slideTimer = p.slideRecoverTimer = 0;
@@ -114,7 +127,10 @@ export class SoccerEngine {
     this.ball.ownerId = this.owner!.id;
   }
 
-  private take(p:Player) {
+  private take(p:Player, caught=false) {
+    this.handling = caught && p.isGK;
+    if (p.isGK) p.keeperAtFeet = !this.handling;
+    this.passCharge = 0;
     if (this.owner) this.owner.hasBall = false;
     this.owner = p;
     p.hasBall = true;
@@ -125,6 +141,7 @@ export class SoccerEngine {
     this.bend = this.hold = this.charge = 0;
     this.lock = .23;
     this.receiver = undefined;
+    this.destination = undefined;
     if (p.side===this.user) this.selected = p;
   }
 
@@ -149,12 +166,21 @@ export class SoccerEngine {
     this.onSound?.("whistle",side);
   }
 
+  private recordGoal(side:Side) {
+    this.score[side]++;
+    const scorer=this.players.find(p=>p.id===this.ball.lastTouchId);
+    if (scorer) this.goals.push({scoringTeam:side,scorerId:scorer.id,scorerName:scorer.displayName,
+      scorerNumber:scorer.shirtNumber,ownGoal:scorer.side!==side,gameTime:this.elapsed,
+      period:this.half===1?1:2,homeScore:this.score.home,awayScore:this.score.away,
+      venueId:this.venueId,shotType:this.duel?"setpiece":"open"});
+  }
+
   private resolveDuel(goal:boolean) {
     this.lastGoal = goal;
     if (this.shootout) {
       this.attempts[this.side]++;
       if (goal) this.penalties[this.side]++;
-    } else if (goal) this.score[this.side]++;
+    } else if (goal) this.recordGoal(this.side);
     this.phase = "result";
     this.timer = 1.6;
     this.onSound?.(goal?"goal":"whistle",this.side);
@@ -202,37 +228,84 @@ export class SoccerEngine {
     this.move(p,x-p.x,z-p.z,Math.min(speed,6*p.distTo(x,z)),dt);
   }
 
-  private outlet(p:Player,x:number,z:number,back:boolean) {
-    const len = Math.hypot(x,z);
-    const dx = len>.15 ? x/len : p.attackSign*(back?-1:1);
-    const dz = len>.15 ? z/len : 0;
-    let best = -Infinity, target: Player | undefined;
-    for (const q of this.teams[p.side]) {
-      if (q===p || (q.isGK && !back)) continue;
-      const d = p.distTo(q.x,q.z) || 1;
-      const space = Math.min(6,...this.teams[other(p.side)].map(r=>r.distTo(q.x,q.z)));
-      const weight = ((q.x-p.x)*dx+(q.z-p.z)*dz)/d*9 + space*.5 - d*.09
-        + (back ? -1 : .15)*(q.x-p.x)*p.attackSign;
-      if (weight>best) { best=weight; target=q; }
+  // Score the passing lane as well as the space at the receiver. A loft
+  // clears intermediate defenders but still needs room at the landing spot.
+  private outlet(p:Player,x:number,z:number,kind:"short"|"long"|"through"|"back"|"auto",power=0) {
+    const len=Math.hypot(x,z), dir=p.attackSign;
+    const ai=kind==="auto", long=kind==="long", back=kind==="back";
+    const range=long ? 23+power*16 : kind==="through" ? 15+power*12 : 7+power*14;
+    const dx=len>.15 ? x/len : dir*(back?-1:1), dz=len>.15 ? z/len : 0;
+    let best=-Infinity, target:Player|undefined;
+    for(const q of this.teams[p.side]) {
+      if(q===p || (q.isGK && !back)) continue;
+      const rx=q.x-p.x, rz=q.z-p.z, d=Math.hypot(rx,rz)||1;
+      const angle=(rx*dx+rz*dz)/d, progress=rx*dir;
+      let space=7, lane=3;
+      for(const r of this.teams[other(p.side)]) {
+        space=Math.min(space,r.distTo(q.x,q.z));
+        const t=((r.x-p.x)*rx+(r.z-p.z)*rz)/(d*d);
+        if(t>.06 && t<.94) lane=Math.min(lane,r.distTo(p.x+t*rx,p.z+t*rz));
+      }
+      const wide=Math.abs(q.z)>9, cutback=Math.abs(p.z)>9 && q.x*dir>14 && Math.abs(q.z)<8;
+      const switchPlay=ai && (p.isGK || this.deliveries%4===2) && d>21 && space>3 &&
+        progress>-4 && (wide || Math.abs(rz)>15);
+      const weight=ai ? (switchPlay?10:0)+space*.85+lane*1.6+clamp(progress,-12,14)*.32-Math.abs(d-14)*.28+
+        (wide && Math.abs(p.z)<8 ? 5 : 0)+(cutback ? 9 : 0)+
+        (wide ? -Math.sign(q.z)*this.flankUse[p.side]*4 : 0)
+        : angle*(len>.15?15:3)-Math.abs(d-range)*.55+space*.35+lane*(long?.15:.68)
+          +(back ? -progress*.45 : kind==="through" ? progress*.32 : 0);
+      if(weight>best) {best=weight;target=q;}
     }
     return target;
   }
 
+  private support(p:Player,defending:boolean,dt:number) {
+    const a=shape(p), dir=p.attackSign, b=this.ball;
+    const depth=b.x*dir, wide=Math.abs(a.z)>7, striker=a.x>10;
+    let x=a.x*.74+(defending?-6:5)+depth*.53;
+    let z=a.z*dir*(defending?.78:1)+b.z*(defending?.34:.12);
+    if (!defending) {
+      if (wide && a.x>-10) {
+        // Overlap on the near wing, arrive at the far post on a deep cross.
+        x+=Math.sign(z)===Math.sign(b.z)?6:3;
+        if(depth>13 && Math.abs(b.z)>9 && z*b.z<0) z=Math.sign(z)*5;
+      }
+      if(striker) {
+        x=Math.min(x,depth+17);
+        z+=Math.abs(b.z)>8 ? -Math.sign(b.z)*3 : 4*Math.sin(this.elapsed*.75);
+      }
+      if(this.handling) {
+        x=a.x*.72-5;
+        z=wide ? Math.sign(a.z)*dir*Math.max(11,Math.abs(a.z)) : z;
+      }
+    } else if(this.handling) {
+      // Screen the outlets rather than chasing a ball held in two hands.
+      x=Math.min(16,a.x*.64+4);
+      z=a.z*dir*.88;
+    }
+    this.go(p,clamp(x,-30,29)*dir,clamp(z,-SIDE+2,SIDE-2),7.8,dt);
+  }
+
   private kick(p:Player, shot:boolean, power:number, aim:number, target?:Player, through=false, loft=false) {
     const b = this.ball, dir = p.attackSign;
-    const x = target ? clamp(target.x+target.vx*.22+(through?dir*(4+power*6):0),-END+1,END-1) : dir*END;
-    const z = target ? target.z+target.vz*.22 : clamp(aim,-1,1)*(GOAL_WIDTH/2-.4);
+    const lead=target ? clamp(p.distTo(target.x,target.z)/32,.12,.62) : 0;
+    const x = target ? clamp(target.x+target.vx*lead+(through?dir*(3+power*7):0),-END+1,END-1) : dir*END;
+    const z = target ? clamp(target.z+target.vz*lead,-SIDE+1,SIDE-1) : clamp(aim,-1,1)*(GOAL_WIDTH/2-.4);
     const d = Math.hypot(x-b.x,z-b.z) || 1;
-    const speed = shot ? (19+power*20)*(.88+p.attrs.shotPower*.0016) : 16 + power*9 + Math.min(7,d*.24);
+    const speed = shot ? (19+power*20)*(.88+p.attrs.shotPower*.0016) : (loft ? 24 : 14) + power*8 + Math.min(11,d*.4);
+    if (target) this.deliveries++;
+    this.handling=false;
+    this.passCharge=0;
     b.vx = (x-b.x)/d*speed;
     b.vz = (z-b.z)/d*speed;
-    b.vy = loft ? (shot ? 7 : clamp(d/speed*6,3,9)) : shot ? 1.9+power*2.4 : .8;
+    b.vy = loft ? (shot ? 7 : clamp(d/speed*8.5,3,12)) : shot ? 1.9+power*2.4 : .8;
     p.facing = Math.atan2(x-p.x,z-p.z);
     p.strike(.28,shot?"shot":loft?"loft":"pass",power);
     p.hasBall = false;
     this.owner = b.ownerId = null;
     this.lock = .24;
     this.receiver = target;
+    this.destination=target && (loft || through) ? {x,z} : undefined;
     this.shot = shot;
     this.charge = 0;
     this.bend = shot && p.side===this.user && !this.control.automatic ? .52 : 0;
@@ -243,37 +316,44 @@ export class SoccerEngine {
   private carrier(p:Player,dt:number,input:InputIntent,manual:boolean) {
     this.hold += dt;
     const dir = p.attackSign, duel = this.phase==="duel";
-    if (manual) {
+    if(this.handling) {
+      this.go(p,dir*(-END+3),clamp(p.z,-4,4),3,dt);
+      p.facing=dir*Math.PI/2;
+    } else if (manual) {
       this.move(p,input.moveX,input.moveZ,input.sprint?11.6:8.8,dt);
-      this.charge = clamp(input.shootHold/.78,0,1);
     } else {
-      const lane = Math.sin(this.kickNumber*2.41+this.half)*(duel?8:3);
-      this.go(p,dir*(END-1),lane,duel?10:8,dt);
+      const lane=duel ? Math.sin(this.kickNumber*2.41+this.half)*8 :
+        Math.abs(p.z)>7 ? Math.sign(p.z)*12 : (this.deliveries%2?1:-1)*8;
+      if(p.isGK) this.go(p,dir*(-END+4),0,4,dt);
+      else this.go(p,dir*(END-1),lane,duel?10:8,dt);
     }
     const b = this.ball;
     b.x = clamp(p.x+Math.sin(p.facing)*.92,-END+.22,END-.22);
     b.z = clamp(p.z+Math.cos(p.facing)*.92,-SIDE+.2,SIDE-.2);
-    b.y = R;
-    if (manual) {
+    b.y = this.handling ? 1.08 : R;
+    if (manual && !(this.handling && this.hold>5)) {
+      this.charge=clamp(input.shootHold/.78,0,1);
+      this.passCharge=input.passHeld ? clamp(input.passHold/.85,0,1) : 0;
       if (input.shoot || input.chip || (duel && (input.pass || input.through))) {
         this.kick(p,true,Math.max(.14,this.charge),input.independentAim?input.aimY:input.moveZ,undefined,false,input.creativeShot||input.chip);
       } else if (!duel && (input.pass || input.through || input.cross || input.quickPass)) {
-        const q = this.outlet(p,input.moveX,input.moveZ,input.quickPass<0);
-        if (q) this.kick(p,false,clamp(input.passHold/.85,0,1),0,q,input.through,
-          input.loftedPass||input.cross||input.quickPass>0);
+        const power=clamp(input.passHold/.85,0,1);
+        const long=input.loftedPass||input.cross||input.quickPass>0;
+        const q=this.outlet(p,input.moveX,input.moveZ,long?"long":input.through?"through":input.quickPass<0?"back":"short",power);
+        if(q) this.kick(p,false,power,0,q,input.through,long);
       }
       return;
     }
     const distance = END-p.x*dir;
     const underPressure = this.teams[other(p.side)].some(r=>r.distTo(p.x,p.z)<3);
     const release = 13 + Math.sin(this.kickNumber*1.72)*3;
-    if (!p.isGK && (distance < (duel ? release : 16) || (duel && underPressure))) {
+    if (!p.isGK && (distance < (duel ? release : 16) && (duel || Math.abs(p.z)<10) || (duel && underPressure))) {
       const placement = Math.sin(++this.kickNumber*2.39);
       const aim = duel ? -Math.sign(p.z || dir)*(.78+.21*placement) : placement*.96;
       this.kick(p,true,.55+Math.abs(aim)*.38,aim);
-    } else if (!duel && (this.hold > (p.isGK ? .45 : 1.5) || (this.hold>.32 && underPressure))) {
-      const q = this.outlet(p,dir,0,false);
-      if (q && (q.x-p.x)*dir > -3) this.kick(p,false,.48,0,q);
+    } else if (!duel && (this.hold > (p.isGK ? 1.15 : 1.65) || (!p.isGK && this.hold>.36 && underPressure) || (distance<13 && this.hold>.25))) {
+      const q=this.outlet(p,0,0,"auto");
+      if(q) this.kick(p,false,.48,0,q,false,p.distTo(q.x,q.z)>21);
     }
   }
 
@@ -290,6 +370,10 @@ export class SoccerEngine {
       this.go(p,dir*(-END+(rush?Math.min(9,depth*.64):1.25)),lane,rush?9:6.6,dt);
     }
     p.facing = Math.atan2(b.x-p.x,b.z-p.z);
+    if (!this.owner && this.receiver===p && p.distTo(b.x,b.z)<1.3 && b.y<1.3) {
+      this.take(p);
+      return;
+    }
     if (b.lastTouchSide===p.side || b.y>2.55 || p.distTo(b.x,b.z)>1.32 || depth<0) return;
     if (Math.abs(b.z-p.z)>.55) startDive(p,b.z-p.z,.42);
     this.onSound?.("save",p.side);
@@ -301,7 +385,7 @@ export class SoccerEngine {
       b.lastTouchSide = p.side;
       this.shot = false;
       this.bend = 0;
-    } else this.take(p);
+    } else this.take(p,true);
   }
 
   private flight(dt:number,input:InputIntent) {
@@ -317,7 +401,10 @@ export class SoccerEngine {
     b.vy -= 17*dt;
     b.x += b.vx*dt; b.z += b.vz*dt; b.y += b.vy*dt;
     if (b.y < R) { b.y=R; b.vy=Math.abs(b.vy)*.48; }
+    if(this.destination && (this.destination.x-b.x)*b.vx+(this.destination.z-b.z)*b.vz<=0)
+      this.destination=undefined;
     if (Math.abs(b.z)>SIDE-R) {
+      this.destination=undefined;
       if (this.duel) { this.resolveDuel(false); return; }
       if (!this.walls) {
         const side=other(b.lastTouchSide ?? "home");
@@ -330,11 +417,12 @@ export class SoccerEngine {
       b.vz *= -.9;
     }
     if (Math.abs(b.x)<END) return;
+    this.destination=undefined;
     const scoring = this.teams.home[0].attackSign*b.x>0?"home":"away";
     const goal = Math.abs(b.z)<GOAL_WIDTH/2-R && b.y<GOAL_HEIGHT-R;
     if (this.duel) { this.resolveDuel(goal && scoring===this.side); return; }
     if (goal) {
-      this.score[scoring]++;
+      this.recordGoal(scoring);
       this.side = scoring;
       this.phase="goal";
       this.timer=1.8;
@@ -342,7 +430,7 @@ export class SoccerEngine {
     } else if (this.walls) {
       b.x=Math.sign(b.x)*(END-R); b.vx *= -.86;
       this.shot=false; this.bend=0;
-    } else this.take(this.teams[other(scoring)][0]);
+    } else this.take(this.teams[other(scoring)][0],true);
   }
 
   private closest(side:Side,exclude?:Player) {
@@ -377,6 +465,13 @@ export class SoccerEngine {
       this.elapsed+=dt;
       if (this.elapsed>=this.duration*this.half/2) { this.period(); return; }
     }
+    if(!this.duel) {
+      const side=this.owner?.side ?? this.ball.lastTouchSide;
+      const lane=Math.abs(b.z)>8 ? Math.sign(b.z) : 0;
+      const decay=Math.exp(-dt/8);
+      this.flankUse.home=this.flankUse.home*decay+(side==="home"?lane*dt:0);
+      this.flankUse.away=this.flankUse.away*decay+(side==="away"?lane*dt:0);
+    }
     this.lock-=dt;
     this.burst-=dt;
     const auto=this.control.automatic;
@@ -402,25 +497,30 @@ export class SoccerEngine {
       for (const p of this.teams[side]) {
         if (p.isGK || p===this.owner) continue;
         const manual = !auto && this.selected===p;
-        const defending = this.owner?.side!==side;
+        const defending = (this.owner?.side ?? this.receiver?.side)!==side;
         const speed = manual ? (input.sprint?12:9) : 9*(side===this.user?1:this.difficulty);
-        if (manual && input.tackle && this.burst<=0 && defending) {
+        if (!this.handling && manual && input.tackle && this.burst<=0 && defending) {
           const d=p.distTo(b.x,b.z)||1;
           p.slideDirX=(b.x-p.x)/d; p.slideDirZ=(b.z-p.z)/d;
           p.slideTimer=p.slideDuration=.35; p.sliding=true; this.burst=.95;
         }
-        if (p.sliding) this.move(p,p.slideDirX,p.slideDirZ,16,dt);
+        if (this.handling && defending) {
+          if(manual && Math.hypot(input.moveX,input.moveZ)>.12) this.move(p,input.moveX,input.moveZ,speed,dt);
+          else this.support(p,true,dt);
+          continue;
+        }
+        else if (p.sliding) this.move(p,p.slideDirX,p.slideDirZ,16,dt);
         else if (manual && !(defending && input.passHeld) &&
           (Math.hypot(input.moveX,input.moveZ)>.12 || p!==this.receiver))
           this.move(p,input.moveX,input.moveZ,speed,dt);
+        else if (p===this.receiver && this.destination)
+          this.go(p,this.destination.x,this.destination.z,speed,dt);
         else if ((defending && (p===chase || p===second || (manual && input.passHeld))) || p===this.receiver)
           this.go(p,b.x+.14*b.vx,b.z+.14*b.vz,speed,dt);
         else {
-          const a=shape(p);
-          const x = a.x*.74+(defending?-6:5) + b.x*p.attackSign*.53;
-          this.go(p,clamp(x,-30,30)*p.attackSign,a.z*p.attackSign+b.z*.25,7.8,dt);
+          this.support(p,defending,dt);
         }
-        if (p.kickTimer>0 || b.y>1.3 || p.distTo(b.x,b.z)>(p.sliding?1.55:1.04)) continue;
+        if (this.handling || p.kickTimer>0 || b.y>1.3 || p.distTo(b.x,b.z)>(p.sliding?1.55:1.04)) continue;
         if (!this.owner) {
           if (!this.shot || Math.hypot(b.vx,b.vz)<16 || p.sliding) this.take(p);
         } else if (defending && this.lock<=0) {

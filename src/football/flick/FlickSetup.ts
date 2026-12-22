@@ -21,6 +21,7 @@ export interface FlickMatchConfig {
    */
   turnBased: boolean;
   walls: boolean;
+  disallowWallGoals: boolean;
   guide: boolean;
 
 }
@@ -36,9 +37,7 @@ export interface FlickWorldContext {
   awayKit: TeamKit;
   env: EnvironmentPreset;
   graphicsPreset: FlickGraphicsPreset;
-  /** Scoreboard abbreviations (Real Football HUD style). */
-  homeAbbr?: string;
-  awayAbbr?: string;
+  teams: Record<"home"|"away",import("../teams/Team").Team>;
 }
 
 export const DEFAULT_FLICK_CONFIG: FlickMatchConfig = {
@@ -50,6 +49,7 @@ export const DEFAULT_FLICK_CONFIG: FlickMatchConfig = {
   humanSide: "home",
   turnBased: true,
   walls: true,
+  disallowWallGoals: false,
   guide: true,
 
 };
@@ -61,6 +61,7 @@ export function normalizeFlickConfig(partial?: Partial<FlickMatchConfig> | null)
   if (base.humanSide !== "away") base.humanSide = "home";
   const diffs: FlickAIDifficulty[] = ["EASY", "NORMAL", "HARD", "EXPERT"];
   if (!diffs.includes(base.difficulty)) base.difficulty = "NORMAL";
+  base.disallowWallGoals = base.disallowWallGoals === true;
   base.walls = base.walls !== false;
   base.turnBased = base.turnBased !== false;
   return base;

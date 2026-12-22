@@ -1,3 +1,4 @@
+import { plantStep } from "./Footwork";
 import { shoulderImpact } from "./Duel";
 import { shielding } from "./Shield";
 import { normalize2, stat01 } from "../../core/math";
@@ -58,6 +59,7 @@ export function movePlayer(
   },
 ): void {
   if (player.sentOff) return;
+  if (player.sliding || player.slideRecoverTimer > 0) player.plant = undefined;
   if (player.sliding) return;
   if (player.slideRecoverTimer > 0) {
     player.slideRecoverTimer = Math.max(0, player.slideRecoverTimer - dt);
@@ -101,6 +103,10 @@ export function movePlayer(
   // costs additional pace and energy, with a short recovery between efforts.
   if (player.hasBall && player.windUp>0) max *= .75-.55*player.windUp;
   const close = player.jockeying && (extras?.hasBall ?? player.hasBall);
+  // Read the intended exit before rotating the hips. During a cut, the
+  // existing velocity still points towards the old side for several frames.
+  player.closeExit = close && hasIntent
+    ? intent.x*Math.cos(player.facing)-intent.z*Math.sin(player.facing) : 0;
   const bracing = close && Math.abs(player.shieldSide)>.08 && player.shieldCooldown<=0;
   if (close) {
     const profile = shielding(player);
@@ -132,8 +138,9 @@ export function movePlayer(
   const response = accel * (player.jockeying || !hasIntent ? 1 : braking ? pivot : launch) *
     (braking ? 0.19 + 0.08 * stat01(balance) : 0.105);
   const blend = 1 - Math.exp(-response * dt);
-  player.vx += (targetVx - player.vx) * blend;
-  player.vz += (targetVz - player.vz) * blend;
+  const drive = plantStep(player, dt, intent.x, intent.z, dot, extras?.grip ?? 1);
+  player.vx += (targetVx * drive - player.vx) * blend;
+  player.vz += (targetVz * drive - player.vz) * blend;
 
   {
     const hints: FacingHint[] = [...(extras?.facingHints ?? [])];

@@ -128,6 +128,8 @@ export function collideFigureBall(fig: FlickFigureState, ball: FlickBallState): 
   fig.vx -= ox * impulse * (1-ballShare);
   fig.vz -= oz * impulse * (1-ballShare);
   fig.settled = false;
+  ball.wallBounce=false;
+  ball.lastFigureId=fig.id;
   return true;
 }
 
@@ -151,7 +153,7 @@ export function clampFigureToPitch(fig: FlickFigureState, dims: FlickPitchDims =
 }
 
 /** Rounded posts always rebound. Optional rails leave both goal mouths open. */
-export function clampBallToPitch(ball: FlickBallState, dims: FlickPitchDims = FLICK_PITCH, walls = false): void {
+export function clampBallToPitch(ball: FlickBallState, dims: FlickPitchDims = FLICK_PITCH, walls = false, disallowWallGoals = false): void {
   const hl = halfLength(dims);
   const hw = halfWidth(dims);
   const halfG = dims.goalWidth / 2;
@@ -170,11 +172,14 @@ export function clampBallToPitch(ball: FlickBallState, dims: FlickPitchDims = FL
   if (walls) {
     if (Math.abs(ball.z) > hw-ball.radius) {
       ball.z = sz*(hw-ball.radius);
-      if (ball.vz*sz > 0) ball.vz *= -.86;
+      if (ball.vz*sz > 0) { ball.vz *= -.86; ball.wallBounce=true; }
     }
-    if (Math.abs(ball.z) >= halfG && Math.abs(ball.x) > hl-ball.radius) {
+    // After a bank shot the goal line is a continuous cushion until a
+    // counter touches the ball. Resolve inside each substep, before scoring.
+    const closed = disallowWallGoals && ball.wallBounce;
+    if ((closed || Math.abs(ball.z) >= halfG) && Math.abs(ball.x) > hl-ball.radius) {
       ball.x = sx*(hl-ball.radius);
-      if (ball.vx*sx > 0) ball.vx *= -.86;
+      if (ball.vx*sx > 0) { ball.vx *= -.86; ball.wallBounce=true; }
     }
   }
   ball.y = dims.playY + ball.radius;
@@ -255,6 +260,7 @@ export function stepFlickWorld(
   dt: number,
   dims: FlickPitchDims = FLICK_PITCH,
   walls = false,
+  disallowWallGoals = false,
 ): "home" | "away" | null {
   let maxSp = Math.hypot(ball.vx, ball.vz);
   for (const f of figures) maxSp = Math.max(maxSp, figureSpeed(f));
@@ -274,7 +280,7 @@ export function stepFlickWorld(
     ball.x += ball.vx * sub;
     ball.z += ball.vz * sub;
     stepBallFriction(ball, sub);
-    clampBallToPitch(ball, dims, walls);
+    clampBallToPitch(ball, dims, walls, disallowWallGoals);
 
     for (let i = 0; i < figures.length; i++) {
       for (let j = i + 1; j < figures.length; j++) {
@@ -283,7 +289,7 @@ export function stepFlickWorld(
       if (collideFigureBall(figures[i]!, ball)) lastStrike = figures[i]!.side;
     }
     for (const f of figures) clampFigureToPitch(f, dims);
-    clampBallToPitch(ball, dims, walls);
+    clampBallToPitch(ball, dims, walls, disallowWallGoals);
     // Stop at the first crossing, before a fast diagonal shot leaves the mouth.
     if (Math.abs(ball.x) >= halfLength(dims)+ball.radius ||
         Math.abs(ball.z) >= halfWidth(dims)+ball.radius) break;

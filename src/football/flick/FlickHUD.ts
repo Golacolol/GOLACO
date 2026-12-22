@@ -1,142 +1,114 @@
-import { tabletopStrip, fillTabletopCard } from "../ui/TabletopStrip";
-import type { FlickFigureState } from "./FlickFigure";
-import type { FlickBallState } from "./FlickBall";
-import { FLICK_PITCH } from "./FlickPitch";
+import { MatchCard } from "../../ui/MatchCard";
+import { MatchHUD } from "../ui/MatchHUD";
 import type { SquadPlayer } from "../../core/Database";
+import type { Player } from "../players/Player";
+import type { Team } from "../teams/Team";
+import type { FlickFigureState, FlickSide } from "./FlickFigure";
+import type { FlickMatch } from "./FlickMatch";
+import { FLICK_PITCH } from "./FlickPitch";
 
-/**
- * Flickball score panel — same chrome as the compact match card.
- */
+/** Project the counters onto Football's player cards, power meter and radar.
+ * The flick engine remains the only authority for position and velocity. */
 export class FlickHUD {
-  onTool?: (tool: string) => void;
-  readonly root: HTMLElement;
-  private homeAbbr: string;
-  private awayAbbr: string;
+  onTool?: (tool:string)=>void;
+  readonly root=document.createElement("div");
+  private readonly score:MatchCard;
+  private readonly details:MatchHUD;
+  private readonly banner=document.createElement("div");
+  private readonly counters=new Map<string,Player>();
+  private lineup:Player[]=[];
+  private dirty=true;
+  private lastClock="";
+  controlled:Player|null=null;
+  shootCharge=0;
+  readonly untimed=true;
+  readonly kickOffTime="";
+  readonly clock={duration:0,display:()=>this.turnText()};
+  get home(){return this.teams.home;}
+  get away(){return this.teams.away;}
+  get stadium(){return this.match.stadium;}
+  get ball(){return this.match.ball;}
+  get homeScore(){return this.match.homeScore;}
+  get awayScore(){return this.match.awayScore;}
+  get goals(){return this.match.goals;}
+  get resultLabel(){return this.match.winner ? this.teams[this.match.winner].record.name+" win" : "";}
+  get userSide(){return this.controlled?.side ?? this.match.config.humanSide;}
+  get autoplay(){return !this.controlled;}
+  get possessing(){return this.controlled;}
+  passMeterFor(){return 0;}
+  allPlayers(){return this.lineup;}
+  player(id?:string|null){return id ? this.counters.get(id) : undefined;}
 
-  constructor(parent: HTMLElement, opts?: { homeAbbr?: string; awayAbbr?: string; homeStrip: string; awayStrip: string }) {
-    this.homeAbbr = (opts?.homeAbbr || "HOME").slice(0, 4).toUpperCase();
-    this.awayAbbr = (opts?.awayAbbr || "AWAY").slice(0, 4).toUpperCase();
-    this.root = document.createElement("div");
-    this.root.className = "hud flick-hud";
-    this.root.innerHTML = `
-      <div class="match-card compact" role="status">
-        <div class="match-card-clock" data-turn></div>
-        <div class="match-card-teams">
-          <div class="match-card-club"><div class="match-card-club-text"><strong>${escapeHud(this.homeAbbr)}</strong></div></div>
-          <div class="match-card-score">
-            <span class="match-card-num" data-home>0</span>
-            <span class="match-card-sep">–</span>
-            <span class="match-card-num" data-away>0</span>
-          </div>
-          <div class="match-card-club away"><div class="match-card-club-text"><strong>${escapeHud(this.awayAbbr)}</strong></div></div>
-        </div>
-      </div>
+  constructor(parent:HTMLElement,private match:FlickMatch,private teams:Record<FlickSide,Team>) {
+    this.root.className="flick-hud";
+    this.root.innerHTML=`
       <div class="flick-tools">
         <button type="button" data-tool="pause" aria-label="Pause">Ⅱ</button>
         <button type="button" data-tool="in" aria-label="Zoom in">+</button>
         <button type="button" data-tool="out" aria-label="Zoom out">−</button>
         <button type="button" data-tool="view" aria-label="Change view">V</button>
       </div>
-      <div class="hud-auto" data-banner hidden></div>
       <div class="flick-orbit flick-tools">
         <button type="button" data-tool="left" aria-label="Rotate left" title="Rotate left (Q)">↶</button>
         <button type="button" data-tool="right" aria-label="Rotate right" title="Rotate right (E)">↷</button>
-      </div>
-      ${tabletopStrip}
-    `;
-    parent.appendChild(this.root);
-    this.root.style.setProperty("--home-strip",opts?.homeStrip ?? "#fff");
-    this.root.style.setProperty("--away-strip",opts?.awayStrip ?? "#fff");
+        <button type="button" data-tool="reset" aria-label="Reset both formations" title="Reset both formations">Reset</button>
+      </div>`;
     this.root.querySelectorAll<HTMLButtonElement>("[data-tool]").forEach(button=>{
-      button.onclick = () => {button.blur(); this.onTool?.(button.dataset.tool!);};
+      button.onclick=()=>{button.blur();this.onTool?.(button.dataset.tool!);};
     });
+    this.banner.className="hud-auto";
+    this.banner.hidden=true;
+    this.banner.setAttribute("role","status");
+    this.root.append(this.banner);
+    parent.appendChild(this.root);
+    this.score=new MatchCard(this.root);
+    this.details=new MatchHUD(this.root,true,false,()=>this.onTool?.("formation"));
   }
 
-  show(): void {
-    this.root.hidden = false;
+  assign(piece:FlickFigureState,sp:SquadPlayer,slot:string) {
+    this.counters.set(piece.id,this.teams[piece.side].makePlayer(sp,slot));
+    this.dirty=true;
   }
 
-  hide(): void {
-    this.root.hidden = true;
+  private turnText(){
+    const {turnSide,config}=this.match;
+    const turn=config.turnBased ? this.teams[turnSide].record.abbreviation+" TURN" : "OPEN PLAY";
+    return turn+" · FIRST TO "+config.firstTo;
   }
 
-  update(opts: {
-    home: number;
-    away: number;
-    firstTo: number;
-    opponent: string;
-    difficulty?: string;
-    view: string;
-    turn: string;
-    turnBased?: boolean;
-    winner?: "home" | "away" | null;
+  show(){this.root.hidden=false;this.details.show();}
+  hide(){this.root.hidden=true;this.details.hide();this.score.hide();}
 
-    banner?: string | null;
-  }): void {
-    const h = this.root.querySelector("[data-home]");
-    const a = this.root.querySelector("[data-away]");
-    const turn = this.root.querySelector("[data-turn]");
-
-
-    const banner = this.root.querySelector<HTMLElement>("[data-banner]");
-    const set = (el: Element | null, text: string) => {
-      if (el && el.textContent !== text) el.textContent = text;
-    };
-    set(h,String(opts.home));
-    set(a,String(opts.away));
-    const club = opts.turn === "HOME" ? this.homeAbbr : this.awayAbbr;
-    const label = opts.winner ? (opts.winner === "home" ? this.homeAbbr : this.awayAbbr) + " WINS"
-      : opts.turnBased === false ? "OPEN PLAY" : club + " TURN";
-    set(turn,`${label} · FIRST TO ${opts.firstTo}`);
-    if (banner) {
-      const text = opts.banner?.trim() || "";
-      banner.hidden = !text;
-      set(banner,text);
+  update(selected:string|null,banner:string|null){
+    const {phase,figures}=this.match;
+    const active=this.player(selected) ?? null;
+    const refresh=this.dirty || active!==this.controlled;
+    if(this.dirty) {
+      this.lineup=Array.from(this.counters.values());
+      this.dirty=false;
     }
-  }
-
-  updatePitch(figures:FlickFigureState[],ball:FlickBallState,players:Map<string,SquadPlayer>,selected:string|null) {
-    const ctx=this.root.querySelector("canvas")!.getContext("2d");
-    const x=(v:number)=>160+296*v/FLICK_PITCH.length;
-    const z=(v:number)=>104+192*v/FLICK_PITCH.width;
-    const dot=(cx:number,cz:number,r:number,color:string)=>{
-      if(!ctx) return;
-      ctx.beginPath();ctx.arc(x(cx),z(cz),r,0,Math.PI*2);
-      ctx.fillStyle=color;ctx.fill();ctx.stroke();
-    };
-    if (ctx) {
-      ctx.fillStyle="#04191cec";
-      ctx.clearRect(0,0,320,208);
-      ctx.fillRect(0,0,320,208);
-      ctx.strokeStyle="#ffffff88";
-      ctx.strokeRect(12,8,296,192);
-      ctx.strokeRect(12,8,148,192);
-      ctx.strokeRect(12,62,44,84);
-      ctx.strokeRect(264,62,44,84);
-      dot(0,0,24,"transparent");
+    this.controlled=active;
+    for(const f of figures){
+      const p=this.counters.get(f.id);
+      if(!p) continue;
+      p.x=f.x; p.z=f.z; p.vx=f.vx; p.vz=f.vz;
     }
-    for (const side of ["home","away"] as const) {
-      const color=this.root.style.getPropertyValue("--"+side+"-strip");
-      let focus:FlickFigureState | undefined;
-      let nearest=Infinity;
-      for (const f of figures) {
-        if (f.side!==side) continue;
-        const distance=f.id===selected ? -1 : Math.hypot(f.x-ball.x,f.z-ball.z);
-        if (distance<nearest) {focus=f;nearest=distance;}
-        dot(f.x,f.z,6,color);
-      }
-      if (!focus) continue;
-      dot(focus.x,focus.z,9,"transparent");
-      fillTabletopCard(this.root,side,side==="home"?this.homeAbbr:this.awayAbbr,color,focus.slot,players.get(focus.id));
-    }
-    dot(ball.x,ball.z,5,"#ffdc59");
+    this.details.renderPlayers(this,FLICK_PITCH.length,FLICK_PITCH.width,refresh);
+    const ceremony=phase==="goal"?"goal":phase==="over"?"full":null;
+    if(ceremony) {
+      if(this.score.root.hidden || this.score.root.dataset.phase!==ceremony) this.score.show(this,ceremony);
+    } else this.score.compact(this);
+    this.banner.hidden=!banner;
+    if(banner && this.banner.textContent!==banner) this.banner.textContent=banner;
+    const clock=ceremony ? (phase==="goal"?"GOAL":this.resultLabel) : this.turnText();
+    const key=clock+"|"+this.homeScore+"|"+this.awayScore;
+    if(this.lastClock===key) return;
+    this.lastClock=key;
+    const home=this.home.record,away=this.away.record;
+    this.stadium.scoreboard.draw({homeAbbr:home.abbreviation,awayAbbr:away.abbreviation,
+      homeName:home.name,awayName:away.name,homeColor:home.primaryColor,awayColor:away.primaryColor,
+      home:this.homeScore,away:this.awayScore,clock,state:phase});
   }
 
-  dispose(): void {
-    this.root.remove();
-  }
-}
-
-function escapeHud(s: string): string {
-  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
+  dispose(){this.details.dispose();this.score.dispose();this.root.remove();}
 }

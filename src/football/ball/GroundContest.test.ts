@@ -1,3 +1,4 @@
+import { movePlayer } from "../players/PlayerMovement";
 import { describe, expect, it } from "vitest";
 import { Player } from "../players/Player";
 import type { PlayerAttributes } from "../../data/schema";
@@ -249,4 +250,20 @@ it.each([30,60,120])("keeps a turning sprint on the leading foot at %i Hz",hz=>{
     expect(Math.abs(dx*fz-dz*fx)).toBeLessThan(.7);
     expect(Math.hypot(dx,dz)).toBeLessThan(1.9);
   }
+});
+
+it.each([-1,1])("uses the exit foot for a close lateral cut to side %i",side=>{
+  const p=make("carrier","home",0,0,{dribbling:96,control:96,balance:96});
+  p.jockeying=p.hasBall=true;
+  p.facing=p.prevFacing=0;
+  p.vz=2;
+  movePlayer(p,1/60,side,0,false,true);
+  p.touchTimer=0;
+  p.dribbleFoot=-side;
+  const ball=new Ball();
+  ball.reset(0,.34);
+  stepDribble(ball,p,{pressure:0,dt:1/60,rng:()=>.5});
+  expect(ball.x*side).toBeGreaterThan(.04);
+  expect(p.dribbleFoot).toBe(-side);
+  expect(p.touchAge).toBe(0);
 });

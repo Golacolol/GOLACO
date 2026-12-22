@@ -12,6 +12,8 @@ export interface TableMatchConfig {
   /** First to this many goals (default 5). */
   firstTo: number;
   autoRod: boolean;
+  resetRods: boolean;
+  humanSide: "home"|"away";
   sensitivity: number;
   homeColor?: number;
   awayColor?: number;
@@ -24,6 +26,8 @@ export const DEFAULT_TABLE_CONFIG: TableMatchConfig = {
   difficulty: "NORMAL",
   firstTo: 5,
   autoRod: false,
+  resetRods:false,
+  humanSide:"home",
   sensitivity: 100,
 };
 

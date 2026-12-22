@@ -17,3 +17,13 @@ it.each([["plymouth_argyle_current","home_park"],["argyle_fans_xi","central_park
     settings.leagueProgression=true;
     expect(game["listedFixture"]().venueId).toBe("away_ground");
   });
+
+it.each(["home","away"] as const)("gives both tabletop games the menu club at %s",side=>{
+  const fixture={homeTeamId:"one",awayTeamId:"two",venueId:"original"};
+  const settings={defaultTeamId:side==="home"?"one":"two"};
+  const game:Game=Object.assign(Object.create(Game.prototype),{
+    db:{teams:new Map([["one",{}],["two",{}]])},save:{data:{settings}},chars:{},pendingFixture:fixture,
+  });
+  expect(game["tableConfigFromSave"]().humanSide).toBe(side);
+  expect(game["flickConfigFromSave"]().humanSide).toBe(side);
+});

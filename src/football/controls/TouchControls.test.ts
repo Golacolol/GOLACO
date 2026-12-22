@@ -25,6 +25,25 @@ describe("mobile match controls", () => {
     actions = touch.root.querySelector(".touch-actions")!;
     vi.spyOn(pad.querySelector(".touch-ring")!, "getBoundingClientRect").mockReturnValue(new DOMRect(0,0,100,100));
   });
+  it("labels SOCCER pass ranges and restores the standard Football controls",()=>{
+    touch.sync(true,false,true,false,true,null,"play");
+    expect(key("pass").textContent).toContain("Short");
+    expect(key("forward").textContent).toContain("Long");
+    pointer(key("forward"),"pointerdown",1);
+    expect(frame(.4).passHeld).toBe(true);
+    pointer(key("forward"),"pointerup",1);
+    const pass=frame();
+    expect(pass.passHold).toBeCloseTo(.4);
+    expect(pass.loftedPass).toBe(true);
+    expect(pass.pass).toBe(true);
+    touch.sync(true,false,true,false,true,null,"duel");
+    expect(key("pass").hidden).toBe(true);
+    expect(key("shoot").hidden).toBe(false);
+    touch.sync(true,false,true);
+    expect(key("pass").textContent).toContain("Pass");
+    expect(key("forward").textContent).toContain("Loft");
+    expect(key("close").hidden).toBe(false);
+  });
   afterEach(() => {
     touch.dispose();
     manager.dispose();

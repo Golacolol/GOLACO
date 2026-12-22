@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { PlayerAttributes } from "../../data/schema";
 import { computePassError } from "../ball/PassModel";
+import { receivingStep } from "./Footwork";
 import { movePlayer, turnRateFromAttrs } from "./PlayerMovement";
 import { closeDownTarget, reactions01 } from "../ai/DefensiveAI";
 import { Player } from "./Player";
@@ -106,4 +107,60 @@ describe("attribute gameplay follow-up", () => {
     };
     expect(scatter(94)).toBeLessThan(scatter(55));
   });
+});
+
+it("loads the outside leg once and releases earlier for an agile runner",()=>{
+  function turn(agility:number, direction:number){
+    const p=player(attrs({agility,balance:agility}));
+    p.vz=7;
+    p.facing=0;
+    movePlayer(p,1/60,direction,0,true,false);
+    const plant=p.plant!;
+    expect(plant.foot).toBe(-direction);
+    expect(p.vz).toBeGreaterThan(5);
+    expect(p.vx*direction).toBeGreaterThan(0);
+    for(let i=0;i<16;i++){
+      movePlayer(p,1/60,direction,0,true,false);
+      if(p.plant) expect(p.plant).toBe(plant);
+    }
+    expect(p.plant).toBeUndefined();
+    return {duration:plant.duration, exit:p.vx*direction};
+  }
+  const quick=turn(95,1), slow=turn(40,-1);
+  expect(quick.duration).toBeLessThan(slow.duration);
+  expect(quick.exit).toBeGreaterThan(slow.exit);
+  expect(turn(95,-1)).toEqual(quick);
+});
+
+it("takes longer to find purchase on a slippery pitch without changing straight-line drive",()=>{
+  const runner=player(attrs({agility:80,balance:80}));
+  runner.vz=7;
+  movePlayer(runner,1/60,0,1,true,false);
+  expect(runner.plant).toBeUndefined();
+  const stopping=(grip:number)=>{
+    const p=player(attrs({agility:80,balance:80}));
+    p.vz=7;
+    movePlayer(p,1/60,0,0,false,false,{grip});
+    expect(p.vz).toBeLessThan(7);
+    expect(p.vz).toBeGreaterThan(0);
+    return p.plant!.duration;
+  };
+  expect(stopping(.8)).toBeGreaterThan(stopping(1));
+});
+
+it("cushions a hard pass according to control and carries a following ball into stride",()=>{
+  const p=player(attrs({control:95,balance:90}));
+  const raw=player(attrs({control:50,balance:50}));
+  const ball={x:.24,z:.32,vx:0,vz:-12};
+  p.facing=raw.facing=0;
+  p.x=p.z=raw.x=raw.z=0;
+  const trap=receivingStep(p,ball);
+  expect(trap.foot).toBe(1);
+  expect(receivingStep(p,{...ball,x:-.24}).foot).toBe(-1);
+  expect(trap.lead).toBeLessThan(receivingStep(raw,ball).lead);
+  expect(trap.durationScale).toBeLessThan(receivingStep(raw,ball).durationScale);
+  p.vz=6;
+  const stride=receivingStep(p,{...ball,vz:9});
+  expect(stride.lead).toBeGreaterThan(trap.lead);
+  expect(stride.durationScale).toBeLessThan(trap.durationScale);
 });

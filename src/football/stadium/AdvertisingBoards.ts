@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import type { AdvertisingBoardRecord } from "../../data/schema";
-import { PITCH_LENGTH, PITCH_WIDTH } from "../constants";
+import { GOAL_DEPTH, PITCH_LENGTH, PITCH_WIDTH } from "../constants";
 
 export const BOARD = { offset:1.42, height:1.05, centreY:.64, thickness:.28, gap:.35 };
 
@@ -15,6 +15,8 @@ export function pitchAdSpans(length = PITCH_LENGTH, width = PITCH_WIDTH, gap: nu
   const hl = length / 2;
   const hw = width / 2;
   const offset = BOARD.offset;
+  // Keep the front face beyond the back net, including its full ripple.
+  const endOffset = GOAL_DEPTH + .85 + BOARD.thickness/2;
   const spans: AdSpan[] = [];
   const addLine = (ax: number, az: number, bx: number, bz: number, rot: number) => {
     const dx = bx - ax;
@@ -37,8 +39,8 @@ export function pitchAdSpans(length = PITCH_LENGTH, width = PITCH_WIDTH, gap: nu
   };
   addLine(-hl + gap, hw + offset, hl - gap, hw + offset, 0);
   addLine(hl - gap, -hw - offset, -hl + gap, -hw - offset, Math.PI);
-  addLine(hl + offset, -hw + gap, hl + offset, hw - gap, Math.PI / 2);
-  addLine(-hl - offset, hw - gap, -hl - offset, -hw + gap, -Math.PI / 2);
+  addLine(hl + endOffset, -hw + gap, hl + endOffset, hw - gap, Math.PI / 2);
+  addLine(-hl - endOffset, hw - gap, -hl - endOffset, -hw + gap, -Math.PI / 2);
   return spans;
 }
 
@@ -46,8 +48,8 @@ export class AdvertisingBoards {
   readonly group = new THREE.Group();
   private boards: THREE.Mesh[] = [];
 
-  constructor(records: AdvertisingBoardRecord[]) {
-    const spans = pitchAdSpans();
+  constructor(records: AdvertisingBoardRecord[], private length=PITCH_LENGTH, private width=PITCH_WIDTH) {
+    const spans = pitchAdSpans(length,width);
     spans.forEach((spec, i) => {
       const rec = records[i % Math.max(1, records.length)] ?? { board: i, label: "ARGYLE", color: "#007A3D", textColor: "#FFFFFF" };
       const tex = makeAdTexture(rec, spec.w);
@@ -73,8 +75,8 @@ export class AdvertisingBoards {
   setCamera(cam: THREE.Vector3, overhead: boolean) {
     for (const board of this.boards) {
       const {x,z} = board.position;
-      const end = Math.abs(x) > PITCH_LENGTH / 2;
-      const edge = (end ? PITCH_LENGTH : PITCH_WIDTH) / 2;
+      const end = Math.abs(x) > this.length / 2;
+      const edge = (end ? this.length : this.width) / 2;
       const axis = end ? x : z;
       const depth = (end ? cam.x : cam.z) * Math.sign(axis) - edge;
       const gap = Math.abs(axis) - edge;

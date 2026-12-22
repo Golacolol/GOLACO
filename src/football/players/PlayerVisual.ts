@@ -1518,7 +1518,8 @@ function animateTarget(player: Player, dt: number, _time: number): void {
   const torsoTwist = gait === "IDLE" ? 0 : -swing * 0.12;
   rig.torso.rotation.y = torsoTwist;
 
-  if (player.firstTouchTimer > 0 && player.kickTimer <= 0) {
+  if (player.plant || player.receiveStep) player.y = mesh.position.y = 0;
+  if (player.firstTouchTimer > 0 && player.kickTimer <= 0 && !player.receiveStep) {
     const cush = firstTouchCushion01(player.firstTouchTimer, 0.4);
     poseLimbs({
       la: 0.55 + cush * 0.35,

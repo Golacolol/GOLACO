@@ -164,3 +164,36 @@ it("prints a custom shirt name on a backing and keeps draft numbers out of the m
   expect(dispose).toHaveBeenCalledOnce();
   expect(draft.size).toBe(1);
 });
+
+it.each([-1,1])("keeps the support ankle planted as the hips turn, side %i",foot=>{
+  const {p,rig,kit}=figure();
+  applyStudioFigure(rig,p.name,kit);
+  p.vz=5;
+  p.plant={foot,x:foot*.16,z:.24,cut:-foot,duration:.15,age:.05,load:1};
+  const ankle=(foot<0?rig.leftLeg:rig.rightLeg).getObjectByName("ankle")!;
+  for(let i=0;i<3;i++){
+    p.z=.19+i*.065;
+    p.facing=-foot*(.2+i*.09);
+    updatePlayerAnimation(p,1/60,i/60);
+    const point=ankle.getWorldPosition(new THREE.Vector3());
+    expect(point.x).toBeCloseTo(p.plant.x,3);
+    expect(point.z).toBeCloseTo(p.plant.z,3);
+    expect(point.y).toBeCloseTo(.082*rig.group.scale.y,3);
+  }
+});
+
+it("keeps the free leg cycling while the other boot cushions a running pass",()=>{
+  const {p,rig,kit}=figure();
+  applyStudioFigure(rig,p.name,kit);
+  p.vz=6;
+  p.hasBall=true;
+  p.receiveStep={foot:-1,across:-.16,lead:.9,durationScale:1,duration:.16};
+  const angles=[];
+  for(let i=0;i<8;i++){
+    p.firstTouchTimer=.16-i/60;
+    updatePlayerAnimation(p,1/60,i/60);
+    angles.push(rig.rightLeg.rotation.x);
+    expect(rig.leftLeg.getObjectByName("ankle")!.rotation.y).toBeLessThan(0);
+  }
+  expect(Math.max(...angles)-Math.min(...angles)).toBeGreaterThan(.3);
+});

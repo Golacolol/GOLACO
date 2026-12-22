@@ -187,3 +187,11 @@ export function manLocalZs(men: number, dims: TableDims): number[] {
 export function manClearGap(dims: TableDims): number {
   return manCenterSpacing(dims) - 2 * dims.manRadius;
 }
+
+// Triangular bank measured in the same units as the table and ball.
+export const CORNER_RUN=1.38;
+export const CORNER_RISE=.14;
+export function cornerHeight(dims:TableDims,x:number,z:number){
+  const inset=dims.length/2-Math.abs(x)+dims.width/2-Math.abs(z);
+  return Math.max(0,1-inset/CORNER_RUN)*CORNER_RISE;
+}

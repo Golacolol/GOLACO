@@ -47,6 +47,7 @@ export class TouchControls {
   private manual = false;
   private pauseOnly = false;
   private defending?: boolean;
+  private soccer: "play"|"duel"|null=null;
 
   bindingKey?: () => boolean;
   private fullscreen: HTMLButtonElement;
@@ -359,7 +360,8 @@ export class TouchControls {
     this.root.querySelectorAll(".pressed").forEach(el => el.classList.remove("pressed"));
   }
 
-  sync(active: boolean, defending: boolean, manual = false, pauseOnly = false, showPause = true, carrier: object | null = null) {
+  sync(active: boolean, defending: boolean, manual = false, pauseOnly = false, showPause = true, carrier: object | null = null,
+    soccer: "play"|"duel"|null=null) {
     const owner = active && !defending && !pauseOnly ? carrier : null;
     if (owner !== this.carrier) {
       this.setTight(false);
@@ -388,7 +390,8 @@ export class TouchControls {
     // leave the pad asleep until the next stick gesture.
     if (manual && (starting || !this.manual)) this.reveal(true);
     this.manual = manual;
-    if (this.defending !== defending) {
+    if (this.defending !== defending || soccer!==this.soccer) {
+      this.soccer=soccer;
       // A finger held through a turnover must neither kick nor start a new action.
       for (const [id, action] of this.held) {
         if (action !== "pause" && action !== "view") {
@@ -401,12 +404,20 @@ export class TouchControls {
       this.defending = defending;
       this.buttons.forEach((el, i) => {
         const action = (defending ? defend : attack)[i];
-        el.hidden = !action;
+        const unused=soccer && (soccer==="duel" ? action!==(defending?"keeper":"shoot") :
+          action==="close" || action==="support" || (!defending && action==="switch"));
+        el.hidden = !action || !!unused;
         if (!action) { delete el.dataset.action; return; }
         el.dataset.action = action;
-        const label = action === "close" ? (defending ? "Jockey" : "Close") :
+        const label = soccer && action==="pass" ? "Short" : soccer && action==="forward" ? "Long" :
+          action === "close" ? (defending ? "Jockey" : "Close") :
           action === "press" ? "Press" : labels[action as keyof typeof labels];
-        el.setAttribute("aria-label", action === "press" ? "Tap X to switch back, hold to press and tackle" :
+        el.setAttribute("aria-label", soccer && action==="pass" ? "Short pass, hold to reach farther" :
+          soccer && action==="forward" ? "Long lofted pass, hold for distance" :
+          soccer && action==="creative" ? "Tap to pass back, hold to chip" :
+          soccer && action==="press" ? "Tap to swap, hold to close down" :
+          soccer && action==="slide" ? "Tap to swap, hold to slide" :
+          action === "press" ? "Tap X to switch back, hold to press and tackle" :
           action === "close" && defending ? "Tap to pull, hold to jockey" :
           action === "double" ? "Hold Circle to send two teammates to press the ball carrier" :
           action === "slide" ? "Tap Y to switch forward, hold to slide" :

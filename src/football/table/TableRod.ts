@@ -5,6 +5,9 @@ export interface TableRodState {
   spec: RodSpec;
   /** Normalized slide −1..1; applied as slide * maxSlide. */
   slide: number;
+  idleSeconds:number;
+  slideVelocity:number;
+  powerSpin:boolean;
   /** Kick angle radians (0 = feet down / neutral). */
   angle: number;
   /** Continuous spin angular velocity (rad/s). */
@@ -18,7 +21,7 @@ export interface TableRodState {
 export function createRodState(spec: RodSpec, dims: TableDims): TableRodState {
   return {
     spec,
-    slide: 0,
+    slide: 0, idleSeconds:0, slideVelocity:0, powerSpin:false,
     angle: 0,
     spinVel: 0,
     strikeArc: 0,
@@ -44,10 +47,13 @@ export function rodWorldMen(
  * No input → hard stop (no coasting).
  */
 export function stepRodSlide(rod: TableRodState, slideInput: number, dt: number, speed = 2.15): void {
-  if (Math.abs(slideInput) < 0.01) return;
+  rod.slideVelocity=0;
+  if (Math.abs(slideInput) < 0.01 || dt<=0) return;
+  const start=rod.slide;
   // Cap per-frame travel so high dt never teleports the rod.
   const step = Math.max(-1, Math.min(1, slideInput)) * speed * Math.min(dt, 1 / 30);
   rod.slide = Math.max(-1, Math.min(1, rod.slide + step));
+  rod.slideVelocity=(rod.slide-start)*rod.maxSlide/dt;
 }
 
 const SPIN_ENGAGE = 0.2;
@@ -73,8 +79,26 @@ export function stepRodKick(
   dt: number,
   sideSign: number,
   kickPressed = false,
+  bigSpin=false,
 ): void {
   const dir = sideSign >= 0 ? 1 : -1;
+  // A Shift tap completes a full revolution, even when released early.
+  if(bigSpin && !rod.powerSpin) {
+    rod.powerSpin=true;
+    rod.strikeArc=Math.PI*2;
+    rod.spinVel=dir*36;
+  }
+  if(rod.powerSpin) {
+    const sweep=Math.min(rod.strikeArc,36*dt);
+    rod.angle+=dir*sweep;
+    rod.strikeArc-=sweep;
+    if(rod.strikeArc<=0) {
+      rod.angle-=dir*Math.PI*2;
+      rod.spinVel=0;
+      rod.powerSpin=false;
+    }
+    return;
+  }
   const coasting = Math.abs(rod.spinVel) > 1.5 && rod.strikeArc <= 0;
 
   // Fresh press while already spinning → grab the handle and stop.

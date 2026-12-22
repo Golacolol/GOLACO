@@ -10,6 +10,7 @@ export class FlickCamera {
   view: FlickViewMode = "BIRD_TILT";
   zoom = 1;
   rotation = 0;
+  private angle = 0;
   private focus: THREE.Vector3 | null = null;
 
   get canPan(): boolean {
@@ -57,7 +58,7 @@ export class FlickCamera {
     if (!this.canPan) this.followBall();
   }
 
-  update(dims: FlickPitchDims = FLICK_PITCH, ballX = 0, ballZ = 0): void {
+  update(dims: FlickPitchDims = FLICK_PITCH, ballX = 0, ballZ = 0, dt = 1/60): void {
     const cover = Math.max(dims.length, dims.width) * 1.15;
     const halfV = Math.tan((this.camera.fov * Math.PI) / 360);
     const baseH = cover / (2 * halfV);
@@ -85,9 +86,13 @@ export class FlickCamera {
       this.camera.position.z += this.focus.z - this.look.z;
       this.look.copy(this.focus);
     }
-    if (this.rotation) {
-      this.camera.position.sub(this.look).applyAxisAngle(this.vertical,this.rotation).add(this.look);
-      this.camera.up.applyAxisAngle(this.vertical,this.rotation);
+    // Follow the shortest arc, including across 0° and when a flick recentres.
+    const delta=this.rotation-this.angle;
+    const arc=Math.atan2(Math.sin(delta),Math.cos(delta));
+    this.angle=Math.abs(arc)<.0005 ? this.rotation : this.angle+arc*(1-Math.exp(-dt*14));
+    if (this.angle) {
+      this.camera.position.sub(this.look).applyAxisAngle(this.vertical,this.angle).add(this.look);
+      this.camera.up.applyAxisAngle(this.vertical,this.angle);
     }
     this.camera.lookAt(this.look);
   }

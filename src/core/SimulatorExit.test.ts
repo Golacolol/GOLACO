@@ -107,15 +107,16 @@ it.each(["manualSwap", "userOwnRuns", "showPassTargetHighlight", "ballGoldRing",
 );
 
 it.each(["TABLE","FLICK"])("enables automatic takeover only on the %s simulator route",mode=>{
-  const launch=vi.fn(), cfg={opponent:"HUMAN"};
+  const launch=vi.fn(), fixture={homeTeamId:"one",awayTeamId:"two",venueId:"original"};
   const game:Game=Object.assign(Object.create(Game.prototype),{
     menu:{hide:vi.fn()},audio:{prepareStadiumAmbience:vi.fn()},
-    save:{data:{settings:{gameplayMode:mode,matchDuration:300}}},
-    db:{randomSimulatorFixture:()=>({})},atMenuVenue:(f:unknown)=>f,
-    tableConfigFromSave:()=>cfg,flickConfigFromSave:()=>cfg,
+    save:{data:{settings:{gameplayMode:mode,matchDuration:300,defaultTeamId:"two"}}},
+    db:{teams:new Map([["one",{}],["two",{}]]),nextFixture:()=>fixture},chars:{},
     beginTableMatch:launch,beginFlickMatch:launch,
   });
   game["startSimulator"]();
+  expect(game["pendingFixture"]).toEqual(fixture);
+  const cfg=expect.objectContaining({humanSide:"away"});
   expect(launch).toHaveBeenCalledWith(cfg,true);
   game["launchTableOrFlick"]();
   expect(launch).toHaveBeenLastCalledWith(cfg,false);

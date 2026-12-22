@@ -57,12 +57,16 @@ export class PauseMenu {
       ];
     }
     if (table) {
+      this.items.push({action:"resetRods", label:"Reset 3s", pressed:table.resetRods,
+        icon:'<path d="M4 12a8 8 0 1 1 2 5M4 6v6h6m2-5v5l3 2"/>'});
       this.items.push({action:"autoRod", label:"Auto rod", pressed:table.autoRod,
         icon:'<path d="M4 2v20M12 2v20M20 2v20M1 6h6m10 12h6"/><circle cx="12" cy="12" r="4"/>'});
     }
     if (flick) {
       this.items.push(
         { action: "walls", label: "Walls", pressed: flick.walls, icon: '<path d="M3 3v18M21 3v18M6 17l11-6-9-5m0 5V6h5"/>' },
+        { action:"disallowWallGoals", label:"No wall goals", pressed:flick.disallowWallGoals,
+          icon:'<path d="M3 3v18M7 18l12-6L8 5M3 3l18 18"/>' },
         { action: "guide", label: "Aim bar", pressed: flick.guide, icon: '<circle cx="5" cy="19" r="3"/><path d="M8 16 20 4m-9 0h9v9"/>' },
       );
     }

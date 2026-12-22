@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import type { TeamKit } from "../../data/schema";
-import type { TableLayout } from "./TableLayouts";
+import { CORNER_RUN,CORNER_RISE,cornerHeight,type TableLayout } from "./TableLayouts";
 import type { TableRodState } from "./TableRod";
 import type { TableBallState } from "./TableBall";
 
@@ -53,8 +53,17 @@ export class TableVisual {
   private shadow: THREE.Mesh;
   private rollAxis = new THREE.Vector3();
 
-  constructor(layout: TableLayout, kits: {home:TeamKit;away:TeamKit}) {
+  constructor(private layout: TableLayout, kits: {home:TeamKit;away:TeamKit}) {
     const {dims} = layout;
+    const bank=new THREE.MeshStandardMaterial({color:0x276948,side:THREE.DoubleSide,roughness:.75});
+    for(const sx of [-1,1]) for(const sz of [-1,1]){
+      const geo=new THREE.BufferGeometry();
+      geo.setAttribute("position",new THREE.Float32BufferAttribute([
+        0,CORNER_RISE,0,-sx*CORNER_RUN,0,0,0,0,-sz*CORNER_RUN,
+      ],3));
+      geo.computeVertexNormals();
+      part(this.group,geo,bank,sx*dims.length/2,.006,sz*dims.width/2,"corner-ramp");
+    }
     const chrome = new THREE.MeshStandardMaterial({color:0xcedbe4,metalness:.48,roughness:.25});
     const split = layout.id==="SPANISH_CLASSIC" || layout.id==="VALENCIAN";
     const bars = new THREE.CylinderGeometry(dims.rodRadius,dims.rodRadius,dims.width+.68,12);
@@ -110,8 +119,8 @@ export class TableVisual {
       this.ballMesh.rotateOnWorldAxis(this.rollAxis.set(dz,0,-dx).normalize(),travel/ball.radius);
     }
     this.ballMesh.position.set(ball.x,ball.y,ball.z);
-    this.shadow.position.set(ball.x,.025,ball.z);
-    this.shadow.visible = ball.y>0;
+    this.shadow.position.set(ball.x,.025+cornerHeight(this.layout.dims,ball.x,ball.z),ball.z);
+    this.shadow.visible = ball.y>0 && Math.abs(ball.x)<this.layout.dims.length/2;
     rods.forEach((rod,i)=>{
       const row=this.rows[i];
       row.rotation.z=rod.angle;

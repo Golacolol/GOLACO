@@ -13,6 +13,11 @@ import { HUD_CARD_RAISE_MS, hudSheetFading, hudSheetShowing } from "./HudCardRai
 import { subAnnounceFading, type SubAnnouncement } from "../Substitution";
 import { applyPlayerCardFlip, nextPlayerCardFlipY, playerCardFlipSideFromClientX, sportsCardHtml } from "../../ui/playerCardShared";
 
+type PlayerDisplay = Pick<Match,"home"|"away"|"possessing"|"autoplay"|"userSide"|
+  "allPlayers"|"shootCharge"|"passMeterFor"> & {
+    ball: {x:number;z:number}; controlled: Player | null;
+  } & Partial<Pick<Match,"receiveShotPower"|"shotFading">>;
+
 export class MatchHUD {
   readonly root: HTMLElement;
   private scoreEl!: HTMLElement;
@@ -33,7 +38,7 @@ export class MatchHUD {
   private radarCanvas!: HTMLCanvasElement;
   private lastHomeId = "";
   private lastAwayId = "";
-  private sheetMatch?: Match;
+  private sheetMatch?: PlayerDisplay;
   private sheetFocus?: ReturnType<typeof hudFocusPlayers>;
   private lastDom = 0;
   private built = false;
@@ -239,7 +244,23 @@ export class MatchHUD {
     const kind = this.spotEl.querySelector("[data-spot-kind]");
     if (kind) kind.textContent = match.spotKick?.kind === "PENALTY" ? "PENALTY" : "FREE KICK";
 
-    const focus = hudFocusPlayers(match.possessing, match.allPlayers(), match.ball.x, match.ball.z, match.userSide);
+    this.updatePlayers(match);
+    const subs = enabled && notifications.showSubNotifications ? match.subAnnouncements : [];
+    this.syncSubBanner(this.homeSubEl, subs.find((a) => a.side === "home") ?? null);
+    this.syncSubBanner(this.awaySubEl, subs.find((a) => a.side === "away") ?? null);
+  }
+
+  renderPlayers(match:PlayerDisplay,length:number,width:number,force=false,focus?:ReturnType<typeof hudFocusPlayers>): void {
+    const now=performance.now();
+    if(force || now-this.lastDom>70) {
+      this.lastDom=now;
+      this.updatePlayers(match,focus);
+    }
+    this.syncSheets(now);
+    this.drawRadar(match,length,width);
+  }
+
+  private updatePlayers(match:PlayerDisplay, focus=hudFocusPlayers(match.possessing, match.allPlayers(), match.ball.x, match.ball.z, match.userSide)): void {
     // Keep the meter on the runner the user is actually driving, even off the ball.
     if (!match.autoplay && match.controlled && match.controlled.side === match.userSide) {
       focus[match.userSide] = match.controlled;
@@ -250,9 +271,6 @@ export class MatchHUD {
     if (this.sheetMatch !== match) this.homeSheetUntil = this.awaySheetUntil = 0;
     this.sheetMatch = match;
     this.sheetFocus = focus;
-    const subs = enabled && notifications.showSubNotifications ? match.subAnnouncements : [];
-    this.syncSubBanner(this.homeSubEl, subs.find((a) => a.side === "home") ?? null);
-    this.syncSubBanner(this.awaySubEl, subs.find((a) => a.side === "away") ?? null);
   }
 
   private syncSubBanner(el: HTMLElement, ann: SubAnnouncement | null): void {
@@ -289,7 +307,7 @@ export class MatchHUD {
     `;
   }
 
-  private fillCard(el: HTMLElement, player: Player | null, match: Match, opp: boolean): void {
+  private fillCard(el: HTMLElement, player: Player | null, match: PlayerDisplay, opp: boolean): void {
     if (!player) {
       el.hidden = true;
       if (opp) this.lastAwayId = "";
@@ -353,7 +371,7 @@ export class MatchHUD {
     meter.style.setProperty("--power", `${percent}%`);
   }
 
-  private drawRadar(match: Match): void {
+  private drawRadar(match: PlayerDisplay, length=105, width=68): void {
     const canvas = this.radarCanvas;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
@@ -377,11 +395,11 @@ export class MatchHUD {
       ctx.strokeRect(end, 39.5, sign * 7.5, 25);
       ctx.strokeRect(end, 47, -sign * 4, 10);
     }
-    const mapX = (x: number) => 80 + x * 142 / 105;
-    const mapZ = (z: number) => 52 + z * 92 / 68;
+    const mapX = (x: number) => 80 + x * 142 / length;
+    const mapZ = (z: number) => 52 + z * 92 / width;
     for (const p of match.allPlayers()) {
       const x = mapX(p.x), y = mapZ(p.z);
-      if (p.id === match.controlled.id) {
+      if (p === match.controlled) {
         circle(x, y, 4.7);
         ctx.strokeStyle = "#ffda74";
         ctx.lineWidth = 1.2;

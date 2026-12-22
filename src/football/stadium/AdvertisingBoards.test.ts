@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { HALF_LENGTH, HALF_WIDTH, PITCH_LENGTH, PITCH_WIDTH } from "../constants";
-import { pitchAdSpans } from "./AdvertisingBoards";
+import { GOAL_DEPTH, HALF_LENGTH, HALF_WIDTH, PITCH_LENGTH, PITCH_WIDTH } from "../constants";
+import { BOARD, pitchAdSpans } from "./AdvertisingBoards";
 
 describe("pitch advertising boards", () => {
   it("runs the full length of both touchlines and the full width of both goal lines", () => {
@@ -22,4 +22,13 @@ describe("pitch advertising boards", () => {
     expect(eastLen).toBeGreaterThan(PITCH_WIDTH - 6);
     expect(westLen).toBeGreaterThan(PITCH_WIDTH - 6);
   });
+});
+
+it.each([90,105,110])("clears both flexing nets on a %i metre pitch",length=>{
+  const ends=pitchAdSpans(length,68).filter(s=>Math.abs(s.x)>length/2);
+  expect(ends.some(s=>s.x<0)).toBe(true);
+  expect(ends.some(s=>s.x>0)).toBe(true);
+  for(const end of ends) {
+    expect(Math.abs(end.x)-BOARD.thickness/2).toBeGreaterThan(length/2+GOAL_DEPTH+.68);
+  }
 });

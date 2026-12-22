@@ -6598,7 +6598,14 @@ table .portrait { width: 36px; height: 36px; margin: 0; }
 .rod-slider:is(:hover,:focus-within,:active) { opacity:1; }
 .rod-slider output { color:#8cf7d0; font-variant-numeric:tabular-nums; }
 .rod-slider input { grid-column:1/-1; width:100%; margin:0; height:25px; accent-color:#8cf7d0; cursor:pointer; touch-action:none; }
-.table-hud .hud-card { pointer-events:none; cursor:default; }
+ .table-hud .flick-tools { z-index:9; }
+.table-hud .flick-tools [data-tool="nudge"] { width:auto; padding:0 7px; font-size:12px; }
+.table-hud [data-tool="nudge"]:disabled { opacity:.45; }
+.table-hud.game-over .match-card { max-height:94dvh; overflow:auto; pointer-events:auto; }
+@media (min-width:541px) and (max-width:780px) {
+  .table-hud .flick-tools { display:grid; grid-template-columns:repeat(2,38px); }
+  .table-hud .flick-tools [data-tool="nudge"] { grid-column:span 2; }
+}
 .table-hud .flick-hud-help { bottom:calc(24px + clamp(62px,11.7vw,104px)); font-size:11px; }
 .table-hud.game-over :is(.hud-bottom,.flick-hud-help,.rod-slider,.match-card-clock) { display:none; }
 .table-hud.game-over .match-card { width:min(360px,88vw); }
@@ -6656,7 +6663,13 @@ table .portrait { width: 36px; height: 36px; margin: 0; }
 .flick-hud .flick-orbit {
   right:auto; left:max(10px,env(safe-area-inset-left));
 }
-.flick-hud .hud-card { pointer-events:none; cursor:default; }
+.flick-hud .flick-tools { z-index:9; pointer-events:auto; }
+.flick-hud .flick-orbit button[data-tool="reset"] { width:auto; min-width:46px; padding:0 6px; font-size:12px; }
+.flick-hud .match-card-clock { white-space:nowrap; }
+.flick-hud .hud-auto { pointer-events:none; }
+@media(min-width:741px) and (max-width:940px) {
+  .flick-hud .flick-orbit { flex-direction:column; }
+}
 @media(max-width:540px) {
   .flick-hud .flick-orbit { flex-direction:column; }
   .flick-hud .flick-tools { gap:2px; }
@@ -6690,22 +6703,25 @@ table .portrait { width: 36px; height: 36px; margin: 0; }
 .match-film::after { content: "Skip  ›"; position: absolute; right: 3vw; top: 5vh;
   padding: .4em .9em; border-radius: 20px; background: #03140dbb; font: 600 13px system-ui; }
 
-.soccer-hud:not([hidden]) {
-  position: absolute; inset: 0; pointer-events: none; display: flex; flex-direction: column;
-  align-items: center; padding-top: max(6px,env(safe-area-inset-top)); color: white;
-  font: 800 clamp(14px,3vh,26px)/1.12 system-ui; font-variant-numeric: tabular-nums;
+.soccer-hud:not([hidden]) { display:contents; }
+.soccer-hud [hidden], .touch-actions button[hidden] { display:none; }
+.soccer-banner,.soccer-finish {
+  position:absolute; left:50%; transform:translateX(-50%); z-index:8;
+  color:white; font:800 clamp(12px,2.6vh,20px)/1.15 system-ui;
+  font-variant-numeric:tabular-nums; text-align:center; pointer-events:none;
 }
-.soccer-score,.soccer-status,.soccer-banner,.soccer-finish button {
-  background: #071833ee; box-shadow: 0 4px 16px #0004; white-space: pre-wrap;
-  border-radius: 4px; padding: .32em .9em; text-align: center;
+.soccer-banner,.soccer-finish button {
+  background:linear-gradient(120deg,#0e2735eb,#071621e8); border-radius:8px;
+  box-shadow:0 4px 16px #0004; padding:.44em .85em;
 }
-.soccer-score { border-inline: 5px solid #4cffd8; font-style: italic; letter-spacing: .055em; }
-.soccer-status { color: #71ffdb; font-size: max(11px,.6em); }
-.soccer-banner { position:absolute; top:34%; max-width:86%; border-bottom: 3px solid #ffdc51; }
-.soccer-finish { position:absolute; top:55%; }
-.soccer-finish button { pointer-events:auto; color:#65ffdc; margin:.35em; border:1px solid; font:inherit; padding:.6em 1em; cursor:pointer; }
-.soccer-power { width:140px; height:7px; margin-top:4px; border-radius:4px;
-  background:linear-gradient(90deg,#5affd6,#ffca49 var(--charge),#011126cc var(--charge)); }
+.soccer-banner { top:22%; max-width:86%; border-bottom:2px solid #85f2cc; }
+.soccer-hud .match-card[data-phase="full"] {
+  max-height:calc(100dvh - 28px); overflow:auto; pointer-events:auto; touch-action:pan-y;
+}
+.soccer-hud .match-card :is(.soccer-banner,.soccer-finish) {
+  position:static; transform:none; margin:6px auto 0; white-space:normal;
+}
+.soccer-finish button { pointer-events:auto; color:#85f2cc; margin:.35em; border:1px solid; font:inherit; cursor:pointer; }
 
 /* Kit Select • live player editor */
 .kit-pitch .kit-angles [data-char="kit-edit"], .kit-quick-edit .kit-save {

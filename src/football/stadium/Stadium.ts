@@ -79,7 +79,7 @@ export class Stadium {
     // Goals must sit on THIS venue's goal lines (Fans Central Park is not always 105×68).
     this.goals = createGoals(record.pitchLength / 2);
     this.group.add(this.goals);
-    this.ads = new AdvertisingBoards(ads);
+    this.ads = new AdvertisingBoards(ads,record.pitchLength,record.pitchWidth);
     this.group.add(this.ads.group);
     this.crowd = new Crowd(
       record.crowdSections,

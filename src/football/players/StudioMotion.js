@@ -320,20 +320,52 @@ function gaitScratch(r){
 }
 // Meet the simulated touch with the boot, then release the leg back into
 // the gait. Never reposition the ball or stretch the shin to reach it.
+function plantPose(p,r){
+  const step=p.plant
+  if(!step) return
+  const side=step.foot<0?'left':'right'
+  const leg=r[side+'Leg'],calf=r[side+'Calf'],boot=ankle(calf)
+  const dx=step.x-p.x,dz=step.z-p.z,s=Math.sin(p.facing),c=Math.cos(p.facing)
+  const across=(dx*c-dz*s)/p.mesh.scale.x-leg.position.x-r.bodyRoot.position.x
+  const forward=(dx*s+dz*c)/p.mesh.scale.z
+  // Release the heel as the hips pass beyond reach. Never stretch a shin.
+  const reach=Math.hypot(across,forward)
+  const weight=step.load*(1-fr.smoothstep(reach,.23,.39))
+  if(weight<=0) return
+  r.bodyRoot.position.y=fr.lerp(r.bodyRoot.position.y,-.105,weight)
+  const down=.89+r.bodyRoot.position.y-.082
+  // Solve in the hip's XYZ rotation order, retaining its natural toe-out.
+  const knee=Math.acos(fr.clamp((down*down+reach*reach-.43**2-.38**2)/(2*.43*.38),-1,1))
+  const a=.43+.38*Math.cos(knee), b=.38*Math.sin(knee)
+  const sy=Math.sin(leg.rotation.y), cy=Math.cos(leg.rotation.y)
+  const roll=Math.asin(fr.clamp((across+b*sy)/(a*cy),-1,1))
+  const hip=-Math.atan2(forward,down)-Math.atan2(b*cy+a*sy*Math.sin(roll),a*Math.cos(roll))
+  leg.rotation.x=fr.lerp(leg.rotation.x,hip,weight)
+  leg.rotation.z=fr.lerp(leg.rotation.z,roll,weight)
+  calf.rotation.x=fr.lerp(calf.rotation.x,knee,weight)
+  boot.rotation.x=fr.lerp(boot.rotation.x,-hip-knee,weight)
+  boot.rotation.z=fr.lerp(boot.rotation.z,-roll,weight)
+  r.torso.rotation.x-=.09*weight
+  r.torso.rotation.y+=step.cut*.24*weight
+  r[side+'Arm'].rotation.z+=step.foot*.32*weight
+}
 function carryPose(p,r){
-  if(!p.hasBall || p.touchAge>=.15 || p.touchForward<0) return
-  const sign=Math.abs(p.touchAcross)>.16 ? Math.sign(p.touchAcross) : -p.dribbleFoot
+  const receive=p.firstTouchTimer>0 && p.receiveStep
+  if(!p.hasBall || (!receive && (p.touchAge>=.15 || p.touchForward<0))) return
+  const sign=receive ? receive.foot : Math.abs(p.touchAcross)>.16 ? Math.sign(p.touchAcross) : -p.dribbleFoot
   const side=sign<0?'left':'right', leg=r[side+'Leg'], calf=r[side+'Calf']
-  const weight=1-fr.smoothstep(p.touchAge,.01,.15)
+  const progress=receive ? 1-p.firstTouchTimer/receive.duration : 0
+  const weight=receive ? .88*(1-fr.smoothstep(progress,.2,1)) : 1-fr.smoothstep(p.touchAge,.01,.15)
   const hip=leg.rotation.x, knee=calf.rotation.x, foot=ankle(calf), pitch=foot.rotation.x
-  const forward=fr.clamp(p.touchForward-.22,.1,.46)+.045*Math.sin(Math.PI*p.touchAge/.15)
+  const forward=receive ? .36-.18*progress : fr.clamp(p.touchForward-.22,.1,.46)+.045*Math.sin(Math.PI*p.touchAge/.15)
   const down=Math.min(.89+r.bodyRoot.position.y-.105,Math.sqrt(.805**2-forward**2))
   solveLeg(leg,calf,forward,down,-.08)
   leg.rotation.x=fr.lerp(hip,leg.rotation.x,weight)
   calf.rotation.x=fr.lerp(knee,calf.rotation.x,weight)
   foot.rotation.x=fr.lerp(pitch,foot.rotation.x,weight)
-  leg.rotation.z=fr.lerp(leg.rotation.z,fr.clamp((p.touchAcross-sign*.105)/down,-.28,.28),weight)
-  foot.rotation.y=sign*.22*weight
+  leg.rotation.z=fr.lerp(leg.rotation.z,fr.clamp(((receive ? receive.across : p.touchAcross)-sign*.105)/down,-.28,.28),weight)
+  const inside=receive || (p.jockeying && sign*p.touchAcross<.05)
+  foot.rotation.y=sign*(inside ? .54 : .22)*weight
   r.torso.rotation.y-=sign*.105*weight
   r.bodyRoot.position.x-=sign*.024*weight
 }
@@ -469,6 +501,11 @@ export function applyStudioMotion(p,r,dt){
       shot?Math.min(1,p.windUp*1.65):p.passWindUp,0,true)
     return
   }
+  if(p.firstTouchTimer>0 && p.receiveStep && p.hasBall){
+    if(p.speed>.5) locomotion(p,r,dt)
+    else carryPose(p,r)
+    return
+  }
   if(p.firstTouchTimer>0||p.windUp>0||p.disappointment>0) return
   if(p.isGK && (holding||p.gait==='IDLE')){
     const progress=holding ? .34+.66*catches.get(p) : 0
@@ -487,8 +524,10 @@ export function applyStudioMotion(p,r,dt){
   }
   if(p.jockeying||p.gait==='IDLE'){
     if(p.jockeying) carryPose(p,r)
+    else plantPose(p,r)
     p.turnLean*=Math.exp(-dt*9)
     return
   }
   locomotion(p,r,dt)
+  plantPose(p,r)
 }

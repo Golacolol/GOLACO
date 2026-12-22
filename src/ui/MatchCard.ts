@@ -22,11 +22,17 @@ export function shouldFadeMatchCard(secondsLeft: number, lead = MATCH_CARD_FADE_
   return secondsLeft <= lead;
 }
 
+type ScoreData = Pick<Match,"home"|"away"|"homeScore"|"awayScore"|"goals"|"stadium"|"kickOffTime"> & {
+  clock: Pick<Match["clock"],"duration"|"display">;
+  untimed?: boolean;
+  resultLabel?: string;
+};
+
 export class MatchCard {
   readonly root: HTMLElement;
   private shownKey = "";
   private clock?: HTMLElement;
-  private liveMatch?: Match;
+  private liveMatch?: ScoreData;
   private collapseTimer?: number;
 
   constructor(parent: HTMLElement, _mobile = false) {
@@ -65,7 +71,7 @@ export class MatchCard {
     }, 5000);
   }
 
-  show(match: Match, phase: MatchCardPhase): void {
+  show(match: ScoreData, phase: MatchCardPhase): void {
     this.cancelExpansion();
     const key = `${match.home.record.id}|${match.away.record.id}|${phase}|${match.homeScore}|${match.awayScore}|${match.goals.length}`;
     if (!this.root.hidden && this.shownKey === key && !this.root.classList.contains("compact")) return;
@@ -76,7 +82,7 @@ export class MatchCard {
     this.root.hidden = false;
     const homeGoals = match.goals.filter((g) => g.scoringTeam === "home");
     const awayGoals = match.goals.filter((g) => g.scoringTeam === "away");
-    const duration = match.clock.duration;
+    const duration = match.untimed ? 0 : match.clock.duration;
     this.root.dataset.phase = phase;
     if (phase === "live") {
       this.root.tabIndex = 0;
@@ -100,7 +106,7 @@ export class MatchCard {
       : "";
     const home = match.home.record;
     const away = match.away.record;
-    const label = goal ? `GOAL · ${escapeHtml((goal.scoringTeam === "home" ? home : away).name)}` : matchCardLabel(phase);
+    const label = goal ? `GOAL · ${escapeHtml((goal.scoringTeam === "home" ? home : away).name)}` : phase==="full" && match.resultLabel ? escapeHtml(match.resultLabel) : matchCardLabel(phase);
     this.root.innerHTML = `
       <time class="match-card-clock"></time>
       <div class="match-card-phase">${label}</div>
@@ -127,7 +133,7 @@ export class MatchCard {
       </div>
       ${scorers}
       ${goal ? "" :
-        `<div class="match-card-meta">${escapeHtml(match.stadium.record.name)}${phase === "kickoff" ? " · " + escapeHtml(match.kickOffTime || DEFAULT_KICK_OFF_TIME) : ""}</div>`}
+        `<div class="match-card-meta">${escapeHtml(match.stadium.record.name)}${phase === "kickoff" && !match.untimed ? " · " + escapeHtml(match.kickOffTime || DEFAULT_KICK_OFF_TIME) : ""}</div>`}
     `;
     this.clock = this.root.querySelector<HTMLElement>(".match-card-clock")!;
     if (phase === "live") this.clock.textContent = match.clock.display();
@@ -150,7 +156,7 @@ export class MatchCard {
   }
 
   /** Keep the same score and club nodes mounted while the panel changes size. */
-  compact(match: Match): void {
+  compact(match: ScoreData): void {
     if (this.root.hidden || !this.clock || this.root.dataset.score !== match.homeScore + "-" + match.awayScore) {
       this.show(match, "kickoff");
     }
@@ -199,7 +205,7 @@ function scorerLines(goals: Match["goals"], duration: number, latest?: Match["go
   for (const entries of groups.values()) {
     const current = latest && entries.includes(latest);
     const times = entries.map(g => {
-      const minute = goalMinuteLabel(g.gameTime, duration, g.period);
+      const minute = duration ? goalMinuteLabel(g.gameTime, duration, g.period) : g.homeScore+"–"+g.awayScore;
       return `<time${g === latest ? ' class="latest"' : ""}>${minute}${g.ownGoal ? " (OG)" : ""}</time>`;
     });
     const row = `<span${current ? ' class="latest-scorer"' : ""}>${escapeHtml(entries[0].scorerName)} ${times.join(", ")}</span>`;

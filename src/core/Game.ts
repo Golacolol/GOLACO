@@ -1,3 +1,4 @@
+import { Team } from "../football/teams/Team";
 import { openKitEditor, saveKitPlayer } from "../ui/KitPlayerEditor";
 import { fitGameTitle, setGameTitle } from "../ui/GameTitle";
 import { setPlayerImages } from "../ui/Portrait";
@@ -962,10 +963,11 @@ export class Game {
       difficulty: draft?.difficulty ?? s.flickDifficulty,
       firstTo: draft?.firstTo ?? s.flickFirstTo,
       walls: s.flickWalls,
+      disallowWallGoals:s.flickDisallowWallGoals,
       guide: s.flickGuide,
 
       turnBased: draft ? draft.turnBased !== false : s.flickTurnBased !== false,
-      humanSide: "home",
+      humanSide: this.userSideFor(this.pendingFixture ?? this.listedFixture()),
     });
   }
 
@@ -974,6 +976,8 @@ export class Game {
     const draft = this.chars.tabletopKind === "TABLE" ? this.chars.tableSetup : null;
     return normalizeTableConfig({
       autoRod: s.tableAutoRod,
+      resetRods: s.tableResetRods,
+      humanSide: this.userSideFor(this.pendingFixture ?? this.listedFixture()),
       sensitivity: s.tableSensitivity,
       layoutId: draft?.layoutId ?? s.tableLayoutId,
       opponent: draft?.opponent ?? s.tableOpponent,
@@ -1039,6 +1043,13 @@ export class Game {
       else if (event==="whistle") this.audio.whistle();
       else this.audio.kick();
     };
+    this.soccer.onFormation = () => {
+      if(this.appState!==AppState.MATCH || this.soccer?.engine.phase==="full") return;
+      this.appState=AppState.PAUSED;
+      this.pause.reset();
+      this.renderPause();
+      this.openPauseFormation("radar");
+    };
     this.soccer.onMenu = () => this.goMenu();
     this.soccer.onRematch = () => this.beginSoccer(fixture,simulation);
     this.touch.mountFullscreen();
@@ -1067,7 +1078,12 @@ export class Game {
       const ids=new Set(xi.map(p=>p.player.id));
       return [...xi,...this.db.getSquad(teamId).filter(p=>!ids.has(p.player.id))];
     };
+    const kits=resolveMatchKits(home,away);
     this.tableMatch = new TableMatch(this.scene, innerWidth / innerHeight, this.ui, cfg, {
+      teams:{
+        home:new Team(home,this.db.getLineup(fixture.homeLineupId,home.id),"home",this.db.getSquad(home.id),[],kits.home),
+        away:new Team(away,this.db.getLineup(fixture.awayLineupId,away.id),"away",this.db.getSquad(away.id),[],kits.away),
+      },
       simulation,
       players:{home:squad(home.id,fixture.homeLineupId),away:squad(away.id,fixture.awayLineupId)},
       onSensitivity:value=>{this.save.data.settings.tableSensitivity=value;this.save.save();},
@@ -1081,7 +1097,7 @@ export class Game {
       },
       stadium: this.db.getStadium(fixture.venueId),
       advertising: this.db.advertising,
-      kits: resolveMatchKits(home,away),
+      kits,
       homePrimary: home.primaryColor, awayPrimary: away.primaryColor,
       homeName: home.name, awayName: away.name,
       homeAbbr: home.abbreviation, awayAbbr: away.abbreviation,
@@ -1104,7 +1120,7 @@ export class Game {
     this.clearMatch();
     this.clearWorld();
     this.scenes.mode = GameMode.FLICK;
-    const fixture = this.pendingFixture ?? this.listedFixture();
+    const fixture = this.atMenuVenue(this.pendingFixture ?? this.listedFixture());
     const home = this.db.getTeam(fixture.homeTeamId);
     const away = this.db.getTeam(fixture.awayTeamId);
     const kits = resolveMatchKits(home, away);
@@ -1120,8 +1136,10 @@ export class Game {
       awayKit: kits.away,
       env: resolveEnvironment(matchLighting(saved.timeOfDay,"MILD"), "MILD"),
       graphicsPreset: saved.graphicsPreset ?? "HIGH",
-      homeAbbr: home.abbreviation,
-      awayAbbr: away.abbreviation,
+      teams:{
+        home:new Team(home,this.db.getLineup(fixture.homeLineupId,home.id),"home",this.db.getSquad(home.id),[],kits.home),
+        away:new Team(away,this.db.getLineup(fixture.awayLineupId,away.id),"away",this.db.getSquad(away.id),[],kits.away),
+      },
     });
     this.flickSides={
       home:this.formationSideConfig(home.id,fixture.homeLineupId),
@@ -2267,6 +2285,13 @@ export class Game {
       this.save.save();
       this.renderPause();
     }
+    else if (this.tableMatch && action === "resetRods") {
+      const cfg=this.tableMatch.config;
+      cfg.resetRods=!cfg.resetRods;
+      this.save.data.settings.tableResetRods=cfg.resetRods;
+      this.save.save();
+      this.renderPause();
+    }
     else if (this.tableMatch && action === "autoRod") {
       const config = this.tableMatch.config;
       config.autoRod = !config.autoRod;
@@ -2274,11 +2299,12 @@ export class Game {
       this.save.save();
       this.renderPause();
     }
-    else if (this.flickMatch && (action === "walls" || action === "guide")) {
+    else if (this.flickMatch && (action === "walls" || action === "disallowWallGoals" || action === "guide")) {
       const cfg = this.flickMatch.config;
       cfg[action] = !cfg[action];
       const settings = this.save.data.settings;
       settings.flickWalls = cfg.walls;
+      settings.flickDisallowWallGoals = cfg.disallowWallGoals;
       settings.flickGuide = cfg.guide;
       if (action==="walls") settings.flickWallsChosen=true;
       this.save.save();
@@ -2371,8 +2397,9 @@ export class Game {
       this.applyInfoOverlaysSetting();
       this.chars.setTabletopMode(null);
       this.chars.setContext("pause");
-      this.chars.setDualFormationSides(this.flickSides,"home",{purpose:"match",
-        userMatchTeam:this.db.getTeam((this.pendingFixture ?? this.listedFixture()).homeTeamId),userIsAwaySide:false});
+      const side=this.flickMatch.config.humanSide;
+      this.chars.setDualFormationSides(this.flickSides,side,{purpose:"match",
+        userMatchTeam:this.flickMatch.hud[side].record,userIsAwaySide:side==="away"});
       this.chars.setControlMode("TEAM");
       this.chars.render();
       return;
@@ -2521,7 +2548,7 @@ export class Game {
       live?.collectingEndBall ? "collection" : null);
     const soccer = this.appState === AppState.MATCH ? this.soccer?.engine : null;
     if (soccer) this.touch.sync(soccer.phase!=="full",!soccer.attacking,!soccer.control.automatic,
-      !this.onscreenControls,this.onscreenControls || this.touchDevice);
+      !this.onscreenControls,this.onscreenControls || this.touchDevice,null,soccer.duel?"duel":"play");
     else this.touch.sync(!!live && live.state !== FootballState.FULL_TIME &&
       live.state !== FootballState.HALF_TIME &&
       (live.state !== FootballState.GOAL_CELEBRATION || live.userCelebration),
@@ -2744,12 +2771,8 @@ export class Game {
       return;
     }
     if (mode === "TABLE" || mode === "FLICK") {
-      // Foosball / Flickball: same entry as Play Next, random fixture for Flick stadium.
-      if (mode === "FLICK") {
-        const fixture = this.atMenuVenue(this.db.randomSimulatorFixture(clampMatchDuration(this.save.data.settings.matchDuration)));
-        fixture.time = DEFAULT_KICK_OFF_TIME;
-        this.pendingFixture = fixture;
-      }
+      // Simulator takeover uses the same selected club and venue as Play Next.
+      this.pendingFixture=this.listedFixture();
       this.audio.prepareStadiumAmbience();
       this.attractHold = 0;
       this.simBannerPlayT = 0;

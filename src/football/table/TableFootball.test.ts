@@ -285,3 +285,33 @@ describe("table match playability (headless)", () => {
     expect(goals + strikes).toBeGreaterThan(8);
   });
 });
+
+it.each([-1,1])("knocks the ball sideways to a teammate without a forward strike, direction %i",sign=>{
+  const {dims,rods}=frenchClassicLayout();
+  const rod=createRodState(rods[2],dims);
+  const ball=createTableBall(dims);
+  ball.x=rod.spec.x;
+  ball.z=sign*(dims.manRadius+ball.radius+.02);
+  stepRodSlide(rod,sign,1/60);
+  stepTableBall(ball,dims,[rod],1/60);
+  expect(ball.vz*sign).toBeGreaterThan(.5);
+  expect(ball.vx).toBeCloseTo(0);
+  stepRodSlide(rod,0,1/60);
+  for(let n=0;n<35 && ball.vz*sign>0;n++) stepTableBall(ball,dims,[rod],1/60);
+  expect(ball.lastTouch?.man).toBe(2+sign);
+  expect(ball.vz*sign).toBeLessThan(0);
+  expect(ball.x).toBeCloseTo(rod.spec.x);
+});
+
+it.each([[-1,-1],[-1,1],[1,-1],[1,1]])("rolls away from the %i %i corner", (x,z)=>{
+  const {dims}=frenchClassicLayout();
+  const ball=createTableBall(dims);
+  ball.x=x*(dims.length/2-.22);
+  ball.z=z*(dims.width/2-.22);
+  stepTableBall(ball,dims,[],1/60);
+  expect(ball.y).toBeGreaterThan(ball.radius);
+  for(let i=0;i<60;i++) stepTableBall(ball,dims,[],1/60);
+  expect(ball.vx*x).toBeLessThan(0);
+  expect(ball.vz*z).toBeLessThan(0);
+  expect(ball.y).toBeCloseTo(ball.radius);
+});

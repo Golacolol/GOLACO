@@ -37,6 +37,7 @@ export interface SavedSettings extends MatchNotifications {
   /** TABLE foosball defaults. */
   tableLayoutId: TableLayoutId;
   tableAutoRod: boolean;
+  tableResetRods: boolean;
   tableSensitivity: number;
   tableOpponent: "AI" | "HUMAN";
   matchLevel: MatchLevel;
@@ -50,6 +51,7 @@ export interface SavedSettings extends MatchNotifications {
   /** Classic alternate flicks when true; open reactive play when false. */
   flickTurnBased: boolean;
   flickWalls: boolean;
+  flickDisallowWallGoals: boolean;
   flickGuide: boolean;
   flickWallsChosen: boolean;
   /** Main menu Team Select kit dial — HOME or AWAY for the user club. */
@@ -173,6 +175,7 @@ export const DEFAULT_SETTINGS: SavedSettings = {
   gameplayMode: "REAL",
   tableLayoutId: "FRENCH_CLASSIC",
   tableAutoRod: false,
+  tableResetRods:false,
   tableSensitivity: 100,
   tableOpponent: "AI",
   matchLevel: "NORMAL",
@@ -184,6 +187,7 @@ export const DEFAULT_SETTINGS: SavedSettings = {
   flickFirstTo: 5,
   flickTurnBased: true,
   flickWalls: true,
+  flickDisallowWallGoals: false,
   flickGuide: true,
   flickWallsChosen: false,
   menuKitChoice: "home",

@@ -7,6 +7,8 @@ export interface FlickBallState {
   vx: number;
   vz: number;
   radius: number;
+  wallBounce?: boolean;
+  lastFigureId?: string;
 }
 
 export function createFlickBall(dims: FlickPitchDims = FLICK_PITCH): FlickBallState {
@@ -21,6 +23,8 @@ export function createFlickBall(dims: FlickPitchDims = FLICK_PITCH): FlickBallSt
 }
 
 export function resetFlickBall(ball: FlickBallState, dims: FlickPitchDims = FLICK_PITCH): void {
+  ball.wallBounce=false;
+  ball.lastFigureId=undefined;
   ball.x = 0;
   ball.z = 0;
   ball.y = dims.playY + dims.ballRadius;

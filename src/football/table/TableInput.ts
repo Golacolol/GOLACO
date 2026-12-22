@@ -1,14 +1,16 @@
 import { TABLE_SPIN_ENGAGE_SECONDS } from "./TableRod";
 /**
  * TABLE foosball input — separate from football KeyboardControls.
- * Home: 1–5 select (latched), Space kick, WASD/arrows slide.
- * Away: 6–0 select (latched), Enter kick, IJKL slide.
+ * Primary: 1–5 or left/right select, Space kick, Shift spin, WASD/up/down slide.
+ * Second: 6–0 select (latched), Enter kick, IJKL slide.
  */
 
 export interface TableSideIntent {
   /** Rod indices 0..3 selected (multi). Empty = none. */
   selected: number[];
   directRod?: boolean;
+  cycle?: number;
+  bigSpin?: boolean;
   /** Slide along rod: −1..1 (negative = toward −Z). */
   slide: number;
   kickHeld: boolean;
@@ -23,6 +25,7 @@ export interface TableSideIntent {
 export interface TableIntent {
   home: TableSideIntent;
   away: TableSideIntent;
+  nudge:boolean;
   cycleView: boolean;
   zoomIn: boolean;
   zoomOut: boolean;
@@ -46,6 +49,7 @@ export function createTableIntent(): TableIntent {
     // Default midfield rod — most useful starting handle.
     home: emptySide([2]),
     away: emptySide([2]),
+    nudge:false,
     cycleView: false,
     zoomIn: false,
     zoomOut: false,
@@ -54,6 +58,9 @@ export function createTableIntent(): TableIntent {
 }
 
 export class TableInput {
+  private nudge=false;
+  private cycle=0;
+  private spinEdge=false;
   private keys = new Set<string>();
   private viewLatch = false;
   private pauseLatch = false;
@@ -83,7 +90,7 @@ export class TableInput {
       e.preventDefault();
       canvas.setPointerCapture?.(e.pointerId);
       this.grips.set(rod.side,{id:e.pointerId,index:rod.index,seconds:0,released:false});
-      if (rod.side==="home") this.homeSelected=[rod.index];
+      if (rod.side===this.primary) this.homeSelected=[rod.index];
       else this.awaySelected=[rod.index];
     },options);
     canvas.addEventListener("pointerup",e=>{
@@ -99,7 +106,7 @@ export class TableInput {
     window.addEventListener("blur",()=>this.reset(),options);
   }
 
-  constructor() {
+  constructor(private primary:"home"|"away"="home") {
     window.addEventListener("keydown", this.onDown, true);
     window.addEventListener("keyup", this.onUp, true);
   }
@@ -114,6 +121,10 @@ export class TableInput {
     if (e.repeat || e.target instanceof HTMLSelectElement || e.target instanceof HTMLInputElement || e.target instanceof HTMLButtonElement) return;
     const was = this.keys.has(e.code);
     this.keys.add(e.code);
+    if(!was && e.code==="KeyN") this.nudge=true;
+    if(!was && e.code==="ArrowLeft") this.cycle--;
+    if(!was && e.code==="ArrowRight") this.cycle++;
+    if(!was && (e.code==="ShiftLeft" || e.code==="ShiftRight")) this.spinEdge=true;
     if (!was && (e.code === "Space")) this.homePressedEdge = true;
     if (!was && (e.code === "Enter" || e.code === "NumpadEnter")) this.awayPressedEdge = true;
     if (
@@ -129,6 +140,9 @@ export class TableInput {
 
   reset(): void {
     this.grips.clear();
+    this.nudge=false;
+    this.cycle=0;
+    this.spinEdge=false;
     this.keys.clear();
     this.homePressedEdge = this.awayPressedEdge = false;
     this.homeWasHeld = this.awayWasHeld = false;
@@ -137,7 +151,7 @@ export class TableInput {
   }
 
   holdingRod(side: "home" | "away"): boolean {
-    return (side === "home" ? this.readHomeMask() : this.readAwayMask()).length > 0;
+    return (side === this.primary ? this.readHomeMask() : this.readAwayMask()).length > 0;
   }
 
   private held(code: string): boolean {
@@ -165,6 +179,8 @@ export class TableInput {
   }
 
   poll(intent: TableIntent, dt: number): void {
+    intent.nudge=this.nudge;
+    this.nudge=false;
     const homeMask = this.readHomeMask();
     const homeKey = homeMask.join(",");
     if (homeMask.length && homeKey !== this.prevHomeMask) {
@@ -180,8 +196,8 @@ export class TableInput {
     this.prevAwayMask = awayKey;
 
     let homeSlide = 0;
-    if (this.held("KeyA") || this.held("ArrowLeft")) homeSlide -= 1;
-    if (this.held("KeyD") || this.held("ArrowRight")) homeSlide += 1;
+    if (this.held("KeyA")) homeSlide -= 1;
+    if (this.held("KeyD")) homeSlide += 1;
     // W / ↑ → −Z (screen-up on the default table view); was inverted.
     if (this.held("KeyW") || this.held("ArrowUp")) homeSlide -= 0.85;
     if (this.held("KeyS") || this.held("ArrowDown")) homeSlide += 0.85;
@@ -220,7 +236,14 @@ export class TableInput {
       this.awayHold = 0;
     }
 
-    intent.home = {
+    if(this.cycle) {
+      // Rod indices run from keeper to striker, mirrored for Away.
+      const from=intent[this.primary].selected[0] ?? 2;
+      this.homeSelected=[((from+this.cycle*(this.primary==="home"?1:-1))%4+4)%4];
+    }
+    intent[this.primary] = {
+      cycle:this.cycle,
+      bigSpin:this.spinEdge || this.held("ShiftLeft") || this.held("ShiftRight"),
       selected: [...this.homeSelected],
       slide: Math.max(-1, Math.min(1, homeSlide)),
       kickHeld: homeKick,
@@ -229,7 +252,9 @@ export class TableInput {
       kickPressed: homePressed,
       selectAll: this.homeSelected.length === 4,
     };
-    intent.away = {
+    this.cycle=0;
+    this.spinEdge=false;
+    intent[this.primary==="home"?"away":"home"] = {
       selected: [...this.awaySelected],
       slide: Math.max(-1, Math.min(1, awaySlide)),
       kickHeld: awayKick,

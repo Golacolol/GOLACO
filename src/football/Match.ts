@@ -1,3 +1,4 @@
+import { receivingStep } from "./players/Footwork";
 import { chasePull, manualPull, tickDuel } from "./players/Duel";
 import { kickingRight, weakFootCost } from "./players/KickTechnique";
 import { OpeningCrests } from "./pitch/OpeningCrests";
@@ -1331,6 +1332,7 @@ export class Match {
       // Tick first-touch for everyone — only decaying on the owner left off-ball
       // players stuck on the receive/idle clip, so they slid with frozen legs.
       p.firstTouchTimer = Math.max(0, p.firstTouchTimer - dt);
+      if (!p.firstTouchTimer) p.receiveStep = undefined;
       p.ballControlLockout = Math.max(0, p.ballControlLockout - dt);
       if (p.kickTimer <= 0) p.handRelease = false;
     }
@@ -1656,7 +1658,11 @@ export class Match {
     ) {
       // Soft settle still keeps the ball underfoot so a first touch can become a carry.
       const manual = !this.autoplay && this.controlled === this.possessing;
-      const touch = this.possessing.reception;
+      const carrier = this.possessing;
+      const step = carrier.receiveStep;
+      const travel = carrier.speed > 1 ? normalize2(carrier.vx,carrier.vz)
+        : { x: Math.sin(carrier.facing), z: Math.cos(carrier.facing) };
+      const touch = carrier.reception ?? (step ? { ...travel, lead: step.lead } : null);
       const steer = manual && Math.hypot(intent.moveX,intent.moveZ) > .2;
       const soft = stepDribble(this.ball, this.possessing, {
         receive: touch && steer ? {...normalize2(intent.moveX,intent.moveZ),lead:touch.lead} : touch,
@@ -2131,6 +2137,7 @@ export class Match {
     if (this.possessing) { this.possessing.hasBall = false; this.possessing.keeperAtFeet = false; }
     for (const p of this.allPlayers()) {
       p.hasBall = false;
+      p.receiveStep = undefined;
       p.reception = null;
     }
     this.possessing = null;
@@ -2202,13 +2209,16 @@ export class Match {
       this.recentPassIds = [];
       this.assistCandidate = null;
     }
-    const prepared = from && from.side === player.side && player.id === this.passTargetId &&
-      !aerial && !caught && this.ball.y <= .72 && !player.isGK ? player.reception : null;
+    const groundPass = from && from !== player && from.side === player.side &&
+      !aerial && !caught && this.ball.y <= .72 && !player.isGK;
+    const prepared = groundPass && player.id === this.passTargetId ? player.reception : null;
     const run = this.userReceive;
     const firstTime = run?.receiver === player && run.kick && !caught && !this.autoplay &&
       player === this.controlled && player.id === this.passTargetId && from?.side === player.side &&
       this.ball.y <= .85 && player.distTo(this.ball.x, this.ball.z) <= 1.1 && player.kickTimer <= 0 &&
       this.state === FootballState.PLAYING ? run.contact(this.time) : undefined;
+    const step = groundPass && !firstTime && this.state === FootballState.PLAYING
+      ? receivingStep(player, this.ball) : undefined;
     const play = this.combination;
     this.idleHoldT = 0;
     this.clearOwner();
@@ -2258,6 +2268,12 @@ export class Match {
       this.combination = play;
     }
     this.aiAct = 0;
+    if (step) {
+      player.firstTouchTimer *= step.durationScale;
+      player.receiveStep = { ...step, duration: player.firstTouchTimer };
+      player.dribbleFoot = -step.foot;
+      player.touchTimer = 0;
+    }
     if (prepared && this.time <= prepared.nextScan + .08) {
       player.reception = prepared;
       player.touchTimer = 0;

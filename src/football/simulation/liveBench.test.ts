@@ -16,6 +16,9 @@ import { MatchCamera } from "../camera/MatchCamera";
 import { updateAttention } from "../players/OffBallMotion";
 import { updatePlayerAnimation } from "../players/PlayerVisual";
 import { boxCarry } from "../ai/BoxCarry";
+import { Team } from "../teams/Team";
+import { resolveEnvironment } from "../environment/Environment";
+import { FlickMatch } from "../flick/FlickMatch";
 import { SoccerMatch } from "../soccer/SoccerMatch";
 import { soccerLineup } from "../soccer/SoccerLineup";
 import { Match } from "../Match";
@@ -95,6 +98,39 @@ describe("60 Hz match regression", () => {
     installCanvasStub();
   });
 
+  it("connects Flickball counters to the match scoreboard and player drawers",async()=>{
+    const db=await GameDatabase.load(new SaveManager());
+    const fixture=buildLabFixture(db,"classic_arsenal_2003_04","classic_chelsea_2004_05",180,"manual");
+    const team=(side:"home"|"away",id:string)=>new Team(db.getTeam(id),db.getLineup(undefined,id),side,db.getSquad(id));
+    const home=team("home",fixture.homeTeamId),away=team("away",fixture.awayTeamId);
+    const m=new FlickMatch(new THREE.Scene(),1.8,document.createElement("div"),{opponent:"HUMAN"},{
+      teams:{home,away},stadium:db.getStadium("home_park"),advertising:db.advertising,
+      homeKit:home.kit,awayKit:away.kit,homePrimary:home.record.primaryColor,awayPrimary:away.record.primaryColor,
+      env:resolveEnvironment("EVENING","MILD"),graphicsPreset:"LOW",
+    });
+    try {
+      for(const t of [home,away]) m.setFormation(t.side,{
+        teamName:t.record.name,starters:db.getStartingSquad(t.lineup),formation:t.lineup.formation,
+        starterSlots:t.lineup.starters.map(s=>s.slot),
+      });
+      m.update(.6);
+      const root=m.hud.root;
+      expect(m.hud.allPlayers()).toHaveLength(22);
+      root.querySelector<HTMLElement>(".hud-home-card")!.click();
+      expect(root.querySelector(".hud-player-sheet:not([hidden])")).toBeTruthy();
+      const scorer=m.figures[10];
+      Object.assign(m.ball,{x:52,z:2,vx:100,lastFigureId:scorer.id});
+      m.update(1/60);
+      expect(m.homeScore).toBe(1);
+      const name=m.hud.player(scorer.id)!.displayName;
+      expect(root.querySelector(".match-card-scorers")?.textContent).toContain(name);
+      m.update(1.25);
+      expect(m.turnSide).toBe("away");
+      root.querySelector<HTMLElement>(".match-card.compact")!.click();
+      expect(root.querySelector(".match-card-scorers")?.textContent).toContain("1–0");
+    } finally {m.dispose();}
+  });
+
   it("plays seven-a-side, swaps from the extended bench and settles ties with seven-second duels",async()=>{
     const save=new SaveManager(), db=await GameDatabase.load(save);
     const fixture=buildLabFixture(db,"classic_arsenal_2003_04","classic_chelsea_2004_05",180,"watch");
@@ -135,7 +171,94 @@ describe("60 Hz match regression", () => {
       e.update(.01,input);
       expect(e.winner).toBe("home");
       expect(e.attempts).toEqual({home:4,away:4});
+      match.update(1/60,input);
+      const result=match.hud.querySelector('.match-card[data-phase="full"]')!;
+      expect(result.querySelector(".soccer-banner")?.textContent).toContain("PEN");
+      expect(result.querySelectorAll(".soccer-finish button")).toHaveLength(2);
       expect(e.score).toEqual({home:0,away:0});
+    } finally {match.dispose();}
+  });
+
+  it("shares the Football panels and distinguishes short, driven and lofted SOCCER passes",async()=>{
+    const save=new SaveManager(),db=await GameDatabase.load(save);
+    const fixture=buildLabFixture(db,"classic_arsenal_2003_04","classic_chelsea_2004_05",180,"manual");
+    fixture.venueId="home_park";
+    const match=new SoccerMatch(new THREE.Scene(),document.createElement("div"),db,fixture,save.data.settings,"home",false);
+    try {
+      const e=match.engine, input=new InputIntent();
+      input.skip=true;
+      match.update(1/60,input);
+      expect(match.stadium.record.id).toBe(fixture.venueId);
+      expect(match.hud.querySelector(".match-card.compact")).toBeTruthy();
+      const click=(selector:string)=>match.hud.querySelector<HTMLElement>(selector)!.click();
+      click(".match-card");
+      expect(match.hud.querySelector(".match-card")!.getAttribute("aria-expanded")).toBe("true");
+      click(".match-card");
+      click(".hud-home-card");
+      expect(match.hud.querySelector(".hud-player-sheet:not([hidden])")).toBeTruthy();
+      let formation=false;
+      match.onFormation=()=>{formation=true;};
+      click(".radar");
+      expect(formation).toBe(true);
+      const [keeper,near,middle,far,,,passer]=e.teams.home;
+      for(const [hold,long,expected] of [[.02,false,near],[.8,false,middle],[.8,true,far]] as const){
+        for(const p of e.players) Object.assign(p,{x:-18,z:-15,vx:0,vz:0});
+        Object.assign(passer,{x:-10,z:0,facing:Math.PI/2});
+        Object.assign(near,{x:-3,z:1});
+        Object.assign(middle,{x:10,z:-2});
+        Object.assign(far,{x:25,z:1});
+        e["take"](passer);
+        e.update(1/60,Object.assign(new InputIntent(),{moveX:1,pass:true,passHold:hold,loftedPass:long}));
+        expect(e.selected).toBe(expected);
+        expect(e.ball.vy>3).toBe(long);
+        expect(e.owner).toBeNull();
+      }
+      Object.assign(keeper,{x:-33,z:0});
+      Object.assign(e.teams.away[6],{x:-32,z:0});
+      e["take"](keeper,true);
+      for(let i=0;i<60;i++) e.update(1/60,new InputIntent());
+      expect(e.owner).toBe(keeper);
+      expect(e.teams.away[6].distTo(keeper.x,keeper.z)).toBeGreaterThan(4);
+      e.update(1/60,Object.assign(new InputIntent(),{pass:true}));
+      expect(e.owner).toBeNull();
+    } finally {match.dispose();}
+  });
+
+  it("uses both flanks and releases the ball after keeper saves in SOCCER",async()=>{
+    const save=new SaveManager(), db=await GameDatabase.load(save);
+    const fixture=buildLabFixture(db,"classic_arsenal_2003_04","classic_chelsea_2004_05",180,"watch");
+    const match=new SoccerMatch(new THREE.Scene(),document.createElement("div"),db,fixture,save.data.settings,"home",true);
+    try {
+      const e=match.engine, input=new InputIntent();
+      let left=0,right=0,play=0,held=0,longest=0,passes=0,received=0,long=0,longReceived=0,shots=0;
+      let target="",loft=false;
+      e.onSound=event=>{
+        if(event!=="kick") return;
+        target=e["receiver"]?.id??"";
+        loft=e.ball.vy>2;
+        if(target) {passes++; if(loft) long++;}
+        else shots++;
+      };
+      for(let i=0;i<60*240 && e.elapsed<180;i++){
+        e.update(1/60,input);
+        if(e.phase!=="play") continue;
+        if(target && e.owner) {
+          if(target===e.owner.id){received++; if(loft) longReceived++;}
+          target="";
+        }
+        play++;
+        if(e.ball.z<-8) left++;
+        if(e.ball.z>8) right++;
+        held=e.owner?.isGK ? held+1 : 0;
+        longest=Math.max(held,longest);
+      }
+      expect(received).toBeGreaterThan(passes*.5);
+      expect(long).toBeGreaterThan(4);
+      expect(longReceived).toBeGreaterThan(2);
+      expect(e.goals.length).toBe(e.score.home+e.score.away);
+      expect(Math.min(left,right)/play).toBeGreaterThan(.07);
+      expect(longest).toBeLessThan(100);
+      expect(shots).toBeGreaterThan(2);
     } finally {match.dispose();}
   });
 
@@ -833,6 +956,25 @@ describe("watching a live fixture", () => {
     });
   });
 
+  it.each([-1,1])("steers an unscanned ground pass on first touch to side %i", async side => {
+    await withSeededMathRandom(82, async () => {
+      const m = await watchFixture();
+      try {
+        const {receiver} = userDelivery(m,true);
+        receiver.reception = null;
+        Object.assign(m.ball,{x:receiver.x-.36,z:receiver.z,vx:7,vz:0});
+        m["takePossession"](receiver);
+        expect(receiver.receiveStep).toBeDefined();
+        expect(receiver.reception).toBeNull();
+        const start=m.ball.z;
+        const steer=Object.assign(new InputIntent(),{moveZ:side});
+        for(let i=0;i<3;i++) m.update(1/60,steer);
+        expect((m.ball.z-start)*side).toBeGreaterThan(.04);
+        expect(receiver.hasBall).toBe(true);
+      } finally { m.dispose(); }
+    });
+  });
+
   it.each(["pass","shoot"] as const)("plays a first-time %s without trapping or repeating it", async action => {
     await withSeededMathRandom(82, async () => {
       const m = await watchFixture();
@@ -846,6 +988,7 @@ describe("watching a live fixture", () => {
         expect(m.ball.lastTouchId).toBe(receiver.id);
         expect(receiver.hasBall).toBe(false);
         expect(receiver.kickTimer).toBeGreaterThan(0);
+        expect(receiver.receiveStep).toBeUndefined();
         expect(m.stats.shots).toBe(action === "shoot" ? 1 : 0);
         expect(m.stats.passes).toBe(action === "pass" ? 2 : 1);
         expect(m.stats.completedPasses).toBe(1);

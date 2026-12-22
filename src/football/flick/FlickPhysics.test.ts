@@ -154,3 +154,15 @@ describe("Flickball contact and rails",()=>{
     expect(sign*b.x-b.radius).toBeGreaterThanOrEqual(FLICK_PITCH.length/2);
   });
 });
+
+it("reopens the goal after a fresh counter strike",()=>{
+  const ball=createFlickBall();
+  ball.wallBounce=true;
+  const f=createFigure("a","home","ST",halfLength()-2.1,0,false);
+  f.vx=60;
+  ball.x=halfLength()-.8;
+  expect(collideFigureBall(f,ball)).toBe(true);
+  expect(ball.wallBounce).toBe(false);
+  stepFlickWorld([],ball,.05,FLICK_PITCH,true,true);
+  expect(ball.x).toBeGreaterThanOrEqual(halfLength()+ball.radius);
+});

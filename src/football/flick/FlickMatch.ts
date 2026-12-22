@@ -7,7 +7,7 @@ import { FlickAI } from "./FlickAI";
 import { checkFlickGoal, createFlickBall, resetFlickBall, type FlickBallState } from "./FlickBall";
 import { FlickCamera } from "./FlickCamera";
 import {
-  applyFlickImpulse,
+  applyFlickImpulse, flickPowerFromPull, FLICK_MAX_POWER,
   figureSpeed,
   kickoffFormation,
   type FlickFigureState,
@@ -31,7 +31,6 @@ import {
   type FlickWorldContext,
 } from "./FlickSetup";
 import { getFormation } from "../teams/Formation";
-import type { SquadPlayer } from "../../core/Database";
 import type { FormationSideConfig } from "../../ui/CharacterSelect";
 import { FlickVisual } from "./FlickVisual";
 
@@ -47,7 +46,7 @@ export class FlickMatch {
   readonly ai: FlickAI;
   readonly hud: FlickHUD;
   onFormation?: ()=>void;
-  private players = new Map<string,SquadPlayer>();
+  readonly goals: import("../GoalEvent").GoalEvent[]=[];
   private kickoff = kickoffFormation(FLICK_PITCH);
   readonly stadium: Stadium;
   readonly env: ReturnType<typeof resolveEnvironment>;
@@ -114,21 +113,6 @@ export class FlickMatch {
     this.visual = new FlickVisual(this.config.homeColor, this.config.awayColor, FLICK_PITCH);
     this.input = new FlickInput();
     this.ai = new FlickAI(this.config.difficulty);
-    this.hud = new FlickHUD(uiParent, {
-      homeStrip: world.homeKit.shirt,
-      awayStrip: world.awayKit.shirt,
-      homeAbbr: world.homeAbbr,
-      awayAbbr: world.awayAbbr,
-    });
-
-    this.hud.onTool = tool => {
-      if (tool === "pause") this.input.getAim().pause = true;
-      else if (tool === "formation") this.onFormation?.();
-      else if (tool === "left" || tool === "right") this.camera.rotate(tool==="left"?-1:1);
-      else if (tool === "view") this.camera.cycleView();
-      else this.camera.adjustZoom(tool === "in" ? .12 : -.12);
-    };
-
     this.env = world.env.weather === "MILD" ? world.env : resolveEnvironment(world.env.timeOfDay, "MILD");
     this.stadium = new Stadium(
       this.scene,
@@ -137,12 +121,22 @@ export class FlickMatch {
       world.homePrimary,
       world.awayPrimary,
       this.env,
-      { home: world.homeKit, away: world.awayKit },
+      { home: world.homeKit, away: world.awayKit }, world.teams,
     );
     this.stadium.applyEnvironment(this.env, world.graphicsPreset);
 
     // Pieces only — Stadium already owns pitch, goals, lights, and sky.
     this.scene.add(this.visual.group);
+
+    this.hud = new FlickHUD(uiParent,this,world.teams);
+    this.hud.onTool = tool => {
+      if (tool === "pause") this.input.getAim().pause = true;
+      else if (tool === "reset") this.resetFormation();
+      else if (tool === "formation") this.onFormation?.();
+      else if (tool === "left" || tool === "right") this.camera.rotate(tool==="left"?-1:1);
+      else if (tool === "view") this.camera.cycleView();
+      else this.camera.adjustZoom(tool === "in" ? .12 : -.12);
+    };
 
     this.hud.show();
     this.beginKickoff("home");
@@ -157,7 +151,7 @@ export class FlickMatch {
       const piece=pieces[i];
       const j=team.starterSlots?.indexOf(slot.id) ?? -1;
       const player=team.starters[j<0?i:j];
-      if(player) this.players.set(piece.id,player);
+      if(player) this.hud.assign(piece,player,slot.id);
       const offset=team.slotOffsets?.find(item=>item.slot===slot.id);
       const start=this.kickoff.find(f=>f.id===piece.id)!;
       start.slot=slot.id;
@@ -194,8 +188,7 @@ export class FlickMatch {
     this.turnSide = nextTurn;
     this.selectedId = null;
     this.input.clearSelection();
-    // Reset positions lightly — full formation only at match start already done;
-    // after goals keep positions but centre ball.
+    this.lastTouchSide=null;
     resetFlickBall(this.ball, FLICK_PITCH);
     for (const f of this.figures) {
       f.vx = 0;
@@ -293,6 +286,8 @@ export class FlickMatch {
   }
 
   private applyRestart(restart: FlickRestart): void {
+    this.ball.wallBounce=false;
+    this.ball.lastFigureId=undefined;
     this.ball.x = restart.x;
     this.ball.z = restart.z;
     this.ball.vx = 0;
@@ -434,6 +429,12 @@ export class FlickMatch {
     if (scored === "home") this.homeScore += 1;
     else this.awayScore += 1;
     this.lastScorer = scored;
+    const scorer=this.hud.player(this.ball.lastFigureId);
+    if(scorer) this.goals.push({
+      scoringTeam:scored,scorerId:scorer.id,scorerNumber:scorer.shirtNumber,
+      scorerName:scorer.displayName,ownGoal:scorer.side!==scored,gameTime:0,
+      homeScore:this.homeScore,awayScore:this.awayScore,shotType:"open",venueId:this.stadium.record.id,
+    });
     // Pin the ball in the net so it cannot wander and skip the reset.
     const hl = FLICK_PITCH.length / 2;
     this.ball.vx = 0;
@@ -474,7 +475,18 @@ export class FlickMatch {
     this.advanceTurn();
   }
 
+  private resetFormation(): void {
+    this.input.reset();
+    this.keeper=this.keeperDrag=this.keeperTarget=null;
+    this.selectedId=this.pullStart=this.taker=this.restartDrag=null;
+    this.flickedFigureId=null;
+    this.figures.forEach((piece,i)=>Object.assign(piece,this.kickoff[i]));
+    this.ai.resetThink();
+    this.syncVisual();
+  }
+
   private onGoalDone(): void {
+    this.resetFormation();
     if (this.winner) {
       this.phase = "over";
       return;
@@ -483,21 +495,6 @@ export class FlickMatch {
     const scorer: FlickSide =
       this.lastScorer ?? (this.ball.x > 0 ? "home" : "away");
     const conceded: FlickSide = scorer === "home" ? "away" : "home";
-    // Respawn formation for clean restart.
-    const fresh = this.kickoff;
-    for (let i = 0; i < this.figures.length; i++) {
-      const src = fresh[i];
-      const dst = this.figures[i];
-      if (!src || !dst) continue;
-      dst.x = src.x;
-      dst.z = src.z;
-      dst.vx = 0;
-      dst.vz = 0;
-      dst.leanX = 0;
-      dst.leanZ = 0;
-      dst.facing = src.facing;
-      dst.settled = true;
-    }
     this.lastScorer = null;
     this.beginKickoff(conceded);
   }
@@ -572,46 +569,25 @@ export class FlickMatch {
     }
 
     this.syncVisual();
-    this.camera.update(FLICK_PITCH, this.ball.x, this.ball.z);
+    this.camera.update(FLICK_PITCH, this.ball.x, this.ball.z,dt);
     this.camera.camera.updateMatrixWorld();
     this.stadium.update(dt, this.camera.camera.position, this.camera.view === "BIRD", this.camera.view === "BIRD");
-    this.hud.updatePitch(this.figures,this.ball,this.players,this.taker?.figure.id ?? this.keeper?.id ?? this.selectedId ?? this.flickedFigureId);
-    this.hud.update({
-      home: this.homeScore,
-      away: this.awayScore,
-      firstTo: this.config.firstTo,
-      opponent: this.config.opponent,
-      difficulty: this.config.difficulty,
-      view: this.camera.view,
-      turn: this.turnLabel(),
-      turnBased: this.config.turnBased,
-      winner: this.winner,
-
-      banner:
-        this.phase === "goal"
-          ? "GOAL!"
-          : this.phase === "restart"
-            ? this.restart && !this.isAiOutfieldTurn()
-              ? this.restartBanner + (this.taker ? " · PULL BACK TO FLICK" : " · SELECT A COUNTER")
-              : this.restartBanner
-            : null,
-    });
+    const selected=this.taker?.figure.id ?? this.keeper?.id ?? this.selectedId ?? this.flickedFigureId;
+    const banner=this.phase==="restart" && this.restart && !this.isAiOutfieldTurn()
+      ? this.restartBanner+(this.taker?" · PULL BACK TO FLICK":" · SELECT A COUNTER")
+      : this.phase==="restart" ? this.restartBanner : null;
+    this.hud.update(selected,banner);
 
     return { pauseRequested: false };
   }
 
   /** Physics + last-touch + goal / out-of-play detection for a live tick. */
   private stepLiveWorld(dt: number): void {
-    const struck = stepFlickWorld(this.figures, this.ball, dt, FLICK_PITCH, this.config.walls);
+    const struck = stepFlickWorld(this.figures, this.ball, dt, FLICK_PITCH, this.config.walls, this.config.disallowWallGoals);
     if (struck) this.lastTouchSide = struck;
     if (this.tryRegisterGoal()) return;
     const out = checkFlickOutOfPlay(this.ball, this.lastTouchSide, FLICK_PITCH);
     if (out) this.applyRestart(out);
-  }
-
-  private turnLabel(): string {
-    if (!this.config.turnBased) return "OPEN PLAY";
-    return this.turnSide.toUpperCase();
   }
 
   private updateAim(dt: number, poll: ReturnType<FlickInput["poll"]>): void {
@@ -668,6 +644,7 @@ export class FlickMatch {
       const pull = this.restartPull(raw.dragX-this.restartDrag.x,raw.dragZ-this.restartDrag.z);
       aim = { fromX:this.ball.x, fromZ:this.ball.z, toX:this.ball.x-pull.x, toZ:this.ball.z-pull.z };
     }
+    this.hud.shootCharge=aim ? flickPowerFromPull(aim.toX-aim.fromX,aim.toZ-aim.fromZ)/FLICK_MAX_POWER : 0;
     const flashIds = this.turnFlashT > 0 ? this.flashableFigureIds() : null;
     this.visual.sync(
       this.figures,

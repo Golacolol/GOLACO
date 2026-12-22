@@ -102,8 +102,11 @@ export function stepDribble(ball: Ball, player: Player, pressureOrOpts: number |
     fz * (1-motion) + motion * player.vz / Math.max(1,player.speed));
   const side = shieldPressure(player, opts.opponents ?? []);
   player.shieldSide = lerp(player.shieldSide, side, 1-Math.exp(-dt*14));
-  // Move the next touch across the body to the protected foot.
-  const offset = player.shieldSide * (.23 + control * .16);
+  // On a close cut, use the boot on the exit side. Under pressure the
+  // shielding target wins, keeping the ball on the protected side.
+  const cut = close && !opts.receive && Math.abs(player.closeExit) > .2;
+  const exit = cut ? player.closeExit*(.08+.09*finesse) : 0;
+  const offset = player.shieldSide * (.23 + control * .16) - exit*(1-Math.abs(player.shieldSide));
   // Blend a planned first touch with the actual stride. Poor control and
   // contact still affect the normal scatter, reach and loose-ball checks.
   const receive = opts.receive;
@@ -233,7 +236,7 @@ export function stepDribble(ball: Ball, player: Player, pressureOrOpts: number |
     if (ball.y < BALL_RADIUS + 0.35) ball.y = BALL_RADIUS;
 
     if (player.speed > .75 && !receive) {
-      player.dribbleFoot *= -1;
+      player.dribbleFoot = close && Math.abs(offset) > .045 ? Math.sign(offset) : -player.dribbleFoot;
       player.touchAge = 0;
       player.touchForward = (ball.x-player.x)*fx + (ball.z-player.z)*fz;
       player.touchAcross = (ball.x-player.x)*fz - (ball.z-player.z)*fx;

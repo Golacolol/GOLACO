@@ -13,7 +13,7 @@ import { TableHUD } from "./TableHUD";
 import { normalizeTableConfig, type TableMatchConfig } from "./TableSetup";
 
 import { Stadium } from "../stadium/Stadium";
-import { GOAL_WIDTH, GOAL_DEPTH } from "../constants";
+import { openGoalChutes } from "./TableSurface";
 import { resolveEnvironment, type TimeOfDay } from "../environment/Environment";
 import type { StadiumRecord, AdvertisingBoardRecord, TeamKit } from "../../data/schema";
 
@@ -21,6 +21,7 @@ import { TableFormation, type TablePlayers } from "./TableFormation";
 
 interface TableWorld {
   simulation?: boolean;
+  teams:Record<"home"|"away",import("../teams/Team").Team>;
   players: TablePlayers;
   onFormation?: ()=>void;
   onNewGame?: ()=>void;
@@ -63,6 +64,10 @@ export class TableMatch {
   private serveT = 0;
   private goalT = 0;
   private stuckT = 0;
+  nudgeCooldown=0;
+  private nudgeRequested=false;
+  private manualRodTime=0;
+  readonly goals:import("../GoalEvent").GoalEvent[]=[];
   /** Side that just scored — drives the ball into the goal abyss during `goal` phase. */
   private lastScorer: "home" | "away" | null = null;
   private nextServeToward: "home" | "away" = "away";
@@ -92,21 +97,20 @@ export class TableMatch {
     // Keep simulation distances in table units and project uniformly onto this venue.
     this.scale = world.stadium.pitchLength / dims.length;
     dims.width = world.stadium.pitchWidth / this.scale;
-    dims.goalDepth = GOAL_DEPTH / this.scale;
+    dims.goalDepth = dims.ballRadius*2+.1;
     this.env = resolveEnvironment(world.timeOfDay,"MILD");
-    this.stadium = new Stadium(scene,world.stadium,world.advertising,world.homePrimary,world.awayPrimary,this.env,world.kits);
+    this.stadium = new Stadium(scene,world.stadium,world.advertising,world.homePrimary,world.awayPrimary,this.env,world.kits,world.teams);
     this.stadium.applyEnvironment(this.env,world.graphics);
-    const goalScale = dims.goalWidth * this.scale / GOAL_WIDTH;
-    this.stadium.goals.scale.set(1,goalScale,goalScale);
+    openGoalChutes(this.stadium,dims,this.scale);
     this.camera = new TableCamera(aspect);
     this.rods = this.layout.rods.map((spec) => createRodState(spec, this.layout.dims));
     this.ball = createTableBall(this.layout.dims);
     this.visual = new TableVisual(this.layout,world.kits);
     this.visual.group.scale.setScalar(this.scale);
-    this.input = new TableInput();
+    this.input = new TableInput(this.config.humanSide);
     this.intent = createTableIntent();
     this.ai = new TableAI(this.config.difficulty);
-    this.hud = new TableHUD(uiParent, world.homeAbbr, world.awayAbbr, world.kits,this.config.sensitivity);
+    this.hud = new TableHUD(uiParent,this,world.teams,world.players);
     this.hud.onSensitivity=(value,save)=>{
       this.config.sensitivity=value;
       if (save) world.onSensitivity?.(value);
@@ -114,6 +118,7 @@ export class TableMatch {
     this.scene.add(this.visual.group);
     this.hud.onTool = tool => {
       if (tool==="pause") this.pauseRequested = true;
+      else if (tool==="nudge") this.nudgeRequested=true;
       else if (tool==="formation") world.onFormation?.();
       else if (tool==="new") world.onNewGame?.();
       else if (tool==="restart") this.restart();
@@ -147,7 +152,7 @@ export class TableMatch {
         const distance=point.distanceTo(start.addScaledVector(line,t));
         if (distance<best) { best=distance; picked=rod; }
       }
-      if (!picked || (picked.spec.side==="away" && this.config.opponent==="AI")) return null;
+      if (!picked || (picked.spec.side!==this.config.humanSide && this.config.opponent==="AI")) return null;
       return picked.spec;
     });
   }
@@ -173,6 +178,7 @@ export class TableMatch {
       changed=true;
     });
     if (!changed) return;
+    this.hud.rebuild();
     this.visual.dispose();
     this.visual=new TableVisual(this.layout,this.world.kits);
     this.visual.group.scale.setScalar(this.scale);
@@ -182,6 +188,7 @@ export class TableMatch {
   private restart(): void {
     if (this.phase!=="over") return;
     this.homeScore=this.awayScore=0;
+    this.goals.length=0;
     this.winner=this.lastScorer=null;
     this.input.reset();
     this.control.reset();
@@ -203,6 +210,7 @@ export class TableMatch {
 
   private beginServe(toward: "home" | "away"): void {
     this.phase = "serve";
+    this.nudgeCooldown=0;
     this.serveT = 0.7;
     this.stuckT = 0;
     serveTableBall(this.ball, this.layout.dims, toward);
@@ -211,23 +219,29 @@ export class TableMatch {
     this.ball.vz *= 0.92;
   }
 
-  private applySide(
-    side: "home" | "away",
-    selected: number[],
-    slide: number,
-    kickHeld: boolean,
-    kickHold: number,
-    kickReleased: boolean,
-    kickPressed: boolean,
-    dt: number,
-  ): void {
-    const rods = side === "home" ? this.homeRods() : this.awayRods();
-    const sign = side === "home" ? 1 : -1;
-    for (const rod of rods) {
-      if (!selected.includes(rod.spec.index)) continue;
-      const human = side==="home" ? !this.control.automatic : this.config.opponent==="HUMAN";
-      stepRodSlide(rod,slide,dt,2.15*(human ? this.config.sensitivity/100 : 1));
-      stepRodKick(rod, kickHeld, kickHold, kickReleased, dt, sign, kickPressed);
+  private isHuman(side:"home"|"away") {
+    return side===this.config.humanSide ? !this.control.automatic : this.config.opponent==="HUMAN";
+  }
+
+  private applyRods(dt:number) {
+    for(const rod of this.rods) {
+      const {side,index}=rod.spec;
+      const action=this.intent[side];
+      const selected=action.selected.includes(index);
+      const human=this.isHuman(side);
+      const used=selected && (action.slide || action.kickHeld || action.kickPressed || action.kickReleased ||
+        action.bigSpin || action.directRod || action.cycle || (human && this.input.holdingRod(side)));
+      rod.idleSeconds=used ? 0 : rod.idleSeconds+dt;
+      if(this.config.resetRods && rod.idleSeconds>=3 && !used) {
+        // Return independently and at a fixed speed, with no overshoot.
+        const distance=Math.min(Math.abs(rod.slide),Math.min(dt,1/30)*2);
+        stepRodSlide(rod,-Math.sign(rod.slide),dt,distance/Math.max(.0001,Math.min(dt,1/30)));
+      } else {
+        stepRodSlide(rod,selected?action.slide:0,dt,2.15*(human?this.config.sensitivity/100:1));
+      }
+      stepRodKick(rod,selected && action.kickHeld,selected?action.kickHoldSeconds:0,
+        selected && action.kickReleased,dt,side==="home"?1:-1,selected && action.kickPressed,
+        selected && !!action.bigSpin);
     }
   }
 
@@ -244,26 +258,34 @@ export class TableMatch {
     if (this.intent.zoomIn) this.camera.adjustZoom(0.03);
     if (this.intent.zoomOut) this.camera.adjustZoom(-0.03);
 
-    const home = this.intent.home;
-    this.control.update(dt, !!home.directRod || this.input.holdingRod("home") ||
-      home.slide !== 0 || home.kickPressed || home.kickHeld || home.kickReleased);
-
-    if (this.config.autoRod) {
-      for (const side of ["home","away"] as const) {
-        if ((side === "away" && this.config.opponent === "AI") || this.intent[side].directRod || this.input.holdingRod(side)) continue;
-        const rods = side === "home" ? this.homeRods() : this.awayRods();
-        const nearest = rods.reduce((a,b)=>Math.abs(a.spec.x-this.ball.x)<=Math.abs(b.spec.x-this.ball.x) ? a : b);
-        this.intent[side].selected = [nearest.spec.index];
-        this.intent[side].selectAll = false;
+    this.nudgeCooldown=Math.max(0,this.nudgeCooldown-dt);
+    const nudge=(this.nudgeRequested || this.intent.nudge) && this.phase==="play" && this.nudgeCooldown===0;
+    this.nudgeRequested=false;
+    if(nudge) {
+      // A short diagonal shake towards open play, independent of attacking side.
+      this.ball.vx-=Math.sign(this.ball.x||1)*.65;
+      this.ball.vz-=Math.sign(this.ball.z||1)*1.35;
+      this.nudgeCooldown=1.5;
+      this.stuckT=0;
+    }
+    const primary=this.config.humanSide;
+    const input=this.intent[primary];
+    const active=!!(nudge || input.directRod || this.input.holdingRod(primary) || input.cycle || input.slide ||
+      input.kickPressed || input.kickHeld || input.kickReleased || input.bigSpin);
+    this.control.update(dt,active);
+    // Allow deliberate arrow selection even with automatic tracking enabled.
+    this.manualRodTime=input.cycle || (this.manualRodTime>0 && active) ? 3 : Math.max(0,this.manualRodTime-dt);
+    for(const side of ["home","away"] as const) {
+      const rods=side==="home"?this.homeRods():this.awayRods();
+      const action=this.intent[side];
+      if(!this.isHuman(side)) {
+        if(this.phase==="play") (side==="home"?this.homeAI:this.ai).tick(dt,this.ball,rods,this.layout.dims,action);
+      } else if(this.config.autoRod && !action.directRod && !this.input.holdingRod(side) &&
+          !(side===primary && this.manualRodTime>0)) {
+        const nearest=rods.reduce((a,b)=>Math.abs(a.spec.x-this.ball.x)<=Math.abs(b.spec.x-this.ball.x)?a:b);
+        action.selected=[nearest.spec.index];
+        action.selectAll=false;
       }
-    }
-
-    if (this.control.automatic && this.phase === "play") {
-      this.homeAI.tick(dt, this.ball, this.homeRods(), this.layout.dims, home);
-    }
-    // AI fills away intent when needed
-    if (this.config.opponent === "AI" && this.phase === "play") {
-      this.ai.tick(dt, this.ball, this.awayRods(), this.layout.dims, this.intent.away);
     }
 
     if (this.phase === "serve") {
@@ -278,43 +300,14 @@ export class TableMatch {
         else this.beginServe(this.nextServeToward);
       }
     } else if (this.phase === "play") {
-      this.applySide(
-        "home",
-        this.intent.home.selected,
-        this.intent.home.slide,
-        this.intent.home.kickHeld,
-        this.intent.home.kickHoldSeconds,
-        this.intent.home.kickReleased,
-        this.intent.home.kickPressed,
-        dt,
-      );
-      if (this.config.opponent === "HUMAN" || this.config.opponent === "AI") {
-        this.applySide(
-          "away",
-          this.intent.away.selected,
-          this.intent.away.slide,
-          this.intent.away.kickHeld,
-          this.intent.away.kickHoldSeconds,
-          this.intent.away.kickReleased,
-          this.intent.away.kickPressed,
-          dt,
-        );
-      }
-
-      // Decay unselected rods' spin lightly already handled in stepRodKick when not kicked
-      for (const rod of this.rods) {
-        const sel =
-          rod.spec.side === "home"
-            ? this.intent.home.selected.includes(rod.spec.index)
-            : this.intent.away.selected.includes(rod.spec.index);
-        if (!sel) stepRodKick(rod, false, 0, false, dt, rod.spec.side === "home" ? 1 : -1);
-      }
-
+      this.applyRods(dt);
       const goal = stepTableBall(this.ball, this.layout.dims, this.rods, dt);
       if (goal) {
         if (goal === "home") this.homeScore += 1;
         else this.awayScore += 1;
+        this.hud.recordGoal(goal);
         this.input.reset();
+        this.manualRodTime=0;
         this.phase = "goal";
         this.lastScorer = goal;
         this.goalT = 1.35;
@@ -346,6 +339,8 @@ export class TableMatch {
       this.intent.away.selected,
     );
     this.camera.update(this.layout.dims, this.ball.x, this.ball.z, this.scale, dt);
+    const shake=1.5-this.nudgeCooldown;
+    if(shake<.22) this.camera.camera.position.z+=Math.sin(shake*55)*(.22-shake)*1.25;
     this.stadium.update(dt,this.camera.camera.position,this.camera.view.startsWith("BIRD"),this.camera.view === "BIRD");
     const {homeAbbr,awayAbbr,homeName,awayName,kits} = this.world;
     this.stadium.scoreboard.draw({
@@ -353,22 +348,7 @@ export class TableMatch {
       clock:"First to "+this.config.firstTo, state:this.phase.toUpperCase(),
       homeColor:kits.home.shirt, awayColor:kits.away.shirt,
     });
-    this.hud.updatePitch(this.layout,this.rods,this.ball,this.world.players,
-      {home:this.intent.home.selected,away:this.intent.away.selected});
-    this.hud.update({
-      result: this.phase==="over" ? (this.winner==="home" ? homeName : awayName) : null,
-      home: this.homeScore,
-      autoRod: this.config.autoRod,
-      active: this.intent.home.selected.map(i=>this.rods[i].spec.role).join("+"),
-      away: this.awayScore,
-      firstTo: this.config.firstTo,
-      opponent: this.config.opponent,
-
-      view: this.camera.view,
-      serving: this.phase === "serve" ? this.nextServeToward : null,
-      winner: this.winner,
-    });
-
+    this.hud.update();
     return { pauseRequested: false };
   }
 
