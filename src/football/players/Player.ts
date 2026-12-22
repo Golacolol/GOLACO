@@ -94,6 +94,18 @@ export class Player {
   tackleCooldown = 0;
   pokeTimer = 0;
   contactLean = 0;
+  challenge: import("./Duel").Challenge | null = null;
+  stumble = 0;
+  stumbleWeight = 0;
+  stumbleSide = 1;
+  reachTime = 0;
+  reachSide = 1;
+  duelCooldown = 0;
+  fallTime = 0;
+  get prone(): boolean {
+    return this.fallTime > 0 || (this.celebrating && this.celebrationKind === "chest" &&
+      this.celebrationPoseTime > 0 && this.celebrationPoseTime < 2.1);
+  }
   /** Signed pressure on the local right shoulder while protecting the ball. */
   shieldSide = 0;
   shieldTime = 0;

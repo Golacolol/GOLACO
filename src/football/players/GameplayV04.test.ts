@@ -1,3 +1,4 @@
+import { chasePull, tickDuel } from "./Duel";
 import { kickingRight, weakFootCost } from "./KickTechnique";
 import { Ball } from "../ball/Ball";
 import { stepDribble } from "../ball/DribbleModel";
@@ -17,7 +18,7 @@ import {
   tacklingStat,
 } from "./TackleModel";
 import { PlayerEnergy } from "./PlayerEnergy";
-import { movePlayer } from "./PlayerMovement";
+import { movePlayer, separatePlayers } from "./PlayerMovement";
 import { resolveAttributes } from "./PlayerStats";
 import type { PlayerRecord } from "../../data/schema";
 
@@ -418,5 +419,35 @@ describe("foot selection and compensation", () => {
     expect(weakFootCost(expert,true,shot,0)).toBeLessThan(cost);
     p.energy.spend(.5);
     expect(weakFootCost(p,true,shot,1)).toBeGreaterThan(cost);
+  });
+});
+
+describe("running duels",()=>{
+  it("keeps a fair shoulder challenge playable and recovers balance",()=>{
+    const p=make("carrier",0,0,"home"), d=make("marker",.7,0,"away");
+    Object.assign(p,{hasBall:true,facing:0,vz:6});
+    Object.assign(d,{vx:-4,vz:6});
+    separatePlayers([p,d],true);
+    expect(p.challenge?.kind).toBe("shoulder");
+    expect(p.stumble).toBeGreaterThan(0);
+    expect(p.vz).toBeGreaterThan(4);
+    expect(p.hasBall).toBe(true);
+    tickDuel(p,.5,true);
+    expect(p.challenge).toBeNull();
+    expect(p.stumble).toBe(0);
+  });
+  it("a beaten defender can reach once but cannot tether the runner",()=>{
+    const p=make("carrier",0,0,"home"), d=make("marker",-.6,-.5,"away");
+    Object.assign(p,{hasBall:true,sprinting:true,vz:8});
+    Object.assign(d,{facing:0,vz:5});
+    expect(chasePull(p,[d],()=>0)).toBe(d);
+    expect(d.reachSide).toBe(1);
+    expect(p.challenge?.kind).toBe("pull");
+    expect(p.vz).toBeLessThan(8);
+    expect(chasePull(p,[d],()=>0)).toBeNull();
+    tickDuel(p,.4,true);
+    tickDuel(d,.4,true);
+    expect(p.challenge).toBeNull();
+    expect(d.reachTime).toBe(0);
   });
 });

@@ -314,6 +314,7 @@ export class SettingsMenu {
           <h3>Controls</h3>
           <label class="check"><input id="mirror-touch-controls" type="checkbox" ${settings.mirrorTouchControls ? "checked" : ""}/> Mirror touch controls</label>
           <p class="hint">Move the joystick to the right and the action buttons to the left. Pause, View and Fullscreen also switch sides.</p>
+          <p class="hint">Tap Close for tight dribbling. Push the stick to its edge to sprint again, or tap Dive to go down. Diving without a foul risks a booking. Tap Jockey to attempt a pull or hold it to jockey.</p>
           <p class="hint">Toggle touch controls in Pause. Push the stick to its edge to sprint. □ shoots, × passes and △ plays a through ball. Hold △ to lead the runner further. Tap Y to pass back. Tap ○ for a forward loft or hold for a longer, riskier ball. Hold Y and release up to 25% to chip or at 26–50% to aim for a corner.</p>
           <p class="hint">In defence, tap × or Y to switch. By position, × goes back and Y goes forward. By role, × selects defence and Y selects attack. Hold × to close down and tackle, ○ for Double, Y to slide or △ to rush the keeper.</p>
           <p class="hint">L2 / LT keeps the ball close. R2 / RT pushes it ahead. In possession, L1 / LB passes back and R1 / RB passes forward. In defence they switch player and tackle.</p>

@@ -34,6 +34,16 @@ export class TouchControls {
   private durations = new Map<Action, number>();
   private idle = 0;
   private sprint = false;
+  private carrier: object | null = null;
+  private tight = false;
+
+  private setTight(active: boolean) {
+    if (this.tight === active) return;
+    this.tight = active;
+    const key = this.buttons[6];
+    key.textContent = active ? "Dive" : "Close";
+    key.setAttribute("aria-label", active ? "Dive — simulation risks a booking" : "Close");
+  }
   private manual = false;
   private pauseOnly = false;
   private defending?: boolean;
@@ -133,6 +143,8 @@ export class TouchControls {
         if (event !== "pointerup") this.taps.delete(action);
         else if (action === "creative" && (this.durations.get(action) ?? 0) < holdThreshold)
           this.releases.add("back");
+        else if (action === "close" && this.defending && (this.durations.get(action) ?? 0) < holdThreshold)
+          this.releases.add("close");
         else if (kicks.includes(action) ||
           ((action === "press" || action === "slide") && (this.durations.get(action) ?? 0) < holdThreshold))
           this.releases.add(action);
@@ -304,6 +316,7 @@ export class TouchControls {
     this.z = dz * scale;
     this.knob.style.transform = `translate(${this.x * radius}px,${this.z * radius}px)`;
     // Two thresholds prevent flicker when the thumb rests near the rim.
+    if (!this.sprint && distance >= radius * 1.23) this.setTight(false);
     this.sprint = distance >= radius * (this.sprint ? 1.06 : 1.23);
     this.pad.classList.toggle("sprinting", this.sprint);
     if (scale) this.reveal(true);
@@ -337,6 +350,7 @@ export class TouchControls {
   };
 
   private cancelButtons() {
+    this.setTight(false);
     this.actionPointers.clear();
     this.held.clear();
     this.durations.clear();
@@ -345,7 +359,12 @@ export class TouchControls {
     this.root.querySelectorAll(".pressed").forEach(el => el.classList.remove("pressed"));
   }
 
-  sync(active: boolean, defending: boolean, manual = false, pauseOnly = false, showPause = true) {
+  sync(active: boolean, defending: boolean, manual = false, pauseOnly = false, showPause = true, carrier: object | null = null) {
+    const owner = active && !defending && !pauseOnly ? carrier : null;
+    if (owner !== this.carrier) {
+      this.setTight(false);
+      this.carrier = owner;
+    }
     if (!active) {
       if (!this.root.hidden) this.clear();
       this.root.hidden = true;
@@ -388,6 +407,7 @@ export class TouchControls {
         const label = action === "close" ? (defending ? "Jockey" : "Close") :
           action === "press" ? "Press" : labels[action as keyof typeof labels];
         el.setAttribute("aria-label", action === "press" ? "Tap X to switch back, hold to press and tackle" :
+          action === "close" && defending ? "Tap to pull, hold to jockey" :
           action === "double" ? "Hold Circle to send two teammates to press the ball carrier" :
           action === "slide" ? "Tap Y to switch forward, hold to slide" :
           action === "creative" ? "Tap Y to pass back, hold to chip or aim for a corner" :
@@ -428,7 +448,11 @@ export class TouchControls {
       if (action === "pause" || action === "view") continue;
       intent.anyGameplay = true;
       if (action === "keeper") intent.keeperCharge = true;
-      if (action === "close") intent.jockey = true;
+      if (action === "close") {
+        const held = (this.durations.get(action) ?? 0) + dt;
+        this.durations.set(action,held);
+        if (!this.defending || held >= holdThreshold) intent.jockey = true;
+      }
       if (action === "support") intent.secondaryPressHeld = true;
       if (action === "double") intent.doublePressHeld = true;
       if (action === "press" || action === "slide") {
@@ -459,6 +483,12 @@ export class TouchControls {
         intent.shootHold += dt;
       }
     }
+    if (this.defending && this.releases.has("close")) intent.pull = intent.anyGameplay = true;
+    if (this.carrier && this.taps.has("close")) {
+      intent.attemptDive = this.tight;
+      this.setTight(!this.tight);
+    }
+    if (this.tight) intent.jockey = true;
     if (this.sprint && !intent.jockey) intent.sprint = true;
     for (const action of this.taps) {
       if (action === "pause") intent.pause = true;

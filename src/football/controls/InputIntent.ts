@@ -15,6 +15,8 @@ export class InputIntent {
   sprint = false;
   boost = false;
   jockey = false;
+  attemptDive = false;
+  pull = false;
   quickPass: -1 | 0 | 1 = 0;
   pass = false;
   passHeld = false;
@@ -58,6 +60,8 @@ export class InputIntent {
   zoomOut = false;
 
   resetEdges(): void {
+    this.attemptDive = false;
+    this.pull = false;
     this.keeperCharge = false;
     this.quickPass = 0;
     this.pass = false;

@@ -1024,7 +1024,38 @@ export function updatePlayerAnimation(player: Player, dt: number, time: number):
   previous[17] = rig.leftLeg.rotation.z = lerp(previous[17],-spread+reach*beat,blend);
   previous[18] = rig.rightLeg.rotation.z = lerp(previous[18],spread-reach*beat,blend);
   mesh.rotation.x = mesh.rotation.z = 0;
+  if (player.fallTime > 0) return;
   applyStudioMotion(player,rig,dt);
+  if (!player.isGK && !player.sliding && !player.slideRecoverTimer && !player.celebrating &&
+      !player.jumpTimer && !player.kickDuration) {
+    if (player.stumble > 0) {
+      const t = 1-player.stumble/.48;
+      // Catch the weight with a short step, then counter-rotate back over the hips.
+      const load = Math.sin(Math.PI*t)*player.stumbleWeight;
+      const sway = Math.sin(2*Math.PI*t)*player.stumbleWeight;
+      const side = player.stumbleSide;
+      rig.torso.rotation.x += .53*load;
+      rig.torso.rotation.z += side*.31*sway;
+      rig.head.rotation.x -= .27*load;
+      rig.leftArm.rotation.z -= .88*load;
+      rig.rightArm.rotation.z += .88*load;
+      const leg = side>0 ? rig.leftLeg : rig.rightLeg;
+      const knee = side>0 ? rig.leftCalf : rig.rightCalf;
+      leg.rotation.x -= .32*load;
+      knee.rotation.x += .46*load;
+      rig.bodyRoot.position.y -= .04*load;
+    }
+    if (player.reachTime > 0) {
+      const side = player.reachSide;
+      const arm = side>0 ? rig.rightArm : rig.leftArm;
+      const fore = side>0 ? rig.rightFore : rig.leftFore;
+      const reach = Math.sin(Math.PI*(1-player.reachTime/.32));
+      arm.rotation.x = lerp(arm.rotation.x,-1.4,reach);
+      arm.rotation.z = lerp(arm.rotation.z,side*.72,reach);
+      fore.rotation.x = lerp(fore.rotation.x,-.48,reach);
+      rig.torso.rotation.y -= side*.39*reach;
+    }
+  }
   // Layer gestures over the normal gait so signalling never changes stride.
   if (!player.hasBall && !player.celebrating && !player.sliding && !player.isGK &&
       !player.kickTimer && !player.jumpTimer && !player.slideRecoverTimer) {
@@ -1148,6 +1179,18 @@ function animateTarget(player: Player, dt: number, _time: number): void {
     rig.head.rotation.x = opts.headPitch ?? -lean * 0.35;
   };
 
+  if (player.fallTime>0) {
+    const t = clamp(player.fallTime/.38,0,1);
+    const flat = t*t*(3-2*t);
+    const brace = Math.sin(Math.PI*t);
+    rig.bodyRoot.position.y = -.64*flat;
+    rig.leftArm.rotation.z = -.43*flat;
+    rig.rightArm.rotation.z = .43*flat;
+    poseLimbs({la:-2.53*flat-.8*brace,ra:-2.41*flat-.8*brace,
+      lf:.42*flat,rf:.51*flat,ll:1.47*flat,rl:1.5*flat,lc:.55*flat,rc:.8*flat,
+      lean:1.39*flat+.35*brace,headPitch:-.55*flat});
+    return;
+  }
   if (player.celebrating) {
     const t = player.celebrationPoseTime;
     const pose = player.celebrationKind;
@@ -1176,7 +1219,7 @@ function animateTarget(player: Player, dt: number, _time: number): void {
       const rightKnee = (.36-.17*wave)*flat+1.15*push;
       const support = (hip: number, knee: number) =>
         .43*Math.cos(hip) + Math.max(0, .38*Math.cos(hip+knee)) - .81;
-      rig.bodyRoot.position.y = Math.max(-.72*flat-.1*push, support(left,leftKnee), support(right,rightKnee));
+      rig.bodyRoot.position.y = Math.max(-.695*flat-.1*push, support(left,leftKnee), support(right,rightKnee));
       rig.leftArm.rotation.z = -.48*flat;
       rig.rightArm.rotation.z = .48*flat;
       poseLimbs({la:-2.91*flat+1.48*push,ra:-2.91*flat+1.48*push,

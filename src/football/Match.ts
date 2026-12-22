@@ -1,3 +1,4 @@
+import { chasePull, manualPull, tickDuel } from "./players/Duel";
 import { kickingRight, weakFootCost } from "./players/KickTechnique";
 import { OpeningCrests } from "./pitch/OpeningCrests";
 import { SIMULATION_IDLE_SECONDS } from "./SimulationControl";
@@ -1013,7 +1014,11 @@ export class Match {
       this.state !== FootballState.FULL_TIME && this.state !== FootballState.HALF_TIME;
     const players = active ? this.allPlayers() : [];
     const urgent = lateMatchEffort(this.clock.elapsed,this.clock.duration,this.homeScore-this.awayScore);
-    for (const p of players) p.energy.beginStep(this.clock.duration,urgent);
+    const live = this.state === FootballState.PLAYING || this.state === FootballState.AUTOPLAY;
+    for (const p of players) {
+      p.energy.beginStep(this.clock.duration,urgent);
+      tickDuel(p,dt,live);
+    }
     this.stepMatch(dt,intent);
     for (const p of players) p.energy.endStep(dt);
   }
@@ -1021,6 +1026,29 @@ export class Match {
   private stepMatch(dt: number, intent: InputIntent): void {
     this.snapshotPoses();
     this.time += dt;
+    if (this.fall && this.state !== FootballState.PAUSED) {
+      const {player,offender,x,z} = this.fall;
+      player.fallTime += dt;
+      // Let the runner land before the restart moves players into position.
+      for (const p of this.allPlayers()) {
+        const drag = p===player ? 5 : 9;
+        const coast = (1-Math.exp(-drag*dt))/drag;
+        p.x += p.vx*coast;
+        p.z += p.vz*coast;
+        p.vx *= Math.exp(-drag*dt);
+        p.vz *= Math.exp(-drag*dt);
+        applyPitchBounds(p);
+      }
+      if (player.fallTime >= .64) {
+        this.fall = null;
+        player.fallTime = 0;
+        if (offender) this.awardTackleFoul(offender,player,"none",{x,z});
+        else this.awardTackleFoul(player,null,"yellow",{x,z,simulation:true});
+      }
+      this.camera.update(dt,this.ball,this.cameraFocusPlayer(),this.state);
+      this.syncVisuals(dt);
+      return;
+    }
     // The same button presses defenders off the ball. Only charge for the carrier.
     this.passCharge = !this.autoplay && this.possessing === this.controlled &&
       intent.passHeld && !intent.shootHeld && !this.pressingWithPass
@@ -1169,6 +1197,17 @@ export class Match {
           }
         }
       }
+    }
+    if (intent.pull && !this.autoplay && this.state === FootballState.PLAYING && this.possessing &&
+        this.controlled.side === this.userSide && manualPull(this.controlled,this.possessing)) {
+      this.startFall(this.possessing);
+      return;
+    }
+    if (intent.attemptDive && !this.autoplay && this.state === FootballState.PLAYING &&
+        this.possessing === this.controlled && this.controlled.side === this.userSide &&
+        !this.controlled.isGK && !this.controlled.sliding && !this.controlled.slideRecoverTimer) {
+      this.startFall(this.controlled);
+      return;
     }
     // Resolve a grounded touch before automatic switching can move the command to a teammate.
     if (!this.autoplay && this.state === FootballState.PLAYING && !intent.switchPlayer &&
@@ -1490,7 +1529,17 @@ export class Match {
       this.stadium.crowd.setReaction(homeSave === "parry" ? "HOME" : "AWAY", "cheer", 0.72);
       this.stadium.crowd.setReaction(homeSave === "parry" ? "AWAY" : "HOME", "down", 0.28);
     }
-    separatePlayers(this.allPlayers());
+    const liveDuel = this.state === FootballState.PLAYING || this.state === FootballState.AUTOPLAY;
+    if (liveDuel && this.possessing && !this.advantage) {
+      chasePull(this.possessing,this.opponentsOf(this.possessing),Math.random,this.autoplay ? undefined : this.controlled);
+    }
+    separatePlayers(this.allPlayers(),liveDuel);
+    const challenge = this.possessing?.challenge;
+    if (liveDuel && this.possessing && challenge && challenge.kind !== "shoulder" && !this.advantage) {
+      // A runner can stay on their feet. Recall the original foul if the marker wins it back.
+      this.advantage = {side:this.possessing.side,x:challenge.x,z:challenge.z,until:this.time+1.25};
+      this.toast("ADVANTAGE");
+    }
     for (const p of this.allPlayers()) applyPitchBounds(p);
     if (follow) {
       const p = follow.player;
@@ -2063,7 +2112,10 @@ export class Match {
   }
 
   private clearOwner(): void {
-    if (this.possessing) this.possessing.runningTouch = false;
+    if (this.possessing) {
+      this.possessing.runningTouch = false;
+      this.possessing.challenge = null;
+    }
     this.regainFrom = null;
     this.combination = null;
     this.feintBy = null;
@@ -4089,6 +4141,17 @@ export class Match {
     defender.slideRecoverTimer = SLIDE_RECOVER_MISS;
   }
 
+  private startFall(player: Player) {
+    const hit = player.challenge;
+    const foul = hit && hit.kind !== "shoulder" ? hit : null;
+    this.fall = {player, offender:foul?.defender, x:foul?.x ?? player.x, z:foul?.z ?? player.z};
+    player.fallTime = .001;
+    this.clearOwner();
+    this.passCharge = 0;
+    this.advantage = null;
+  }
+
+  private fall: { player: Player; offender?: Player; x:number; z:number } | null = null;
   private advantage: { side: "home" | "away"; x: number; z: number; until: number } | null = null;
 
   private resolveAdvantage(): boolean {
@@ -4107,9 +4170,10 @@ export class Match {
     return false;
   }
 
-  private awardTackleFoul(offender: Player, victim: Player | null, card: "none" | "yellow" | "red"): void {
-    const foulX = victim?.x ?? offender.x;
-    const foulZ = victim?.z ?? offender.z;
+  private awardTackleFoul(offender: Player, victim: Player | null, card: "none" | "yellow" | "red",
+      spot?: {x:number; z:number; simulation?:boolean}): void {
+    const foulX = spot?.x ?? victim?.x ?? offender.x;
+    const foulZ = spot?.z ?? victim?.z ?? offender.z;
     let resolved: "none" | "yellow" | "red" = card;
     if (card === "yellow" && offender.yellowCards >= 1) resolved = "red";
     this.clock.addFoulTime(resolved === "red" ? 2.4 : resolved === "yellow" ? 2 : 1.6);
@@ -4128,12 +4192,13 @@ export class Match {
       this.toast(card === "yellow" ? "SECOND YELLOW" : "RED CARD");
     } else if (resolved === "yellow") {
       offender.yellowCards += 1;
-      this.toast("YELLOW CARD");
+      this.toast(spot?.simulation ? "DIVING · YELLOW CARD" : "YELLOW CARD");
     } else {
       this.toast("FOUL");
     }
     const awarding: "home" | "away" = offender.side === "home" ? "away" : "home";
-    this.beginRestart(planFoulRestart(awarding, foulX, foulZ, this.endsFlipped));
+    this.beginRestart(spot?.simulation ? planOffsideFreeKick(awarding,foulX,foulZ)
+      : planFoulRestart(awarding, foulX, foulZ, this.endsFlipped));
   }
 
   private dismissPlayer(player: Player): void {
@@ -6518,17 +6583,17 @@ export class Match {
       updatePlayerAnimation(p, dt, this.time);
       if (p.mesh) updateFigureDetail(p.mesh, this.camera.camera.position);
       const controlled = !this.autoplay && p === this.controlled;
-      setControlledMarker(p, controlled, p.side === "home" ? 0xffffff : 0xffdd55);
+      setControlledMarker(p, controlled && !p.prone, p.side === "home" ? 0xffffff : 0xffdd55);
       const onHud =
         (p.side === "home" && this.homeHudRing && p.id === focus.home?.id) ||
         (p.side === "away" && this.awayHudRing && p.id === focus.away?.id);
-      setHudMarker(p, onHud, p.side === "home" ? homeColor : awayColor, controlled);
+      setHudMarker(p, onHud && !p.prone, p.side === "home" ? homeColor : awayColor, controlled);
       const onPassTarget =
         this.showPassTargetHighlight &&
         !!this.passTargetId &&
         p.id === this.passTargetId &&
         p !== this.controlled;
-      setPassTargetMarker(p, onPassTarget);
+      setPassTargetMarker(p, onPassTarget && !p.prone);
       const hide = p.side === "home" ? this.homeHidePlayers : this.awayHidePlayers;
       const showPortrait =
         (p.side === "home" ? this.homeShowPortraits : this.awayShowPortraits) || hide;
@@ -6539,7 +6604,7 @@ export class Match {
       if (this.possessing?.id === p.id) stack += 400;
       if (p === this.controlled) stack += 800;
       setBodyVisible(p, !hide);
-      setPortraitDecal(p, showPortrait, opacity ?? 0.85, upright && !this.groundCounters ? "avatar" : "under", scale ?? 1, stack, this.groundCounters);
+      setPortraitDecal(p, showPortrait && (!p.prone || hide), opacity ?? 0.85, upright && !this.groundCounters ? "avatar" : "under", scale ?? 1, stack, this.groundCounters);
     }
   }
 
@@ -6588,7 +6653,7 @@ export class Match {
       let stack = portraitStackIndex(p);
       if (this.possessing?.id === p.id) stack += 400;
       if (p === this.controlled) stack += 800;
-      setPortraitDecal(p, showPortrait, opacity ?? 0.85, upright && !this.groundCounters ? "avatar" : "under", scale ?? 1, stack, this.groundCounters);
+      setPortraitDecal(p, showPortrait && (!p.prone || hide), opacity ?? 0.85, upright && !this.groundCounters ? "avatar" : "under", scale ?? 1, stack, this.groundCounters);
     }
     for (const p of this.officials.players()) {
       if (!p.mesh) continue;

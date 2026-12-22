@@ -31,6 +31,55 @@ describe("mobile match controls", () => {
     vi.restoreAllMocks();
   });
 
+  it("latches Close for one carrier, then sends one Dive and cancels on sprint or turnover",()=>{
+    const player = {};
+    touch.sync(true,false,true,false,true,player);
+    const tap=()=>{
+      pointer(key("close"),"pointerdown",2);
+      pointer(key("close"),"pointerup",2);
+      return frame();
+    };
+    expect(tap().jockey).toBe(true);
+    expect(key("close").textContent).toBe("Dive");
+    expect(frame().jockey).toBe(true);
+    expect(tap().attemptDive).toBe(true);
+    expect(frame().attemptDive).toBe(false);
+    expect(key("close").textContent).toBe("Close");
+    tap();
+    pointer(pad,"pointerdown",1,100);
+    expect(frame()).toMatchObject({sprint:true,jockey:false});
+    pointer(pad,"pointerup",1);
+    tap();
+    touch.sync(true,false,true,false,true,{});
+    expect(frame().jockey).toBe(false);
+    tap();
+    touch.sync(true,true,true);
+    expect(key("close").textContent).toBe("Jockey");
+    expect(tap().attemptDive).toBe(false);
+  });
+
+  it("pulls once on a Jockey tap, never on a hold, cancel or turnover",()=>{
+    touch.sync(true,true,true);
+    const keyDown=()=>pointer(key("close"),"pointerdown",2);
+    const up=()=>pointer(key("close"),"pointerup",2);
+    keyDown();
+    expect(frame(.08).jockey).toBe(false);
+    up();
+    expect(frame()).toMatchObject({pull:true,jockey:false});
+    expect(frame().pull).toBe(false);
+    keyDown();
+    expect(frame(.2)).toMatchObject({pull:false,jockey:true});
+    up();
+    expect(frame().pull).toBe(false);
+    keyDown();
+    pointer(key("close"),"pointercancel",2);
+    expect(frame().pull).toBe(false);
+    keyDown();
+    touch.sync(true,false,true);
+    up();
+    expect(frame().pull).toBe(false);
+  });
+
   it("advances a goal once with the pad hidden and skips only restart collection", () => {
     touch.setTapContext("goal");
     touch.sync(false, false);

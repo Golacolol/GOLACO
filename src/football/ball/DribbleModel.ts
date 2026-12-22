@@ -88,13 +88,14 @@ export function stepDribble(ball: Ball, player: Player, pressureOrOpts: number |
   const control = clamp(stat01(player.attrs.control) * (1 - dash * 0.62), 0.08, 1);
   const drib = clamp(stat01(player.attrs.dribbling) * (1 - dash * 0.48), 0.08, 1);
   const close = player.jockeying;
+  const finesse = close ? shielding(player).skill : 0;
   const fx = Math.sin(player.facing);
   const fz = Math.cos(player.facing);
   // Sprint touches must remain reachable at the next stride. Keep the
   // longer exposed lead without making straight-line runs self-destruct.
   const ahead = Math.min(1.96,
     dribbleAhead(player.speed, control * 100, player.sprinting) *
-    (close ? .74 : player.style.touchReach) *
+    (close ? .74-.17*finesse : player.style.touchReach) *
     (1 + dash * .32));
   const motion = clamp((player.speed - 2) / 4, 0, 1) * (close ? .2 : .65);
   const stride = normalize2(fx * (1-motion) + motion * player.vx / Math.max(1,player.speed),
@@ -210,7 +211,7 @@ export function stepDribble(ball: Ball, player: Player, pressureOrOpts: number |
   }
   if (player.touchTimer <= 0) {
     // Short steps for close control, longer unprotected strides on a burst.
-    player.touchTimer = close ? .16 + (1 - drib) * .06
+    player.touchTimer = close ? .16 + (1 - drib) * .06 - .045*finesse
       : touchInterval(player.speed) * player.style.touchTime * .92 * (1 + dash * .19);
     const aheadDistance = (ball.x-player.x)*stride.x + (ball.z-player.z)*stride.z;
     const nextReach = aheadDistance > 0 ? Math.max(reach + .35, ahead + .34) : reach + .35;
@@ -219,7 +220,7 @@ export function stepDribble(ball: Ball, player: Player, pressureOrOpts: number |
     // Sticky carry: pull the ball onto the stride and match player velocity.
     const scatter =
       ((1 - drib) * 0.18 + pressure * 0.28 + (1 - player.energy.value) * 0.12 + dash * 0.35) *
-      (close ? 0.5 : 1);
+      (close ? .5-.24*finesse : 1);
     const ox = (rng() - 0.5) * scatter;
     const oz = (rng() - 0.5) * scatter;
     const magnet =

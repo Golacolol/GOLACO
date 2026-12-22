@@ -1,3 +1,4 @@
+import { shoulderImpact } from "./Duel";
 import { shielding } from "./Shield";
 import { normalize2, stat01 } from "../../core/math";
 import { HALF_LENGTH, HALF_WIDTH, SPEED_BURST_DRAIN, SPEED_BURST_SPEED_MUL } from "../constants";
@@ -90,7 +91,8 @@ export function movePlayer(
   let max = hasIntent
     ? topSpeedFromPace(pace, player.sprinting, player.jockeying, extras?.hasBall && player.jockeying)
     : 3.8 + stat01(pace) * 1.8;
-  max *= player.energy.speedMultiplier;
+  const unsteady = player.stumbleWeight * player.stumble / .48;
+  max *= player.energy.speedMultiplier * (1-.32*unsteady);
   if (player.isGK) max *= 0.92;
   max *= extras?.speedMul ?? 1;
   max *= extras?.grip ?? 1;
@@ -102,7 +104,7 @@ export function movePlayer(
   const bracing = close && Math.abs(player.shieldSide)>.08 && player.shieldCooldown<=0;
   if (close) {
     const profile = shielding(player);
-    max *= bracing ? profile.mobility / topSpeedFromPace(pace,false,true) : .9;
+    max *= bracing ? profile.mobility / topSpeedFromPace(pace,false,true) : .9 + .18*profile.skill;
     if (bracing) {
       player.shieldTime += dt;
       if (player.shieldTime >= profile.duration) {
@@ -115,7 +117,7 @@ export function movePlayer(
 
   const accel =
     accelFromAttrs(pace, acceleration, player.jockeying) *
-    player.energy.accelMultiplier *
+    player.energy.accelMultiplier * (1-.45*unsteady) *
     (extras?.accelMul ?? 1) *
     (wantBoost && hasIntent ? 1.18 : 1);
   const targetVx = intent.x * max;
@@ -126,7 +128,7 @@ export function movePlayer(
   const braking = !hasIntent || (prevSpeed > 1 && dot < 0.45);
   // Personalise the first steps and planted cuts, leaving cruising speed alone.
   const launch = 1 + (player.style.launch - 1) * Math.max(0, 1 - prevSpeed / 5);
-  const pivot = player.jockeying ? 1 : player.style.pivot;
+  const pivot = (player.jockeying ? (close ? 1+.24*shielding(player).skill : 1) : player.style.pivot)*(1-.28*unsteady);
   const response = accel * (player.jockeying || !hasIntent ? 1 : braking ? pivot : launch) *
     (braking ? 0.19 + 0.08 * stat01(balance) : 0.105);
   const blend = 1 - Math.exp(-response * dt);
@@ -241,7 +243,7 @@ export function contactResistance(p: Player, nx: number, nz: number): number {
   return base * size * (.89 + .11*p.energy.value) * (braced ? 1+.42*shielding(p).strength : 1);
 }
 
-export function separatePlayers(players: Player[]): void {
+export function separatePlayers(players: Player[], live = false): void {
   for (let i = 0; i < players.length; i++) {
     for (let j = i + 1; j < players.length; j++) {
       const a = players[i];
@@ -267,6 +269,11 @@ export function separatePlayers(players: Player[]): void {
             const hit = Math.min(.24, closing * .038);
             a.contactLean = hit * (nx * Math.cos(a.facing) - nz * Math.sin(a.facing)) * bMass / aMass;
             b.contactLean = -hit * (nx * Math.cos(b.facing) - nz * Math.sin(b.facing)) * aMass / bMass;
+          }
+          if (live && a.side !== b.side && (a.hasBall || b.hasBall) && closing>1.2 &&
+              !a.isGK && !b.isGK && !a.slideRecoverTimer && !b.slideRecoverTimer && a.y<.12 && b.y<.12) {
+            shoulderImpact(a,b,nx,nz,closing,bMass/aMass);
+            shoulderImpact(b,a,-nx,-nz,closing,aMass/bMass);
           }
           a.vx -= nx * impulse * bMass;
           a.vz -= nz * impulse * bMass;

@@ -2115,6 +2115,14 @@ describe("watching a live fixture", () => {
       for(let i=0;i<6;i++) m["updateCelebration"](1/60,input);
       expect(first.celebrationKind).not.toBe(kind);
       for(let i=0;i<40;i++) m["updateCelebration"](1/60,input);
+      if (kind==="chest") {
+        m.groundCounters=true;
+        m.homeShowPortraits=true;
+        m["syncVisuals"](1/60);
+        m.poseFrame(.5);
+        expect(scorer.mesh!.getObjectByName("portraitDecal")!.visible).toBe(false);
+        expect(scorer.mesh!.getObjectByName("controlMarker")!.visible).toBe(false);
+      }
       expect(first.celebrationKind).toBe(kind);
       expect(second.celebrationKind).toBe(kind);
       expect(first.celebrationPoseTime).toBeGreaterThan(second.celebrationPoseTime);
@@ -2383,6 +2391,58 @@ describe("watching a live fixture", () => {
         expect(m.ball.spinY*sign).toBeGreaterThan(0);
       }
     } finally {m.dispose();}
+  });
+
+  it.each(["pull","charge","shoulder","none","second"] as const)("judges a dive after %s",async kind=>{
+    const m = await watchFixture();
+    try {
+      m.startPlay();
+      m.autoplay=false;
+      m.state=FootballState.PLAYING;
+      const p=m.home.players.find(p=>!p.isGK)!;
+      const defender=m.away.players.find(p=>!p.isGK)!;
+      m.controlled=p;
+      m["takePossession"](p);
+      p.x=kind==="charge"?24:44;
+      p.z=0;
+      p.yellowCards=kind==="second"?1:0;
+      m.ball.reset(p.x+.4,0);
+      if (kind!=="none" && kind!=="second") p.challenge={kind,defender,x:p.x,z:p.z,remaining:.25};
+      m.update(1/60,Object.assign(new InputIntent(),{attemptDive:true}));
+      expect(p.prone).toBe(true);
+      for(let i=0;i<39;i++) m.update(1/60,new InputIntent());
+      expect(p.prone).toBe(false);
+      const simulation=kind!=="pull" && kind!=="charge";
+      expect(m.state).toBe(kind==="pull"?FootballState.PENALTY:FootballState.FREE_KICK);
+      expect(m.restartSide).toBe(simulation?"away":"home");
+      expect(m["indirectRestart"]).toBe(simulation);
+      expect(p.yellowCards).toBe(simulation?1:0);
+      expect(p.sentOff).toBe(kind==="second");
+    } finally {m.dispose();}
+  });
+
+  it.each([.85,1.6])("requires arm's reach on a manual pull at %s metres",async distance=>{
+    const m=await watchFixture();
+    try {
+      m.startPlay();
+      m.autoplay=false;
+      m.state=FootballState.PLAYING;
+      const d=m.home.players.find(p=>!p.isGK)!;
+      const runner=m.away.players.find(p=>!p.isGK)!;
+      m.controlled=d;
+      m["takePossession"](runner);
+      Object.assign(d,{x:-42+distance,z:0,facing:-Math.PI/2});
+      Object.assign(runner,{x:-42,z:0,vx:-7,facing:-Math.PI/2});
+      m.ball.reset(-42.5,0);
+      m.update(1/60,Object.assign(new InputIntent(),{pull:true,anyGameplay:true}));
+      expect(d.reachTime).toBeGreaterThan(0);
+      expect(runner.prone).toBe(distance<1);
+      if (distance<1) {
+        for (let i=0;i<39;i++) m.update(1/60,new InputIntent());
+        expect(m.state).toBe(FootballState.PENALTY);
+        expect(m.restartSide).toBe("away");
+      } else expect(m.state).toBe(FootballState.PLAYING);
+    } finally { m.dispose(); }
   });
 
   it("discards a held shot when the ball changes hands",async()=>{

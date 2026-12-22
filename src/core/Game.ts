@@ -2502,7 +2502,9 @@ export class Game {
       (live.state !== FootballState.GOAL_CELEBRATION || live.userCelebration),
       !!live && (live.state === FootballState.KICK_OFF ? live.kickoffSide :
         live.restartSide ?? live.ball.lastTouchSide) !== live.userSide,
-      !!live && !live.autoplay, !this.onscreenControls, this.onscreenControls || this.touchDevice);
+      !!live && !live.autoplay, !this.onscreenControls, this.onscreenControls || this.touchDevice,
+      live?.state === FootballState.PLAYING && !live.autoplay && live.possessing === live.controlled &&
+        !live.controlled.isGK && !live.controlled.sliding && !live.controlled.slideRecoverTimer ? live.controlled : null);
     const intent = this.input.update(dt, this.touch, !!this.match?.collectingEndBall &&
       (this.appState === AppState.MATCH || this.appState === AppState.ATTRACT));
     this.menuNav = Math.max(0, this.menuNav - dt);
