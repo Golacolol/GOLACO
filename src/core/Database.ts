@@ -74,7 +74,7 @@ export class GameDatabase {
     const db = new GameDatabase();
     const players = (playersData as PlayerRecord[]).map(seasonPlayer);
     const teams = (teamsData as TeamRecord[]).map(seasonTeam);
-    const memberships = membershipsData as TeamMembership[];
+    const memberships = (membershipsData as TeamMembership[]).map(m => ({...m}));
     const lineups = lineupsData as LineupRecord[];
     const fixtures = fixturesData as FixtureRecord[];
     const stadiums = stadiumsData as StadiumRecord[];
@@ -100,6 +100,12 @@ export class GameDatabase {
     // "101" / "FANSXI" (and variants) that forked the Classics Club dial.
     db.applyArgyleFansXi();
     db.applyArgyle101();
+    // Rebuilt named squads still honour explicit Kit Select customisation.
+    for (const saved of save.data.memberships as TeamMembership[]) {
+      if (!saved?.shirtPrint) continue;
+      const entry = db.memberships.find(m => m.teamId === saved.teamId && m.playerId === saved.playerId && !m.to);
+      if (entry) Object.assign(entry, {shirtNumber:saved.shirtNumber, shirtPrint:saved.shirtPrint});
+    }
     await db.applyAssetPack();
     return db;
   }
@@ -169,7 +175,7 @@ export class GameDatabase {
     }
     // Always refresh named-squad memberships + default XI from TS (shirt numbers / slots).
     // Saved formation edits overlay later via applyTeamTactics.
-    this.memberships = this.memberships.filter((m) => m.teamId !== options.teamId).concat(options.memberships);
+    this.memberships = this.memberships.filter((m) => m.teamId !== options.teamId).concat(options.memberships.map(m => ({...m})));
     this.lineups = this.lineups.filter((l) => l.teamId !== options.teamId).concat({
       ...options.lineup,
       starters: options.lineup.starters.map((s) => ({ ...s })),

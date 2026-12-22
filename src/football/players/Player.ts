@@ -1,3 +1,4 @@
+import type { ShirtPrint } from "./ShirtPrint";
 import { kickTechnique } from "./KickTechnique";
 import { movementStyle } from "./MovementStyle";
 import * as THREE from "three";
@@ -13,6 +14,7 @@ export class Player {
   readonly name: string;
   readonly displayName: string;
   readonly shirtNumber: number;
+  readonly shirtPrint?: ShirtPrint;
   readonly position: PositionCode;
   slot: string;
   readonly side: Side;
@@ -27,6 +29,8 @@ export class Player {
   readonly appearance: {
     skinTone: number;
     hairStyle: string;
+    hairVolume: number;
+    headScale: number;
     beard?: string;
     hairColor: string;
     heightScale: number;
@@ -175,6 +179,7 @@ export class Player {
     name: string;
     displayName: string;
     shirtNumber: number;
+    shirtPrint?: ShirtPrint;
     position: PositionCode;
     slot: string;
     side: Side;
@@ -184,6 +189,8 @@ export class Player {
     appearance?: {
       skinTone?: number;
       hairStyle?: string;
+      hairVolume?: number;
+      headScale?: number;
       beard?: string;
       hairColor?: string;
       heightScale?: number;
@@ -200,6 +207,7 @@ export class Player {
     this.name = init.name;
     this.displayName = init.displayName;
     this.shirtNumber = init.shirtNumber;
+    this.shirtPrint = init.shirtPrint;
     this.position = init.position;
     this.slot = init.slot;
     this.side = init.side;
@@ -215,6 +223,8 @@ export class Player {
       skinTone: init.appearance?.skinTone ?? 0.55,
       beard: init.appearance?.beard,
       hairStyle: init.appearance?.hairStyle ?? "short",
+      hairVolume: init.appearance?.hairVolume ?? 1,
+      headScale: init.appearance?.headScale ?? 1,
       hairColor: init.appearance?.hairColor ?? "#1a140f",
       heightScale: init.appearance?.heightScale ?? 1,
       bodyType: init.appearance?.bodyType ?? "standard",

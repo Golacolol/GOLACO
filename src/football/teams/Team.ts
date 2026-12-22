@@ -54,6 +54,7 @@ export class Team {
       name: sp.player.name,
       displayName: sp.player.displayName,
       shirtNumber: sp.shirtNumber,
+      shirtPrint: sp.membership?.shirtPrint,
       position: sp.player.primaryPosition,
       slot,
       side: this.side,

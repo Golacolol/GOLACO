@@ -50,7 +50,9 @@ export interface AppearanceData {
   modelId?: string;
   skinTone?: number;
   customLook?: boolean;
-  hairStyle?: "short" | "fade" | "curl" | "long" | "bald" | "swept" | "waves" | "coils";
+  hairStyle?: "short" | "fade" | "curl" | "long" | "bald" | "swept" | "waves" | "coils" | "buzz" | "mohawk" | "bun";
+  hairVolume?: number;
+  headScale?: number;
   beard?: "stubble" | "full";
   hairColor?: string;
   bootStyle?: string;
@@ -177,6 +179,7 @@ export interface TeamRecord {
 }
 
 export interface TeamMembership {
+  shirtPrint?: import("../football/players/ShirtPrint").ShirtPrint;
   playerId: string;
   teamId: string;
   shirtNumber: number;

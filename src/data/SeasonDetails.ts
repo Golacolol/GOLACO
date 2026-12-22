@@ -65,6 +65,7 @@ export function seasonTeam(t: TeamRecord): TeamRecord {
 // unchanged fields from that snapshot and retain custom edits independently.
 export function mergeSavedPlayer(old: PlayerRecord, current: PlayerRecord, saved: PlayerRecord): PlayerRecord {
   const result = { ...current, ...saved, appearance: { ...current.appearance, ...saved.appearance } };
+  if (saved.appearance?.customLook && !saved.appearance.beard) delete result.appearance.beard;
   if (saved.name && saved.name !== old.name) return result;
   if (saved.name === old.name) result.name = current.name;
   if (saved.displayName === old.displayName) result.displayName = current.displayName;

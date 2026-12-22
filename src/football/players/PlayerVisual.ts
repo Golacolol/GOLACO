@@ -1,3 +1,4 @@
+import { shirtFonts, type ShirtPrint } from "./ShirtPrint";
 import { applyStudioMotion, fitStudioRig } from "./StudioMotion";
 import { contrastingKitText } from "../../ui/kitContrast";
 import { paintFabric } from "./ShirtFabric";
@@ -350,7 +351,7 @@ export function paintKitWrapImage(ctx: CanvasRenderingContext2D, img: CanvasImag
 /**
  * Back number in the side strips (canvas edges = cylinder back with offset.x=0.5).
  */
-export function paintKitNumberOnBack(ctx: CanvasRenderingContext2D, num: number, numberColor: string): void {
+export function paintKitNumberOnBack(ctx: CanvasRenderingContext2D, num: number, numberColor: string, print?: ShirtPrint): void {
   const side = kitSidePanelWidth(512);
   const maxW = Math.max(32, side * 2 - 28);
   const label = String(num);
@@ -365,11 +366,12 @@ export function paintKitNumberOnBack(ctx: CanvasRenderingContext2D, num: number,
 
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  let size = 152;
-  ctx.font = `bold ${size}px Impact, Arial Black, sans-serif`;
+  let size = Math.round(152 * clamp(print?.numberSize ?? 1,.65,1.3));
+  const family = shirtFonts[print?.numberFont ?? "block"];
+  ctx.font = `bold ${size}px ${family}`;
   while (size > 56 && ctx.measureText(label).width > maxW) {
     size -= 4;
-    ctx.font = `bold ${size}px Impact, Arial Black, sans-serif`;
+    ctx.font = `bold ${size}px ${family}`;
   }
   ctx.lineWidth = Math.max(6, Math.round(size * 0.07));
   ctx.strokeStyle = luminance(numberColor) > 0.55 ? "rgba(0,0,0,0.55)" : "rgba(255,255,255,0.4)";
@@ -384,7 +386,7 @@ export function paintKitNumberOnBack(ctx: CanvasRenderingContext2D, num: number,
 }
 
 /** Procedural kits (no PNG / no offset): number at canvas centre = cylinder back (u≈0.5). */
-function paintKitNumberOnBackCentered(ctx: CanvasRenderingContext2D, num: number, numberColor: string): void {
+function paintKitNumberOnBackCentered(ctx: CanvasRenderingContext2D, num: number, numberColor: string, print?: ShirtPrint): void {
   const backL = 256 - 91;
   const backR = 256 + 91;
   const bandTop = Math.floor(512 * 0.22);
@@ -396,11 +398,12 @@ function paintKitNumberOnBackCentered(ctx: CanvasRenderingContext2D, num: number
   ctx.clip();
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  let size = 152;
-  ctx.font = `bold ${size}px Impact, Arial Black, sans-serif`;
+  let size = Math.round(152 * clamp(print?.numberSize ?? 1,.65,1.3));
+  const family = shirtFonts[print?.numberFont ?? "block"];
+  ctx.font = `bold ${size}px ${family}`;
   while (size > 56 && ctx.measureText(label).width > backR - backL - 12) {
     size -= 4;
-    ctx.font = `bold ${size}px Impact, Arial Black, sans-serif`;
+    ctx.font = `bold ${size}px ${family}`;
   }
   ctx.lineWidth = Math.max(6, Math.round(size * 0.07));
   ctx.strokeStyle = luminance(numberColor) > 0.55 ? "rgba(0,0,0,0.55)" : "rgba(255,255,255,0.4)";
@@ -419,10 +422,12 @@ function kitShirtTexture(
   shirtAsset?: string | null,
   onBaseColor?: (hex: string) => void,
   pattern?: string,
+  print?: ShirtPrint,
+  cache = kitShirtTextures,
 ): THREE.CanvasTexture {
   const asset = assetUrl(shirtAsset?.trim() || "");
-  const key = `shirt|v9|${pattern}|${shirt}|${trim ?? ""}|${numberColor}|${num}|${asset}`;
-  const hit = kitShirtTextures.get(key);
+  const key = `shirt|v9|${pattern}|${shirt}|${trim ?? ""}|${numberColor}|${num}|${asset}|${print?.numberFont ?? "block"}|${print?.numberSize ?? 1}`;
+  const hit = cache.get(key);
   if (hit) {
     if (onBaseColor) {
       const ud = hit.userData as KitTexUserData;
@@ -438,7 +443,7 @@ function kitShirtTexture(
   canvas.height = 512;
   const ctx = canvas.getContext("2d")!;
   paintProceduralKitBase(ctx, shirt, trim, pattern);
-  paintKitNumberOnBackCentered(ctx, num, numberInk(shirt, numberColor));
+  paintKitNumberOnBackCentered(ctx, num, numberInk(shirt, numberColor),print);
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -446,7 +451,12 @@ function kitShirtTexture(
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.ClampToEdgeWrapping;
   tex.offset.x = 0;
-  kitShirtTextures.set(key, tex);
+  // A live edit owns only the current print. Never evict match textures.
+  if (cache !== kitShirtTextures) {
+    cache.forEach(texture => texture.dispose());
+    cache.clear();
+  }
+  cache.set(key, tex);
 
   if (asset) {
     if (onBaseColor) (tex.userData as KitTexUserData).kitBaseWaiters = [onBaseColor];
@@ -464,7 +474,7 @@ function kitShirtTexture(
         paintKitWrapImage(ctx, img, base);
         // Both image formats put the chest at canvas centre (+Z after rotation).
         tex.offset.x = 0.5;
-        paintKitNumberOnBack(ctx, num, numberInk(base, numberColor));
+        paintKitNumberOnBack(ctx, num, numberInk(base, numberColor),print);
         tex.needsUpdate = true;
         notifyKitBaseColor(tex, probed ? sampleSleeveColor(probed.data, probed.w, probed.h, base) : base);
       },
@@ -645,7 +655,8 @@ export function poseGroundMarkers(mesh: THREE.Group, camera: THREE.Vector3): voi
   ground.scale.setScalar(1 + .32 * THREE.MathUtils.smoothstep(distance, 22, 70));
 }
 
-export function createPlayerVisual(player: Player, kit: TeamKit, keeper: boolean): PlayerRig {
+export function createPlayerVisual(player: Player, kit: TeamKit, keeper: boolean,
+  previewShirt?: Map<string, THREE.CanvasTexture>): PlayerRig {
   const group = new THREE.Group();
   const bodyRoot = new THREE.Group();
   bodyRoot.name = "bodyRoot";
@@ -678,6 +689,8 @@ export function createPlayerVisual(player: Player, kit: TeamKit, keeper: boolean
         }
       : undefined,
     kit.pattern,
+    player.shirtPrint,
+    previewShirt,
   );
   const shirtWrapMat = std(0xffffff, {
     roughness: 0.78,
@@ -708,6 +721,7 @@ export function createPlayerVisual(player: Player, kit: TeamKit, keeper: boolean
   part(torso, "neck", geo.neck, skinMat, 0, .614, .01);
   const head = new THREE.Group();
   head.position.set(0, .741, .02);
+  head.scale.setScalar(clamp(player.appearance.headScale ?? 1,.9,1.12));
   torso.add(head);
   part(head, "face", geo.head, skinMat);
   part(head, "nose", geo.nose, skinMat);
@@ -745,7 +759,28 @@ export function createPlayerVisual(player: Player, kit: TeamKit, keeper: boolean
     }
     if (style === "curl") cap.scale.set(1.14,1.21,1.12);
     if (style === "fade") cap.scale.set(.98,.96,.99);
-    part(head, "nape", geo.detail, hairMat, 0, .023, -.057).scale.set(.086,.091,.056);
+    if (style === "buzz") cap.scale.set(1,.91,1);
+    if (style === "bun") {
+      part(head,"bun",geo.detail,hairMat,0,.087,-.105).scale.set(.058,.057,.059);
+    }
+    if (style === "mohawk") {
+      cap.scale.y = .93;
+      for (let i=-3;i<=3;i++) {
+        const angle = i*.38;
+        const crest = part(head,"crest",geo.detail,hairMat,0,.134*Math.cos(angle),.094*Math.sin(angle));
+        crest.rotation.x = angle;
+        crest.scale.set(.027,.052,.035);
+      }
+    }
+    const volume = clamp(player.appearance.hairVolume ?? 1,.85,1.4);
+    for (const tuft of head.children) {
+      if (tuft === cap) tuft.scale.y *= volume;
+      else if (["quiff","ridge","coil","crest","bun"].includes(tuft.name)) {
+        tuft.position.y *= volume;
+        tuft.scale.multiplyScalar(volume);
+      }
+    }
+    if (style !== "buzz" && style !== "mohawk") part(head, "nape", geo.detail, hairMat, 0, .023, -.057).scale.set(.086,.091,.056);
     if (style === "long") part(head, "ponytail", geo.detail, hairMat, 0, -.082, -.112).scale.set(.044,.14,.047);
   }
 

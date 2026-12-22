@@ -1371,7 +1371,8 @@ export class CharacterSelect {
         draft.xi.find(row=>row.player.player.id===draft.selectedPlayerId)?.player ??
         draft.bench.find(p=>p.player.id===draft.selectedPlayerId) ??
         draft.xi.find(row=>row.player.player.primaryPosition!=="GK")?.player ?? draft.xi[0]?.player;
-      return kit && sp ? [{side:which,kit,sp,selected:which===this.formationSide}] : [];
+      const strip = sp?.player.primaryPosition === "GK" ? draft?.team?.goalkeeperKit ?? kit : kit;
+      return strip && sp ? [{side:which,kit:strip,sp,selected:which===this.formationSide}] : [];
     };
     return [...model(side,this.selectedMatchKit()), ...model(other,pair?.[other])];
   }
@@ -2286,6 +2287,14 @@ export class CharacterSelect {
     return false;
   }
 
+  refreshKitPlayer(updated: SquadPlayer): void {
+    for (const sp of [...this.players, ...this.bench, ...this.xi.map(row => row.player)]) {
+      if (sp.player.id === updated.player.id && sp.membership.teamId === updated.membership.teamId)
+        Object.assign(sp, updated);
+    }
+    this.render();
+  }
+
   private refreshKitModels(): void {
     const models = this.kitModels();
     const names = this.root.querySelectorAll<HTMLElement>(".kit-club small");
@@ -2326,6 +2335,7 @@ export class CharacterSelect {
             <div class="kit-clubs">${badge(team,selected)}${opponent && rival ? badge(opponent,rival) : ""}</div>
             <div class="kit-preview-host" role="img" aria-label="Match kits on players. Drag to rotate."></div>
             <div class="kit-angles" role="group" aria-label="Player preview">
+              <button type="button" data-char="kit-edit" aria-haspopup="dialog">Edit</button>
               <button type="button" data-char="kit-preview" data-preview="studio" aria-pressed="true" aria-label="Studio figure">Studio</button>
               <button type="button" data-char="kit-preview" data-preview="detail" aria-pressed="false" aria-label="Close-up of selected player">Detail</button>
               <button type="button" data-char="kit-angle" data-angle="front" aria-pressed="true">Front</button>

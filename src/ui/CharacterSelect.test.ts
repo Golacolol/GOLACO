@@ -873,6 +873,7 @@ describe("character select", () => {
     expect(view.root.querySelector(".kit-preview-host")).toBeTruthy();
     const title = view.root.querySelector(".kit-cards");
     expect(view.root.querySelectorAll("[data-angle]")).toHaveLength(3);
+    expect(view.root.querySelector('[data-char="kit-edit"]')?.textContent).toBe("Edit");
     expect(view.root.querySelector('[data-preview="studio"]')?.getAttribute("aria-pressed")).toBe("true");
     expect(view.root.querySelector('[data-preview="detail"]')).toBeTruthy();
     expect(title?.querySelector('[data-kit="home"]')).toBeTruthy();

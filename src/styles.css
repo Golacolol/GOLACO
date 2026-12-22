@@ -301,7 +301,7 @@ html, body, #app { margin: 0; height: 100%; overflow: hidden; background: #04110
   min-width: 0;
   max-width: 100%;
 }
-.hud-card .num { color: var(--gold); font-weight: 800; flex: 0 0 auto; }
+.hud-card .row .num { color: var(--gold); font-weight: 800; flex: 0 0 auto; }
 .hud-card .pos,
 .hud-card .ovr { flex: 0 0 auto; }
 .hud-card.booked .name { color: #ffe34e; }
@@ -2127,10 +2127,10 @@ select.formation-chip.formation-select option {
 .team-roster-card .kit-marker-roster .portrait,
 .team-roster-card .kit-marker-roster.kit-marker-photo .portrait {
   position: relative;
-  width: var(--roster-marker);
-  height: var(--roster-marker);
-  max-width: 100cqmin;
-  max-height: 100cqmin;
+  /* Resolve only the outer marker against the panel. Re-evaluating
+     --roster-marker here would measure against the marker itself. */
+  width: 100cqmin;
+  height: 100cqmin;
   margin: 0;
   padding: 7px;
   border-radius: 4px;
@@ -2180,6 +2180,11 @@ select.formation-chip.formation-select option {
   min-width: 0;
   min-height: 0;
   font-family: "Oswald", "Arial Narrow", sans-serif;
+}
+.hud-card .kit-marker .roster-kit text,
+.team-roster-card .kit-marker-roster .roster-kit text {
+  color: inherit;
+  fill: currentColor;
 }
 .hud-card .kit-marker .roster-kit .sur,
 .team-roster-card .kit-marker-roster .roster-kit .sur {
@@ -3819,8 +3824,6 @@ select.formation-chip.formation-select option {
   }
   .team-roster-card .kit-marker-roster .portrait,
   .team-roster-card .kit-marker-roster.kit-marker-photo .portrait {
-    width: var(--roster-marker);
-    height: var(--roster-marker);
     padding: 6px;
   }
   .team-roster-card .profile-stats,
@@ -3926,8 +3929,6 @@ select.formation-chip.formation-select option {
   }
   .team-roster-card .kit-marker-roster .portrait,
   .team-roster-card .kit-marker-roster.kit-marker-photo .portrait {
-    width: var(--roster-marker);
-    height: var(--roster-marker);
     padding: 6px;
   }
   .team-roster-card .profile-stats,
@@ -6705,3 +6706,104 @@ table .portrait { width: 36px; height: 36px; margin: 0; }
 .soccer-finish button { pointer-events:auto; color:#65ffdc; margin:.35em; border:1px solid; font:inherit; padding:.6em 1em; cursor:pointer; }
 .soccer-power { width:140px; height:7px; margin-top:4px; border-radius:4px;
   background:linear-gradient(90deg,#5affd6,#ffca49 var(--charge),#011126cc var(--charge)); }
+
+/* Kit Select • live player editor */
+.kit-pitch .kit-angles [data-char="kit-edit"], .kit-quick-edit .kit-save {
+  background: #e2c58f;
+  color: #10241f;
+}
+.kit-quick-edit {
+  width: min(96vw, 980px);
+  height: min(94dvh, 660px);
+  max-width: none;
+  max-height: none;
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  pointer-events: auto;
+  color: var(--paper);
+  background: linear-gradient(145deg,#122d24,#061710);
+  border: 1px solid #c5a57299;
+  border-radius: 14px;
+  box-shadow: 0 18px 70px #000b;
+}
+.kit-quick-edit::backdrop { background: #020e0bd9; }
+.kit-quick-edit form {
+  height: 100%;
+  display: grid;
+  grid-template: auto minmax(0,1fr) / minmax(0,1fr) minmax(0,1.18fr) minmax(0,1fr);
+  gap: clamp(4px,1.2vw,14px);
+  padding: clamp(6px,1.6vw,18px);
+  box-sizing: border-box;
+}
+.kit-quick-edit header { grid-column: 1/-1; display:flex; align-items:center; gap:8px; }
+.kit-quick-edit h2 {
+  margin: 0 auto 0 0;
+  font: 700 clamp(16px,2.6vw,25px)/1.2 Oswald,sans-serif;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kit-quick-edit h3 { color:var(--gold); margin:0; font:600 16px Oswald,sans-serif; text-transform:uppercase; }
+.kit-quick-edit button {
+  margin:0;
+  width:auto;
+  padding: 8px 16px;
+  border-radius: 6px;
+  font: 650 14px system-ui;
+}
+.kit-quick-edit section {
+  display:flex;
+  flex-direction:column;
+  min-height:0;
+  min-width:0;
+  gap:10px;
+  padding:12px;
+  background:#04100d80;
+  border-radius:9px;
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  touch-action:pan-y;
+}
+.kit-quick-edit section > *, .kit-quick-edit .player-card-edit-row { flex:none; }
+.kit-quick-edit .player-card-edit-row { display:grid; gap:10px; grid-template-columns:1fr; }
+.kit-quick-edit label { display:grid; gap:4px; min-width:0; font:600 13px system-ui; color:#d6e4dc; }
+.kit-quick-edit input, .kit-quick-edit select {
+  color-scheme:dark;
+  width:100%;
+  min-width:0;
+  box-sizing:border-box;
+  margin:0;
+  height:32px;
+  background:#162e27;
+  color:white;
+  border:1px solid #ffffff26;
+  border-radius:5px;
+  padding:3px 6px;
+  font: 14px system-ui;
+  accent-color:#dfc48c;
+  user-select:text;
+}
+.kit-quick-edit input[type=range] { height:20px; padding:0; touch-action:none; }
+.kit-quick-edit output { float:right; font-variant-numeric:tabular-nums; color:var(--gold); }
+.kit-quick-edit .kit-plate { display:flex; align-items:center; gap:8px; }
+.kit-quick-edit input[type=checkbox] { width:20px; height:20px; }
+.kit-quick-edit [role=alert] { margin:0; color:#ffbcb6; }
+.kit-edit-stage { display:grid; grid-template-rows:minmax(0,1fr) auto; min-width:0; min-height:0; }
+.kit-edit-stage .kit-preview-host { background:radial-gradient(ellipse at 50% 46%,#82ae9436,transparent 72%); }
+.kit-edit-stage .kit-angles { padding:0; }
+.kit-edit-stage .kit-angles button { font-size:12px; padding:6px clamp(4px,1vw,12px); }
+@media (max-height:530px), (max-width:740px) {
+  .kit-quick-edit { width:98vw; height:97dvh; }
+  .kit-quick-edit form { padding:6px; gap:5px; }
+  .kit-quick-edit section { padding:7px; gap:7px; }
+  .kit-quick-edit .player-card-edit-row { grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; }
+  .kit-quick-edit label { font-size:11px; gap:2px; }
+  .kit-quick-edit button { padding:6px 10px; }
+  .kit-quick-edit input, .kit-quick-edit select { height:28px; font-size:13px; }
+}
+@media (max-width:540px) and (orientation:portrait) {
+  .kit-quick-edit form { grid-template: auto minmax(0, 1fr) minmax(0,1.15fr) / repeat(2,minmax(0,1fr)); }
+  .kit-edit-stage { grid-column:1/-1; grid-row:2; }
+  .kit-quick-edit .player-card-edit-row { grid-template-columns:1fr; }
+}

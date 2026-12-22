@@ -916,7 +916,7 @@ export class Match {
   private createMatchVisual(team: Team, player: Player) {
     const kit = this.kitForPlayer(team, player);
     const visual = createPlayerVisual(player, kit, player.isGK);
-    applyStudioFigure(visual, player.displayName || player.name, kit);
+    applyStudioFigure(visual, player.displayName || player.name, kit, true, player.shirtPrint);
     return visual;
   }
 

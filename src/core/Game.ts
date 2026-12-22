@@ -1,3 +1,4 @@
+import { openKitEditor, saveKitPlayer } from "../ui/KitPlayerEditor";
 import { fitGameTitle, setGameTitle } from "../ui/GameTitle";
 import { setPlayerImages } from "../ui/Portrait";
 import * as THREE from "three";
@@ -535,6 +536,21 @@ export class Game {
             this.chars.setPlayStyle(style);
             this.chars.render();
           }
+        }
+        if (char === "kit-edit") {
+          const model = this.chars.kitModels().find(m => m.selected);
+          if (!model || this.kitPreview.editing) return;
+          let saved: typeof model.sp | undefined;
+          openKitEditor(this.ui,model,this.kitPreview,draft => {
+            saved = saveKitPlayer(this.db,this.save,draft);
+          }, () => {
+            if (saved) {
+              this.chars.refreshKitPlayer(saved);
+              this.audio.ui();
+            } else this.refreshKitPanelPreview(this.chars.kitModels());
+            this.chars.root.querySelector<HTMLElement>('[data-char="kit-edit"]')?.focus();
+          });
+          return;
         }
         if (char === "kit-preview") {
           this.kitPreview.toggle(btn.dataset.preview ?? "");
@@ -2554,6 +2570,11 @@ export class Game {
     }
 
     if (this.appState === AppState.CHARACTER_SELECT) {
+      if (this.kitPreview.editing) {
+        this.input.lastInputAt = performance.now();
+        this.kitPreview.tick(dt);
+        return;
+      }
       // Formation / Play Next Fixture: freeze idle so Back can't instantly auto-sim.
       this.input.lastInputAt = performance.now();
       if (this.miteam.root.classList.contains("open")) {

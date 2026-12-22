@@ -1,3 +1,4 @@
+import { shirtFonts, type ShirtPrint } from "../football/players/ShirtPrint";
 import distanceIndices from "./athlete-distance.json";
 import {athleteShapes,fitHead} from "./Athlete";
 import * as THREE from "three";
@@ -188,7 +189,7 @@ function bend(upper:THREE.Object3D, lower:THREE.Object3D, shape:THREE.BufferGeom
 
 // Use a second, transparent pass on the exact jersey surface. The kit image
 // can finish loading asynchronously without overwriting the player's name.
-function surname(jersey:Part, name:string, kit:TeamKit) {
+function surname(jersey:Part, name:string, kit:TeamKit, print?:ShirtPrint) {
   if (typeof document === "undefined") return;
   const canvas = document.createElement("canvas");
   canvas.width=1024;
@@ -196,10 +197,19 @@ function surname(jersey:Part, name:string, kit:TeamKit) {
   const ctx=canvas.getContext("2d");
   if (!ctx) return;
 
-  ctx.fillStyle=contrastingKitText(kit.shirt,kit.numberColor);
-  ctx.font="900 34px Arial, sans-serif";
+  const ink = contrastingKitText(kit.shirt,kit.numberColor);
+  const size = Math.round(34*THREE.MathUtils.clamp(print?.nameSize ?? 1,.65,1.4));
+  const labelText = print?.name?.trim().toUpperCase() || kitSurnameFromName(name);
+  ctx.font = `900 ${size}px ${shirtFonts[print?.nameFont ?? "classic"]}`;
   ctx.textAlign="center";
-  ctx.fillText(kitSurnameFromName(name),512,119,216);
+  ctx.textBaseline="middle";
+  if (print?.namePlate) {
+    const width = Math.min(216,ctx.measureText(labelText).width)+24;
+    ctx.fillStyle = contrastingKitText(ink);
+    ctx.fillRect(512-width/2,107-size*.6,width,size*1.2);
+  }
+  ctx.fillStyle=ink;
+  ctx.fillText(labelText,512,107,216);
   const map=new THREE.CanvasTexture(canvas);
   map.colorSpace=THREE.SRGBColorSpace;
   const label=new THREE.Mesh(jersey.geometry,new THREE.MeshStandardMaterial({
@@ -256,7 +266,7 @@ export function disposeStudioFigure(root: THREE.Object3D) {
   });
 }
 
-export function applyStudioFigure(rig:PlayerRig,name:string,kit:TeamKit,athlete=true) {
+export function applyStudioFigure(rig:PlayerRig,name:string,kit:TeamKit,athlete=true,print?:ShirtPrint) {
   if (rig.group.userData.useSkinned) return;
   const shapes = shared ??= buildShapes();
   const {torso} = rig;
@@ -268,7 +278,7 @@ export function applyStudioFigure(rig:PlayerRig,name:string,kit:TeamKit,athlete=
   part(torso,"neck").position.set(0,.605,.001);
   const jersey=part(torso,"jersey");
   jersey.geometry=shapes.jersey;
-  surname(jersey,name,kit);
+  surname(jersey,name,kit,print);
   part(torso,"neck").geometry=shapes.neck;
   part(head,"nose").removeFromParent();
   const lip = part(head,"mouth");

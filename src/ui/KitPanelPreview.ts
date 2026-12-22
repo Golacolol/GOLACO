@@ -17,6 +17,30 @@ export class KitPanelPreview {
   private studio = true;
   private closeUp = false;
 
+  editing = false;
+  private draftShirt = new Map<string,THREE.CanvasTexture>();
+
+  private releaseDraft() {
+    this.draftShirt.forEach(texture => texture.dispose());
+    this.draftShirt.clear();
+    this.kitKey = "";
+    this.editing = false;
+  }
+
+  beginEdit(host: HTMLElement) {
+    const {studio,closeUp,mode,spin,target} = this;
+    this.editing = true;
+    this.studio = true;
+    this.closeUp = false;
+    this.mode = "front";
+    this.spin = this.target = 0;
+    this.mount(host);
+    return () => {
+      this.releaseDraft();
+      Object.assign(this,{studio,closeUp,mode,spin,target});
+    };
+  }
+
   toggle(option: string) {
     if (option === "studio") {
       this.studio = !this.studio;
@@ -119,7 +143,7 @@ export class KitPanelPreview {
     this.entries = entries;
     if (!this.scene || !this.renderer) return;
     const key = JSON.stringify(entries.map(({sp,kit,side,selected})=>[selected,
-      this.studio,sp.player.id,kit,side,sp.shirtNumber,sp.player.appearance,sp.player.heightCm,sp.player.weightKg,
+      this.editing,this.studio,sp.player.id,kit,side,sp.shirtNumber,sp.membership?.shirtPrint,sp.player.appearance,sp.player.heightCm,sp.player.weightKg,
       sp.player.name,sp.player.displayName,sp.player.primaryPosition,
     ]));
     if (key===this.kitKey) return;
@@ -132,6 +156,7 @@ export class KitPanelPreview {
         name: sp.player.name,
         displayName: sp.player.displayName,
         shirtNumber: sp.shirtNumber,
+        shirtPrint: sp.membership?.shirtPrint,
         position: sp.player.primaryPosition,
         slot: sp.player.primaryPosition,
         side,
@@ -139,8 +164,8 @@ export class KitPanelPreview {
         overall: sp.overall,
         appearance,
       });
-      const vis = createPlayerVisual(p, kit, p.isGK);
-      if (this.studio) applyStudioFigure(vis,p.displayName || p.name,kit);
+      const vis = createPlayerVisual(p, kit, p.isGK, this.editing ? this.draftShirt : undefined);
+      if (this.studio) applyStudioFigure(vis,p.displayName || p.name,kit,true,p.shirtPrint);
       p.mesh = vis.group;
       this.models.push(p);
       this.scene.add(vis.group);
@@ -181,6 +206,7 @@ export class KitPanelPreview {
   }
 
   dispose(): void {
+    this.releaseDraft();
     this.ro?.disconnect();
     this.ro = null;
     this.entries = [];

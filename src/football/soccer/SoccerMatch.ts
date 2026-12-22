@@ -109,7 +109,7 @@ export class SoccerMatch {
     for (const p of players) {
       const team=this.teams[p.side], kit=p.isGK?team.record.goalkeeperKit:team.kit;
       const rig=createPlayerVisual(p,kit,p.isGK);
-      applyStudioFigure(rig,p.displayName,kit);
+      applyStudioFigure(rig,p.displayName,kit,true,p.shirtPrint);
       p.mesh=rig.group;
       p.mesh.scale.multiplyScalar(1.19);
       this.group.add(p.mesh);

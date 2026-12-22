@@ -139,3 +139,28 @@ it("keeps the stride continuous at the former walk/run switch",()=>{
   };
   expect(Math.abs(angle(2.349)-angle(2.351))).toBeLessThan(.02);
 });
+
+it("prints a custom shirt name on a backing and keeps draft numbers out of the match cache",()=>{
+  const {p,kit} = figure();
+  const ctx = document.createElement("canvas").getContext("2d")!;
+  const letters = vi.fn(), backing = vi.fn();
+  ctx.fillText = letters;
+  ctx.fillRect = backing;
+  const custom = new Player({id:"printed",name:p.name,displayName:p.displayName,shirtNumber:32,
+    slot:"ST",position:"ST",side:"home",attrs:p.attrs,overall:75,
+    appearance:{hairStyle:"bun",headScale:1.06},
+    shirtPrint:{name:"Sibley",namePlate:true,nameFont:"retro",numberSize:1.1}});
+  const draft = new Map<string,THREE.CanvasTexture>();
+  const rig = createPlayerVisual(custom,kit,false,draft);
+  expect(letters.mock.calls.some(args=>args[0]==="32")).toBe(true);
+  backing.mockClear();
+  applyStudioFigure(rig,custom.displayName,kit,true,custom.shirtPrint);
+  expect(letters).toHaveBeenCalledWith("SIBLEY",512,107,216);
+  expect(backing).toHaveBeenCalledOnce();
+  expect(rig.group.getObjectByName("bun")).toBeTruthy();
+  expect(rig.group.getObjectByName("face")!.parent!.scale.x).toBeCloseTo(1.06);
+  const dispose = vi.spyOn([...draft.values()][0],"dispose");
+  createPlayerVisual(p,kit,false,draft);
+  expect(dispose).toHaveBeenCalledOnce();
+  expect(draft.size).toBe(1);
+});
