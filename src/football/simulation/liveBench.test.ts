@@ -2365,6 +2365,26 @@ describe("watching a live fixture", () => {
     } finally { match.dispose(); }
   });
 
+  it.each(["shot","cross"])("matches %s spin to the striking boot on either side",async kind=>{
+    const m=await watchFixture();
+    try {
+      m.startPlay();
+      m.state=FootballState.PLAYING;
+      const p=m.home.players.find(p=>!p.isGK)!;
+      for (const sign of [-1,1]) {
+        m["ballActor"].beginFrame();
+        m["takePossession"](p);
+        Object.assign(p,{x:20,z:0,facing:Math.PI/2,firstTouchTimer:0,kickTimer:0});
+        m.ball.reset(20.4,-sign*.55);
+        const input=Object.assign(new InputIntent(),{shootHold:.38,passHold:.6});
+        if (kind==="shot") m["executeShot"](p,input,false,true);
+        else m["executePass"](p,null,input,"cross",{x:1,z:0});
+        expect(p.kickSwingRight).toBe(sign>0);
+        expect(m.ball.spinY*sign).toBeGreaterThan(0);
+      }
+    } finally {m.dispose();}
+  });
+
   it("discards a held shot when the ball changes hands",async()=>{
     const match=await watchFixture();
     try {

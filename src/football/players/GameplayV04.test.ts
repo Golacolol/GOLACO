@@ -1,3 +1,6 @@
+import { kickingRight, weakFootCost } from "./KickTechnique";
+import { Ball } from "../ball/Ball";
+import { stepDribble } from "../ball/DribbleModel";
 import { describe, expect, it } from "vitest";
 import { computePressure } from "./PressureModel";
 import { Player } from "./Player";
@@ -38,7 +41,7 @@ const attrs = (over: Partial<PlayerAttributes> = {}): PlayerAttributes => ({
   ...over,
 });
 
-function make(id: string, x: number, z: number, side: "home" | "away", over?: Partial<PlayerAttributes>): Player {
+function make(id: string, x: number, z: number, side: "home" | "away", over?: Partial<PlayerAttributes>, preferredFoot?: "L" | "R"): Player {
   const p = new Player({
     id,
     name: id,
@@ -47,6 +50,7 @@ function make(id: string, x: number, z: number, side: "home" | "away", over?: Pa
     position: "CB",
     slot: "CB",
     side,
+    preferredFoot,
     attrs: attrs(over),
     overall: 70,
   });
@@ -357,5 +361,62 @@ describe("repeated sprint efforts", () => {
     expect(p.boosting).toBe(false);
     expect(p.sprinting).toBe(false);
     expect(p.energy.canSprint).toBe(false);
+  });
+});
+
+describe("individual movement at equal pace", () => {
+  it.each([30, 60, 120])("varies launch and cuts without changing sustained pace at %i Hz", hz => {
+    const quick = make("quick",0,0,"home",{strength:45, balance:70});
+    const strong = make("strong",0,0,"home",{strength:95, balance:70});
+    expect(quick.style.cadence).toBeGreaterThan(strong.style.cadence);
+    for (let i=0; i<2*hz; i++) {
+      for (const p of [quick,strong]) movePlayer(p,1/hz,0,1,true,false);
+      if (i===Math.floor(hz/4)) expect(quick.speed).toBeGreaterThan(strong.speed);
+    }
+    expect(quick.speed).toBeCloseTo(strong.speed,1);
+    for (const p of [quick,strong]) movePlayer(p,1/hz,1,0,true,false);
+    expect(quick.facing).toBeGreaterThan(strong.facing);
+    expect(quick.vx).toBeGreaterThan(strong.vx);
+  });
+
+  it("keeps a composed dribbler more upright with shorter intervals between running touches", () => {
+    const composed = make("mid",0,0,"home",{control:93,dribbling:90,composure:95,vision:92});
+    const direct = make("direct",0,0,"home");
+    expect(composed.style.forwardLean).toBeLessThan(direct.style.forwardLean);
+    for (const p of [composed,direct]) {
+      Object.assign(p,{vz:7,facing:0,sprinting:true,hasBall:true});
+      const ball = new Ball();
+      ball.reset(0,.7);
+      ball.vz = 7;
+      expect(stepDribble(ball,p,{pressure:0,dt:1/60,rng:()=>.5})).toBe("keep");
+      expect(p.touchTimer).toBeGreaterThan(0);
+    }
+    expect(composed.touchTimer).toBeLessThan(direct.touchTimer);
+  });
+});
+
+describe("foot selection and compensation", () => {
+  it.each(["L","R"] as const)("uses %s centrally but reaches across with the available boot", foot => {
+    const p = make("player",0,0,"home",{},foot);
+    const right = foot === "R";
+    for (const yaw of [0,Math.PI/2,Math.PI,-Math.PI/2]) {
+      p.facing = yaw;
+      const side = right ? -1 : 1;
+      const ball = (d:number) => ({x:side*d*Math.cos(yaw),z:-side*d*Math.sin(yaw)});
+      expect(kickingRight(p,ball(.25),1,0)).toBe(right);
+      expect(kickingRight(p,ball(.25),1,0,true)).toBe(!right);
+      expect(kickingRight(p,ball(.55),1,0)).toBe(!right);
+    }
+  });
+
+  it.each([true,false])("rewards technique on the weaker side, shot %s", shot => {
+    const p = make("player",0,0,"home",{},"L");
+    const expert = make("expert",0,0,"home",{passing:95,finishing:95,control:95,composure:95},"L");
+    expect(weakFootCost(p,false,shot,1)).toBe(0);
+    expect(weakFootCost(make("unknown",0,0,"home"),true,shot,1)).toBe(0);
+    const cost = weakFootCost(p,true,shot,0);
+    expect(weakFootCost(expert,true,shot,0)).toBeLessThan(cost);
+    p.energy.spend(.5);
+    expect(weakFootCost(p,true,shot,1)).toBeGreaterThan(cost);
   });
 });

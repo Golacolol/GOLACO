@@ -1,3 +1,5 @@
+import { kickTechnique } from "./KickTechnique";
+import { movementStyle } from "./MovementStyle";
 import * as THREE from "three";
 import type { PlayerAttributes, PositionCode } from "../../data/schema";
 import { PLAYER_HEIGHT, PLAYER_RADIUS, HALF_LENGTH } from "../constants";
@@ -19,6 +21,8 @@ export class Player {
   readonly isGK: boolean;
   readonly attrs: PlayerAttributes;
   readonly overall: number;
+  readonly technique: ReturnType<typeof kickTechnique>;
+  readonly style: ReturnType<typeof movementStyle>;
   readonly energy: PlayerEnergy;
   readonly appearance: {
     skinTone: number;
@@ -188,6 +192,8 @@ export class Player {
     this.attackSign = init.side === "home" ? 1 : -1;
     this.isGK = init.slot === "GK" || init.position === "GK";
     this.preferredFoot = init.preferredFoot === "left" ? "L" : init.preferredFoot === "right" ? "R" : init.preferredFoot;
+    this.kickSwingRight = this.preferredFoot !== "L";
+    this.technique = kickTechnique(init.attrs);
     this.attrs = init.attrs;
     this.overall = init.overall;
     this.energy = new PlayerEnergy(init.attrs.stamina, init.attrs.balance, init.attrs.composure);
@@ -205,6 +211,7 @@ export class Player {
       sleeveStyle: init.appearance?.sleeveStyle ?? "short",
       bootStyle: init.appearance?.bootStyle ?? "",
     };
+    this.style = movementStyle(this.attrs, this.appearance.heightScale, this.isGK);
   }
 
   get radius(): number {

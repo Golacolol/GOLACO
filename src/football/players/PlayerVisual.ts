@@ -1513,7 +1513,7 @@ function animateTarget(player: Player, dt: number, _time: number): void {
   }
   if (player.hasBall && player.windUp > 0 && !player.sliding && player.kickTimer <= 0) {
     const lift = player.windUp;
-    const right = player.preferredFoot !== "L";
+    const right = player.kickSwingRight;
     poseLimbs({
       la:.48*lift, ra:-.44*lift,
       ll:(right ? -.2 : .65)*lift, rl:(right ? .65 : -.2)*lift,

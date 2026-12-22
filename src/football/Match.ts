@@ -1,3 +1,4 @@
+import { kickingRight, weakFootCost } from "./players/KickTechnique";
 import { OpeningCrests } from "./pitch/OpeningCrests";
 import { SIMULATION_IDLE_SECONDS } from "./SimulationControl";
 import { UserReceive, firstTimeAccuracy } from "./controls/UserReceive";
@@ -3354,8 +3355,8 @@ export class Match {
     const hold01 = clamp(holdPowerCurve(intent.passHold, 1.1), 0.12, 1);
     let delivery: PassType = passType;
     // Explicit chip, or through under heavy pressure → lofted chip over the closing man.
+    const press = computePressure(passer, this.opponentsOf(passer)).value;
     {
-      const press = computePressure(passer, this.opponentsOf(passer)).value;
       const human = !this.autoplay && passer === this.controlled;
       if (delivery === "chip") {
         /* already lofted */
@@ -3374,7 +3375,7 @@ export class Match {
     const touchScale = firstTouchKickScale(passer.firstTouchTimer) * firstTimeAccuracy(intent.firstTimeAge, align);
     const result = computePassError({
       distance,
-      pressure: computePressure(passer, this.opponentsOf(passer)).value,
+      pressure: press,
       bodyAlignment: align * touchScale,
       energy: passer.energy.value,
       attrs: passer.attrs,
@@ -3434,6 +3435,10 @@ export class Match {
     }
     // A longer loft leads the receiver further and widens the delivery error.
     const range = openingKick ? 0 : loftRange(intent);
+    const right = kickingRight(passer, this.ball, destX-passer.x, destZ-passer.z, intent.firstTimeAge !== undefined);
+    const cost = openingKick ? 0 : weakFootCost(passer, right, false, press);
+    result.angleError *= 1 + 2*cost;
+    result.powerError *= 1 + cost;
     const offset = rotate2(destX - passer.x + dir.x * 7 * range, destZ - passer.z + dir.z * 7 * range,
       result.angleError * (1 + 1.8 * range));
     destX = passer.x + offset.x;
@@ -3466,8 +3471,8 @@ export class Match {
     const execScale = clamp(1 + result.powerError / 22, 0.9, 1.1) * clamp(strengthScale, 0.92, 1.08);
     const modeNudge = clamp(this.tuning.passSpeedMultiplier, 0.92, 1.08);
     if (this.ball.y < 0.25) this.ball.y = 0.28;
-    const weight = wideOutlet ? clamp(execScale*modeNudge,.95,1.04) : execScale*modeNudge;
-    const loftVy = kick.vy * (wideOutlet ? 1 : execScale);
+    const weight = wideOutlet ? clamp(execScale*modeNudge,.95,1.04) : execScale*modeNudge*(1-.32*cost);
+    const loftVy = kick.vy * (wideOutlet ? 1 : execScale*(1-.32*cost));
     kickBall(this.ball, kick.vx * weight, kick.vz * weight, loftVy);
     // Instant directional passes have no hold phase. Show the delivered pace briefly.
     this.passFeedback = { player: passer, until: this.time + .32,
@@ -3475,7 +3480,7 @@ export class Match {
     if (delivery==="cross" || delivery==="long") {
       const quality = stat01(passer.attrs.crossing ?? passer.attrs.longPassing);
       const spin = delivery==="cross" ? .48+.55*quality : .16+.24*quality;
-      shapeFlight(this.ball,this.spinSign(passer)*spin,Math.hypot(destX-this.ball.x,destZ-this.ball.z));
+      shapeFlight(this.ball,(right ? 1 : -1)*spin,Math.hypot(destX-this.ball.x,destZ-this.ball.z));
     }
     this.stats.passApexSamples.push(BALL_RADIUS + (loftVy * loftVy) / (2 * BALL_GRAVITY));
     if (this.stats.passApexSamples.length > 800) {
@@ -3483,7 +3488,7 @@ export class Match {
     }
     this.clearOwner();
     // Plant after kick — can't remagnet / second-kick instantly.
-    passer.kickSwingRight = this.preferRightKickFoot(passer, kick.vx, kick.vz);
+    passer.kickSwingRight = right;
     passer.strike(0.48, loftVy > 3 ? "loft" : "pass", clamp(Math.hypot(this.ball.vx,this.ball.vz)/27,.16,1));
     passer.firstTouchTimer = Math.max(passer.firstTouchTimer, 0.12);
     // Release window: the ball is leaving the boot, so a marker standing on the passer cannot
@@ -3641,6 +3646,14 @@ export class Match {
         result.dy -= .32 * contact.redirect;
       }
     }
+    const right = contact?.right ?? kickingRight(passer,this.ball,goalX-passer.x,aim.x-passer.z);
+    // First-time contact has already accounted for foot, stretch and height.
+    if (!isHeader && !contact) {
+      const cost = weakFootCost(passer,right,true,this.pressure);
+      result.power *= 1-cost;
+      result.dx *= 1+2*cost;
+      result.dy *= 1+cost;
+    }
     const late = release && release.kind !== "clean";
     const creative = intent.creativeShot && release?.kind === "clean"
       ? creativeFinish(hold01, distGoal, aim.x, this.opponentsOf(passer).find(p=>p.isGK)?.z ?? 0, passer.z)
@@ -3671,7 +3684,7 @@ export class Match {
         : aimedLift;
     this.clearOwner();
     this.recordOffsidePhase(passer);
-    passer.kickSwingRight = contact?.right ?? (charged && passer.preferredFoot ? passer.preferredFoot==="R" : this.preferRightKickFoot(passer, dx, dz));
+    passer.kickSwingRight = right;
     passer.strike(0.36, "shot", release?.effort ?? clamp(power/30, .3, 1));
     passer.firstTouchTimer = Math.max(passer.firstTouchTimer, 0.1);
     this.shotTarget = null;
@@ -3691,7 +3704,7 @@ export class Match {
     if (!isHeader) {
       const technique = stat01(placed ? passer.attrs.finishing : passer.attrs.longShots);
       const spin = (creative ? creative.lift ? .12 : 1.1 : placed ? .86 : .62)*technique*clamp((dist-6)/13,0,1);
-      shapeFlight(this.ball,this.spinSign(passer)*spin,dist);
+      shapeFlight(this.ball,(right ? 1 : -1)*spin,dist);
     }
     this.shotKind = isHeader ? "header" : "open";
     this.incomingShot = true;
@@ -6494,8 +6507,9 @@ export class Match {
     for (const p of this.allPlayers()) {
       updateAttention(p,this.ball,this.possessing,this.opponentsOf(p),this.passTargetId===p.id,this.time,dt);
       p.passWindUp = p === this.possessing && !p.isGK && this.state !== FootballState.THROW_IN ? this.passCharge : 0;
-      if (p.passWindUp && this.passVector && !p.kickTimer) {
-        p.kickSwingRight = this.preferRightKickFoot(p,this.passVector.x,this.passVector.z);
+      if ((p.windUp || p.passWindUp) && p.hasBall && !p.kickTimer) {
+        const aim = p.passWindUp ? this.passVector : null;
+        p.kickSwingRight = kickingRight(p,this.ball,aim?.x ?? p.attackSign,aim?.z ?? 0);
       }
       if (p.cornerRally) {
         if (this.state !== FootballState.CORNER) p.cornerRally = undefined;

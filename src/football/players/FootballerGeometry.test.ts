@@ -14,10 +14,10 @@ beforeEach(() => {
 });
 afterEach(() => { vi.restoreAllMocks(); });
 
-function kitPlayer(keeper: boolean, shirt: string, skinTone = .55) {
+function kitPlayer(keeper: boolean, shirt: string, skinTone = .55, attrs: Partial<PlayerAttributes> = {}) {
   const p = new Player({ id: shirt, name: "Player", displayName: "Player", shirtNumber: 9,
     position: keeper ? "GK" : "ST", slot: keeper ? "GK" : "ST", side: "home",
-    appearance: {skinTone}, attrs: { stamina: 85 } as PlayerAttributes, overall: 72 });
+    appearance: {skinTone}, attrs: { stamina: 85, ...attrs } as PlayerAttributes, overall: 72 });
   p.mesh = createPlayerVisual(p, { shirt, shorts: "#223344", socks: "#bbee22", trim: "#ffa012" }, keeper).group;
   return p;
 }
@@ -106,6 +106,43 @@ describe("default footballer", () => {
     expect(colour(keeper, "forearm")).toBe("ff7700");
     expect(colour(keeper, "glove")).toBe("f9f9ed");
     expect(colour(player, "forearm")).toBe(colour(player, "face"));
+  });
+
+  it("animates distinct stride rhythms and arm widths at the same speed", () => {
+    const run = (strength: number) => {
+      const p = kitPlayer(false, "#223399", .55, {strength, agility:75, acceleration:75, pace:75});
+      p.vz = 7;
+      p.sprinting = true;
+      const rig = p.mesh!.userData.rig;
+      let cycles = 0;
+      for (let i=0; i<480; i++) {
+        const before = rig.leftLeg.rotation.x;
+        updatePlayerAnimation(p,1/60,i/60);
+        if (before < 0 && rig.leftLeg.rotation.x >= 0) cycles++;
+      }
+      return {cycles, spread:Math.abs(rig.leftArm.rotation.z)};
+    };
+    const quick = run(41), strong = run(99);
+    expect(quick.cycles).toBeGreaterThan(strong.cycles);
+    expect(quick.spread).toBeLessThan(strong.spread);
+  });
+
+  it("loads a longer backswing and rotates further for a power specialist", () => {
+    function swing(shotPower: number, finishing: number) {
+      const p = kitPlayer(false,"#223399",.55,{shotPower,finishing});
+      const rig = p.mesh!.userData.rig;
+      p.hasBall = true;
+      p.windUp = .6;
+      updatePlayerAnimation(p,1/60,0);
+      const load = rig.rightCalf.rotation.x;
+      p.strike(.36,"shot",1);
+      p.kickTimer = .36*.66;
+      updatePlayerAnimation(p,1/60,.12);
+      return {load, twist:Math.abs(rig.torso.rotation.y)};
+    }
+    const drive = swing(95,65), placed = swing(65,95);
+    expect(drive.load).toBeGreaterThan(placed.load);
+    expect(drive.twist).toBeGreaterThan(placed.twist);
   });
 
   it("plants the boots at turf level and keeps the head and shirt aligned during a sprint", () => {

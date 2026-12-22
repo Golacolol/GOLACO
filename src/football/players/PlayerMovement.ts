@@ -124,7 +124,11 @@ export function movePlayer(
   // Brake harder into a cut. Inertia still matters at full sprint.
   const dot = (player.vx * intent.x + player.vz * intent.z) / Math.max(0.01, prevSpeed);
   const braking = !hasIntent || (prevSpeed > 1 && dot < 0.45);
-  const response = accel * (braking ? 0.19 + 0.08 * stat01(balance) : 0.105);
+  // Personalise the first steps and planted cuts, leaving cruising speed alone.
+  const launch = 1 + (player.style.launch - 1) * Math.max(0, 1 - prevSpeed / 5);
+  const pivot = player.jockeying ? 1 : player.style.pivot;
+  const response = accel * (player.jockeying || !hasIntent ? 1 : braking ? pivot : launch) *
+    (braking ? 0.19 + 0.08 * stat01(balance) : 0.105);
   const blend = 1 - Math.exp(-response * dt);
   player.vx += (targetVx - player.vx) * blend;
   player.vz += (targetVz - player.vz) * blend;
@@ -143,7 +147,7 @@ export function movePlayer(
     const facingBefore = player.facing;
     if (hints.length) {
       applyFacingHints(player, hints, dt, {
-        turnMul: (extras?.turnMul ?? 1) * (hasIntent && !player.jockeying &&
+        turnMul: (extras?.turnMul ?? 1) * (hasIntent ? pivot : 1) * (hasIntent && !player.jockeying &&
           intent.x * Math.sin(facingBefore) + intent.z * Math.cos(facingBefore) < .35 ? 1.85 : 1),
         jockeying: player.jockeying,
       });

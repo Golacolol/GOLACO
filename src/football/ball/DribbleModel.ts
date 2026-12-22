@@ -94,7 +94,7 @@ export function stepDribble(ball: Ball, player: Player, pressureOrOpts: number |
   // longer exposed lead without making straight-line runs self-destruct.
   const ahead = Math.min(1.96,
     dribbleAhead(player.speed, control * 100, player.sprinting) *
-    (close ? .74 : 1) *
+    (close ? .74 : player.style.touchReach) *
     (1 + dash * .32));
   const motion = clamp((player.speed - 2) / 4, 0, 1) * (close ? .2 : .65);
   const stride = normalize2(fx * (1-motion) + motion * player.vx / Math.max(1,player.speed),
@@ -179,7 +179,7 @@ export function stepDribble(ball: Ball, player: Player, pressureOrOpts: number |
       // Integrate exponential turf drag backwards so the next foot meets
       // the rolling ball about 70 cm in front at the end of the stride.
       const burst = clamp((player.speed-5.3)/3.7,0,1);
-      const duration = (.39 + burst*.25 + dash*.055) * (1-.18*pressure);
+      const duration = (.39 + burst*.25 + dash*.055) * (1-.18*pressure) * player.style.touchTime;
       const impulse = dragRate / (1-Math.exp(-dragRate*duration));
       const forward = (player.speed*duration + .72-lead)*impulse;
       const lateral = -dx*stride.z + dz*stride.x;
@@ -211,7 +211,7 @@ export function stepDribble(ball: Ball, player: Player, pressureOrOpts: number |
   if (player.touchTimer <= 0) {
     // Short steps for close control, longer unprotected strides on a burst.
     player.touchTimer = close ? .16 + (1 - drib) * .06
-      : touchInterval(player.speed) * .92 * (1 + dash * .19);
+      : touchInterval(player.speed) * player.style.touchTime * .92 * (1 + dash * .19);
     const aheadDistance = (ball.x-player.x)*stride.x + (ball.z-player.z)*stride.z;
     const nextReach = aheadDistance > 0 ? Math.max(reach + .35, ahead + .34) : reach + .35;
     if (player.distTo(ball.x, ball.z) > nextReach) return "loose";

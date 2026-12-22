@@ -262,39 +262,46 @@ function footballAction(r,name,t,side=1,gather=0,height=1.05){
 }
 // Blend from the current stride into a loaded support leg. At release the
 // swinging boot is already ahead of the hip, in time with the ball impulse.
-function strikePose(r,right,kind,effort,progress,loading){
+function strikePose(p,r,kind,effort,progress,loading){
+  const right=p.kickSwingRight
+  const weak=p.preferredFoot && (p.preferredFoot==='R')!==right ? 1 : 0
+  const {drive,delivery,placement}=p.technique
+  // A compact weak-side swing uses a deeper plant and an extended balancing arm.
+  const style=kind==='shot'?drive:delivery
+  const arc=1+.18*style-.13*weak
+  const open=kind==='shot'?.09+.055*placement:kind==='loft'?.39-.09*delivery:.88-.11*delivery
   const pass=kind==='pass', loft=kind==='loft', side=right?1:-1
   const t=progress
   const weight=loading ? fr.smoothstep(effort,0,.38) : 1-fr.smoothstep(t,.48,1)
   const follow=loading ? 0 : fr.smoothstep(t,0,.34)*(1-fr.smoothstep(t,.44,.96))
   const wind=loading ? effort : 0
   const mix=(a,b)=>fr.lerp(a,b,weight)
-  const push=(pass ? .19 : loft ? .49 : .68)*(.45+.55*effort)
-  const lean=loft?-.07:pass?.10:.14+.12*effort
-  const twist=side*((pass?.21:.38)*wind-(.08+push*.55)*follow)
+  const push=(pass ? .19 : loft ? .49 : .68)*(.45+.55*effort)*arc
+  const lean=(loft?-.07:pass?.10:.14+.12*effort)+.035*style-.025*weak
+  const twist=side*((pass?.21:.38)*wind*arc-(.08+push*.55)*follow+.055*weak)
   r.torso.rotation.x=mix(r.torso.rotation.x,lean)
   r.torso.rotation.y=mix(r.torso.rotation.y,twist)
   r.torso.rotation.z=mix(r.torso.rotation.z,side*(.09+.06*effort))
   r.head.rotation.x=mix(r.head.rotation.x,.12-lean-.17*follow)
   r.head.rotation.y=mix(r.head.rotation.y,-.8*twist)
-  r.bodyRoot.position.x=mix(r.bodyRoot.position.x,-side*(.038+.022*effort))
-  const knee=.35+.18*effort-.18*follow
+  r.bodyRoot.position.x=mix(r.bodyRoot.position.x,-side*(.038+.022*effort+.012*weak))
+  const knee=.35+.18*effort-.18*follow+.07*weak+.035*style
   // Keep the support sole level as the knee flexes.
   r.bodyRoot.position.y=mix(r.bodyRoot.position.y,.81*(Math.cos(knee*.5)-1))
   for(const name of ['left','right']){
     const sign=name==='right'?1:-1, swing=sign===side
     const leg=r[name+'Leg'],calf=r[name+'Calf'],foot=ankle(calf)
-    const bend=swing?.24+(pass?.42:1.05)*wind+.24*follow:knee
-    const pitch=swing?(loading?.48*wind:-.48-push*follow):-bend*.47
+    const bend=swing?.24+(pass?.42:1.05)*wind*arc+.24*follow:knee
+    const pitch=swing?(loading?.48*wind*arc:-.48-push*follow):-bend*.47
     leg.rotation.x=mix(leg.rotation.x,pitch)
     calf.rotation.x=mix(calf.rotation.x,bend)
     leg.rotation.z=mix(leg.rotation.z,swing?sign*(.11*wind-.08*follow):-sign*.064)
     foot.rotation.x=mix(foot.rotation.x,swing?(pass?.08:loft?-.12:.31)-.57*wind:-pitch-bend)
-    foot.rotation.y=mix(foot.rotation.y,swing?sign*(pass?.88:loft?.39:.09):0)
+    foot.rotation.y=mix(foot.rotation.y,swing?sign*open:-sign*(.055+.045*weak))
     foot.rotation.z=mix(foot.rotation.z,-leg.rotation.z)
     const arm=r[name+'Arm']
     arm.rotation.x=mix(arm.rotation.x,(swing?1:-1)*(.58*follow-.42*wind))
-    arm.rotation.z=mix(arm.rotation.z,sign*(.23+(swing?.22:.54)*effort))
+    arm.rotation.z=mix(arm.rotation.z,sign*(.23+(swing?.22:.54+.15*weak)*effort))
     r[name+'Fore'].rotation.x=mix(r[name+'Fore'].rotation.x,-.47-.21*effort)
   }
 }
@@ -332,7 +339,8 @@ function carryPose(p,r){
 }
 function locomotion(p,r,dt){
   const blend=fr.smoothstep(p.speed,1.8,3.15)
-  const rate=fr.lerp(fr.clamp(p.speed/1.30,.55,1.55),fr.clamp(p.speed/1.94,1.26,2.02),blend)
+  const style=p.style
+  const rate=fr.lerp(1,style.cadence,blend)*fr.lerp(fr.clamp(p.speed/1.30,.55,1.55),fr.clamp(p.speed/1.94,1.26,2.02),blend)
   let phase=((steps.get(p)??0)+dt*rate)%1
   if(p.hasBall && p.touchTimer>0 && p.touchTimer<.32){
     // Aim the next swing at contact without resetting the current stride.
@@ -361,9 +369,17 @@ function locomotion(p,r,dt){
   const burst=fr.smoothstep(p.speed,4,8)
   r.torso.rotation.x+=burst*(p.hasBall?.045:.09)
   r.head.rotation.x-=burst*.07
+  const posture=blend*style.forwardLean
+  r.torso.rotation.x+=posture
+  r.head.rotation.x-=posture*.8
+  for(const side of ['left','right']){
+    const arm=r[side+'Arm'].rotation
+    arm.x+=(arm.x-.135)*(style.armDrive-1)*blend
+    arm.z+=(side==='left'?-1:1)*style.armSpread*blend
+  }
   r.head.rotation.y+=p.lookYaw
   const yaw=Math.sin(p.facing-p.prevFacing)/Math.max(.001,dt)
-  const lean=fr.clamp(-yaw*p.speed*.009,-.24,.24)
+  const lean=fr.clamp(-yaw*p.speed*.009*style.bank,-.24,.24)
   p.turnLean+=(lean-p.turnLean)*(1-Math.exp(-dt*9))
   r.torso.rotation.z+=p.contactLean+p.turnLean
   r.head.rotation.z-=.62*p.turnLean
@@ -442,14 +458,14 @@ export function applyStudioMotion(p,r,dt){
     if(!p.handRelease&&p.kickDuration>0) {
       const t=1-p.kickTimer/p.kickDuration
       if(p.speed>.5) locomotion(p,r,dt)
-      strikePose(r,p.kickSwingRight,p.strikeKind,p.strikeEffort,t,false)
+      strikePose(p,r,p.strikeKind,p.strikeEffort,t,false)
     }
     return
   }
   if(p.hasBall&&(p.windUp>0||p.passWindUp>0)){
     if(p.speed>.5) locomotion(p,r,dt)
     const shot=p.windUp>0
-    strikePose(r,shot?p.preferredFoot!=='L':p.kickSwingRight,shot?'shot':p.passWindUp>.65?'loft':'pass',
+    strikePose(p,r,shot?'shot':p.passWindUp>.65?'loft':'pass',
       shot?Math.min(1,p.windUp*1.65):p.passWindUp,0,true)
     return
   }
