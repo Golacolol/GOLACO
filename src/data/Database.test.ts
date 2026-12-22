@@ -63,3 +63,17 @@ it("keeps a career score when a fixture moves without copying it to the return l
   expect(db.fixtures.find(f => f.id === match.id)).toMatchObject({date: match.date, played: true, homeScore: 4, awayScore: 1});
   expect(db.fixtures.find(f => f.id === reverse.id)).toEqual(reverse);
 });
+
+it("resolves club overrides before automatic ratings without changing another club's player",()=>{
+  const db = new GameDatabase();
+  const player = {id:"one",name:"One",displayName:"One",primaryPosition:"CM" as const,secondaryPositions:[],
+    pace:66,passing:70,longPassing:74,vision:75,control:60,dribbling:66,shooting:60,
+    finishing:61,shotPower:68,longShots:64,defending:58,strength:64,stamina:70,composure:66};
+  db.players.set(player.id,player);
+  const club: TeamMembership = {playerId:"one",teamId:"a",shirtNumber:8,squadRole:"FIRST_TEAM"};
+  const adjusted = db.resolveSquadPlayer({...club,teamId:"b",ratingOverride:{pace:90,passing:88,overall:82}});
+  expect(adjusted.attrs).toMatchObject({pace:90,acceleration:90,crossing:81,overall:82});
+  expect(db.resolveSquadPlayer(club).attrs).toMatchObject({pace:66,acceleration:66,crossing:72});
+  expect(db.resolveSquadPlayer({...club,ratingOverride:{pace:90,acceleration:74}}).attrs.acceleration).toBe(74);
+  expect(player).not.toHaveProperty("acceleration");
+});

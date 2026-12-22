@@ -1,6 +1,6 @@
 import type { TableMatchConfig } from "../football/table/TableSetup";
 import type { FlickMatchConfig } from "../football/flick/FlickSetup";
-import { fitGameTitle } from "./GameTitle";
+import { fitGameTitle, setGameTitle } from "./GameTitle";
 import type { Match } from "../football/Match";
 
 export type PauseView = "root";
@@ -19,6 +19,7 @@ export class PauseMenu {
   selected = 0;
   view: PauseView = "root";
   items: PauseItem[] = [];
+  menuTitle = "";
   note = "";
   audioEnabled = true;
   onscreenControls = false;
@@ -70,7 +71,7 @@ export class PauseMenu {
     this.root.innerHTML = `
       <div class="pause-card">
         <div class="pause-brand" aria-label="GOLAÇO SOCCER">
-          <span class="title-line">GOLAÇO<span class="title-emoji" aria-hidden="true">⚽️</span>SOCCER</span>
+          <span class="title-line"></span>
         </div>
         ${this.note ? `<p class="pause-note">${this.note}</p>` : ""}
         ${shortcuts.length ? `<div class="pause-quick ${flick || table ? "flick-quick" : ""}" role="group" aria-label="${flick ? "Flickball" : table ? "Foosball" : "Player"} settings">
@@ -90,6 +91,7 @@ export class PauseMenu {
       </div>
     `;
     const brand = this.root.querySelector<HTMLElement>(".pause-brand")!;
+    setGameTitle(brand,this.menuTitle);
     const fit = () => fitGameTitle(brand);
     this.titleObserver?.disconnect();
     fit();

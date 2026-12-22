@@ -4373,6 +4373,12 @@ td, th { border-bottom: 1px solid #234; padding: 6px; }
   border-color: var(--gold) !important;
   background: rgba(0, 122, 61, 0.4) !important;
 }
+.settings-section #menu-title {
+  display: block; width: 100%; min-width: 0; box-sizing: border-box;
+  padding: 8px; margin-top: 4px; border: 1px solid #496556; border-radius: 5px;
+  background: #0c1f14; color: var(--paper); font-size: 16px;
+}
+.settings-section #menu-title:focus { outline: 2px solid var(--gold); }
 .options-body {
   max-height: min(62vh, 560px);
   overflow: auto;

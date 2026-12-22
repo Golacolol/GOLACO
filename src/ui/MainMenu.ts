@@ -1,6 +1,6 @@
 import { matchOptionLabel } from "./MatchOptionLabel";
 import { MenuDialDrag } from "./MenuDialDrag";
-import { fitGameTitle } from "./GameTitle";
+import { fitGameTitle, setGameTitle } from "./GameTitle";
 import type { StadiumRecord, TeamRecord, FixtureRecord, EnglishLeague } from "../data/schema";
 import { clampWeatherForTime, weatherChoicesAt, LIGHTING_CHOICES, type LightingChoice, type WeatherChoice } from "../football/environment/Environment";
 import { MATCH_LEVELS, type MatchLevel, type GameplayMode } from "../football/gameplay/GameplayTuning";
@@ -45,6 +45,7 @@ export type MenuPanel = "menu" | "league" | "fixtures" | "database" | "predictio
 export type MenuPlayMode = GameplayMode | "LEAGUE";
 
 export interface MainMenuView {
+  menuTitle?: string;
   timeOfDay: LightingChoice;
   weather?: WeatherChoice;
   gameplayMode: GameplayMode;
@@ -180,7 +181,7 @@ export class MainMenu {
       <div class="menu-shell ${embed ? "panel-open" : ""}">
         <div class="menu-hero">
           <div class="menu-hero-stack">
-            <h1><span class="title-line">GOLAÇO<span class="title-emoji" aria-hidden="true">⚽️</span>SOCCER</span></h1>
+            <h1><span class="title-line"></span></h1>
             <div class="club-wrap">
               <div class="club-meta" style="${clubBadgeStyle(club.team)}">
                 ${teamBadgeHtml(club.team, { className: "club-crest", size: 52 })}
@@ -288,6 +289,7 @@ export class MainMenu {
         </div>
       </div>
     `;
+    setGameTitle(this.root.querySelector<HTMLElement>(".menu-hero h1")!,view.menuTitle);
     this.fadePanel = false;
     this.bindPointer();
     const venues = new Map<string,StadiumRecord>();

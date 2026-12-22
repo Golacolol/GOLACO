@@ -275,12 +275,12 @@ function ratingsHtml(sp: SquadPlayer, editing: boolean): string {
     return EDIT_STAT_GROUPS.map((group) => {
       const fields = group.fields
         .map((field) => {
-          const raw = sp.attrs[field.key];
+          // The editor writes the base record, never copy a club override into it.
           const stored = (sp.player as PlayerAttributes)[field.key];
           const value =
             field.optional && (stored === undefined || stored === null)
               ? ""
-              : String(typeof raw === "number" ? raw : stored ?? "");
+              : String(stored ?? sp.attrs[field.key] ?? "");
           const ph = field.optional ? ` placeholder="auto"` : "";
           return `<label class="player-card-stat">${field.label}<input data-edit-stat="${field.key}" type="number" min="1" max="100" value="${escapeAttr(value)}"${ph} /></label>`;
         })

@@ -193,7 +193,7 @@ export class TouchControls {
     }
     const trigger = title.querySelector<HTMLElement>(".title-line") ?? title;
     trigger.setAttribute("role", "button");
-    trigger.setAttribute("aria-label", "GOLAÇO Soccer, toggle fullscreen");
+    trigger.setAttribute("aria-label", (title.getAttribute("aria-label") || "GOLAÇO Soccer") + ", toggle fullscreen");
     trigger.tabIndex = 0;
     this.titleBinding = new AbortController();
     const { signal } = this.titleBinding;

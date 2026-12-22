@@ -22,7 +22,7 @@ const stadium = (id: string, name: string): StadiumRecord =>
   ({ id, name, capacity: 18000 }) as unknown as StadiumRecord;
 
 describe("MainMenu LEAGUE mode button", () => {
-  function paint(showLeague: boolean, extra: TeamRecord[] = []): MainMenu {
+  function paint(showLeague: boolean, extra: TeamRecord[] = [], menuTitle?: string): MainMenu {
     const home = team("home", "Home", "HOM");
     const away = team("away", "Away", "AWY");
     const ground = stadium("home_park", "Home Park");
@@ -53,6 +53,7 @@ describe("MainMenu LEAGUE mode button", () => {
     const host = document.createElement("div");
     const menu = new MainMenu(host);
     const view: MainMenuView = {
+      menuTitle,
       timeOfDay: "EVENING",
       gameplayMode: "REAL",
       playMode: "REAL",
@@ -64,6 +65,19 @@ describe("MainMenu LEAGUE mode button", () => {
     menu.render(fixture, home, away, view, { team: home, homeGround: ground, matchGround: ground, teams: [home, away, ...extra] }, db);
     return menu;
   }
+
+  it("renders the custom title as text and leaves the tab alone",()=>{
+    const tab = document.title;
+    const menu = paint(false,[],"Argyle & <City>");
+    const title = menu.root.querySelector(".menu-hero h1 .title-line")!;
+    menu.dispose();
+    expect(title.textContent).toBe("Argyle & <City>");
+    expect(title.childElementCount).toBe(0);
+    expect(document.title).toBe(tab);
+    const original = paint(false);
+    expect(original.root.querySelector(".title-emoji")).not.toBeNull();
+    original.dispose();
+  });
 
   it("remeasures after fullscreen settles and carries the menu height into fixtures", () => {
     const viewport = Object.assign(new EventTarget(), { height: 320, scale: 1 });

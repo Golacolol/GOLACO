@@ -1,7 +1,7 @@
 /** @vitest-environment jsdom */
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { SettingsMenu } from "./Settings";
-import { DEFAULT_SETTINGS } from "../core/SaveManager";
+import { DEFAULT_SETTINGS, SaveManager } from "../core/SaveManager";
 
 it("saves extra match sounds separately from master audio",()=>{
   const menu=new SettingsMenu(document.createElement("div"));
@@ -131,4 +131,29 @@ it("defaults to Home and keeps a new simulation side across tabs", () => {
   menu.root.querySelector<HTMLButtonElement>('[data-options-tab="controls"]')!.click();
   expect(menu.root.querySelector("#player-side")).toBeNull();
   expect(menu.read().simulationSide).toBe("away");
+});
+
+it("persists a custom menu title across settings tabs and restores the default when cleared",()=>{
+  const menu = new SettingsMenu(document.createElement("div"));
+  const store = new Map<string,string>();
+  vi.stubGlobal("localStorage",{getItem:(k:string)=>store.get(k),setItem:(k:string,v:string)=>store.set(k,v)});
+  const save = new SaveManager();
+  try {
+    menu.render(DEFAULT_SETTINGS,[],{section:"display"});
+    const title = () => menu.root.querySelector<HTMLInputElement>("#menu-title")!;
+    expect(menu.root.querySelector(".settings-section input")).toBe(title());
+    expect(title().maxLength).toBe(36);
+    title().value = "  Home   Park FC  ";
+    menu.root.querySelector<HTMLButtonElement>('[data-options-tab="player"]')!.click();
+    Object.assign(save.data.settings,menu.read());
+    save.save();
+    const loaded = new SaveManager().data.settings;
+    expect(loaded.menuTitle).toBe("Home Park FC");
+    menu.render(loaded,[],{section:"display"});
+    expect(title().value).toBe("Home Park FC");
+    title().value="  ";
+    expect(menu.read().menuTitle).toBe("");
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });

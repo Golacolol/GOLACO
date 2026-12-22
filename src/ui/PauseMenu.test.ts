@@ -85,3 +85,13 @@ it("puts match shortcuts above Resume without changing the default selection", (
   menu.render(null);
   expect(menu.root.querySelector(".pause-quick")).toBeNull();
 });
+
+it("keeps the custom pause title when the shortcuts redraw",()=>{
+  const menu = new PauseMenu(document.createElement("div"));
+  menu.menuTitle = "Cornish Football";
+  menu.render(null);
+  menu.render({} as Match);
+  const brand = menu.root.querySelector(".pause-brand")!;
+  expect(brand.getAttribute("aria-label")).toBe("Cornish Football");
+  expect(brand.querySelector(".title-line")?.textContent).toBe("Cornish Football");
+});

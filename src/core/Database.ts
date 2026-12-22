@@ -9,7 +9,7 @@ import type {
   TeamMembership,
   TeamRecord,
 } from "../data/schema";
-import { applyOverride, deriveOverall, resolveAttributes } from "../football/players/PlayerStats";
+import { resolvePlayerRatings } from "../football/players/PlayerStats";
 import type { SaveManager } from "./SaveManager";
 import { DEFAULT_TEAM_ID } from "../football/constants";
 import { applyMiTeamToDb } from "../football/miteam/MiTeam";
@@ -459,13 +459,12 @@ export class GameDatabase {
 
   resolveSquadPlayer(membership: TeamMembership): SquadPlayer {
     const player = this.getPlayer(membership.playerId);
-    const attrs = applyOverride(resolveAttributes(player), membership.ratingOverride);
-    const overall = membership.ratingOverride?.overall ?? deriveOverall(player.primaryPosition, attrs);
+    const attrs = resolvePlayerRatings(player, membership.ratingOverride);
     return {
       player,
       membership,
-      attrs: { ...player, ...attrs, overall },
-      overall,
+      attrs,
+      overall: attrs.overall,
       shirtNumber: membership.shirtNumber,
     };
   }

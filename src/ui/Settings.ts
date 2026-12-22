@@ -1,3 +1,4 @@
+import { cleanMenuTitle, MENU_TITLE_LIMIT } from "./GameTitle";
 import { matchOptionLabel } from "./MatchOptionLabel";
 import { isTableLayout, TABLE_FORMATS } from "../football/table/TableLayouts";
 import { bindTimeWeatherSelects, weatherOptionsHtml } from "./MatchSetup";
@@ -357,6 +358,15 @@ export class SettingsMenu {
         return `
         <section class="settings-section">
           <h3>Display</h3>
+          <label>Menu title
+            <input id="menu-title" type="text" maxlength="${MENU_TITLE_LIMIT}" placeholder="GOLAÇO SOCCER" autocomplete="off" spellcheck="false" />
+          </label>
+          <p class="hint">Shown on the main and pause menus. Clear the field and save to restore the original title.</p>
+          <label>Title font
+            <select id="title-font">
+              ${TITLE_FONTS.map((f) => `<option value="${f.id}" ${settings.titleFont === f.id ? "selected" : ""} style="font-family:${f.family}">${f.label}</option>`).join("")}
+            </select>
+          </label>
           <label>Graphics
             <select id="gfx">
               ${["LOW", "MEDIUM", "HIGH", "VERY_HIGH"].map((g) => `<option ${settings.graphicsPreset === g ? "selected" : ""}>${g}</option>`).join("")}
@@ -390,11 +400,6 @@ export class SettingsMenu {
           <label class="settings-range">Zoom
             <input id="camera-zoom" type="range" min="70" max="185" step="5" value="${Math.round(clampZoomPercent(settings.cameraZoom))}" />
             <span class="settings-range-value" data-camera-zoom>${Math.round(clampZoomPercent(settings.cameraZoom))}%</span>
-          </label>
-          <label>Title font
-            <select id="title-font">
-              ${TITLE_FONTS.map((f) => `<option value="${f.id}" ${settings.titleFont === f.id ? "selected" : ""} style="font-family:${f.family}">${f.label}</option>`).join("")}
-            </select>
           </label>
           <label>Stadium &amp; team name font
             <select id="club-name-font">
@@ -461,6 +466,13 @@ export class SettingsMenu {
     const time = root.querySelector<HTMLSelectElement>("#tod");
     const weather = root.querySelector<HTMLSelectElement>("#weather");
     if (time && weather) bindTimeWeatherSelects(time,weather);
+    const title = root.querySelector<HTMLInputElement>("#menu-title");
+    if (title) {
+      title.value = cleanMenuTitle(_settings.menuTitle);
+      title.addEventListener("keydown", e => {
+        if (e.key !== "Escape") e.stopPropagation();
+      });
+    }
     root.querySelector("#title-font")?.addEventListener("change", (e) => {
       applyTitleFont((e.target as HTMLSelectElement).value);
     });
@@ -674,6 +686,8 @@ export class SettingsMenu {
     if (track) out.trackMode = track.value as SavedSettings["trackMode"];
     if (root.querySelector("#camera-zoom")) out.cameraZoom = readCameraZoom(root);
     if (root.querySelector("#ball-scale")) out.ballScale = readBallScale(root);
+    const title = root.querySelector<HTMLInputElement>("#menu-title");
+    if (title) out.menuTitle = cleanMenuTitle(title.value);
     const titleFont = root.querySelector("#title-font") as HTMLSelectElement | null;
     if (titleFont) out.titleFont = titleFont.value;
     const clubNameFont = root.querySelector("#club-name-font") as HTMLSelectElement | null;

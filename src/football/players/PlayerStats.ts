@@ -231,7 +231,7 @@ export interface ResolveResult {
 }
 
 function roundStat(n: number): number {
-  return Math.round(clamp(n, 1, 100));
+  return Number.isFinite(n) ? Math.round(clamp(n, 1, 100)) : 60;
 }
 
 function blend(...parts: number[]): number {
@@ -343,11 +343,20 @@ export function applyOverride(base: PlayerAttributes, override?: RatingOverride)
   for (const key of Object.keys(override) as (keyof RatingOverride)[]) {
     if (key === "overall") continue;
     const value = override[key];
-    if (typeof value === "number") {
+    if (typeof value === "number" && Number.isFinite(value)) {
       (next as Record<string, number | undefined>)[key] = roundStat(value);
     }
   }
   return next;
+}
+
+/** Apply team-specific facts before inferring missing ratings. Never write
+ * inferred values or a club's overrides back into the base player record. */
+export function resolvePlayerRatings(player: PlayerRecord, override?: RatingOverride): PlayerRecord & { overall: number } {
+  const attrs = resolveAttributes({ ...applyOverride(player, override), primaryPosition: player.primaryPosition });
+  const overall = typeof override?.overall === "number" && Number.isFinite(override.overall)
+    ? roundStat(override.overall) : deriveOverall(player.primaryPosition,attrs);
+  return { ...player, ...attrs, overall };
 }
 
 function attr(source: PlayerAttributes, key: keyof PlayerAttributes): number {

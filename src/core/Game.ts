@@ -1,3 +1,4 @@
+import { fitGameTitle, setGameTitle } from "../ui/GameTitle";
 import { setPlayerImages } from "../ui/Portrait";
 import * as THREE from "three";
 import { AppState } from "./AppState";
@@ -31,7 +32,7 @@ import { Stadium } from "../football/stadium/Stadium";
 import { createPlayerVisual } from "../football/players/PlayerVisual";
 import { DEFAULT_PLAYER_MODEL, preloadPlayerModels } from "../football/players/PlayerModelLoader";
 import { Player } from "../football/players/Player";
-import { applyPhysicalToAppearance, deriveOverall } from "../football/players/PlayerStats";
+import { applyPhysicalToAppearance, resolvePlayerRatings } from "../football/players/PlayerStats";
 import { applyClubNameAppearance, applyTitleFont } from "../ui/TitleFonts";
 import { setInfoOverlaysEnabled } from "../ui/infoOverlays";
 import { MainMenu } from "../ui/MainMenu";
@@ -663,6 +664,12 @@ export class Game {
       }
       if (this.settings.isEmbedded && this.menu.optionsSection) {
         this.menu.optionsSection = this.settings.section;
+        const heading = this.menu.root.querySelector<HTMLElement>(".menu-hero h1");
+        if (heading) {
+          setGameTitle(heading,next.menuTitle);
+          fitGameTitle(heading);
+          void document.fonts?.ready.then(() => { if (heading.isConnected) fitGameTitle(heading); });
+        }
       }
     }
     if (this.appState === AppState.TEAM_EDITOR) this.teams.apply(this.db);
@@ -819,6 +826,7 @@ export class Game {
       this.menu.predictionsViewWeek,
     );
     this.menu.render(f, this.db.getTeam(f.homeTeamId), this.db.getTeam(f.awayTeamId), {
+      menuTitle: saved.menuTitle,
       timeOfDay: saved.timeOfDay,
       weather: saved.weather,
       level: saved.gameplayMode === "TABLE" ? saved.tableDifficulty :
@@ -1537,7 +1545,7 @@ export class Game {
       if (value == null) delete (player as unknown as Record<string, unknown>)[key];
       else (player as unknown as Record<string, number>)[key] = value;
     }
-    player.overall = deriveOverall(player.primaryPosition, player);
+    player.overall = resolvePlayerRatings(player).overall;
     const teamId = edit.teamId || this.charTeamId;
     for (const m of this.db.memberships) {
       if (m.playerId === edit.playerId && (!teamId || m.teamId === teamId)) {
@@ -2227,6 +2235,7 @@ export class Game {
     if (this.match) this.match.manualSwap = !!this.save.data.settings.manualSwap;
     if (this.match) this.match.userOwnRuns = !!this.save.data.settings.userOwnRuns;
     this.syncPresentationSettings();
+    this.pause.menuTitle = this.save.data.settings.menuTitle;
     this.pause.render(this.match, this.flickMatch?.config, this.tableMatch?.config, this.soccer?.engine);
   }
 

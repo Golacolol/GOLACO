@@ -42,7 +42,7 @@ import {
 import { kitsClash, resolveMatchKits, pickTeamKit, teamHomeKit, teamResolvedAwayKit } from "../football/teams/KitClash";
 import {
   applyPhysicalToAppearance,
-  deriveOverall,
+  resolvePlayerRatings,
   listProfileAttrSpokes,
 } from "../football/players/PlayerStats";
 import type { PlayerCardTeamContext } from "./playerCardShared";
@@ -2846,9 +2846,9 @@ export class CharacterSelect {
       }
       sp.membership.shirtNumber = edit.shirtNumber;
       sp.shirtNumber = edit.shirtNumber;
-      sp.attrs = { ...sp.attrs, ...sp.player };
-      sp.overall = deriveOverall(sp.player.primaryPosition, sp.attrs);
-      sp.attrs = { ...sp.attrs, overall: sp.overall };
+      const attrs = resolvePlayerRatings(sp.player,sp.membership.ratingOverride);
+      sp.attrs = attrs;
+      sp.overall = attrs.overall;
     };
     for (const sp of this.players) patch(sp);
     for (const row of this.xi) patch(row.player);

@@ -460,6 +460,8 @@ describe("character select", () => {
     name.value = "Ryan Hardie Esq";
     name.dispatchEvent(new Event("input", { bubbles: true }));
     const pace = view.root.querySelector<HTMLInputElement>('[data-edit-stat="pace"]');
+    const accel = view.root.querySelector<HTMLInputElement>('[data-edit-stat="acceleration"]')!;
+    accel.value = "";
     if (pace) {
       pace.value = "91";
       pace.dispatchEvent(new Event("input", { bubbles: true }));
@@ -479,6 +481,8 @@ describe("character select", () => {
     if (pace) expect(edit.stats.pace).toBe(91);
     expect(view.current().player.name).toBe("Ryan Hardie Esq");
     if (pace) expect(view.current().player.pace).toBe(91);
+    expect(view.current().player.acceleration).toBeUndefined();
+    expect(view.current().attrs.acceleration).toBe(91);
     expect(view.root.querySelector(".player-card-edit-panel")).toBeNull();
     expect(view.root.querySelector('[data-char="card-edit"]')?.textContent).toBe("EDIT");
   });

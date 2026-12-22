@@ -1,3 +1,4 @@
+import { cleanMenuTitle } from "../ui/GameTitle";
 import { isTableLayout, type TableLayoutId } from "../football/table/TableLayouts";
 import { MATCH_LEVELS, type MatchLevel } from "../football/gameplay/GameplayTuning";
 import { DEFAULT_KEY_BINDINGS, mergeKeyBindings, type KeyBindings } from "../football/controls/KeyBindings";
@@ -57,6 +58,7 @@ export interface SavedSettings extends MatchNotifications {
   weather: import("../football/environment/Environment").WeatherChoice;
   kickOffTime: string;
   defaultTeamId: string;
+  menuTitle: string;
   titleFont: string;
   clubNameFont: string;
   clubNameGlow: boolean;
@@ -189,6 +191,7 @@ export const DEFAULT_SETTINGS: SavedSettings = {
   weather: "FORECAST",
   kickOffTime: DEFAULT_KICK_OFF_TIME,
   defaultTeamId: DEFAULT_TEAM_ID,
+  menuTitle: "",
   titleFont: DEFAULT_TITLE_FONT,
   clubNameFont: DEFAULT_CLUB_NAME_FONT,
   clubNameGlow: DEFAULT_CLUB_NAME_GLOW,
@@ -258,6 +261,7 @@ export class SaveManager {
       const rawSettings = (parsed.settings ?? {}) as Partial<SavedSettings> & { hudPlayerRings?: boolean };
       const settings = { ...DEFAULT_SETTINGS, ...rawSettings, keyBindings: mergeKeyBindings(rawSettings.keyBindings) };
       if (!rawSettings.flickWallsChosen) settings.flickWalls = true;
+      settings.menuTitle = cleanMenuTitle(settings.menuTitle);
       if (settings.titleFont === "anton") settings.titleFont = DEFAULT_TITLE_FONT;
       if (!("homeHudRing" in rawSettings) && rawSettings.hudPlayerRings) {
         settings.homeHudRing = true;

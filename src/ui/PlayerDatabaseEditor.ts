@@ -2,8 +2,7 @@ import type { GameDatabase, SquadPlayer } from "../core/Database";
 import type { TeamMembership } from "../data/schema";
 import {
   applyPhysicalToAppearance,
-  deriveOverall,
-  resolveAttributes,
+  resolvePlayerRatings,
 } from "../football/players/PlayerStats";
 import { nextProfileStatsMode, type ProfileStatsMode } from "./ProfileHex";
 import { listPlayerImages, uploadPlayerImage } from "./playerImages";
@@ -227,13 +226,12 @@ export class PlayerDatabaseEditor {
       shirtNumber: 0,
       squadRole: "FIRST_TEAM",
     };
-    const attrs = resolveAttributes(player);
-    const overall = deriveOverall(player.primaryPosition, attrs);
+    const attrs = resolvePlayerRatings(player);
     return {
       player,
       membership,
-      attrs: { ...player, ...attrs, overall },
-      overall,
+      attrs,
+      overall: attrs.overall,
       shirtNumber: 0,
     };
   }
@@ -434,7 +432,7 @@ export class PlayerDatabaseEditor {
       if (value == null) delete (player as unknown as Record<string, unknown>)[key];
       else (player as unknown as Record<string, number>)[key] = value;
     }
-    player.overall = deriveOverall(player.primaryPosition, player);
+    player.overall = resolvePlayerRatings(player).overall;
     if (edit.teamId) {
       for (const m of db.memberships) {
         if (m.playerId === edit.playerId && m.teamId === edit.teamId) {
