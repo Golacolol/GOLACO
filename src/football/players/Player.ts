@@ -103,6 +103,11 @@ export class Player {
   reception: import("../ai/PlayerPerception").Reception | null = null;
   tackleCooldown = 0;
   pokeTimer = 0;
+  pokeDuration = .32;
+  pokeAcross = 0;
+  pokeForward = 0;
+  slideReadiness = .7;
+  slideRecoveryScale = 1;
   contactLean = 0;
   challenge: import("./Duel").Challenge | null = null;
   stumble = 0;

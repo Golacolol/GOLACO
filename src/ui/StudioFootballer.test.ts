@@ -216,3 +216,17 @@ it.each([-1,1])("holds the opposite ankle through strike contact, side %i",side=
     expect(point.z).toBeCloseTo(setup.plantZ,3);
   }
 });
+
+it.each([-1,1])("loads the knee and opens the reaching leg on defensive side %i",side=>{
+  const {p,rig,kit}=figure();
+  applyStudioFigure(rig,p.name,kit);
+  Object.assign(p,{facing:0,jockeying:true,vx:side*3,stridePhase:0});
+  updatePlayerAnimation(p,1/60,0);
+  const pose=rig.group.userData.rig;
+  expect(pose.bodyRoot.position.y).toBeLessThan(0);
+  expect((pose.leftCalf.rotation.x-pose.rightCalf.rotation.x)*side).toBeGreaterThan(.08);
+  Object.assign(p,{pokeTimer:.32,pokeAcross:side*.6,pokeForward:.5,kickSwingRight:side>0});
+  updatePlayerAnimation(p,1/60,1/60);
+  const lead=side>0?rig.rightLeg:rig.leftLeg;
+  expect(lead.rotation.z*side).toBeGreaterThan(.25);
+});

@@ -2199,6 +2199,56 @@ describe("watching a live fixture", () => {
     } finally { m.dispose(); }
   });
 
+  it("closes on a stationary carrier without taking possession from three metres away",async ()=>{
+    const m=await watchFixture();
+    try {
+      m.startPlay();
+      m.state=FootballState.PLAYING;
+      m.autoplay=false;
+      const holder=m.home.players.find(p=>!p.isGK)!;
+      const defender=m.away.players.find(p=>!p.isGK)!;
+      m.controlled=holder;
+      m["clearOwner"]();
+      Object.assign(holder,{x:0,z:0,vx:0,vz:0,facing:Math.PI/2});
+      m.ball.reset(.4,0);
+      m["takePossession"](holder);
+      Object.assign(defender,{x:3,z:0,vx:0,vz:0,facing:-Math.PI/2});
+      m["idleHoldT"]=4;
+      m.update(1/60,new InputIntent());
+      expect(m.possessing).toBe(holder);
+      expect(m.pressingId).toBe(defender.id);
+      expect(defender.vx).toBeLessThan(0);
+    } finally {m.dispose();}
+  });
+
+  it("keeps a user jockey facing play and commits a slide without snapping or homing",async ()=>{
+    const m=await watchFixture();
+    try {
+      m.startPlay();
+      m.state=FootballState.PLAYING;
+      m["clearOwner"]();
+      const p=m.home.players.find(p=>!p.isGK)!;
+      Object.assign(p,{x:0,z:0,facing:Math.PI/2,vx:0,vz:0});
+      m.ball.reset(3,0);
+      const input=Object.assign(new InputIntent(),{jockey:true,moveZ:1});
+      for(let i=0;i<10;i++) m["controlUserPlayer"](p,input,1/60,m["moveExtras"]());
+      expect(p.vz).toBeGreaterThan(0);
+      expect(p.facing).toBeCloseTo(Math.PI/2,1);
+      m.ball.reset(p.x+.4,p.z+2);
+      const original=p.facing;
+      m["beginSlideChallenge"](p,true);
+      expect(p.sliding).toBe(true);
+      expect(p.facing).toBe(original);
+      const line=p.slideDirZ;
+      expect(line).toBeGreaterThan(0);
+      m.ball.reset(p.x,p.z-3);
+      m["updateSlides"](1/60);
+      expect(p.slideDirZ).toBe(line);
+      expect(p.facing).toBeLessThan(original);
+      expect(p.facing).toBeGreaterThan(original-.4);
+    } finally {m.dispose();}
+  });
+
   it("leads with the boot, cannot slide through a high ball and recovers", async () => {
     const match = await watchFixture();
     try {

@@ -51,10 +51,10 @@ export function slidePhase(sliding: boolean, slideProgress01: number, _recoverPr
   return "prone";
 }
 
-/** How flat the player is (0 upright → 1 fully prone). */
-export function bootExtension(progress: number): number {
+/** Shared reach at contact for the slide animation and ball collision. */
+export function bootExtension(progress: number, readiness = .76): number {
   const t = clamp(progress / .29, 0, 1);
-  return t*t*(3-2*t);
+  return t*t*(3-2*t)*(.81+.25*readiness);
 }
 
 export function slideFlat01(sliding: boolean, slideProgress01: number, recoverProgress01: number): number {

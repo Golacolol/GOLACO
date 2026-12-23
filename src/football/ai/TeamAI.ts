@@ -1,3 +1,4 @@
+import { watchBall } from "../players/DefensiveFootwork";
 import { coordinateRuns, runTarget } from "./OffBallRuns";
 import { recoveryRun } from "./LooseBall";
 import { wantsShield } from "../players/Shield";
@@ -526,7 +527,7 @@ export function updateTeamAI(
         let dx = target.x - p.x;
         let dz = target.z - p.z;
         // If the waypoint is underfoot but the ball is still away, chase the ball (primary only on loose).
-        if (Math.hypot(dx, dz) < 0.35 && ballDist > 1.15 && !containSupport && (!loose || isPrimary)) {
+        if (!standOff && Math.hypot(dx, dz) < 0.35 && ballDist > 1.15 && !containSupport && (!loose || isPrimary)) {
           dx = ball.x - p.x;
           dz = ball.z - p.z;
         }
@@ -547,11 +548,14 @@ export function updateTeamAI(
               : loose && containSupport
                 ? 0.7 + aw * 0.25
                 : 0.76 + aw * 0.42;
-        movePlayer(p, dt, dx, dz, sprint, !loose && !aggressive && !counterPress && dist < 4.2, {
+        const contain = !loose && !aggressive && !counterPress && dist < 4.2;
+        const settle = contain && standOff ? clamp(dist/.82,0,1) : 1;
+        movePlayer(p, dt, dx, dz, sprint, contain, {
+          facingHints: contain ? [watchBall(p,ball)] : undefined,
           hasBall: p.hasBall,
           pressure: 0,
           ...moveEx,
-          speedMul: (moveEx.speedMul ?? 1) * huntMul * p.energy.pressMultiplier * (loose && isPrimary ? clamp(ballDist / 3, 0.32, 1) : 1),
+          speedMul: (moveEx.speedMul ?? 1) * settle * huntMul * p.energy.pressMultiplier * (loose && isPrimary ? clamp(ballDist / 3, 0.32, 1) : 1),
           accelMul: (moveEx.accelMul ?? 1) * (counterPress ? 1 + 0.18 * pressAggro : 1),
         });
         continue;

@@ -1,3 +1,4 @@
+import { watchBall, challengeStep, slideLine } from "./DefensiveFootwork";
 import { chasePull, tickDuel } from "./Duel";
 import { kickingRight, strikeSetup, weakFootCost } from "./KickTechnique";
 import { Ball } from "../ball/Ball";
@@ -478,4 +479,47 @@ it("uses the player's range-specific skill to compensate for awkward strikes",()
   const hit=(d:number,kind:"short"|"long"|"shot")=>strikeSetup(p,{x:.2,z:.5},0,d,kind,0);
   expect(hit(8,"shot").cost).toBeLessThan(hit(30,"shot").cost);
   expect(hit(8,"short").cost).toBeGreaterThan(hit(30,"long").cost);
+});
+
+describe("defensive footwork",()=>{
+  it("shuffles facing play, with faster reactions and reversals for an agile defender",()=>{
+    const shuffle=(rating:number)=>{
+      const p=make("cb",0,0,"home",{agility:rating,defensiveAwareness:rating,balance:rating,reactions:rating});
+      p.facing=0;
+      p.vx=-2;
+      const ball={x:0,z:7};
+      for(let i=0;i<12;i++) movePlayer(p,1/60,1,0,false,true,{facingHints:[watchBall(p,ball)]});
+      expect(Math.abs(p.facing)).toBeLessThan(.1);
+      return p.vx;
+    };
+    expect(shuffle(95)).toBeGreaterThan(shuffle(45));
+  });
+
+  it("backpedals slower than advancing without turning away",()=>{
+    const step=(dir:number)=>{
+      const p=make("cb",0,0,"home");
+      p.facing=0;
+      for(let i=0;i<40;i++) movePlayer(p,1/60,0,dir,false,true,{facingHints:[watchBall(p,{x:0,z:8})]});
+      expect(p.facing).toBeCloseTo(0);
+      return p.vz*dir;
+    };
+    expect(step(-1)).toBeLessThan(step(1));
+  });
+
+  it.each([-1,1])("respects the planted leg and sprint momentum on side %i",side=>{
+    const p=make("cb",0,0,"home");
+    p.facing=0;
+    const target={x:side,z:.15};
+    const free=challengeStep(p,target);
+    expect(free.side).toBe(side);
+    const settled=slideLine(p,target,free);
+    p.plant={x:0,z:0,foot:side,cut:1,load:1,duration:.15,age:.07};
+    expect(challengeStep(p,target).ready).toBeLessThan(free.ready);
+    p.vz=8;
+    const moving=challengeStep(p,target);
+    expect(moving.recovery).toBeGreaterThan(free.recovery);
+    const line=slideLine(p,target,moving);
+    expect(line.x*side).toBeGreaterThan(0);
+    expect(line.z).toBeGreaterThan(settled.z);
+  });
 });

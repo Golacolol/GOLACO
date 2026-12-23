@@ -1,3 +1,4 @@
+import { jockeyStep } from "./DefensiveFootwork";
 import { plantStep } from "./Footwork";
 import { shoulderImpact } from "./Duel";
 import { shielding } from "./Shield";
@@ -103,6 +104,8 @@ export function movePlayer(
   // costs additional pace and energy, with a short recovery between efforts.
   if (player.hasBall && player.windUp>0) max *= .75-.55*player.windUp;
   const close = player.jockeying && (extras?.hasBall ?? player.hasBall);
+  const defence=player.jockeying && !close ? jockeyStep(player,intent.x,intent.z) : undefined;
+  if (defence) max *= defence.mobility;
   // Read the intended exit before rotating the hips. During a cut, the
   // existing velocity still points towards the old side for several frames.
   player.closeExit = close && hasIntent
@@ -123,7 +126,7 @@ export function movePlayer(
 
   const accel =
     accelFromAttrs(pace, acceleration, player.jockeying) *
-    player.energy.accelMultiplier * (1-.45*unsteady) *
+    (defence?.response ?? 1) * player.energy.accelMultiplier * (1-.45*unsteady) *
     (extras?.accelMul ?? 1) *
     (wantBoost && hasIntent ? 1.18 : 1);
   const targetVx = intent.x * max;
@@ -134,7 +137,7 @@ export function movePlayer(
   const braking = !hasIntent || (prevSpeed > 1 && dot < 0.45);
   // Personalise the first steps and planted cuts, leaving cruising speed alone.
   const launch = 1 + (player.style.launch - 1) * Math.max(0, 1 - prevSpeed / 5);
-  const pivot = (player.jockeying ? (close ? 1+.24*shielding(player).skill : 1) : player.style.pivot)*(1-.28*unsteady);
+  const pivot = (player.jockeying ? (close ? 1+.24*shielding(player).skill : defence?.pivot ?? 1) : player.style.pivot)*(1-.28*unsteady);
   const response = accel * (player.jockeying || !hasIntent ? 1 : braking ? pivot : launch) *
     (braking ? 0.19 + 0.08 * stat01(balance) : 0.105);
   const blend = 1 - Math.exp(-response * dt);

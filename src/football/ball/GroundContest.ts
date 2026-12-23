@@ -1,3 +1,4 @@
+import { challengeStep } from "../players/DefensiveFootwork";
 import { shielding } from "../players/Shield";
 import { clamp, normalize2, stat01 } from "../../core/math";
 import type { Ball } from "./Ball";
@@ -155,17 +156,19 @@ export function tryDefenderDisturbance(
   /** Frame dt — converts the per-second poke rate into a per-frame probability. */
   dt = 1 / 60,
 ): DisturbResult {
-  if (carrier.isGK || carrier.ballControlLockout > 0) return "none";
+  if (ball.y>.55 || carrier.isGK || carrier.ballControlLockout > 0) return "none";
   const ballSpeed = Math.hypot(ball.vx, ball.vz);
   const dash = dashCarryRisk01(carrier);
-  let best: { def: Player; dist: number; weight: number } | null = null;
+  let best: { def: Player; step: ReturnType<typeof challengeStep>; weight: number } | null = null;
 
   for (const def of opponents) {
     if (def.sentOff || def.isGK || def.kickTimer > 0) continue;
-    if (def.sliding || def.slideRecoverTimer > 0.35) continue;
+    if (def.sliding || def.slideRecoverTimer > 0 || def.prone || def.getUpTimer>0 || def.jumpTimer>0) continue;
     const dist = def.distTo(ball.x, ball.z);
-    // Dash carries leave the ball further out — allow a longer poke reach.
-    if (dist > 0.95 + dash * 0.85) continue;
+    if (dist > 1.1 + dash*.4) continue;
+    const step=challengeStep(def,ball);
+    // A heavy touch exposes the ball, but cannot lengthen a defender's leg.
+    if (step.forward < -.22 || dist > .73+.37*step.ready+.27*dash) continue;
     const toCarrier = def.distTo(carrier.x, carrier.z);
     const brace = carrier.jockeying && carrier.shieldCooldown<=0 &&
       (def.x-carrier.x)*Math.sin(carrier.facing)+(def.z-carrier.z)*Math.cos(carrier.facing)<.2
@@ -181,12 +184,12 @@ export function tryDefenderDisturbance(
       stat01(tacklingStat(def)) * 0.45 +
       stat01(def.attrs.strength) * 0.25 +
       stat01(def.attrs.defending) * 0.2 +
-      clamp(def.speed / 8, 0, 1) * 0.15 -
+      (step.ready-.5)*.42 -
       stat01(carrier.attrs.control) * (0.35 - dash * 0.28) -
       stat01(carrier.attrs.dribbling) * (0.25 - dash * 0.18) -
       (.23*brace) +
       dash * 0.85;
-    if (!best || w > best.weight) best = { def, dist, weight: w };
+    if (!best || w > best.weight) best = { def, step, weight: w };
   }
 
   if (!best || best.weight < 0.38 - dash * 0.22) return "none";
@@ -221,9 +224,12 @@ export function tryDefenderDisturbance(
   ball.vy = Math.max(ball.vy, 0.35 + rng() * 0.55);
   ball.y = Math.max(ball.y, 0.18);
   // Cooldown so the same defender cannot re-poke every frame.
-  def.kickTimer = Math.max(def.kickTimer, 0.55);
-  def.pokeTimer = .32;
-  def.kickSwingRight = (ball.x - def.x) * Math.cos(def.facing) - (ball.z - def.z) * Math.sin(def.facing) >= 0;
+  const step=best.step;
+  def.kickTimer = .55*step.recovery;
+  def.pokeDuration = def.pokeTimer = .32*step.recovery;
+  def.pokeAcross = step.across;
+  def.pokeForward = step.forward;
+  def.kickSwingRight = step.side>0;
 
   const spill =
     pokeRate > 1.05 ||

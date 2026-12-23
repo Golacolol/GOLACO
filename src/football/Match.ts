@@ -46,6 +46,7 @@ import {
 } from "./ai/PassingAI";
 import { tickStillPossession } from "./ai/StillPossession";
 import { updateTeamAI } from "./ai/TeamAI";
+import { watchBall, challengeStep, slideLine } from "./players/DefensiveFootwork";
 import { containTarget, nearestPressTargets, pressTarget, jockeyTarget } from "./ai/DefensiveAI";
 import {
   boxFinishDeadline,
@@ -1341,7 +1342,6 @@ export class Match {
     this.contactKick = undefined;
     if (isRestartState(this.state) && this.practice !== "spot") return;
     if (this.resolveAdvantage()) return;
-    this.applyStillPossessionSteal(dt);
     if (!manualKeeper && this.teamControl && !this.autoplay && this.switchLock <= 0 && !primaryPresser) {
       this.followTeamControl();
     }
@@ -1390,6 +1390,17 @@ export class Match {
           !unavailable.has(p.id) && p !== this.controlled && !p.sentOff && !p.sliding && p.slideRecoverTimer <= 0
         ), this.ball, 2)
       : [primaryPresser, secondaryPresser].filter((p): p is Player => !!p);
+    // A stationary carrier invites pressure, never an automatic transfer.
+    const idle = tickStillPossession({
+      holder: this.possessing,
+      opponents: this.possessing ? this.opponentsOf(this.possessing) : [],
+      dt, prevStill: this.idleHoldT,
+      playing: this.state===FootballState.PLAYING || this.state===FootballState.AUTOPLAY,
+    });
+    this.idleHoldT=idle.stillTime;
+    const idlePress=idle.presser && (this.autoplay || idle.presser.side!==userSide) ? idle.presser : null;
+    const homePress=idlePress?.side==="home" ? [idlePress] : userSide==="home" ? forceClosers : undefined;
+    const awayPress=idlePress?.side==="away" ? [idlePress] : userSide==="away" ? forceClosers : undefined;
     // Recompute after handleActions — kick-off pass sets PLAYING mid-frame; a stale
     // kickOff flag was zeroing every outfielder on the opening kick.
     const aiKickOff = this.state === FootballState.KICK_OFF;
@@ -1402,9 +1413,9 @@ export class Match {
       combination: this.combination,
       keeperHold: !!this.possessing?.isGK,
       setPiece: this.activeSetPieceContext(),
-      forceClosers: userSide === "home" ? forceClosers : undefined,
+      forceClosers: homePress,
       autoClosers: userSide !== "home" || this.autoplay,
-      aggressivePress: userSide === "home" && forceClosers.length > 0,
+      aggressivePress: !!homePress?.length,
       possessionChangeAge: this.possessionChangeAge,
       scoreDiff: this.homeScore - this.awayScore,
       minute01: clamp(this.clock.elapsed / Math.max(1, this.clock.duration), 0, 1),
@@ -1422,9 +1433,9 @@ export class Match {
       combination: this.combination,
       keeperHold: !!this.possessing?.isGK,
       setPiece: this.activeSetPieceContext(),
-      forceClosers: userSide === "away" ? forceClosers : undefined,
+      forceClosers: awayPress,
       autoClosers: userSide !== "away" || this.autoplay,
-      aggressivePress: userSide === "away" && forceClosers.length > 0,
+      aggressivePress: !!awayPress?.length,
       possessionChangeAge: this.possessionChangeAge,
       scoreDiff: this.awayScore - this.homeScore,
       minute01: clamp(this.clock.elapsed / Math.max(1, this.clock.duration), 0, 1),
@@ -1590,8 +1601,9 @@ export class Match {
           : 0;
       const braced = this.possessing.jockeying && this.possessing.shieldCooldown<=0 &&
         Math.abs(this.possessing.shieldSide)>.15;
-      const challenge = intent.standingTackle && primaryPresser && primaryPresser.side !== this.possessing.side &&
-        primaryPresser.distTo(this.ball.x, this.ball.z) < 1.85 ? primaryPresser : null;
+      const challenger = intent.standingTackle && primaryPresser ? primaryPresser : idlePress;
+      const challenge = challenger && challenger.side !== this.possessing.side &&
+        challenger.distTo(this.ball.x, this.ball.z) < 1.85 ? challenger : null;
       const secureNeed = challenge || this.charging === this.possessing ? .2 : dash > .35 ? .45 : braced ? .92 : .78;
       if (this.possessionTime > secureNeed) {
         const disturb = tryDefenderDisturbance(
@@ -2332,19 +2344,6 @@ export class Match {
     return [...new Set(ids.filter(id => id !== allowed))];
   }
 
-  private applyStillPossessionSteal(dt: number): void {
-    const playing = this.state === FootballState.PLAYING || this.state === FootballState.AUTOPLAY;
-    const result = tickStillPossession({
-      holder: this.possessing,
-      opponents: this.possessing ? this.opponentsOf(this.possessing) : [],
-      dt,
-      prevStill: this.idleHoldT,
-      playing,
-    });
-    this.idleHoldT = result.stillTime;
-    if (result.steal) this.takePossession(result.steal);
-  }
-
   private assertSingleOwner(): void {
     const owners = this.allPlayers().filter((p) => p.hasBall);
     if (owners.length > 1) {
@@ -2643,10 +2642,12 @@ export class Match {
     const dx = target.x - presser.x;
     const dz = target.z - presser.z;
     const dist = Math.hypot(dx, dz);
-    movePlayer(presser, dt, dx, dz, dist > 1.2, false, {
+    const close = !!this.possessing && presser.distTo(this.ball.x,this.ball.z)<1.45;
+    movePlayer(presser, dt, dx, dz, dist > 1.2, close, {
       hasBall: false,
       pressure: 0,
       ...moveEx,
+      facingHints: close ? [watchBall(presser,this.ball)] : moveEx.facingHints,
       speedMul: (moveEx.speedMul ?? 1) * 1.08,
     });
   }
@@ -3353,7 +3354,7 @@ export class Match {
           : jockeyTarget(player, this.ball.x, this.ball.z, goalX);
       const toMarkX = mark.x - player.x;
       const toMarkZ = mark.z - player.z;
-      const markLen = Math.hypot(toMarkX, toMarkZ) || 1;
+      const markLen = Math.max(.85,Math.hypot(toMarkX, toMarkZ));
       const assist = stickLen > 0.12 ? 0.55 : 0.92;
       const mx = intent.moveX;
       const mz = intent.moveZ;
@@ -3361,6 +3362,7 @@ export class Match {
       intent.moveZ = (toMarkZ / markLen) * assist + mz * (1 - assist * 0.65);
       controlPlayer(player, intent, dt, this.pressure, {
         ...moveEx,
+        facingHints: [watchBall(player,this.ball)],
         speedMul: (moveEx.speedMul ?? 1) * (stickLen < 0.28 ? 0.82 : 1),
       });
       intent.moveX = mx;
@@ -3886,7 +3888,8 @@ export class Match {
 
   /** User / AI commits to a slide toward the ball (and carrier if present). */
   private beginSlideChallenge(defender: Player, timed: boolean): void {
-    if (defender.isGK || defender.sentOff || defender.sliding || this.ball.y > .72 ||
+    if (defender.isGK || defender.sentOff || defender.sliding || defender.prone || defender.getUpTimer>0 ||
+        defender.pokeTimer>0 || defender.jumpTimer>0 || this.ball.y > .72 ||
         this.possessing?.isGK || this.state === FootballState.KICK_OFF) return;
     if (defender.tackleCooldown > 0 || defender.slideRecoverTimer > 0) return;
     if (defender.energy.value < SLIDE_MIN_ENERGY) return;
@@ -3912,16 +3915,23 @@ export class Match {
 
     // Commit once, leading the moving ball by the estimated time to boot contact.
     const lead = clamp((dist - .85) / SLIDE_SPEED, 0, .16);
-    const aim = slideAimDir(defender, { x: target.x + this.ball.vx * lead, z: target.z + this.ball.vz * lead });
+    const contact = { x: target.x + this.ball.vx * lead, z: target.z + this.ball.vz * lead };
+    const stance = challengeStep(defender,contact);
+    const wanted = slideAimDir(defender,contact);
+    const aim = slideLine(defender,wanted,stance);
+    // AI stays upright when the predicted ball path lies outside the slide.
+    if (!timed && (aim.x*wanted.x+aim.z*wanted.z<0 || Math.abs(aim.x*wanted.z-aim.z*wanted.x)*dist>.65)) return;
+    defender.slideReadiness = stance.ready;
+    defender.slideRecoveryScale = stance.recovery;
     defender.slideStartDistance = dist;
-    defender.slideFoot = aim.x * Math.cos(defender.facing) - aim.z * Math.sin(defender.facing) >= 0 ? 1 : -1;
+    defender.slideFoot = stance.side;
     defender.slideRecoverMax = 0;
     defender.sliding = true;
     defender.slideDuration = SLIDE_DURATION * (0.88 + stat01(tacklingStat(defender)) * 0.22);
     defender.slideTimer = defender.slideDuration;
     defender.slideDirX = aim.x;
     defender.slideDirZ = aim.z;
-    defender.facing = Math.atan2(aim.x, aim.z);
+    defender.jockeying = false;
     defender.tackleCooldown = TACKLE_COOLDOWN;
     defender.energy.spend(SLIDE_STAMINA_COST);
     defender.vx = aim.x * SLIDE_SPEED;
@@ -3983,6 +3993,7 @@ export class Match {
 
       const step = Math.min(dt, p.slideTimer);
       p.slideTimer -= step;
+      turnFacingToward(p,p.slideDirX,p.slideDirZ,step,{turnMul:3.4+p.slideReadiness});
       const progress = 1 - (p.slideTimer + step * .5) / p.slideDuration;
       const speed = SLIDE_SPEED * (1.06 - .72 * progress) * (.94 + stat01(tacklingStat(p)) * .1);
       p.vx = p.slideDirX * speed;
@@ -4000,7 +4011,7 @@ export class Match {
       const dx = this.ball.x - p.x, dz = this.ball.z - p.z;
       const ahead = dx * p.slideDirX + dz * p.slideDirZ;
       const across = Math.abs(dx * p.slideDirZ - dz * p.slideDirX);
-      const extension = bootExtension(1 - p.slideTimer/p.slideDuration);
+      const extension = bootExtension(1 - p.slideTimer/p.slideDuration,p.slideReadiness);
       const reachable = this.ball.y < .62 && ahead >= -.18 && across < .48 + .23*extension &&
         Math.hypot(dx,dz) <= .54 + (SLIDE_CONTACT - .42)*extension;
       if (this.possessing && !this.possessing.isGK && this.possessing.side !== p.side) {
@@ -4008,7 +4019,7 @@ export class Match {
         const nearBody = p.distTo(holder.x, holder.z) <= .84;
         if (nearBody || reachable) {
           const ctx = buildTackleContext(p, holder, this.ball, this.pressure, timed);
-          ctx.timingQuality = slideTimingQuality(p.slideStartDistance, this.tuning.tackleWindowMultiplier);
+          ctx.timingQuality = clamp(slideTimingQuality(p.slideStartDistance, this.tuning.tackleWindowMultiplier)*(.72+.39*p.slideReadiness),0,1);
           ctx.ballFirst = reachable && ctx.ballFirst;
           resolved = resolveTackle(ctx);
           if (!reachable && (resolved === "CLEAN_WIN" || resolved === "DEFLECTION" || resolved === "KNOCKED_LOOSE")) {
@@ -4060,6 +4071,8 @@ export class Match {
         defender.slideRecoverTimer = 0.42;
       }
     }
+    defender.slideRecoverTimer *= defender.slideRecoveryScale;
+    defender.slideRecoverMax = defender.slideRecoverTimer;
   }
 
   private applySlideOutcome(defender: Player, holder: Player | null, outcome: TackleOutcome): void {

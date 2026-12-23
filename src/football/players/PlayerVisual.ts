@@ -1,3 +1,4 @@
+import { defensiveStance } from "./DefensiveFootwork";
 import { shirtFonts, type ShirtPrint } from "./ShirtPrint";
 import { applyStudioMotion, fitStudioRig } from "./StudioMotion";
 import { contrastingKitText } from "../../ui/kitContrast";
@@ -1055,9 +1056,12 @@ export function updatePlayerAnimation(player: Player, dt: number, time: number):
   const lateral = player.vx*Math.cos(player.facing)-player.vz*Math.sin(player.facing);
   const reach = ready ? clamp(lateral*.055,-.17,.17) : 0;
   const beat = Math.sin(player.stridePhase);
-  const spread = ready ? .095 + Math.abs(reach)*.56 : 0;
-  previous[17] = rig.leftLeg.rotation.z = lerp(previous[17],-spread+reach*beat,blend);
-  previous[18] = rig.rightLeg.rotation.z = lerp(previous[18],spread-reach*beat,blend);
+  const stance = ready && !player.hasBall && !player.isGK ? defensiveStance(player) : 0;
+  const spread = ready ? .095 + .055*stance + Math.abs(reach)*.56 : 0;
+  const poke = player.pokeTimer>0 ? clamp(player.pokeAcross*.85,-.74,.74) *
+    THREE.MathUtils.smoothstep(player.pokeTimer/player.pokeDuration,0,1) : 0;
+  previous[17] = rig.leftLeg.rotation.z = lerp(previous[17],-spread+reach*beat+(player.kickSwingRight ? 0 : poke),blend);
+  previous[18] = rig.rightLeg.rotation.z = lerp(previous[18],spread-reach*beat+(player.kickSwingRight ? poke : 0),blend);
   mesh.rotation.x = mesh.rotation.z = 0;
   if (player.fallTime > 0) return;
   applyStudioMotion(player,rig,dt);
@@ -1336,7 +1340,7 @@ function animateTarget(player: Player, dt: number, _time: number): void {
     rig.bodyRoot.position.y = -.68 * flat;
     rig.torso.rotation.y = player.slideFoot * .32 * flat;
     rig.torso.rotation.z = player.slideFoot * .24 * flat;
-    const extension = player.sliding ? bootExtension(progress) : flat;
+    const extension = player.sliding ? bootExtension(progress,player.slideReadiness) : flat*bootExtension(1,player.slideReadiness);
     const lead = -1.38 * extension - .48*sweep, trail = -1.84 * flat - .26 * plant;
     rig.leftArm.rotation.z -= (right ? .69 : .31) * flat;
     rig.rightArm.rotation.z += (right ? .31 : .69) * flat;
@@ -1350,7 +1354,7 @@ function animateTarget(player: Player, dt: number, _time: number): void {
 
   if (player.pokeTimer > 0) {
     // The poke is resolved on contact. Extend immediately, plant, then recover.
-    const t = clamp(1-player.pokeTimer/.32,0,1);
+    const t = clamp(1-player.pokeTimer/player.pokeDuration,0,1);
     const reach = 1 - Math.pow(t,2)*(3-2*t);
     const plant = Math.sin(Math.PI*t);
     const right = player.kickSwingRight;
@@ -1360,8 +1364,9 @@ function animateTarget(player: Player, dt: number, _time: number): void {
     rig.leftArm.rotation.z -= (right ? .72 : .24)*reach;
     rig.rightArm.rotation.z += (right ? .24 : .72)*reach;
     rig.torso.rotation.y = (right ? -1 : 1) * .38 * reach;
-    poseLimbs({la:-.8*reach,ra:.55*reach,ll:(right ? -.5 : -1.04)*reach,
-      rl:(right ? -1.04 : -.5)*reach,lc:(right ? .94 : .15)*reach,
+    const lead = -.52-.62*clamp(player.pokeForward,0,1);
+    poseLimbs({la:(right ? -.8 : .55)*reach,ra:(right ? .55 : -.8)*reach,
+      ll:(right ? -.5 : lead)*reach, rl:(right ? lead : -.5)*reach,lc:(right ? .94 : .15)*reach,
       rc:(right ? .15 : .94)*reach,lean:.38*reach});
     return;
   }
@@ -1544,6 +1549,23 @@ function animateTarget(player: Player, dt: number, _time: number): void {
       ll: -.33 + breath, rl: -.28 + breath, lc: .62, rc: .59,
       lean: .21 - breath, headPitch: -.16,
     });
+  } else if (player.jockeying && !player.hasBall && !player.isGK) {
+    // Load the outside knee on a shuffle. Reverse the stride when retreating.
+    const fx=Math.sin(player.facing), fz=Math.cos(player.facing);
+    const lateral=clamp((player.vx*fz-player.vz*fx)/3.5,-1,1);
+    const forward=clamp((player.vx*fx+player.vz*fz)/3.5,-1,1);
+    const bend=.46+.23*defensiveStance(player);
+    const transfer=Math.cos(player.stridePhase)*lateral;
+    const stride=.24*Math.sin(player.stridePhase)*forward;
+    const left=bend+.22*Math.max(0,transfer), right=bend+.22*Math.max(0,-transfer);
+    player.y=mesh.position.y=0;
+    rig.bodyRoot.position.y=-.11*bend-.018*Math.abs(transfer);
+    rig.leftArm.rotation.z-=.22+.16*Math.max(0,lateral);
+    rig.rightArm.rotation.z+=.22+.16*Math.max(0,-lateral);
+    rig.torso.rotation.y=-.19*lateral+.09*stride;
+    poseLimbs({la:-.22+stride,ra:-.22-stride,lf:.79,rf:.79,
+      ll:-.48*left+stride,rl:-.48*right-stride,lc:left,rc:right,
+      lean:.18+.055*forward,headPitch:-.14});
   } else if (player.jockeying) {
     poseLimbs({
       la: -.1 + swing * .28,

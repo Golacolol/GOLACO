@@ -313,3 +313,29 @@ it("cushions a driven pass without jumping position and rewards composure under 
   expect(calm.speed).toBeLessThan(rushed.speed);
   expect(calm.time).toBeLessThan(rushed.time);
 });
+
+it.each([-1,1])("uses the reachable boot and recovers faster with better technique, side %i",side=>{
+  const ball=Object.assign(new Ball(),{x:side*.3,z:.44,y:.11});
+  const carrier=make("c","away",0,1);
+  const poke=(rating:number)=>{
+    const p=make("d","home",0,0,{balance:rating,tackling:rating,reactions:rating,agility:rating});
+    p.facing=0;
+    expect(tryDefenderDisturbance(ball,carrier,[p],1,()=>0)).not.toBe("none");
+    expect(p.kickSwingRight).toBe(side>0);
+    expect(p.pokeAcross).toBeCloseTo(side*.3);
+    return p.pokeTimer;
+  };
+  expect(poke(95)).toBeLessThan(poke(55));
+});
+
+it("cannot poke backwards, from the ground or at chest height",()=>{
+  const ball=Object.assign(new Ball(),{x:0,z:.5,y:.11});
+  const carrier=make("c","away",0,1);
+  const p=make("d","home",0,0,{tackling:99});
+  for(const [facing,fallTime,y] of [[Math.PI,0,.11],[0,.2,.11],[0,0,1.2]] as const){
+    Object.assign(p,{facing,fallTime});
+    ball.y=y;
+    expect(tryDefenderDisturbance(ball,carrier,[p],1,()=>0)).toBe("none");
+    expect(p.pokeTimer).toBe(0);
+  }
+});

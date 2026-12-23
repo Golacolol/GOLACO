@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { PlayerAttributes } from "../../data/schema";
 import { Player } from "../players/Player";
-import { closestOpposingPlayer, STILL_POSSESSION_STEAL_SECONDS, tickStillPossession } from "./StillPossession";
+import { closestOpposingPlayer, STILL_POSSESSION_PRESS_SECONDS, tickStillPossession } from "./StillPossession";
 
 const attrs: PlayerAttributes = {
   pace: 70,
@@ -37,8 +37,8 @@ function make(id: string, x: number, z: number, slot = "CM", side: "home" | "awa
   return p;
 }
 
-describe("still possession steal", () => {
-  it("hands the ball to a close opponent after five still seconds under pressure", () => {
+describe("pressure on stationary possession", () => {
+  it("selects a nearby presser after sustained stationary possession", () => {
     const holder = make("cb", 0, 0, "RCB");
     const near = make("st", 2.2, 0.4, "LST", "away");
     const far = make("w", 30, 20, "LM", "away");
@@ -53,48 +53,48 @@ describe("still possession steal", () => {
       playing: true,
     });
     expect(reset.stillTime).toBe(0);
-    expect(reset.steal).toBeNull();
+    expect(reset.presser).toBeNull();
     holder.vx = 0;
 
     const almost = tickStillPossession({
       holder,
       opponents: [near, far],
       dt: 0.2,
-      prevStill: STILL_POSSESSION_STEAL_SECONDS - 0.5,
+      prevStill: STILL_POSSESSION_PRESS_SECONDS - 0.5,
       playing: true,
     });
-    expect(almost.steal).toBeNull();
-    expect(almost.stillTime).toBeLessThan(STILL_POSSESSION_STEAL_SECONDS);
+    expect(almost.presser).toBeNull();
+    expect(almost.stillTime).toBeLessThan(STILL_POSSESSION_PRESS_SECONDS);
 
-    const stolen = tickStillPossession({
+    const press = tickStillPossession({
       holder,
       opponents: [near, far],
       dt: 0.3,
-      prevStill: STILL_POSSESSION_STEAL_SECONDS - 0.2,
+      prevStill: STILL_POSSESSION_PRESS_SECONDS - 0.2,
       playing: true,
     });
-    expect(stolen.steal?.id).toBe("st");
+    expect(press.presser?.id).toBe("st");
   });
 
-  it("does not gift the ball when no opponent is applying pressure", () => {
+  it("keeps shape when nobody is close", () => {
     const holder = make("cb", 0, 0, "RCB");
     const far = make("w", 30, 20, "LM", "away");
     const idle = tickStillPossession({
       holder,
       opponents: [far],
       dt: 1,
-      prevStill: STILL_POSSESSION_STEAL_SECONDS + 1,
+      prevStill: STILL_POSSESSION_PRESS_SECONDS + 1,
       playing: true,
     });
-    expect(idle.steal).toBeNull();
+    expect(idle.presser).toBeNull();
     expect(idle.stillTime).toBeGreaterThan(0);
   });
 
-  it("does not steal from a goalkeeper or during restarts", () => {
+  it("does not press a goalkeeper or during restarts", () => {
     const gk = make("gk", -50, 0, "GK");
     const opp = make("st", -40, 0, "LST", "away");
     const fromGk = tickStillPossession({ holder: gk, opponents: [opp], dt: 6, prevStill: 6, playing: true });
-    expect(fromGk.steal).toBeNull();
+    expect(fromGk.presser).toBeNull();
     const paused = tickStillPossession({
       holder: make("cb", 0, 0, "RCB"),
       opponents: [opp],
@@ -102,6 +102,6 @@ describe("still possession steal", () => {
       prevStill: 6,
       playing: false,
     });
-    expect(paused.steal).toBeNull();
+    expect(paused.presser).toBeNull();
   });
 });
