@@ -1,4 +1,4 @@
-import type { TableDims } from "./TableLayouts";
+import { goalRamp, type TableDims } from "./TableLayouts";
 
 export interface TableBallState {
   x: number;
@@ -54,16 +54,26 @@ export function stepGoalSink(
   dt: number,
 ): void {
   const sign = scoredBy === "home" ? 1 : -1;
-  // Brake against the return chute and fall under gravity in table units.
+  const ramp=goalRamp(dims);
   const centre=dims.length/2+dims.goalDepth/2;
-  const depth=Math.min(centre,ball.x*sign+Math.max(2.4,Math.abs(ball.vx))*dt);
-  ball.x=sign*depth;
-  ball.vx=depth>=centre ? 0 : sign*Math.abs(ball.vx)*Math.exp(-9*dt);
-  const limit=dims.goalWidth/2-ball.radius-.02;
+  const previous=ball.x*sign;
+  const speed=Math.abs(ball.vx);
+  const end=ramp.start+ramp.run;
+  const onRamp=previous<end;
+  const next=Math.min(centre,previous+speed*dt+(onRamp ? 2.1*dt*dt : 0));
+  ball.x=sign*next;
+  ball.vx=next>=centre ? 0 : sign*(onRamp ? speed+4.2*dt : speed*Math.exp(-5*dt));
+  const limit=dims.goalWidth/2-ball.radius;
   ball.z=Math.max(-limit,Math.min(limit,ball.z+ball.vz*dt));
   ball.vz*=Math.exp(-10*dt);
-  if(depth>=dims.length/2+ball.radius) {
-    ball.fallSpeed=(ball.fallSpeed??0)+6*dt;
-    ball.y=Math.max(dims.playY-.9,ball.y-ball.fallSpeed*dt);
+  let free=dt;
+  if(onRamp) {
+    const fraction=Math.max(0,Math.min(1,(next-ramp.start)/ramp.run));
+    ball.y=dims.playY+ball.radius-ramp.drop*fraction;
+    ball.fallSpeed=(speed+4.2*dt)*ramp.drop/ramp.run;
+    free=dt*Math.max(0,next-end)/Math.max(.00001,next-previous);
   }
+  const down=ball.fallSpeed??0;
+  ball.y=Math.max(dims.playY-.9,ball.y-down*free-4.9*free*free);
+  ball.fallSpeed=down+9.8*free;
 }

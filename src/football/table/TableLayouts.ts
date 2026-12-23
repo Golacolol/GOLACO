@@ -188,6 +188,13 @@ export function manClearGap(dims: TableDims): number {
   return manCenterSpacing(dims) - 2 * dims.manRadius;
 }
 
+// The mouth slopes from the pitch into the open return chute.
+export function goalRamp(dims: TableDims) {
+  const start = dims.length/2 - .85*dims.ballRadius;
+  const run = 1.5*dims.ballRadius;
+  return {start, run, drop: .46*run};
+}
+
 // Triangular bank measured in the same units as the table and ball.
 export const CORNER_RUN=1.38;
 export const CORNER_RISE=.14;

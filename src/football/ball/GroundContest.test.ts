@@ -10,6 +10,8 @@ import {
   resolveGroundDuel,
   tryDefenderDisturbance,
 } from "./GroundContest";
+import { receivingStep } from "../players/Footwork";
+import { settleFirstTouch } from "./PossessionActor";
 import { stepDribble } from "./DribbleModel";
 
 const base: PlayerAttributes = {
@@ -266,4 +268,48 @@ it.each([-1,1])("uses the exit foot for a close lateral cut to side %i",side=>{
   expect(ball.x*side).toBeGreaterThan(.04);
   expect(p.dribbleFoot).toBe(-side);
   expect(p.touchAge).toBe(0);
+});
+
+it.each([30,60,120])("gives a technical runner shorter, more frequent touches at equal pace at %i Hz",hz=>{
+  function carry(skill:number) {
+    const p=make("runner","home",0,0,{pace:88,control:skill,dribbling:skill,agility:skill,balance:skill});
+    p.sprinting=p.hasBall=true;
+    p.vz=8;
+    p.facing=p.prevFacing=0;
+    p.touchTimer=0;
+    const ball=new Ball();
+    ball.reset(0,.7);
+    ball.vz=8;
+    let touches=0,furthest=0;
+    for(let frame=0;frame<4*hz;frame++){
+      p.z+=p.vz/hz;
+      expect(stepDribble(ball,p,{pressure:0,dt:1/hz,rng:()=>.5})).toBe("keep");
+      if(p.touchAge===0) touches++;
+      expect(ball.z-p.z).toBeGreaterThan(.1);
+      furthest=Math.max(furthest,ball.z-p.z);
+    }
+    return {touches,furthest};
+  }
+  const precise=carry(96),heavy=carry(48);
+  expect(precise.touches).toBeGreaterThan(heavy.touches);
+  expect(precise.furthest).toBeLessThan(heavy.furthest-.1);
+});
+
+it("cushions a driven pass without jumping position and rewards composure under pressure",()=>{
+  function trap(composure:number,pressure:number){
+    const p=make("receiver","home",0,0,{control:83,balance:78,composure});
+    p.facing=0;
+    const b=new Ball();
+    b.reset(.2,.43);
+    b.vz=-16;
+    const step=receivingStep(p,b,pressure);
+    const touch=settleFirstTouch(b,{control:p.attrs.control,strength:70,energy:1,pressure,
+      aerial:false,groundStep:step,approachAlignment:1,rng:()=>.72});
+    expect([b.x,b.z]).toEqual([.2,.43]);
+    return {speed:Math.hypot(b.vx,b.vz),time:touch.firstTouchTimer*step.durationScale};
+  }
+  expect(trap(95,0)).toEqual(trap(40,0));
+  const calm=trap(95,.85),rushed=trap(40,.85);
+  expect(calm.speed).toBeLessThan(rushed.speed);
+  expect(calm.time).toBeLessThan(rushed.time);
 });

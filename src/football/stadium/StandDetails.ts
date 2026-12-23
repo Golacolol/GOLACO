@@ -88,3 +88,39 @@ export function dressStand(group: THREE.Group, venue: StadiumRecord, width: numb
   mount("hospitalityGlass",glass,0x395261);
   mount("standLights",lights,0xfff6de,true);
 }
+
+/** Standing seams, rooflights, end caps and guttering in one draw per canopy.
+ * The parent carries the venue's sightline clipping and roof visibility. */
+export function dressCanopy(roof: THREE.Mesh<THREE.BoxGeometry>, trim: THREE.Color) {
+  const {width,depth,height}=roof.geometry.parameters;
+  const bays=Math.max(4,Math.round(width/4.6));
+  const pitch=width/bays;
+  const parts=new THREE.InstancedMesh(new THREE.BoxGeometry(),
+    new THREE.MeshStandardMaterial({roughness:.64,metalness:.14}),bays*9+8);
+  parts.name="canopy-panels";
+  const transform=new THREE.Matrix4();
+  let count=0;
+  function strip(x:number,z:number,w:number,h:number,d:number,tint:THREE.ColorRepresentation) {
+    transform.makeScale(w,h,d).setPosition(x,height/2+h/2,z);
+    parts.setMatrixAt(count,transform);
+    parts.setColorAt(count++,new THREE.Color(tint));
+  }
+  for(let i=0;i<bays;i++) {
+    const x=-width/2+(i+.5)*pitch;
+    strip(x,0,pitch-.085,.038,depth-.28,[0xb6c2c9,0xa6b5bf,0xb0bec5,0x9fadb7][i%4]);
+    strip(x-pitch/2+.04,0,.08,.14,depth-.15,0x738791);
+    for(const offset of [-.25,0,.25]) strip(x+pitch*offset,0,.055,.085,depth-.3,0xdce3e6);
+    if(i%3===1){
+      strip(x,-depth*.12,pitch*.55,.14,depth*.46,0x4f6a78);
+      for(const offset of [-1,0,1]) strip(x,-depth*.12+offset*depth*.15,pitch*.48,.17,depth*.135,0x92b4c2);
+    }
+  }
+  for(const side of [-1,1]){
+    strip(side*(width/2-.09),0,.18,.16,depth,0xe0e6e8);
+    strip(0,side*(depth/2-.1),width,.16,.2,0x627580);
+  }
+  strip(0,-depth/2+.39,width,.1,.36,trim);
+  strip(0,depth*.26,width,.095,.12,0xe2eaeb);
+  parts.count=count;
+  roof.add(parts);
+}

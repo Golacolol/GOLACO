@@ -312,9 +312,6 @@ export class TableMatch {
         this.lastScorer = goal;
         this.goalT = 1.35;
         this.stuckT = 0;
-        // Keep residual pace into the mouth so the sink reads immediately.
-        const sign = goal === "home" ? 1 : -1;
-        this.ball.vx = sign * Math.max(Math.abs(this.ball.vx), 5.5);
         this.nextServeToward = goal === "home" ? "away" : "home";
         if (this.homeScore >= this.config.firstTo) this.winner = "home";
         if (this.awayScore >= this.config.firstTo) this.winner = "away";
@@ -341,7 +338,7 @@ export class TableMatch {
     this.camera.update(this.layout.dims, this.ball.x, this.ball.z, this.scale, dt);
     const shake=1.5-this.nudgeCooldown;
     if(shake<.22) this.camera.camera.position.z+=Math.sin(shake*55)*(.22-shake)*1.25;
-    this.stadium.update(dt,this.camera.camera.position,this.camera.view.startsWith("BIRD"),this.camera.view.startsWith("BIRD"));
+    this.stadium.update(dt,this.camera.camera.position,this.camera.view.startsWith("BIRD"),this.stadium.openBirdView && this.camera.view.startsWith("BIRD"));
     const {homeAbbr,awayAbbr,homeName,awayName,kits} = this.world;
     this.stadium.scoreboard.draw({
       homeAbbr,awayAbbr,homeName,awayName,home:this.homeScore,away:this.awayScore,

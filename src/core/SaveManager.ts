@@ -19,6 +19,7 @@ export interface MatchNotifications {
 export interface SavedSettings extends MatchNotifications {
   matchDuration: number;
   cameraMode: "BROADCAST" | "TACTICAL" | "CLOSE";
+  openBirdView: boolean;
   viewMode: "CLOSE" | "MEDIUM" | "WIDE" | "PLAYER" | "BIRD" | "BIRD_FAR";
   trackMode: "BALL" | "PLAYER" | "DYNAMIC";
   /** Shared camera zoom: 1 = original framing; higher = closer (sideline + bird). */
@@ -161,6 +162,7 @@ const KEY = "argyle-football-save-v05";
 export const DEFAULT_SETTINGS: SavedSettings = {
   matchDuration: DEFAULT_MATCH_DURATION,
   cameraMode: "BROADCAST",
+  openBirdView: false,
   viewMode: "MEDIUM",
   trackMode: "DYNAMIC",
   cameraZoom: DEFAULT_CAMERA_ZOOM,

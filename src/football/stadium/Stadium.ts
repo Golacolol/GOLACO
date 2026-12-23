@@ -2,7 +2,7 @@ import { venueArchitecture } from "./VenueArchitecture";
 import { playersTunnel } from "./PlayersTunnel";
 import { ARGYLE_GREEN, hiddenSides, homeCorner, homeScreenMount, parkSurrounds, mayflowerDetails, standSign, type StandSide } from "./HomePark";
 import type { Team } from "../teams/Team";
-import { dressStand } from "./StandDetails";
+import { dressStand, dressCanopy } from "./StandDetails";
 import * as THREE from "three";
 import { hexColor } from "../../core/math";
 import type { AdvertisingBoardRecord, StadiumRecord, TeamKit } from "../../data/schema";
@@ -45,6 +45,7 @@ export class Stadium {
   readonly dugouts: Dugouts | null;
   private cuts: { object: THREE.Object3D; sides: StandSide[] }[] = [];
   private readonly architecture: ReturnType<typeof venueArchitecture>;
+  openBirdView = false;
   private readonly roofs: THREE.Object3D[] = [];
   private viewKey = "";
   private readonly sightlines = new Map<StandSide, THREE.Plane>();
@@ -139,6 +140,14 @@ export class Stadium {
   }
 
   dispose(): void {
+    for(const roof of this.roofs) {
+      const panels=roof.getObjectByName("canopy-panels");
+      if(panels instanceof THREE.InstancedMesh) {
+        panels.dispose();
+        panels.geometry.dispose();
+        panels.material.dispose();
+      }
+    }
     this.sky.dispose();
     this.precip.dispose();
     const grass = this.pitch.getObjectByName("grass") as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
@@ -236,6 +245,7 @@ export class Stadium {
 
   private buildShell(record: StadiumRecord): void {
     const conc = new THREE.MeshStandardMaterial({ color: 0xd5cec2, roughness: 0.88 });
+    const zinc = new THREE.MeshStandardMaterial({color:0x889aa4,roughness:.68,metalness:.14});
     const dark = new THREE.MeshStandardMaterial({ color: 0x2a2f33, roughness: 0.62, metalness: 0.08 });
     const greenSeat = new THREE.MeshStandardMaterial({ color: this.club, roughness: 0.7 });
     const whiteAcc = new THREE.MeshStandardMaterial({ color: 0xf2f4f0, roughness: 0.55 });
@@ -265,7 +275,7 @@ export class Stadium {
       const rowDepth = opts?.rowDepth ?? 0.92;
       const rowRise = opts?.rowRise ?? 0.58;
       const wall = opts?.cladding ?? conc;
-      const roofMat = opts?.roofMetal ?? dark;
+      const roofMat = opts?.roofMetal ?? zinc;
       const fasciaMat = opts?.fascia ?? greenSeat;
       const mayflower = record.id === "home_park" && rot === 0;
       const canopyWidth = mayflower ? 73 : w;
@@ -295,6 +305,7 @@ export class Stadium {
         const roof = new THREE.Mesh(new THREE.BoxGeometry(canopyWidth + 2.8, 0.32, mayflower ? 14.6 : rows * rowDepth + 5.5), roofMat);
         roof.position.set(0, rows * rowRise + 6.1 + extra, mayflower ? 10.3 : rows * rowDepth * 0.42);
         roof.name = "standRoof";
+        dressCanopy(roof,fasciaMat instanceof THREE.MeshStandardMaterial ? fasciaMat.color : this.club);
         g.add(roof);
         const fascia = new THREE.Mesh(new THREE.BoxGeometry(w * 0.42, 1.05, 0.22), fasciaMat);
         fascia.position.set(0, rows * rowRise + 5.2, -0.55);
@@ -444,7 +455,7 @@ export class Stadium {
     },
   ): void {
     const cladding = new THREE.MeshStandardMaterial({ color: 0x1a2228, roughness: 0.48, metalness: 0.22 });
-    const roofMetal = new THREE.MeshStandardMaterial({ color: 0x12161a, roughness: 0.35, metalness: 0.55 });
+    const roofMetal = new THREE.MeshStandardMaterial({ color: 0x99aab4, roughness: 0.62, metalness: 0.16 });
     const venueSeats:Record<string,number> = {wembley:0xbc2635,stadio_olimpico:0x407ab3,san_siro:0xd36c31};
     const premiumSeat = new THREE.MeshStandardMaterial({
       color:venueSeats[record.id] ?? this.club.clone().multiplyScalar(.76),roughness:.62,

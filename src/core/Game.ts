@@ -2534,6 +2534,8 @@ export class Game {
   }
 
   private update = (dt: number): void => {
+    const stadium = this.match?.stadium ?? this.tableMatch?.stadium ?? this.flickMatch?.stadium ?? this.soccer?.stadium;
+    if (stadium) stadium.openBirdView = !!this.save.data.settings.openBirdView;
     const live = this.appState === AppState.MATCH ? this.match : null;
     if (live && this.presentation.active) {
       const input = this.input.update(dt);
@@ -2921,7 +2923,7 @@ export class Game {
     // Visibility must follow the interpolated camera, including replays and the menu.
     const stadium = this.match?.stadium ?? this.menuStadium;
     const overhead = !!this.match && this.appState !== AppState.PRE_MATCH && this.camera.overhead;
-    stadium?.syncRoofVisibility(cam.position, overhead, overhead && this.camera.viewMode === "BIRD");
+    stadium?.syncRoofVisibility(cam.position, overhead, overhead && stadium.openBirdView);
     this.renderer.render(this.scene, cam);
   };
 

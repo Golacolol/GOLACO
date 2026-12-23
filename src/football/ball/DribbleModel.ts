@@ -87,6 +87,12 @@ export function stepDribble(ball: Ball, player: Player, pressureOrOpts: number |
   // Dash kills close control — effective touch quality collapses near top speed.
   const control = clamp(stat01(player.attrs.control) * (1 - dash * 0.62), 0.08, 1);
   const drib = clamp(stat01(player.attrs.dribbling) * (1 - dash * 0.48), 0.08, 1);
+  // Use undiminished attributes for cadence. Sprint risk already reduces
+  // precision above, but a good dribbler still takes shorter steps at pace.
+  const agility=stat01(player.attrs.agility ?? player.attrs.dribbling);
+  const balance=stat01(player.attrs.balance ?? player.attrs.strength);
+  const technique=.6*stat01(player.attrs.dribbling)+.25*agility+.15*balance;
+  const rhythm=clamp(1+(.76-technique)*.38+.1*(1-player.energy.value),.89,1.18);
   const close = player.jockeying;
   const finesse = close ? shielding(player).skill : 0;
   const fx = Math.sin(player.facing);
@@ -106,10 +112,35 @@ export function stepDribble(ball: Ball, player: Player, pressureOrOpts: number |
   // shielding target wins, keeping the ball on the protected side.
   const cut = close && !opts.receive && Math.abs(player.closeExit) > .2;
   const exit = cut ? player.closeExit*(.08+.09*finesse) : 0;
-  const offset = player.shieldSide * (.23 + control * .16) - exit*(1-Math.abs(player.shieldSide));
+  const nextBoot=player.touchTimer<=0 ? -player.dribbleFoot : player.dribbleFoot;
+  const tap=clamp((player.speed-.75)/2,0,1)*(close ? .052 : .1)*nextBoot;
+  const offset = player.shieldSide * (.23 + control * .16) +
+    (cut ? -exit : tap)*(1-Math.abs(player.shieldSide));
   // Blend a planned first touch with the actual stride. Poor control and
   // contact still affect the normal scatter, reach and loose-ball checks.
   const receive = opts.receive;
+  const contact=player.receiveStep;
+  if (receive && contact && player.firstTouchTimer>0 && player.ballControlLockout<=0) {
+    // Cushion with the receiving foot, then guide the ball into the chosen
+    // lane. Keep residual pass velocity on the first frame, even on a miscue.
+    const first=player.touchTimer<=0;
+    const steer=.42+.56*contact.skill;
+    const aimX=lerp(stride.x,receive.x,steer)*receive.lead;
+    const aimZ=lerp(stride.z,receive.z,steer)*receive.lead;
+    // Player movement has already advanced this frame.
+    const dx=player.x-player.vx*dt+aimX-ball.x, dz=player.z-player.vz*dt+aimZ-ball.z;
+    const gain=Math.min(8+6*contact.skill,(3.6+2*contact.skill)/Math.max(.01,Math.hypot(dx,dz)));
+    const response=first ? 1 : 1-Math.exp(-dt*(9+12*contact.skill));
+    const residual=first ? .85 : 1-response;
+    ball.vx=ball.vx*residual+(player.vx+dx*gain)*response;
+    ball.vz=ball.vz*residual+(player.vz+dz*gain)*response;
+    ball.x+=ball.vx*dt;
+    ball.z+=ball.vz*dt;
+    ball.y=BALL_RADIUS;
+    ball.vy=0;
+    player.touchTimer=player.firstTouchTimer+.025;
+    return player.distTo(ball.x,ball.z)>2.75 ? "loose" : "keep";
+  }
   const blend = receive ? (.45+.55*control)*(1-.35*pressure) : 0;
   const tx = player.x + lerp(stride.x*ahead-fz*offset,receive ? receive.x*receive.lead : 0,blend);
   const tz = player.z + lerp(stride.z*ahead+fx*offset,receive ? receive.z*receive.lead : 0,blend);
@@ -152,10 +183,11 @@ export function stepDribble(ball: Ball, player: Player, pressureOrOpts: number |
     const rx = ball.x-player.x, rz = ball.z-player.z;
     const cross = -rx*stride.z + rz*stride.x;
     const lateralSpeed = -ball.vx*stride.z + ball.vz*stride.x;
-    const correction = (-cross*7-lateralSpeed)*(1-Math.exp(-dt*18));
+    const correction = (-cross*(5+2.8*balance)-lateralSpeed)*(1-Math.exp(-dt*(12+8*agility)));
     ball.vx -= stride.z*correction;
     ball.vz += stride.x*correction;
-    const maxLead = lerp(1.12,1.83,clamp((player.speed-5.3)/3.7,0,1));
+    const maxLead = lerp(1.12,1.83,clamp((player.speed-5.3)/3.7,0,1)) +
+      (.76-technique)*.48+.12*(1-player.energy.value);
     const speed = ball.vx*stride.x + ball.vz*stride.z;
     const allowed = (maxLead-rx*stride.x-rz*stride.z)/Math.max(travel,.0001);
     const excess = Math.max(0,speed-Math.max(allowed,player.speed-3));
@@ -183,9 +215,9 @@ export function stepDribble(ball: Ball, player: Player, pressureOrOpts: number |
       // Integrate exponential turf drag backwards so the next foot meets
       // the rolling ball about 70 cm in front at the end of the stride.
       const burst = clamp((player.speed-5.3)/3.7,0,1);
-      const duration = (.39 + burst*.25 + dash*.055) * (1-.18*pressure) * player.style.touchTime;
+      const duration = (.39 + burst*.25 + dash*.055) * (1-.18*pressure) * player.style.touchTime * rhythm;
       const impulse = dragRate / (1-Math.exp(-dragRate*duration));
-      const forward = (player.speed*duration + .72-lead)*impulse;
+      const forward = (player.speed*duration + .72+(.76-technique)*.23-lead)*impulse;
       const lateral = -dx*stride.z + dz*stride.x;
       player.dribbleFoot *= -1;
       player.touchAge = 0;
@@ -214,8 +246,8 @@ export function stepDribble(ball: Ball, player: Player, pressureOrOpts: number |
   }
   if (player.touchTimer <= 0) {
     // Short steps for close control, longer unprotected strides on a burst.
-    player.touchTimer = close ? .16 + (1 - drib) * .06 - .045*finesse
-      : touchInterval(player.speed) * player.style.touchTime * .92 * (1 + dash * .19);
+    player.touchTimer = rhythm * (close ? .16 + (1 - drib) * .06 - .045*finesse
+      : touchInterval(player.speed) * player.style.touchTime * .92 * (1 + dash * .19));
     const aheadDistance = (ball.x-player.x)*stride.x + (ball.z-player.z)*stride.z;
     const nextReach = aheadDistance > 0 ? Math.max(reach + .35, ahead + .34) : reach + .35;
     if (player.distTo(ball.x, ball.z) > nextReach) return "loose";

@@ -87,6 +87,7 @@ export interface FirstTouchSettleOpts {
   facing?: number;
   /** How square the hips are to the incoming ball (0–1). */
   approachAlignment?: number;
+  groundStep?: {skill:number; impact:number};
   /** Style patience: higher = longer settle before second action (0–1). */
   receivePatience?: number;
   rng?: () => number;
@@ -109,9 +110,10 @@ export interface FirstTouchSettleResult {
  */
 export function settleFirstTouch(ball: Ball, opts: FirstTouchSettleOpts): FirstTouchSettleResult {
   const rng = opts.rng ?? Math.random;
-  const control = stat01(opts.control);
-  const strength = stat01(opts.strength);
   const zone = opts.zone ?? classifyContactZone(ball, opts.aerial);
+  const step = zone==="foot" ? opts.groundStep : undefined;
+  const control = step?.skill ?? stat01(opts.control);
+  const strength = stat01(opts.strength);
   const errorMul = opts.errorMul ?? 1;
   const approach = clamp(opts.approachAlignment ?? 0.75, 0, 1);
   const patience = clamp(opts.receivePatience ?? 0.45, 0, 1);
@@ -147,8 +149,11 @@ export function settleFirstTouch(ball: Ball, opts: FirstTouchSettleOpts): FirstT
         (opts.pressure > 0.62 || approach < 0.3) &&
         rng() < clamp(0.1 + opts.pressure * 0.22 + facePenalty * 0.22 - control * 0.42, 0.01, 0.35);
 
-  ball.x += scatterX;
-  ball.z += scatterZ;
+  // Ground-pass error travels away from the boot over time.
+  if (!step) {
+    ball.x += scatterX;
+    ball.z += scatterZ;
+  }
   ball.vx *= 1 - settle;
   ball.vz *= 1 - settle;
   ball.vy = Math.min(ball.vy * (1 - settle), zone === "air" ? 0.85 : zone === "foot" ? 0.12 : 0.28);
@@ -162,6 +167,11 @@ export function settleFirstTouch(ball: Ball, opts: FirstTouchSettleOpts): FirstT
       // Soft / awkward touch keeps a residual bounce away from the feet.
       ball.vx += (rng() - 0.5) * (1 - settle) * 2.2;
       ball.vz += (rng() - 0.5) * (1 - settle) * 2.2;
+    }
+    if (step) {
+      const rebound=(lost ? 5 : 1.2+step.impact*2.4)*(1-.5*control);
+      ball.vx+=scatterX*rebound;
+      ball.vz+=scatterZ*rebound;
     }
     ball.y = Math.min(ball.y, BALL_RADIUS);
   } else if (zone !== "air" || settle > 0.4) {

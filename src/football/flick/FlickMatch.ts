@@ -571,7 +571,7 @@ export class FlickMatch {
     this.syncVisual();
     this.camera.update(FLICK_PITCH, this.ball.x, this.ball.z,dt);
     this.camera.camera.updateMatrixWorld();
-    this.stadium.update(dt, this.camera.camera.position, this.camera.view === "BIRD", this.camera.view.startsWith("BIRD"));
+    this.stadium.update(dt, this.camera.camera.position, this.camera.view.startsWith("BIRD"), this.stadium.openBirdView && this.camera.view.startsWith("BIRD"));
     const selected=this.taker?.figure.id ?? this.keeper?.id ?? this.selectedId ?? this.flickedFigureId;
     const banner=this.phase==="restart" && this.restart && !this.isAiOutfieldTurn()
       ? this.restartBanner+(this.taker?" · PULL BACK TO FLICK":" · SELECT A COUNTER")

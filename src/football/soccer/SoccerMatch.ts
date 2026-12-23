@@ -175,7 +175,7 @@ export class SoccerMatch {
     cam.position.set(this.focus.x,(this.overhead?51:39)*scale,this.focus.z+(this.overhead ? .01 : 24)*scale);
     cam.position.multiply(this.group.scale);
     cam.lookAt(this.worldFocus.copy(this.focus).multiply(this.group.scale));
-    this.stadium.update(dt,cam.position,this.overhead,this.overhead);
+    this.stadium.update(dt,cam.position,this.overhead,this.overhead && this.stadium.openBirdView);
     this.boards.visible=e.walls;
     const localCamera=this.localCamera.copy(cam.position).divide(this.group.scale);
     for (const p of e.players) {

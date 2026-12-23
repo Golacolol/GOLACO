@@ -357,7 +357,10 @@ function carryPose(p,r){
   const progress=receive ? 1-p.firstTouchTimer/receive.duration : 0
   const weight=receive ? .88*(1-fr.smoothstep(progress,.2,1)) : 1-fr.smoothstep(p.touchAge,.01,.15)
   const hip=leg.rotation.x, knee=calf.rotation.x, foot=ankle(calf), pitch=foot.rotation.x
-  const forward=receive ? .36-.18*progress : fr.clamp(p.touchForward-.22,.1,.46)+.045*Math.sin(Math.PI*p.touchAge/.15)
+  // Give with the pass on a trap. Open the ankle and follow through when
+  // running onto a pass, leaving the other leg in its normal gait.
+  const give=receive ? (.11+.14*receive.impact*receive.skill)*(1-receive.stride) : 0
+  const forward=receive ? .34+progress*(.14*receive.stride-give) : fr.clamp(p.touchForward-.22,.1,.46)+.045*Math.sin(Math.PI*p.touchAge/.15)
   const down=Math.min(.89+r.bodyRoot.position.y-.105,Math.sqrt(.805**2-forward**2))
   solveLeg(leg,calf,forward,down,-.08)
   leg.rotation.x=fr.lerp(hip,leg.rotation.x,weight)
@@ -365,7 +368,11 @@ function carryPose(p,r){
   foot.rotation.x=fr.lerp(pitch,foot.rotation.x,weight)
   leg.rotation.z=fr.lerp(leg.rotation.z,fr.clamp(((receive ? receive.across : p.touchAcross)-sign*.105)/down,-.28,.28),weight)
   const inside=receive || (p.jockeying && sign*p.touchAcross<.05)
-  foot.rotation.y=sign*(inside ? .54 : .22)*weight
+  foot.rotation.y=sign*(receive ? .56-.35*receive.stride : inside ? .54 : .22)*weight
+  if(receive){
+    r.torso.rotation.x+=give*.32*weight
+    r[sign<0?'rightArm':'leftArm'].rotation.z-=sign*.18*receive.impact*weight
+  }
   r.torso.rotation.y-=sign*.105*weight
   r.bodyRoot.position.x-=sign*.024*weight
 }

@@ -45,14 +45,26 @@ export function plantStep(p: Player, dt: number, x: number, z: number, dot: numb
   return 1 - .55*Math.max(0,1-phase/.58) + .14*Math.max(0,1-Math.abs(phase-.76)/.24);
 }
 
-export function receivingStep(p: Player, ball: {x:number; z:number; vx:number; vz:number}) {
-  const fx = Math.sin(p.facing), fz = Math.cos(p.facing);
-  const across = (ball.x-p.x)*fz-(ball.z-p.z)*fx;
-  const foot = Math.abs(across) > .12 ? Math.sign(across) : p.preferredFoot === "L" ? -1 : 1;
-  const relative = Math.hypot(ball.vx-p.vx,ball.vz-p.vz);
-  const skill = stat01(.7*p.attrs.control+.3*(p.attrs.balance ?? p.attrs.strength));
-  const pace = clamp(p.speed/7,0,1);
-  const difficulty = clamp(relative/18,0,1)*(1-skill);
-  return { foot, across: clamp(across,-.32,.32), lead: .43+.52*pace+.25*difficulty,
-    durationScale: 1+.25*difficulty-.14*pace*skill };
+/** Rate the contact relative to the runner. A following pass can be taken
+ * in stride, while a driven ball across the body needs a cushioning step. */
+export function receivingStep(p: Player, ball: {x:number; z:number; vx:number; vz:number}, pressure=0) {
+  const fx=Math.sin(p.facing), fz=Math.cos(p.facing);
+  const across=(ball.x-p.x)*fz-(ball.z-p.z)*fx;
+  const preferred=p.preferredFoot==="L" ? -1 : 1;
+  const foot=Math.abs(across)>.12 ? Math.sign(across) : preferred;
+  const a=p.attrs;
+  const control=stat01(a.control), balance=stat01(a.balance??a.strength);
+  const composure=stat01(a.composure), agility=stat01(a.agility??a.dribbling);
+  const weak=p.preferredFoot && foot!==preferred ? (1-control)*.19 : 0;
+  const relative=Math.hypot(ball.vx-p.vx,ball.vz-p.vz);
+  const impact=clamp(relative/18,0,1);
+  const pace=clamp(p.speed/7,0,1);
+  const alignment=(p.vx*ball.vx+p.vz*ball.vz)/Math.max(.01,p.speed*Math.hypot(ball.vx,ball.vz));
+  const stride=pace*clamp((alignment-.4)/.6,0,1)*(1-.58*impact);
+  const skill=clamp(.68*control+.2*balance+.12*agility-weak-
+    pressure*(1-composure)*.32-(1-p.energy.value)*.16,0,1);
+  const difficulty=impact*(1-skill);
+  return {foot,across:clamp(across,-.32,.32),stride,impact,skill,
+    lead:.42+.37*pace+.24*stride+.42*difficulty,
+    durationScale:1+.38*difficulty-.2*stride*skill+.12*(1-agility)};
 }

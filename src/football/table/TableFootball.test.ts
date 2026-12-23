@@ -57,6 +57,43 @@ describe("table layouts", () => {
 });
 
 describe("table goal sink", () => {
+  it.each([-1,1])("rolls a nearly stationary ball down the incline at end %i",sign=>{
+    const d=frenchClassicLayout().dims;
+    const b=createTableBall(d);
+    const line=d.length/2;
+    b.x=sign*(line-.6*b.radius);
+    const goal=sign>0?"home":"away";
+    expect(stepTableBall(b,d,[],1/60)).toBeNull();
+    expect(b.y).toBeLessThan(d.playY+b.radius);
+    let scored=null;
+    for(let i=0;i<60 && !scored;i++) scored=stepTableBall(b,d,[],1/60);
+    expect(scored).toBe(goal);
+    expect(sign*b.x).toBeCloseTo(line);
+    for(let i=0;i<60;i++){
+      const y=b.y;
+      stepGoalSink(b,d,goal,1/60);
+      expect(b.y).toBeLessThanOrEqual(y);
+    }
+    expect(b.y).toBeLessThan(-.8);
+    expect(sign*b.x).toBeGreaterThan(line+b.radius);
+    const wide=createTableBall(d);
+    wide.x=sign*(line-1.1*b.radius);
+    wide.z=d.goalWidth/2;
+    wide.vx=sign*2;
+    expect(stepTableBall(wide,d,[],.05)).toBeNull();
+    expect(wide.vx*sign).toBeLessThan(0);
+    expect(wide.y).toBeCloseTo(d.playY+b.radius);
+  });
+  it("judges an angled shot at the line before it drifts behind the post",()=>{
+    const d=frenchClassicLayout().dims;
+    const b=createTableBall(d);
+    b.x=d.length/2-.01;
+    b.z=d.goalWidth/2-b.radius-.02;
+    b.vx=5;
+    b.vz=4;
+    expect(stepTableBall(b,d,[],.02)).toBe("home");
+    expect(b.z).toBeLessThan(d.goalWidth/2-b.radius);
+  });
   it("drives a scored ball past the goal line into the abyss and drops it", () => {
     const dims = frenchClassicLayout().dims;
     const ball = createTableBall(dims);

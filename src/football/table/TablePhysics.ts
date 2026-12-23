@@ -1,4 +1,4 @@
-import { cornerHeight,type TableDims } from "./TableLayouts";
+import { goalRamp, cornerHeight,type TableDims } from "./TableLayouts";
 import type { TableBallState } from "./TableBall";
 import type { TableRodState } from "./TableRod";
 
@@ -31,6 +31,18 @@ function stepContact(ball: TableBallState, dims: TableDims, rods: TableRodState[
     ball.vx-=Math.sign(ball.x)*2.2*dt;
     ball.vz-=Math.sign(ball.z)*2.2*dt;
   }
+  const ramp=goalRamp(dims);
+  const clearWidth=dims.goalWidth/2-ball.radius;
+  const depth=Math.abs(ball.x)-ramp.start;
+  if(depth>0 && Math.abs(ball.z)<=clearWidth) {
+    ball.vx+=Math.sign(ball.x)*4.2*dt;
+  }
+  // Stop the live step at the line so an angled shot is judged at the posts.
+  const toLine=dims.length/2-Math.abs(ball.x);
+  if(toLine>=0 && ball.x*ball.vx>0 && Math.abs(ball.vx)*dt>=toLine) {
+    const crossingZ=ball.z+ball.vz*toLine/Math.abs(ball.vx);
+    if(Math.abs(crossingZ)<=clearWidth) dt=toLine/Math.abs(ball.vx);
+  }
   ball.x += ball.vx * dt;
   ball.z += ball.vz * dt;
 
@@ -44,11 +56,17 @@ function stepContact(ball: TableBallState, dims: TableDims, rods: TableRodState[
   }
 
   const xLim = dims.length / 2 - ball.radius - 0.02;
-  const halfGoal = dims.goalWidth / 2;
+  let descent=0;
   if (Math.abs(ball.x) > xLim) {
     const end = Math.sign(ball.x);
-    if (Math.abs(ball.z) <= halfGoal-ball.radius) {
-      if (Math.abs(ball.x) >= dims.length/2+ball.radius) return end>0 ? "home" : "away";
+    if (Math.abs(ball.z) <= clearWidth) {
+      descent=Math.max(0,Math.abs(ball.x)-ramp.start)*ramp.drop/ramp.run;
+      if (Math.abs(ball.x) >= dims.length/2) {
+        ball.x=end*dims.length/2;
+        ball.y=dims.playY+ball.radius-(dims.length/2-ramp.start)*ramp.drop/ramp.run;
+        ball.fallSpeed=Math.abs(ball.vx)*ramp.drop/ramp.run;
+        return end>0 ? "home" : "away";
+      }
     } else {
       ball.x = end*xLim;
       ball.vx = -end*Math.abs(ball.vx)*WALL_REST;
@@ -59,7 +77,7 @@ function stepContact(ball: TableBallState, dims: TableDims, rods: TableRodState[
     collideRod(ball, rod, dims,remaining);
   }
 
-  ball.y=dims.playY+ball.radius+cornerHeight(dims,ball.x,ball.z);
+  ball.y=dims.playY+ball.radius-descent+cornerHeight(dims,ball.x,ball.z);
   const damp = Math.exp(-FRICTION * dt);
   ball.vx *= damp;
   ball.vz *= damp;

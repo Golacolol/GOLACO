@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import type { TeamKit } from "../../data/schema";
-import { CORNER_RUN,CORNER_RISE,cornerHeight,type TableLayout } from "./TableLayouts";
+import { CORNER_RUN,CORNER_RISE,type TableLayout } from "./TableLayouts";
 import type { TableRodState } from "./TableRod";
 import type { TableBallState } from "./TableBall";
 
@@ -119,7 +119,7 @@ export class TableVisual {
       this.ballMesh.rotateOnWorldAxis(this.rollAxis.set(dz,0,-dx).normalize(),travel/ball.radius);
     }
     this.ballMesh.position.set(ball.x,ball.y,ball.z);
-    this.shadow.position.set(ball.x,.025+cornerHeight(this.layout.dims,ball.x,ball.z),ball.z);
+    this.shadow.position.set(ball.x,.025+ball.y-ball.radius,ball.z);
     this.shadow.visible = ball.y>0 && Math.abs(ball.x)<this.layout.dims.length/2;
     rods.forEach((rod,i)=>{
       const row=this.rows[i];

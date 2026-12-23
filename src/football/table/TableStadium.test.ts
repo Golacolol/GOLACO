@@ -70,6 +70,12 @@ it("plays in the chosen venue with auto rod, manual override and view controls",
     expect(clock.textContent).toBe("FIRST TO "+m.config.firstTo);
     const roofs=m.stadium.group.getObjectsByProperty("name","standRoof");
     expect(roofs.length).toBeGreaterThan(0);
+    expect(roofs.every(r=>r.visible)).toBe(true);
+    const panels=m.stadium.group.getObjectByName("canopy-panels") as THREE.InstancedMesh;
+    expect(panels.count).toBeGreaterThan(30);
+    expect(panels.count).toBeLessThanOrEqual(panels.instanceMatrix.count);
+    m.stadium.openBirdView=true;
+    m.update(.01);
     expect(roofs.every(r=>!r.visible)).toBe(true);
     expect(m.stadium.record.id).toBe(stadium.id);
     m.camera.view="BIRD_FAR";
@@ -293,6 +299,10 @@ it.each(["home","away"] as const)("cycles in pitch order, spins, nudges and rese
     expect(m.layout.dims.goalDepth).toBeGreaterThan(m.ball.radius*2);
     m.stadium.group.updateMatrixWorld();
     for(const sign of [-1,1]) {
+      const ramps=m.stadium.group.getObjectsByProperty("name","goal-ramp");
+      const line=m.stadium.record.pitchLength/2;
+      const rayAt=(dx:number)=>new THREE.Raycaster(new THREE.Vector3(sign*(line+dx),2,0),new THREE.Vector3(0,-1,0));
+      expect(rayAt(0).intersectObjects(ramps)[0].point.y).toBeLessThan(rayAt(-.1).intersectObjects(ramps)[0].point.y);
       const x=sign*(m.stadium.record.pitchLength/2+m.layout.dims.goalDepth*m.visual.group.scale.x/2);
       const ray=new THREE.Raycaster(new THREE.Vector3(x,2,0),new THREE.Vector3(0,-1,0));
       for(const name of ["grass","surround"]) expect(ray.intersectObject(m.stadium.group.getObjectByName(name)!)).toHaveLength(0);

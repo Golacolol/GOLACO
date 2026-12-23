@@ -157,3 +157,14 @@ it("persists a custom menu title across settings tabs and restores the default w
     vi.unstubAllGlobals();
   }
 });
+
+it("shows detailed roofs by default and keeps the optional open bird's-eye framing",()=>{
+  const menu=new SettingsMenu(document.createElement("div"));
+  menu.render(DEFAULT_SETTINGS,[],{section:"display"});
+  const option=()=>menu.root.querySelector<HTMLInputElement>("#open-bird-view")!;
+  expect(option().checked).toBe(false);
+  option().click();
+  expect(menu.read().openBirdView).toBe(true);
+  menu.render({...DEFAULT_SETTINGS,...menu.read()},[],{section:"display"});
+  expect(option().checked).toBe(true);
+});

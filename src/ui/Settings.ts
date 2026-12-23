@@ -391,6 +391,7 @@ export class SettingsMenu {
                 .join("")}
             </select>
           </label>
+          <label class="check"><input type="checkbox" id="open-bird-view" ${settings.openBirdView ? "checked" : ""}/> Open stands in bird’s-eye view</label>
           <label>Track
             <select id="track">
               <option value="BALL" ${settings.trackMode === "BALL" ? "selected" : ""}>Ball</option>
@@ -683,6 +684,8 @@ export class SettingsMenu {
     if (gfx) out.graphicsPreset = gfx.value as SavedSettings["graphicsPreset"];
     const view = root.querySelector("#view") as HTMLSelectElement | null;
     if (view) out.viewMode = view.value as SavedSettings["viewMode"];
+    const openStands = root.querySelector<HTMLInputElement>("#open-bird-view");
+    if (openStands) out.openBirdView = openStands.checked;
     const track = root.querySelector("#track") as HTMLSelectElement | null;
     if (track) out.trackMode = track.value as SavedSettings["trackMode"];
     if (root.querySelector("#camera-zoom")) out.cameraZoom = readCameraZoom(root);

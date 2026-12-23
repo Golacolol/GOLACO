@@ -164,3 +164,20 @@ it("cushions a hard pass according to control and carries a following ball into 
   expect(stride.lead).toBeGreaterThan(trap.lead);
   expect(stride.durationScale).toBeLessThan(trap.durationScale);
 });
+
+it("keeps a following pass in stride and needs a longer weak-foot trap when tired",()=>{
+  const p=new Player({id:"left",name:"Left",displayName:"Left",side:"home",position:"CM",slot:"CM",
+    attrs:attrs({control:70}),overall:70,shirtNumber:8,preferredFoot:"L"});
+  p.x=p.z=p.facing=0;
+  p.vz=6;
+  const ball={x:-.22,z:.32,vx:0,vz:9};
+  const along=receivingStep(p,ball);
+  const across=receivingStep(p,{...ball,vz:-9});
+  const other=receivingStep(p,{...ball,x:.22,vz:-9});
+  expect(along.stride).toBeGreaterThan(.7);
+  expect(across.stride).toBe(0);
+  expect(along.durationScale).toBeLessThan(across.durationScale);
+  expect(other.durationScale).toBeGreaterThan(across.durationScale);
+  p.energy.value=.35;
+  expect(receivingStep(p,{...ball,vz:-9}).durationScale).toBeGreaterThan(across.durationScale);
+});

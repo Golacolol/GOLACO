@@ -187,7 +187,7 @@ it("keeps the free leg cycling while the other boot cushions a running pass",()=
   applyStudioFigure(rig,p.name,kit);
   p.vz=6;
   p.hasBall=true;
-  p.receiveStep={foot:-1,across:-.16,lead:.9,durationScale:1,duration:.16};
+  p.receiveStep={stride:.6,impact:.3,skill:.8,foot:-1,across:-.16,lead:.9,durationScale:1,duration:.16};
   const angles=[];
   for(let i=0;i<8;i++){
     p.firstTouchTimer=.16-i/60;

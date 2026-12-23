@@ -14,6 +14,7 @@ vi.mock("../stadium/Stadium",()=>({Stadium:class {
   record={id:"test",name:"Test Stadium"};
   scoreboard={draw:vi.fn()};
   applyEnvironment() {}
+  openBirdView=false;
   update=vi.fn();
   dispose() {}
 }}));
@@ -87,7 +88,10 @@ it("keeps lighting dry, uses the compact score, zooms and offers Flickball short
   const m=game();
   try {
     expect(m.config.awayColor).toBe(0xee0000);
-    expect(m.stadium.update).toHaveBeenCalledWith(expect.any(Number),expect.anything(),false,true);
+    expect(m.stadium.update).toHaveBeenCalledWith(expect.any(Number),expect.anything(),true,false);
+    m.stadium.openBirdView=true;
+    m.update(.01);
+    expect(m.stadium.update).toHaveBeenLastCalledWith(.01,expect.anything(),true,true);
     expect(m.env.weather).toBe("MILD");
     expect(m.env.timeOfDay).toBe("NIGHT");
     expect(m.hud.root.querySelector(".match-card.compact .match-card-club strong")?.textContent).toBe("PLY");

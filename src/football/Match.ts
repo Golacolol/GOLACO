@@ -1662,7 +1662,11 @@ export class Match {
       const step = carrier.receiveStep;
       const travel = carrier.speed > 1 ? normalize2(carrier.vx,carrier.vz)
         : { x: Math.sin(carrier.facing), z: Math.cos(carrier.facing) };
-      const touch = carrier.reception ?? (step ? { ...travel, lead: step.lead } : null);
+      const plan = carrier.reception;
+      const touch = step ? {
+        ...(plan ?? travel),
+        lead: plan ? .55*plan.lead+.45*step.lead : step.lead,
+      } : plan;
       const steer = manual && Math.hypot(intent.moveX,intent.moveZ) > .2;
       const soft = stepDribble(this.ball, this.possessing, {
         receive: touch && steer ? {...normalize2(intent.moveX,intent.moveZ),lead:touch.lead} : touch,
@@ -2217,15 +2221,15 @@ export class Match {
       player === this.controlled && player.id === this.passTargetId && from?.side === player.side &&
       this.ball.y <= .85 && player.distTo(this.ball.x, this.ball.z) <= 1.1 && player.kickTimer <= 0 &&
       this.state === FootballState.PLAYING ? run.contact(this.time) : undefined;
+    const pressure = computePressure(player, this.opponentsOf(player)).value;
     const step = groundPass && !firstTime && this.state === FootballState.PLAYING
-      ? receivingStep(player, this.ball) : undefined;
+      ? receivingStep(player, this.ball, pressure) : undefined;
     const play = this.combination;
     this.idleHoldT = 0;
     this.clearOwner();
     this.clearAftertouch();
     this.indirectTaker = null;
     const speed = Math.hypot(this.ball.vx, this.ball.vz);
-    const pressure = computePressure(player, this.opponentsOf(player)).value;
     const style = (player.side === "home" ? this.homePlayStyle : this.awayPlayStyle) ?? undefined;
     const approach = receiveApproachAlignment(player.facing, this.ball.vx, this.ball.vz);
     // A first-time kick uses the live contact point and hips, before any trap or dribble.
@@ -2244,7 +2248,8 @@ export class Match {
         aerial: aerial || this.ball.y > 1.4,
         errorMul: this.tuningForSide(player.side).firstTouchErrorMultiplier,
         facing: player.facing,
-        approachAlignment: approach,
+        approachAlignment: Math.max(approach,step?.stride ?? 0),
+        groundStep: step,
         receivePatience: style?.receivePatience,
       });
       player.firstTouchTimer = touch.firstTouchTimer;
@@ -2292,7 +2297,8 @@ export class Match {
     this.ballState = "owned";
     this.possessionTime = 0;
     // Let the first touch settle before pokes start another midfield flip-flop.
-    this.possessionSecureT = aerial ? 1.05 : .42;
+    // A heavy trap exposes the ball to a poke sooner than a clean one.
+    this.possessionSecureT = aerial ? 1.05 : step ? .42-.28*step.impact*(1-step.skill) : .42;
     this.stats.possessionChanges += 1;
     this.passTargetId = null;
     this.longPassLanding = null;
@@ -6560,7 +6566,7 @@ export class Match {
     this.ball.setGoldRing(this.ballGoldRing);
     this.stadium.dugouts?.followPlay(-this.ball.x,-this.ball.z,
       this.state === FootballState.GOAL_CELEBRATION ? this.lastGoal?.scoringTeam ?? null : null);
-    this.stadium.update(dt, this.camera.camera.position, this.camera.overhead, this.camera.overhead);
+    this.stadium.update(dt, this.camera.camera.position, this.camera.overhead, this.camera.overhead && this.stadium.openBirdView);
     this.officials.update(dt, this.ball.x, this.ball.z, this.officialsPhase());
     const focus = this.homeHudRing || this.awayHudRing
       ? hudFocusPlayers(this.possessing, this.allPlayers(), this.ball.x, this.ball.z, this.userSide)
