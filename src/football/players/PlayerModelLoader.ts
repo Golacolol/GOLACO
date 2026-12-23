@@ -606,6 +606,7 @@ export function desiredSkinnedClip(player: Player): PlayerAnimClipKey {
   if (player.pokeTimer > 0) return "pass";
   // A cooldown alone isn't a strike. Keep the selected clip through follow-through.
   if (player.kickDuration > 0 && player.kickTimer > 0 && !player.handRelease) {
+    if (player.strikeKind) return player.strikeKind==="pass" ? "pass" : "kick";
     return player.kickDuration >= 0.4 ? "kick" : "pass";
   }
   // Receive cushion only while on the ball — a stuck firstTouch off-ball froze Idle forever.

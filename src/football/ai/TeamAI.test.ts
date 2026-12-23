@@ -331,3 +331,39 @@ describe("coordinated movement in open play",()=>{
     expect(marker.trackedRunnerId).toBeNull();
   });
 });
+
+it.each(["LB","RB"])("%s stays with the rebound carrier after the keeper recovers",slot=>{
+  for (const side of ["home","away"] as const) {
+    const s=side==="home"?1:-1, flank=slot==="LB"?s:-s;
+    const opp=side==="home"?"away":"home";
+    const keeper=make("keeper",-50*s,0,"GK",side);
+    keeper.keeperReset=1.1;
+    const back=make("back",-40*s,flank*8,slot,side);
+    const cover=make("cover",-50*s,0,"CB",side);
+    const striker=make("nine",-42*s,flank*7,"ST",opp);
+    const ball:Ball=Object.assign(new Ball(),{x:striker.x,z:striker.z,lastTouchId:keeper.id,lastTouchSide:side});
+    const players=[keeper,back,cover,striker];
+    let previousPressingId=updateTeamAI(players,side,ball,null,1/60,new Set(),{autoClosers:false}).pressingId;
+    expect(previousPressingId).toBe(back.id);
+    Object.assign(striker,{vx:-s*5,vz:-flank*2,hasBall:true});
+    ball.ownerId=ball.reboundOwnerId=striker.id;
+    function tick(){
+      previousPressingId=updateTeamAI(players,side,ball,opp,1/60,new Set(),{autoClosers:false,previousPressingId}).pressingId;
+      return previousPressingId;
+    }
+    expect(tick()).toBe(back.id);
+    keeper.keeperReset=0;
+    for(let i=0;i<20;i++){
+      ball.x=striker.x+=striker.vx/60;
+      ball.z=striker.z+=striker.vz/60;
+      expect(tick()).toBe(back.id);
+      expect(back.desiredX*s).toBeLessThan(striker.x*s);
+      expect(Math.abs(back.desiredZ)).toBeLessThan(Math.abs(striker.z));
+    }
+    cover.x=striker.x-.3*s;
+    cover.z=striker.z;
+    expect(tick()).toBe(cover.id);
+    ball.reboundOwnerId=null;
+    expect(tick()).toBeNull();
+  }
+});

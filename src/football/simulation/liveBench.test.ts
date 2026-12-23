@@ -2566,6 +2566,24 @@ describe("watching a live fixture", () => {
     } finally { match.dispose(); }
   });
 
+  it("tracks the striker who collects a save until the next release",async ()=>{
+    const m=await watchFixture();
+    try {
+      m.startPlay();
+      m.state=FootballState.PLAYING;
+      const keeper=m.away.players.find(p=>p.isGK)!;
+      const striker=m.home.players.find(p=>!p.isGK)!;
+      m["clearOwner"]();
+      Object.assign(striker,{x:42,z:5});
+      m.ball.reset(42,5);
+      m.ball.parriedBy=keeper.id;
+      m["takePossession"](striker);
+      expect(m.ball.reboundOwnerId).toBe(striker.id);
+      m["clearOwner"]();
+      expect(m.ball.reboundOwnerId).toBeNull();
+    } finally {m.dispose();}
+  });
+
   it.each(["shot","cross"])("matches %s spin to the striking boot on either side",async kind=>{
     const m=await watchFixture();
     try {
@@ -2580,6 +2598,7 @@ describe("watching a live fixture", () => {
         const input=Object.assign(new InputIntent(),{shootHold:.38,passHold:.6});
         if (kind==="shot") m["executeShot"](p,input,false,true);
         else m["executePass"](p,null,input,"cross",{x:1,z:0});
+        expect(p.strikeSetup?.right).toBe(sign>0);
         expect(p.kickSwingRight).toBe(sign>0);
         expect(m.ball.spinY*sign).toBeGreaterThan(0);
       }

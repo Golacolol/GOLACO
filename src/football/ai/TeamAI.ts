@@ -177,24 +177,36 @@ export function updateTeamAI(
   }
   // Follow shots in. Once the keeper parries, one runner contests the
   // projected loose ball while a different player screens the exposed goal.
-  const rebound = openDefence && Math.abs(ball.x-ownGoal) < 19 && Math.abs(ball.z) < 18 &&
-    us.some(p => p.isGK && !p.sentOff && p.keeperReset > 0);
+  const danger = openDefence && Math.abs(ball.x-ownGoal)<19 && Math.abs(ball.z)<18;
+  const recoveringKeeper = danger && us.some(p => p.isGK && !p.sentOff && p.keeperReset>0);
+  // A striker can carry the rebound beyond the keeper's recovery animation.
+  // Keep tracking that possession even on the user's side with auto press off.
+  const rebound = recoveringKeeper || (danger && !!ball.reboundOwnerId && ball.reboundOwnerId===ball.ownerId);
   const shot = openDefence && extras?.incomingShot && (ball.vx * attackSign < -4) &&
     Math.abs(ball.x-ownGoal) < 26 && Math.abs(ball.z) < 15;
-  const canCover = (p: Player) => !p.isGK && !p.sentOff && !p.celebrating && !p.sliding &&
+  const canCover = (p: Player) => !p.prone && !p.isGK && !p.sentOff && !p.celebrating && !p.sliding &&
     p.slideRecoverTimer <= 0 && !skipIds.has(p.id);
   const nearest = (x: number, z: number, exclude?: Player, cover?: Player) => us
     .filter(p => p !== exclude && p !== cover && canCover(p) && p.distTo(x,z) < 22)
     .sort((a,b) => a.distTo(x,z) - b.distTo(x,z))[0];
-  const challenge = rebound && !looseBall && !forced.length
-    ? nearest(ball.x,ball.z) : undefined;
+  const attacker = rebound && !looseBall ? them.find(p=>p.id===ball.ownerId && !p.sentOff) : undefined;
+  const chaseX=attacker?.x ?? ball.x, chaseZ=attacker?.z ?? ball.z;
+  const closest = rebound && !looseBall && !forced.length ? nearest(chaseX,chaseZ) : undefined;
+  const previous = closest && us.find(p=>p.id===extras?.previousPressingId && canCover(p));
+  // Retain the defender already running with the striker until a teammate
+  // is clearly better placed. Never reassign a manually controlled player.
+  const challenge = closest && previous && previous.distTo(chaseX,chaseZ)<closest.distTo(chaseX,chaseZ)+1.65
+    ? previous : closest;
+  const lead = challenge && attacker ? clamp(challenge.distTo(chaseX,chaseZ)/10,.1,.35) : 0;
   const pursuit = recovery ?? intercept ?? (challenge ? {
-    player: challenge, x: ball.x + attackSign * -.42, z: ball.z,
+    player: challenge,
+    x: ownGoal+attackSign*Math.max(.35,(chaseX+lead*(attacker?.vx??0)-ownGoal)*attackSign-.42),
+    z: chaseZ+lead*(attacker?.vz??0),
   } : null);
   if (challenge) closers = [challenge];
   const screenX = ownGoal + attackSign * (shot ? 4.2 : 1.65);
   const screenZ = clamp((recovery?.z ?? ball.z)*.35, -2.7, 2.7);
-  const goalCover = shot || rebound ? nearest(screenX,screenZ,pursuit?.player ?? forced[0]) : undefined;
+  const goalCover = shot || recoveringKeeper ? nearest(screenX,screenZ,pursuit?.player ?? forced[0]) : undefined;
   // The third defender protects the cut-back while the first two chase and cover.
   const runner = rebound && goalCover && pursuit ? them.filter(p=>!p.isGK && !p.sentOff &&
     p.id !== ball.ownerId && Math.abs(p.x-ownGoal)<13 && Math.abs(p.z)<9 &&
@@ -427,11 +439,12 @@ export function updateTeamAI(
       p.desiredX = pursuit.x;
       p.desiredZ = pursuit.z;
       const distance = p.distTo(pursuit.x, pursuit.z);
-      const wait = distance < .35;
+      const chasing = p===challenge && attacker && attacker.vx*towardsGoal>2;
+      const wait = distance < (chasing ? .12 : .35);
       movePlayer(p, dt, wait ? 0 : pursuit.x-p.x, wait ? 0 : pursuit.z-p.z,
-        distance > 2.5, false, {
+        distance > (chasing ? 1.2 : 2.5), false, {
           ...moveEx, hasBall: false, pressure: 0,
-          speedMul: (moveEx.speedMul ?? 1)*clamp(distance/1.6,.3,1),
+          speedMul: (moveEx.speedMul ?? 1)*clamp(distance/1.6,chasing ? .85 : .3,1),
           facingHints: wait ? [{dirX:ball.x-p.x,dirZ:ball.z-p.z,priority:65}] : undefined,
         });
       continue;

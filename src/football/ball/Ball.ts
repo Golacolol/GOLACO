@@ -32,6 +32,8 @@ export class Ball {
   lastTouchId: string | null = null;
   /** A loose save may roll behind long after the keeper has recovered. */
   parriedBy: string | null = null;
+  /** Attacker who collected a parry, valid only for this possession. */
+  reboundOwnerId: string | null = null;
   lastTouchSide: "home" | "away" | null = null;
   /** Visual size multiplier (physics radius stays BALL_RADIUS). */
   visualScale = DEFAULT_BALL_SCALE;
@@ -113,5 +115,6 @@ export class Ball {
     this.spinX = 0;
     this.ownerId = null;
     this.parriedBy = null;
+    this.reboundOwnerId = null;
   }
 }

@@ -1,5 +1,5 @@
 import { chasePull, tickDuel } from "./Duel";
-import { kickingRight, weakFootCost } from "./KickTechnique";
+import { kickingRight, strikeSetup, weakFootCost } from "./KickTechnique";
 import { Ball } from "../ball/Ball";
 import { stepDribble } from "../ball/DribbleModel";
 import { describe, expect, it } from "vitest";
@@ -453,4 +453,29 @@ describe("running duels",()=>{
     expect(p.challenge).toBeNull();
     expect(d.reachTime).toBe(0);
   });
+});
+
+it.each(["short","shot"] as const)("mirrors %s contact and rewards balanced preferred-foot strikes",kind=>{
+  for(const side of [-1,1]){
+    const p=make("a",0,0,"home",{},side===1?"R":"L");
+    p.facing=0;
+    const clean=strikeSetup(p,{x:side*.16,z:.5},0,12,kind,0);
+    expect(clean.right).toBe(side===1);
+    expect(clean.plantX*side).toBeCloseTo(-.15);
+    const weak=strikeSetup(p,{x:-side*.51,z:.5},0,12,kind,0);
+    expect(weak.cost).toBeGreaterThan(clean.cost);
+    p.vx=7*side;
+    const moving=strikeSetup(p,{x:side*.16,z:.5},0,12,kind,0);
+    expect(moving.cost).toBeGreaterThan(clean.cost);
+    expect(moving.recovery).toBeGreaterThan(clean.recovery);
+  }
+});
+
+it("uses the player's range-specific skill to compensate for awkward strikes",()=>{
+  const p=make("a",0,0,"home",{finishing:95,longShots:40,passing:40,longPassing:95},"R");
+  p.facing=0;
+  p.vx=6;
+  const hit=(d:number,kind:"short"|"long"|"shot")=>strikeSetup(p,{x:.2,z:.5},0,d,kind,0);
+  expect(hit(8,"shot").cost).toBeLessThan(hit(30,"shot").cost);
+  expect(hit(8,"short").cost).toBeGreaterThan(hit(30,"long").cost);
 });

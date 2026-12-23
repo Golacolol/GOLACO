@@ -1,6 +1,6 @@
 import { receivingStep } from "./players/Footwork";
 import { chasePull, manualPull, tickDuel } from "./players/Duel";
-import { kickingRight, weakFootCost } from "./players/KickTechnique";
+import { kickingRight, strikeSetup } from "./players/KickTechnique";
 import { OpeningCrests } from "./pitch/OpeningCrests";
 import { SIMULATION_IDLE_SECONDS } from "./SimulationControl";
 import { UserReceive, firstTimeAccuracy } from "./controls/UserReceive";
@@ -1325,7 +1325,7 @@ export class Match {
       if (!p.hasBall) p.shieldSide = p.shieldTime = 0;
       p.contactLean *= Math.exp(-dt * 8);
       p.kickTimer = Math.max(0, p.kickTimer - dt);
-      if (!p.kickTimer) p.kickDuration = 0;
+      if (!p.kickTimer) { p.kickDuration = 0; p.strikeSetup = undefined; }
       p.throwTimer = Math.max(0, p.throwTimer - dt);
       p.jumpTimer = Math.max(0, p.jumpTimer - dt);
       p.headerCooldown = Math.max(0, p.headerCooldown - dt);
@@ -2124,6 +2124,7 @@ export class Match {
   }
 
   private clearOwner(): void {
+    this.ball.reboundOwnerId = null;
     if (this.possessing) {
       this.possessing.runningTouch = false;
       this.possessing.challenge = null;
@@ -2187,6 +2188,8 @@ export class Match {
   }
 
   private takePossession(player: Player, aerial = false, caught = false): void {
+    const saveBy=this.ball.parriedBy && this.playerById(this.ball.parriedBy);
+    const wonRebound=saveBy && saveBy.side!==player.side && !player.isGK && !caught;
     this.ball.parriedBy = null;
     player.runningTouch = false;
     this.incomingShot = false;
@@ -2292,6 +2295,7 @@ export class Match {
     player.hasBall = true;
     player.ballControlLockout = 0;
     this.ball.ownerId = player.id;
+    if (wonRebound) this.ball.reboundOwnerId = player.id;
     this.ball.lastTouchId = player.id;
     this.ball.lastTouchSide = player.side;
     this.ballState = "owned";
@@ -3425,28 +3429,6 @@ export class Match {
     // Distance-based long: ground "shorts" beyond ~22m should loft and count as long outlets.
     if (delivery === "short" && distance >= 22) delivery = "long";
     else if (delivery === "through" && distance >= 28 && !intent.through) delivery = "long";
-    const align = intent.firstTimeAge !== undefined && target
-      ? bodyAlignment(passer.facing, target.x - passer.x, target.z - passer.z)
-      : bodyAlignment(passer.facing, dir.x, dir.z);
-    const touchScale = firstTouchKickScale(passer.firstTouchTimer) * firstTimeAccuracy(intent.firstTimeAge, align);
-    const result = computePassError({
-      distance,
-      pressure: press,
-      bodyAlignment: align * touchScale,
-      energy: passer.energy.value,
-      attrs: passer.attrs,
-      passType: delivery,
-      hold01,
-    });
-    result.angleError *= this.tuningForSide(passer.side).passErrorMultiplier / Math.max(0.55, touchScale);
-    result.powerError *= this.tuningForSide(passer.side).passErrorMultiplier / Math.max(0.55, touchScale);
-    // Keepers distributing to wide FBs: cut aim scatter so releases don't go for a throw-in.
-    if (passer.isGK) result.angleError *= 0.32;
-    // Hips-off forced pass: inflate weight error so it underhits or skids wide.
-    if (align < facingKickFloor("pass")) {
-      result.angleError *= 1.55;
-      result.powerError = result.powerError * 1.4 - 1.8;
-    }
     // Aim into the receiver's run (desired / velocity), not static feet + oversized empty lead.
     // Full-backs are overlap-first — leading 35% into desiredX parks the ball in an empty
     // channel while the FB sprints past an underhit meet. Recycle/build goes to feet.
@@ -3491,11 +3473,34 @@ export class Match {
     }
     // A longer loft leads the receiver further and widens the delivery error.
     const range = openingKick ? 0 : loftRange(intent);
-    const right = kickingRight(passer, this.ball, destX-passer.x, destZ-passer.z, intent.firstTimeAge !== undefined);
-    const cost = openingKick ? 0 : weakFootCost(passer, right, false, press);
+    const dx=destX+dir.x*7*range-passer.x, dz=destZ+dir.z*7*range-passer.z;
+    const setup=openingKick || passer.isGK ? undefined :
+      strikeSetup(passer,this.ball,dx,dz,delivery,press,intent.firstTimeAge!==undefined);
+    const align=bodyAlignment(passer.facing,dx,dz);
+    const touchScale = firstTouchKickScale(passer.firstTouchTimer) * firstTimeAccuracy(intent.firstTimeAge, align);
+    const result = computePassError({
+      distance,
+      pressure: press,
+      bodyAlignment: align * touchScale,
+      energy: passer.energy.value,
+      attrs: passer.attrs,
+      passType: delivery,
+      hold01,
+    });
+    result.angleError *= this.tuningForSide(passer.side).passErrorMultiplier / Math.max(0.55, touchScale);
+    result.powerError *= this.tuningForSide(passer.side).passErrorMultiplier / Math.max(0.55, touchScale);
+    // Keepers distributing to wide FBs: cut aim scatter so releases don't go for a throw-in.
+    if (passer.isGK) result.angleError *= 0.32;
+    // Hips-off forced pass: inflate weight error so it underhits or skids wide.
+    if (align < facingKickFloor("pass")) {
+      result.angleError *= 1.55;
+      result.powerError = result.powerError * 1.4 - 1.8;
+    }
+    const right=setup?.right ?? kickingRight(passer,this.ball,dx,dz);
+    const cost=setup?.cost ?? 0;
     result.angleError *= 1 + 2*cost;
     result.powerError *= 1 + cost;
-    const offset = rotate2(destX - passer.x + dir.x * 7 * range, destZ - passer.z + dir.z * 7 * range,
+    const offset = rotate2(dx, dz,
       result.angleError * (1 + 1.8 * range));
     destX = passer.x + offset.x;
     destZ = passer.z + offset.z;
@@ -3545,7 +3550,9 @@ export class Match {
     this.clearOwner();
     // Plant after kick — can't remagnet / second-kick instantly.
     passer.kickSwingRight = right;
-    passer.strike(0.48, loftVy > 3 ? "loft" : "pass", clamp(Math.hypot(this.ball.vx,this.ball.vz)/27,.16,1));
+    const effort=clamp(Math.hypot(this.ball.vx,this.ball.vz)/27,.16,1);
+    const duration=setup ? (loftVy>3 ? .45 : .3+.11*effort)*setup.recovery : .48;
+    passer.strike(duration, loftVy > 3 ? "loft" : "pass", effort,setup);
     passer.firstTouchTimer = Math.max(passer.firstTouchTimer, 0.12);
     // Release window: the ball is leaving the boot, so a marker standing on the passer cannot
     // vacuum it up in the very first frames (a lane-block still happens once it travels on).
@@ -3632,7 +3639,7 @@ export class Match {
     intent: InputIntent,
     longShot = false,
     charged = false,
-    alignmentHint = 0.75,
+    alignmentHint = 1,
   ): void {
     const hold01 = clamp(intent.shootHold / SHOT_PEAK, 0, 1);
     const goalX = passer.oppGoalX();
@@ -3646,9 +3653,12 @@ export class Match {
     const isHeader = this.ball.y > 1.45;
     // Real hips vs goal — human and AI both gated by facing, not a flat 0.75.
     const hips = bodyAlignment(passer.facing, goalX - passer.x, aim.x - passer.z);
-    const contact = intent.firstTimeAge !== undefined && !isHeader ? firstTimeContact(
-      (this.ball.x-passer.x)*Math.cos(passer.facing)-(this.ball.z-passer.z)*Math.sin(passer.facing),
-      passer.preferredFoot, this.ball.y, this.ball.vy, this.ball.vz, passer.attrs.finishing) : null;
+    const setup=isHeader ? undefined : strikeSetup(passer,this.ball,goalX-passer.x,aim.x-passer.z,
+      "shot",this.pressure,intent.firstTimeAge!==undefined,placed);
+    const contact = intent.firstTimeAge !== undefined && setup ? firstTimeContact(
+      setup.across, passer.preferredFoot, this.ball.y, this.ball.vy,
+      (this.ball.vz*(goalX-passer.x)-this.ball.vx*(aim.x-passer.z))/Math.max(1,Math.hypot(goalX-passer.x,aim.x-passer.z)),
+      setup.skill*100) : null;
     const touchScale = firstTouchKickScale(passer.firstTouchTimer) *
       firstTimeAccuracy(intent.firstTimeAge, hips) * (contact?.control ?? 1);
     const alignment = clamp(Math.min(hips, alignmentHint) * touchScale, 0.12, 1);
@@ -3702,10 +3712,9 @@ export class Match {
         result.dy -= .32 * contact.redirect;
       }
     }
-    const right = contact?.right ?? kickingRight(passer,this.ball,goalX-passer.x,aim.x-passer.z);
-    // First-time contact has already accounted for foot, stretch and height.
-    if (!isHeader && !contact) {
-      const cost = weakFootCost(passer,right,true,this.pressure);
+    const right = setup?.right ?? passer.kickSwingRight;
+    if (setup) {
+      const cost=setup.cost;
       result.power *= 1-cost;
       result.dx *= 1+2*cost;
       result.dy *= 1+cost;
@@ -3741,7 +3750,8 @@ export class Match {
     this.clearOwner();
     this.recordOffsidePhase(passer);
     passer.kickSwingRight = right;
-    passer.strike(0.36, "shot", release?.effort ?? clamp(power/30, .3, 1));
+    const effort=release?.effort ?? clamp(power/30,.3,1);
+    passer.strike(setup ? (.29+.105*effort)*setup.recovery : .36, "shot", effort,setup);
     passer.firstTouchTimer = Math.max(passer.firstTouchTimer, 0.1);
     this.shotTarget = null;
     this.stats.shots += 1;
@@ -6579,7 +6589,7 @@ export class Match {
       p.passWindUp = p === this.possessing && !p.isGK && this.state !== FootballState.THROW_IN ? this.passCharge : 0;
       if ((p.windUp || p.passWindUp) && p.hasBall && !p.kickTimer) {
         const aim = p.passWindUp ? this.passVector : null;
-        p.kickSwingRight = kickingRight(p,this.ball,aim?.x ?? p.attackSign,aim?.z ?? 0);
+        p.kickSwingRight = kickingRight(p,this.ball,aim?.x ?? p.oppGoalX()-p.x,aim?.z ?? (this.shotTarget?.x ?? 0)-p.z);
       }
       if (p.cornerRally) {
         if (this.state !== FootballState.CORNER) p.cornerRally = undefined;

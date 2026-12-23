@@ -26,6 +26,11 @@ describe("PlayerModelLoader", () => {
     expect(desiredSkinnedClip(player)).toBe("kick");
     player.kickDuration = 0.36;
     expect(desiredSkinnedClip(player)).toBe("pass");
+    player.strikeKind="shot";
+    expect(desiredSkinnedClip(player)).toBe("kick");
+    player.strikeKind="pass";
+    player.kickDuration=.48;
+    expect(desiredSkinnedClip(player)).toBe("pass");
     player.kickDuration = 0;
     player.slideRecoverTimer = 0.25;
     player.slideDuration = 0;

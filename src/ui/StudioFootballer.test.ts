@@ -1,4 +1,5 @@
 /** @vitest-environment jsdom */
+import { strikeSetup } from "../football/players/KickTechnique";
 import * as THREE from "three";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { PlayerAttributes } from "../data/schema";
@@ -196,4 +197,22 @@ it("keeps the free leg cycling while the other boot cushions a running pass",()=
     expect(rig.leftLeg.getObjectByName("ankle")!.rotation.y).toBeLessThan(0);
   }
   expect(Math.max(...angles)-Math.min(...angles)).toBeGreaterThan(.3);
+});
+
+it.each([-1,1])("holds the opposite ankle through strike contact, side %i",side=>{
+  const {p,rig,kit}=figure();
+  applyStudioFigure(rig,p.name,kit);
+  p.x=p.z=p.facing=0;
+  const setup=strikeSetup(p,{x:side*.48,z:.43},0,15,"shot",0);
+  p.strike(.4,"shot",.7,setup);
+  const ankle=(side>0?rig.leftLeg:rig.rightLeg).getObjectByName("ankle")!;
+  for(let i=0;i<3;i++){
+    p.z=i*.035;
+    p.facing=side*i*.02;
+    p.kickTimer=.4-i/60;
+    updatePlayerAnimation(p,1/60,i/60);
+    const point=ankle.getWorldPosition(new THREE.Vector3());
+    expect(point.x).toBeCloseTo(setup.plantX,3);
+    expect(point.z).toBeCloseTo(setup.plantZ,3);
+  }
 });
