@@ -14,7 +14,7 @@ vi.mock("../stadium/Stadium",()=>({Stadium:class {
   record={id:"test",name:"Test Stadium"};
   scoreboard={draw:vi.fn()};
   applyEnvironment() {}
-  update() {}
+  update=vi.fn();
   dispose() {}
 }}));
 
@@ -29,7 +29,7 @@ function game(ai=false, turnBased=false, simulation=false) {
   } as TeamRecord,{formation:"4-4-2",starters:[]} as unknown as LineupRecord,side,[]);
   const match=new FlickMatch(new THREE.Scene(),1.8,document.createElement("div"),
     {opponent:ai?"AI":"HUMAN",turnBased},{
-    simulation,homePrimary:"#008866",awayPrimary:"#ee0000",homeKit:{shirt:"#008866"},awayKit:{shirt:"#ee0000"},
+    simulation,homePrimary:"#008866",awayPrimary:"#008866",homeKit:{shirt:"#008866"},awayKit:{shirt:"#ee0000"},
     env:resolveEnvironment("NIGHT","SNOWY"),teams:{home:club("home","PLY"),away:club("away","FAL")}
   } as FlickWorldContext);
   match.update(.6);
@@ -86,6 +86,8 @@ it("lets the AI take its own corner in open play",()=>{
 it("keeps lighting dry, uses the compact score, zooms and offers Flickball shortcuts",()=>{
   const m=game();
   try {
+    expect(m.config.awayColor).toBe(0xee0000);
+    expect(m.stadium.update).toHaveBeenCalledWith(expect.any(Number),expect.anything(),false,true);
     expect(m.env.weather).toBe("MILD");
     expect(m.env.timeOfDay).toBe("NIGHT");
     expect(m.hud.root.querySelector(".match-card.compact .match-card-club strong")?.textContent).toBe("PLY");

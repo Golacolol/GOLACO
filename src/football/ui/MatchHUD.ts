@@ -15,7 +15,7 @@ import { applyPlayerCardFlip, nextPlayerCardFlipY, playerCardFlipSideFromClientX
 
 type PlayerDisplay = Pick<Match,"home"|"away"|"possessing"|"autoplay"|"userSide"|
   "allPlayers"|"shootCharge"|"passMeterFor"> & {
-    ball: {x:number;z:number}; controlled: Player | null;
+    ball: {x:number;z:number}; controlled: Player | null; untimed?: boolean;
   } & Partial<Pick<Match,"receiveShotPower"|"shotFading">>;
 
 export class MatchHUD {
@@ -322,7 +322,8 @@ export class MatchHUD {
       if (opp) this.lastAwayId = key;
       else this.lastHomeId = key;
       const team = player.side === "home" ? match.home : match.away;
-      const { primaryColor, secondaryColor } = team.record;
+      const primaryColor = match.untimed ? team.kit.shirt : team.record.primaryColor;
+      const secondaryColor = match.untimed ? team.kit.trim || team.record.secondaryColor : team.record.secondaryColor;
       el.style.setProperty("--hud-primary", primaryColor);
       el.style.setProperty("--hud-secondary", secondaryColor);
       el.innerHTML = `

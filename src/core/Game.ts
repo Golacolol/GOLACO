@@ -78,7 +78,7 @@ import {
   CLASSIC_STRESS_FIXTURES,
   type SimulationLabOptions,
 } from "../football/simulation/MatchSimulationLab";
-import type { EnglishLeague, FixtureRecord } from "../data/schema";
+import type { EnglishLeague, FixtureRecord, KitChoice } from "../data/schema";
 import { weatherChoicesAt, clampWeatherForTime, resolveEnvironment, matchLighting, type LightingChoice, type WeatherChoice } from "../football/environment/Environment";
 import { defaultSpotKick } from "../football/practice/SpotKick";
 import { todayIso } from "../data/leagueSchedule";
@@ -1057,7 +1057,13 @@ export class Game {
     void this.audio.startStadiumAmbience();
   }
 
-  private beginTableMatch(cfg: TableMatchConfig, simulation = false): void {
+  private tabletopKits(fixture: FixtureRecord, simulation: boolean, choice?: KitChoice) {
+    const selected = simulation ? "auto" : choice ?? (this.save.data.settings.menuKitChoice === "away" ? "away" : "auto");
+    return resolveMatchKits(this.db.getTeam(fixture.homeTeamId), this.db.getTeam(fixture.awayTeamId),
+      this.userSideFor(fixture) === "away" ? {awayChoice:selected} : {homeChoice:selected});
+  }
+
+  private beginTableMatch(cfg: TableMatchConfig, simulation = false, choice?: KitChoice): void {
     this.save.data.settings.tableLayoutId = cfg.layoutId;
     this.save.data.settings.tableOpponent = cfg.opponent;
     this.save.data.settings.tableDifficulty = cfg.difficulty;
@@ -1078,7 +1084,7 @@ export class Game {
       const ids=new Set(xi.map(p=>p.player.id));
       return [...xi,...this.db.getSquad(teamId).filter(p=>!ids.has(p.player.id))];
     };
-    const kits=resolveMatchKits(home,away);
+    const kits = this.tabletopKits(fixture, simulation, choice);
     this.tableMatch = new TableMatch(this.scene, innerWidth / innerHeight, this.ui, cfg, {
       teams:{
         home:new Team(home,this.db.getLineup(fixture.homeLineupId,home.id),"home",this.db.getSquad(home.id),[],kits.home),
@@ -1110,7 +1116,7 @@ export class Game {
     this.audio.ui();
   }
 
-  private beginFlickMatch(cfg: FlickMatchConfig, simulation = false): void {
+  private beginFlickMatch(cfg: FlickMatchConfig, simulation = false, choice?: KitChoice): void {
     this.save.data.settings.flickOpponent = cfg.opponent;
     this.save.data.settings.flickDifficulty = cfg.difficulty;
     this.save.data.settings.flickFirstTo = cfg.firstTo;
@@ -1123,7 +1129,7 @@ export class Game {
     const fixture = this.atMenuVenue(this.pendingFixture ?? this.listedFixture());
     const home = this.db.getTeam(fixture.homeTeamId);
     const away = this.db.getTeam(fixture.awayTeamId);
-    const kits = resolveMatchKits(home, away);
+    const kits = this.tabletopKits(fixture, simulation, choice);
     const saved = this.save.data.settings;
     this.audio.prepareStadiumAmbience();
     this.flickMatch = new FlickMatch(this.scene, innerWidth / innerHeight, this.ui, cfg, {
@@ -1952,8 +1958,8 @@ export class Game {
     if (!autoplay && this.practice !== "spot" && (mode === "TABLE" || mode === "FLICK")) {
       this.persistTabletopSettingsFromFormation();
       this.pendingFixture = this.pendingFixture ?? this.listedFixture();
-      if (mode === "TABLE") this.beginTableMatch(this.tableConfigFromSave());
-      else this.beginFlickMatch(this.flickConfigFromSave());
+      if (mode === "TABLE") this.beginTableMatch(this.tableConfigFromSave(),false,this.chars.kitChoice);
+      else this.beginFlickMatch(this.flickConfigFromSave(),false,this.chars.kitChoice);
       return;
     }
 
@@ -2644,25 +2650,16 @@ export class Game {
       return;
     }
 
-    if (this.appState === AppState.MATCH && this.flickMatch) {
-      const { pauseRequested } = this.flickMatch.update(dt);
+    const tabletop = this.flickMatch ?? this.tableMatch;
+    if (this.appState === AppState.MATCH && tabletop) {
+      const { pauseRequested } = tabletop.update(dt);
       if (pauseRequested || intent.pause) {
         this.appState = AppState.PAUSED;
-        this.flickMatch.paused = true;
+        tabletop.paused = true;
         this.pause.reset();
         this.renderPause();
-        return;
-      }
-    }
-
-    if (this.appState === AppState.MATCH && this.tableMatch) {
-      const { pauseRequested } = this.tableMatch.update(dt);
-      if (pauseRequested || intent.pause) {
-        this.appState = AppState.PAUSED;
-        this.tableMatch.paused = true;
-        this.pause.reset();
-        this.renderPause();
-        return;
+      } else {
+        this.tickSimulatorExit(dt);
       }
       return;
     }
@@ -2797,7 +2794,11 @@ export class Game {
   /** After FT, return to the main menu so the 60s idle countdown can start another sim. */
   private tickSimulatorExit(dt: number): void {
     const m = this.match;
-    if (m?.state !== FootballState.FULL_TIME || !(this.fixtureSim || m.startedInSimulation || m.autoplay)) {
+    const tabletop = this.flickMatch ?? this.tableMatch;
+    const finishedSimulation = tabletop
+      ? tabletop.phase === "over" && tabletop.control.enabled
+      : m?.state === FootballState.FULL_TIME && (this.fixtureSim || m.startedInSimulation || m.autoplay);
+    if (!finishedSimulation) {
       this.attractHold = 0;
       return;
     }

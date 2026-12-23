@@ -6601,14 +6601,35 @@ table .portrait { width: 36px; height: 36px; margin: 0; }
  .table-hud .flick-tools { z-index:9; }
 .table-hud .flick-tools [data-tool="nudge"] { width:auto; padding:0 7px; font-size:12px; }
 .table-hud [data-tool="nudge"]:disabled { opacity:.45; }
-.table-hud.game-over .match-card { max-height:94dvh; overflow:auto; pointer-events:auto; }
+
 @media (min-width:541px) and (max-width:780px) {
   .table-hud .flick-tools { display:grid; grid-template-columns:repeat(2,38px); }
   .table-hud .flick-tools [data-tool="nudge"] { grid-column:span 2; }
 }
 .table-hud .flick-hud-help { bottom:calc(24px + clamp(62px,11.7vw,104px)); font-size:11px; }
 .table-hud.game-over :is(.hud-bottom,.flick-hud-help,.rod-slider,.match-card-clock) { display:none; }
-.table-hud.game-over .match-card { width:min(360px,88vw); }
+/* Keep the result actions in view. Only the scorer list needs to scroll. */
+.table-hud.game-over .match-card:not([hidden]) {
+  top:50%; transform:translate(-50%,-50%); z-index:12;
+  width:min(680px,94vw); max-height:92dvh; display:flex; flex-direction:column;
+  padding:0 clamp(10px,2vw,20px) 12px; background:#081c29f2;
+  overflow-x:hidden; overflow-y:auto; pointer-events:auto;
+}
+.table-hud.game-over .match-card > :not(.match-card-scorers) { flex:none; }
+.table-hud.game-over .match-card-phase { align-self:center; }
+.table-hud.game-over .match-card-scorers { min-height:2.5em; overscroll-behavior:contain; }
+.table-hud.game-over .match-card-club-text span { overflow-wrap:normal; text-wrap:balance; }
+.table-hud.game-over .table-result { margin-top:10px; }
+.table-hud.game-over .table-result button { min-height:42px; touch-action:manipulation; }
+@media (max-width:620px), (max-height:480px) {
+  .table-hud.game-over .match-card-club-text span,
+  .table-hud.game-over .match-card-meta { display:none; }
+  .table-hud.game-over .match-card-score { font-size:clamp(26px,8vw,40px); }
+  .table-hud.game-over .match-card-scorers { margin-top:6px; padding-top:3px; font-size:12px; }
+  .table-hud.game-over .table-result { margin-top:6px; padding:8px; }
+  .table-hud.game-over .table-result strong { font-size:17px; }
+  .table-hud.game-over .table-result div { margin-top:6px; }
+}
 .table-result {
   padding:18px 14px 14px; border-top:1px solid #ffffff30; text-align:center;
   background:linear-gradient(#0c2937,#071821); border-radius:0 0 9px 9px;

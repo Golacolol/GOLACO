@@ -19,7 +19,7 @@ export class TableHUD {
   controlled:Player|null=null;
   readonly untimed=true;
   readonly kickOffTime="";
-  readonly clock={duration:0,display:()=>this.status()};
+  readonly clock={duration:0,display:()=>"FIRST TO "+this.match.config.firstTo};
   get home(){return this.teams.home;}
   get away(){return this.teams.away;}
   get stadium(){return this.match.stadium;}
@@ -91,13 +91,6 @@ export class TableHUD {
     if(p) this.goals.push({scoringTeam:side,scorerId:p.id,scorerName:p.displayName,
       scorerNumber:p.shirtNumber,ownGoal:p.side!==side,homeScore:this.homeScore,awayScore:this.awayScore,
       shotType:"open",venueId:this.stadium.record.id,gameTime:0});
-  }
-
-  private status(){
-    const {phase,config,intent,rods}=this.match;
-    const active=rods.filter(r=>r.spec.side===this.userSide && intent[this.userSide].selected.includes(r.spec.index));
-    const label=phase==="serve"?"SERVE":(config.autoRod?"AUTO ":"")+active.map(r=>r.spec.role).join("+");
-    return this.teams[this.userSide].record.abbreviation+" · "+label+" · FIRST TO "+config.firstTo;
   }
 
   show(){this.root.hidden=false;this.details.show();}

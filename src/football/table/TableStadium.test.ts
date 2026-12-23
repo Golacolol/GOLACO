@@ -66,7 +66,19 @@ it("plays in the chosen venue with auto rod, manual override and view controls",
   const key=(code:string,down=true)=>window.dispatchEvent(new KeyboardEvent(down?"keydown":"keyup",{code}));
   try {
     m.update(.75);
+    const clock=ui.querySelector(".match-card-clock")!;
+    expect(clock.textContent).toBe("FIRST TO "+m.config.firstTo);
+    const roofs=m.stadium.group.getObjectsByProperty("name","standRoof");
+    expect(roofs.length).toBeGreaterThan(0);
+    expect(roofs.every(r=>!r.visible)).toBe(true);
     expect(m.stadium.record.id).toBe(stadium.id);
+    m.camera.view="BIRD_FAR";
+    m.update(.01);
+    expect(roofs.every(r=>!r.visible)).toBe(true);
+    m.camera.view="WIDE";
+    m.update(.01);
+    expect(roofs.every(r=>r.visible)).toBe(true);
+    m.camera.view="BIRD_TILT";
     expect(scene.children).toContain(m.stadium.group);
     expect(m.layout.dims.width*m.visual.group.scale.z).toBeCloseTo(stadium.pitchWidth);
     expect(m.visual.group.getObjectsByProperty("name","kick-foot")).toHaveLength(44);
@@ -78,6 +90,7 @@ it("plays in the chosen venue with auto rod, manual override and view controls",
     key("Space",false);
     key("Digit1");
     m.update(1/60);
+    expect(clock.textContent).toBe("FIRST TO "+m.config.firstTo);
     expect(m.intent.home.selected).toEqual([0]);
     key("Digit1",false);
     m.update(1/60);

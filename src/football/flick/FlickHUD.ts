@@ -106,7 +106,7 @@ export class FlickHUD {
     this.lastClock=key;
     const home=this.home.record,away=this.away.record;
     this.stadium.scoreboard.draw({homeAbbr:home.abbreviation,awayAbbr:away.abbreviation,
-      homeName:home.name,awayName:away.name,homeColor:home.primaryColor,awayColor:away.primaryColor,
+      homeName:home.name,awayName:away.name,homeColor:this.home.kit.shirt,awayColor:this.away.kit.shirt,
       home:this.homeScore,away:this.awayScore,clock,state:phase});
   }
 

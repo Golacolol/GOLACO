@@ -104,8 +104,8 @@ export class FlickMatch {
     this.config = normalizeFlickConfig({
       ...config,
       ...(world.simulation ? {opponent:"AI" as const} : {}),
-      homeColor: hexColor(world.homePrimary),
-      awayColor: hexColor(world.awayPrimary),
+      homeColor: hexColor(world.homeKit.shirt),
+      awayColor: hexColor(world.awayKit.shirt),
     });
     this.camera = new FlickCamera(aspect);
     this.figures = kickoffFormation(FLICK_PITCH);
@@ -571,7 +571,7 @@ export class FlickMatch {
     this.syncVisual();
     this.camera.update(FLICK_PITCH, this.ball.x, this.ball.z,dt);
     this.camera.camera.updateMatrixWorld();
-    this.stadium.update(dt, this.camera.camera.position, this.camera.view === "BIRD", this.camera.view === "BIRD");
+    this.stadium.update(dt, this.camera.camera.position, this.camera.view === "BIRD", this.camera.view.startsWith("BIRD"));
     const selected=this.taker?.figure.id ?? this.keeper?.id ?? this.selectedId ?? this.flickedFigureId;
     const banner=this.phase==="restart" && this.restart && !this.isAiOutfieldTurn()
       ? this.restartBanner+(this.taker?" · PULL BACK TO FLICK":" · SELECT A COUNTER")

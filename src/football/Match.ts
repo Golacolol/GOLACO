@@ -6560,7 +6560,7 @@ export class Match {
     this.ball.setGoldRing(this.ballGoldRing);
     this.stadium.dugouts?.followPlay(-this.ball.x,-this.ball.z,
       this.state === FootballState.GOAL_CELEBRATION ? this.lastGoal?.scoringTeam ?? null : null);
-    this.stadium.update(dt, this.camera.camera.position, this.camera.overhead, this.camera.overhead && this.camera.viewMode === "BIRD");
+    this.stadium.update(dt, this.camera.camera.position, this.camera.overhead, this.camera.overhead);
     this.officials.update(dt, this.ball.x, this.ball.z, this.officialsPhase());
     const focus = this.homeHudRing || this.awayHudRing
       ? hudFocusPlayers(this.possessing, this.allPlayers(), this.ball.x, this.ball.z, this.userSide)

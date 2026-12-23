@@ -19,6 +19,22 @@ describe("simulator full time", () => {
     expect(goMenu).toHaveBeenCalledOnce();
   });
 
+  it.each(["tableMatch","flickMatch"])("returns only completed simulations to the menu for %s", key => {
+    const goMenu=vi.fn();
+    const mode={phase:"over",control:{enabled:false,automatic:false}};
+    const game:Game=Object.assign(Object.create(Game.prototype),{[key]:mode,attractHold:0,goMenu});
+    game["tickSimulatorExit"](10);
+    mode.control.enabled=true;
+    game["tickSimulatorExit"](4);
+    mode.phase="play";
+    game["tickSimulatorExit"](1);
+    mode.phase="over";
+    game["tickSimulatorExit"](AUTOPLAY_NEXT_MATCH_HOLD-.1);
+    expect(goMenu).not.toHaveBeenCalled();
+    game["tickSimulatorExit"](.1);
+    expect(goMenu).toHaveBeenCalledOnce();
+  });
+
   it("leaves the full-time screen up for a manually played fixture",()=>{
     const goMenu = vi.fn();
     const game: Game = Object.assign(Object.create(Game.prototype), {
