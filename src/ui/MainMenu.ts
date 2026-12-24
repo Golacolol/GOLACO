@@ -299,14 +299,22 @@ export class MainMenu {
       if (venue) venues.set(id,venue);
     }
     // Use the season's actual clubs, retaining the existing favourites and dial order.
-    for (const league of ["PREMIER_LEAGUE","CHAMPIONSHIP","LEAGUE_ONE"]) {
+    for (const league of ["PREMIER_LEAGUE","CHAMPIONSHIP","LEAGUE_ONE","LA_LIGA","SERIE_A"]) {
       for (const team of db.teams.values()) {
         if (team.league!==league) continue;
         const ground=db.stadiums?.get(team.defaultStadiumId);
         if (ground) venues.set(ground.id,ground);
       }
     }
+    // Include classic and independent venues, even when their teams aren't loaded.
+    for(const ground of db.stadiums?.values() ?? []) venues.set(ground.id,ground);
     venues.set(club.matchGround.id,club.matchGround);
+    // Sampdoria and Genoa use different database keys for Marassi. Preserve
+    // the active record so saved overrides and resetting to home still work.
+    if(venues.has("luigi_ferraris") && venues.has("stadio_luigi_ferraris")){
+      const active=club.venueOverride ?? club.matchGround.id;
+      venues.delete(active==="stadio_luigi_ferraris" ? "luigi_ferraris" : "stadio_luigi_ferraris");
+    }
     this.bindMatchDials([...venues.values()],club.matchGround.id,club.venueOverride);
     this.bindTeamSelectSpin();
     this.bindOppositionSpin();

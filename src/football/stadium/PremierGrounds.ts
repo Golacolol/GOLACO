@@ -1,3 +1,4 @@
+import { worldGrounds } from "./WorldGrounds";
 import { leagueGrounds } from "./LeagueGrounds";
 import * as THREE from "three";
 import type { StandSide } from "./HomePark";
@@ -13,6 +14,7 @@ export type Ground = {
 // when a neutral match or a classic side uses it.
 export const grounds:Record<string,Ground> = {
   ...leagueGrounds,
+  ...worldGrounds,
   emirates_stadium:{seats:0xc52130,trim:0x99162b,roof:"bow",landmark:"Emirates curved girders",ends:["NORTH BANK","CLOCK END"],rise:6,bays:16},
   villa_park:{seats:0x771c40,trim:0x682038,roof:"gable",landmark:"Villa Park brick pediment",ends:["HOLTE END","NORTH STAND"],rise:7,bays:12},
   vitality_stadium:{seats:0xc62b34,trim:0x202428,roof:"posts",landmark:"Vitality corner lights",ends:["NORTH STAND","SOUTH STAND"],rise:2,bays:10},
@@ -47,10 +49,12 @@ export function leagueArchitecture(id:string,section:Section,deluxe:boolean){
     const end=side==="west" || side==="east";
     const sign=side==="west" || side==="north"?-1:1;
     if(side==="west" && !g.ends[0]) continue;
-    const half=deluxe ? (end?37:55) : end?32:side==="north"?49:47;
-    const front=deluxe ? (end?59:40) : end?57:38.6;
-    const depth=deluxe ? (side==="south"?13:end?23:27) : end?19:side==="north"?21:17;
-    const base=deluxe ? (end?20.3:side==="north"?22.8:12.6) : end?16:side==="north"?17.2:14.9;
+    const town=id==="bickland_park";
+    const rows=side==="north"?8:6;
+    const half=town ? (end?19:side==="north"?36:33) : deluxe ? (end?37:55) : end?32:side==="north"?49:47;
+    const front=town ? (end?57.6:39.1) : deluxe ? (end?59:40) : end?57:38.6;
+    const depth=town ? rows*.92+4 : deluxe ? (side==="south"?13:end?23:27) : end?19:side==="north"?21:17;
+    const base=town ? rows*.58+6.4 : deluxe ? (end?20.3:side==="north"?22.8:12.6) : end?16:side==="north"?17.2:14.9;
     const point=(u:number,y:number,d:number)=>end
       ? new V(sign*(front+d),base+y,u) : new V(u,base+y,sign*(front+d));
     section(g.landmark,[side],(add,beam)=>{
@@ -102,8 +106,9 @@ export function leagueArchitecture(id:string,section:Section,deluxe:boolean){
           beam(tip,point(x,-base,depth+8),.14,steel);
         } else if(roof==="brace" && i%2===1){
           const tip=point(x,rise,depth);
-          beam(tip,point(x-span,0,depth),.37,trim);
-          beam(tip,point(x+span,0,depth),.37,trim);
+          const brace=id==="signal_iduna_park"?0xffd220:trim;
+          beam(tip,point(x-span,0,depth),.37,brace);
+          beam(tip,point(x+span,0,depth),.37,brace);
           beam(tip,a,.19,ivory);
         } else if(roof==="truss" || roof==="arch" || roof==="bow"){
           beam(point(x,0,2),b,.16,ivory);
@@ -125,7 +130,7 @@ export function leagueArchitecture(id:string,section:Section,deluxe:boolean){
           beam(point(x,h,depth),point(x+span,h,depth),.35,ivory);
         } else if(roof==="portal" || roof==="dock"){
           const hall=roof==="portal" && side==="north";
-          box(x+span/2,(hall?1:0)-base/2,depth+4,span,base+(hall?4:0),6,hall?steel:brick);
+          box(x+span/2,(hall?1:0)-base/2,depth+4,span,base+(hall?4:0),6,id==="estadio_de_la_ceramica"?g.seats:hall?steel:brick);
           box(x+span/2,-4,depth+7.1,span-.55,4,.3,glass);
           box(x+span/2,.5,depth+4,span,1,7,ivory);
           if(roof==="dock") beam(point(x,1,depth+6),point(x,-6,depth+7),.24,steel);
@@ -133,6 +138,52 @@ export function leagueArchitecture(id:string,section:Section,deluxe:boolean){
           beam(point(x,h,depth),point(x+span,next,depth),.54,steel);
           beam(a,point(x+span,next,depth),.12,ivory);
         }
+      }
+      if(town){
+        // Low corrugated shelters, amber bargeboards and black support posts.
+        box(0,-.37,.12,2*half,.48,.2,0xeaa429);
+        for(let i=0;i<=bays;i+=2){
+          const u=i*span-half;
+          beam(point(u,-base,1.3),point(u,0,1.3),.105,trim);
+          beam(point(u,-2,1.3),point(u,0,4),.09,trim);
+        }
+      }
+      if(id==="santiago_bernabeu" || id==="allianz_arena"){
+        const silver=id==="santiago_bernabeu";
+        for(let i=0;i<bays;i++){
+          const u=(i+.5)*span-half;
+          const bulge=2*(1-(u/half)**2);
+          for(let j=0;j<6;j++){
+            const y=(j+.5)*base/6-base;
+            if(silver) box(u,y,depth+2+bulge,span,base/6-.24,1,j%2?0xabb6bf:0xcbd3da);
+            else {
+              const p=point(u,y,depth+2+bulge);
+              add(new THREE.SphereGeometry(1,6,4).scale(end?1.4:span*.55,base/10,end?span*.55:1.4)
+                .translate(p.x,p.y,p.z),j%2?0xdcdfe3:0xb4bec9);
+            }
+          }
+        }
+      }
+      if((id==="luigi_ferraris" || id==="stadio_luigi_ferraris") && end){
+        for(const u of [-half,half]){
+          box(u,3-base/2,depth,7,base+6,7,brick);
+          for(let j=0;j<4;j++) box(u,1+j*1.5,depth,7.4,.4,7.4,ivory);
+          box(u,6,depth,8,.8,8,trim);
+        }
+      }
+      if(id==="stadio_artemio_franchi" && side==="north"){
+        box(0,5-base/2,depth+4,4,base+10,5,ivory);
+        box(0,10,depth+4,6,2,6,glass);
+        beam(point(0,11,depth+4),point(0,17,depth+4),.18,steel);
+      }
+      if(id==="stade_louis_ii" && side==="west"){
+        for(let i=0;i<9;i++){
+          const arc=(j:number)=>point((i-4)*8+4*Math.cos(j*Math.PI/10),1+6*Math.sin(j*Math.PI/10),depth);
+          for(let j=0;j<10;j++) beam(arc(j),arc(j+1),.62,0xe4c69c);
+        }
+      }
+      if(id==="la_bombonera" && side==="north"){
+        for(let j=0;j<4;j++) box(0,1+j*2,depth-1,half*2,.54,2.4,0xf7c626);
       }
       if(id==="london_stadium"){
         for(let i=1;i<bays;i+=6){

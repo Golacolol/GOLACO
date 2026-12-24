@@ -126,6 +126,7 @@ export class Crowd {
     awayColor: number,
     standConfiguration: StandConfiguration = "four",
     private readonly homePark = false,
+    private readonly compactTerraces = false,
   ) {
     this.seatSeed = (homeColor ^ Math.imul(awayColor, 31)) >>> 0;
     this.standConfiguration = standConfiguration;
@@ -269,7 +270,7 @@ export class Crowd {
   }
 
   private buildSection(rec: CrowdSectionRecord, density: number, color: number, split?: "home" | "away"): SectionMesh {
-    const { cols, rows, colPitch, rowPitch } = standCrowdGrid(rec.stand, this.standConfiguration);
+    const { cols, rows, colPitch, rowPitch } = standCrowdGrid(rec.stand, this.compactTerraces ? "one" : this.standConfiguration);
     const seats = cols * rows;
     const mesh = supporters(seats);
     mesh.userData.sides = [rec.stand];

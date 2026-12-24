@@ -7,7 +7,8 @@ import type { StadiumRecord } from "../../data/schema";
 export function dressStand(group: THREE.Group, venue: StadiumRecord, width: number, rows: number,
   depth: number, rise: number, rot: number, colour: THREE.Color, covered: boolean) {
   const side = rot === Math.PI ? "north" : rot === 0 ? "south" : rot > 0 ? "east" : "west";
-  const grid = standCrowdGrid(side, venue.standConfiguration);
+  const town = venue.id === "bickland_park";
+  const grid = standCrowdGrid(side, town ? "one" : venue.standConfiguration);
   const homePark = venue.id === "home_park";
   const mayflower = homePark && side === "south";
   const white: THREE.Matrix4[] = [];
@@ -35,6 +36,11 @@ export function dressStand(group: THREE.Group, venue: StadiumRecord, width: numb
         box(steps,x,y-.04,z,.83,.12,depth);
         box(steps,x,y+rise*.5,z+depth*.35,.83,.12,depth*.44);
         if (r%3 === 0) box(steel,x+.39,y+.44,z,.055,.92,.055);
+      } else if (town && side !== "north") {
+        if (r===2 && c%5===2) {
+          box(steel,x,y+.84,z+.35,4.1,.07,.07);
+          for(const dx of [-1.85,1.85]) box(steel,x+dx,y+.42,z+.35,.07,.84,.07);
+        }
       } else {
         box(seat,x,y+.32,z+.32,.53,.49,.09,0,.14);
         box(seat,x,y+.12,z+.08,.53,.11,.46);

@@ -2,7 +2,7 @@ import type { Ground } from "./PremierGrounds";
 
 // Colours are independent of the fixture kits. Ends run west to east in
 // game coordinates. A blank end leaves the terrace and its crowd out.
-function ground(seats:number,trim:number,roof:Ground["roof"],rise:number,bays:number,
+export function ground(seats:number,trim:number,roof:Ground["roof"],rise:number,bays:number,
   landmark:string,west:string,east:string):Ground {
   return {seats,trim,roof,rise,bays,landmark,ends:[west,east]};
 }

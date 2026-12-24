@@ -24,7 +24,7 @@ const stadium = (id: string, name: string): StadiumRecord =>
   ({ id, name, capacity: 18000 }) as unknown as StadiumRecord;
 
 describe("MainMenu LEAGUE mode button", () => {
-  function paint(showLeague: boolean, extra: TeamRecord[] = [], menuTitle?: string): MainMenu {
+  function paint(showLeague: boolean, extra: TeamRecord[] = [], menuTitle?: string, allVenues=false): MainMenu {
     const home = team("home", "Home", "HOM");
     const away = team("away", "Away", "AWY");
     const ground = stadium("home_park", "Home Park");
@@ -50,7 +50,7 @@ describe("MainMenu LEAGUE mode button", () => {
         ["old_trafford",stadium("old_trafford","Old Trafford")],
         ["stadio_delle_alpi",stadium("stadio_delle_alpi","Stadio delle Alpi")],
         ["old_wembley",stadium("old_wembley","Old Wembley")],
-        ...records.filter(r=>extra.some(t=>t.defaultStadiumId===r.id)).map(r=>[r.id,r as StadiumRecord] as const),
+        ...records.filter(r=>allVenues || extra.some(t=>t.defaultStadiumId===r.id)).map(r=>[r.id,r as StadiumRecord] as const),
       ]),
       teams: new Map([
         [home.id, home],
@@ -227,6 +227,21 @@ describe("MainMenu LEAGUE mode button", () => {
     expect(seen.at(-1)).toBe("home_park");
     expect(seen.slice(25,49)).toEqual(second.map(t=>t.defaultStadiumId));
     for(const team of third) expect(seen).toContain(team.defaultStadiumId);
+    menu.dispose();
+  });
+
+  it("cycles every distinct world and classic ground including Bickland Park",()=>{
+    const menu=paint(false,clubs as TeamRecord[],undefined,true);
+    const dial=menu.root.querySelector<HTMLElement>("[data-stadium-spin]")!;
+    const seen:string[]=[];
+    menu.onVenue=id=>seen.push(id??"home_park");
+    const expected=records.map(r=>r.id).filter(id=>id!=="stadio_luigi_ferraris");
+    for(const _ of expected) {
+      dial.click();
+      if(seen.at(-1)==="bickland_park") expect(dial.getAttribute("aria-label")).toBe("Stadium Bickland Park");
+    }
+    expect(seen.at(-1)).toBe("home_park");
+    expect(seen.sort()).toEqual(expected.sort());
     menu.dispose();
   });
 

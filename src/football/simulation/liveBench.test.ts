@@ -756,6 +756,11 @@ describe("watching a live fixture", () => {
           if(grounds[id]){
             expect(stadium.record.id).toBe(id);
             for(const label of grounds[id].ends) if(label) expect(stadium.group.getObjectByName(label)).toBeTruthy();
+            if(id==="bickland_park"){
+              expect(stadium.crowd.sections).toHaveLength(4);
+              expect(stadium.group.getObjectsByProperty("name","foldingSeats")).toHaveLength(1);
+              expect(stadium.group.getObjectByName("parkPath")!.position.x).toBeGreaterThan(74);
+            }
             if(id==="kassam_stadium"){
               expect(stadium.group.getObjectByName("Kassam west boundary")).toBeTruthy();
               expect(stadium.crowd.sections.some(s=>s.mesh.userData.sides.includes("west"))).toBe(false);

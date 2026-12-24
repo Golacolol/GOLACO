@@ -93,6 +93,7 @@ export class Stadium {
       hexColor(awayColor),
       record.standConfiguration,
       record.id === "home_park",
+      record.id === "bickland_park",
     );
     if (host) this.crowd.flyHomeFlags(host);
     this.group.add(this.crowd.group);
@@ -406,29 +407,42 @@ export class Stadium {
       return;
     }
 
-    terracedStand(94, 14, 0, HALF_WIDTH + 8.6, 0, greenSeat);
-    terracedStand(98, 18, 0, -HALF_WIDTH - 8.4, Math.PI, greenSeat);
-    terracedStand(64, 16, HALF_LENGTH + 8.4, 0, Math.PI / 2, greenSeat);
-    if(record.id!=="kassam_stadium") {
-      terracedStand(64, 16, -HALF_LENGTH - 8.4, 0, -Math.PI / 2, greenSeat);
+    const town=record.id==="bickland_park";
+    if(town){
+      const finish={cladding:dark,fascia:trim,roofMetal:zinc};
+      terracedStand(72,8,0,-HALF_WIDTH-8.6,Math.PI,greenSeat,finish);
+      terracedStand(66,6,0,HALF_WIDTH+8.6,0,conc,finish);
+      for(const sign of [-1,1]){
+        terracedStand(38,6,sign*(HALF_LENGTH+8.6),0,sign*Math.PI/2,conc,finish);
+      }
+      const bank=new THREE.Mesh(new THREE.BoxGeometry(96,6,14),new THREE.MeshStandardMaterial({color:0x466637}));
+      bank.rotation.x=.4;
+      bank.position.set(0,.1,-HALF_WIDTH-24);
+      this.group.add(bank);
     } else {
-      const boundary=new THREE.Mesh(new THREE.BoxGeometry(.25,3.1,76),trim);
-      boundary.name="Kassam west boundary";
-      boundary.position.set(-HALF_LENGTH-11,1.55,0);
-      this.group.add(boundary);
-    }
+      terracedStand(94, 14, 0, HALF_WIDTH + 8.6, 0, greenSeat);
+      terracedStand(98, 18, 0, -HALF_WIDTH - 8.4, Math.PI, greenSeat);
+      terracedStand(64, 16, HALF_LENGTH + 8.4, 0, Math.PI / 2, greenSeat);
+      if(record.id!=="kassam_stadium") {
+        terracedStand(64, 16, -HALF_LENGTH - 8.4, 0, -Math.PI / 2, greenSeat);
+      } else {
+        const boundary=new THREE.Mesh(new THREE.BoxGeometry(.25,3.1,76),trim);
+        boundary.name="Kassam west boundary";
+        boundary.position.set(-HALF_LENGTH-11,1.55,0);
+        this.group.add(boundary);
+      }
 
-    const corner = new THREE.Mesh(new THREE.BoxGeometry(16, 11, 16), conc);
-    for (const [x, z] of [
-      [HALF_LENGTH + 12, -HALF_WIDTH - 12],
-      [-HALF_LENGTH - 12, -HALF_WIDTH - 12],
-    ] as const) {
-      if(record.id==="kassam_stadium" && x<0) continue;
-      const c = corner.clone();
-      c.position.set(x, 5.5, z);
-      this.group.add(c);
+      const corner = new THREE.Mesh(new THREE.BoxGeometry(16, 11, 16), conc);
+      for (const [x, z] of [
+        [HALF_LENGTH + 12, -HALF_WIDTH - 12],
+        [-HALF_LENGTH - 12, -HALF_WIDTH - 12],
+      ] as const) {
+        if(record.id==="kassam_stadium" && x<0) continue;
+        const c = corner.clone();
+        c.position.set(x, 5.5, z);
+        this.group.add(c);
+      }
     }
-
     this.mountScoreboard(record, dark, steel);
 
     if (record.floodlights) {
@@ -438,14 +452,15 @@ export class Stadium {
         [58, -48],
       ];
       for (const [x, z] of poles) {
-        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.5, 28, 8), dark);
-        pole.position.set(x, 14, z);
+        const height=town?15:28;
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(town ? .16 : .38, town ? .24 : .5,height,8),dark);
+        pole.position.set(x, height/2, z);
         this.group.add(pole);
         const head = new THREE.Mesh(
           new THREE.BoxGeometry(4.6, 1.15, 2.1),
           new THREE.MeshStandardMaterial({ color: 0xeee8d8, emissive: 0xfff2c8, emissiveIntensity: 0.85 }),
         );
-        head.position.set(x, 27.6, z);
+        head.position.set(x, height-.4, z);
         this.group.add(head);
       }
     }
@@ -704,7 +719,7 @@ export class Stadium {
     const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5a3b22 });
     for (let i = 0; i < 18; i++) {
       // Keep trees off the grass — ring outside the pitch apron.
-      const x = (i % 2 === 0 ? 1 : -1) * (halfL + 8 + (i % 5) * 3);
+      const x = (i % 2 === 0 ? 1 : -1) * (halfL + (this.record.id==="bickland_park"?23:8) + (i % 5) * 3);
       const z = i < 8 ? -halfW + 4 + i * 6.5 : halfW * 0.15 + ((i - 8) % 5) * 7;
       const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.35, 2.4, 6), trunkMat);
       trunk.position.set(x, 1.2, z);
@@ -718,7 +733,7 @@ export class Stadium {
       new THREE.MeshStandardMaterial({ color: 0xb7a48a, roughness: 1 }),
     );
     path.rotation.x = -Math.PI / 2;
-    path.position.set(parkPathCentreX(this.record.pitchLength), 0.02, 0);
+    path.position.set(this.record.id==="bickland_park"?halfL+26:parkPathCentreX(this.record.pitchLength), 0.02, 0);
     path.name = "parkPath";
     this.group.add(path);
   }
