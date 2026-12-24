@@ -218,13 +218,6 @@ export function leagueArchitecture(id:string,section:Section,deluxe:boolean){
         beam(hand(0,0),hand(0,1.75),.09,trim);
         beam(hand(0,0),hand(Math.PI/2,1.32),.13,trim);
       }
-      if(roof==="posts" && end){
-        for(const x of [-half,half]){
-          beam(point(x,-base,depth),point(x,9,depth),.32,steel);
-          box(x,9,depth,6.6,3.6,.55,trim);
-          for(let i=-2;i<=2;i++) for(const y of [8.3,9.7]) box(x+i*1.2,y,depth-.35,1,1,.3,ivory);
-        }
-      }
       if(roof==="gable" && side==="west"){
         box(0,-base/2,depth+3,66,base,5,brick);
         for(let x=-30;x<=30;x+=10){

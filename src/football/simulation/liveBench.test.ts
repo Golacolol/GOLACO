@@ -717,6 +717,27 @@ describe("watching a live fixture", () => {
     } finally { m.dispose(); }
   });
 
+  it.each(["bickland_park","home_park","san_siro"])("dims lights by day and clears them from open views at %s", async id=>{
+    const m=await watchFixture(id);
+    try {
+      const stadium=m.stadium;
+      const lens=stadium.group.getObjectByName("Floodlight lenses") as THREE.InstancedMesh<THREE.BoxGeometry,THREE.MeshStandardMaterial>;
+      expect(lens.material.clippingPlanes?.length).toBeGreaterThan(0);
+      stadium.applyEnvironment(resolveEnvironment("DAY","MILD"));
+      expect(lens.material.emissiveIntensity).toBe(0);
+      stadium.applyEnvironment(resolveEnvironment("EVENING","MILD"));
+      const evening=lens.material.emissiveIntensity;
+      expect(evening).toBeGreaterThan(0);
+      stadium.applyEnvironment(resolveEnvironment("NIGHT","MILD"));
+      expect(lens.material.emissiveIntensity).toBeGreaterThan(evening);
+      const cam=new THREE.Vector3(0,100,0);
+      stadium.syncRoofVisibility(cam,true,true);
+      expect(lens.parent!.visible).toBe(false);
+      stadium.syncRoofVisibility(cam,true,false);
+      expect(lens.parent!.visible).toBe(true);
+    } finally {m.dispose();}
+  });
+
   it.each([["wembley","Wembley lattice arch"],["san_siro","San Siro spiral tower"],
     ["stadio_olimpico","Olimpico tension canopy"],["home_park",""],
     ["anfield","Anfield Main Stand"],["old_trafford","Old Trafford lattice roof"],

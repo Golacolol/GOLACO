@@ -2174,6 +2174,12 @@ select.formation-chip.formation-select option {
   min-width: 0;
   min-height: 0;
 }
+/* Fill the shirt panel to the same inset on every edge. Keep photos square. */
+.char-select .team-roster-card .kit-marker-roster:not(.kit-marker-photo) .portrait {
+  width: 100%;
+  height: 100%;
+  padding: clamp(3px, 3cqmin, 5px);
+}
 .roster-kit {
   width: 100%;
   height: 100%;
@@ -3762,12 +3768,14 @@ select.formation-chip.formation-select option {
   }
   .char-select .team-roster-card .kit-marker-roster {
     grid-area: 1 / 1;
-    --roster-marker: min(84cqw, clamp(27px, 20cqh - 25px, 144px));
+    --roster-marker: min(100cqw, clamp(27px, 20cqh - 25px, 144px));
     max-height: 100%;
     margin: auto;
   }
   .char-select .team-roster-card .kit-marker-roster .portrait { padding: 3px; }
-  .char-select .team-roster-card .portrait-badge-kit { padding: 2px; }
+  .char-select .team-roster-card .kit-marker-roster:not(.kit-marker-photo) {
+    width: min(100%, calc(var(--roster-marker) + 12px));
+  }
   .char-select .team-roster-card .profile-stats {
     grid-area: 2 / 1;
     max-width: 100%;

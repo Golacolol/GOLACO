@@ -261,28 +261,27 @@ export class Game {
         return;
       }
       if (this.appState === AppState.MATCH && this.match) {
-        this.appState = AppState.PAUSED;
+        this.enterPausedState();
         this.match.enterPause();
-        this.audio.pauseStadiumAmbience();
         this.pause.reset();
         this.renderPause();
         this.escapeClosedOverlay = true;
         e.preventDefault();
       } else if (this.appState === AppState.MATCH && this.soccer) {
-        this.appState = AppState.PAUSED;
+        this.enterPausedState();
         this.pause.reset();
         this.renderPause();
         this.escapeClosedOverlay = true;
         e.preventDefault();
       } else if (this.appState === AppState.MATCH && this.tableMatch) {
-        this.appState = AppState.PAUSED;
+        this.enterPausedState();
         this.tableMatch.paused = true;
         this.pause.reset();
         this.renderPause();
         this.escapeClosedOverlay = true;
         e.preventDefault();
       } else if (this.appState === AppState.MATCH && this.flickMatch) {
-        this.appState = AppState.PAUSED;
+        this.enterPausedState();
         this.flickMatch.paused = true;
         this.pause.reset();
         this.renderPause();
@@ -587,7 +586,7 @@ export class Game {
       if (act === "back") {
         if (this.match) {
           this.settings.hide();
-          this.appState = AppState.PAUSED;
+          this.enterPausedState();
           this.match.enterPause();
           this.renderPause();
           return;
@@ -1045,7 +1044,7 @@ export class Game {
     };
     this.soccer.onFormation = () => {
       if(this.appState!==AppState.MATCH || this.soccer?.engine.phase==="full") return;
-      this.appState=AppState.PAUSED;
+      this.enterPausedState();
       this.pause.reset();
       this.renderPause();
       this.openPauseFormation("radar");
@@ -1096,7 +1095,7 @@ export class Game {
       onNewGame:()=>this.quitMatch(),
       onFormation:()=>{
         if (!this.tableMatch || this.appState!==AppState.MATCH) return;
-        this.appState=AppState.PAUSED;
+        this.enterPausedState();
         this.tableMatch.paused=true;
         this.pause.reset();
         this.openPauseFormation("radar");
@@ -1155,7 +1154,7 @@ export class Game {
     this.flickMatch.setFormation("away",this.flickSides.away);
     this.flickMatch.onFormation=()=>{
       if (!this.flickMatch || this.appState!==AppState.MATCH) return;
-      this.appState=AppState.PAUSED;
+      this.enterPausedState();
       this.flickMatch.paused=true;
       this.pause.reset();
       this.openPauseFormation("radar");
@@ -1508,10 +1507,11 @@ export class Game {
   private openSettings(): void {
     this.menu.hide();
     this.pause.hide();
-    this.appState = this.match ? AppState.PAUSED : AppState.SETTINGS;
-    if (this.match) this.match.enterPause();
+    if (this.match) {
+      this.enterPausedState();
+      this.match.enterPause();
+    } else this.appState = AppState.SETTINGS;
     this.renderMatchOptions();
-    if (!this.match) this.appState = AppState.SETTINGS;
   }
 
   private attachHud(): void {
@@ -2219,7 +2219,7 @@ export class Game {
     if (this.settings.isOpen) {
       this.settings.hide();
       if (this.match) {
-        this.appState = AppState.PAUSED;
+        this.enterPausedState();
         this.match.enterPause();
         this.renderPause();
       } else {
@@ -2246,11 +2246,16 @@ export class Game {
     return false;
   }
 
+  // Shared by Escape, touch, controllers and direct formation access in every mode.
+  private enterPausedState(): void {
+    this.appState = AppState.PAUSED;
+    this.audio.pauseStadiumAmbience();
+  }
+
   private pauseLiveMatch(fromRadar = false): void {
     if (this.appState !== AppState.MATCH || !this.match) return;
-    this.appState = AppState.PAUSED;
+    this.enterPausedState();
     this.match.enterPause();
-    this.audio.pauseStadiumAmbience();
     this.pause.reset();
     this.renderPause();
     if (fromRadar) this.openPauseFormation("radar");
@@ -2641,7 +2646,7 @@ export class Game {
 
     if (soccer && this.soccer) {
       if (intent.pause) {
-        this.appState=AppState.PAUSED;
+        this.enterPausedState();
         this.pause.reset();
         this.renderPause();
       } else {
@@ -2656,7 +2661,7 @@ export class Game {
     if (this.appState === AppState.MATCH && tabletop) {
       const { pauseRequested } = tabletop.update(dt);
       if (pauseRequested || intent.pause) {
-        this.appState = AppState.PAUSED;
+        this.enterPausedState();
         tabletop.paused = true;
         this.pause.reset();
         this.renderPause();

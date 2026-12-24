@@ -100,11 +100,13 @@ it.each([true,false])("pauses from the small pitch and resumes directly on close
   ui.querySelector<HTMLCanvasElement>("#radar-canvas")!.click();
   expect(game.appState).toBe(AppState.PAUSED);
   expect(match.enterPause).toHaveBeenCalledOnce();
+  expect(game["audio"].pauseStadiumAmbience).toHaveBeenCalledOnce();
   expect(chars.render).toHaveBeenCalledOnce();
   expect(game["pauseFormationOpen"]).toBe("radar");
   game["closePauseFormation"](apply);
   expect(game.appState).toBe(AppState.MATCH);
   expect(match.leavePause).toHaveBeenCalledOnce();
+  expect(game["audio"].resumeStadiumAmbience).toHaveBeenCalledOnce();
   expect(game["pauseFormationOpen"]).toBe(false);
 });
 

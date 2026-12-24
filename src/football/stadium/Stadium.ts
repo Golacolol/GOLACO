@@ -1,3 +1,4 @@
+import { floodlights } from "./Floodlights";
 import { grounds } from "./PremierGrounds";
 import { venueArchitecture } from "./VenueArchitecture";
 import { playersTunnel } from "./PlayersTunnel";
@@ -133,6 +134,9 @@ export class Stadium {
       }
     }
     this.architecture = venueArchitecture(record.id,record.standConfiguration==="deluxe");
+    const rigs = floodlights(record);
+    for (const rig of rigs) this.roofs.push(rig.object);
+    this.architecture.push(...rigs);
     for (const feature of this.architecture) {
       this.group.add(feature.object);
       if (feature.sides.length) this.cuts.push(feature);
@@ -165,6 +169,7 @@ export class Stadium {
     this.crowd.dispose();
     for(const {object} of this.architecture) object.traverse(child=>{
       if(child instanceof THREE.Mesh) {
+        if(child instanceof THREE.InstancedMesh) child.dispose();
         child.geometry.dispose();
         child.material.dispose();
       }
@@ -179,9 +184,14 @@ export class Stadium {
     this.precip.configure(env, graphics);
     const nightish = env.timeOfDay === "NIGHT" || env.timeOfDay === "EVENING";
     this.group.traverse((obj) => {
-      if (obj.name !== "standLights" && obj.name !== "parkFloodHead" || !(obj instanceof THREE.Mesh)) return;
+      if (!(obj instanceof THREE.Mesh)) return;
+      if (obj.name === "Floodlight lenses") {
+        obj.material.emissiveIntensity = nightish ? env.floodlightIntensity * 3.4 : 0;
+        return;
+      }
+      if (obj.name !== "standLights") return;
       const mat = obj.material as THREE.MeshStandardMaterial;
-      mat.emissiveIntensity = nightish ? (env.timeOfDay === "NIGHT" ? 1.15 : 0.75) : 0.2;
+      mat.emissiveIntensity = nightish ? env.floodlightIntensity * .65 : 0;
     });
   }
 
@@ -355,22 +365,6 @@ export class Stadium {
       const rail = new THREE.Mesh(new THREE.BoxGeometry(100, 1.1, 0.12), dark);
       rail.position.set(0, 0.7, HALF_WIDTH + 3.4);
       this.group.add(rail);
-      // Soft community flood heads on the single-stand ends (lit in evening/night via Lighting).
-      const lampMat = new THREE.MeshStandardMaterial({
-        color: 0xeee8d8,
-        emissive: 0xffe7b0,
-        emissiveIntensity: 0.35,
-        roughness: 0.45,
-      });
-      for (const x of [-32, 32] as const) {
-        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.26, 11, 8), dark);
-        pole.position.set(x, 5.5, -HALF_WIDTH - ONE_STAND_CROWD_INSET - 1.2);
-        this.group.add(pole);
-        const head = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.55, 1.15), lampMat);
-        head.position.set(x, 11.1, -HALF_WIDTH - ONE_STAND_CROWD_INSET - 0.4);
-        head.name = "parkFloodHead";
-        this.group.add(head);
-      }
       return;
     }
 
@@ -444,26 +438,6 @@ export class Stadium {
       }
     }
     this.mountScoreboard(record, dark, steel);
-
-    if (record.floodlights) {
-      // Far sideline / ends only — camera sits on +Z, so skip near-side masts and heads.
-      const poles: [number, number][] = [
-        [-58, -48],
-        [58, -48],
-      ];
-      for (const [x, z] of poles) {
-        const height=town?15:28;
-        const pole = new THREE.Mesh(new THREE.CylinderGeometry(town ? .16 : .38, town ? .24 : .5,height,8),dark);
-        pole.position.set(x, height/2, z);
-        this.group.add(pole);
-        const head = new THREE.Mesh(
-          new THREE.BoxGeometry(4.6, 1.15, 2.1),
-          new THREE.MeshStandardMaterial({ color: 0xeee8d8, emissive: 0xfff2c8, emissiveIntensity: 0.85 }),
-        );
-        head.position.set(x, height-.4, z);
-        this.group.add(head);
-      }
-    }
 
     if (record.tunnel) {
       const tun = playersTunnel(this.club);
@@ -564,29 +538,6 @@ export class Stadium {
     this.group.add(suiteGlass);
 
     this.mountScoreboard(record, mats.dark, mats.steel);
-
-    if (record.floodlights) {
-      // Roof banks on the far (+north / −Z) corners only. Near-side gantries sat in front of
-      // the broadcast camera as solid rectangles even after the south roof was omitted.
-      const banks: [number, number, number][] = [
-        [-64, -52, 34],
-        [64, -52, 34],
-      ];
-      const lamp = new THREE.MeshStandardMaterial({ color: 0xfff6e0, emissive: 0xfff0c8, emissiveIntensity: 1.05 });
-      for (const [x, z, h] of banks) {
-        const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.62, h, 10), mats.dark);
-        mast.position.set(x, h / 2, z);
-        this.group.add(mast);
-        const gantry = new THREE.Mesh(new THREE.BoxGeometry(9.2, 0.55, 3.4), mats.steel);
-        gantry.position.set(x, h + 0.2, z);
-        this.group.add(gantry);
-        for (const ox of [-3.2, 0, 3.2]) {
-          const head = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.05, 2.0), lamp);
-          head.position.set(x + ox, h + 1.0, z);
-          this.group.add(head);
-        }
-      }
-    }
 
     if (record.tunnel) {
       const tun = playersTunnel(this.club);

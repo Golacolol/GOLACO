@@ -59,7 +59,7 @@ export class AudioManager {
 
   setEnabled(on: boolean): void {
     this.enabled = on;
-    if (this.master) this.master.gain.value = on ? this.volume : 0;
+    this.syncMaster();
     if (!on) {
       this.haltStadiumElement();
       return;
@@ -83,7 +83,7 @@ export class AudioManager {
     for (const [key,el] of this.effects) {
       el.volume = EFFECTS[key][1]*this.volume*(key==="goal" ? this.goalLevel : 1);
     }
-    if (this.master && this.enabled) this.master.gain.value = this.volume;
+    this.syncMaster();
     if (
       this.stadium &&
       this.enabled &&
@@ -102,6 +102,7 @@ export class AudioManager {
   prepareStadiumAmbience(): void {
     this.matchAmbienceActive = true;
     this.stadiumSuspended = false;
+    this.syncMaster();
     this.ensureContext();
     if (!this.enabled) return;
     const el = this.ensureStadium();
@@ -125,6 +126,7 @@ export class AudioManager {
   async startStadiumAmbience(): Promise<void> {
     this.matchAmbienceActive = true;
     this.stadiumSuspended = false;
+    this.syncMaster();
     this.ensureContext();
     const el = this.ensureStadium();
     if (!this.enabled) {
@@ -150,13 +152,14 @@ export class AudioManager {
 
   pauseStadiumAmbience(): void {
     this.stadiumSuspended = true;
+    this.syncMaster();
     this.haltStadiumElement();
   }
 
   async resumeStadiumAmbience(): Promise<void> {
-    if (!this.matchAmbienceActive || !this.enabled) return;
     this.stadiumSuspended = false;
-    await this.playStadiumBed();
+    this.syncMaster();
+    if (this.matchAmbienceActive && this.enabled) await this.playStadiumBed();
   }
 
   async retryStadiumIfNeeded(): Promise<void> {
@@ -175,6 +178,7 @@ export class AudioManager {
     this.swellCooldown=this.reactionCooldown=0;
     this.matchAmbienceActive = false;
     this.stadiumSuspended = false;
+    this.syncMaster();
     this.haltStadiumElement();
     if (!this.stadium) return;
     this.stadium.muted = false;
@@ -259,6 +263,10 @@ export class AudioManager {
     this.blip(660, 0.05, 0.08);
   }
 
+  private syncMaster(): void {
+    if (this.master) this.master.gain.value = this.enabled && !this.stadiumSuspended ? this.volume : 0;
+  }
+
   private ensureContext(): void {
     if (this.ctx) {
       if (this.ctx.state === "suspended") void this.ctx.resume();
@@ -268,14 +276,17 @@ export class AudioManager {
     const ctx = new Ctx();
     this.ctx = ctx;
     this.master = ctx.createGain();
-    this.master.gain.value = this.enabled ? this.volume : 0;
+    this.syncMaster();
     this.master.connect(ctx.destination);
   }
 
   private haltStadiumElement(): void {
     for (const el of this.effects.values()) if (!el.paused) el.pause();
     this.fadeToken += 1;
-    if (this.stadium && !this.stadium.paused) this.stadium.pause();
+    if (this.stadium) {
+      this.stadium.volume = 0;
+      if (!this.stadium.paused) this.stadium.pause();
+    }
   }
 
   /**
@@ -301,7 +312,7 @@ export class AudioManager {
     if (!this.matchAmbienceActive || !this.enabled || this.stadiumSuspended) return;
     el.muted = false;
     const started = await this.tryPlayUnmuted(el);
-    if (!started) return;
+    if (!started || !this.enabled || this.stadiumSuspended || !this.matchAmbienceActive) return;
     el.volume = this.targetStadiumVol;
   }
 
@@ -386,7 +397,7 @@ export class AudioManager {
   }
 
   private blip(freq: number, dur: number, vol: number): void {
-    if (!this.ctx || !this.master || !this.enabled) return;
+    if (!this.ctx || !this.master || !this.enabled || this.stadiumSuspended) return;
     const osc = this.ctx.createOscillator();
     const g = this.ctx.createGain();
     osc.frequency.value = freq;

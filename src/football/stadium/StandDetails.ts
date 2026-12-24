@@ -67,7 +67,7 @@ export function dressStand(group: THREE.Group, venue: StadiumRecord, width: numb
     for (const sign of [-1,1]) {
       box(trusses,x+span*(sign < 0 ? .25 : .75),roof-.78,front,
         Math.hypot(span/2,1.12),.095,.12,sign*Math.atan2(1.12,span/2));
-      box(lights,x+span/2,roof-1.46,sign < 0 ? front-.07 : back-.34,span*.79,.14,.23);
+      if (sign>0) box(lights,x+span/2,roof-1.46,back-.34,span*.65,.09,.16);
     }
     if (i%2 === 0) box(trusses,x,roof-.37,mayflower ? 10.3 : rows*depth*.42,.16,.4,mayflower ? 14.5 : rows*depth+4);
   }

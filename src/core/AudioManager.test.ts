@@ -137,6 +137,28 @@ describe("AudioManager stadium bed", () => {
     expect(el.paused).toBe(true);
   });
 
+  it("silences the mixer, effects and unlock gestures until gameplay resumes", async () => {
+    const audio=new AudioManager();
+    await audio.startStadiumAmbience();
+    audio.whistle();
+    audio.pauseStadiumAmbience();
+    audio.unlock();
+    audio.setVolume(.35);
+    audio.ui();
+    audio.kick();
+    await audio.retryStadiumIfNeeded();
+    expect(audio["master"]!.gain.value).toBe(0);
+    expect(audio["stadium"]!.paused).toBe(true);
+    expect(audio["effects"].get("restart")!.paused).toBe(true);
+    audio.setEnabled(false);
+    await audio.resumeStadiumAmbience();
+    expect(audio["master"]!.gain.value).toBe(0);
+    expect(audio["stadium"]!.paused).toBe(true);
+    audio.setEnabled(true);
+    await vi.waitFor(()=>expect(audio["stadium"]!.paused).toBe(false));
+    expect(audio["master"]!.gain.value).toBe(.35);
+  });
+
   it("resumes on enable during live play without waiting on decode", async () => {
     const audio = new AudioManager();
     await audio.startStadiumAmbience();
