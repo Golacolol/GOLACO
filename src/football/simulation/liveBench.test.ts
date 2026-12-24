@@ -1021,6 +1021,30 @@ describe("watching a live fixture", () => {
     });
   });
 
+  it.each(["stepover","fakeShot"] as const)("can pass out of a live %s without firing a shot",async kind=>{
+    const m=await watchFixture();
+    try {
+      const {receiver}=userDelivery(m);
+      m.ball.reset(receiver.x-.42,receiver.z);
+      m["takePossession"](receiver);
+      receiver.firstTouchTimer=0;
+      m.controlled=receiver;
+      const input=Object.assign(new InputIntent(),kind==="stepover"
+        ? {jockey:true,moveX:-1} : {shootHeld:true,shootHold:2});
+      m.update(1/60,input);
+      expect(receiver.skillMove?.kind).toBe(kind);
+      expect(receiver.hasBall).toBe(true);
+      for(let f=0;f<7;f++) m.update(1/60,input);
+      expect(m.stats.shots).toBe(0);
+      expect(receiver.skillMove?.age).toBeGreaterThan(.08);
+      m.update(1/60,Object.assign(new InputIntent(),{pass:true,moveX:1}));
+      expect(receiver.skillMove).toBeUndefined();
+      expect(receiver.hasBall).toBe(false);
+      expect(m["passTargetId"]).toBeTruthy();
+      expect(m.stats.shots).toBe(0);
+    } finally {m.dispose();}
+  });
+
   it("abandons a prepared chest touch when a defender closes down",async()=>{
     const m=await watchFixture();
     try {

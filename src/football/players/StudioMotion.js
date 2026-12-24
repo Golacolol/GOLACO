@@ -497,6 +497,44 @@ function aerialStrike(p,r,pose){
     }
   }
 }
+function skillPose(p,r,dt,m){
+  locomotion(p,r,dt)
+  const t=m.age/m.duration, side=m.foot
+  const load=easePhase(t,0,.24)*(1-easePhase(t,.35,.72))
+  const push=easePhase(t,.33,.65)*(1-easePhase(t,.66,1))
+  const weight=easePhase(t,0,.16)*(1-easePhase(t,.74,1))
+  const fake=m.kind==='fakeShot', circle=m.kind==='stepover', drag=m.kind==='drag'
+  const lean=side*(load-.58*push)*(.13+.14*m.quality)
+  r.bodyRoot.position.y-=.048*load+.028*push
+  r.bodyRoot.position.x+=lean*.24
+  r.torso.rotation.z-=lean
+  r.torso.rotation.y+=side*((fake?.44:.27)*load-.21*push)
+  r.torso.rotation.x+=drag?.23*load:.09*push
+  r.head.rotation.z+=lean*.65
+  r.head.rotation.y-=side*.2*load
+  for(const name of ['left','right']){
+    const sign=name==='right'?1:-1
+    const leg=r[name+'Leg'],calf=r[name+'Calf'],foot=ankle(calf)
+    r[name+'Arm'].rotation.z+=sign*(.37*load+.2*push)
+    r[name+'Arm'].rotation.x-=side*sign*.4*load
+    if(m.kind==='feint') continue
+    const oldHip=leg.rotation.x, oldKnee=calf.rotation.x,oldPitch=foot.rotation.x
+    if(sign===side){
+      const sweep=easePhase(t,.06,.63)
+      const lift=Math.sin(Math.PI*sweep)
+      const reach=circle?.42*lift:drag?.36*load-.16*push:fake?-.27*load+.24*push:.25*load
+      const down=.8+r.bodyRoot.position.y-(circle?.29:drag?.19:.1)*lift
+      solveLeg(leg,calf,reach,down,drag?.26*load:0)
+      leg.rotation.z+=side*weight*(circle?-.32*Math.cos(Math.PI*sweep):.11*load-.29*push)
+      foot.rotation.y+=side*(drag?.21:.45)*load
+    }else{
+      solveLeg(leg,calf,0,.81+r.bodyRoot.position.y,0)
+    }
+    leg.rotation.x=fr.lerp(oldHip,leg.rotation.x,weight)
+    calf.rotation.x=fr.lerp(oldKnee,calf.rotation.x,weight)
+    foot.rotation.x=fr.lerp(oldPitch,foot.rotation.x,weight)
+  }
+}
 const steps=new WeakMap(), catches=new WeakMap()
 export function applyStudioMotion(p,r,dt){
   r.bodyRoot.position.x=r.head.rotation.z=0
@@ -659,6 +697,10 @@ export function applyStudioMotion(p,r,dt){
       r[limb+'Calf'].rotation.x+=knee
       ankle(r[limb+'Calf']).rotation.x-=stride+.5*knee
     }
+    return
+  }
+  if(p.hasBall && p.skillMove){
+    skillPose(p,r,dt,p.skillMove)
     return
   }
   if(p.jockeying||p.gait==='IDLE'){

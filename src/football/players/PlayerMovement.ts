@@ -2,7 +2,7 @@ import { jockeyStep } from "./DefensiveFootwork";
 import { plantStep } from "./Footwork";
 import { shoulderImpact } from "./Duel";
 import { shielding } from "./Shield";
-import { normalize2, stat01 } from "../../core/math";
+import { clamp, normalize2, stat01 } from "../../core/math";
 import { HALF_LENGTH, HALF_WIDTH, SPEED_BURST_DRAIN, SPEED_BURST_SPEED_MUL } from "../constants";
 import { applyFacingHints, moveFacingHint, type FacingHint } from "./FacingControl";
 import type { Player } from "./Player";
@@ -95,6 +95,9 @@ export function movePlayer(
   // or nearest chasers freeze short of the ball while the clock runs.
   const arrived = travel < 0.08;
   let intent = arrived ? { x: 0, z: 0 } : normalize2(dirX, dirZ);
+  const skill=player.hasBall ? player.skillMove : undefined;
+  const phase=skill ? skill.age/skill.duration : 0;
+  if(skill?.automatic && !arrived) intent={x:skill.exitX,z:skill.exitZ};
   intent = deflectFromBoundary(player, intent);
   const hasIntent = !arrived && Math.hypot(intent.x, intent.z) > 0.05;
   const wantBoost = !!(extras?.boost && hasIntent && player.energy.canBoost && !jockey && !player.isGK);
@@ -139,6 +142,11 @@ export function movePlayer(
   }
   if (!bracing) player.shieldTime = Math.max(0,player.shieldTime-dt*.55);
 
+  if(skill){
+    // Load the supporting boot before pushing out of the turn.
+    const exit=clamp((phase-.28)/.42,0,1);
+    max*=.32+exit*(.4+.42*skill.quality);
+  }
   const accel =
     accelFromAttrs(pace, acceleration, player.jockeying) *
     (defence?.response ?? 1) * player.energy.accelMultiplier * (1-.45*unsteady) *
@@ -156,7 +164,7 @@ export function movePlayer(
   const response = accel * (player.jockeying || !hasIntent ? 1 : braking ? pivot : launch) *
     (braking ? 0.19 + 0.08 * stat01(balance) : 0.105);
   const blend = 1 - Math.exp(-response * dt);
-  const drive = plantStep(player, dt, intent.x, intent.z, dot, extras?.grip ?? 1);
+  const drive = skill ? 1 : plantStep(player, dt, intent.x, intent.z, dot, extras?.grip ?? 1);
   player.vx += (targetVx * drive - player.vx) * blend;
   player.vz += (targetVz * drive - player.vz) * blend;
 
@@ -174,7 +182,8 @@ export function movePlayer(
     const facingBefore = player.facing;
     if (hints.length) {
       applyFacingHints(player, hints, dt, {
-        turnMul: (extras?.turnMul ?? 1) * (hasIntent ? pivot : 1) * (hasIntent && !player.jockeying &&
+        turnMul: (extras?.turnMul ?? 1) * (skill ? (phase<.2?.42:1.1+.86*skill.quality) : 1) *
+          (hasIntent ? pivot : 1) * (hasIntent && !player.jockeying &&
           intent.x * Math.sin(facingBefore) + intent.z * Math.cos(facingBefore) < .35 ? 1.85 : 1),
         jockeying: player.jockeying,
       });

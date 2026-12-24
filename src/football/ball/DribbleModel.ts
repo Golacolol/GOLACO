@@ -108,6 +108,43 @@ export function stepDribble(ball: Ball, player: Player, pressureOrOpts: number |
     fz * (1-motion) + motion * player.vz / Math.max(1,player.speed));
   const side = shieldPressure(player, opts.opponents ?? []);
   player.shieldSide = lerp(player.shieldSide, side, 1-Math.exp(-dt*14));
+  const skill=player.skillMove;
+  if(skill && !opts.receive && player.firstTouchTimer<=0 && player.ballControlLockout<=0){
+    const t=clamp(skill.age/skill.duration,0,1);
+    const drag=skill.kind==="drag";
+    const start=drag?.16:skill.kind==="cut"?.26:.43;
+    const u=clamp((t-start)/(.92-start),0,1);
+    const exit=u*u*(3-2*u);
+    const arc=Math.sin(Math.PI*exit);
+    const error=1-skill.quality;
+    const lead=.46+.62*error+.08*player.speed;
+    // Pull round the planted boot on reversals, rather than through the legs.
+    const reverse=skill.exitX*skill.fx+skill.exitZ*skill.fz<-.6;
+    const across=skill.foot*((reverse?.4:-.09)*arc+.09*(1-exit));
+    const forward=drag?.48:.42;
+    const tx=lerp(skill.fx*forward,skill.exitX*lead,exit)+skill.fz*across;
+    const tz=lerp(skill.fz*forward,skill.exitZ*lead,exit)-skill.fx*across;
+    const dx=player.x+tx-ball.x,dz=player.z+tz-ball.z;
+    const gain=Math.min(1-Math.exp(-dt*(12+12*skill.quality)),
+      (player.speed+4.8)*dt/Math.max(.001,Math.hypot(dx,dz)));
+    ball.vx=dx*gain/Math.max(.0001,dt);
+    ball.vz=dz*gain/Math.max(.0001,dt);
+    ball.x+=dx*gain;
+    ball.z+=dz*gain;
+    ball.y=BALL_RADIUS;
+    ball.vy=0;
+    player.touchTimer=Math.max(0,skill.duration-skill.age);
+    player.dribbleFoot=-skill.foot;
+    // A rushed exit exposes the touch to the same live challenges as a carry.
+    const risk=clamp(pressure*error*error*turnLooseMul,0,1);
+    if(player.distTo(ball.x,ball.z)>1.52 || (u>.35 && u<.9 && risk>0 && rng()<1-Math.exp(-4*risk*dt))){
+      ball.vx+=skill.exitX*2.4;
+      ball.vz+=skill.exitZ*2.4;
+      player.ballControlLockout=.21;
+      return "loose";
+    }
+    return "keep";
+  }
   // On a close cut, use the boot on the exit side. Under pressure the
   // shielding target wins, keeping the ball on the protected side.
   const cut = close && !opts.receive && Math.abs(player.closeExit) > .2;

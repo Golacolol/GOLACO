@@ -1,3 +1,4 @@
+import { readDummy } from "../players/SkillMove";
 import { watchBall } from "../players/DefensiveFootwork";
 import { coordinateRuns, runTarget } from "./OffBallRuns";
 import { recoveryRun } from "./LooseBall";
@@ -517,6 +518,13 @@ export function updateTeamAI(
           target = containTarget(p, ball.x, ball.z, goalX, styleStand);
         } else {
           target = closeDownTarget(p, ball.x, ball.z, goalX);
+        }
+        if(isPrimary && !loose && ballDist<3.2){
+          const move=them.find(q=>q.hasBall)?.skillMove;
+          if(move){
+            const bias=readDummy(p,move);
+            target={x:target.x+move.fz*bias,z:target.z-move.fx*bias};
+          }
         }
         // Pinch from opposite sides instead of running both teammates
         // into the same point behind the carrier.

@@ -1,3 +1,4 @@
+import { advanceSkill, startSkill } from "./players/SkillMove";
 import { cushionPass, dropToFeet, readBodyPass, type BodyTouch } from "./ball/BodyControl";
 import { finishContact, finishImpulse, overheadSpace, planFinish, plantTravel } from "./ball/AerialFinish";
 import { receivingStep } from "./players/Footwork";
@@ -1174,6 +1175,22 @@ export class Match {
         : { pass: false, passHeld: false, passHold: 0, quickPass: 0, loftedPass: false, through: false, throughHeld: false });
     }
     this.pressure = this.possessing ? computePressure(this.possessing, this.opponentsOf(this.possessing)).value : 0;
+    if(this.possessing && !this.possessing.isGK && this.state===FootballState.PLAYING){
+      const p=this.possessing;
+      const manual=!this.autoplay && p===this.controlled;
+      let marker:Player|undefined;
+      if(!manual && p.skillCooldown<=0 && p.attrs.dribbling>=76){
+        let gap=2.66;
+        for(const d of this.opponentsOf(p)){
+          const distance=d.distTo(p.x,p.z);
+          if(!d.sentOff && !d.isGK && !d.sliding && !d.prone && distance<gap){
+            marker=d;
+            gap=distance;
+          }
+        }
+      }
+      advanceSkill(p,this.ball,dt,this.pressure,manual?intent:undefined,marker);
+    }
     this.switchLock = Math.max(0, this.switchLock - dt);
     {
       // Ignore null flicker (take→loose→take) so phase is not stuck on "transition".
@@ -2300,6 +2317,9 @@ export class Match {
   private clearOwner(): void {
     this.ball.reboundOwnerId = null;
     if (this.possessing) {
+      this.possessing.skillMove=undefined;
+      this.possessing.skillStick=undefined;
+      this.possessing.skillCooldown=0;
       this.possessing.runningTouch = false;
       this.possessing.challenge = null;
     }
@@ -2575,6 +2595,8 @@ export class Match {
       this.queuedKick = this.suggestion = null;
       this.aiAct = 0;
       this.feintBy = p;
+      if(this.state===FootballState.PLAYING)
+        startSkill(p,this.ball,input.moveX,input.moveZ,this.pressure,false,true);
       this.toast("FEINT");
     }
     if (this.cancelledShot) {

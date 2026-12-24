@@ -95,6 +95,9 @@ export class Player {
   touchTimer = 0.3;
   runningTouch = false;
   dribbleFoot = 1;
+  skillMove?: import("./SkillMove").SkillMove;
+  skillStick?: {x:number;z:number};
+  skillCooldown = 0;
   closeExit = 0;
   /** Local boot target for the impulse, independent of render frame rate. */
   touchAge = Infinity;
