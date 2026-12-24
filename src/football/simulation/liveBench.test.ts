@@ -493,6 +493,57 @@ describe("watching a live fixture", () => {
     },new EventBus());
   }
 
+  it("clears the slide after a foul near the box without rearming recovery", async ()=>{
+    const m=await watchFixture();
+    try {
+      const p=m.home.players[2], victim=m.away.players[8];
+      m.state=FootballState.PLAYING;
+      Object.assign(p,{x:-32,z:0,sliding:true,slideDirX:1,slideDirZ:0,slideTimer:.3,slideDuration:.45});
+      Object.assign(victim,{x:-31.5,z:0,vx:0,vz:0});
+      m.ball.reset(victim.x,0);
+      m["takePossession"](victim);
+      // Force the whistle while retaining the real slide and restart sequence.
+      const outcome=m["applySlideOutcome"].bind(m);
+      m["applySlideOutcome"]=(defender,holder)=>outcome(defender,holder,"YELLOW_CARD");
+      m["updateSlides"](1/60);
+      expect(m.state).toBe(FootballState.FREE_KICK);
+      expect(p.sliding).toBe(false);
+      expect(p.slideRecoverTimer).toBe(0);
+    } finally { m.dispose(); }
+  });
+
+  it.each(["home","away"] as const)("manages both benches and preserves manual changes for %s",async side=>{
+    const m=await watchFixture();
+    try {
+      m.userSide=side;
+      m.autoplay=false;
+      m.state=FootballState.PLAYING;
+      m.clock.elapsed=.7*m.clock.duration;
+      const user=m.userTeam(), cpu=side==="home" ? m.away : m.home;
+      for (const team of [user,cpu]) for (const p of team.players) p.energy.value=.25;
+      expect(m.autoSubs).toBe(true);
+      m["thinkAiSubstitutions"](4);
+      expect(m.pendingCount(side)).toBe(1);
+      const auto=m["pendingSubs"].find(s=>s.side===side)!;
+      const manual=user.players.find(p=>!p.isGK && p.id!==auto.offId)!;
+      const reserve=user.bench.find(s=>s.player.primaryPosition!=="GK" && s.player.id!==auto.onId)!;
+      expect(m.queueSubstitution(side,manual.id,reserve.player.id)).toBe(true);
+      m.autoSubs=false;
+      m["thinkAiSubstitutions"](4);
+      expect(m.pendingCount(side)).toBe(1);
+      expect(m.pendingCount(cpu.side)).toBe(2);
+      m.tryFlushPendingSubs();
+      expect(user.subsUsed).toBe(0);
+      m.state=FootballState.THROW_IN;
+      m.tryFlushPendingSubs();
+      expect(user.subsUsed).toBe(1);
+      expect(user.subbedOffIds.has(manual.id)).toBe(true);
+      expect(cpu.subsUsed).toBe(2);
+      expect(cpu.players.filter(p=>p.isGK)).toHaveLength(1);
+      expect(new Set(cpu.players.map(p=>p.id)).size).toBe(11);
+    } finally { m.dispose(); }
+  });
+
   it("places the opening crests on the correct halves and removes them after kickoff", async () => {
     const m = await watchFixture();
     try {
@@ -1488,8 +1539,9 @@ describe("watching a live fixture", () => {
     } finally { match.dispose(); }
   });
 
-  it.each([["home",.48],["away",.48],["home",1.05],["away",1.05]] as const)(
-    "gathers a central drive at the %s end at height %s",async (side,height)=>{
+  it.each([["home",.48,16],["away",.48,16],["home",1.05,16],["away",1.05,16],
+    ["home",.48,17.5],["away",.48,17.5]] as const)(
+    "gathers a central drive at the %s end at height %s and speed %s",async (side,height,speed)=>{
     const m=await watchFixture();
     try {
       m.startPlay();
@@ -1501,7 +1553,7 @@ describe("watching a live fixture", () => {
       const sign=keeper.attackSign;
       Object.assign(keeper,{x:keeper.ownGoalX()+sign*1.4,z:0,vx:0,vz:0,kickTimer:0});
       for (const p of m.allPlayers()) if (!p.isGK) p.x=0;
-      Object.assign(m.ball,{x:keeper.x+.6*sign,z:.1,y:height,vx:-16*sign,vz:0,vy:0,
+      Object.assign(m.ball,{x:keeper.x+.6*sign,z:.1,y:height,vx:-speed*sign,vz:0,vy:0,
         lastTouchId:striker.id,lastTouchSide:other,ownerId:null});
       m["incomingShot"]=true;
       const saves:string[]=[];
@@ -1510,8 +1562,10 @@ describe("watching a live fixture", () => {
       m.update(1/60,input);
       expect(m.ball.lastTouchId).toBe(keeper.id);
       expect(saves).toEqual([keeper.id]);
-      // Chest high is caught cleanly, the low drive needs a second touch.
-      expect(m.possessing).toBe(height < .6 ? null : keeper);
+      // A controlled low drive is gathered on the dive. A firmer one needs a second touch.
+      expect(m.possessing?.id ?? null).toBe(speed>16 ? null : keeper.id);
+      if (speed>16) expect(m.ball.parriedBy).toBe(keeper.id);
+      else expect(keeper.smothering).toBe(height<.6);
       for(let i=0;i<60 && !m.possessing;i++) m.update(1/60,input);
       expect(m.ball.ownerId).toBe(keeper.id);
       expect(keeper.keeperAtFeet).toBe(false);

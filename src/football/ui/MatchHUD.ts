@@ -332,7 +332,6 @@ export class MatchHUD {
           className: "kit-marker-hud",
         })}
         <div>
-          <div class="tag">${team.record.abbreviation}</div>
           <div class="row">
             <span class="num">#${player.shirtNumber}</span>
             <span class="name">${escapeHtml(player.displayName.toUpperCase())}</span>

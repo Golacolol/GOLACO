@@ -79,7 +79,8 @@ export function keeperSaveKind(
   // and stretched saves have less margin, even with fast reactions.
   const central = clamp((1.1 - dist) / .6, 0, 1);
   const chest = clamp(1 - Math.abs(ballY - 1.08) / .75, 0, 1);
-  const support = central * (3.6 + 1.8 * chest);
+  // A square keeper can cushion the ball into the body with both hands.
+  const support = central * (4.2 + 1.8 * chest + 1.35 * handling);
   const stretch = 3 * Math.max(0, dist - 1.2);
   const low = 2.5 * clamp((.85 - ballY) / .6, 0, 1);
   const limit = 7.4 + 6 * handling + 2.5 * reflexes + (inSix ? .6 : 0)
@@ -218,7 +219,7 @@ export function goalkeeperTarget(gk: Player, ball: Ball, reactionMul = 1, opts?:
   // A loose second ball is worth leaving the line for only if the keeper
   // can reach it before the next attacker and stay inside the goalmouth.
   if (loose && gk.keeperReset > 0 && ball.lastTouchId === gk.id && !gk.keeperGrounded &&
-      !opts?.incomingShot && inSix && speed < 5 && ball.y < 1.15 && ball.vy < 1.5) {
+      !opts?.incomingShot && inSix && speed < 5 + reflexes && ball.y < 1.15 && ball.vy < 1.5) {
     const t = clamp((distBall-1.2)/4.5,.08,.48);
     const x = ball.x+ball.vx*t, z = ball.z+ball.vz*t;
     const depth = (x-gk.ownGoalX())*gk.attackSign;
@@ -951,9 +952,12 @@ export function updateGoalkeeper(
   // Soft box gather only for truly slow bobbles — mid-pace rolls need a real close / dive.
   const softClaim = loose && speed < 6.6;
   const forward = (ball.x - gk.x) * gk.attackSign;
-  const smother = loose && !teammateTouch && !gk.keeperGrounded && ball.y < .54 &&
-    speed < 10 && forward > .48 && Math.abs(ball.z - gk.z) < .72 &&
-    (forward > .88 || speed > 2 || (opts?.traffic ?? 0) > 0);
+  // Follow a blocked shot with a forward gather once the hands are free.
+  const rebound = ball.parriedBy===gk.id && ball.lastTouchId===gk.id && gk.keeperReset>0;
+  const smother = loose && !teammateTouch && !gk.keeperGrounded && ball.y < (rebound ? .72 : .58) &&
+    speed < (rebound ? 6 : 10) && forward > (rebound ? .28 : .48) &&
+    Math.abs(ball.z - gk.z) < (rebound ? .85+.32*diving : .72) &&
+    (rebound || forward > .88 || speed > 2 || (opts?.traffic ?? 0) > 0);
   const gatherRange = (softClaim ? (inSix ? 1.48 : 1.22)
     : speed > 15 ? 1.12 : speed > 11 ? 1.28 : inSix ? 1.52 : 1.32) +
     handling * 0.28 + reflexes * 0.1 + diveReach * (softClaim ? 0.06 : 0.2) +
@@ -1005,7 +1009,7 @@ export function updateGoalkeeper(
   const forceHold = softClaim && ball.y < 1.45 && (opts?.traffic ?? 0) < 2;
   const kind = forceHold
     ? "hold"
-    : keeperSaveKind(speed + (shotThreat ? 4.2*strain : 0), handling, inSix, claimDist, {
+    : keeperSaveKind(speed + (shotThreat ? 5.6*strain : 0), handling, inSix, claimDist, {
         reflexes,
         diving,
         ballY: ball.y,
@@ -1024,7 +1028,8 @@ export function updateGoalkeeper(
   }
   gk.keeperReset = 0;
   gk.saveHeight = ball.y;
-  if (smother) {
+  const lowSave = shotThreat && !gk.keeperGrounded && ball.y < .65 && absLat < .5 && forward > 0;
+  if (smother || lowSave) {
     startDive(gk, lateral, DIVE_DURATION_CLAIM);
     gk.smothering = true;
     gk.vx = gk.vz = 0;

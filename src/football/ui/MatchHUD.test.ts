@@ -93,12 +93,13 @@ it.each(["home","away"] as const)("uses the formation shirt layout in the %s bar
   const card = hud.root.querySelector<HTMLElement>(`.hud-card[data-kind="${side}"]`)!;
   const player = { id:"keeper", side, position:"GK", displayName:"E. van der Sar",
     appearance:{portraitAsset:"/keeper.png"}, shirtNumber:12, energy:{percent:90} } as import("../players/Player").Player;
-  const match = { [side]:{record:{primaryColor:"#112233",secondaryColor:"#ffffff"}},
+  const match = { [side]:{record:{abbreviation:"JUV",primaryColor:"#112233",secondaryColor:"#ffffff"}},
     passMeterFor:()=>0 } as unknown as import("../Match").Match;
   const draw = () => hud["fillCard"](card,player,match,side==="away");
   try {
     setPlayerImages(false);
     draw();
+    expect(card.textContent).not.toContain("JUV");
     expect(card.querySelector("img")).toBeNull();
     player.yellowCards = 1;
     draw();
@@ -122,6 +123,7 @@ it.each(["home","away"] as const)("uses the formation shirt layout in the %s bar
     expect(card.querySelector<HTMLElement>(".portrait-badge-kit")?.hidden).toBe(true);
     setPlayerImages(false);
     draw();
+    expect(card.textContent).not.toContain("JUV");
     expect(card.querySelector("img")).toBeNull();
   } finally { setPlayerImages(true); }
 });

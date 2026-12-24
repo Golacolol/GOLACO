@@ -2277,6 +2277,7 @@ export class Game {
     if (this.soccer) this.soccer.hud.hidden=true;
     this.tableMatch?.hud.hide();
     this.flickMatch?.hud.hide();
+    if (this.match) this.match.autoSubs = this.save.data.settings.autoSubs !== false;
     if (this.match) this.match.manualSwap = !!this.save.data.settings.manualSwap;
     if (this.match) this.match.userOwnRuns = !!this.save.data.settings.userOwnRuns;
     this.syncPresentationSettings();
@@ -2329,7 +2330,7 @@ export class Game {
       this.save.save();
       this.renderPause();
     }
-    else if (this.match && (action === "manualSwap" || action === "userOwnRuns" || action === "replaysEnabled" || action === "broadcastEnabled" || action === "showPassTargetHighlight" ||
+    else if (this.match && (action === "autoSubs" || action === "manualSwap" || action === "userOwnRuns" || action === "replaysEnabled" || action === "broadcastEnabled" || action === "showPassTargetHighlight" ||
       action === "homeHudRing" || action === "awayHudRing" || action === "ballGoldRing")) {
       const enabled = !this.match[action];
       this.match[action] = enabled;
@@ -2554,6 +2555,7 @@ export class Game {
       }
       return;
     }
+    if (live) live.autoSubs = this.save.data.settings.autoSubs !== false;
     if (live) live.manualSwap = !!this.save.data.settings.manualSwap;
     if (live) live.userOwnRuns = !!this.save.data.settings.userOwnRuns;
     if (live) live.switchMode = this.save.data.settings.switchMode ?? "nearest";

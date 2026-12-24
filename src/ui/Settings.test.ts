@@ -88,6 +88,9 @@ it("defaults User Own Runs to assisted and saves manual control", () => {
   menu.render(DEFAULT_SETTINGS, [], { section: "player" });
   const runs = () => menu.root.querySelector<HTMLInputElement>("#user-own-runs")!;
   const swap = () => menu.root.querySelector<HTMLInputElement>("#manual-swap")!;
+  const subs = () => menu.root.querySelector<HTMLInputElement>("#auto-subs")!;
+  expect(subs().checked).toBe(true);
+  subs().click();
   expect(swap().checked).toBe(false);
   swap().click();
   expect(runs().checked).toBe(false);
@@ -96,6 +99,7 @@ it("defaults User Own Runs to assisted and saves manual control", () => {
   menu.render({ ...DEFAULT_SETTINGS, ...menu.read() }, [], { section: "player" });
   expect(runs().checked).toBe(true);
   expect(swap().checked).toBe(true);
+  expect(subs().checked).toBe(false);
 });
 
 it("reflects a pause toggle on reopening without resetting the selected feedback", () => {

@@ -126,7 +126,7 @@ html, body, #app { margin: 0; height: 100%; overflow: hidden; background: #04110
 }
 
 .hud-bottom {
-  --hud-detail-w: clamp(168px, 26vw, 280px);
+  --hud-detail-w: clamp(162px, 24vw, 258px);
   position: absolute;
   left: 10px;
   right: 10px;
@@ -197,6 +197,7 @@ html, body, #app { margin: 0; height: 100%; overflow: hidden; background: #04110
 }
 @media (prefers-reduced-motion: reduce) { .hud-sub { transition: none; } }
 .hud-card {
+  container-type: inline-size;
   position: relative;
   background: linear-gradient(115deg, #102b21f5, #06130ff0);
   border: 1px solid #000000dd;
@@ -429,7 +430,7 @@ html, body, #app { margin: 0; height: 100%; overflow: hidden; background: #04110
 }
 @media (max-width: 900px) {
   .hud-bottom {
-    --hud-detail-w: clamp(148px, 30vw, 220px);
+    --hud-detail-w: clamp(142px, 28vw, 204px);
     left: 6px;
     right: 6px;
     bottom: 8px;
@@ -445,17 +446,26 @@ html, body, #app { margin: 0; height: 100%; overflow: hidden; background: #04110
 }
 @media (max-width: 640px) {
   .hud-bottom {
-    --hud-detail-w: clamp(120px, 32vw, 168px);
+    --hud-detail-w: clamp(116px, 30vw, 156px);
     left: 4px;
     right: 4px;
     bottom: 6px;
     gap: 4px;
   }
   #radar-canvas { width: clamp(72px, 22vw, 110px); }
-  .hud-card .tag { font-size: 8px; }
   .hud-card .name { font-size: 10px; letter-spacing: 0.02em; }
   .hud-card .pos { display: none; }
-  .hud-card .ovr { position: absolute; right: 6px; top: 5px; font-size: 8px; }
+  .hud-card .ovr { font-size: 8px; }
+}
+
+/* Keep the surname readable when the radar squeezes the detail panels. */
+@container (max-width: 200px) {
+  .hud-card .row { flex-wrap: wrap; gap: 1px 5px; }
+  .hud-card .row .name { order: -1; flex: 0 0 100%; }
+  .hud-card .row .num, .hud-card .row .ovr, .hud-card .row .pos { font-size: 9px; }
+}
+@container (max-width: 112px) {
+  .hud-card .row .num { display: none; }
 }
 
 .menu-screen, .char-select, .editor-screen, .pause-menu {
@@ -6713,7 +6723,8 @@ table .portrait { width: 36px; height: 36px; margin: 0; }
 }
 
 .pause-quick:not(.flick-quick) { gap: clamp(3px, .9vw, 8px); }
-.pause-quick:not(.flick-quick) .pause-toggle { min-width: 0; flex: 0 1 42px; }
+.pause-quick:not(.flick-quick) .pause-toggle { min-width: 0; flex: 0 1 35px; height: 35px; }
+.pause-quick:not(.flick-quick) svg { width: min(19px, 85%); height: 19px; }
 .match-film:not([hidden]) {
   position: fixed; inset: 0; z-index: 500; display: flex; flex-direction: column;
   justify-content: end; align-items: center; width: 100%; height: 100%; border: 0;

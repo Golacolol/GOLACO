@@ -923,6 +923,29 @@ describe("keeper catch calibration", () => {
       expect(values[1]).toBeLessThan(values[2]);
     }
   });
+  it("cushions a well-set central strike but palms a much harder drive",()=>{
+    const opts={reflexes:.8,ballY:1,holdBiasMul:.94};
+    expect(keeperSaveKind(18.5,.8,true,.6,opts)).toBe("hold");
+    expect(keeperSaveKind(24,.8,true,.6,opts)).toBe("parry");
+  });
+
+  it.each(["home","away"] as const)("drops onto a low blocked rebound at the %s end",side=>{
+    const k=gk(side);
+    const b=new Ball();
+    b.reset(k.x+.6*k.attackSign,0);
+    b.vx=-16*k.attackSign;
+    parryBall(k,b);
+    expect(updateGoalkeeper(k,b,1/60)).toBeNull();
+    k.kickTimer=0;
+    b.x=k.x+.7*k.attackSign;
+    b.z=.8;
+    b.y=.32;
+    expect(updateGoalkeeper(k,b,1/60)).toBe("hold");
+    expect(k.smothering).toBe(true);
+    expect(b.ownerId).toBe(k.id);
+    expect(b.parriedBy).toBeNull();
+  });
+
   it("rewards handling and reflexes independently on matched shots", () => {
     const count = (handling:number, reflexes:number) =>
       Array.from({length:101}, (_,i) => 12 + i/10).filter(speed =>

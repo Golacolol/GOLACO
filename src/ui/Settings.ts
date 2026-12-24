@@ -299,6 +299,7 @@ export class SettingsMenu {
           <label class="check"><input id="user-own-runs" type="checkbox" ${settings.userOwnRuns ? "checked" : ""}/> User Own Runs</label>
           <p class="hint">Off lets the receiver meet the pass automatically. Turn it on to steer the run or leave the pass for a teammate. In either mode, pressing pass or shoot sends your player to meet the ball.</p>
           <p class="hint">Press pass or shoot before the ball arrives for a first-time kick. Face your target and time the press close to contact for better accuracy.</p>
+          <label class="check"><input id="auto-subs" type="checkbox" ${settings.autoSubs !== false ? "checked" : ""}/> Auto Subs</label>
           <label class="check"><input id="manual-swap" type="checkbox" ${settings.manualSwap ? "checked" : ""}/> Manual Swap</label>
           <p class="hint">Off selects the best player to defend or reach a loose ball. On keeps your selection until you swap. Passes still transfer control to the receiver.</p>
           <label>Defensive taps on X / Y
@@ -669,6 +670,8 @@ export class SettingsMenu {
     const runs = root.querySelector<HTMLInputElement>("#user-own-runs");
     if (runs) out.userOwnRuns = runs.checked;
     const swap = root.querySelector<HTMLInputElement>("#manual-swap");
+    const subs = root.querySelector<HTMLInputElement>("#auto-subs");
+    if (subs) out.autoSubs = subs.checked;
     if (swap) out.manualSwap = swap.checked;
     const mode = root.querySelector<HTMLSelectElement>("#switch-mode")?.value;
     if (mode === "nearest" || mode === "position" || mode === "role") out.switchMode = mode;

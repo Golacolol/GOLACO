@@ -22,6 +22,7 @@ import { hexColor, clamp, lerp, lerpAngle, normalize2, rotate2, stat01 } from ".
 import type { FixtureRecord, KitChoice, TeamKit } from "../data/schema";
 import type { MiTeamSave } from "../core/SaveManager";
 import { MITEAM_TEAM_ID } from "../core/SaveManager";
+import { positionsForSlot } from "./miteam/MiTeamPool";
 import { resolveMiTeamPlayerKit } from "./miteam/MiTeam";
 import { celebrateAI, slideCelebration, retrieveGoalBall, celebrationSpot, celebrationStaysPut, clearCelebration, concedeReaction, type CelebrationRoutine } from "./ai/CelebrationAI";
 import {
@@ -427,6 +428,17 @@ export class Match {
   replaysEnabled = false;
   broadcastEnabled = false;
   manualSwap = false;
+  private automaticChanges = true;
+  get autoSubs() { return this.automaticChanges; }
+  set autoSubs(enabled:boolean) {
+    this.automaticChanges=enabled;
+    if (!enabled) this.cancelAutoSubs();
+  }
+  private cancelAutoSubs() {
+    if (this.pendingSubs.some(s=>s.automatic && s.side===this.userSide)) {
+      this.pendingSubs=this.pendingSubs.filter(s=>!s.automatic || s.side!==this.userSide);
+    }
+  }
   private nextAutoSwap = 0;
   userOwnRuns = false;
   private userReceive?: UserReceive;
@@ -740,7 +752,7 @@ export class Match {
     return Math.max(0, Team.MAX_SUBS - team.subsUsed - this.pendingCount(side));
   }
 
-  queueSubstitution(side: "home" | "away", offId: string, onId: string): boolean {
+  queueSubstitution(side: "home" | "away", offId: string, onId: string, automatic=false): boolean {
     if (this.subsRemaining(side) <= 0) return false;
     const team = side === "home" ? this.home : this.away;
     if (team.subbedOffIds.has(onId) || team.subbedOffIds.has(offId)) return false;
@@ -749,7 +761,7 @@ export class Match {
     if (!off || off.sentOff || !incoming) return false;
     if (off.isGK !== (incoming.player.primaryPosition === "GK")) return false;
     if (this.pendingSubs.some((s) => s.side === side && (s.offId === offId || s.onId === onId))) return false;
-    this.pendingSubs.push({ side, offId, onId });
+    this.pendingSubs.push({ side, offId, onId, automatic });
     return true;
   }
 
@@ -788,9 +800,10 @@ export class Match {
     const remaining = [...this.pendingSubs];
     this.pendingSubs = [];
     for (const sub of remaining) {
+      if (sub.automatic && sub.side===this.userSide && !this.autoSubs) continue;
       if (!this.completeSubstitution(sub.side, sub.offId, sub.onId)) {
         // Keep unfulfilled requests if still valid (e.g. temporary failure).
-        if (this.subsRemaining(sub.side) > 0) this.pendingSubs.push(sub);
+        if (!sub.automatic && this.subsRemaining(sub.side) > 0) this.pendingSubs.push(sub);
       }
     }
   }
@@ -845,7 +858,7 @@ export class Match {
     this.aiSubThinkT -= dt;
     if (this.aiSubThinkT > 0) return;
     this.aiSubThinkT = 3.2;
-    if (this.practice !== "none") return;
+    if (this.practice !== "none" || this.state === FootballState.FULL_TIME) return;
     const prog = this.clock.duration > 0 ? this.clock.elapsed / this.clock.duration : 0;
     // Real-ish windows: ~30–40′, half-time, ~55–70′, late (~75′+). Avoid early spam.
     const inWindow =
@@ -856,8 +869,7 @@ export class Match {
     if (!inWindow) return;
 
     for (const team of [this.home, this.away]) {
-      const aiControlled = this.autoplay || team.side !== this.userSide;
-      if (!aiControlled) continue;
+      if (team.side === this.userSide && !this.autoSubs) continue;
       const remaining = this.subsRemaining(team.side);
       if (remaining <= 0) continue;
       // Spread 3–5 changes over the match — don't dump the lot in one stoppage.
@@ -868,9 +880,9 @@ export class Match {
       if (this.pendingCount(team.side) >= 2) continue;
 
       const pendingOff = new Set(this.pendingSubs.filter((s) => s.side === team.side).map((s) => s.offId));
-      const energyFloor = prog < 0.55 ? 0.42 : prog < 0.75 ? 0.5 : 0.56;
+      const energyFloor = prog < .5 ? .42 : prog < .62 ? .56 : prog < .84 ? .68 : .78;
       const tired = team.players
-        .filter((p) => !p.isGK && !pendingOff.has(p.id) && p.energy.value < energyFloor)
+        .filter((p) => !p.isGK && !p.sentOff && !pendingOff.has(p.id) && p.energy.value < energyFloor)
         .sort((a, b) => a.energy.value - b.energy.value);
 
       const scoreDiff =
@@ -882,7 +894,7 @@ export class Match {
           .filter(
             (p) =>
               !p.isGK &&
-              !pendingOff.has(p.id) &&
+              !p.sentOff && !pendingOff.has(p.id) &&
               (p.slot.includes("ST") ||
                 p.slot.includes("W") ||
                 p.slot.includes("AM") ||
@@ -893,24 +905,24 @@ export class Match {
         tacticalOff = attackers[0] ?? null;
       }
 
-      const off = tired[0] ?? (tacticalOff && tacticalOff.energy.value < 0.72 ? tacticalOff : null);
-      if (!off) continue;
-      const candidates = team.bench.filter((s) => (s.player.primaryPosition === "GK") === off.isGK);
-      if (!candidates.length) continue;
-      candidates.sort((a, b) => b.overall - a.overall);
-      let pick =
-        candidates.find((s) => s.player.primaryPosition === off.position) ??
-        candidates.find((s) => s.player.primaryPosition[0] === off.position[0]) ??
-        candidates[0];
-      // Trailing: prefer a forward/mid coming on.
-      if (scoreDiff < 0 && prog > 0.62) {
-        const attackBench = candidates.find((s) => {
-          const pos = s.player.primaryPosition;
-          return pos === "ST" || pos === "LW" || pos === "RW" || pos === "AM" || pos === "RM" || pos === "LM";
-        });
-        if (attackBench) pick = attackBench;
+      if (tacticalOff && tacticalOff.energy.value < .72 && !tired.includes(tacticalOff)) tired.push(tacticalOff);
+      const reserved = new Set(this.pendingSubs.filter(s=>s.side===team.side).map(s=>s.onId));
+      const available = team.bench.filter(s=>s.player.primaryPosition!=="GK" && !reserved.has(s.player.id));
+      // Try the next tired player if the bench cannot cover this position.
+      const lines = [["CB","LB","RB","LWB","RWB"],["DM","CM","AM","LM","RM"],["LW","RW","ST"]];
+      for (const off of tired) {
+        const roles = positionsForSlot(off.slot);
+        const line = lines.find(group=>group.includes(roles[0]));
+        const fit = (s:typeof available[number]) => {
+          const role=s.player.primaryPosition;
+          if (role===roles[0]) return 30;
+          if (s.player.secondaryPositions?.includes(roles[0])) return 22;
+          if (roles.includes(role)) return 18;
+          return line?.includes(role) ? 10 : 0;
+        };
+        const pick=available.filter(s=>fit(s)>0).sort((a,b)=>fit(b)+b.overall-fit(a)-a.overall)[0];
+        if (pick && this.queueSubstitution(team.side,off.id,pick.player.id,true)) break;
       }
-      this.queueSubstitution(team.side, off.id, pick.player.id);
     }
   }
 
@@ -992,6 +1004,7 @@ export class Match {
     if (side === this.userSide || this.practice === "spot") return;
     this.releaseManualControl();
     this.userSide = side;
+    if (!this.autoSubs) this.cancelAutoSubs();
     this.watchIdle = this.nextAutoSwap = 0;
     this.suggestion = null;
     this.controlled = this.possessing?.side === side ? this.possessing :
@@ -4225,6 +4238,9 @@ export class Match {
       }
 
       if (resolved) {
+        // A whistle already cleared every tackle pose in beginRestart.
+        // Do not restart a recovery timer while open-play timers are paused.
+        if (isRestartState(this.state)) return;
         this.endSlide(p, resolved === "MISS" || resolved === "RETAIN");
         continue;
       }

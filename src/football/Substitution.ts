@@ -5,6 +5,7 @@ export interface PendingSubstitution {
   side: "home" | "away";
   offId: string;
   onId: string;
+  automatic?: boolean;
 }
 
 export interface SubAnnouncement {
