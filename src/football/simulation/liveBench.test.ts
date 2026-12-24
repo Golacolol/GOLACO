@@ -1021,6 +1021,29 @@ describe("watching a live fixture", () => {
     });
   });
 
+  it.each(["pass","shoot"] as const)("respects a first-time headed %s inside the box",async action=>{
+    const m=await watchFixture();
+    try {
+      const {receiver,backup}=userDelivery(m);
+      const x=receiver.oppGoalX()-receiver.attackSign*8;
+      Object.assign(receiver,{x,z:0,facing:receiver.attackSign*Math.PI/2,jumpTimer:.28,jumpDuration:.5});
+      Object.assign(backup,{x,z:6});
+      Object.assign(m.ball,{x,z:.23,y:2.08,vx:0,vz:-11,vy:-3});
+      m["incomingAerial"]=true;
+      const input=Object.assign(new InputIntent(),{[action+"Held"]:true,shootHold:.56,moveZ:1});
+      m["userReceive"]!.sample(input,m.time);
+      m["ballActor"].beginFrame();
+      m["updatePossession"]();
+      expect(m.ball.lastTouchId).toBe(receiver.id);
+      expect(receiver.jumpTimer).toBe(.28);
+      expect(receiver.headerFollow).toBeGreaterThan(0);
+      expect(m["consumedHold"]).toBe(action);
+      expect(m.stats.shots).toBe(action==="shoot"?1:0);
+      if(action==="pass") expect(m.ball.vz).toBeGreaterThan(0);
+      else expect(m.ball.vx*receiver.attackSign).toBeGreaterThan(5);
+    } finally {m.dispose();}
+  });
+
   it.each(["pass","shoot"] as const)("plays a first-time %s without trapping or repeating it", async action => {
     await withSeededMathRandom(82, async () => {
       const m = await watchFixture();

@@ -491,8 +491,27 @@ export function applyStudioMotion(p,r,dt){
     }
     return
   }
-  if(p.jumpTimer>0){
-    footballAction(r,'Header',1-p.jumpTimer/(p.jumpDuration||.52))
+  if(p.jumpTimer>0 || p.headerFollow>0){
+    const airborne=p.jumpTimer>0
+    const phase=airborne ? 1-p.jumpTimer/(p.jumpDuration||.52) : 1
+    const follow=easePhase(p.headerFollow||0,0,.24)
+    footballAction(r,'Header',phase)
+    // Track the flight, drive through contact and absorb the landing.
+    const spring=Math.sin(Math.PI*phase)
+    const turn=(p.headerTurn||0)*follow
+    r.torso.rotation.y=.46*turn
+    r.head.rotation.y=.27*turn
+    r.head.rotation.x+=.24*follow-.12*spring*(1-follow)
+    r.torso.rotation.x+=.25*follow
+    r.bodyRoot.position.y=-.075*Math.sin(Math.PI*easePhase(phase,.73,1))
+    const lead=p.kickSwingRight ? 1 : -1
+    for(const s of [-1,1]){
+      const limb=s<0?'left':'right'
+      const drive=s*lead*.23*spring
+      r[limb+'Leg'].rotation.x-=drive
+      r[limb+'Calf'].rotation.x+=drive
+      r[limb+'Arm'].rotation.z-=.18*turn
+    }
     return
   }
   // The parry cooldown shares the kick timer. Follow the shot with both

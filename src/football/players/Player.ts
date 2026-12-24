@@ -133,6 +133,9 @@ export class Player {
   tripSide = 0;
   /** After a header — blocks chain-heading the same flight / immediate re-headers. */
   headerCooldown = 0;
+  jumpRecovery = 0;
+  headerFollow = 0;
+  headerTurn = 0;
   /** Active slide challenge toward the ball. */
   sliding = false;
   slideTimer = 0;

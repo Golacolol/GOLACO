@@ -8,22 +8,14 @@ import type { Player } from "./Player";
 /** Jump height envelope: quick spring → brief peak → fast land. */
 export function jumpLift01(progress01: number): number {
   const t = clamp(progress01, 0, 1);
-  // Rise 0–0.32, hang 0.32–0.48, land 0.48–1 (land is the longest beat).
-  if (t < 0.32) {
-    const u = t / 0.32;
-    return Math.sin((u * Math.PI) / 2) * 0.95;
-  }
-  if (t < 0.48) {
-    const u = (t - 0.32) / 0.16;
-    return lerp(0.95, 1, Math.sin(u * Math.PI));
-  }
-  const u = (t - 0.48) / 0.52;
-  return Math.cos((u * Math.PI) / 2);
+  // Continuous take-off and landing, with the peak at 40% of the action.
+  const offset = (t-.4)/(t<.4 ? .4 : .6);
+  return 1-offset*offset;
 }
 
 /** Max vertical lift in metres for a header jump. */
 export function jumpLiftMetres(progress01: number, jumping01 = 0.5): number {
-  return jumpLift01(progress01) * (0.28 + jumping01 * 0.1);
+  return jumpLift01(progress01) * (0.22 + jumping01 * 0.27);
 }
 
 export type DivePosePhase = "launch" | "stretch" | "land";
@@ -33,6 +25,14 @@ export function divePhase(progress01: number): DivePosePhase {
   if (t < 0.22) return "launch";
   if (t < 0.68) return "stretch";
   return "land";
+}
+
+/** Physics and animation share this height, including fatigue on take-off. */
+export function headerElevation(p: Player, peak = false): number {
+  if (!peak && p.jumpTimer <= 0) return 0;
+  const phase = peak ? .4 : timerProgress(p.jumpTimer,p.jumpDuration);
+  const spring = clamp((p.attrs.jumping ?? p.attrs.strength ?? 55)/100,0,1);
+  return jumpLiftMetres(phase,spring) * (.8+.2*p.energy.value);
 }
 
 /** Body roll amount (radians) during a dive — peaks mid-stretch, settles on land. */
@@ -73,8 +73,7 @@ export function timerProgress(timer: number, duration: number): number {
   return clamp(1 - timer / duration, 0, 1);
 }
 
-export const JUMP_DURATION_CUE = 0.26;
-export const JUMP_DURATION_HEADER = 0.2;
+export const JUMP_DURATION_CUE = 0.44;
 export const DIVE_DURATION_FULL = 0.58;
 export const DIVE_DURATION_CLAIM = 0.36;
 

@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 import { Player } from "../players/Player";
 import type { PlayerAttributes } from "../../data/schema";
 import {
+  anticipateHeader,
+  canMeetAerial,
+  headerKickVector,
   aerialContestReach,
   aerialContestScore,
   aerialTimingScore,
@@ -10,6 +13,7 @@ import {
   resolveAerialDuel,
   shouldHeaderContest,
 } from "./AerialContest";
+import { movePlayer } from "../players/PlayerMovement";
 import { Ball } from "./Ball";
 
 const base: PlayerAttributes = {
@@ -170,5 +174,65 @@ describe("aerial contests", () => {
     const duel = resolveAerialDuel([short, tall], ball, () => 0.99, 1, 1.1);
     expect(duel?.winner.id).toBe("tall");
     expect(duel?.contested).toBe(true);
+  });
+});
+
+describe("meeting a cross",()=>{
+  it("reads an approaching delivery and carries momentum through take-off",()=>{
+    const p=make("runner",0,0,{jumping:85});
+    p.vx=4;
+    const ball=Object.assign(new Ball(),{x:2.24,y:3.08,z:0,vx:-12,vy:-5});
+    anticipateHeader(p,ball);
+    expect(p.jumpTimer).toBeGreaterThan(0);
+    movePlayer(p,.1,-1,0,true,false);
+    expect(p.x).toBeCloseTo(.4);
+    p.jumpTimer=0;
+    anticipateHeader(p,ball);
+    expect(p.jumpTimer).toBe(0);
+  });
+
+  it("a high cross clears a late or descending jumper, even with high heading",()=>{
+    const p=make("target",0,0,{jumping:90,heading:95});
+    const ball=Object.assign(new Ball(),{x:.32,z:0,y:2.28,vy:-3,vx:-12});
+    expect(canMeetAerial(p,ball,12)).toBe(false);
+    p.jumpDuration=.5;
+    p.jumpTimer=.3;
+    expect(canMeetAerial(p,ball,12)).toBe(true);
+    p.jumpTimer=.05;
+    expect(canMeetAerial(p,ball,12)).toBe(false);
+    p.jumpTimer=.3;
+    ball.x=1.7;
+    expect(canMeetAerial(p,ball,12)).toBe(false);
+  });
+
+  it.each([1,-1])("rewards attacking the delivery and facing the target, direction %s",dir=>{
+    const p=make("forward",0,0,{heading:90,jumping:85});
+    p.jumpTimer=.3;
+    p.jumpDuration=.5;
+    p.facing=dir*Math.PI/2;
+    p.vx=dir*4;
+    const b=Object.assign(new Ball(),{x:dir*.36,z:0,y:2.2,vx:-dir*10,vy:-4});
+    const score=aerialContestScore(p,b.x,b.z,b);
+    const strike=()=>headerKickVector(p,"goal",dir*6,0,b,true);
+    const square=strike();
+    expect(square.lift).toBeLessThan(0);
+    p.facing*=-1;
+    p.vx*=-1;
+    expect(aerialContestScore(p,b.x,b.z,b)).toBeLessThan(score);
+    expect(strike().power).toBeLessThan(square.power);
+    expect(strike().error).toBeGreaterThan(square.error);
+  });
+
+  it("rewards balance and composure under pressure without increasing jump height",()=>{
+    const p=make("defender",0,0);
+    const b=Object.assign(new Ball(),{x:0,z:.35,y:1.8,vy:-2});
+    const clear=()=>headerKickVector(p,"clear",0,25,b,true);
+    const reach=aerialContestReach(p,9);
+    p.attrs.balance=p.attrs.composure=30;
+    const rushed=clear();
+    p.attrs.balance=p.attrs.composure=92;
+    expect(clear().error).toBeLessThan(rushed.error);
+    expect(clear().power).toBeGreaterThan(rushed.power);
+    expect(aerialContestReach(p,9).yMax).toBe(reach.yMax);
   });
 });

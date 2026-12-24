@@ -2,7 +2,8 @@ import { clamp, normalize2, stat01 } from "../../core/math";
 import type { Ball } from "./Ball";
 import type { Player } from "../players/Player";
 import { aerialReachIndex } from "../players/PlayerStats";
-import { BALL_GRAVITY } from "../constants";
+import { headerElevation, JUMP_DURATION_CUE, startJump } from "../players/PoseMotion";
+import { BALL_GRAVITY, BALL_RADIUS } from "../constants";
 
 export type HeaderKind = "clear" | "flick" | "nod" | "goal";
 
@@ -20,38 +21,70 @@ export function isAerialBall(ball: Ball, incomingAerial = false): boolean {
   return ball.y > 1.28 || incomingAerial || (ball.y > 0.95 && ball.vy > 2.2);
 }
 
-/** Horizontal + vertical reach for an aerial contest. */
-export function aerialContestReach(player: Player, ballSpeed: number): { reach: number; yMax: number } {
-  const air = aerialReachBonus(player);
-  const jump = stat01(player.attrs.jumping ?? player.attrs.strength);
-  const head = stat01(player.attrs.heading ?? 50);
-  const jumpReach = 1.55 + air * 1.45 + jump * 0.55 + head * 0.28;
-  const reach = (ballSpeed < 0.85 ? 2.25 : 1.55) + jumpReach * 0.48;
-  const yMax = 1.55 + jumpReach;
-  return { reach, yMax };
+/** Maximum reach is for anticipating the flight. Contact uses the current pose. */
+export function aerialContestReach(p: Player, speed: number) {
+  const reach = .53 + .29*stat01(p.attrs.heading ?? p.attrs.finishing)
+    + .13*aerialReachBonus(p) + (speed < 1 ? .06 : 0);
+  return {reach, yMax: p.height + BALL_RADIUS + headerElevation(p,true)};
 }
 
-/**
- * Timing window: best contact as the ball descends through header height (~1.6–2.4m).
- * Rising balls are harder; balls already above jump reach score poorly.
- * A committed jump pose (jumpTimer in the sweet spot) rewards early spring.
- */
-export function aerialTimingScore(player: Player, ball: Ball, timingMul = 1): number {
-  const { yMax } = aerialContestReach(player, Math.hypot(ball.vx, ball.vz));
-  if (ball.y > yMax + 0.35) return 0.05;
-  const ideal = clamp(1.75 + aerialReachBonus(player) * 0.35, 1.55, 2.35);
-  const heightFit = 1 - clamp(Math.abs(ball.y - ideal) / 1.1, 0, 1);
-  // Prefer descending ball (classic header timing).
-  const descend = ball.vy < 0.4 ? 0.35 + clamp(-ball.vy / 8, 0, 0.35) : clamp(0.2 - ball.vy / 14, 0, 0.2);
-  // Peak contact mid-jump (progress ~0.28–0.52 of the short hop).
-  let jumpCommit = 0;
-  const dur = player.jumpDuration > 0.05 ? player.jumpDuration : 0.24;
-  const jumpProg = 1 - clamp(player.jumpTimer / dur, 0, 1);
-  if (jumpProg > 0.28 && jumpProg < 0.55) jumpCommit = 0.38;
-  else if (player.jumpTimer > 0.04) jumpCommit = 0.12;
-  else if (ball.y > 1.6) jumpCommit = -0.12; // late / flat-footed under a high ball
-  const raw = heightFit * 0.55 + descend + jumpCommit;
-  return clamp(raw * clamp(timingMul, 0.55, 1.45), 0.02, 1.35);
+export function aerialStance(p:Player, ball:Ball) {
+  const dx=ball.x-p.x, dz=ball.z-p.z;
+  const d=Math.hypot(dx,dz);
+  const sin=Math.sin(p.facing), cos=Math.cos(p.facing);
+  const speed=Math.hypot(ball.vx,ball.vz);
+  const facing=speed>1 ? -(sin*ball.vx+cos*ball.vz)/speed : 0;
+  const behind=clamp(-(sin*dx+cos*dz)/.72,0,1);
+  const approach=clamp((p.vx*dx+p.vz*dz)/(5*Math.max(.3,d)),-1,1);
+  const balance=stat01(p.attrs.balance ?? p.attrs.strength);
+  const stability=clamp(.5+.5*balance-.32*behind-.18*Math.max(0,-approach)
+    -.24*p.stumbleWeight-.16*(1-p.energy.value),0,1);
+  return {facing,behind,approach,stability};
+}
+
+export function canMeetAerial(p:Player, ball:Ball, speed:number):boolean {
+  if (p.sliding || p.slideRecoverTimer>0 || p.prone || p.ballControlLockout>0) return false;
+  const d=p.distTo(ball.x,ball.z);
+  if (ball.y<1.35) return d<1.35 && headerElevation(p)<.15;
+  if (ball.y<p.height+headerElevation(p)-.56) return false;
+  if (p.headerCooldown>.05 || ball.y>p.height+BALL_RADIUS+headerElevation(p)) return false;
+  const {reach}=aerialContestReach(p,speed);
+  if (d>reach) return false;
+  const {behind,stability}=aerialStance(p,ball);
+  return d<=reach*(.9+.13*stability-.28*behind);
+}
+
+/** Read the descending flight before the ball enters touching distance.
+ * A late reader has less time to spring. A missed leap still has to land. */
+export function anticipateHeader(p:Player, ball:Ball):void {
+  if (p.isGK || p.sentOff || p.sliding || p.prone || p.slideRecoverTimer>0 ||
+      p.jumpTimer>0 || p.jumpRecovery>0 || p.headerCooldown>0 || p.kickTimer>0 ||
+      p.ballControlLockout>0 || ball.y<p.height || p.distTo(ball.x,ball.z)>9) return;
+  const peak=headerElevation(p,true);
+  const height=ball.y-p.height-peak;
+  const disc=ball.vy**2+2*BALL_GRAVITY*height;
+  if (disc<0) return;
+  const t=(ball.vy+Math.sqrt(disc))/BALL_GRAVITY;
+  const duration=JUMP_DURATION_CUE+.14*peak;
+  const awareness=(p.x*p.attackSign>0 ? p.attrs.attackingAwareness : p.attrs.defensiveAwareness);
+  const read=.56*stat01(p.attrs.reactions ?? p.attrs.composure)+.44*stat01(awareness ?? p.attrs.composure);
+  if (t<0 || t>duration*.4-.095*(1-read)) return;
+  const gap=Math.hypot(ball.x-p.x+(ball.vx-p.vx)*t,ball.z-p.z+(ball.vz-p.vz)*t);
+  if (gap>1.05+.44*read) return;
+  startJump(p,duration);
+  p.jumpRecovery=duration+.22-.12*stat01(p.attrs.balance ?? p.attrs.strength);
+  p.energy.spend(.008);
+}
+
+export function aerialTimingScore(p:Player, ball:Ball, timingMul=1):number {
+  const height=p.height+headerElevation(p);
+  if (ball.y>height+BALL_RADIUS+.18) return .05;
+  const fit=clamp(1-Math.abs(ball.y-height+.06)/.72,0,1);
+  const phase=p.jumpTimer>0 ? 1-p.jumpTimer/Math.max(.01,p.jumpDuration) : 0;
+  const timing=p.jumpTimer>0 ? clamp(1-Math.abs(phase-.4)/.43,0,1)
+    : ball.y<p.height-.06 ? .56 : .25;
+  const descent=clamp((1-ball.vy)/5,0,1);
+  return clamp((.33*fit+.51*timing+.24*descent)*clamp(timingMul,.55,1.45),.02,1.35);
 }
 
 /** Higher = more likely to win the jump. */
@@ -62,6 +95,9 @@ export function aerialContestScore(
   ball?: Ball,
   timingMul = 1,
 ): number {
+  const stance = ball ? aerialStance(player,ball) : null;
+  const shape = stance ? .45*stance.stability + .24*stance.approach
+    + .15*stance.facing - .43*stance.behind : 0;
   const air = aerialReachBonus(player);
   const dist = player.distTo(ballX, ballZ);
   const jump = stat01(player.attrs.jumping ?? player.attrs.strength);
@@ -76,7 +112,7 @@ export function aerialContestScore(
     jump * 0.42 +
     heightTerm * 0.38 +
     stat01(player.attrs.strength) * 0.14 +
-    timing * 0.95 +
+    timing * 1.12 + shape +
     (player.isGK ? 0.4 + stat01(player.attrs.gkHandling ?? player.attrs.composure) * 0.28 : 0)
   );
 }
@@ -118,10 +154,10 @@ export function resolveAerialDuel(
 
   const a = bestHome.score;
   const b = bestAway.score;
-  const total = Math.max(0.08, a + b);
+
   const softUpset = clamp(upsetMul, 0.45, 1.55);
   // Soften mismatches so a well-timed smaller jumper can still pinch one.
-  let homeChance = clamp(0.5 + ((a - b) / total) * 0.78, 0.1, 0.9);
+  let homeChance = clamp(0.5 + .4*Math.tanh((a-b)*1.15), 0.1, 0.9);
   homeChance = 0.5 + (homeChance - 0.5) / softUpset;
   homeChance = clamp(homeChance, 0.12, 0.88);
   const winner = rng() < homeChance ? bestHome.p : bestAway.p;
@@ -203,7 +239,9 @@ export function headerKickVector(
   kind: HeaderKind,
   aimX: number,
   aimZ: number,
-): { vx: number; vz: number; vy: number; power: number; lift: number } {
+  ball?: Ball,
+  contested = false,
+) {
   const head = stat01(winner.attrs.heading ?? winner.attrs.finishing);
   const str = stat01(winner.attrs.strength);
   const dir = normalize2(aimX - winner.x, aimZ - winner.z);
@@ -223,12 +261,34 @@ export function headerKickVector(
     power = 11 + head * 7 + str * 2;
     lift = 0.85 + (1 - head) * 0.7;
   }
+  let error = 0, turn = 0;
+  if (ball) {
+    const stance = aerialStance(winner,ball);
+    const sin=Math.sin(winner.facing), cos=Math.cos(winner.facing);
+    turn=dir.x*cos-dir.z*sin;
+    const twist=clamp((1-dir.x*sin-dir.z*cos)*.5,0,1);
+    const timing=clamp(aerialTimingScore(winner,ball),0,1);
+    const composure=stat01(winner.attrs.composure);
+    const pressure=contested ? .23*(1-.55*str-.45*composure) : 0;
+    const quality=clamp(.42*head+.34*timing+.24*stance.stability
+      -twist*(kind==="flick" ? .08 : .29)-pressure,0,1);
+    const momentum=clamp((winner.vx*dir.x+winner.vz*dir.z)/7,-1,1);
+    power*=.66+.42*quality+.1*momentum;
+    error=(1-quality)*(kind==="goal" ? 6 : 4);
+    if (kind==="goal") {
+      // Get over the ball from close range, leave lift on a longer effort.
+      const close=clamp((13-winner.distTo(aimX,aimZ))/7,0,1);
+      lift+=1.8*(1-quality)-2.7*close*quality*timing;
+    } else if (kind==="clear") lift+=.85*(1-quality);
+    else if (kind==="nod") lift-=.95*quality;
+  }
   // Hang time scale with gravity so lofted headers still challenge keepers.
   lift *= BALL_GRAVITY / 15.4;
   return {
     vx: dir.x * power,
     vz: dir.z * power,
     vy: lift,
+    error, turn,
     power,
     lift,
   };

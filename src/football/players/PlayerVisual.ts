@@ -6,7 +6,7 @@ import { paintFabric } from "./ShirtFabric";
 import { kitGeometry as geo } from "./FootballerGeometry";
 import * as THREE from "three";
 import { assetUrl } from "../../core/assetUrl";
-import { clamp, hexColor, lerp, stat01 } from "../../core/math";
+import { clamp, hexColor, lerp } from "../../core/math";
 import type { TeamKit } from "../../data/schema";
 import { kitSurnameFromName, usePlayerImages } from "../../ui/Portrait";
 import type { Player } from "./Player";
@@ -17,7 +17,7 @@ import {
   diveRoll01,
   firstTouchCushion01,
   headerLean01,
-  jumpLiftMetres,
+  headerElevation,
   kickPhase,
   kickPlant01,
   kickSwing01,
@@ -1481,8 +1481,7 @@ function animateTarget(player: Player, dt: number, _time: number): void {
   if (player.jumpTimer > 0) {
     // Aerial challenge — quick spring, brief peak, snappy land (no float).
     const prog = timerProgress(player.jumpTimer, player.jumpDuration || JUMP_FALLBACK);
-    const jump01 = stat01(player.attrs.jumping ?? 55);
-    const lift = jumpLiftMetres(prog, jump01);
+    const lift = headerElevation(player);
     const leanAmt = headerLean01(prog);
     // Lean torso toward facing / attack so the header reads as directed contact.
     const sideLean = Math.sin(player.facing) * leanAmt * 0.18;

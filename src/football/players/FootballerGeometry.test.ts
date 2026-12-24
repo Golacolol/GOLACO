@@ -269,3 +269,24 @@ it("transfers weight across the keeper stance without crossing the feet",()=>{
     expect(rig.rightLeg.rotation.z).toBeGreaterThan(0);
   }
 });
+
+it("follows a headed touch with the shoulders and recovers on landing",()=>{
+  const p=kitPlayer(false,"#005544");
+  const rig=p.mesh!.userData.rig;
+  p.jumpDuration=.5;
+  p.jumpTimer=.3;
+  p.headerFollow=.24;
+  p.headerTurn=.8;
+  updatePlayerAnimation(p,1/60,0);
+  expect(rig.torso.rotation.y).toBeGreaterThan(.25);
+  const height=p.mesh!.position.y;
+  p.headerTurn=-.8;
+  updatePlayerAnimation(p,1/60,0);
+  expect(rig.torso.rotation.y).toBeLessThan(-.25);
+  expect(p.mesh!.position.y).toBeCloseTo(height);
+  p.jumpTimer=.05;
+  p.headerFollow=0;
+  updatePlayerAnimation(p,1/60,.25);
+  expect(rig.bodyRoot.position.y).toBeLessThan(0);
+  expect(p.mesh!.position.y).toBeLessThan(height);
+});

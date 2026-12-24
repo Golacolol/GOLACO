@@ -89,7 +89,9 @@ import {
 } from "./ball/PossessionActor";
 import { ricochetOffDefender } from "./ball/ShotContest";
 import {
-  aerialContestReach,
+  type HeaderKind,
+  anticipateHeader,
+  canMeetAerial,
   aerialContestScore,
   headerKickVector,
   isAerialBall,
@@ -188,7 +190,7 @@ import {
   type TackleOutcome,
 } from "./players/TackleModel";
 import { movePlayer, separatePlayers, applyPitchBounds } from "./players/PlayerMovement";
-import { advanceKeeperPose, keeperUpright, bootExtension, JUMP_DURATION_CUE, JUMP_DURATION_HEADER, startJump } from "./players/PoseMotion";
+import { advanceKeeperPose, keeperUpright, bootExtension, headerElevation } from "./players/PoseMotion";
 import type { Player } from "./players/Player";
 import { Stadium } from "./stadium/Stadium";
 import { MatchOfficials, type OfficialsPhase } from "./stadium/MatchOfficials";
@@ -1331,6 +1333,8 @@ export class Match {
       if (!p.kickTimer) { p.kickDuration = 0; p.strikeSetup = undefined; }
       p.throwTimer = Math.max(0, p.throwTimer - dt);
       p.jumpTimer = Math.max(0, p.jumpTimer - dt);
+      p.jumpRecovery = Math.max(0,p.jumpRecovery-dt);
+      p.headerFollow = Math.max(0,p.headerFollow-dt);
       p.headerCooldown = Math.max(0, p.headerCooldown - dt);
       // Tick first-touch for everyone — only decaying on the owner left off-ball
       // players stuck on the receive/idle clip, so they slid with frozen legs.
@@ -1854,24 +1858,17 @@ export class Match {
       (bodyTrap || this.ball.y<1.05) && receiver.distTo(this.ball.x,this.ball.z)<1.1 &&
       contactSpeed < (this.userReceive?.kick && this.ball.y <= .85 ? 18 : 10.2 + 5*stat01(receiver.attrs.control));
     const tooFastToTrap = this.ballActor.ballBusy(this.ball, this.ball.ownerId) && !prepared;
+    if (aerial && !this.incomingShot && this.ball.y>1.55) {
+      for (const p of this.allPlayers()) {
+        if (!this.offsidePassIds.has(p.id) && !(this.throwInOpen && this.throwInTakerId===p.id))
+          anticipateHeader(p,this.ball);
+      }
+    }
     const headerWindow = aerial && this.incomingAerial && !this.incomingShot &&
       this.ball.vy < 0 && this.ball.y >= 1.35 && this.ball.y <= 2.65;
     if (tooFastToTrap && !headerWindow) return;
-    const challengers = this.aerialChallengers().filter(p => !tooFastToTrap || (
-      p.headerCooldown <= .05 && !p.sliding &&
-      (p.distTo(p.oppGoalX(),0)<16 || this.opponentsOf(p).some(o=>!o.sentOff && o.distTo(p.x,p.z)<2.6)) &&
-      this.ball.y <= (p.height || 1.82) + .34 + .4*stat01(p.attrs.jumping ?? p.attrs.strength) &&
-      p.distTo(this.ball.x,this.ball.z) < .53 + .43*stat01(p.attrs.heading ?? p.attrs.finishing)
-    ));
+    const challengers = this.aerialChallengers();
     if (tooFastToTrap && !challengers.length) return;
-    // Cue jump poses for anyone contesting the flight.
-    if (aerial && challengers.length) {
-      for (const p of challengers) {
-        if (p.jumpTimer < 0.06) {
-          startJump(p, JUMP_DURATION_CUE + stat01(p.attrs.jumping ?? 50) * 0.04);
-        }
-      }
-    }
     const duel =
       aerial && challengers.length
         ? resolveAerialDuel(
@@ -1882,17 +1879,17 @@ export class Match {
             this.tuning.headerTimingMultiplier,
           )
         : null;
-    const contest = duel?.winner ?? this.contestForBall();
+    const contest = aerial ? duel?.winner : this.contestForBall();
     if (!contest) return;
-    if (!aerial || (contest.distTo(this.ball.x, this.ball.z) < aerialContestReach(contest, speed).reach &&
-        speed < 22 + (contest.attrs.jumping ?? contest.attrs.heading ?? 50) * .06 &&
-        this.ball.y < Math.min(3.35, 1.55 + (contest.height || 1.82) * .85))) {
+    if (!aerial || speed < 22 + (contest.attrs.jumping ?? contest.attrs.heading ?? 50) * .06) {
       const wasAerial = aerial || this.incomingAerial;
-      const contested = !!duel?.contested || this.opponentsOf(contest).some((o) => o.distTo(this.ball.x, this.ball.z) < 2.6);
+      const contested = !!duel?.contested || this.opponentsOf(contest).some(o =>
+        !o.sentOff && !o.sliding && !o.slideRecoverTimer && o.distTo(contest.x,contest.z)<1.35);
       if (
         wasAerial &&
         !contest.isGK &&
-        shouldHeaderContest({
+        ((this.ball.y>=1.45 && this.userReceive?.receiver===contest && !!this.userReceive.kick &&
+          !this.autoplay && this.controlled===contest && contest.id===this.passTargetId) || shouldHeaderContest({
           ballY: this.ball.y,
           ballVy: this.ball.vy,
           ballSpeed: speed,
@@ -1901,7 +1898,7 @@ export class Match {
           control: stat01(contest.attrs.control),
           incomingAerial: this.incomingAerial,
           headerCooldown: contest.headerCooldown,
-        }) &&
+        })) &&
         this.ballActor.tryClaim("header", contest.id) &&
         this.tryAerialRedirect(contest, contested)
       ) {
@@ -1961,8 +1958,7 @@ export class Match {
       if (p.kickTimer > 0 || p.sentOff || p.isGK) continue;
       if (this.offsidePassIds.has(p.id)) continue;
       if (this.throwInOpen && this.throwInTakerId && p.id === this.throwInTakerId) continue;
-      const { reach, yMax } = aerialContestReach(p, ballSpeed);
-      if (p.distTo(this.ball.x, this.ball.z) < reach && this.ball.y < yMax + 0.15) near.push(p);
+      if (canMeetAerial(p,this.ball,ballSpeed)) near.push(p);
     }
     return near;
   }
@@ -1981,8 +1977,7 @@ export class Match {
       if (runningOn && (this.ball.x - p.x) * p.attackSign < .12 &&
           (this.ball.vx - p.vx) * p.attackSign > 1 && this.ball.y <= .85) continue;
       if (aerial) {
-        const { reach, yMax } = aerialContestReach(p, ballSpeed);
-        if (p.distTo(this.ball.x, this.ball.z) < reach && this.ball.y < yMax) near.push(p);
+        if (canMeetAerial(p,this.ball,ballSpeed)) near.push(p);
       } else {
         // Filter before ranking so an unreachable winner cannot veto a valid pickup.
         if (p.ballControlLockout > 0) continue;
@@ -2029,19 +2024,64 @@ export class Match {
     const head = stat01(winner.attrs.heading ?? winner.attrs.finishing);
     const distGoal = winner.distTo(winner.oppGoalX(), 0);
     const ownHalf = (winner.x - winner.ownGoalX()) * winner.attackSign < HALF_LENGTH;
-    const duel = contested || this.opponentsOf(winner).some((o) => o.distTo(this.ball.x, this.ball.z) < 2.6);
-    startJump(winner, JUMP_DURATION_HEADER + stat01(winner.attrs.jumping ?? 50) * 0.03);
+    const duel = contested;
+    const run = this.userReceive;
+    const command = !this.autoplay && winner===this.controlled && run?.receiver===winner &&
+      winner.id===this.passTargetId ? run.contact(this.time) : undefined;
+    // Redirect from the current stance, without restarting the jump clock.
+    const redirect = (kind: HeaderKind, x:number, z:number) => {
+      const kick = headerKickVector(winner,kind,x,z,this.ball,duel);
+      if (command) {
+        if (run?.kick?.shootHeld) this.consumedHold="shoot";
+        else if (run?.kick?.passHeld) this.consumedHold="pass";
+        const alignment=bodyAlignment(winner.facing,x-winner.x,z-winner.z);
+        const accuracy=firstTimeAccuracy(command.firstTimeAge,alignment);
+        kick.error+=3*(1-accuracy);
+        if (command.shoot) {
+          const charge=clamp(command.shootHold/SHOT_PEAK,0,1);
+          kick.power*=.78+.44*charge;
+          kick.lift+=Math.max(0,charge-.5)*5;
+          kick.error+=Math.max(0,charge-.5)*6;
+        }
+      }
+      winner.headerTurn = kick.turn;
+      winner.headerFollow = .24;
+      return kick;
+    };
 
-    // Goal-mouth header when the ball is in the box and we're facing goal.
-    if (!ownHalf && distGoal < 14 && Math.abs(winner.z) < 11 && (head > 0.48 || duel)) {
+    if (command?.pass) {
+      const dir=this.aimDir(command,winner);
+      const flick=command.through || command.passHold>.55 || command.loftedPass;
+      const target=choosePassTarget(winner,this.teamOf(winner).players,this.opponentsOf(winner),
+        this.ball,dir.x,dir.z,"short",{preferOpen:true});
+      const distance=flick ? 14 : 8;
+      const mate=target && winner.distTo(target.x,target.z)<distance*1.6 ? target : null;
+      const kick=redirect(flick ? "flick" : "nod",mate?.x ?? winner.x+distance*dir.x,
+        mate?.z ?? winner.z+distance*dir.z);
+      this.recordOffsidePhase(winner);
+      headerKick(this.ball,kick.vx,kick.vz,{power:kick.power,lift:kick.lift,scatter:kick.error});
+      if (this.pendingPassFrom && this.pendingPassFrom!==winner.id) this.stats.completedPasses++;
+      this.clearOwner();
+      this.clearAftertouch();
+      this.stats.passes++;
+      this.pendingPassFrom=winner.id;
+      this.assistCandidate=winner.id;
+      this.passTargetId=mate?.id ?? null;
+      this.ball.lastTouchId=winner.id;
+      this.ball.lastTouchSide=winner.side;
+      winner.headerCooldown=1.45;
+      winner.kickTimer=.28;
+      return true;
+    }
+    if (command?.shoot || (!ownHalf && distGoal < 14 && Math.abs(winner.z) < 11 && (head > 0.48 || duel))) {
       const goalX = winner.oppGoalX();
-      const aimZ = clamp(winner.z * 0.35 + (Math.random() - 0.5) * (2.8 - head * 1.6), -GOAL_WIDTH / 2 + 0.4, GOAL_WIDTH / 2 - 0.4);
-      const kick = headerKickVector(winner, "goal", goalX, aimZ);
+      const aimZ = command ? finishAim(command,this.invertShotY).x : clamp(winner.z * 0.35 + (Math.random() - 0.5) * (2.8 - head * 1.6), -GOAL_WIDTH / 2 + 0.4, GOAL_WIDTH / 2 - 0.4);
+      const kick = redirect("goal", goalX, aimZ);
       this.recordOffsidePhase(winner);
       headerKick(this.ball, kick.vx, kick.vz, {
         power: kick.power * (0.9 + head * 0.2),
         lift: kick.lift,
-        scatter: (1 - head) * 2.2,
+        scatter: (1 - head) * 2.2 + kick.error,
       });
       this.clearOwner();
       winner.headerCooldown = Math.max(winner.headerCooldown, 1.65);
@@ -2068,12 +2108,12 @@ export class Match {
     if (!ownHalf || distGoal < 40) {
       const flick = pickAerialFlickTarget(winner, this.teamOf(winner).players, this.ball.x, this.ball.z);
       if (flick && (duel || head > 0.48 || this.incomingAerial) && distGoal > 8) {
-        const kick = headerKickVector(winner, "flick", flick.x, flick.z * 0.55 + this.ball.z * 0.45);
+        const kick = redirect("flick", flick.x, flick.z * 0.55 + this.ball.z * 0.45);
         this.recordOffsidePhase(winner);
         headerKick(this.ball, kick.vx, kick.vz, {
           power: kick.power * (0.85 + head * 0.25),
           lift: kick.lift,
-          scatter: (1 - head) * 2.6,
+          scatter: (1 - head) * 2.6 + kick.error,
         });
         this.clearOwner();
         winner.headerCooldown = Math.max(winner.headerCooldown, 1.55);
@@ -2092,12 +2132,12 @@ export class Match {
       if (duel || this.incomingAerial) {
         const nodX = winner.x + winner.attackSign * (6 + head * 4);
         const nodZ = winner.z * 0.6;
-        const kick = headerKickVector(winner, "nod", nodX, nodZ);
+        const kick = redirect("nod", nodX, nodZ);
         this.recordOffsidePhase(winner);
         headerKick(this.ball, kick.vx, kick.vz, {
           power: kick.power,
           lift: kick.lift,
-          scatter: (1 - head) * 2.0,
+          scatter: (1 - head) * 2.0 + kick.error,
         });
         this.clearOwner();
         winner.headerCooldown = Math.max(winner.headerCooldown, 1.45);
@@ -2117,12 +2157,12 @@ export class Match {
       const side = Math.sign(this.ball.z || (Math.random() - 0.5)) || 1;
       const aimX = winner.x + away * (18 + head * 10);
       const aimZ = winner.z + side * (8 + Math.random() * 6);
-      const kick = headerKickVector(winner, "clear", aimX, aimZ);
+      const kick = redirect("clear", aimX, aimZ);
       this.recordOffsidePhase(winner);
       headerKick(this.ball, kick.vx, kick.vz, {
         power: kick.power,
         lift: kick.lift,
-        scatter: (1 - head) * 2.4,
+        scatter: (1 - head) * 2.4 + kick.error,
       });
       this.clearOwner();
       winner.headerCooldown = Math.max(winner.headerCooldown, 1.55);
@@ -4272,7 +4312,7 @@ export class Match {
         if (t < 0 || t >= earliest) continue;
         const at = Math.min(t, 1);
         const height = lerp(this.ball.prevY, this.ball.y, at);
-        if (height > (p.sliding ? 0.55 : (p.height || 1.82) + (p.jumpTimer > 0 ? 0.36 : 0))) continue;
+        if (height > (p.sliding ? 0.55 : (p.height || 1.82) + headerElevation(p))) continue;
         const reach = (p.sliding ? 0.86 : height < 0.8 ? 0.53 : 0.39);
         if (p.distTo(this.ball.prevX + dx * at, this.ball.prevZ + dz * at) > reach) continue;
         earliest = t;
@@ -4889,6 +4929,7 @@ export class Match {
     for (const p of this.allPlayers()) {
       p.sliding = false;
       p.tripSide = 0;
+      p.headerFollow = p.jumpRecovery = 0;
       p.slideTimer = p.slideRecoverTimer = p.throwTimer = p.jumpTimer = p.y = 0;
       p.kickTimer = p.kickDuration = p.pokeTimer = 0;
     }

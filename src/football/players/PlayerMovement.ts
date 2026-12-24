@@ -74,6 +74,15 @@ export function movePlayer(
     player.tackleCooldown = Math.max(0, player.tackleCooldown - dt);
     return;
   }
+  // A jumper carries the take-off velocity until a boot can plant again.
+  if (player.jumpTimer>0 && !player.isGK) {
+    player.plant = undefined;
+    player.x += player.vx*dt;
+    player.z += player.vz*dt;
+    applyPitchBounds(player);
+    player.tackleCooldown = Math.max(0,player.tackleCooldown-dt);
+    return;
+  }
   const travel = Math.hypot(dirX, dirZ);
   // Callers that want a hard stop pass (0,0). A short non-zero vector is still a
   // direction (close-down / soft-carry) — never treat ~0.4–0.9m deltas as "arrived"
