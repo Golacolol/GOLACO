@@ -1,3 +1,4 @@
+import { surnameTokens } from "../surname";
 import type { FormationName } from "../../football/teams/Formation";
 import type { PositionCode } from "../schema";
 import type {
@@ -87,7 +88,7 @@ export function classicKitName(fullName: string, explicit?: string): string {
   if (parts.length >= 2 && parts[parts.length - 1].length === 1 && parts[parts.length - 2].length > 1) {
     return `${parts[parts.length - 2]}'${parts[parts.length - 1]}`;
   }
-  return parts[parts.length - 1]!;
+  return surnameTokens(parts);
 }
 
 type Bias = Partial<Record<keyof ClassicOutfieldRatings, number>>;

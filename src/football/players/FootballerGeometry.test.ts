@@ -336,3 +336,15 @@ it.each(["stepover","drag","feint","cut","fakeShot"] as const)("animates a %s ov
   if(kind==="stepover") expect(foot("right").y).toBeGreaterThan(.28);
   if(kind==="fakeShot") expect(foot("right").z).toBeLessThan(-.1);
 });
+
+it.each([-1,1])("widens the planted stance and braces the near arm on side %i",side=>{
+  const p=kitPlayer(false,"#123456");
+  Object.assign(p,{hasBall:true,jockeying:true,shieldSide:side,shieldTime:.22});
+  const r=p.mesh!.userData.rig;
+  for(let i=0;i<15;i++) updatePlayerAnimation(p,1/60,i/60);
+  const near=side>0?"right":"left";
+  expect(side*r[near+"Leg"].rotation.z).toBeGreaterThan(.2);
+  expect(side*r[near+"Arm"].rotation.z).toBeGreaterThan(.5);
+  expect(side*r.head.rotation.y).toBeGreaterThan(.1);
+  expect(r.bodyRoot.position.y).toBeGreaterThan(-.2);
+});

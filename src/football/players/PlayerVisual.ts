@@ -1068,8 +1068,16 @@ export function updatePlayerAnimation(player: Player, dt: number, time: number):
   if (player.aerialFinish) return;
   if (!player.isGK && !player.sliding && !player.slideRecoverTimer && !player.celebrating &&
       !player.jumpTimer && !player.kickDuration) {
+    // Head yaw and leg spread are resolved after the base pose. Widen the
+    // stance on the contact side while the player looks back towards the exit.
+    if(player.hasBall && player.jockeying && !player.skillMove && !player.stumble) {
+      const side=player.shieldSide;
+      const nearLeg=side>0 ? rig.rightLeg : rig.leftLeg;
+      nearLeg.rotation.z+=side*.17*Math.min(1,player.shieldTime/.18);
+      rig.head.rotation.y+=side*.24;
+    }
     if (player.stumble > 0) {
-      const t = 1-player.stumble/.48;
+      const t = 1-player.stumble/player.stumbleDuration;
       // Catch the weight with a short step, then counter-rotate back over the hips.
       const load = Math.sin(Math.PI*t)*player.stumbleWeight;
       const sway = Math.sin(2*Math.PI*t)*player.stumbleWeight;
@@ -1083,6 +1091,13 @@ export function updatePlayerAnimation(player: Player, dt: number, time: number):
       const knee = side>0 ? rig.leftCalf : rig.rightCalf;
       leg.rotation.x -= .32*load;
       knee.rotation.x += .46*load;
+      // Step wide on the first beat, then bring the opposite foot under the hips.
+      const catchStep=Math.sin(Math.PI*Math.min(1,t*1.85))*player.stumbleWeight;
+      leg.rotation.z-=side*.36*catchStep;
+      const trailing=side>0 ? rig.rightLeg : rig.leftLeg;
+      trailing.rotation.x-=.32*Math.max(0,-sway);
+      rig.bodyRoot.position.x-=side*.085*catchStep;
+      rig.head.rotation.z-=.18*sway*side;
       rig.bodyRoot.position.y -= .04*load;
     }
     if (player.reachTime > 0) {
@@ -1610,7 +1625,16 @@ function animateTarget(player: Player, dt: number, _time: number): void {
 
   if (player.hasBall && Math.abs(player.shieldSide) > .02) {
     const shoulder = player.shieldSide;
+    const set=Math.min(1,player.shieldTime/.18)*Math.abs(shoulder);
+    const arm=shoulder>0 ? rig.rightArm : rig.leftArm;
+    const fore=shoulder>0 ? rig.rightFore : rig.leftFore;
+    const nearLeg=shoulder>0 ? rig.rightLeg : rig.leftLeg;
+    const nearKnee=shoulder>0 ? rig.rightCalf : rig.leftCalf;
     rig.torso.rotation.y -= shoulder*.42;
+    arm.rotation.x+=.33*set;
+    fore.rotation.x-=.63*set;
+    nearLeg.rotation.x-=.16*set;
+    nearKnee.rotation.x+=.32*set;
     rig.bodyRoot.position.y -= .065*Math.abs(shoulder);
     rig.leftArm.rotation.z += Math.min(0, shoulder)*.88;
     rig.rightArm.rotation.z += Math.max(0, shoulder)*.88;

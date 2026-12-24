@@ -116,6 +116,7 @@ export class Player {
   contactLean = 0;
   challenge: import("./Duel").Challenge | null = null;
   stumble = 0;
+  stumbleDuration = .48;
   stumbleWeight = 0;
   stumbleSide = 1;
   reachTime = 0;

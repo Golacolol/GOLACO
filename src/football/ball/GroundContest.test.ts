@@ -187,6 +187,23 @@ it("uses the protected foot and braces only against side or rear contact", async
   expect(shieldPressure(p,[marker])).toBe(0);
 });
 
+it("protects the ball against a marker directly behind and needs time to change shoulders",async()=>{
+  const {braceStrength}=await import("../players/Shield");
+  const {shieldPressure}=await import("./DribbleModel");
+  const p=make("p","home",0,0);
+  const d=make("d","away",0,-.86);
+  Object.assign(p,{facing:0,hasBall:true,jockeying:true});
+  expect(Math.abs(shieldPressure(p,[d]))).toBeGreaterThan(.9);
+  const initial=braceStrength(p,1,0);
+  p.shieldSide=1;
+  p.shieldTime=.2;
+  expect(braceStrength(p,1,0)).toBeGreaterThan(initial);
+  expect(braceStrength(p,-1,0)).toBeLessThan(initial);
+  expect(braceStrength(p,0,1)).toBe(0);
+  p.stumble=.2;
+  expect(braceStrength(p,1,0)).toBe(0);
+});
+
 it("charges for shielding, limits repeated protection and rewards elite technique at speed",async()=>{
   const { movePlayer, contactResistance } = await import("../players/PlayerMovement");
   const { wantsShield } = await import("../players/Shield");

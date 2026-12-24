@@ -1,3 +1,5 @@
+import { CLASSIC_EXPANSION } from "./classicExpansion";
+import { kitCaptionSurname, kitInitialSurnameLabel } from "../../ui/Portrait";
 import { describe, expect, it } from "vitest";
 import { CLASSIC_TEAM_DEFINITIONS, CLASSIC_V1_KEYS, CLASSIC_GK_KEYS, buildClassicTeamArtifacts } from "../classicTeams";
 import { CLASSIC_V4_DEFINITIONS } from "./v4Expansion";
@@ -20,8 +22,38 @@ import {
 } from "../../football/simulation/MatchSimulationLab";
 
 describe("Classic Teams V4 expansion", () => {
-  it("defines exactly 113 classic teams", () => {
-    expect(CLASSIC_TEAM_DEFINITIONS).toHaveLength(113);
+  it("defines exactly 125 classic teams", () => {
+    expect(CLASSIC_TEAM_DEFINITIONS).toHaveLength(125);
+  });
+
+  it("makes all twelve additional sides playable with complete squads and venues", async()=>{
+    const db=await GameDatabase.load(new SaveManager());
+    expect(CLASSIC_EXPANSION).toHaveLength(12);
+    expect(new Set(CLASSIC_TEAM_DEFINITIONS.map(d=>d.teamId)).size).toBe(125);
+    for(const def of CLASSIC_EXPANSION){
+      const team=db.getTeam(def.teamId);
+      expect(db.getStadium(team.defaultStadiumId).id).toBe(def.stadiumId);
+      expect(buildMenuTeamOptions([team])[0]?.group).toBe("CLASSIC");
+      const squad=db.getSquad(team.id);
+      expect(squad.length).toBe(def.players.length);
+      expect(new Set(squad.map(row=>row.player.name)).size).toBe(squad.length);
+      expect(squad.filter(row=>row.membership.captain)).toHaveLength(1);
+      expect(new Set(db.getLineup(undefined,team.id).starters.map(r=>r.playerId)).size).toBe(11);
+      if(def.teamCategory==="INTERNATIONAL") expect(squad).toHaveLength(22);
+    }
+  });
+
+  it("keeps compound surnames on 1990s Juventus kits, cards and captions",async()=>{
+    const db=await GameDatabase.load(new SaveManager());
+    for (const year of ["1994_95","1995_96","1997_98"]){
+      const squad=db.getSquad("classic_juventus_"+year);
+      for(const name of ["Del Piero","Di Livio"]){
+        const p=squad.find(row=>row.player.name.endsWith(name))!.player;
+        expect(p.displayName).toBe(name);
+        expect(kitCaptionSurname(p.displayName,p.name)).toBe(name.toUpperCase());
+        expect(kitInitialSurnameLabel(p.displayName,p.name)).toBe("A. "+name.toUpperCase());
+      }
+    }
   });
 
   it("loads Falmouth Town on the Classics dial with a full match squad at Bickland Park", async () => {
@@ -195,6 +227,13 @@ describe("Classic Teams V4 expansion", () => {
     const internationals = CLASSIC_TEAM_DEFINITIONS.filter((t) => t.teamCategory === "INTERNATIONAL");
     expect(internationals.map((t) => t.displayName).sort()).toEqual([
       "Argentina — 1986",
+      "Argentina — 1994",
+      "Brazil — 1970",
+      "England — 1990",
+      "Italy — 1994",
+      "Netherlands — 1974",
+      "Nigeria — 1994",
+      "Romania — 1994",
       "Argentina — 2022",
       "Brazil — 1994",
       "Brazil — 2002",
@@ -317,7 +356,7 @@ describe("Match Simulation Lab pools", () => {
     const save = new SaveManager();
     const db = await GameDatabase.load(save);
     const classicPool = eligibleTeamPool(db, { includeCurrentTeams: false, includeClassicTeams: true });
-    expect(classicPool.length).toBe(113);
+    expect(classicPool.length).toBe(125);
     expect(classicPool.every((t) => isClassicTeamId(t.id))).toBe(true);
     expect(resolveSimulationMode({
       matchCount: 1,

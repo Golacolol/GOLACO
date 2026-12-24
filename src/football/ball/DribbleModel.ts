@@ -65,7 +65,11 @@ export function shieldPressure(p: Player, opponents: Player[]): number {
     if (gap > 1.38 || gap < .01) continue;
     const front = (dx*fx + dz*fz)/gap;
     const side = clamp((dx*fz - dz*fx)/gap * 2,-1,1);
-    const weight = side * clamp((1.38-gap)/.48,0,1) * clamp((.55-front)*1.7,0,1);
+    // Directly behind, put the preferred boot on the ball. Keep that side
+    // until the marker clears the spine, avoiding left/right flicker.
+    const shoulder=front<-.7 && Math.abs(side)<.32
+      ? Math.sign(p.shieldSide) || (p.preferredFoot==="L"?1:-1) : side;
+    const weight = shoulder * clamp((1.38-gap)/.48,0,1) * clamp((.55-front)*1.7,0,1);
     if (Math.abs(weight)>Math.abs(strongest)) strongest = weight;
   }
   return strongest;
@@ -107,7 +111,8 @@ export function stepDribble(ball: Ball, player: Player, pressureOrOpts: number |
   const stride = normalize2(fx * (1-motion) + motion * player.vx / Math.max(1,player.speed),
     fz * (1-motion) + motion * player.vz / Math.max(1,player.speed));
   const side = shieldPressure(player, opts.opponents ?? []);
-  player.shieldSide = lerp(player.shieldSide, side, 1-Math.exp(-dt*14));
+  const transfer=7+7*agility+4*balance;
+  player.shieldSide=lerp(player.shieldSide,side,1-Math.exp(-dt*transfer));
   const skill=player.skillMove;
   if(skill && !opts.receive && player.firstTouchTimer<=0 && player.ballControlLockout<=0){
     const t=clamp(skill.age/skill.duration,0,1);
@@ -151,7 +156,8 @@ export function stepDribble(ball: Ball, player: Player, pressureOrOpts: number |
   const exit = cut ? player.closeExit*(.08+.09*finesse) : 0;
   const nextBoot=player.touchTimer<=0 ? -player.dribbleFoot : player.dribbleFoot;
   const tap=clamp((player.speed-.75)/2,0,1)*(close ? .052 : .1)*nextBoot;
-  const offset = player.shieldSide * (.23 + control * .16) +
+  const unsteady=player.stumbleWeight*player.stumble/player.stumbleDuration;
+  const offset = player.stumbleSide*unsteady*.32 + player.shieldSide * (.23 + control * .16) +
     (cut ? -exit : tap)*(1-Math.abs(player.shieldSide));
   // Blend a planned first touch with the actual stride. Poor control and
   // contact still affect the normal scatter, reach and loose-ball checks.
@@ -179,8 +185,8 @@ export function stepDribble(ball: Ball, player: Player, pressureOrOpts: number |
     return player.distTo(ball.x,ball.z)>2.75 ? "loose" : "keep";
   }
   const blend = receive ? (.45+.55*control)*(1-.35*pressure) : 0;
-  const tx = player.x + lerp(stride.x*ahead-fz*offset,receive ? receive.x*receive.lead : 0,blend);
-  const tz = player.z + lerp(stride.z*ahead+fx*offset,receive ? receive.z*receive.lead : 0,blend);
+  const tx = player.x + lerp(stride.x*(ahead+.38*unsteady)-fz*offset,receive ? receive.x*receive.lead : 0,blend);
+  const tz = player.z + lerp(stride.z*(ahead+.38*unsteady)+fx*offset,receive ? receive.z*receive.lead : 0,blend);
   // Collect reach; retain hysteresis is larger so a carry does not drop mid-stride.
   // Dash pushes the ball further out — easier for a defender to nick.
   const reach = 1.65 + (1 - control) * 0.22 + (close ? 0.12 : 0) - dash * 0.28;

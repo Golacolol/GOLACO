@@ -1,3 +1,4 @@
+import { isSurnameParticle, surnameTokens } from "../data/surname";
 import { assetUrl } from "../core/assetUrl";
 import { resolvePlayerPortraitUrl, resolveTeamCrestUrl } from "../data/AssetPack";
 
@@ -85,61 +86,6 @@ export function portraitFallback(name: string, shirtNumber: number, color = "#00
 }
 
 /**
- * Particles that belong with the following surname token(s) on a kit
- * ("van der Sar", "Del Piero", "de Boer", "Di Livio", …).
- */
-const SURNAME_PARTICLES = new Set([
-  "van",
-  "von",
-  "der",
-  "den",
-  "de",
-  "da",
-  "das",
-  "dos",
-  "do",
-  "del",
-  "della",
-  "delle",
-  "dei",
-  "degli",
-  "di",
-  "du",
-  "des",
-  "la",
-  "le",
-  "les",
-  "lo",
-  "los",
-  "las",
-  "ter",
-  "ten",
-  "te",
-  "op",
-  "aan",
-  "af",
-  "av",
-  "zu",
-  "zum",
-  "zur",
-  "vom",
-  "y",
-  "al",
-  "el",
-  "bin",
-  "ibn",
-  "bint",
-  "ben",
-  "st",
-  "saint",
-  "san",
-]);
-
-function isSurnameParticle(token: string): boolean {
-  return SURNAME_PARTICLES.has(token.toLowerCase().replace(/['’]/g, ""));
-}
-
-/**
  * Kit / badge surname: keep multi-word surnames with particles
  * (Van Der Sar, Del Piero) instead of only the final token.
  */
@@ -156,10 +102,7 @@ export function kitSurnameFromName(name: string): string {
   if (tokens.length >= 2 && /^[A-Z]{2,4}$/.test(last) && !isSurnameParticle(tokens[0]!)) {
     return tokens.join(" ").toUpperCase();
   }
-  // From the end: include the final word plus any preceding particles.
-  let i = tokens.length - 1;
-  while (i > 0 && isSurnameParticle(tokens[i - 1]!)) i -= 1;
-  return tokens.slice(i).join(" ").toUpperCase();
+  return surnameTokens(tokens).toUpperCase();
 }
 
 /** First given-name initial when a full name is available (e.g. Edwin → E). */

@@ -1,7 +1,7 @@
 import { jockeyStep } from "./DefensiveFootwork";
 import { plantStep } from "./Footwork";
 import { shoulderImpact } from "./Duel";
-import { shielding } from "./Shield";
+import { braceStrength, shielding } from "./Shield";
 import { clamp, normalize2, stat01 } from "../../core/math";
 import { HALF_LENGTH, HALF_WIDTH, SPEED_BURST_DRAIN, SPEED_BURST_SPEED_MUL } from "../constants";
 import { applyFacingHints, moveFacingHint, type FacingHint } from "./FacingControl";
@@ -112,7 +112,7 @@ export function movePlayer(
   let max = hasIntent
     ? topSpeedFromPace(pace, player.sprinting, player.jockeying, extras?.hasBall && player.jockeying)
     : 3.8 + stat01(pace) * 1.8;
-  const unsteady = player.stumbleWeight * player.stumble / .48;
+  const unsteady = player.stumbleWeight * player.stumble / player.stumbleDuration;
   max *= player.energy.speedMultiplier * (1-.32*unsteady);
   if (player.isGK) max *= 0.92;
   max *= extras?.speedMul ?? 1;
@@ -268,13 +268,16 @@ export function energyIntensity(player: Player, hasBall: boolean, pressure: numb
 
 /** A planted carrier can brace against a shoulder, but cannot use the
  * same leverage when sprinting or taking contact from straight ahead. */
-export function contactResistance(p: Player, nx: number, nz: number): number {
+export function contactResistance(p: Player, nx: number, nz: number, duel=true): number {
   const balance = stat01(p.attrs.balance ?? p.attrs.strength);
   const base = .64 + .32 * stat01(p.attrs.strength) + .22 * balance;
   const size = Math.max(.88,Math.min(1.12,(p.appearance.bodyWidth ?? 1)*p.appearance.heightScale));
-  const front = nx*Math.sin(p.facing)+nz*Math.cos(p.facing);
-  const braced = p.hasBall && p.jockeying && front < .35 && p.shieldCooldown<=0;
-  return base * size * (.89 + .11*p.energy.value) * (braced ? 1+.42*shielding(p).strength : 1);
+  if (!duel) return base*size*(.89+.11*p.energy.value);
+  const lateral=Math.abs(nx*Math.cos(p.facing)-nz*Math.sin(p.facing));
+  const committed=p.kickTimer>0 || p.jumpTimer>0 || !!p.skillMove;
+  const grounded=committed ? .81 : 1+.1*lateral*balance*clamp(1-p.speed/8,0,1);
+  const recovery=1-.32*p.stumbleWeight*p.stumble/p.stumbleDuration;
+  return base*size*(.84+.16*p.energy.value)*grounded*recovery*(1+.48*braceStrength(p,nx,nz));
 }
 
 export function separatePlayers(players: Player[], live = false): void {
@@ -290,24 +293,29 @@ export function separatePlayers(players: Player[], live = false): void {
         const push = min - d;
         const nx = d > 0.001 ? dx / d : 1;
         const nz = d > 0.001 ? dz / d : 0;
-        const aMass = contactResistance(a,nx,nz);
-        const bMass = contactResistance(b,-nx,-nz);
+        // Keep loose-ball and teammate separation independent of shielding technique.
+        const duel=live && a.side!==b.side && (a.hasBall || b.hasBall) && !a.isGK && !b.isGK &&
+          !a.sliding && !b.sliding && !a.slideRecoverTimer && !b.slideRecoverTimer && a.y<.12 && b.y<.12;
+        const aMass = contactResistance(a,nx,nz,duel);
+        const bMass = contactResistance(b,-nx,-nz,duel);
         const total = aMass + bMass;
         // Inelastic shoulder contact cancels closing speed only. Preserve
         // tangential motion so players can ride a challenge down the wing.
         if (!a.sliding && !b.sliding) {
           const closing = Math.max(0, (a.vx - b.vx) * nx + (a.vz - b.vz) * nz);
           const impulse = closing * .86 / total;
-          if (a.side !== b.side && closing > 1.2) {
+          if (a.side !== b.side && (closing > 1.2 || (live && (a.hasBall || b.hasBall) &&
+              a.vx*b.vx+a.vz*b.vz>6 && !a.isGK && !b.isGK))) {
             // Shoulder compression depends on the lateral component of contact.
-            const hit = Math.min(.24, closing * .038);
+            const hit = clamp(closing*.038,.055,.24);
             a.contactLean = hit * (nx * Math.cos(a.facing) - nz * Math.sin(a.facing)) * bMass / aMass;
             b.contactLean = -hit * (nx * Math.cos(b.facing) - nz * Math.sin(b.facing)) * aMass / bMass;
           }
-          if (live && a.side !== b.side && (a.hasBall || b.hasBall) && closing>1.2 &&
-              !a.isGK && !b.isGK && !a.slideRecoverTimer && !b.slideRecoverTimer && a.y<.12 && b.y<.12) {
-            shoulderImpact(a,b,nx,nz,closing,bMass/aMass);
-            shoulderImpact(b,a,-nx,-nz,closing,aMass/bMass);
+          if (duel && closing>1.2) {
+            // Resolve both impacts from the same pre-contact velocities.
+            const incomingA=a.vx*nx+a.vz*nz, incomingB=-b.vx*nx-b.vz*nz;
+            shoulderImpact(a,b,nx,nz,closing,bMass/aMass,incomingB);
+            shoulderImpact(b,a,-nx,-nz,closing,aMass/bMass,incomingA);
           }
           a.vx -= nx * impulse * bMass;
           a.vz -= nz * impulse * bMass;

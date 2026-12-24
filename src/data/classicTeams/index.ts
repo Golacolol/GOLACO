@@ -1,3 +1,4 @@
+import { CLASSIC_EXPANSION } from "./classicExpansion";
 import type { ClassicTeamDefinition } from "./types";
 import { CLASSIC_JUVENTUS_1995_96 } from "./teams/juventus199596";
 import { CLASSIC_MILAN_2004_05 } from "./teams/milan200405";
@@ -139,6 +140,7 @@ export const CLASSIC_TEAM_DEFINITIONS: ClassicTeamDefinition[] = [
   CLASSIC_CHELSEA_1996_97,
   ...CLASSIC_V4_DEFINITIONS,
   CLASSIC_FALMOUTH_TOWN_2026_27,
+  ...CLASSIC_EXPANSION,
 ];
 
 export function getClassicTeamDefinitions(): ClassicTeamDefinition[] {

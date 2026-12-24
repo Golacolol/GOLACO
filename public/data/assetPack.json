@@ -1,6 +1,18 @@
 {
   "players": {},
   "crests": {
+    "classic_manutd_1995_96": "/assets/crests/classic_manutd.png",
+    "classic_liverpool_1997_98": "/assets/crests/classic_liverpool.png",
+    "classic_milan_1991_92": "/assets/crests/classic_milan.png",
+    "classic_juventus_1994_95": "/assets/crests/classic_juventus.png",
+    "classic_inter_1990_91": "/assets/crests/classic_inter.png",
+    "classic_italy_1994": "/assets/crests/classic_italy.png",
+    "classic_argentina_1994": "/assets/crests/classic_argentina.png",
+    "classic_romania_1994": "/assets/crests/classic_romania.svg",
+    "classic_nigeria_1994": "/assets/crests/classic_nigeria.svg",
+    "classic_england_1990": "/assets/crests/classic_england.png",
+    "classic_brazil_1970": "/assets/crests/classic_brazil.png",
+    "classic_netherlands_1974": "/assets/crests/classic_netherlands.png",
     "classic_falmouth_town_2026_27": "/assets/crests/classic_falmouth_town_2026_27.svg",
     "classic_england_1996": "/assets/crests/classic_england_1996.png",
     "classic_england_2002": "/assets/crests/classic_england_2002.png",

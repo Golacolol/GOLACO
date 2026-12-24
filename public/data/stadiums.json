@@ -6078,6 +6078,64 @@
     "audioProfile": "pro_stadium"
   },
   {
+    "id": "national_stadium_lagos",
+    "name": "National Stadium, Lagos",
+    "venueType": "PRO_STADIUM",
+    "pitchLength": 105,
+    "pitchWidth": 68,
+    "standConfiguration": "deluxe",
+    "crowdCapacity": 55000,
+    "crowdSections": [
+      {
+        "id": "national_stadium_lagos_n",
+        "stand": "north",
+        "support": "HOME",
+        "density": 1
+      },
+      {
+        "id": "national_stadium_lagos_s",
+        "stand": "south",
+        "support": "AWAY",
+        "density": 0.82
+      },
+      {
+        "id": "national_stadium_lagos_e",
+        "stand": "east",
+        "support": "HOME",
+        "density": 0.98
+      },
+      {
+        "id": "national_stadium_lagos_w",
+        "stand": "west",
+        "support": "HOME",
+        "density": 0.97
+      }
+    ],
+    "scoreboard": {
+      "type": "LED_VIDEO_SCREEN",
+      "position": [
+        0,
+        18.6,
+        -54.2
+      ],
+      "rotation": [
+        0.1,
+        0,
+        0
+      ],
+      "width": 9.2,
+      "height": 3.2
+    },
+    "floodlights": true,
+    "tunnel": true,
+    "benches": true,
+    "advertisingSetId": "home_park_default",
+    "environment": "urban",
+    "lightingPreset": "EVENING_FLOODLIGHT",
+    "crowdDensity": 0.98,
+    "audioProfile": "pro_stadium"
+  },
+  {
     "id": "olympisch_stadion_amsterdam",
     "name": "Olympisch Stadion",
     "venueType": "PRO_STADIUM",

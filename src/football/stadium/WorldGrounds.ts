@@ -6,6 +6,7 @@ const ferraris:Ground={seats:0x295489,trim:0x9b362d,roof:"truss",rise:5,bays:12,
   landmark:"Marassi corner towers",ends:["GRADINATA NORD","GRADINATA SUD"]};
 
 export const worldGrounds:Record<string,Ground>={
+  national_stadium_lagos:venue(0x167453,0xe7eee5,"posts",4,16,"Surulere light towers","NORTH","SOUTH"),
   bickland_park:venue(0xefa91e,0x211e19,"truss",1.3,8,"Bickland amber canopy","FALMOUTH TOWN","BICKLAND PARK"),
   // Spain
   santiago_bernabeu:venue(0x305686,0x263958,"halo",6,24,"Bernabéu silver bands","FONDO NORTE","FONDO SUR"),

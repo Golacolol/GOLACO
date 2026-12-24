@@ -14,6 +14,18 @@ export function shielding(p: Player) {
   return {mobility,skill,strength, duration:.33+.46*brace+.32*skill};
 }
 
+/** The same contact angle governs both collision leverage and tackle protection. */
+export function braceStrength(p:Player,nx:number,nz:number) {
+  if (!p.hasBall || !p.jockeying || p.shieldCooldown>0 || p.sprinting || p.boosting ||
+      p.kickTimer>0 || p.jumpTimer>0 || p.stumble>0 || p.skillMove || p.prone) return 0;
+  const front=nx*Math.sin(p.facing)+nz*Math.cos(p.facing);
+  const across=nx*Math.cos(p.facing)-nz*Math.sin(p.facing);
+  const angle=clamp((.39-front)/.5,0,1);
+  const set=clamp(p.shieldTime/.18,0,1);
+  const wrongSide=clamp(-p.shieldSide*across,0,1);
+  return shielding(p).strength*angle*(.67+.33*set)*(1-.62*wrongSide);
+}
+
 export function wantsShield(p: Player, opponents: Player[]) {
   if (!p.hasBall || p.shieldCooldown>0 || p.boosting) return false;
   const {mobility,skill} = shielding(p);

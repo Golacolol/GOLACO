@@ -11,6 +11,8 @@ export interface Challenge {
 
 export function tickDuel(p: Player, dt: number, live: boolean) {
   p.stumble = live ? Math.max(0,p.stumble-dt) : 0;
+  // Kick, reception and defensive models also read the weight directly.
+  if (!p.stumble) p.stumbleWeight=0;
   p.reachTime = live ? Math.max(0,p.reachTime-dt) : 0;
   p.duelCooldown = Math.max(0,p.duelCooldown-dt);
   if (p.challenge && (!live || !p.hasBall || (p.challenge.remaining -= dt) <= 0 ||
@@ -25,27 +27,37 @@ function record(p: Player, defender: Player, kind: Challenge["kind"]) {
 function stagger(p: Player, load: number, side: number) {
   if (load < 2.7 || p.stumble > 0 || p.duelCooldown > 0) return;
   const balance = stat01(p.attrs.balance ?? p.attrs.strength);
-  p.stumble = .48;
+  const a=p.attrs;
+  const recovery=.42*balance+.31*stat01(a.agility??a.pace)+.27*stat01(a.reactions??a.composure);
+  const severity=clamp((load-2)/5,0,1);
+  p.stumbleDuration=.29+.22*(1-recovery)+.13*severity+.11*(1-p.energy.value);
+  p.stumble=p.stumbleDuration;
   p.stumbleSide = Math.sign(side) || 1;
   p.stumbleWeight = clamp((load-2)/5,.2,1)*(1-.45*balance*p.energy.value);
-  p.duelCooldown = .85;
+  p.duelCooldown = p.stumbleDuration+.34;
+  p.shieldCooldown=Math.max(p.shieldCooldown,p.stumbleDuration);
+  p.skillMove=undefined;
+  p.plant=undefined;
   const retain = 1-.28*p.stumbleWeight;
   p.vx *= retain;
   p.vz *= retain;
 }
 
 /** nx,z points from the player towards the challenger. Running abreast is legal. */
-export function shoulderImpact(p: Player, d: Player, nx: number, nz: number, closing: number, leverage: number) {
+export function shoulderImpact(p: Player, d: Player, nx: number, nz: number, closing: number, leverage: number, incoming=-(d.vx*nx+d.vz*nz)) {
   const side = nx*Math.cos(p.facing)-nz*Math.sin(p.facing);
-  const behind = nx*Math.sin(p.facing)+nz*Math.cos(p.facing);
-  const incoming = -(d.vx*nx+d.vz*nz);
-  const charge = incoming > 3.6 && closing > 4.2 && (behind < -.45 || (Math.abs(side) > .65 && closing > 6));
+  const front = nx*Math.sin(p.facing)+nz*Math.cos(p.facing);
+  const charge = incoming > 3.6 && closing > 4.2 && (front < -.45 || (Math.abs(side) > .65 && closing > 6));
   record(p,d,charge ? "charge" : "shoulder");
   // Brushing shoulders at walking pace shouldn't break up midfield play.
   // The challenger who initiates contact generally stays upright. The
   // receiving player can ride a glancing blow without losing forward speed.
   if (charge || (Math.abs(side)>.55 && incoming>1.8 && Math.max(p.speed,d.speed)>4))
     stagger(p,Math.min(closing,incoming+1)*leverage,side);
+  // A poorly balanced challenger can also overcommit against a stronger, set carrier.
+  else if (!p.hasBall && d.hasBall && Math.abs(side)>.55 && closing>3 &&
+           p.vx*nx+p.vz*nz>2.5 && leverage>1.13)
+    stagger(p,closing*leverage*.72,side);
 }
 
 /** One attempt as a runner edges beyond a chasing shoulder. The trailing

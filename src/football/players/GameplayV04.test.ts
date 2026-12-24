@@ -439,6 +439,30 @@ describe("running duels",()=>{
     tickDuel(p,.5,true);
     expect(p.challenge).toBeNull();
     expect(p.stumble).toBe(0);
+    expect(p.stumbleWeight).toBe(0);
+  });
+  it("uses balance, reactions and fatigue to recover from equal contact",()=>{
+    function recovery(rating:number,tired=false){
+      const p=make("p",0,0,"home",{balance:rating,agility:rating,reactions:rating});
+      const d=make("d",.7,0,"away");
+      Object.assign(p,{hasBall:true,facing:0,vz:6});
+      Object.assign(d,{vx:-5,vz:6});
+      if(tired) p.energy.spend(.7);
+      separatePlayers([p,d],true);
+      expect(p.stumble).toBeGreaterThan(0);
+      return p.stumble;
+    }
+    expect(recovery(90)).toBeLessThan(recovery(45));
+    expect(recovery(90)).toBeLessThan(recovery(90,true));
+  });
+  it("allows the stronger planted carrier to unbalance an overcommitted defender",()=>{
+    const p=make("p",0,0,"home",{strength:95,balance:95});
+    const d=make("d",.7,0,"away",{strength:40,balance:40});
+    Object.assign(p,{hasBall:true,jockeying:true,shieldTime:.22,shieldSide:1,facing:0});
+    Object.assign(d,{vx:-4,facing:0,vz:3});
+    separatePlayers([d,p],true);
+    expect(p.hasBall).toBe(true);
+    expect(d.stumble).toBeGreaterThan(p.stumble);
   });
   it("a beaten defender can reach once but cannot tether the runner",()=>{
     const p=make("carrier",0,0,"home"), d=make("marker",-.6,-.5,"away");
