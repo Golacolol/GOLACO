@@ -1021,6 +1021,46 @@ describe("watching a live fixture", () => {
     });
   });
 
+  it("abandons a prepared chest touch when a defender closes down",async()=>{
+    const m=await watchFixture();
+    try {
+      const {receiver}=userDelivery(m);
+      const b=m.ball;
+      Object.assign(b,{x:receiver.x-1.55,z:0,y:1.81,vy:-2,vx:9,vz:0});
+      m["incomingAerial"]=true;
+      m.update(1/60,new InputIntent());
+      expect(receiver.bodyRead?.kind).toBe("chest");
+      expect(receiver.hasBall).toBe(false);
+      Object.assign(m.away.players.find(q=>!q.isGK)!,{x:receiver.x,z:1.2});
+      Object.assign(b,{x:receiver.x-.3,y:1.39});
+      m.update(1/60,new InputIntent());
+      expect(receiver.bodyRead).toBeUndefined();
+      expect(receiver.bodyTouch).toBeUndefined();
+    } finally {m.dispose();}
+  });
+
+  it.each(["chest","thigh"] as const)("cushions a live %s pass before playing a buffered pass",async kind=>{
+    const m=await watchFixture();
+    try {
+      const {receiver}=userDelivery(m);
+      const b=m.ball;
+      const height=(kind==="chest"?1.34:.94)*receiver.appearance.heightScale;
+      Object.assign(b,{x:receiver.x-.35,z:0,y:height,vy:-2,vx:7,vz:0});
+      m["incomingAerial"]=true;
+      m.update(1/60,new InputIntent());
+      expect(receiver.bodyTouch?.kind).toBe(kind);
+      expect(b.y).toBeLessThan(height);
+      expect(b.y).toBeGreaterThan(.7);
+      m.update(1/60,Object.assign(new InputIntent(),{pass:true,moveX:1}));
+      expect(receiver.hasBall).toBe(true);
+      for(let f=0;f<48 && receiver.hasBall;f++) m.update(1/60,new InputIntent());
+      expect(receiver.bodyTouch).toBeUndefined();
+      expect(receiver.hasBall).toBe(false);
+      expect(b.lastTouchId).toBe(receiver.id);
+      expect(m["passTargetId"]).toBeTruthy();
+    } finally {m.dispose();}
+  });
+
   it.each(["volley","half-volley","overhead","deflected","crowded"] as const)("meets a live %s delivery once",async kind=>{
     const m=await watchFixture();
     try {

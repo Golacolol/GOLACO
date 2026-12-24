@@ -87,6 +87,8 @@ export class Player {
   kickSwingRight = true;
   plant?: import("./Footwork").Plant;
   receiveStep?: ReturnType<typeof import("./Footwork").receivingStep> & { duration: number };
+  bodyRead?: import("../ball/BodyControl").BodyRead & { since: number };
+  bodyTouch?: import("../ball/BodyControl").BodyTouch;
   firstTouchTimer = 0;
   /** Brief window where dribble magnet is off after a poke / heavy touch. */
   ballControlLockout = 0;

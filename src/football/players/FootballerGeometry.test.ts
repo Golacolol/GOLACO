@@ -310,3 +310,16 @@ it.each(["volley","half-volley","overhead"] as const)("drives the boot to %s con
   updatePlayerAnimation(p,1/60,.9);
   expect(r.bodyRoot.position.y).toBeCloseTo(0,2);
 });
+
+it.each(["chest","thigh"] as const)("prepares the rig for a %s reception", kind=>{
+  const p=kitPlayer(false,"#123456");
+  const r=p.mesh!.userData.rig;
+  p.bodyRead={kind,right:false,height:kind==="chest"?1.35:.93,across:-.1,lead:.01,since:0};
+  updatePlayerAnimation(p,1/60,0);
+  if(kind==="chest") expect(r.torso.rotation.x).toBeLessThan(-.18);
+  else {
+    expect(r.leftLeg.rotation.x).toBeLessThan(-1.25);
+    expect(r.rightLeg.rotation.x).toBeGreaterThan(-.8);
+  }
+  expect(r.rightArm.rotation.z).toBeGreaterThan(.5);
+});

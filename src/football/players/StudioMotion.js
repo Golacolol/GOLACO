@@ -524,6 +524,35 @@ export function applyStudioMotion(p,r,dt){
     aerialStrike(p,r,p.aerialFinish)
     return
   }
+  const trap=p.bodyTouch||p.bodyRead
+  if(trap && !p.jumpTimer && !p.kickTimer){
+    locomotion(p,r,dt)
+    const t=p.bodyTouch ? trap.elapsed/trap.duration : -trap.lead
+    const load=easePhase(t,-.23,0)*(1-easePhase(t,.03,.91))
+    const give=easePhase(t,0,.29)*(1-easePhase(t,.29,.97))
+    const thigh=trap.kind==='thigh', side=trap.right?1:-1
+    const lean=thigh?-.12*load:.11*give-.32*load
+    r.torso.rotation.x+=lean
+    r.torso.rotation.y+=trap.across*.85*load
+    r.head.rotation.x+=.23*load-lean+.26*give
+    r.bodyRoot.position.y-=.055*give
+    r.bodyRoot.position.x-=side*(thigh?.062:.024)*load
+    for(const name of ['left','right']){
+      const sign=name==='right'?1:-1
+      r[name+'Arm'].rotation.z+=sign*(.65*load+.18*give)
+      r[name+'Fore'].rotation.x-=.31*load
+      const leg=r[name+'Leg'], calf=r[name+'Calf']
+      if(thigh && side===sign){
+        leg.rotation.x=fr.lerp(leg.rotation.x,-1.38-(trap.height-.93)*2,load)
+        leg.rotation.z+=trap.across*.56*load
+        calf.rotation.x=fr.lerp(calf.rotation.x,1.41,load)
+        ankle(calf).rotation.x+=.2*load
+      }else if(p.speed<.5){
+        solveLeg(leg,calf,0,.81+r.bodyRoot.position.y,0)
+      }
+    }
+    return
+  }
   if(p.throwTimer>0){
     footballAction(r,'Throw-in',p.throwPreparing?0:1-p.throwTimer/.58)
     return
