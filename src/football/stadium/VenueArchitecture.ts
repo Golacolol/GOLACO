@@ -1,3 +1,4 @@
+import { premierArchitecture } from "./PremierGrounds";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { StandSide } from "./HomePark";
@@ -38,6 +39,7 @@ export function venueArchitecture(id:string):Feature[] {
     features.push({object,sides});
   }
 
+  premierArchitecture(id,section);
   if(id==="wembley") {
     section("Wembley lattice arch",["north"],(_,beam)=>{
       function point(i:number,k:number){
@@ -91,9 +93,91 @@ export function venueArchitecture(id:string):Feature[] {
     }
   }
 
-  if(id==="stadio_olimpico") {
+  if(id==="anfield" || id==="old_trafford") {
+    const kop=id==="anfield";
+    // Each span sits on its own stand so the near-side cut never hides the far truss.
+    for(const side of ["north","west","east","south"] as const) {
+      if(kop && side==="south") continue;
+      const end=side==="west" || side==="east";
+      const sign=side==="west" || side==="north" ? -1 : 1;
+      const half=end ? 37 : 55;
+      const height=end ? 20.1 : side==="north" ? 22.6 : 12.3;
+      const front=end ? 58.7 : 40.1;
+      const name=kop ? (side==="north" ? "Anfield Main Stand" : side==="west" ? "The Kop" : "Anfield Road End")
+        : "Old Trafford lattice roof";
+      section(name,[side],(add,beam)=>{
+        const point=(u:number,y:number,d:number)=>end
+          ? new V(sign*(front+d),height+y,u) : new V(u,height+y,sign*(front+d));
+        const bays=end ? 14 : 20;
+        const depth=side==="south" ? 13 : 23;
+        const bow=kop && !end;
+        const chord=(i:number,top:boolean)=>{
+          const t=i/bays;
+          const rise=bow ? 1.1+6.3*4*t*(1-t) : kop ? 2.1 : 3.4;
+          return point(half*(2*t-1),top ? rise : 0,kop ? 5 : top ? 3 : 1);
+        };
+        for(let i=0;i<bays;i++){
+          const a=chord(i,false), b=chord(i+1,false), c=chord(i,true), d=chord(i+1,true);
+          beam(a,b,.24,kop?red:ivory);
+          beam(c,d,.29,ivory);
+          beam(a,c,.115,ivory);
+          beam(i%2?a:c,i%2?d:b,.15,ivory);
+          const rear=point(end?a.z:a.x,.2,depth);
+          if(!kop || i%2===0) beam(c,rear,.16,ivory);
+          if(!kop) {
+            // Cantilevered triangular frames and repeated rear supports.
+            const high=rear.clone().add(new V(0,4.6,0));
+            beam(c,high,.19,ivory);
+            beam(high,rear,.19,ivory);
+            beam(high,b,.105,steel);
+            if(i%2===0) beam(high,new V(rear.x,0,rear.z),.31,ivory);
+          }
+        }
+        beam(chord(bays,false),chord(bays,true),.15,ivory);
+        const band=point(0,-.42,0);
+        add(new THREE.BoxGeometry(end?.48:half*2,1.15,end?half*2:.48)
+          .translate(band.x,band.y,band.z),kop?0x9e1224:0xcf1825);
+        if(kop && side==="west"){
+          // Sloping single-span Kop roof with daylight strips.
+          for(let i=0;i<24;i++) add(new THREE.BoxGeometry(25,.24,3.05)
+            .rotateZ(-.13).translate(-71,21.95,(i-11.5)*3.05),i%6===2?0xc5e2e8:0x87959e);
+        }
+      });
+    }
+  }
+
+  if(id==="old_wembley"){
+    section("Wembley Twin Towers",["north"],(add,beam)=>{
+      const stone=0xe6deca, shade=0x404d57;
+      const box=(x:number,y:number,z:number,w:number,h:number,d:number,c:number)=>
+        add(new THREE.BoxGeometry(w,h,d).translate(x,y,z),c);
+      box(0,12,-72,67,24,6,stone);
+      box(0,24,-72,68,.7,7,ivory);
+      for(let i=-5;i<=5;i++) box(i*4.5,21,-68.9,2.7,4,.4,shade);
+      for(const x of [-29,29]){
+        box(x,15,-72,10,30,10,stone);
+        for(const y of [24,30,33]) box(x,y,-72,11,.62,11,ivory);
+        for(const dx of [-3,0,3]){
+          box(x+dx,27,-66.94,1.55,3.8,.22,shade);
+          box(x+dx,27,-77.06,1.55,3.8,.22,shade);
+        }
+        for(const dx of [-4.6,4.6]) for(const dz of [-4.6,4.6])
+          box(x+dx,29.4,-72+dz,1.25,9.4,1.25,ivory);
+        add(new THREE.CylinderGeometry(4.4,5.1,3,12).translate(x,31.5,-72),stone);
+        add(new THREE.SphereGeometry(4.85,20,10,0,Math.PI*2,0,Math.PI/2)
+          .scale(1,.76,1).translate(x,33,-72),ivory);
+        beam(new V(x,36,-72),new V(x,43,-72),.105,steel);
+        box(x+1.6,41.9,-72,3.2,1.8,.08,ivory);
+        box(x+1.6,41.9,-72,3.2,.38,.1,red);
+        box(x+1.25,41.9,-72,.38,1.8,.1,red);
+      }
+    });
+  }
+
+  if(id==="stadio_olimpico" || id==="stadio_delle_alpi") {
+    const alpi=id==="stadio_delle_alpi";
     // Track apron in the available space behind the boards.
-    section("Olimpico blue running track",[],(add)=>{
+    section(alpi ? "Delle Alpi running track" : "Olimpico blue running track",[],(add)=>{
       const track=(r:number)=>{
         const path=new THREE.Path();
         for(let i=0;i<4;i++){
@@ -108,9 +192,44 @@ export function venueArchitecture(id:string):Feature[] {
         shape.holes.push(track(inner));
         add(new THREE.ShapeGeometry(shape,24).rotateX(-Math.PI/2).translate(0,y,0),color);
       };
-      strip(9,14,.012,0x497fa2);
+      strip(9,14,.012,alpi ? 0xa45947 : 0x497fa2);
       for(let i=0;i<=5;i++) strip(9+i,9.06+i,.018,ivory);
     });
+    if(alpi){
+      // Folded panels hang between the cable ring and paired inclined pylons.
+      const point=(i:number,outer:boolean)=>{
+        const t=i*Math.PI/48;
+        const edge=(n:number)=>Math.sign(n)*Math.abs(n)**.72;
+        return new V((outer?92:66)*edge(Math.cos(t)),outer?28:23.2+(i%2)*1.3,
+          (outer?74:47)*edge(Math.sin(t)));
+      };
+      for(let q=0;q<8;q++){
+        const side=(["east","south","south","west","west","north","north","east"] as const)[q];
+        section("Delle Alpi suspended roof",[side],(add,beam)=>{
+          for(let i=q*12;i<(q+1)*12;i++){
+            const a=point(i,true), b=point(i+1,true), c=point(i,false), d=point(i+1,false);
+            const panel=new THREE.BufferGeometry().setFromPoints([a,b,c,d]);
+            panel.setIndex([0,1,2,2,1,3]);
+            panel.computeVertexNormals();
+            add(panel,i%2?0xe7e6db:0xc4cdd1);
+            beam(c,d,.24,steel);
+            beam(a,b,.42,steel);
+            beam(a,c,.15,ivory);
+            if(i%6===3){
+              const tip=a.clone().add(new V(0,12,0));
+              for(const delta of [-2,2]){
+                const foot=point(i+delta,true);
+                foot.y=0;
+                beam(foot,tip,.58,0x427e82);
+                beam(tip,point(i+delta,false),.115,steel);
+              }
+              beam(tip,c,.15,steel);
+            }
+          }
+        });
+      }
+      return features;
+    }
     const ring=(i:number,outer:boolean)=>{
       const t=i*Math.PI/48;
       return new V((outer?97:76)*Math.cos(t),outer?31+2*Math.sin(t)**2:24,(outer?80:59)*Math.sin(t));

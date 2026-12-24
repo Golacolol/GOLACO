@@ -1,3 +1,4 @@
+import { grounds } from "./PremierGrounds";
 import { venueArchitecture } from "./VenueArchitecture";
 import { playersTunnel } from "./PlayersTunnel";
 import { ARGYLE_GREEN, hiddenSides, homeCorner, homeScreenMount, parkSurrounds, mayflowerDetails, standSign, type StandSide } from "./HomePark";
@@ -44,6 +45,7 @@ export class Stadium {
   readonly precip: Precipitation;
   readonly dugouts: Dugouts | null;
   private cuts: { object: THREE.Object3D; sides: StandSide[] }[] = [];
+  private readonly signs: ReturnType<typeof standSign>[] = [];
   private readonly architecture: ReturnType<typeof venueArchitecture>;
   openBirdView = false;
   private readonly roofs: THREE.Object3D[] = [];
@@ -68,7 +70,9 @@ export class Stadium {
   ) {
     this.record = record;
     this.precip = new Precipitation(record.pitchLength, record.pitchWidth);
-    this.club = new THREE.Color(record.id === "home_park" ? ARGYLE_GREEN : hexColor(homeColor));
+    this.club = new THREE.Color(grounds[record.id]?.seats ??
+      (record.id==="anfield" ? 0xb20d28 : record.id==="old_trafford" ? 0xd31e29 :
+      record.id === "home_park" ? ARGYLE_GREEN : hexColor(homeColor)));
     if (this.club.getHSL({h:0,s:0,l:0}).l > .78) this.club.multiplyScalar(.64);
     this.scene = scene;
     this.lights = applyLighting(scene, record, env);
@@ -147,6 +151,11 @@ export class Stadium {
         panels.geometry.dispose();
         panels.material.dispose();
       }
+    }
+    for(const sign of this.signs){
+      sign.material.map?.dispose();
+      sign.material.dispose();
+      sign.geometry.dispose();
     }
     this.sky.dispose();
     this.precip.dispose();
@@ -311,10 +320,22 @@ export class Stadium {
         fascia.position.set(0, rows * rowRise + 5.2, -0.55);
         if (record.id !== "home_park") {
           g.add(fascia);
-          if (rot === Math.PI) {
+          const ends:Record<string,[string,string]>={
+            anfield:["THE KOP","ANFIELD ROAD END"],
+            old_trafford:["STRETFORD END","EAST STAND"],
+          };
+          const ground=grounds[record.id];
+          const endNames=ground?.ends ?? ends[record.id];
+          const label=rot===Math.PI ? record.name.toUpperCase() :
+            rot===-Math.PI/2 ? endNames?.[0] : rot===Math.PI/2 ? endNames?.[1] : undefined;
+          if (label) {
             const tint = this.club.clone().multiplyScalar(.48);
-            const sign = standSign(record.name.toUpperCase(), Math.min(w * .39, 32), "#" + tint.getHexString());
-            sign.position.set(0, rows * rowRise + 5.1, -2.62);
+            const backdrop=ground ? "#" + new THREE.Color(ground.trim).getHexString() :
+              endNames ? "#a20920" : "#" + tint.getHexString();
+            const sign = standSign(label, Math.min(w * .39, 32), backdrop);
+            // Mount on the pitch-facing edge of the truss, clear of the fascia.
+            sign.position.set(0, rows * rowRise + (endNames ? 6 : 5.1), endNames ? -4.95 : -2.62);
+            this.signs.push(sign);
             g.add(sign);
           }
         }
@@ -362,6 +383,7 @@ export class Stadium {
         const group = terracedStand(width,rows,x,z,rot,green,{roofMetal:canopy,cladding:dark});
         group.name = name;
         const sign = standSign(name,side === "south" ? 35 : 26);
+        this.signs.push(sign);
         sign.position.set(0, rows*.58+5.1+(side === "south"?2.5:0),side === "south" ? 2.7 : -2.62);
         group.add(sign);
         this.cuts.push({object:group,sides:[side]});
@@ -456,9 +478,10 @@ export class Stadium {
   ): void {
     const cladding = new THREE.MeshStandardMaterial({ color: 0x1a2228, roughness: 0.48, metalness: 0.22 });
     const roofMetal = new THREE.MeshStandardMaterial({ color: 0x99aab4, roughness: 0.62, metalness: 0.16 });
-    const venueSeats:Record<string,number> = {wembley:0xbc2635,stadio_olimpico:0x407ab3,san_siro:0xd36c31};
+    const venueSeats:Record<string,number> = {wembley:0xbc2635,stadio_olimpico:0x407ab3,san_siro:0xd36c31,
+      anfield:0xb20d28,old_trafford:0xd31e29,stadio_delle_alpi:0x497c99,old_wembley:0x376591};
     const premiumSeat = new THREE.MeshStandardMaterial({
-      color:venueSeats[record.id] ?? this.club.clone().multiplyScalar(.76),roughness:.62,
+      color:grounds[record.id]?.seats ?? venueSeats[record.id] ?? this.club.clone().multiplyScalar(.76),roughness:.62,
     });
     const whiteAcc = new THREE.MeshStandardMaterial({ color: 0xf2f4f0, roughness: 0.55 });
     const glass = new THREE.MeshStandardMaterial({
@@ -468,8 +491,9 @@ export class Stadium {
       transparent: true,
       opacity: 0.42,
     });
-    const fascia:Record<string,number> = {wembley:0xbc152a,stadio_olimpico:0x1862ad,san_siro:0xab151c};
-    const goldTrim = new THREE.MeshStandardMaterial({ color: fascia[record.id] ?? 0xc5a572, roughness: 0.45, metalness: 0.35 });
+    const fascia:Record<string,number> = {wembley:0xbc152a,stadio_olimpico:0x1862ad,san_siro:0xab151c,
+      anfield:0x970c1e,old_trafford:0xb40818,stadio_delle_alpi:0x275461,old_wembley:0xb62535};
+    const goldTrim = new THREE.MeshStandardMaterial({ color: grounds[record.id]?.trim ?? fascia[record.id] ?? 0xc5a572, roughness: 0.45, metalness: 0.35 });
     const opts = { rowDepth: 0.9, rowRise: 0.62, fascia: goldTrim, cladding, roofMetal };
 
     // Front of the bowl sits on a rounded-rectangle path: straights meet quarter-circle corners.

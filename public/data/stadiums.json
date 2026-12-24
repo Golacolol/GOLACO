@@ -3996,7 +3996,7 @@
     "pitchLength": 105,
     "pitchWidth": 68,
     "standConfiguration": "deluxe",
-    "crowdCapacity": 35000,
+    "crowdCapacity": 70000,
     "crowdSections": [
       {
         "id": "devonport_end",
@@ -4540,6 +4540,64 @@
       },
       {
         "id": "away_section",
+        "support": "AWAY",
+        "stand": "south",
+        "density": 0.82
+      }
+    ],
+    "scoreboard": {
+      "type": "LED_VIDEO_SCREEN",
+      "position": [
+        0,
+        18.6,
+        -54.2
+      ],
+      "rotation": [
+        0.1,
+        0,
+        0
+      ],
+      "width": 9.2,
+      "height": 3.2
+    },
+    "floodlights": true,
+    "tunnel": true,
+    "benches": true,
+    "advertisingSetId": "home_park_default",
+    "environment": "urban",
+    "lightingPreset": "EVENING_FLOODLIGHT",
+    "crowdDensity": 0.98,
+    "audioProfile": "pro_stadium"
+  },
+  {
+    "id": "old_wembley",
+    "name": "Old Wembley",
+    "venueType": "PRO_STADIUM",
+    "pitchLength": 105,
+    "pitchWidth": 68,
+    "standConfiguration": "deluxe",
+    "crowdCapacity": 82000,
+    "crowdSections": [
+      {
+        "id": "old_wembley_west",
+        "support": "HOME",
+        "stand": "west",
+        "density": 1
+      },
+      {
+        "id": "old_wembley_east",
+        "support": "HOME",
+        "stand": "east",
+        "density": 0.98
+      },
+      {
+        "id": "old_wembley_north",
+        "support": "HOME",
+        "stand": "north",
+        "density": 0.97
+      },
+      {
+        "id": "old_wembley_south",
         "support": "AWAY",
         "stand": "south",
         "density": 0.82

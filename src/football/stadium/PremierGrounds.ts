@@ -1,0 +1,172 @@
+import * as THREE from "three";
+import type { StandSide } from "./HomePark";
+
+type Design = "bow" | "gable" | "posts" | "fold" | "arch" | "truss" | "portal" |
+  "brace" | "dock" | "cottage" | "wave" | "ridge" | "cable" | "gallery" | "halo";
+type Ground = {
+  seats:number; trim:number; roof:Design; landmark:string;
+  ends:[string,string]; rise:number; bays:number;
+};
+
+// Authored against the game's shared bowl. The host ground keeps its colours
+// when a neutral match or a classic side uses it.
+export const grounds:Record<string,Ground> = {
+  emirates_stadium:{seats:0xc52130,trim:0x99162b,roof:"bow",landmark:"Emirates curved girders",ends:["NORTH BANK","CLOCK END"],rise:6,bays:16},
+  villa_park:{seats:0x771c40,trim:0x682038,roof:"gable",landmark:"Villa Park brick pediment",ends:["HOLTE END","NORTH STAND"],rise:7,bays:12},
+  vitality_stadium:{seats:0xc62b34,trim:0x202428,roof:"posts",landmark:"Vitality corner lights",ends:["NORTH STAND","SOUTH STAND"],rise:2,bays:10},
+  gtech_community_stadium:{seats:0xc43538,trim:0x312e30,roof:"fold",landmark:"Brentford folded roof",ends:["WEST STAND","EAST STAND"],rise:4,bays:9},
+  amex_stadium:{seats:0x125caf,trim:0x124376,roof:"arch",landmark:"Brighton sweeping arch",ends:["NORTH STAND","SOUTH STAND"],rise:9,bays:20},
+  stamford_bridge:{seats:0x1451a3,trim:0x0c3e89,roof:"truss",landmark:"Bridge blue lattice",ends:["MATTHEW HARDING STAND","SHED END"],rise:4,bays:16},
+  coventry_building_society_arena:{seats:0x68aed4,trim:0x295874,roof:"portal",landmark:"Coventry exhibition hall",ends:["NORTH STAND","SOUTH STAND"],rise:3,bays:12},
+  selhurst_park:{seats:0x214e96,trim:0xa12634,roof:"brace",landmark:"Holmesdale steelwork",ends:["HOLMESDALE ROAD","WHITEHORSE LANE"],rise:5,bays:8},
+  hill_dickinson_stadium:{seats:0x123686,trim:0x092a60,roof:"dock",landmark:"Everton dockside brickwork",ends:["SOUTH STAND","NORTH STAND"],rise:4,bays:18},
+  craven_cottage:{seats:0x303338,trim:0x212831,roof:"cottage",landmark:"Fulham cottage pavilion",ends:["HAMMERSMITH END","PUTNEY END"],rise:3,bays:14},
+  mkm_stadium:{seats:0x27272b,trim:0xd48d15,roof:"wave",landmark:"Hull rising canopy",ends:["NORTH STAND","SOUTH STAND"],rise:6,bays:18},
+  portman_road:{seats:0x1c55ae,trim:0x153b7e,roof:"ridge",landmark:"Portman Road pitched bays",ends:["SIR BOBBY ROBSON STAND","SIR ALF RAMSEY STAND"],rise:3,bays:12},
+  elland_road:{seats:0x22518c,trim:0x163f81,roof:"truss",landmark:"Elland Road deep truss",ends:["DON REVIE STAND","SOUTH STAND"],rise:6,bays:10},
+  etihad_stadium:{seats:0x62aed9,trim:0x244f72,roof:"cable",landmark:"Etihad cable masts",ends:["NORTH STAND","SOUTH STAND"],rise:14,bays:12},
+  st_james_park:{seats:0x34393e,trim:0x181e26,roof:"gallery",landmark:"Milburn upper gallery",ends:["LEAZES END","GALLOWGATE END"],rise:8,bays:16},
+  city_ground:{seats:0xba202c,trim:0xa00e24,roof:"ridge",landmark:"City Ground peaked roof",ends:["TRENT END","BRIDGFORD STAND"],rise:5,bays:6},
+  stadium_of_light:{seats:0xc32236,trim:0x991729,roof:"brace",landmark:"Wearside red frames",ends:["ROKER END","NORTH STAND"],rise:7,bays:12},
+  tottenham_hotspur_stadium:{seats:0x172747,trim:0x141f3c,roof:"halo",landmark:"Tottenham roof ring",ends:["SOUTH STAND","NORTH STAND"],rise:4,bays:20},
+};
+
+type Build = (add:(g:THREE.BufferGeometry,colour:number)=>void,
+  beam:(a:THREE.Vector3,b:THREE.Vector3,r:number,colour:number)=>void)=>void;
+type Section = (name:string,sides:StandSide[],build:Build)=>void;
+const V=THREE.Vector3;
+const ivory=0xe7edf0, steel=0x778897, glass=0x537384, brick=0x974e3b;
+
+export function premierArchitecture(id:string,section:Section){
+  const g=grounds[id];
+  if(!g) return;
+  const {roof,rise,trim,bays}=g;
+  for(const side of ["north","east","west","south"] as const){
+    const end=side==="west" || side==="east";
+    const sign=side==="west" || side==="north"?-1:1;
+    const half=end?37:55;
+    const front=end?59:40;
+    const depth=side==="south"?13:end?23:27;
+    const base=end?20.3:side==="north"?22.8:12.6;
+    const point=(u:number,y:number,d:number)=>end
+      ? new V(sign*(front+d),base+y,u) : new V(u,base+y,sign*(front+d));
+    section(g.landmark,[side],(add,beam)=>{
+      function box(u:number,y:number,d:number,w:number,h:number,l:number,color:number){
+        const p=point(u,y,d);
+        add(new THREE.BoxGeometry(end?l:w,h,end?w:l).translate(p.x,p.y,p.z),color);
+      }
+      const span=2*half/bays;
+      const high=side==="north" || side==="west";
+      const level=(i:number)=>{
+        const t=i/bays, arch=4*t*(1-t);
+        switch(roof){
+          case "arch": return 1+rise*arch*(end?.12:side==="north"?1:.55);
+          case "bow": return 1+rise*arch;
+          case "wave": return 1+rise*arch*(side==="north"?1:end?.4:.1);
+          case "halo": return 2+rise*(1-arch)*.5;
+          case "fold": return 1+rise*(i%3===1?1:.18);
+          case "ridge": return .8+rise*(i%2);
+          case "gallery": return high?rise:1;
+          case "truss": return high?rise:1.4;
+          default: return 1.1;
+        }
+      };
+      for(let i=0;i<bays;i++){
+        const x=i*span-half;
+        const h=level(i), next=level(i+1);
+        const a=point(x,h,2), b=point(x+span,next,2);
+        const rear=point(x,.2,depth);
+        beam(a,b,roof==="halo"?.68:.32,roof==="truss"?trim:ivory);
+        beam(a,rear,.16,steel);
+        beam(a,point(x,0,2),.13,ivory);
+        if(roof==="fold" || roof==="wave" || roof==="ridge" || roof==="halo" || roof==="dock"){
+          // Visible from above. Keep the seams proud of the panels and batch
+          // these indexed surfaces separately from the textured box geometry.
+          const lip=roof==="halo" ? 4 : 2;
+          const panel=new THREE.BufferGeometry().setFromPoints([
+            point(x,h-.14,lip),point(x+span,next-.14,lip),
+            point(x,.16,depth),point(x+span,.16,depth),
+          ]);
+          panel.setIndex([0,1,2,2,1,3]);
+          panel.computeVertexNormals();
+          const light=i%5===1;
+          add(panel,light ? 0xaccad7 : roof==="halo" ? 0x768697 : roof==="dock" ? 0xb3bdc2 : 0xd8dee0);
+        }
+        if(roof==="cable" && i%4===2){
+          const tip=point(x,rise,depth+1);
+          beam(point(x,-base,depth+1),tip,.48,ivory);
+          for(let j=-2;j<=2;j++) beam(tip,point(x+j*span,1,2),.09,steel);
+          beam(tip,point(x,-base,depth+8),.14,steel);
+        } else if(roof==="brace" && i%2===1){
+          const tip=point(x,rise,depth);
+          beam(tip,point(x-span,0,depth),.37,trim);
+          beam(tip,point(x+span,0,depth),.37,trim);
+          beam(tip,a,.19,ivory);
+        } else if(roof==="truss" || roof==="arch" || roof==="bow"){
+          beam(point(x,0,2),b,.16,ivory);
+          beam(a,point(x+span,0,2),.13,steel);
+          if(roof==="bow") beam(point(x,h,depth-2),point(x+span,next,depth-2),.36,ivory);
+        } else if(roof==="gallery" && high){
+          box(x+span/2,h/2,depth,span,h,1,glass);
+          box(x,h/2,depth,.46,h,1.3,ivory);
+          beam(a,point(x,h,depth),.3,ivory);
+          beam(point(x,h,depth),point(x+span,h,depth),.35,ivory);
+        } else if(roof==="portal" || roof==="dock"){
+          const hall=roof==="portal" && side==="north";
+          box(x+span/2,(hall?1:0)-base/2,depth+4,span,base+(hall?4:0),6,hall?steel:brick);
+          box(x+span/2,-4,depth+7.1,span-.55,4,.3,glass);
+          box(x+span/2,.5,depth+4,span,1,7,ivory);
+          if(roof==="dock") beam(point(x,1,depth+6),point(x,-6,depth+7),.24,steel);
+        } else if(roof==="halo"){
+          beam(point(x,h,depth),point(x+span,next,depth),.54,steel);
+          beam(a,point(x+span,next,depth),.12,ivory);
+        }
+      }
+      if(roof==="bow" && side==="east"){
+        // Raised clock face above the end stand, with a dark bezel and tick marks.
+        const centre=point(0,3.5,1);
+        for(const [radius,offset,color] of [[2.7,0,trim],[2.42,.18,ivory]] as const){
+          add(new THREE.CylinderGeometry(radius,radius,.3,40).rotateZ(Math.PI/2)
+            .translate(centre.x-offset,centre.y,centre.z),color);
+        }
+        const hand=(t:number,r:number)=>point(r*Math.sin(t),3.5+r*Math.cos(t),.6);
+        for(let i=0;i<12;i++) beam(hand(i*Math.PI/6,1.94),hand(i*Math.PI/6,2.25),.075,trim);
+        beam(hand(0,0),hand(0,1.75),.09,trim);
+        beam(hand(0,0),hand(Math.PI/2,1.32),.13,trim);
+      }
+      if(roof==="posts" && end){
+        for(const x of [-half,half]){
+          beam(point(x,-base,depth),point(x,9,depth),.32,steel);
+          box(x,9,depth,6.6,3.6,.55,trim);
+          for(let i=-2;i<=2;i++) for(const y of [8.3,9.7]) box(x+i*1.2,y,depth-.35,1,1,.3,ivory);
+        }
+      }
+      if(roof==="gable" && side==="west"){
+        box(0,-base/2,depth+3,66,base,5,brick);
+        for(let x=-30;x<=30;x+=10){
+          box(x,0,depth+3,4,6,5.4,brick);
+          box(x,3,depth+3,4.6,.6,6,ivory);
+        }
+        for(const dir of [-1,1]) beam(point(dir*32,1,depth),point(0,rise,depth),.7,ivory);
+        for(let i=-14;i<=14;i++) {
+          const height=rise*(1-Math.abs(i)/16);
+          box(i*2,height/2,depth+2,2,height,3,brick);
+        }
+      }
+    });
+  }
+  if(roof==="cottage"){
+    section(g.landmark,["north","west"],(add,beam)=>{
+      const box=(x:number,y:number,z:number,w:number,h:number,d:number,c:number)=>
+        add(new THREE.BoxGeometry(w,h,d).translate(x,y,z),c);
+      box(-55,13,-60,13,26,9,brick);
+      box(-55,23,-55,14,.6,3,ivory);
+      for(let i=-2;i<=2;i++) box(-55+i*2.4,24.6,-55.4,1.7,2,.4,glass);
+      for(const s of [-1,1]){
+        add(new THREE.BoxGeometry(8,.55,11).rotateZ(-s*.47).translate(-55+s*3.5,27.8,-60),0x394750);
+        beam(new V(-55,29.6,-54.4),new V(-55+s*7,26,-54.4),.17,ivory);
+      }
+      box(-59,29,-62,1.3,4,1.3,brick);
+    });
+  }
+}

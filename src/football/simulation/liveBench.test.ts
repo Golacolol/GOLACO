@@ -5,6 +5,7 @@ import { SHOT_PEAK } from "../controls/ShotCharge";
 import { GOAL_HEIGHT, GOAL_WIDTH, HALF_LENGTH, HALF_WIDTH } from "../constants";
 /** @vitest-environment jsdom */
 import { beforeAll, describe, expect, it } from "vitest";
+import { grounds } from "../stadium/PremierGrounds";
 import * as THREE from "three";
 import { GameDatabase } from "../../core/Database";
 import { MatchHUD } from "../ui/MatchHUD";
@@ -717,7 +718,10 @@ describe("watching a live fixture", () => {
   });
 
   it.each([["wembley","Wembley lattice arch"],["san_siro","San Siro spiral tower"],
-    ["stadio_olimpico","Olimpico tension canopy"],["home_park",""]])(
+    ["stadio_olimpico","Olimpico tension canopy"],["home_park",""],
+    ["anfield","Anfield Main Stand"],["old_trafford","Old Trafford lattice roof"],
+    ["stadio_delle_alpi","Delle Alpi suspended roof"],["old_wembley","Wembley Twin Towers"],
+    ...Object.entries(grounds).map(([id,ground])=>[id,ground.landmark])])(
     "keeps home flags and venue structures clear of the camera in %s",async(id,landmark)=>{
       const m=await watchFixture(id);
       try {
@@ -749,6 +753,18 @@ describe("watching a live fixture", () => {
           expect(mat.clippingPlanes?.some(p => p.normal.y < 0)).toBe(true);
           stadium.syncRoofVisibility(new THREE.Vector3(100,60,-85), true);
           expect(mat.clippingPlanes?.every(p => p.normal.y > 0)).toBe(true);
+          if(grounds[id]){
+            expect(stadium.record.id).toBe(id);
+            for(const label of grounds[id].ends) expect(stadium.group.getObjectByName(label)).toBeTruthy();
+            stadium.syncRoofVisibility(new THREE.Vector3(0,100,0),true,true);
+            expect(roof.visible).toBe(false);
+            stadium.syncRoofVisibility(new THREE.Vector3(0,100,0),true,false);
+            expect(roof.visible).toBe(true);
+          }
+          if(id==="anfield") expect(stadium.group.getObjectByName("THE KOP")).toBeTruthy();
+          if(id==="old_trafford") expect(stadium.group.getObjectByName("STRETFORD END")).toBeTruthy();
+          if(id==="old_wembley") expect(stadium.group.getObjectByName("Wembley lattice arch")).toBeUndefined();
+          if(id==="stadio_delle_alpi") expect(stadium.group.getObjectByName("Delle Alpi running track")).toBeTruthy();
           if(id==="stadio_olimpico") expect(stadium.group.getObjectByName("Olimpico blue running track")).toBeTruthy();
         }
       } finally {m.dispose();}

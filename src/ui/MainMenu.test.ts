@@ -1,4 +1,6 @@
 /** @vitest-environment jsdom */
+import clubs from "../../public/data/teams.json";
+import records from "../../public/data/stadiums.json";
 import { describe, expect, it, vi } from "vitest";
 import { fitGameplayModeRow, fitMenuLabels, MainMenu, type MainMenuView } from "./MainMenu";
 import type { FixtureRecord, StadiumRecord, TeamRecord } from "../data/schema";
@@ -44,10 +46,16 @@ describe("MainMenu LEAGUE mode button", () => {
         ["san_siro",stadium("san_siro","San Siro")],
         ["wembley",stadium("wembley","Wembley")],
         ["stadio_olimpico",stadium("stadio_olimpico","Stadio Olimpico")],
+        ["anfield",stadium("anfield","Anfield")],
+        ["old_trafford",stadium("old_trafford","Old Trafford")],
+        ["stadio_delle_alpi",stadium("stadio_delle_alpi","Stadio delle Alpi")],
+        ["old_wembley",stadium("old_wembley","Old Wembley")],
+        ...records.filter(r=>extra.some(t=>t.defaultStadiumId===r.id)).map(r=>[r.id,r as StadiumRecord] as const),
       ]),
       teams: new Map([
         [home.id, home],
         [away.id, away],
+        ...extra.map(t=>[t.id,t] as const),
       ]),
     } as unknown as GameDatabase;
     const host = document.createElement("div");
@@ -181,13 +189,27 @@ describe("MainMenu LEAGUE mode button", () => {
     expect(picker.querySelector("strong")?.textContent).toBe("Home Park");
     picker.dispatchEvent(new KeyboardEvent("keydown",{key:"ArrowUp"}));
     expect(change).toHaveBeenCalledWith("central_park_pitch");
-    for (const name of ["Central Park","Home Park","San Siro","Wembley","Stadio Olimpico","Central Park"]) {
+    for (const name of ["Central Park","Home Park","San Siro","Wembley","Stadio Olimpico","Anfield","Old Trafford","Stadio delle Alpi","Old Wembley","Central Park"]) {
       expect(picker.hasAttribute("title")).toBe(false);
       expect(picker.getAttribute("aria-label")).toBe("Stadium " + name);
       expect(picker.querySelector("strong")?.textContent).toBe(name);
       picker.click();
     }
     expect(change).toHaveBeenLastCalledWith(null);
+  });
+
+  it("cycles all 20 Premier League grounds once alongside the existing venues",()=>{
+    const league=clubs.filter(t=>t.league==="PREMIER_LEAGUE") as TeamRecord[];
+    const menu=paint(false,league);
+    const dial=menu.root.querySelector<HTMLElement>("[data-stadium-spin]")!;
+    const ids=new Set<string>();
+    menu.onVenue=id=>{if(id) ids.add(id);};
+    for(let i=0;i<27;i++) dial.click();
+    expect(ids.size).toBe(26);
+    expect(dial.getAttribute("aria-label")).toBe("Stadium Home Park");
+    expect(league).toHaveLength(20);
+    for(const team of league) expect(ids.has(team.defaultStadiumId)).toBe(true);
+    menu.dispose();
   });
 
   it("offers 45 minutes total and full 45 minute halves", () => {

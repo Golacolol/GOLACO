@@ -293,9 +293,16 @@ export class MainMenu {
     this.fadePanel = false;
     this.bindPointer();
     const venues = new Map<string,StadiumRecord>();
-    for (const id of ["central_park_pitch","home_park","san_siro","wembley","stadio_olimpico"]) {
+    for (const id of ["central_park_pitch","home_park","san_siro","wembley","stadio_olimpico",
+      "anfield","old_trafford","stadio_delle_alpi","old_wembley"]) {
       const venue = db.stadiums?.get(id);
       if (venue) venues.set(id,venue);
+    }
+    // Use the season's actual clubs, retaining the existing favourites and dial order.
+    for (const team of db.teams.values()) {
+      if (team.league!=="PREMIER_LEAGUE") continue;
+      const ground=db.stadiums?.get(team.defaultStadiumId);
+      if (ground) venues.set(ground.id,ground);
     }
     venues.set(club.matchGround.id,club.matchGround);
     this.bindMatchDials([...venues.values()],club.matchGround.id,club.venueOverride);
@@ -678,6 +685,7 @@ export class MainMenu {
     };
     const refresh = () => {
       paint(stadium,"Stadium",venues.map(v=>v.name),venue.name);
+      fitStadiumDial(stadium);
       paint(level,"Level",levels,this.level);
       paint(light,"Lighting",times,this.timeOfDay);
       paint(weather,"Weather",weatherChoicesAt(this.timeOfDay),this.weather);
@@ -1303,11 +1311,23 @@ function scheduleFitMenuLabels(root: HTMLElement): void {
   }
 }
 
+function fitStadiumDial(dial:HTMLElement){
+  const label=dial.querySelector("strong");
+  if(!label || !dial.clientWidth) return;
+  label.style.fontSize="";
+  const size=parseFloat(getComputedStyle(label).fontSize);
+  if(label.scrollWidth>dial.clientWidth) {
+    label.style.fontSize=Math.max(8,size*(dial.clientWidth-2)/label.scrollWidth)+"px";
+  }
+}
+
 /**
  * Fit title to the equal menu column, shrink stadium·team club line,
  * scale long Club dial names, and shrink next-match abbreviations to the panel.
  */
 export function fitMenuLabels(root: HTMLElement): void {
+  const stadium=root.querySelector<HTMLElement>("[data-stadium-spin]");
+  if(stadium) fitStadiumDial(stadium);
   const stack = root.querySelector<HTMLElement>(".menu-hero-stack");
   const h1 = root.querySelector<HTMLElement>(".menu-hero-stack > h1");
   if (h1) fitGameTitle(h1, h1.clientWidth || stack?.clientWidth || root.clientWidth);

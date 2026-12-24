@@ -261,7 +261,7 @@ describe("Classic Teams V4 expansion", () => {
     expect(db.getStadium(db.getTeam("classic_liverpool_1987_88").defaultStadiumId).name).toBe("Anfield");
     expect(db.getStadium(db.getTeam("classic_manutd_1998_99").defaultStadiumId).name).toBe("Old Trafford");
     expect(db.getStadium(db.getTeam("classic_ajax_1994_95").defaultStadiumId).name).toBe("De Meer");
-    expect(db.getStadium(db.getTeam("classic_england_1996").defaultStadiumId).name).toBe("Wembley");
+    expect(db.getStadium(db.getTeam("classic_england_1996").defaultStadiumId).name).toBe("Old Wembley");
     expect(db.getStadium(db.getTeam("classic_barcelona_2008_09").defaultStadiumId).name).toBe("Camp Nou");
     expect(db.getStadium(db.getTeam("classic_tottenham_1994_95").defaultStadiumId).name).toBe("White Hart Lane");
     expect(db.getStadium(db.getTeam("classic_lazio_1999_00").defaultStadiumId).name).toBe("Stadio Olimpico");

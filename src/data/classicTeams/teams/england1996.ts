@@ -18,7 +18,7 @@ export const CLASSIC_ENGLAND_1996: ClassicTeamDefinition = {
   kitShirt: "#ffffff",
   kitShorts: "#002366",
   kitSocks: "#ffffff",
-  stadiumId: "wembley",
+  stadiumId: "old_wembley",
   teamCategory: "INTERNATIONAL",
   tournament: "UEFA Euro 1996",
   players: [
