@@ -30,6 +30,10 @@ describe("default footballer", () => {
     expect(decal.visible).toBe(true);
     expect(decal.userData.images).toBe(false);
     expect(decal.material.map).toBeInstanceOf(THREE.CanvasTexture);
+    p.mesh!.position.y=.65;
+    setPortraitDecal(p,true,.8,"under",1,1399,true);
+    expect(decal.getWorldPosition(new THREE.Vector3()).y).toBeCloseTo(.035,5);
+    expect(decal.renderOrder).toBe(1419);
     setPortraitDecal(p,false,.8);
     expect(decal.visible).toBe(false);
   });
@@ -249,4 +253,19 @@ it("brings both gloves together twice before pointing",()=>{
   expect(gap(.76)).toBeLessThan(.16);
   gap(2.6);
   expect(rig.rightFore.rotation.x).toBeCloseTo(-.08);
+});
+
+it("transfers weight across the keeper stance without crossing the feet",()=>{
+  const keeper=kitPlayer(true,"#123456");
+  keeper.keeperAlert=1;
+  keeper.facing=0;
+  const rig=keeper.mesh!.userData.rig;
+  for (const sign of [-1,1]) {
+    keeper.vx=sign*2.5;
+    keeper.stridePhase=0;
+    updatePlayerAnimation(keeper,1/60,0);
+    expect(rig.bodyRoot.position.x*sign).toBeGreaterThan(.02);
+    expect(rig.leftLeg.rotation.z).toBeLessThan(0);
+    expect(rig.rightLeg.rotation.z).toBeGreaterThan(0);
+  }
 });

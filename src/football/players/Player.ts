@@ -154,6 +154,9 @@ export class Player {
   /** Goalkeeper dive / stretch save pose. */
   diveTimer = 0;
   keeperReadTime = 0;
+  keeperAlert = 0;
+  // Retain the quality of the plant throughout the dive.
+  divePush = 1;
   /** Height in metres of the shot at the gloves, for animation only. */
   saveHeight = 1.05;
   getUpTimer = 0;

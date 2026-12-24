@@ -52,12 +52,11 @@ import {
   kitMarkerHtml,
   kitSurnameFromName,
   portraitAsset,
-  portraitHtml,
   setPlayerImages,
   usePlayerImages,
   teamBadgeHtml,
 } from "./Portrait";
-import { contrastingKitText, kitMarkerColors } from "./kitContrast";
+import { kitMarkerColors } from "./kitContrast";
 import { imageLabel, listPlayerImages, uploadPlayerImage } from "./playerImages";
 import { nextProfileStatsMode, profileStatsBlock, type ProfileStatsMode } from "./ProfileHex";
 import {
@@ -1381,7 +1380,7 @@ export class CharacterSelect {
     const kit = this.kitPair()?.[this.formationSide] ?? this.selectedMatchKit();
     if (kit) {
       this.teamColor = kit.shirt;
-      this.teamSecondaryColor = kit.trim || kit.numberColor || this.teamSecondaryColor;
+      this.teamSecondaryColor = kit.numberColor || kit.trim || this.teamSecondaryColor;
     }
   }
 
@@ -1655,10 +1654,9 @@ export class CharacterSelect {
       const a = selected.attrs;
       const look = this.clubLookFor(selected.player.id);
       card.innerHTML = `
-        ${portraitHtml(selected.player, selected.shirtNumber, look.teamColor, {
-          surnameOnly: true,
+        ${kitMarkerHtml(selected.player, selected.shirtNumber, {
           className: "kit-marker-roster",
-          textColor: contrastingKitText(look.teamColor, look.teamSecondaryColor),
+          ...kitMarkerColors(selected.player.primaryPosition, look.teamColor, look.teamSecondaryColor),
         })}
         <h3>${selected.shirtNumber}. ${escapeHtml(kitHeadingName(selected.player))}</h3>
         <div class="char-meta">${selected.player.primaryPosition} · OVR ${selected.overall}</div>
@@ -2485,10 +2483,9 @@ export class CharacterSelect {
             <div class="team-roster-card">
               ${(() => {
                 const look = this.clubLookFor(selected.player.id);
-                return `${portraitHtml(selected.player, selected.shirtNumber, look.teamColor, {
-                  surnameOnly: true,
+                return `${kitMarkerHtml(selected.player, selected.shirtNumber, {
                   className: "kit-marker-roster",
-                  textColor: contrastingKitText(look.teamColor, look.teamSecondaryColor),
+                  ...kitMarkerColors(selected.player.primaryPosition, look.teamColor, look.teamSecondaryColor),
                 })}`;
               })()}
               <h3>${selected.shirtNumber}. ${escapeHtml(kitHeadingName(selected.player))}</h3>

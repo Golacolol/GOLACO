@@ -1,3 +1,4 @@
+import { keeperFootwork } from "../players/KeeperFootwork";
 import { motionCopy, stepBall } from "../ball/BallPhysics";
 import { clamp } from "../../core/math";
 import { BALL_GRAVITY, BALL_RADIUS, GOAL_WIDTH, HALF_LENGTH, HALF_WIDTH } from "../constants";
@@ -774,7 +775,7 @@ export function parryBall(gk: Player, ball: Ball, reach = 1.5, punch = false, op
   // A square palm reverses a drive. At full extension the fingertips
   // redirect it across the face of the glove, retaining inward momentum.
   const inward = -ball.vx * away;
-  const high = Math.max(0, ball.y - 1.5);
+  const high = Math.max(0, ball.y - 1.5*clamp(gk.appearance.heightScale,.9,1.12));
   const extension = Math.hypot(ball.z - gk.z, high) / Math.max(.6, reach);
   const glance = punch ? 0 : clamp((extension - .42) / .52, 0, 1)
     * clamp((inward - 5) / 9, 0, 1);
@@ -819,10 +820,12 @@ export function updateGoalkeeper(
   const tracking = !!opts?.incomingShot && !ball.ownerId && ball.vx * gk.attackSign < -4;
   gk.keeperReadTime = tracking ? gk.keeperReadTime + dt : 0;
   if (gk.hasBall || ball.ownerId === gk.id) {
+    gk.keeperAlert = 0;
     gk.keeperReset = 0;
     return null;
   }
   const reflexesPre = (gk.attrs.gkReflexes ?? gk.attrs.composure) / 100;
+  const diving = (gk.attrs.gkDiving ?? gk.attrs.jumping ?? 62) / 100;
   // A keeper cannot shuffle, turn around or launch another dive from
   // the turf. A low rebound within arm's reach can still be smothered.
   if (gk.getUpTimer > 0) {
@@ -840,6 +843,9 @@ export function updateGoalkeeper(
   const handsBusy = ball.lastTouchId === gk.id && (gk.kickTimer > 0 || gk.diveTimer > 0);
   // The handling lockout is checked at contact, independently of footwork.
 
+  const feet = keeperFootwork(gk,ball,tracking);
+  if (!gk.keeperGrounded) gk.divePush = feet.push;
+  gk.keeperAlert += (feet.alert-gk.keeperAlert)*(1-Math.exp(-dt*(6+8*feet.positioning)));
   const aim = goalkeeperTarget(gk, ball, reactionMul, opts);
   if (tracking) {
     // Delay directional commitment. A close drive can still hit a planted keeper.
@@ -861,17 +867,18 @@ export function updateGoalkeeper(
     if (!gk.keeperGrounded) gk.saveHeight = Math.max(BALL_RADIUS, projectedHeight);
     const lateral = projectedZ - gk.z;
     // A keeper shuffling across a cutback must plant before pushing back.
-    const plant = keeperPlantDelay(gk.vz,lateral,reflexesPre);
+    const plant = keeperPlantDelay(gk.vz,lateral,reflexesPre)*(1.32-.48*feet.agility)
+      + .085*feet.turn + .033*feet.strain;
     const read = clamp((gk.keeperReadTime - delay - plant) / .13, 0, 1);
     // Recover depth on a distant shot, then set the feet before contact.
     if (t<.46 || (gk.x-gk.ownGoalX())*gk.attackSign<2.3) aim.x = gk.x;
     aim.rush = false;
     aim.z = clamp(gk.z + lateral * read, -GOAL_WIDTH / 2, GOAL_WIDTH / 2);
-    const launch = .19 + .065*reflexesPre + .03*clamp(Math.abs(lateral)-1,0,1);
+    const launch = .17 + .065*reflexesPre + .03*feet.positioning + .03*clamp(Math.abs(lateral)-1,0,1);
     if (read > .35 && t > 0 && t < launch && Math.abs(lateral) > .95 &&
         Math.abs(gk.z + lateral) < GOAL_WIDTH / 2 + .65 && gk.diveTimer <= 0) {
-      startDive(gk, lateral, DIVE_DURATION_FULL);
-      gk.vz = Math.sign(lateral) * (2.6 + reflexesPre * 1.6);
+      startDive(gk,lateral,DIVE_DURATION_FULL*(.89+.11*clamp(projectedHeight/2,0,1)));
+      gk.vz = Math.sign(lateral)*(2.1 + reflexesPre + 1.55*diving)*feet.push;
     }
   }
   const distTarget = gk.distTo(aim.x, aim.z);
@@ -885,9 +892,13 @@ export function updateGoalkeeper(
     !holdPlant &&
     (aim.rush || distTarget > 2.4 || lateralGap > 1.15 || (loose && inBoxEarly && distTarget > 1.4));
   const reactBoost = 1 + reflexesPre * 0.18;
+  // After a parry run back across the goal before taking short adjustment steps.
+  const recoveringAcrossGoal = gk.keeperReset > 0 && distTarget >= 2.4;
+  const shuffle = !aim.rush && !recoveringAcrossGoal && lateralGap > Math.abs(aim.x-gk.x)
+    ? feet.shuffle : 1;
   const moveEx = {
-    speedMul: (allowSprint ? 1.14 : 1.06) * reactBoost,
-    accelMul: (allowSprint ? 1.28 : 1.12) * (1 + reflexesPre * 0.22),
+    speedMul: (allowSprint ? 1.14 : 1.06) * reactBoost * shuffle,
+    accelMul: (allowSprint ? 1.28 : 1.12) * (1 + reflexesPre * 0.22) * shuffle,
   };
   if (gk.diveTimer > 0) {
     // Preserve the push-off direction even if the ball changes direction.
@@ -915,14 +926,15 @@ export function updateGoalkeeper(
   }
   // Face the ball so body shape tracks the play.
   if (!gk.keeperGrounded && Math.hypot(ball.x - gk.x, ball.z - gk.z) > 0.4) {
-    const desired = Math.atan2(ball.x - gk.x, ball.z - gk.z);
+    // Keep the chest open to the incoming flight at contact.
+    const desired = tracking ? Math.atan2(-ball.vx,-ball.vz) : Math.atan2(ball.x - gk.x, ball.z - gk.z);
     const delta = desired - gk.facing;
-    gk.facing += clamp(Math.atan2(Math.sin(delta), Math.cos(delta)), -dt * 10, dt * 10);
+    const turn = dt*(6 + 3*feet.agility + 2.5*feet.positioning);
+    gk.facing += clamp(Math.atan2(Math.sin(delta), Math.cos(delta)), -turn,turn);
   }
 
   const handling = (gk.attrs.gkHandling ?? gk.attrs.composure) / 100;
   const reflexes = reflexesPre;
-  const diving = (gk.attrs.gkDiving ?? gk.attrs.jumping ?? 62) / 100;
   const speed = Math.hypot(ball.vx, ball.vz);
   // Prediction directs footwork. Only the live ball can reach the gloves.
   if (handsBusy || !inBoxEarly) return null;
@@ -950,13 +962,17 @@ export function updateGoalkeeper(
   const wrongFoot = tracking && gk.diveTimer > 0 && (ball.z - gk.z) * gk.diveDirZ < -.25;
   // Reach grows with the actual dive instead of appearing in one frame.
   const extension = gk.diveTimer > 0 ? clamp((gk.diveDuration - gk.diveTimer) / .19, 0, 1) : 0;
+  // A committed dive keeps its launch balance. Its own velocity is not a stumble.
+  const push = gk.diveTimer > 0 ? gk.divePush : feet.push;
+  const strain = gk.diveTimer > 0 ? Math.max(0, 1 - push) : feet.strain;
   const stretch = wrongFoot ? .06 : tracking ? .19 + .34 * extension : .48;
+  const span=clamp(gk.appearance.heightScale,.9,1.12);
   const catchRange = smother ? 1.35 + .55 * diving + .2 * reflexes : shotThreat && !softClaim
-    ? 0.64 + diveReach * stretch + handling * 0.12 : gatherRange;
+    ? 0.64 + diveReach * stretch * push * span + handling * 0.12 : gatherRange;
   if (shotThreat && !softClaim && !smother) {
     const depth = (ball.x - gk.x) * gk.attackSign;
     if (depth < -0.36 || depth > 0.83) return null;
-    const high = Math.max(0, ball.y - 1.5);
+    const high = Math.max(0, ball.y - 1.5*span);
     if (Math.hypot(ball.z - gk.z, high) > catchRange) return null;
   }
   const maxY = softClaim
@@ -974,7 +990,7 @@ export function updateGoalkeeper(
   const hotDrive = shotThreat && speed > 13.5 && absLat > 0.7;
   const wantDive = !smother && !gk.keeperGrounded && absLat > 0.5 && (liveShot || hotDrive) && !softClaim;
   if (wantDive) {
-    gk.vz = Math.sign(lateral) * Math.min(5.4, absLat * 3.6);
+    gk.vz = Math.sign(lateral) * Math.min(5.4, absLat * 3.6) * feet.push;
     startDive(gk, Math.sign(lateral) || 1, DIVE_DURATION_FULL * (0.82 + diving * 0.18 + reflexes * 0.1));
   }
 
@@ -989,7 +1005,7 @@ export function updateGoalkeeper(
   const forceHold = softClaim && ball.y < 1.45 && (opts?.traffic ?? 0) < 2;
   const kind = forceHold
     ? "hold"
-    : keeperSaveKind(speed, handling, inSix, claimDist, {
+    : keeperSaveKind(speed + (shotThreat ? 4.2*strain : 0), handling, inSix, claimDist, {
         reflexes,
         diving,
         ballY: ball.y,
@@ -997,7 +1013,7 @@ export function updateGoalkeeper(
         diveReachMul: opts?.diveReachMul,
       });
   const fingertips = liveShot && !softClaim && extension > .35 && claimDist > catchRange*.86;
-  if (!forceHold && (punch || fingertips || kind !== "hold")) {
+  if (!forceHold && (punch || fingertips || wrongFoot || kind !== "hold")) {
     parryBall(gk, ball, catchRange, punch && !liveShot, opts?.opponents);
     // Crowded high crosses: punch further upfield.
     if (punch && !liveShot && ball.y > 1.7) {

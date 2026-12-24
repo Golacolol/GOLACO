@@ -845,7 +845,7 @@ describe("character select", () => {
       primaryColor: "#007A3D",
       secondaryColor: "#C5A572",
       defaultKit: { shirt: "#007A3D", shorts: "#ffffff", socks: "#007A3D" },
-      awayKit: { shirt: "#ffffff", shorts: "#111111", socks: "#ffffff", numberColor: "#111111" },
+      awayKit: { shirt: "#ffffff", shorts: "#111111", socks: "#ffffff", trim: "#ff0000", numberColor: "#111111" },
       goalkeeperKit: { shirt: "#111111", shorts: "#111111", socks: "#111111" },
       defaultStadiumId: "home_park",
       defaultFormation: "4-2-3-1",
@@ -888,6 +888,12 @@ describe("character select", () => {
     view.render();
     expect(view.root.querySelector(".kit-pitch")).toBeNull();
     expect(view.root.textContent).not.toContain("KIT SELECT");
+    view.selectPlayerId("p2");
+    view.render();
+    const shirt = view.root.querySelector<HTMLElement>(".kit-marker-roster .portrait-badge-kit")!;
+    expect(shirt.style.color).toBe("rgb(17, 17, 17)");
+    expect(shirt.querySelector(".num")?.textContent).toBe("9");
+    expect(shirt.querySelector(".sur")?.textContent).toBe("HARDIE");
   });
 
   it("switches HOME/AWAY formation drafts and returns both edited lineups", () => {

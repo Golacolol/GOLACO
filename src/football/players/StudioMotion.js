@@ -478,7 +478,17 @@ export function applyStudioMotion(p,r,dt){
   }
   if(p.diveTimer>0){
     const gather=easePhase(catches.get(p)??0,0,.72)
-    footballAction(r,'Save',1-p.diveTimer/(p.diveDuration||.65),p.diveDirZ*p.attackSign,gather,p.saveHeight)
+    const t=1-p.diveTimer/(p.diveDuration||.65)
+    footballAction(r,'Save',t,p.smothering?0:p.diveDirZ*p.attackSign,gather,p.saveHeight)
+    if(p.smothering){
+      // Reach around the ball with both gloves before drawing it to the chest.
+      const tuck=easePhase(t,.19,.68)
+      for(const s of [-1,1]){
+        const limb=s<0?'left':'right'
+        r[limb+'Arm'].rotation.set(-1.42+1.39*tuck,0,s*(.12-.29*tuck))
+        r[limb+'Fore'].rotation.x=-.38-1.31*tuck
+      }
+    }
     return
   }
   if(p.jumpTimer>0){
@@ -522,18 +532,32 @@ export function applyStudioMotion(p,r,dt){
     return
   }
   if(p.firstTouchTimer>0||p.windUp>0||p.disappointment>0) return
-  if(p.isGK && (holding||p.gait==='IDLE')){
+  const across=p.isGK ? p.vx*Math.cos(p.facing)-p.vz*Math.sin(p.facing) : 0
+  const forward=p.isGK ? p.vx*Math.sin(p.facing)+p.vz*Math.cos(p.facing) : 0
+  const shuffle=p.keeperAlert>.05 && !p.hasBall && p.speed<4.8 && Math.abs(across)>forward
+  if(p.isGK && (holding||shuffle||p.gait==='IDLE')){
     const progress=holding ? .34+.66*catches.get(p) : 0
     footballAction(r,'Catch',progress,1,0,p.saveHeight)
     if(holding) return
-    const set=easePhase(p.keeperReadTime,0,.14)
+    const set=Math.max(easePhase(p.keeperReadTime,0,.14),.72*(p.keeperAlert??0))
+    const side=shuffle ? fr.clamp(across/3,-1,1) : 0
+    const back=shuffle ? fr.clamp(-forward/3,0,1) : 0
+    const transfer=Math.cos(p.stridePhase)*side
+    r.bodyRoot.position.x=.045*transfer
+    r.bodyRoot.position.y=-.036-.047*set-.018*Math.abs(transfer)
     r.torso.rotation.x+=.015*Math.sin(p.stridePhase)+.13*set
+    r.torso.rotation.z=-.07*transfer
     for(const s of [-1,1]){
       const limb=s<0?'left':'right'
       r[limb+'Arm'].rotation.z+=s*.24*set
-      r[limb+'Leg'].rotation.x-=.13*set
-      r[limb+'Calf'].rotation.x+=.26*set
-      ankle(r[limb+'Calf']).rotation.x-=.13*set
+      // Lift the unloaded foot, keeping the supporting boot flat.
+      const lift=Math.max(0,s*Math.sin(p.stridePhase))*(Math.abs(side)+back)
+      const knee=.26*set+.26*lift
+      const stride=s*.22*back*Math.cos(p.stridePhase)
+      r[limb+'Leg'].rotation.z=s*(.09+.07*set)+.11*transfer
+      r[limb+'Leg'].rotation.x+=stride-.5*knee
+      r[limb+'Calf'].rotation.x+=knee
+      ankle(r[limb+'Calf']).rotation.x-=stride+.5*knee
     }
     return
   }

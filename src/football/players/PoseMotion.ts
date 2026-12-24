@@ -63,7 +63,7 @@ export function slideFlat01(sliding: boolean, slideProgress01: number, recoverPr
     return lerp(0.7, 1, clamp((slideProgress01 - 0.28) / 0.4, 0, 1));
   }
   // Recover: get up quickly from prone.
-  const up = clamp((recoverProgress01 - .12) / .88, 0, 1);
+  const up = clamp((recoverProgress01 - .05) / .95, 0, 1);
   return 1 - up * up * (3 - 2 * up);
 }
 
@@ -160,10 +160,11 @@ export function advanceKeeperPose(p: Player, dt: number) {
     p.diveTimer -= airborne;
     dt -= airborne;
     if (p.diveTimer > 0) return;
-    const agility = (p.attrs.agility ?? p.attrs.pace)/100;
-    const reflex = (p.attrs.gkReflexes ?? p.attrs.composure)/100;
-    p.getUpDuration = p.getUpTimer = .94 - .26*agility - .23*reflex
-      + .22*(1-p.energy.value) + (p.hasBall ? .15 : 0);
+    const agility = (p.attrs.agility ?? p.attrs.pace ?? 60)/100;
+    const reflex = (p.attrs.gkReflexes ?? p.attrs.composure ?? 60)/100;
+    const balance = (p.attrs.balance ?? p.attrs.strength ?? 60)/100;
+    p.getUpDuration = p.getUpTimer = clamp(.79 - .22*agility - .17*reflex - .12*balance
+      + .13*(1-p.energy.value) + (p.hasBall ? .10 : 0), .34, .85);
     p.vx = p.vz = 0;
   }
   p.getUpTimer = Math.max(0,p.getUpTimer-dt);

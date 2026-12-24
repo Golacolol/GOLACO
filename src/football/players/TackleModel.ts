@@ -43,8 +43,8 @@ export const SLIDE_DURATION = 0.32;
 export const SLIDE_SPEED = 12.2;
 export const SLIDE_CONTACT = 1.22;
 export const SLIDE_STAMINA_COST = 0.09;
-export const SLIDE_RECOVER_MISS = 1.45;
-export const SLIDE_RECOVER_EARLY = 1.85;
+export const SLIDE_RECOVER_MISS = .68;
+export const SLIDE_RECOVER_EARLY = .84;
 export const SLIDE_MIN_ENERGY = 0.18;
 /** Max start distance for a committed slide (early commits recover longer). */
 export const SLIDE_COMMIT_RANGE = 2.3;

@@ -24,6 +24,12 @@ export const FREE_KICK_POLICY = {
   passFarBias: 0.18,
 };
 
+/** A realistic strike or an attacking wide delivery warrants a rehearsed setup. */
+export function routineFreeKick(goalX:number, x:number, z:number):boolean {
+  const depth = Math.abs(goalX-x);
+  return depth > 25 && Math.hypot(depth,z) >= FREE_KICK_POLICY.shootingRangeDist;
+}
+
 export interface FreeKickContext {
   taker: Player;
   ballX: number;
@@ -86,7 +92,7 @@ export function decideFreeKick(ctx: FreeKickContext): FreeKickDecision {
       Math.abs(t.z) < 16,
   );
   let crossScore =
-    absZ > 14 && distGoal < 42
+    !routineFreeKick(goalX,ballX,ballZ) && absZ > 14 && distGoal < 42
       ? 0.2 + P.crossWideBias * (absZ > 18 ? 1 : 0.55) + (boxMate ? 0.18 : 0)
       : 0;
   if (nearBox && central) crossScore *= 0.22;

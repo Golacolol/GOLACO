@@ -1,3 +1,4 @@
+import { routineFreeKick } from "./FreeKickDecision";
 import { clamp } from "../../core/math";
 import { HALF_LENGTH, HALF_WIDTH, PENALTY_AREA_LENGTH, SIX_YARD_LENGTH, SIX_YARD_WIDTH } from "../constants";
 import { defendGoalX } from "../pitch/PitchEnds";
@@ -94,6 +95,8 @@ type Mark = {x: number; z: number; wall?: boolean};
  * with a short delay. The base marks stay fixed throughout the routine. */
 export function freeKickMovement(p: Player, ctx: SetPieceContext, players: Player[], base: Mark): Mark {
   if (base.wall || p.isGK || p.id===ctx.takerId || ctx.setupTime == null) return base;
+  const goal = defendGoalX(ctx.takingSide==="home" ? "away" : "home", !!ctx.endsFlipped);
+  if (routineFreeKick(goal,ctx.ballX,ctx.ballZ)) return base;
   const attacking = p.side===ctx.takingSide;
   let runner = p;
   if (!attacking) {
@@ -144,7 +147,8 @@ export function planSetPieceMarks(players: Player[], ctx: SetPieceContext): Map<
   const dist = Math.hypot(depth,ctx.ballZ);
   const corner = ctx.kind === "CORNER";
   const fk = ctx.kind === "FREE_KICK";
-  const close = fk && dist <= 36 && depth > 10;
+  const routine = fk && routineFreeKick(goal,ctx.ballX,ctx.ballZ);
+  const close = fk && !routine && dist <= 36 && depth > 10;
   const count = !close ? 0 : Math.min(defenders.length, Math.abs(ctx.ballZ)>18 ? 2 : dist<24 ? 5 : dist<30 ? 4 : 3);
   const rank = (p: Player) => ({mid:0,wide:1,st:2,fb:3,cb:4,gk:5})[setPieceRole(p)];
   defenders.sort((a,b)=>rank(a)-rank(b) || b.height-a.height || a.id.localeCompare(b.id));
@@ -173,6 +177,25 @@ export function planSetPieceMarks(players: Player[], ctx: SetPieceContext): Map<
     }
     marks.set(p.id,target);
   };
+  if (routine) {
+    // Keep the open-play shape. Nearby opponents retreat along their own
+    // approach line and the closest support checks into a short passing lane.
+    const distance = (p:Player) => p.distTo(ctx.ballX,ctx.ballZ);
+    const support = attackers.sort((a,b)=>distance(a)-distance(b))[0];
+    for (const p of active) {
+      const d = distance(p);
+      let target = {x:p.x,z:p.z};
+      if (p.side !== ctx.takingSide && d < 9.3) {
+        const angle = d > .1 ? Math.atan2(p.z-ctx.ballZ,p.x-ctx.ballX) : Math.atan2(0,dir);
+        target = {x:ctx.ballX+9.4*Math.cos(angle),z:ctx.ballZ+9.4*Math.sin(angle)};
+      } else if (p===support && d < 16 && (d<5 || d>11)) {
+        const flank = Math.abs(ctx.ballZ)>HALF_WIDTH-8 ? -side : Math.sign(p.z-ctx.ballZ || 1);
+        target = {x:ctx.ballX+dir*(p.x*dir<ctx.ballX*dir ? -4 : 4),z:ctx.ballZ+flank*6};
+      }
+      reserve(p,target);
+    }
+    return marks;
+  }
   const order: Record<SetPieceRole,number> = {st:0,cb:1,wide:2,mid:3,fb:4,gk:5};
   attackers.sort((a,b)=>order[setPieceRole(a)]-order[setPieceRole(b)] || b.height-a.height);
   const line = clamp(depth-10, 6, 15);

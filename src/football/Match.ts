@@ -59,7 +59,7 @@ import {
 } from "./ai/AttackingDecision";
 import { isPlayStyleId, resolvePlayStyle, type PlayStyleId, type PlayStyleProfile } from "./ai/PlayStyle";
 import { decisionTelemetry } from "./ai/DecisionTelemetry";
-import { decideFreeKick } from "./ai/FreeKickDecision";
+import { decideFreeKick, routineFreeKick } from "./ai/FreeKickDecision";
 import { kickOffPositions, AI_CELEBRATION_SECONDS, chooseKickOffReceiver, KICK_OFF_PASS_DELAY, USER_CELEBRATION_MAX } from "./ai/KickOff";
 import { planCombination, canReturn, releaseDelay, type Combination } from "./ai/CombinationPlay";
 import { receiveStance, planReceiveRun, receiveIsAerialOwned } from "./ai/ReceiveModel";
@@ -1029,6 +1029,9 @@ export class Match {
   private stepMatch(dt: number, intent: InputIntent): void {
     this.snapshotPoses();
     this.time += dt;
+    if (this.state !== FootballState.PAUSED) {
+      for (const keeper of [this.home.gk(),this.away.gk()]) advanceKeeperPose(keeper,dt);
+    }
     if (this.fall && this.state !== FootballState.PAUSED) {
       const {player,offender,x,z} = this.fall;
       player.fallTime += dt;
@@ -1147,7 +1150,6 @@ export class Match {
     }
     this.cameraToastT = Math.max(0, this.cameraToastT - dt);
 
-    for (const keeper of [this.home.gk(),this.away.gk()]) advanceKeeperPose(keeper,dt);
     // Practice spot free kicks reuse FREE_KICK state but stay in open play, not restart flow.
     if (isRestartState(this.state) && this.practice !== "spot") {
       this.stepRestart(dt, intent);
@@ -4071,7 +4073,7 @@ export class Match {
         defender.slideRecoverTimer = 0.42;
       }
     }
-    defender.slideRecoverTimer *= defender.slideRecoveryScale;
+    defender.slideRecoverTimer = Math.min(.98, defender.slideRecoverTimer * defender.slideRecoveryScale);
     defender.slideRecoverMax = defender.slideRecoverTimer;
   }
 
@@ -4083,7 +4085,7 @@ export class Match {
       if (along > -.35 && along < 1.32 && Math.abs(across) < .68 && holder.jumpTimer <= 0) {
         holder.tripSide = Math.sign(across) || defender.slideFoot;
         holder.slideDuration = 0;
-        holder.slideRecoverMax = holder.slideRecoverTimer = .72 + .16*Math.min(1,holder.speed/7);
+        holder.slideRecoverMax = holder.slideRecoverTimer = .59 + .12*Math.min(1,holder.speed/7);
         holder.vx += defender.slideDirX * 2.2;
         holder.vz += defender.slideDirZ * 2.2;
         holder.sprinting = holder.boosting = false;
@@ -4881,15 +4883,14 @@ export class Match {
       Math.abs(exitX) > HALF_LENGTH + 1.85 ||
       exitY > 3.4;
 
-    if (plan.type === "GOAL_KICK" || plan.type === "CORNER" || plan.type === "FREE_KICK" || plan.type === "THROW_IN" || deepStands) {
-      // Open-play action timers stop during a restart. Free the collector
-      // from any unfinished tackle, but let a diving keeper get back up.
-      this.slideTimed.clear();
-      for (const p of this.allPlayers()) {
-        p.sliding = false;
-        p.slideTimer = p.slideRecoverTimer = p.throwTimer = p.jumpTimer = p.y = 0;
-        p.kickTimer = p.kickDuration = p.pokeTimer = 0;
-      }
+    // Open-play timers stop on every restart, including penalties.
+    // Clear tackle poses while letting diving keepers finish their recovery.
+    this.slideTimed.clear();
+    for (const p of this.allPlayers()) {
+      p.sliding = false;
+      p.tripSide = 0;
+      p.slideTimer = p.slideRecoverTimer = p.throwTimer = p.jumpTimer = p.y = 0;
+      p.kickTimer = p.kickDuration = p.pokeTimer = 0;
     }
     if (plan.type === "GOAL_KICK" || plan.type === "CORNER" || plan.type === "THROW_IN") {
       const goalKick = plan.type === "GOAL_KICK";
@@ -4924,11 +4925,7 @@ export class Match {
     }
 
     if (plan.type === "FREE_KICK") {
-      // Let a nearby player restart promptly if the specialist is a long run away.
-      const candidates = this.allPlayers().filter(p => p.side === plan.takingSide &&
-        !p.isGK && !p.sentOff && !p.celebrating && p.distTo(plan.ballX,plan.ballZ) < 12);
-      const taker = selectSetPieceTaker(candidates.length ? candidates : this.allPlayers(),
-        plan.takingSide, plan.ballX, plan.ballZ);
+      const taker = this.freeKickTaker(plan);
       const spotDist = Math.hypot(this.ball.x - plan.ballX, this.ball.z - plan.ballZ);
       const feeder =
         this.allPlayers()
@@ -4970,6 +4967,24 @@ export class Match {
     this.placeRestartReady(plan);
   }
 
+  private freeKickTaker(plan: RestartPlan): Player {
+    const {takingSide,ballX,ballZ} = plan;
+    const players = this.allPlayers();
+    const eligible = players.filter(p=>p.side===takingSide && !p.isGK && !p.sentOff && !p.celebrating);
+    const distance = (p:Player) => p.distTo(ballX,ballZ);
+    if (eligible.length && routineFreeKick(eligible[0].oppGoalX(),ballX,ballZ)) {
+      return eligible.sort((a,b)=>distance(a)-distance(b))[0];
+    }
+    const nearby = eligible.filter(p=>distance(p)<12);
+    return selectSetPieceTaker(nearby.length ? nearby : players,takingSide,ballX,ballZ);
+  }
+
+  private get quickFreeKick(): boolean {
+    if (this.state!==FootballState.FREE_KICK || !this.restartSpot || !this.restartSide) return false;
+    const goal = (this.restartSide==="home" ? this.home : this.away).gk().oppGoalX();
+    return routineFreeKick(goal,this.restartSpot.x,this.restartSpot.z);
+  }
+
   /** Plant taker + ball at the restart spot (after any collect / throw-back ceremony). */
   private placeRestartReady(plan: RestartPlan): void {
     this.restartPrep?.retrieval?.source.pose(0);
@@ -4980,7 +4995,8 @@ export class Match {
     this.ball.reset(plan.ballX, plan.ballZ);
     const taker = prepared && !prepared.sentOff && prepared.side === plan.takingSide ? prepared :
       plan.type === "GOAL_KICK" ? (plan.takingSide === "home" ? this.home.gk() : this.away.gk()) :
-      plan.type === "FREE_KICK" || plan.type === "PENALTY"
+      plan.type === "FREE_KICK" ? this.freeKickTaker(plan) :
+      plan.type === "PENALTY"
         ? selectSetPieceTaker(this.allPlayers(), plan.takingSide, plan.ballX, plan.ballZ)
         : autoSelectPlayer(this.allPlayers(), plan.takingSide, plan.ballX, plan.ballZ);
     taker.jumpTimer = taker.slideTimer = taker.slideRecoverTimer = taker.kickTimer = taker.throwTimer = taker.y = 0;
@@ -5009,7 +5025,7 @@ export class Match {
     }
     // Goal kicks included — user must be able to shape a long ball to the strikers.
     if (!this.autoplay && taker.side === this.userSide) this.controlled = taker;
-    this.toast(plan.type === "FREE_KICK" && !plan.indirect && (this.autoplay || taker.side === this.userSide)
+    this.toast(plan.type === "FREE_KICK" && !this.quickFreeKick && !plan.indirect && (this.autoplay || taker.side === this.userSide)
       ? "FREE KICK · X TO SHOOT" : restartLabel(plan.type));
     this.snapshotPoses();
   }
@@ -5438,7 +5454,7 @@ export class Match {
       prep.exitX = this.ball.x;
       prep.exitZ = this.ball.z;
       prep.exitY = this.ball.y;
-      if (!prep.plan.indirect && (this.autoplay || taker.side === this.userSide)) {
+      if (!this.quickFreeKick && !prep.plan.indirect && (this.autoplay || taker.side === this.userSide)) {
         this.toast("FREE KICK · X TO SHOOT");
       }
       prep.phase = "place";
@@ -5446,7 +5462,7 @@ export class Match {
     }
 
     prep.t += dt;
-    const u = clamp(prep.t/.48,0,1);
+    const u = clamp(prep.t/(this.quickFreeKick ? .16 : .48),0,1);
     turnFacingToward(taker,spot.x-taker.x,spot.z-taker.z,dt);
     this.ball.x = lerp(prep.exitX,spot.x,u);
     this.ball.z = lerp(prep.exitZ,spot.z,u);
@@ -5455,7 +5471,7 @@ export class Match {
   }
 
   private get userFreeKickTaker() {
-    if (this.state !== FootballState.FREE_KICK || this.autoplay || this.restartSide !== this.userSide) return null;
+    if (this.state !== FootballState.FREE_KICK || this.autoplay || this.restartSide !== this.userSide || this.quickFreeKick) return null;
     const prep = this.restartPrep;
     if (prep) return prep.phase === "place" && prep.takerId ? this.playerById(prep.takerId) : null;
     return this.possessing;
@@ -5615,7 +5631,8 @@ export class Match {
       (!auto && (intent.pass || intent.shoot || intent.cross || intent.through));
     const close = !taker || taker.distTo(this.ball.x, this.ball.z) < 2.2;
     const windingUp = ((!auto && intent.passHeld) || ((!auto || watchShot) && intent.shootHeld)) && this.restartElapsed < 7;
-    if (userKick || (!windingUp && restartDue(this.restartElapsed, auto) && (close || this.restartElapsed >= 4.85))) this.executeRestart(intent);
+    const due = restartDue(this.restartElapsed, auto) || (auto && this.quickFreeKick && this.restartElapsed >= .55);
+    if (userKick || (!windingUp && due && (close || this.restartElapsed >= 4.85))) this.executeRestart(intent);
   }
 
   private executeRestart(intent: InputIntent): void {

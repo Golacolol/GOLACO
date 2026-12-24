@@ -954,3 +954,46 @@ describe("keeper catch calibration", () => {
     expect(k.keeperGrounded).toBe(false);
   });
 });
+
+describe("keeper footwork", () => {
+  it.each(["home","away"] as const)("rewards setting square to a drive at the %s end", side => {
+    function attempt(turn:number) {
+      const keeper=gk(side);
+      keeper.facing+=turn;
+      const ball=new Ball();
+      ball.x=keeper.x+.42*keeper.attackSign;
+      ball.y=1.05;
+      ball.vx=-18.5*keeper.attackSign;
+      return updateGoalkeeper(keeper,ball,1/60,1,{incomingShot:true});
+    }
+    expect(attempt(0)).toBe("hold");
+    expect(attempt(Math.PI/2)).toBe("parry");
+  });
+
+  it("gets a stronger push from a balanced launch than from a reversal", () => {
+    function launch(vz:number, rating:number) {
+      const keeper=gk("home",{agility:rating,balance:rating,gkDiving:rating});
+      keeper.keeperReadTime=.5;
+      keeper.vz=vz;
+      const ball=Object.assign(new Ball(),{x:keeper.x+4.5,z:2,y:1.3,vx:-24});
+      updateGoalkeeper(keeper,ball,1/60,1,{incomingShot:true});
+      expect(keeper.diveTimer).toBeGreaterThan(0);
+      return keeper.vz;
+    }
+    expect(launch(0,90)).toBeGreaterThan(launch(-4,90));
+    expect(launch(0,90)).toBeGreaterThan(launch(0,45));
+  });
+
+  it("uses balance and agility to get up sooner after landing", () => {
+    function rise(rating:number) {
+      const keeper=gk("home",{balance:rating,agility:rating});
+      startDive(keeper,1,.6);
+      advanceKeeperPose(keeper,.6);
+      const duration=keeper.getUpTimer;
+      advanceKeeperPose(keeper,.86);
+      expect(keeper.keeperGrounded).toBe(false);
+      return duration;
+    }
+    expect(rise(90)).toBeLessThan(rise(40));
+  });
+});

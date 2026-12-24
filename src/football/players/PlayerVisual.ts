@@ -1419,7 +1419,7 @@ function animateTarget(player: Player, dt: number, _time: number): void {
       mesh.rotation.z = 0;
       mesh.rotation.x = .22 + 1.13*roll;
     }
-    player.y = (.085 + .39*high) * flight;
+    player.y = (.085 + .39*high*player.divePush*(.8+.0025*(player.attrs.jumping ?? 70))) * flight;
     mesh.position.y = player.y;
     if (player.hasBall) {
       poseLimbs({la:-1.12,ra:-1.12,lf:1.32,rf:1.32,ll:.15,rl:.28,lc:.5,rc:.54,lean:.25,headPitch:.08});
@@ -1719,7 +1719,7 @@ export function portraitStackIndex(player: Player): number {
  * Circular portrait at the player.
  * - `under`: flat on the pitch (world +Y normal) — correct for bird's-eye
  * - `avatar`: upright, world-locked so it does not spin with the player
- * `stack` lifts and orders overlapping discs so they do not flicker.
+ * `stack` orders overlapping discs so they do not flicker.
  */
 export function setPortraitDecal(
   player: Player,
@@ -1754,7 +1754,7 @@ export function setPortraitDecal(
   mat.depthWrite = false;
   mat.polygonOffset = true;
   mat.polygonOffsetFactor = -1;
-  mat.polygonOffsetUnits = -(1 + (layer % 200));
+  mat.polygonOffsetUnits = -1;
 
   mesh.updateWorldMatrix(true, false);
   mesh.matrixWorld.decompose(_parentPos, _parentQuat, _parentScale);
@@ -1773,11 +1773,11 @@ export function setPortraitDecal(
     return;
   }
 
-  // Flat on the pitch; stack height stops z-fighting when discs overlap.
-  const yWorld = 0.12 + (layer % 200) * 0.0012;
+  // Render order handles overlaps. Stay just below the selection ring even during jumps.
+  const yWorld = .035;
   _desiredQuat.setFromAxisAngle(_xAxis, -Math.PI / 2);
   decal.quaternion.copy(_parentQuat).invert().multiply(_desiredQuat);
-  decal.position.set(0, yWorld / sy, 0);
+  decal.position.set(0, (yWorld - _parentPos.y) / sy, 0);
   decal.scale.set(size / sx, size / sy, size / sz);
 }
 

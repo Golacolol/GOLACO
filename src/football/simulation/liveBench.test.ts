@@ -1647,6 +1647,36 @@ describe("watching a live fixture", () => {
     } finally { m.dispose(); }
   });
 
+  it.each(["home","away"] as const)("keeps the shape for a routine %s midfield free kick",async side=>{
+    const m=await watchFixture();
+    try {
+      m.startPlay();
+      m.autoplay=true;
+      const team=m[side].players.filter(p=>!p.isGK);
+      for (const p of team) { p.x=10; p.z=4; }
+      const nearest=team[0];
+      nearest.x=-.91*nearest.attackSign;
+      nearest.z=0;
+      const distant=team[1];
+      distant.x=25;
+      distant.z=18;
+      const opponent=m[side==="home"?"away":"home"].players.find(p=>!p.isGK)!;
+      opponent.x=2;
+      opponent.z=1;
+      m.ball.reset(0,0);
+      m["beginRestart"]({type:"FREE_KICK",takingSide:side,ballX:0,ballZ:0});
+      expect(m["restartPrep"]?.takerId).toBe(nearest.id);
+      const marks=m["restartMarks"]!;
+      expect([...marks.values()].some(mark=>mark.wall)).toBe(false);
+      expect(marks.get(distant.id)).toMatchObject({x:25,z:18});
+      const retreat=marks.get(opponent.id)!;
+      expect(Math.hypot(retreat.x,retreat.z)).toBeGreaterThanOrEqual(9.15);
+      for(let i=0;i<60 && m.state===FootballState.FREE_KICK;i++) m.update(1/60,new InputIntent());
+      expect(m.state).not.toBe(FootballState.FREE_KICK);
+      expect(m.stats.shots).toBe(0);
+    } finally { m.dispose(); }
+  });
+
   it.each([true,false])("takes a quick free kick without snapping defenders into position, watch %s", async auto => {
     const m = await watchFixture();
     try {
@@ -2317,7 +2347,7 @@ describe("watching a live fixture", () => {
       }
       expect(rig.bodyRoot.position.y).toBeLessThan(-.32);
       expect(Math.min(rig.leftLeg.rotation.x,rig.rightLeg.rotation.x)).toBeLessThan(-1);
-      for(let i=0;i<160;i++) {
+      for(let i=0;i<70;i++) {
         match["updateSlides"](1/60);
         updatePlayerAnimation(p,1/60,i/60);
       }
