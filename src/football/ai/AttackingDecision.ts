@@ -241,7 +241,10 @@ export function decideAttack(ctx: AttackContext): AttackDecision {
   const throughT = choosePassTarget(carrier, teammates, opponents, ball, goalX - carrier.x, 0, "through", passOpts);
   // Long balls aim up the pitch — never bias toward the opposite wing.
   const longT = choosePassTarget(carrier, teammates, opponents, ball, goalX - carrier.x, 0, "long", passOpts);
-  const crossT = choosePassTarget(carrier, teammates, opponents, ball, goalX - carrier.x, -Math.sign(carrier.z || 1), "cross", passOpts);
+  const wideService=carrier.x*carrier.attackSign>24 && Math.abs(carrier.z)>8;
+  const crossT = choosePassTarget(carrier, teammates, opponents, ball,
+    goalX - carrier.x - (wideService ? 9*carrier.attackSign : 0),
+    wideService ? -carrier.z : -Math.sign(carrier.z || 1), "cross", passOpts);
 
   const forwardMate = shortT ? ((shortT.x - carrier.x) * carrier.attackSign) : 0;
   const lane = shortT ? passingLaneQuality(carrier, shortT.x, shortT.z, opponents) : 0.2;

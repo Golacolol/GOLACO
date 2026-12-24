@@ -1,3 +1,4 @@
+import { boxTargetScore } from "./BoxMovement";
 import { challengeStep } from "../players/DefensiveFootwork";
 import { readPlay } from "./PlayerPerception";
 import { clamp, dist2, dot2, normalize2, stat01 } from "../../core/math";
@@ -240,11 +241,20 @@ export function choosePassTarget(
     // Short/cross stay legal; through/long may target a barely-offside stretcher (risk).
     if (offside && passType !== "through" && passType !== "long") continue;
     if (offside && offDepth > 3.6) continue;
+    // An attacking cross needs a playable runner, even when the winger
+    // is ahead of everyone. A switch across our own box remains risky.
+    const service=passType==="cross" && passer.x*attackX>24 && Math.abs(passer.z)>8;
+    if (service && (mate.prone || mate.sliding || mate.getUpTimer || mate.slideRecoverTimer ||
+        mate.x*attackX<27 || Math.abs(mate.z)>13 || Math.abs(mate.z)>Math.abs(passer.z)-1)) continue;
+    const cutback=passType==="short" && passer.x*attackX>35 && Math.abs(passer.z)>7 &&
+      Math.abs(mate.z)<7 && mate.x*attackX>35 && (passer.x-mate.x)*attackX>=0 &&
+      passer.distTo(mate.x,mate.z)<22;
+    const box=service || cutback ? boxTargetScore(passer,mate,opponents,service) : undefined;
     // Score lanes / alignment to the same lead point executePass aims at.
     const lead =
       passType === "through" || passType === "chip"
         ? throughBallAim(passer, mate, opponents, opts?.extraLead)
-        : passLeadPoint(mate);
+        : box?.meet ?? passLeadPoint(mate);
     const dx = lead.x - passer.x;
     const dz = lead.z - passer.z;
     const distance = Math.hypot(mate.x - passer.x, mate.z - passer.z);
@@ -259,7 +269,7 @@ export function choosePassTarget(
     if (passType === "short" && Math.abs(mate.z - passer.z) > 24 && forward < 6) continue;
     if (passType === "long" && Math.abs(mate.z - passer.z) > 24 && forward < 10) continue;
     if (passType === "long" && Math.abs(mate.z - passer.z) > 18 && forward < 5) continue;
-    if (forward < (buildup ? -16 : -6)) continue;
+    if (!box && forward < (buildup ? -16 : -6)) continue;
     if (mate.distTo(own, 0) < 14) continue;
     if (towardOwnKeeper(passer, mate.x, mate.z, teammates)) continue;
     // Never square across your own box when another option exists; skip outright for non-crosses.
@@ -271,7 +281,9 @@ export function choosePassTarget(
     const alignment = (dot2(intent.x, intent.z, dir.x, dir.z) + 1) / 2;
     if (useStick && alignment < 0.16 && passType === "short") continue;
     if (useStick && alignment < 0.26 && passType !== "short") continue;
-    const laneClear = passingLaneQuality(passer, lead.x, lead.z, opponents);
+    // A lofted cross can clear a player standing in the middle of the lane.
+    const corridor = passingLaneQuality(passer, lead.x, lead.z, opponents,cutback ? box?.meet.time : 0);
+    const laneClear = service ? .4+.6*corridor : corridor;
     const width = Math.abs(mate.z - passer.z);
     const space = nearestOpp(mate, opponents);
     const role = setPieceRole(mate);
@@ -291,7 +303,7 @@ export function choosePassTarget(
     const oppositeWing =
       Math.sign(passer.z || 1) !== Math.sign(mate.z || 1) && Math.abs(passer.z) > 10 && Math.abs(mate.z) > 10;
     const flatReswitch = oppositeWing && forward < 10 && (passerWide || wing || width > 18);
-    const crossFieldSpam = width > 16 && forward < 8;
+    const crossFieldSpam = !box && width > 16 && forward < 8;
     // Reward progressive diagonals; punish flat width.
     const switchedLane =
       width > 8
@@ -356,11 +368,11 @@ export function choosePassTarget(
       // Continuous reward for clear corridors so free routes beat sticky triangles.
       (laneClear - 0.5) * (buildup ? 0.78 : 0.42) +
       switchedLane +
-      (flatReswitch ? -1.95 : 0) +
+      (!box && flatReswitch ? -1.95 : 0) +
       (crossFieldSpam ? (passType === "short" ? -1.7 : -2.35) : 0) +
-      (flatSwitch ? (progressiveSwitch ? -1.05 : passType === "short" ? -2.1 : -2.65) : 0) +
-      (oppositeWing && forward < 12 ? -1.15 : 0) +
-      (width > 14 && forward < 5 && !(role === "wide" && !oppositeWing && Math.abs(mate.z) > 16) ? -1.35 : 0) +
+      (!box && flatSwitch ? (progressiveSwitch ? -1.05 : passType === "short" ? -2.1 : -2.65) : 0) +
+      (!box && oppositeWing && forward < 12 ? -1.15 : 0) +
+      (!box && width > 14 && forward < 5 && !(role === "wide" && !oppositeWing && Math.abs(mate.z) > 16) ? -1.35 : 0) +
       // Same-side wide stretch (RB/LB/W available for a switch-out lane).
       (role === "wide" && !oppositeWing && passType === "short" && Math.abs(mate.z) > 16 && width > 8 && forward > -3 && forward < 12
         ? 0.38 + clamp((Math.abs(mate.z) - 16) / 12, 0, 0.22)
@@ -381,11 +393,11 @@ export function choosePassTarget(
           (Math.abs(mate.x) > HALF_LENGTH * 0.45 ? 0.22 : 0)
         : 0) +
       (tightPingPong ? -0.85 : 0) +
-      (acrossOwn ? -1.55 : acrossBox ? -1.35 : 0) +
+      (acrossOwn ? -1.55 : acrossBox && !box ? -1.35 : 0) +
       (cornerDump ? (passType === "short" ? -0.28 : -0.65) : 0) +
       // Low-pressure backwards / lateral dumps are not "safe football".
-      (forward < -3 && !buildup ? -0.65 : forward < -3 && buildup ? -0.35 : 0) +
-      (passType === "short" && forward < 1 && width > 10 ? -0.55 : 0) +
+      (box ? 0 : forward < -3 && !buildup ? -0.65 : forward < -3 && buildup ? -0.35 : 0) +
+      (!box && passType === "short" && forward < 1 && width > 10 ? -0.55 : 0) +
       (passType === "long"
         ? clamp(space / 10, 0, 0.22) +
           clamp(forward / 28, 0, 0.35) -
@@ -448,7 +460,7 @@ export function choosePassTarget(
     const timed = opts?.readRuns && run?.carrierId===passer.id && !run.delay && !offside && space>3 && future>.6 &&
       (run.kind==="check" ? passType==="short" : passType==="through" && mate.vx*attackX>2);
     const runBonus = timed ? .4*perception.read*future : 0;
-    const total = scored.total + visionBias + runBonus + (opts?.preferOpen && open ? 1 : 0) - .55*perception.read*Math.max(0,laneClear-future);
+    const total = scored.total + (box ? box.score*(.5+.5*perception.read) : 0) + visionBias + runBonus + (opts?.preferOpen && open ? 1 : 0) - .55*perception.read*Math.max(0,laneClear-future);
     if (total > bestScore) {
       bestScore = total;
       best = mate;

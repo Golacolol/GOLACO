@@ -73,4 +73,4 @@ export function strikeSetup(p: Player, ball: {x:number;z:number}, dx:number, dz:
     recovery:clamp(1+.24*strain+.36*weak+.12*(.7-agility)+.09*(.7-skill),.91,1.35)};
 }
 
-export type StrikeSetup = ReturnType<typeof strikeSetup>;
+export type StrikeSetup = ReturnType<typeof strikeSetup> & { service?: 'cross' | 'cutback' };

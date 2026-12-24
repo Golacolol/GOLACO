@@ -1,3 +1,7 @@
+import { boxApproach, boxTargetScore } from "./BoxMovement";
+import { passingLaneQuality } from "./PassingAI";
+import { aerialDeliveryVector, passKickVector } from "../ball/PassModel";
+import { kickBall, shapeFlight, stepBall } from "../ball/BallPhysics";
 import { clearanceContact, rescueWindow, shotBlock } from "../players/EmergencyDefence";
 import { it, expect } from "vitest";
 import { Player } from "../players/Player";
@@ -239,4 +243,63 @@ it("reads the spill sooner when scanning and accelerates towards a reachable bou
   sharp.vz=-6;
   slow.vz=5;
   expect(race([sharp,slow],.5).player.id).toBe(slow.id);
+});
+
+it("times the burst to the winger's touch and holds the offside line",()=>{
+  const wing=player("wing",40,15), runner=player("runner",35,0,95);
+  runner.facing=0;
+  wing.facing=Math.PI;
+  const ready=boxApproach(runner,wing,"near",44,[]);
+  expect(ready.burst).toBe(true);
+  expect(ready.x).toBeLessThan(44);
+  expect(boxApproach(runner,wing,"far",44,[]).z).toBeLessThan(0);
+  expect(boxApproach(runner,wing,"late",44,[]).x).toBeLessThan(ready.x);
+  const marker=player("marker",ready.x,ready.z-1);
+  expect(boxApproach(runner,wing,"near",44,[marker]).z).toBeGreaterThan(ready.z);
+  wing.facing=0;
+  wing.firstTouchTimer=.32;
+  runner.facing=Math.PI;
+  expect(boxApproach(runner,wing,"near",44,[]).burst).toBe(false);
+});
+
+it("favours a runner who reads the cross and sees it coming",()=>{
+  const wing=player("wing",40,15);
+  const runner=player("expert",40,1,95), late=player("late",40,1,35);
+  runner.facing=late.facing=0;
+  const score=boxTargetScore(wing,runner,[],true).score;
+  expect(score).toBeGreaterThan(boxTargetScore(wing,late,[],true).score);
+  runner.facing=Math.PI;
+  expect(boxTargetScore(wing,runner,[],true).score).toBeLessThan(score);
+});
+
+it.each([-1,1])("drops crosses onto a moving runner from wing %i",side=>{
+  const wing=player("wing",40,16*side);
+  const lift=[3.5,-5].map(z=>{
+    const runner=player("runner",41,z*side,90);
+    runner.vx=4;
+    runner.desiredX=46;
+    const {meet}=boxTargetScore(wing,runner,[],true);
+    expect(meet.x).toBeGreaterThan(43);
+    const kick=aerialDeliveryVector(wing.x,wing.z,.28,meet.x,meet.z,meet.time,1.9);
+    const b=Object.assign(new Ball(),{x:wing.x,y:.28,z:wing.z});
+    kickBall(b,kick.vx,kick.vz,kick.vy);
+    shapeFlight(b,side*.9,wing.distTo(meet.x,meet.z));
+    for(let i=0;i<Math.round(meet.time*60);i++) stepBall(b,1/60);
+    expect(b.vy).toBeLessThan(0);
+    expect(Math.abs(b.y-1.9)).toBeLessThan(.12);
+    expect(Math.hypot(b.x-meet.x,b.z-meet.z)).toBeLessThan(.4);
+    return kick.vy;
+  });
+  expect(lift[1]).toBeGreaterThan(lift[0]);
+});
+
+it("keeps the cutback low and anticipates a defender stepping across it",()=>{
+  const wing=player("wing",45,16), runner=player("runner",41,0);
+  const defender=player("back",40,8,85,"CB","away");
+  const {meet}=boxTargetScore(wing,runner,[defender],false);
+  const lane=()=>passingLaneQuality(wing,meet.x,meet.z,[defender],meet.time);
+  expect(lane()).toBeGreaterThan(.61);
+  defender.vx=5;
+  expect(lane()).toBeLessThan(.61);
+  expect(passKickVector(45,16,41,0,"short",false,true).vy).toBeLessThan(1.8);
 });

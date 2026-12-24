@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { HALF_WIDTH } from "./constants";
+import { Ball } from "./ball/Ball";
+import { kickBall, stepBall } from "./ball/BallPhysics";
+import { HALF_LENGTH, HALF_WIDTH } from "./constants";
 import {
   TOUCHLINE_SAFE_MARGIN,
   throwInKickVector,
@@ -39,4 +41,21 @@ describe("throw-in delivery", () => {
     const spot = throwInReceiveSpot(10, HALF_WIDTH - 0.32, 1);
     expect(Math.abs(spot.z)).toBeLessThanOrEqual(HALF_WIDTH - TOUCHLINE_SAFE_MARGIN + 0.01);
   });
+});
+
+it.each([-1,1])("keeps a charged throw near goal line %i in play from both sides",dir=>{
+  for (const side of [-1,1]) {
+    const x=dir*(HALF_LENGTH-.6), z=side*(HALF_WIDTH-.02);
+    const land=throwInLanding(x,z,x+dir*15,z-side*12,97,1);
+    const b=Object.assign(new Ball(),{x,z,y:2.08});
+    const kick=throwInKickVector(x,z,land.x,land.z,97,1,b.y);
+    kickBall(b,kick.vx,kick.vz,kick.vy);
+    for(let i=0;i<120 && b.bounceAge===Infinity;i++){
+      stepBall(b,1/60);
+      expect(Math.abs(b.x)).toBeLessThan(HALF_LENGTH);
+      expect(Math.abs(b.z)).toBeLessThan(HALF_WIDTH);
+    }
+    expect(Number.isFinite(b.bounceAge)).toBe(true);
+    expect(Math.hypot(b.x-land.x,b.z-land.z)).toBeLessThan(1);
+  }
 });

@@ -1,3 +1,4 @@
+import { boxApproach } from "./BoxMovement";
 import { pressingArc, recoveryLane, transitionRead, turnoverPress } from "./Transition";
 import { readDummy } from "../players/SkillMove";
 import { watchBall } from "../players/DefensiveFootwork";
@@ -866,33 +867,27 @@ export function updateTeamAI(
       const limit = Math.max(0,offsideLineX(them,attackSign)*attackSign,ball.x*attackSign);
       target = {x:attackSign*Math.min(third.depth,limit-1.25), z:third.z};
     }
-    let boxRun = false;
+    let boxRun = false, boxLane = false;
     if (wideAttack && !p.hasBall && !extras?.setPiece) {
       const role = classifyFootballRole(p);
       const side = Math.sign(ball.z);
       const farWing = (role === "W" || role === "WM") && p.anchorZ * side < 0;
       const near = central[0] === p;
-      const depth = Math.max(line - 0.9, ball.x * attackSign - 0.5);
-      const weight = clamp((ball.x * attackSign - 24) / 10, 0, 1) * width;
-      if (p === trailer) {
-        // Hold outside the box until the winger reaches the byline.
-        const arrival = clamp((ball.x*attackSign - 36)/9, 0, 1);
-        const lane = -side * (.7 + 1.15 * (1-arrival));
-        target.x += (attackSign*Math.min(depth,32+arrival*(6+aw*2))-target.x)*weight;
-        target.z += (lane-target.z)*weight;
-        boxRun = weight > .55 && arrival > .25;
-      } else if (near || farWing || role === "CF" || role === "AM") {
-        boxRun = weight > .55;
-        const runX = role === "AM" ? 35 + 4 * penetration : near ? 46 : farWing ? 42 + 3 * penetration : 43;
-        const runZ = role === "AM" ? 1 : near ? 3.8 : farWing ? -7.5 + 2 * penetration : -2.2;
-        target.x += (attackSign * Math.min(depth, runX) - target.x) * weight;
-        target.z += (side * runZ - target.z) * weight;
+      const lane=p===trailer ? "late" : near ? "near" : farWing ? "far"
+        : role==="CF" || role==="AM" ? "centre" : null;
+      if (lane && onBall) {
+        const weight=clamp((ball.x*attackSign-24)/10,0,1)*width;
+        const approach=boxApproach(p,onBall,lane,legalDepth,them);
+        target.x+=(approach.x-target.x)*weight;
+        target.z+=(approach.z-target.z)*weight;
+        boxRun=weight>.55 && approach.burst;
+        if(weight>.55) boxLane=true;
       }
     }
     // Trail a progressive pass in a separate lane while the receiver turns.
     // Leave the holding midfielder and centre-backs behind the play.
     const follow = p.followPass;
-    const joining = follow && p !== trailer && !breakForward && !thirdRun && !boxRun && !defending && !p.hasBall &&
+    const joining = follow && p !== trailer && !breakForward && !thirdRun && !boxLane && !defending && !p.hasBall &&
       !["CB","DM","GK"].includes(classifyFootballRole(p)) && p.energy.value > .2;
     if (joining) {
       const depth = Math.max(0,offsideLineX(them,attackSign)*attackSign,ball.x*attackSign);
@@ -906,7 +901,7 @@ export function updateTeamAI(
     if (p.hasBall && p.reception && p.firstTouchTimer > 0 && !extras?.setPiece) {
       target = {x:p.x+p.reception.x*2.4, z:p.z+p.reception.z*2.4};
     }
-    const run = p.supportRun && !joining && !breakForward && !thirdRun && !boxRun && !p.hasBall;
+    const run = p.supportRun && !joining && !breakForward && !thirdRun && !boxLane && !p.hasBall;
     if (run) target=runTarget(p,legalDepth);
     const mark = marks?.get(p);
     if (mark) {
@@ -1028,10 +1023,10 @@ export function updateTeamAI(
     // A player still tracking back needs to check, plant and reverse first.
     const redirect=response && (defending ? -1 : 1)*dx*attackSign>1;
     const launch=redirect ? response.drive : 1;
-    const preparing = (run && (p.supportRun?.delay ?? 0)>0) || launch<.35;
+    const preparing = (boxLane && !boxRun) || (run && (p.supportRun?.delay ?? 0)>0) || launch<.35;
     movePlayer(p, dt, dx, dz, !preparing && (wantSprint || fbLag > 10), shield || jockey, {
       // Open the hips towards the channel while the head watches the ball.
-      facingHints: preparing
+      facingHints: boxLane && !boxRun && dist<3 ? [watchBall(p,ball)] : preparing
         ? [{dirX:dx,dirZ:dz,priority:55}]
         : jockey && mark ? [markingStance(p,mark,ball)]
         : (run && p.supportRun?.kind==="check" && dist<2.5)

@@ -234,12 +234,13 @@ export function passKickVector(
   toZ: number,
   passType: PassType,
   bounceToFeet = false,
+  cutback = false,
 ): { vx: number; vz: number; vy: number; t: number } {
   const dx = toX - fromX;
   const dz = toZ - fromZ;
   const dist = Math.max(1, Math.hypot(dx, dz));
   const t = passFlightTime(dist, passType);
-  const vy = passLoftVy(dist, passType, t);
+  const vy = cutback ? Math.min(1.7,1.05+.03*dist) : passLoftVy(dist, passType, t);
   const mag = solvePassGroundSpeed(dist, vy, bounceToFeet ? "short" : passType, t);
   const vx = (dx / dist) * mag;
   const vz = (dz / dist) * mag;
@@ -289,4 +290,20 @@ export function scorePassCandidate(params: {
     tactical: params.tactical,
     total,
   };
+}
+
+/** Solve a cross or throw to a chosen contact height before the bounce,
+ * using the same drag and backspin as the live ball. */
+export function aerialDeliveryVector(fromX:number,fromZ:number,startY:number,toX:number,toZ:number,
+  time:number,contactY:number) {
+  const dx=toX-fromX, dz=toZ-fromZ, distance=Math.max(.1,Math.hypot(dx,dz));
+  const steps=Math.round(time*60), dt=1/60;
+  let speed=distance/time, lift=(contactY-startY)/time+.5*BALL_GRAVITY*time;
+  for(let i=0;i<4;i++) {
+    const b={x:0,y:startY,z:0,vx:speed,vy:lift,vz:0,spinX:clamp(lift/10,0,.85),spinY:0};
+    for(let j=0;j<steps;j++) stepBall(b,dt);
+    speed=clamp(speed+(distance-b.x)/time,0,39);
+    lift=clamp(lift+(contactY-b.y)/time,2.2,18);
+  }
+  return {vx:dx*speed/distance,vz:dz*speed/distance,vy:lift,t:time};
 }

@@ -2422,6 +2422,36 @@ describe("watching a live fixture", () => {
     } finally { match.dispose(); }
   });
 
+  it.each(["square","cross"])("finds the spare attacker with a %s ball",async kind=>{
+    const m=await watchFixture();
+    try {
+      m.startPlay();
+      m.state=FootballState.AUTOPLAY;
+      m["clearOwner"]();
+      const st=m.home.players.find(p=>p.position==="ST" || p.slot.includes("ST"))!;
+      const runner=m.home.players.find(p=>p!==st && !p.isGK)!;
+      const dir=st.attackSign, goal=st.oppGoalX();
+      for(const p of m.allPlayers()) Object.assign(p,{x:goal-28*dir,z:24,vx:0,vz:0});
+      Object.assign(m.away.gk(),{x:goal-dir,z:1});
+      Object.assign(m.away.players.find(p=>!p.isGK)!,{x:goal-6*dir,z:1.8});
+      Object.assign(st,{x:goal-10*dir,z:kind==="square"?3:16,facing:Math.PI,firstTouchTimer:0});
+      Object.assign(runner,{x:goal-10*dir,z:-4});
+      m.ball.reset(st.x,st.z);
+      m.possessing=st;
+      m.possessionTime=2;
+      if(kind==="square") {
+        m["thinkAttack"](st,.35);
+        expect(m.stats.shortPasses).toBe(1);
+      } else {
+        m["quickPass"](st,Object.assign(new InputIntent(),{pass:true,quickPass:1,loftedPass:true,moveZ:-1,passHold:.65}));
+        expect(m.longPassLanding?.cross).toBe(true);
+        expect(st.strikeSetup?.service).toBe("cross");
+      }
+      expect(m.passTargetId).toBe(runner.id);
+      expect(m.ball.vz).toBeLessThan(0);
+    } finally { m.dispose(); }
+  });
+
   it("plays a short cutback to the free runner and ignores the offside striker", async () => {
     const match = await watchFixture();
     try {

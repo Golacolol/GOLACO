@@ -273,8 +273,10 @@ function strikePose(p,r,kind,effort,progress,loading){
   const strain=setup?.strain??0
   const turn=setup?.turn??0
   const placed=setup?.placed
+  const sweep=setup?.service==='cross' ? 1-strain*.45 : 0
+  const square=setup?.service==='cutback'
   const arc=(1+.18*style-.13*weak)*(placed?.76:1)*(1-.16*strain)
-  const open=placed?.62:kind==='shot'?.09+.055*placement:kind==='loft'?.39-.09*delivery:.88-.11*delivery
+  const open=square ? .98 : placed?.62:kind==='shot'?.09+.055*placement:kind==='loft'?.39-.09*delivery:.88-.11*delivery
   const pass=kind==='pass', loft=kind==='loft', side=right?1:-1
   const t=progress
   const weight=loading ? fr.smoothstep(effort,0,.38) : 1-fr.smoothstep(t,.48,1)
@@ -282,8 +284,8 @@ function strikePose(p,r,kind,effort,progress,loading){
   const wind=loading ? effort : 0
   const mix=(a,b)=>fr.lerp(a,b,weight)
   const push=(pass ? .19 : loft ? .49 : .68)*(.45+.55*effort)*arc
-  const lean=(loft?-.07:pass?.10:.14+.12*effort)+.035*style-.025*weak
-  const twist=turn*(.18+.25*follow)+side*((pass?.21:.38)*wind*arc-(.08+push*.55)*follow+.055*weak)
+  const lean=(square ? .19 : loft?-.07:pass?.10:.14+.12*effort)+.035*style-.025*weak
+  const twist=turn*(.18+.25*follow)+side*((pass?.21:.38)*wind*arc-(.08+push*.55+.13*sweep)*follow+.055*weak)
   r.torso.rotation.x=mix(r.torso.rotation.x,lean)
   r.torso.rotation.y=mix(r.torso.rotation.y,twist)
   r.torso.rotation.z=mix(r.torso.rotation.z,side*(.09+.06*effort))
@@ -302,13 +304,13 @@ function strikePose(p,r,kind,effort,progress,loading){
     leg.rotation.x=mix(leg.rotation.x,pitch)
     calf.rotation.x=mix(calf.rotation.x,bend)
     const reach=setup ? fr.clamp((setup.across-sign*.15)*1.2,-.34,.34)*(1-follow) : 0
-    leg.rotation.z=mix(leg.rotation.z,swing?sign*(.11*wind-.08*follow)+reach+turn*.24*follow:-sign*.064)
+    leg.rotation.z=mix(leg.rotation.z,swing?sign*(.11*wind-(.08+.16*sweep)*follow)+reach+turn*.24*follow:-sign*.064)
     foot.rotation.x=mix(foot.rotation.x,swing?(pass?.08:loft?-.12:.31)-.57*wind:-pitch-bend)
     foot.rotation.y=mix(foot.rotation.y,swing?sign*open:-sign*(.055+.045*weak))
     foot.rotation.z=mix(foot.rotation.z,-leg.rotation.z)
     const arm=r[name+'Arm']
     arm.rotation.x=mix(arm.rotation.x,(swing?1:-1)*(.58*follow-.42*wind))
-    arm.rotation.z=mix(arm.rotation.z,sign*(.23+(swing?.22:.54+.15*weak)*effort+.23*strain))
+    arm.rotation.z=mix(arm.rotation.z,sign*(.23+(swing?.22:.54+.15*weak)*effort+.23*strain+(swing ? 0 : .28*sweep*follow)))
     r[name+'Fore'].rotation.x=mix(r[name+'Fore'].rotation.x,-.47-.21*effort)
   }
 }

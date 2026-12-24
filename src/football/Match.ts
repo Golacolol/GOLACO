@@ -1,3 +1,4 @@
+import { boxMeeting, boxTargetScore } from "./ai/BoxMovement";
 import { advanceSkill, startSkill } from "./players/SkillMove";
 import { cushionPass, dropToFeet, readBodyPass, type BodyTouch } from "./ball/BodyControl";
 import { finishContact, finishImpulse, overheadSpace, planFinish, plantTravel } from "./ball/AerialFinish";
@@ -106,7 +107,7 @@ import {
   resolveAerialDuel,
   shouldHeaderContest,
 } from "./ball/AerialContest";
-import { computePassError, holdPowerCurve, passKickVector, type PassType } from "./ball/PassModel";
+import { aerialDeliveryVector, computePassError, holdPowerCurve, passKickVector, type PassType } from "./ball/PassModel";
 import {
   bodyAlignment,
   facingKickFloor,
@@ -282,7 +283,7 @@ export class Match {
   autoplay: boolean;
   shotTarget: { x: number; y: number } | null = null;
   passTargetId: string | null = null;
-  longPassLanding: { x: number; z: number } | null = null;
+  longPassLanding: { x: number; z: number; cross?: boolean } | null = null;
   passVector: { x: number; z: number } | null = null;
   shootCharge = 0;
   private passCharge = 0;
@@ -2750,7 +2751,13 @@ export class Match {
 
   private quickPass(passer: Player, intent: InputIntent): boolean {
     if (!intent.quickPass) return false;
-    const target = quickPassTarget(passer, this.teamOf(passer).players, this.opponentsOf(passer),
+    // The touch loft control doubles as a cross when aimed into the box.
+    const inward = -Math.sign(passer.z)*intent.moveZ;
+    const service = intent.loftedPass && intent.quickPass>0 && !passer.isGK &&
+      passer.x*passer.attackSign>24 && Math.abs(passer.z)>8 && inward>.25
+      ? choosePassTarget(passer,this.teamOf(passer).players,this.opponentsOf(passer),this.ball,
+          intent.moveX,intent.moveZ,"cross") : null;
+    const target = service ?? quickPassTarget(passer, this.teamOf(passer).players, this.opponentsOf(passer),
       this.ball.x, intent.quickPass, intent.moveZ, loftRange(intent));
     if (!target && intent.loftedPass) {
       this.executePass(passer, null, intent, "long", normalize2(passer.attackSign, intent.moveZ));
@@ -2763,7 +2770,7 @@ export class Match {
     const dir = normalize2(target.x - passer.x, target.z - passer.z);
     this.passTargetId = target.id;
     this.passVector = dir;
-    this.executePass(passer, target, intent, intent.loftedPass ? "long" : "short", dir);
+    this.executePass(passer, target, intent, service ? "cross" : intent.loftedPass ? "long" : "short", dir);
     if (this.autoplay) this.toast(`${passer.displayName} → ${target.displayName}`);
     return true;
   }
@@ -3292,17 +3299,39 @@ export class Match {
       goalDepth < 17 && Math.abs(passer.z) > 7 && Math.abs(passer.z) < 23;
     const split = shooting && distGoal > 14 && distGoal < 25 && !gkClose &&
       (!clearChance.laneClear || distGoal > 18);
-    if ((wideDelivery || split) && passer.firstTouchTimer < .1) {
+    // A striker can still square the ball after the box shot deadline.
+    // Compare actual shooting lanes, including when the keeper commits.
+    const square = isStriker(passer) && !wideDelivery && distGoal<23 && distGoal>4 &&
+      this.possessionTime > .38-.22*stat01(passer.attrs.vision) &&
+      (!clearChance.laneClear || gkClose || Math.abs(passer.z)>3 || this.pressure>.48);
+    if ((wideDelivery || split || square) && passer.firstTouchTimer < .1) {
       const opponents = this.opponentsOf(passer);
       const line = offsideLineX(opponents.filter(o => !o.sentOff), attackDir) * attackDir;
       const limit = Math.max(this.ball.x * attackDir, line);
       const free = this.teamOf(passer).players.filter(p =>
-        p !== passer && !p.isGK && !p.sentOff && !p.sliding && Math.abs(p.z) < 7 &&
-        p.x * attackDir <= limit && p.distTo(goalX, 0) < Math.min(14, distGoal - (wideDelivery ? 2 : 4)) &&
-        p.distTo(passer.x, passer.z) < 21 &&
-        !opponents.some(o => !o.sentOff && o.distTo(p.x, p.z) < 1.9) &&
-        passingLaneQuality(passer, p.x, p.z, opponents) > .61
-      ).sort((a,b) => a.distTo(goalX,0) - b.distTo(goalX,0))[0];
+        p !== passer && !p.isGK && !p.sentOff && !p.sliding && !p.prone && !p.getUpTimer &&
+        !p.slideRecoverTimer && Math.abs(p.z)<7 && p.x*attackDir<=limit &&
+        p.distTo(goalX,0)<(wideDelivery ? Math.min(17,distGoal+1) : square ? Math.min(16,distGoal+3) : Math.min(14,distGoal-4)) &&
+        p.distTo(passer.x,passer.z)<21 && !opponents.some(o=>!o.sentOff && o.distTo(p.x,p.z)<1.9))
+        .map(p=>{
+          if (!wideDelivery && !square) return {p, score:-p.distTo(goalX,0),
+            lane:passingLaneQuality(passer,p.x,p.z,opponents), space:Infinity};
+          const {meet,score,space}=boxTargetScore(passer,p,opponents,false);
+          const lane=passingLaneQuality(passer,meet.x,meet.z,opponents,meet.time);
+          if (square) {
+            const chance=clearChanceOpportunity(p,opponents);
+            const better= !clearChance.laneClear || (gkClose && chance.gkExposed) ||
+              chance.quality>clearChance.quality+.1 ||
+              (Math.abs(passer.z)-Math.abs(p.z)>2.5 && p.distTo(goalX,0)<distGoal);
+            if (!better || !chance.laneClear || passer.distTo(p.x,p.z)<3 ||
+                (this.ball.lastTouchId===p.id && this.possessionTime<.65)) {
+              return {p,score:0,lane:0,space};
+            }
+          }
+          return {p,score:score+lane,lane,space};
+        })
+        .filter(row=>row.lane>.61 && row.space>1.55)
+        .sort((a,b)=>b.score-a.score)[0]?.p;
       if (free) {
         action = "PASS";
         passTarget = free;
@@ -3396,7 +3425,7 @@ export class Match {
       return;
     }
     if (quickReturn && this.combination?.runner === passTarget && passType === "short") fakeBase.quickPass = 1;
-    if (boxPass) fakeBase.quickPass = wideDelivery ? -1 : 1;
+    if (boxPass) fakeBase.quickPass = wideDelivery || (passTarget && (passTarget.x-passer.x)*attackDir<0) ? -1 : 1;
     this.executePass(passer, passTarget, fakeBase, passType, dir);
     if (passTarget && isBackwardPass(passer, passTarget.x, passTarget.z)) {
       passer.giveAndGoTimer = Math.max(passer.giveAndGoTimer, isStriker(passer) ? 2.45 : 2.1);
@@ -3709,6 +3738,13 @@ export class Match {
     }
     let distance =
       target ? passer.distTo(target.x, target.z) : delivery === "long" || delivery === "cross" ? 28 : 14;
+    const wideService=!openingKick && target!==null && !passer.isGK && !target.isGK &&
+      passer.x*passer.attackSign>24 && Math.abs(passer.z)>7 && Math.abs(target.z)<13 &&
+      target.x*passer.attackSign>27;
+    const cross=wideService && delivery==="cross";
+    const cutback=target!==null && wideService && delivery==="short" && passer.x*passer.attackSign>35 &&
+      (passer.x-target.x)*passer.attackSign>=0 && Math.abs(target.z)<7 && distance<22;
+    const meeting=target && (cross || cutback) ? boxMeeting(passer,target,cross) : undefined;
     // Distance-based long: ground "shorts" beyond ~22m should loft and count as long outlets.
     if (delivery === "short" && distance >= 22) delivery = "long";
     else if (delivery === "through" && distance >= 28 && !intent.through) delivery = "long";
@@ -3754,8 +3790,13 @@ export class Match {
       destX = space.x;
       destZ = space.z;
     }
+    if (meeting) {
+      destX=meeting.x;
+      destZ=meeting.z;
+      distance=passer.distTo(destX,destZ);
+    }
     // A longer loft leads the receiver further and widens the delivery error.
-    const range = openingKick ? 0 : loftRange(intent);
+    const range = openingKick ? 0 : loftRange(intent)*(cross ? .24 : 1);
     const dx=destX+dir.x*7*range-passer.x, dz=destZ+dir.z*7*range-passer.z;
     const setup=openingKick || passer.isGK ? undefined :
       strikeSetup(passer,this.ball,dx,dz,delivery,press,intent.firstTimeAge!==undefined);
@@ -3808,7 +3849,10 @@ export class Match {
     // bounce at the receiver left almost all the pace on the ball at contact.
     const wideOutlet = passer.isGK && target && isFullBackOutlet(target) &&
       delivery === "long" && distance < 46;
-    const kick = passKickVector(this.ball.x, this.ball.z, destX, destZ, delivery, !!wideOutlet);
+    const kick = cross && meeting && target
+      ? aerialDeliveryVector(this.ball.x,this.ball.z,this.ball.y<.25 ? .28 : this.ball.y,
+          destX,destZ,meeting.time,(target.height||1.82)+.08)
+      : passKickVector(this.ball.x, this.ball.z, destX, destZ, delivery, !!wideOutlet, cutback);
     const strengthScale = strengthKickScale(passer.attrs.strength);
     // Kick is already calibrated to stepBall — only apply small error/strength, not mode speed mul
     // (mode mul was undershooting catchable arrivals after the solver).
@@ -3835,7 +3879,8 @@ export class Match {
     passer.kickSwingRight = right;
     const effort=clamp(Math.hypot(this.ball.vx,this.ball.vz)/27,.16,1);
     const duration=setup ? (loftVy>3 ? .45 : .3+.11*effort)*setup.recovery : .48;
-    passer.strike(duration, loftVy > 3 ? "loft" : "pass", effort,setup);
+    passer.strike(duration, loftVy > 3 ? "loft" : "pass", effort,
+      setup && meeting ? {...setup,service:cross ? "cross" : "cutback"} : setup);
     passer.firstTouchTimer = Math.max(passer.firstTouchTimer, 0.12);
     // Release window: the ball is leaving the boot, so a marker standing on the passer cannot
     // vacuum it up in the very first frames (a lane-block still happens once it travels on).
@@ -3891,7 +3936,7 @@ export class Match {
       (target.x-passer.x)*passer.attackSign > 1 && delivery !== "cross"
       ? {x:passer.x, z:passer.z, remaining:2.25} : null;
     passer.giveAndGoTimer = this.combination ? 2.6 : returnDist >= 10 ? 1.55 : 0.35;
-    this.longPassLanding = { x: destX, z: destZ };
+    this.longPassLanding = cross ? {x:destX,z:destZ,cross:true} : {x:destX,z:destZ};
     this.passVector = normalize2(kick.vx, kick.vz);
     this.throughRunner = passType === "through" && !openingKick ? target : null;
     this.passTargetId = target?.id ?? null;
@@ -4919,6 +4964,10 @@ export class Match {
     const predicted = this.ball.y > 0.7 ? predictLanding(this.ball) : null;
     const marker = this.longPassLanding;
     let landing = this.setPieceDelivery?.kind === "CORNER" && marker ? marker : predicted ?? marker;
+    // Meet the descending cross before the first bounce. A missed header
+    // releases the runner to chase the live ball, including underhit balls.
+    const crossing=marker?.cross && this.incomingAerial && this.ball.bounceAge===Infinity && (this.ball.vy>0 || this.ball.y>1.35);
+    if (crossing) landing=marker;
     // Dying / underhit services: chase the live ball, not a stale ahead marker (FB leave-ball).
     if (settled || (!predicted && ballSpd < 5.5 && this.ball.y < 1.05)) {
       landing = { x: this.ball.x, z: this.ball.z };
@@ -4955,7 +5004,9 @@ export class Match {
       const sprint = designated || primary.d > 6 || settled || ballSpd < 3.5;
       movePlayer(primary.p, dt, landing.x - primary.p.x, landing.z - primary.p.z, sprint, false, {
         ...moveEx,
-        speedMul: (moveEx.speedMul ?? 1) * (designated || settled ? 1.02 : 0.94),
+        facingHints:crossing && primary.d<2.4 ? [watchBall(primary.p,this.ball)] : undefined,
+        speedMul: (moveEx.speedMul ?? 1) * (designated || settled ? 1.02 : 0.94) *
+          (crossing ? clamp(primary.d/1.65,.15,1) : 1),
         accelMul: (moveEx.accelMul ?? 1) * (designated || settled ? 1.12 : 0.88),
       });
     }
@@ -4963,7 +5014,7 @@ export class Match {
     const secondary = candidates.find((c) => c.p.id !== primary.p.id);
     if (secondary && (this.ball.y > 1.2 || this.incomingAerial || cornerDelivery)) {
       skip.add(secondary.p.id);
-      const farZ = landing.z + Math.sign(secondary.p.anchorZ - landing.z || 1) * 6.5;
+      const farZ = crossing ? (landing.z>0 ? -4.8 : 4.8) : landing.z + Math.sign(secondary.p.anchorZ - landing.z || 1) * 6.5;
       secondary.p.desiredX = landing.x - passer.attackSign * 2.5;
       secondary.p.desiredZ = clamp(farZ, -HALF_WIDTH + 3, HALF_WIDTH - 3);
       const moveEx = this.moveExtras();
@@ -6013,10 +6064,11 @@ export class Match {
         : this.ball.z + inward * Math.min(12, maxR * 0.45);
       const land = throwInLanding(this.ball.x, this.ball.z, aimX, aimZ, taker.attrs.strength, hold01);
       const landZ = clampInboundZ(land.z, TOUCHLINE_SAFE_MARGIN);
-      const kick = throwInKickVector(this.ball.x, this.ball.z, land.x, landZ, taker.attrs.strength, hold01);
+
       // Start collision checks at the line as the ball leaves the hands.
       this.ball.z = -inward*(HALF_WIDTH-.02);
       this.ball.y = taker.height + .13;
+      const kick = throwInKickVector(this.ball.x, this.ball.z, land.x, landZ, taker.attrs.strength, hold01, this.ball.y);
       kickBall(this.ball, kick.vx, kick.vz, kick.vy);
       this.passTargetId = target?.id ?? null;
       this.longPassLanding = { x: land.x, z: landZ };
