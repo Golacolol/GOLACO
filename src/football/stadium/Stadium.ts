@@ -87,7 +87,7 @@ export class Stadium {
     this.ads = new AdvertisingBoards(ads,record.pitchLength,record.pitchWidth);
     this.group.add(this.ads.group);
     this.crowd = new Crowd(
-      record.crowdSections,
+      record.id==="kassam_stadium" ? record.crowdSections.filter(s=>s.stand!=="west") : record.crowdSections,
       record.crowdDensity,
       hexColor(homeColor),
       hexColor(awayColor),
@@ -131,7 +131,7 @@ export class Stadium {
         if (sides.length) this.cuts.push({object,sides});
       }
     }
-    this.architecture = venueArchitecture(record.id);
+    this.architecture = venueArchitecture(record.id,record.standConfiguration==="deluxe");
     for (const feature of this.architecture) {
       this.group.add(feature.object);
       if (feature.sides.length) this.cuts.push(feature);
@@ -261,6 +261,8 @@ export class Stadium {
     const steel = new THREE.MeshStandardMaterial({ color: 0x3a4046, roughness: 0.4, metalness: 0.3 });
     if (record.standConfiguration === "none") return;
 
+    const profile=grounds[record.id];
+    const trim=profile ? new THREE.MeshStandardMaterial({color:profile.trim,roughness:.6}) : greenSeat;
     const terracedStand = (
       w: number,
       rows: number,
@@ -285,7 +287,7 @@ export class Stadium {
       const rowRise = opts?.rowRise ?? 0.58;
       const wall = opts?.cladding ?? conc;
       const roofMat = opts?.roofMetal ?? zinc;
-      const fasciaMat = opts?.fascia ?? greenSeat;
+      const fasciaMat = opts?.fascia ?? trim;
       const mayflower = record.id === "home_park" && rot === 0;
       const canopyWidth = mayflower ? 73 : w;
       for (let r = 0; r < rows; r++) {
@@ -407,13 +409,21 @@ export class Stadium {
     terracedStand(94, 14, 0, HALF_WIDTH + 8.6, 0, greenSeat);
     terracedStand(98, 18, 0, -HALF_WIDTH - 8.4, Math.PI, greenSeat);
     terracedStand(64, 16, HALF_LENGTH + 8.4, 0, Math.PI / 2, greenSeat);
-    terracedStand(64, 16, -HALF_LENGTH - 8.4, 0, -Math.PI / 2, greenSeat);
+    if(record.id!=="kassam_stadium") {
+      terracedStand(64, 16, -HALF_LENGTH - 8.4, 0, -Math.PI / 2, greenSeat);
+    } else {
+      const boundary=new THREE.Mesh(new THREE.BoxGeometry(.25,3.1,76),trim);
+      boundary.name="Kassam west boundary";
+      boundary.position.set(-HALF_LENGTH-11,1.55,0);
+      this.group.add(boundary);
+    }
 
     const corner = new THREE.Mesh(new THREE.BoxGeometry(16, 11, 16), conc);
     for (const [x, z] of [
       [HALF_LENGTH + 12, -HALF_WIDTH - 12],
       [-HALF_LENGTH - 12, -HALF_WIDTH - 12],
     ] as const) {
+      if(record.id==="kassam_stadium" && x<0) continue;
       const c = corner.clone();
       c.position.set(x, 5.5, z);
       this.group.add(c);

@@ -299,10 +299,12 @@ export class MainMenu {
       if (venue) venues.set(id,venue);
     }
     // Use the season's actual clubs, retaining the existing favourites and dial order.
-    for (const team of db.teams.values()) {
-      if (team.league!=="PREMIER_LEAGUE") continue;
-      const ground=db.stadiums?.get(team.defaultStadiumId);
-      if (ground) venues.set(ground.id,ground);
+    for (const league of ["PREMIER_LEAGUE","CHAMPIONSHIP","LEAGUE_ONE"]) {
+      for (const team of db.teams.values()) {
+        if (team.league!==league) continue;
+        const ground=db.stadiums?.get(team.defaultStadiumId);
+        if (ground) venues.set(ground.id,ground);
+      }
     }
     venues.set(club.matchGround.id,club.matchGround);
     this.bindMatchDials([...venues.values()],club.matchGround.id,club.venueOverride);

@@ -54,7 +54,7 @@
       "trim": "#111111",
       "numberColor": "#FFFFFF"
     },
-    "defaultStadiumId": "home_park",
+    "defaultStadiumId": "oakwell",
     "defaultFormation": "4-4-2",
     "league": "LEAGUE_ONE",
     "awayKit": {

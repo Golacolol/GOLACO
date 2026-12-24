@@ -279,7 +279,7 @@ function main() {
   const argyle = teams.find((t) => t.id === "plymouth_argyle_current");
   if (argyle) argyle.league = "LEAGUE_ONE";
   const barnsley = teams.find((t) => t.id === "barnsley_current");
-  if (barnsley) barnsley.league = "LEAGUE_ONE";
+  if (barnsley) Object.assign(barnsley,{ league:"LEAGUE_ONE", defaultStadiumId:"oakwell" });
 
   const existingTeamIds = new Set(teams.map((t) => t.id));
   const existingPlayerIds = new Set(players.map((p) => p.id));

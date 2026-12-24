@@ -1,4 +1,4 @@
-import { premierArchitecture } from "./PremierGrounds";
+import { leagueArchitecture } from "./PremierGrounds";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { StandSide } from "./HomePark";
@@ -10,7 +10,7 @@ const ivory=0xe8ecef, steel=0x718697, red=0xbd2531;
 
 /** Scale the landmark structures to the existing playable bowl. Split each
  * roof into camera-clippable sections, batching its steelwork by finish. */
-export function venueArchitecture(id:string):Feature[] {
+export function venueArchitecture(id:string,deluxe=true):Feature[] {
   const features:Feature[]=[];
   function section(name:string,sides:StandSide[],build:(add:(g:THREE.BufferGeometry,colour:number)=>void,
     beam:(a:THREE.Vector3,b:THREE.Vector3,r:number,colour:number)=>void)=>void) {
@@ -39,7 +39,7 @@ export function venueArchitecture(id:string):Feature[] {
     features.push({object,sides});
   }
 
-  premierArchitecture(id,section);
+  leagueArchitecture(id,section,deluxe);
   if(id==="wembley") {
     section("Wembley lattice arch",["north"],(_,beam)=>{
       function point(i:number,k:number){

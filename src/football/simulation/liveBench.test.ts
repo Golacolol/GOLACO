@@ -755,7 +755,11 @@ describe("watching a live fixture", () => {
           expect(mat.clippingPlanes?.every(p => p.normal.y > 0)).toBe(true);
           if(grounds[id]){
             expect(stadium.record.id).toBe(id);
-            for(const label of grounds[id].ends) expect(stadium.group.getObjectByName(label)).toBeTruthy();
+            for(const label of grounds[id].ends) if(label) expect(stadium.group.getObjectByName(label)).toBeTruthy();
+            if(id==="kassam_stadium"){
+              expect(stadium.group.getObjectByName("Kassam west boundary")).toBeTruthy();
+              expect(stadium.crowd.sections.some(s=>s.mesh.userData.sides.includes("west"))).toBe(false);
+            }
             stadium.syncRoofVisibility(new THREE.Vector3(0,100,0),true,true);
             expect(roof.visible).toBe(false);
             stadium.syncRoofVisibility(new THREE.Vector3(0,100,0),true,false);

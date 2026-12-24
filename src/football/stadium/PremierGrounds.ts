@@ -1,9 +1,10 @@
+import { leagueGrounds } from "./LeagueGrounds";
 import * as THREE from "three";
 import type { StandSide } from "./HomePark";
 
 type Design = "bow" | "gable" | "posts" | "fold" | "arch" | "truss" | "portal" |
   "brace" | "dock" | "cottage" | "wave" | "ridge" | "cable" | "gallery" | "halo";
-type Ground = {
+export type Ground = {
   seats:number; trim:number; roof:Design; landmark:string;
   ends:[string,string]; rise:number; bays:number;
 };
@@ -11,6 +12,7 @@ type Ground = {
 // Authored against the game's shared bowl. The host ground keeps its colours
 // when a neutral match or a classic side uses it.
 export const grounds:Record<string,Ground> = {
+  ...leagueGrounds,
   emirates_stadium:{seats:0xc52130,trim:0x99162b,roof:"bow",landmark:"Emirates curved girders",ends:["NORTH BANK","CLOCK END"],rise:6,bays:16},
   villa_park:{seats:0x771c40,trim:0x682038,roof:"gable",landmark:"Villa Park brick pediment",ends:["HOLTE END","NORTH STAND"],rise:7,bays:12},
   vitality_stadium:{seats:0xc62b34,trim:0x202428,roof:"posts",landmark:"Vitality corner lights",ends:["NORTH STAND","SOUTH STAND"],rise:2,bays:10},
@@ -37,17 +39,18 @@ type Section = (name:string,sides:StandSide[],build:Build)=>void;
 const V=THREE.Vector3;
 const ivory=0xe7edf0, steel=0x778897, glass=0x537384, brick=0x974e3b;
 
-export function premierArchitecture(id:string,section:Section){
+export function leagueArchitecture(id:string,section:Section,deluxe:boolean){
   const g=grounds[id];
   if(!g) return;
   const {roof,rise,trim,bays}=g;
   for(const side of ["north","east","west","south"] as const){
     const end=side==="west" || side==="east";
     const sign=side==="west" || side==="north"?-1:1;
-    const half=end?37:55;
-    const front=end?59:40;
-    const depth=side==="south"?13:end?23:27;
-    const base=end?20.3:side==="north"?22.8:12.6;
+    if(side==="west" && !g.ends[0]) continue;
+    const half=deluxe ? (end?37:55) : end?32:side==="north"?49:47;
+    const front=deluxe ? (end?59:40) : end?57:38.6;
+    const depth=deluxe ? (side==="south"?13:end?23:27) : end?19:side==="north"?21:17;
+    const base=deluxe ? (end?20.3:side==="north"?22.8:12.6) : end?16:side==="north"?17.2:14.9;
     const point=(u:number,y:number,d:number)=>end
       ? new V(sign*(front+d),base+y,u) : new V(u,base+y,sign*(front+d));
     section(g.landmark,[side],(add,beam)=>{
@@ -79,7 +82,7 @@ export function premierArchitecture(id:string,section:Section){
         beam(a,b,roof==="halo"?.68:.32,roof==="truss"?trim:ivory);
         beam(a,rear,.16,steel);
         beam(a,point(x,0,2),.13,ivory);
-        if(roof==="fold" || roof==="wave" || roof==="ridge" || roof==="halo" || roof==="dock"){
+        if(id==="kirklees_stadium" || id==="toughsheet_community_stadium" || roof==="fold" || roof==="wave" || roof==="ridge" || roof==="halo" || roof==="dock"){
           // Visible from above. Keep the seams proud of the panels and batch
           // these indexed surfaces separately from the textured box geometry.
           const lip=roof==="halo" ? 4 : 2;
@@ -106,6 +109,15 @@ export function premierArchitecture(id:string,section:Section){
           beam(point(x,0,2),b,.16,ivory);
           beam(a,point(x+span,0,2),.13,steel);
           if(roof==="bow") beam(point(x,h,depth-2),point(x+span,next,depth-2),.36,ivory);
+          if(id==="kirklees_stadium" || id==="toughsheet_community_stadium"){
+            beam(a,point(x,h,depth-2),.17,ivory);
+            if(i===0 || i===bays-1){
+              const u=i===0?-half:half;
+              const tip=point(u,id==="toughsheet_community_stadium"?13:5,depth);
+              beam(point(u,-base,depth),tip,.49,ivory);
+              beam(tip,point(u*.55,level(bays/4),2),.16,steel);
+            }
+          }
         } else if(roof==="gallery" && high){
           box(x+span/2,h/2,depth,span,h,1,glass);
           box(x,h/2,depth,.46,h,1.3,ivory);
@@ -122,7 +134,28 @@ export function premierArchitecture(id:string,section:Section){
           beam(a,point(x+span,next,depth),.12,ivory);
         }
       }
-      if(roof==="bow" && side==="east"){
+      if(id==="london_stadium"){
+        for(let i=1;i<bays;i+=6){
+          const u=i*span-half+span;
+          const tip=point(u,10,depth-3);
+          for(const dir of [-1,1]) beam(point(u+dir*6,0,depth-3),tip,.36,ivory);
+          for(let row=0;row<3;row++) box(u,3.5+row*1.55,depth-3,7-row*2,1,.65,ivory);
+        }
+      }
+      if(id==="kenilworth_road" && side==="east"){
+        for(let i=-5;i<=5;i++){
+          const u=i*5.8,d=depth+6;
+          box(u,6-base,d,5.8,12,9,i%2?brick:0xb2795a);
+          for(const dir of [-1,1]){
+            box(u+dir*1.35,9-base,d-4.55,1.2,1.8,.14,ivory);
+            const centre=point(u+dir*1.45,13-base,d);
+            add(new THREE.BoxGeometry(9.6,.3,3.6).rotateX(dir*.56)
+              .translate(centre.x,centre.y,centre.z),0x49474a);
+          }
+          box(u+2.4,14-base,d,.75,3,.9,brick);
+        }
+      }
+      if(id==="emirates_stadium" && side==="east"){
         // Raised clock face above the end stand, with a dark bezel and tick marks.
         const centre=point(0,3.5,1);
         for(const [radius,offset,color] of [[2.7,0,trim],[2.42,.18,ivory]] as const){

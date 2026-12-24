@@ -212,6 +212,24 @@ describe("MainMenu LEAGUE mode button", () => {
     menu.dispose();
   });
 
+  it("includes every Championship and League One ground once with the correct club",()=>{
+    const clubsIn=(id:string)=>clubs.filter(t=>t.league===id) as TeamRecord[];
+    const second=clubsIn("CHAMPIONSHIP"), third=clubsIn("LEAGUE_ONE");
+    expect(second).toHaveLength(24);
+    expect(third).toHaveLength(24);
+    expect(third.find(t=>t.id==="barnsley_current")?.defaultStadiumId).toBe("oakwell");
+    const menu=paint(false,[...third,...second,...clubsIn("PREMIER_LEAGUE")]);
+    const dial=menu.root.querySelector<HTMLElement>("[data-stadium-spin]")!;
+    const seen:string[]=[];
+    menu.onVenue=id=>seen.push(id??"home_park");
+    for(let i=0;i<74;i++) dial.click();
+    expect(new Set(seen).size).toBe(74);
+    expect(seen.at(-1)).toBe("home_park");
+    expect(seen.slice(25,49)).toEqual(second.map(t=>t.defaultStadiumId));
+    for(const team of third) expect(seen).toContain(team.defaultStadiumId);
+    menu.dispose();
+  });
+
   it("offers 45 minutes total and full 45 minute halves", () => {
     const menu = paint(false);
     const change = vi.fn();

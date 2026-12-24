@@ -107,8 +107,8 @@ export class MenuDialDrag {
     this.suppressClick = true;
     // Holding still before lifting selects the exact visible item.
     const speed = Math.min(2, Math.abs(drag.velocity));
-    const limit = ["team", "opposition"].includes(drag.key) ? 14 :
-      ["league", "oppositionLeague", "era", "stadium"].includes(drag.key) ? 4 : 0;
+    const limit = ["team", "opposition", "stadium"].includes(drag.key) ? 14 :
+      ["league", "oppositionLeague", "era"].includes(drag.key) ? 4 : 0;
     if (!limit || release?.pointerType !== "touch" || release.timeStamp - drag.time > 75 ||
         Math.abs(drag.run) < notch * 1.25 || speed < 0.38 || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
       this.finish(drag.key);
