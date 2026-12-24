@@ -1,3 +1,4 @@
+import type { Player } from "../players/Player";
 import { parryBall, longGoalKick, keeperOutletAimPoint } from "../ai/GoalkeeperAI";
 import { stepDribble } from "../ball/DribbleModel";
 import { motionCopy, stepBall } from "../ball/BallPhysics";
@@ -946,6 +947,96 @@ describe("watching a live fixture", () => {
         }
       } finally {match.dispose();}
     });
+  });
+
+  it.each([1,2] as const)("lets a wide attack, shot and rebound finish in period %i",async period=>{
+    const m=await watchFixture();
+    try {
+      m.startPlay();
+      if (period===2) m["beginSecondHalf"]();
+      m.state=FootballState.AUTOPLAY;
+      m["clearOwner"]();
+      m["releaseDelivery"]();
+      const winger=m.home.players[7]!, sign=winger.attackSign;
+      Object.assign(winger,{x:29*sign,z:25,vx:3*sign,vz:0});
+      m.ball.reset(winger.x,winger.z);
+      m["takePossession"](winger);
+      m.clock.elapsed=m.clock.periodDeadline;
+      m.update(1/60,new InputIntent());
+      expect(m.state).toBe(FootballState.AUTOPLAY);
+      m["clearOwner"]();
+      m["incomingShot"]=true;
+      Object.assign(m.ball,{x:31*sign,z:0,vx:24*sign,lastTouchSide:"home"});
+      expect(m["canBlowPeriodWhistle"](.1)).toBe(false);
+      m["incomingShot"]=false;
+      Object.assign(m.ball,{x:46*sign,vx:-6*sign,lastTouchSide:"away",parriedBy:m.away.gk().id});
+      expect(m["canBlowPeriodWhistle"](.1)).toBe(false);
+      m.ball.x=32*sign;
+      m.update(1/60,new InputIntent());
+      expect(m.state).toBe(period===1?FootballState.HALF_TIME:FootballState.FULL_TIME);
+    } finally {m.dispose();}
+  });
+
+  it("finishes an added-time shot before the whistle and skips dead-ball retrieval",async()=>{
+    const m=await watchFixture();
+    try {
+      m.startPlay();
+      m.state=FootballState.AUTOPLAY;
+      m["clearOwner"]();
+      m.clock.elapsed=m.clock.periodDeadline;
+      Object.assign(m.ball,{x:30,z:10,vx:20,lastTouchSide:"home"});
+      m["incomingShot"]=true;
+      expect(m["canBlowPeriodWhistle"](28)).toBe(false);
+      m.ball.x=HALF_LENGTH+1;
+      m["checkRestarts"]();
+      expect(m["restartPrep"]).toBeNull();
+      m.update(1/60,new InputIntent());
+      expect(m.state).toBe(FootballState.HALF_TIME);
+    } finally {m.dispose();}
+  });
+
+  it("protects a forward ball into the final third but ends on controlled possession changing sides",async()=>{
+    const m=await watchFixture();
+    try {
+      m.startPlay();
+      m.state=FootballState.AUTOPLAY;
+      m["clearOwner"]();
+      const attacker=m.home.players[8]!, sign=attacker.attackSign;
+      attacker.x=25*sign;
+      m.passTargetId=attacker.id;
+      Object.assign(m.ball,{x:4*sign,z:0,vx:6*sign,lastTouchSide:"home"});
+      expect(m["canBlowPeriodWhistle"](.1)).toBe(false);
+      m.possessing=m.away.players[3]!;
+      expect(m["canBlowPeriodWhistle"](.1)).toBe(true);
+      m.possessing=null;
+      m["releaseDelivery"]();
+      m.ball.vx=0;
+      expect(m["canBlowPeriodWhistle"](.1)).toBe(true);
+    } finally {m.dispose();}
+  });
+
+  it("starts the turnover clock only on an opposing touch and keeps it running across teammates",async()=>{
+    const m=await watchFixture();
+    try {
+      m.startPlay();
+      m.state=FootballState.AUTOPLAY;
+      const input=new InputIntent();
+      const claim=(p:Player)=>{
+        m["clearOwner"]();
+        m["releaseDelivery"]();
+        m.ball.reset(p.x,p.z);
+        m["takePossession"](p);
+        m.update(1/60,input);
+      };
+      claim(m.home.players[4]!);
+      expect(m["turnoverAge"]).toBe(Infinity);
+      claim(m.away.players[5]!);
+      expect(m["turnoverAge"]).toBe(0);
+      claim(m.away.players[6]!);
+      expect(m["turnoverAge"]).toBeCloseTo(1/60);
+      claim(m.home.players[7]!);
+      expect(m["turnoverAge"]).toBe(0);
+    } finally {m.dispose();}
   });
 
   it("plays away from a counter-press after regaining the ball",async()=>{
@@ -2226,6 +2317,35 @@ describe("watching a live fixture", () => {
       expect(match["restartPrep"]).toBeNull();
       expect(match.state).toBe(FootballState.CORNER);
     } finally {match.dispose();}
+  });
+
+  it.each([["home",60],["away",30]] as const)("moves both legs while the %s keeper carries a goal kick at %i Hz",async(side,hz)=>{
+    const m=await watchFixture();
+    try {
+      m.startPlay();
+      m["clearOwner"]();
+      const k=m[side].gk(), dir=k.attackSign, rig=k.mesh!.userData.rig;
+      Object.assign(m.ball,{x:k.ownGoalX()-.3*dir,z:14,y:.12,vx:-dir*3,vz:0,
+        lastTouchSide:side==="home"?"away":"home"});
+      m["checkRestarts"]();
+      expect(m["restartPrep"]?.kind).toBe("goal_kick");
+      const input=new InputIntent(), swings:number[]=[];
+      for(let i=0;i<25*hz && m["restartPrep"];i++){
+        const carrying=m["restartPrep"]?.phase==="carry";
+        const {x,z}=k;
+        m.update(1/hz,input);
+        if(!carrying) continue;
+        expect(k.distTo(x,z)).toBeLessThanOrEqual(3.61/hz);
+        if(k.speed>1 && m["restartPrep"]?.phase==="carry"){
+          swings.push(rig.leftLeg.rotation.x-rig.rightLeg.rotation.x);
+          expect(m.ball.ownerId).toBe(k.id);
+          expect(m.ball.y).toBeGreaterThan(.8);
+        }
+      }
+      expect(Math.max(...swings)).toBeGreaterThan(.15);
+      expect(Math.min(...swings)).toBeLessThan(-.15);
+      expect(m["restartPrep"]).toBeNull();
+    } finally {m.dispose();}
   });
 
   it.each([-1,1])("waits for the crowd to catch and return the ball at end %i", async sign => {

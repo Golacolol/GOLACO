@@ -1020,3 +1020,30 @@ describe("keeper footwork", () => {
     expect(rise(90)).toBeLessThan(rise(40));
   });
 });
+
+it.each(["home","away"] as const)("resets the %s keeper when a striker cuts across the top of the box",side=>{
+  const k=gk(side), sign=k.attackSign, goal=k.ownGoalX();
+  const nine=outfield("nine",side==="home"?"away":"home",goal+16*sign,1,"ST");
+  Object.assign(nine,{vx:-6*sign,vz:0,facing:-sign*Math.PI/2});
+  const b=Object.assign(new Ball(),{x:nine.x,z:1,ownerId:nine.id,lastTouchSide:nine.side,
+    lastTouchId:nine.id,vx:-9*sign,vz:0});
+  const opts={opponents:[nine],exposed:true};
+  const approach=goalkeeperTarget(k,b,1,opts);
+  expect(approach.rush).toBe(true);
+  k.x=approach.x;
+  k.z=approach.z;
+  // Previous touch is still travelling forwards as the runner opens up.
+  Object.assign(nine,{vx:0,vz:-5,facing:Math.PI});
+  const turn=goalkeeperTarget(k,b,1,opts);
+  expect(turn.rush).toBe(false);
+  expect((turn.x-goal)*sign).toBeLessThan(4);
+  for (let i=0;i<55;i++) {
+    nine.z-=5/60;
+    b.z=nine.z;
+    updateGoalkeeper(k,b,1/60,1,opts);
+  }
+  expect((k.x-goal)*sign).toBeLessThan(4.4);
+  expect(k.z).toBeLessThan(0);
+  expect(Math.abs(k.z)).toBeLessThan(1.6);
+  expect(goalkeeperTarget(k,b,1,{...opts,manualCharge:true}).rush).toBe(true);
+});

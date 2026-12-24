@@ -1,3 +1,4 @@
+import { pressingArc, recoveryLane, transitionRead, turnoverPress } from "./Transition";
 import { readDummy } from "../players/SkillMove";
 import { watchBall } from "../players/DefensiveFootwork";
 import { coordinateRuns, runTarget } from "./OffBallRuns";
@@ -77,6 +78,7 @@ export function updateTeamAI(
     drainMul?: number;
     /** Seconds since possession last changed (counter-press window). */
     possessionChangeAge?: number;
+    turnoverAge?: number;
     /** homeScore - awayScore from this side's perspective (positive = leading). */
     scoreDiff?: number;
     /** 0..1 through the match clock. */
@@ -105,10 +107,16 @@ export function updateTeamAI(
   const playStyle = extras?.playStyle ?? playStyleProfile("balanced");
   const pressWindow = 3.4 * (extras?.tuning?.counterPressWindowMultiplier ?? 1);
   const pressAggro = extras?.tuning?.counterPressAggressionMultiplier ?? 1;
+  const age=extras?.turnoverAge ?? extras?.possessionChangeAge ?? Infinity;
+  const liveCarrier=!looseBall && !extras?.setPiece && !extras?.keeperHold && !extras?.kickOff
+    ? players.find(q=>q.side===possessingSide && q.hasBall && !q.isGK) : undefined;
+  const changing=liveCarrier && age<pressWindow;
+  const hunter=changing && defending && autoClosers && !forced.length
+    ? turnoverPress(us,liveCarrier,ball,skipIds,age,pressWindow,extras?.previousPressingId) : undefined;
   const counterPress =
     defending &&
     !looseBall &&
-    inCounterPressWindow(extras?.possessionChangeAge ?? 99, pressWindow);
+    inCounterPressWindow(age, pressWindow) && (!changing || !!hunter || !!forced.length);
   const sample = us.find((p) => !p.isGK) ?? us[0];
   const ownGoal = sample?.ownGoalX() ?? (side === "home" ? -HALF_LENGTH : HALF_LENGTH);
   const attackSign = sample?.attackSign ?? (side === "home" ? 1 : -1);
@@ -123,7 +131,7 @@ export function updateTeamAI(
     defending && !looseBall && Math.abs(ball.z) > 18 && Math.abs(ball.x - ownGoal) > 28;
   const intentionalDouble =
     forced.length >= 2 ||
-    (counterPress && pressAggro >= 1.0) ||
+    (counterPress && !changing && pressAggro >= 1.0) ||
     (touchlineTrap && pressAggro >= 0.9);
   const closerSlots = intentionalDouble ? 2 : 1;
   const closingOpts = {
@@ -151,6 +159,7 @@ export function updateTeamAI(
       if (!have.has(p.id) && closers.length < closerSlots) closers = [...closers, p];
     }
   }
+  if (hunter) closers=[hunter];
   // Recovery is independent of the user's press command. Never steer a skipped player.
   const free = looseBall && !extras?.activeDelivery && !extras?.kickOff &&
     !extras?.keeperHold && !extras?.setPiece;
@@ -305,7 +314,7 @@ export function updateTeamAI(
   const stepped = tracking && closers.find(p => p.slot.includes("CB"));
   const coverBack = stepped && available.filter(p => !marks?.has(p))
     .sort((a,b) => a.distTo(stepped.x,stepped.z) - b.distTo(stepped.x,stepped.z))[0];
-  const transition = openDefence && counterPress ? clamp(1-(extras?.possessionChangeAge ?? 99)/2.4,0,1) : 0;
+  const transition = openDefence && (counterPress || changing) ? clamp(1-age/2.4,0,1) : 0;
   const screen = transition && us.filter(p => !marks?.has(p) && !skipIds.has(p.id) && !closerIds.has(p.id) &&
     !p.sentOff && !p.sliding && !p.celebrating && p.slideRecoverTimer <= 0 &&
     ["DM","CM"].includes(classifyFootballRole(p)))
@@ -578,6 +587,8 @@ export function updateTeamAI(
         } else {
           target = closeDownTarget(p, ball.x, ball.z, goalX);
         }
+        const pressRead=p===hunter && liveCarrier ? transitionRead(p,ball,age,true) : undefined;
+        if (pressRead && liveCarrier) target=pressingArc(p,liveCarrier,ball,pressRead.read);
         if(isPrimary && !loose && ballDist<3.2){
           const move=them.find(q=>q.hasBall)?.skillMove;
           if(move){
@@ -599,7 +610,8 @@ export function updateTeamAI(
           dz = ball.z - p.z;
         }
         const dist = Math.hypot(dx, dz);
-        const sprint = p===closeReceiver ? dist>3.2 :
+        const sprint = pressRead ? pressRead.drive>.42 && ballDist>1.65 && p.energy.value>.17 :
+          p===closeReceiver ? dist>3.2 :
           (loose && isPrimary) || counterPress || (loose && isSupport && intentionalDouble)
             ? ballDist > 1.4
             : loose && containSupport
@@ -607,7 +619,7 @@ export function updateTeamAI(
               : dist > (aggressive ? 1.4 : 3.1 - aw * 1.5);
         p.desiredX = target.x;
         p.desiredZ = target.z;
-        const huntMul =
+        const huntMul = pressRead ? (.65+.35*pressRead.drive)*(.94+.08*pressRead.read) :
           counterPress
             ? 1.05 + aw * 0.2 * pressAggro
             : aggressive || (loose && isPrimary) || (loose && isSupport && intentionalDouble)
@@ -615,7 +627,7 @@ export function updateTeamAI(
               : loose && containSupport
                 ? 0.7 + aw * 0.25
                 : 0.76 + aw * 0.42;
-        const contain = p===closeReceiver ? !sprint : !loose && !aggressive && !counterPress && dist < 4.2;
+        const contain = pressRead ? ballDist<1.65 : p===closeReceiver ? !sprint : !loose && !aggressive && !counterPress && dist < 4.2;
         const settle = contain && (standOff || p===closeReceiver) ? clamp(dist/.82,0,1) : 1;
         movePlayer(p, dt, dx, dz, sprint, contain, {
           facingHints: contain ? [watchBall(p,ball)] : undefined,
@@ -623,7 +635,7 @@ export function updateTeamAI(
           pressure: 0,
           ...moveEx,
           speedMul: (moveEx.speedMul ?? 1) * settle * huntMul * p.energy.pressMultiplier * (loose && isPrimary ? clamp(ballDist / 3, 0.32, 1) : 1),
-          accelMul: (moveEx.accelMul ?? 1) * (counterPress ? 1 + 0.18 * pressAggro : 1),
+          accelMul: (moveEx.accelMul ?? 1) * (pressRead ? .34+.66*pressRead.drive : counterPress ? 1 + 0.18 * pressAggro : 1),
         });
         continue;
       }
@@ -913,6 +925,15 @@ export function updateTeamAI(
       target.x += (towardsGoal*depth-target.x)*transition;
       target.z += (ball.z*.55-target.z)*transition;
     }
+    const response=changing && !p.hasBall ? transitionRead(p,ball,age,defending) : undefined;
+    if (response && defending && liveCarrier && !mark && p!==coverBack && p!==screen) {
+      const lane=recoveryLane(p,liveCarrier,ball,response.read);
+      if (lane) {
+        const pull=clamp((pressWindow-age)/1.2,0,1)*(.4+.5*response.read);
+        target.x+=(lane.x-target.x)*pull;
+        target.z+=(lane.z-target.z)*pull;
+      }
+    }
     const urgent = defending && (target.x-p.x)*towardsGoal > 2.4 &&
       (!!flight || transition > .25 || p === coverBack || (mark && mark.vx*towardsGoal > 2));
     // Apply after every support/shape blend. Once the pass leaves the
@@ -1003,7 +1024,11 @@ export function updateTeamAI(
     const shield = !wantSprint && p.x*attackSign < HALF_LENGTH-11 && wantsShield(p,them);
     // Side-step while tracking a nearby forward. Turn and sprint on a break.
     const jockey = !!mark && dist < 4.5 && !wantSprint && p.speed < 5;
-    const preparing = run && (p.supportRun?.delay ?? 0)>0;
+    // On regaining the ball, allow an open runner to break immediately.
+    // A player still tracking back needs to check, plant and reverse first.
+    const redirect=response && (defending ? -1 : 1)*dx*attackSign>1;
+    const launch=redirect ? response.drive : 1;
+    const preparing = (run && (p.supportRun?.delay ?? 0)>0) || launch<.35;
     movePlayer(p, dt, dx, dz, !preparing && (wantSprint || fbLag > 10), shield || jockey, {
       // Open the hips towards the channel while the head watches the ball.
       facingHints: preparing
@@ -1014,7 +1039,7 @@ export function updateTeamAI(
       hasBall: p.hasBall,
       pressure: 0,
       ...moveEx,
-      accelMul: (moveEx.accelMul ?? 1) * (fbLag > 8 ? 1.65 : fbOverlap ? 1.35 : 1),
+      accelMul: (moveEx.accelMul ?? 1) * (.32+.68*launch) * (fbLag > 8 ? 1.65 : fbOverlap ? 1.35 : 1),
       speedMul:
         (moveEx.speedMul ?? 1) *
         (!p.hasBall && !closerIds.has(p.id) ? clamp(dist / 4, 0.28, 1) : 1) *

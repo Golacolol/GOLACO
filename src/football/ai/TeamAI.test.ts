@@ -1,3 +1,4 @@
+import { transitionRead, turnoverPress, recoveryLane } from "./Transition";
 import { describe, expect, it } from "vitest";
 import { Player } from "../players/Player";
 import type { PlayerAttributes } from "../../data/schema";
@@ -477,4 +478,63 @@ it("carries a runner's momentum while reading a sudden change of direction",()=>
   expect(p.desiredX).toBeLessThan(0);
   for(let i=0;i<20;i++) updateTeamAI([p],"home",b,null,1/60,new Set(),{looseAge:.5+i/60});
   expect(p.vx).toBeLessThan(0);
+});
+
+describe("turnover movement",()=>{
+  it.each(["home","away"] as const)("selects the %s defender moving into the break and closes the inside lane",side=>{
+    const sign=side==="home"?1:-1;
+    const other=side==="home"?"away":"home";
+    const runner=make("runner",0,12,"ST",other);
+    runner.hasBall=true;
+    runner.vx=-5*sign;
+    const b=Object.assign(new Ball(),{x:0,z:12,ownerId:runner.id});
+    const beaten=make("beaten",2*sign,12,"RB",side);
+    beaten.vx=6*sign;
+    beaten.facing=sign*Math.PI/2;
+    const set=make("set",-4*sign,12,"CM",side);
+    set.vx=2*sign;
+    set.facing=sign*Math.PI/2;
+    const manual=make("manual",0,12,"DM",side);
+    const team=[runner,beaten,set,manual];
+    const result=updateTeamAI(team,side,b,other,1/60,new Set([manual.id]),{turnoverAge:.6});
+    expect(result.pressingId).toBe(set.id);
+    expect(set.desiredZ).toBeLessThan(12);
+    expect(set.desiredX*sign).toBeLessThan(0);
+    expect(manual.speed).toBe(0);
+    expect(beaten.desiredX*sign).toBeLessThan(0);
+    expect(recoveryLane(beaten,runner,b,.9)!.x*sign).toBeLessThan(recoveryLane(beaten,runner,b,.3)!.x*sign);
+    expect(updateTeamAI(team,side,b,other,1/60,new Set([manual.id]),
+      {turnoverAge:.6,autoClosers:false}).pressingId).toBeNull();
+  });
+
+  it("turns sooner with a clear view, good reactions and momentum in the new direction",()=>{
+    const p=make("reader",0,0,"CM");
+    const b=Object.assign(new Ball(),{x:6,z:0});
+    p.facing=Math.PI/2;
+    const forward=transitionRead(p,b,.26,false);
+    p.facing=-Math.PI/2;
+    p.vx=-6;
+    const wrongWay=transitionRead(p,b,.26,false);
+    expect(forward.drive).toBeGreaterThan(wrongWay.drive);
+    expect(forward.pivot).toBeLessThan(wrongWay.pivot);
+    const alert=new Player({id:"alert",name:"alert",displayName:"alert",shirtNumber:6,slot:"CM",
+      position:"CM",side:"home",overall:85,attrs:{...attrs,reactions:98,concentration:98,defensiveAwareness:95}});
+    alert.facing=p.facing;
+    expect(transitionRead(alert,b,.3,true).delay).toBeLessThan(transitionRead(p,b,.3,true).delay);
+    expect(transitionRead(p,b,1,false).drive).toBe(1);
+  });
+
+  it("releases a tired presser earlier and respects an explicit double press",()=>{
+    const p=make("first",1,1,"CM"), mate=make("second",2,-1,"DM");
+    const runner=make("carrier",0,0,"ST","away");
+    runner.hasBall=true;
+    const b=Object.assign(new Ball(),{x:0,z:0,ownerId:runner.id});
+    const pick=()=>turnoverPress([p],runner,b,new Set(),2.6,3.4)?.id;
+    expect(pick()).toBe(p.id);
+    p.energy.value=.08;
+    expect(pick()).toBeUndefined();
+    updateTeamAI([p,mate,runner],"home",b,"away",1/60,new Set(),{turnoverAge:.2,forceClosers:[p,mate]});
+    expect(p.desiredZ).toBeCloseTo(.65);
+    expect(mate.desiredZ).toBeCloseTo(-.65);
+  });
 });

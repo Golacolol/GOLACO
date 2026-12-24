@@ -404,6 +404,8 @@ export class Match {
   private readonly ballActor = new PossessionActor();
   /** Seconds since possession last changed side (or became owned from loose). */
   private possessionChangeAge = 99;
+  private transitionOwner: Player["side"] | null = null;
+  private turnoverAge = Infinity;
   /** Open-play clock for the current team-side possession spell. */
   private teamPossessionSpellT = 0;
   private teamPossessionLooseT = 0;
@@ -494,6 +496,7 @@ export class Match {
   /** Delay stepping the thrower onto the pitch so the throw pose reads. */
   private pendingThrowStepIn: { playerId: string; x: number; z: number; t: number } | null = null;
   private periodWhistleGrace = 0;
+  private finalAttack: Player["side"] | null = null;
   private injuryAnnounced = false;
   private pendingSubs: PendingSubstitution[] = [];
   /** Active substitution HUD cards (home top-left, away top-right). */
@@ -971,6 +974,8 @@ export class Match {
   }
 
   startPlay(): void {
+    this.transitionOwner=null;
+    this.turnoverAge=Infinity;
     this.state = FootballState.KICK_OFF;
     this.syncVisuals(0);
     this.clock.running = true;
@@ -1424,6 +1429,17 @@ export class Match {
     this.tickSetPieceDelivery(dt);
 
     const homePoss = this.possessing?.side ?? null;
+    // Sample after tackles and interceptions. A pass or brief loose spell
+    // keeps the original clock, while a restart starts with no previous side.
+    this.turnoverAge+=dt;
+    if (homePoss) {
+      if (this.transitionOwner && homePoss!==this.transitionOwner) this.turnoverAge=0;
+      if (this.possessing?.isGK || kickOff) this.turnoverAge=Infinity;
+      this.transitionOwner=homePoss;
+    } else if (this.teamPossessionLooseT>2.2 || !this.lastPossessingSide) {
+      this.transitionOwner=null;
+      this.turnoverAge=Infinity;
+    }
     const homeSkip = this.userSide === "home" ? new Set(skip) : new Set<string>();
     const awaySkip = this.userSide === "away" ? new Set(skip) : new Set<string>();
     const follow = this.cornerFollowThrough;
@@ -1489,6 +1505,7 @@ export class Match {
       autoClosers: userSide !== "home" || this.autoplay,
       aggressivePress: !!homePress?.length,
       possessionChangeAge: this.possessionChangeAge,
+      turnoverAge: this.turnoverAge,
       scoreDiff: this.homeScore - this.awayScore,
       minute01: clamp(this.clock.elapsed / Math.max(1, this.clock.duration), 0, 1),
       drainMul: this.tuning.staminaDrainMultiplier,
@@ -1509,6 +1526,7 @@ export class Match {
       autoClosers: userSide !== "away" || this.autoplay,
       aggressivePress: !!awayPress?.length,
       possessionChangeAge: this.possessionChangeAge,
+      turnoverAge: this.turnoverAge,
       scoreDiff: this.awayScore - this.homeScore,
       minute01: clamp(this.clock.elapsed / Math.max(1, this.clock.duration), 0, 1),
       drainMul: this.tuning.staminaDrainMultiplier,
@@ -4832,21 +4850,34 @@ export class Match {
     this.toast(`+${this.clock.injuryBoard} ADDED`);
   }
 
-  /** After injury time expires, wait until the ball leaves either penalty area (or grace). */
+  /** Let one attacking phase finish after the added-time deadline. */
   private canBlowPeriodWhistle(dt: number): boolean {
-    if (this.ballInAttackingArea()) {
-      this.periodWhistleGrace += dt;
-      if (this.periodWhistleGrace < 28) return false;
-    }
-    this.periodWhistleGrace = 0;
-    return true;
-  }
+    const b=this.ball, owner=this.possessing;
+    const side=owner?.side ?? this.finalAttack ?? b.lastTouchSide;
+    const finish=()=>{
+      this.finalAttack=null;
+      this.periodWhistleGrace=0;
+      return true;
+    };
+    if (this.state===FootballState.KICK_OFF || outOfPitch(b) || owner?.isGK || !side ||
+        (this.finalAttack && this.finalAttack!==side)) return finish();
 
-  private ballInAttackingArea(): boolean {
-    return (
-      inPenaltyArea(this.ball.x, this.ball.z, "home", this.endsFlipped) ||
-      inPenaltyArea(this.ball.x, this.ball.z, "away", this.endsFlipped)
-    );
+    const dir=this[side].gk().attackSign;
+    const depth=b.x*dir;
+    const advance=(owner?.vx ?? b.vx)*dir;
+    const target=this.passTargetId ? this.playerById(this.passTargetId) : null;
+    const forwardPass=target && target.side===side && target.x*dir>HALF_LENGTH/3 && advance>1;
+    const breakaway=depth>0 && advance>3 && depth+advance*1.6>HALF_LENGTH/3;
+    const finalThird=depth>=HALF_LENGTH/3;
+    // A block or parry is still live. A clearance moving away from the
+    // box ends the phase once the immediate rebound is out of reach.
+    const cleared=!owner && b.lastTouchSide!==side && advance< -3 && depth<HALF_LENGTH-18;
+    const danger=finalThird || breakaway || forwardPass ||
+      (!!this.finalAttack && depth>HALF_LENGTH/3-3 && advance>=0);
+    this.periodWhistleGrace+=dt;
+    if (!this.incomingShot && (!danger || cleared || this.periodWhistleGrace>=28)) return finish();
+    this.finalAttack=side;
+    return false;
   }
 
   private releaseDelivery(): void {
@@ -5143,10 +5174,15 @@ export class Match {
         Math.hypot(Math.max(0,Math.abs(this.ball.z)-GOAL_WIDTH/2),Math.max(0,this.ball.y-GOAL_HEIGHT))<1.65) {
       this.events.emit("NEAR_MISS", {});
     }
+    // A dead ball ends the final attack. Leave it out for the whistle
+    // rather than starting a throw-in or goal-kick retrieval sequence.
+    if (this.clock.halfTimeDue || this.clock.fullTime) return;
     this.beginRestart(planRestart(out, this.ball.lastTouchSide, this.ball.x, this.ball.z, this.endsFlipped));
   }
 
   private beginRestart(plan: RestartPlan): void {
+    this.transitionOwner=null;
+    this.turnoverAge=Infinity;
     this.advantage = null;
     this.suggestion = null;
     this.queuedKick = null;
@@ -5485,9 +5521,8 @@ export class Match {
       const inset = -gk.attackSign * 0.85;
       const destX = spot.x + inset;
       const destZ = spot.z;
-      const dx = destX - gk.x;
-      const dz = destZ - gk.z;
-      movePlayer(gk, dt, dx, dz, false, false, moveEx);
+      const arrived=this.approachRestart(gk,{x:destX,z:destZ,facing:gk.attackSign*Math.PI/2},dt,3.6);
+      gk.sprinting=false;
       // Cradle while walking to the six-yard spot.
       const fx = Math.sin(gk.facing);
       const fz = Math.cos(gk.facing);
@@ -5500,7 +5535,7 @@ export class Match {
       this.ball.vz = 0;
       this.ball.vy = 0;
       this.ball.ownerId = gk.id;
-      if (Math.hypot(dx, dz) < 1.15 || prep.t > 5.5) {
+      if (arrived>=1) {
         gk.x = destX;
         gk.z = destZ;
         gk.vx = 0;
@@ -6619,6 +6654,8 @@ export class Match {
     this.manualCelebration = this.celebrationSteered = false;
     // Apply queued subs on the kick-off restart (not mid-celebration) so the
     // change and HUD card appear when play resumes.
+    this.transitionOwner=null;
+    this.turnoverAge=Infinity;
     this.state = FootballState.KICK_OFF;
     this.tryFlushPendingSubs();
     this.resetKickoff(this.kickoffSide);
@@ -6729,11 +6766,14 @@ export class Match {
     this.away.flipEnds();
     this.injuryAnnounced = false;
     this.periodWhistleGrace = 0;
+    this.finalAttack=null;
     this.throwInOpen = false;
     this.throwInTakerId = null;
     for (const p of this.allPlayers()) p.energy.restoreHalfTime();
     this.tryFlushPendingSubs();
     this.resetKickoff(this.openingSide === "home" ? "away" : "home");
+    this.transitionOwner=null;
+    this.turnoverAge=Infinity;
     this.state = FootballState.KICK_OFF;
     this.events.emit("KICKOFF", { kickingTeam: this.kickoffSide });
   }

@@ -1494,7 +1494,12 @@ function animateTarget(player: Player, dt: number, _time: number): void {
     // Cradle the ball in both hands at chest height.
     mesh.rotation.z = 0;
     mesh.rotation.x = 0;
-    poseLimbs({ la: -1.15, ra: -1.15, ll: -0.06, rl: 0.06, lf: 0.22, rf: 0.22, lean: 0.02 });
+    player.stridePhase += dt*cadence;
+    const step=player.speed>.18 ? amp : 0;
+    const stride=step*Math.sin(player.stridePhase);
+    const lift=step*Math.cos(player.stridePhase);
+    poseLimbs({la:-1.15,ra:-1.15,ll:-.06-stride*.79,rl:.06+stride*.79,
+      lc:.16+Math.max(0,lift),rc:.16+Math.max(0,-lift),lf:.22,rf:.22,lean:.02});
     rig.leftFore.rotation.x = -1.35;
     rig.rightFore.rotation.x = -1.35;
     player.y = 0.02;

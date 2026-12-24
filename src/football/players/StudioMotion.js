@@ -206,7 +206,7 @@ function runPose(r,clock,travel){
 // Normalised action phases are shared by the match timers and the Studio.
 const actionLengths={Header:1.65,'Throw-in':2.05,Save:2.65,Catch:2.2}
 const easePhase=(t,a,b)=>fr.smoothstep(t,a,b)
-function footballAction(r,name,t,side=1,gather=0,height=1.05){
+function footballAction(r,name,t,side=1,gather=0,height=1.05,upperOnly=false){
   const header=name==='Header', throwing=name==='Throw-in', save=name==='Save'
   const load=1-easePhase(t,.02,.24)
   const snap=easePhase(t,.29,.49)*(1-easePhase(t,.53,.89))
@@ -255,6 +255,7 @@ function footballAction(r,name,t,side=1,gather=0,height=1.05){
     }
     arm.rotation.set(upper,0,s*spread)
     fore.rotation.set(elbow,0,0)
+    if(upperOnly) continue
     leg.rotation.x=hip
     calf.rotation.x=knee
     ankle(calf).rotation.set(-hip-knee,0,0)
@@ -430,7 +431,7 @@ function locomotion(p,r,dt){
   const fatigue=(1-p.energy.value)*.65+(1-p.energy.sprintReserve)*.35
   r.torso.rotation.x+=.12*fatigue
   r.head.rotation.x-=.05*fatigue
-  carryPose(p,r)
+  if(!p.isGK || p.keeperAtFeet) carryPose(p,r)
   p.mesh.position.y=0
 }
 // Cache a single set of surfaces. Match meshes keep the database's kit materials.
@@ -675,7 +676,10 @@ export function applyStudioMotion(p,r,dt){
   const shuffle=p.keeperAlert>.05 && !p.hasBall && p.speed<4.8 && Math.abs(across)>forward
   if(p.isGK && (holding||shuffle||p.gait==='IDLE')){
     const progress=holding ? .34+.66*catches.get(p) : 0
-    footballAction(r,'Catch',progress,1,0,p.saveHeight)
+    // The catch owns the arms while the legs finish the walk back.
+    const walking=holding && p.speed>.18
+    if(walking) locomotion(p,r,dt)
+    footballAction(r,'Catch',progress,1,0,p.saveHeight,walking)
     if(holding) return
     const set=Math.max(easePhase(p.keeperReadTime,0,.14),.72*(p.keeperAlert??0))
     const side=shuffle ? fr.clamp(across/3,-1,1) : 0

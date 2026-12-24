@@ -204,8 +204,31 @@ export function goalkeeperTarget(gk: Player, ball: Ball, reactionMul = 1, opts?:
     }
   }
 
+  // Read the runner rather than the velocity of a touch. At the edge of
+  // the box, a turn across goal must release an earlier forward commitment.
+  if (opponentBall && !opts?.incomingShot && liveDepth>=10 && liveDepth<25 && Math.abs(ball.z)<10) {
+    const carrier=opts?.opponents?.find(p=>p.id===ball.ownerId);
+    const forward=-(carrier?.vx ?? ball.vx)*gk.attackSign;
+    const across=carrier?.vz ?? ball.vz;
+    const facing=carrier ? -Math.sin(carrier.facing)*gk.attackSign : 1;
+    const cut=clamp(Math.max((Math.abs(across)-Math.max(0,forward)) / 4,
+      .85-facing, -forward/3),0,1);
+    const lateral=ball.z+clamp(across*(.06+.07*positioning),-.65,.65);
+    const central=clamp((11-Math.abs(lateral))/7,0,1);
+    // Keep ordinary screened approaches on the existing covering line.
+    // Blend back towards that line as the forward turns inside.
+    if (opts?.exposed || cut>.3) {
+      const close=clamp((24-liveDepth)/9,0,1);
+      const set=1.65+central*(.95+.55*positioning);
+      const advance=opts?.exposed ? central*close*(5+.45*clamp(forward/7,0,1)) : 0;
+      const depth=set+advance*(1-.9*cut);
+      const stand=keeperAngleStand(ball.x,lateral,gk.ownGoalX(),gk.attackSign,depth);
+      return {...stand,rush:advance>2 && cut<.5};
+    }
+  }
+
   if (opponentBall && opts?.exposed && !opts.incomingShot && liveDepth>1 &&
-      liveDepth<25 && Math.abs(ball.z)<10 && liveDepth>keeperDepth-.3) {
+      liveDepth<10 && Math.abs(ball.z)<10 && liveDepth>keeperDepth-.3) {
     const width = clamp((Math.abs(ball.z)-4)/6,0,1);
     const limit = (7.9+positioning*1.4)*(1-.43*width);
     const room = Math.max(.6, liveDepth-1.55);
