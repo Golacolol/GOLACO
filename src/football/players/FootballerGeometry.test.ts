@@ -290,3 +290,23 @@ it("follows a headed touch with the shoulders and recovers on landing",()=>{
   expect(rig.bodyRoot.position.y).toBeLessThan(0);
   expect(p.mesh!.position.y).toBeLessThan(height);
 });
+
+it.each(["volley","half-volley","overhead"] as const)("drives the boot to %s contact and recovers",kind=>{
+  const p=kitPlayer(false,"#123456");
+  const r=p.mesh!.userData.rig;
+  const height=kind==="overhead"?1.72:kind==="volley"?.82:.28;
+  p.aerialFinish={kind,height,right:true,preparation:.25,time:0,recovery:.9,resolved:true,source:"10"};
+  updatePlayerAnimation(p,1/60,0);
+  const foot=r.rightCalf.getObjectByName("ankle").getWorldPosition(new THREE.Vector3());
+  expect(Math.abs(foot.y-height)).toBeLessThan(.2);
+  if(kind==="overhead"){
+    expect(r.torso.rotation.x).toBeLessThan(-1);
+    p.aerialFinish.time=.36;
+    updatePlayerAnimation(p,1/60,.36);
+    expect(r.bodyRoot.position.y).toBeLessThan(-.5);
+    expect(r.head.getWorldPosition(new THREE.Vector3()).y).toBeGreaterThan(.1);
+  }
+  p.aerialFinish.time=.9;
+  updatePlayerAnimation(p,1/60,.9);
+  expect(r.bodyRoot.position.y).toBeCloseTo(0,2);
+});

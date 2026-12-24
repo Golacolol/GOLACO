@@ -449,6 +449,54 @@ export function fitStudioRig(r){
     ankle(r[side+'Calf'])
   }
 }
+// Work around the waist joint. The game root and selection ring stay level.
+function aerialStrike(p,r,pose){
+  const side=pose.right?1:-1
+  const t=pose.time, end=pose.recovery
+  const load=easePhase(t,-Math.max(.01,pose.preparation),0)
+  const weight=load*(1-easePhase(t,.05,end))
+  const height=pose.height/p.appearance.heightScale
+  const overhead=pose.kind==='overhead'
+  const half=pose.kind==='half-volley'
+  const land=easePhase(t,.02,end*.37)
+  const rise=easePhase(t,end*.5,end)
+  const brace=land*(1-rise)
+  const coil=Math.sin(Math.PI*load)
+  const hip=overhead ? .89-.14*coil+fr.clamp(height-.89-.72,-.1,.3)*weight*(1-land)-.68*brace
+    : .89-(half?.14:.062)*weight-.055*coil
+  r.bodyRoot.position.y=hip-.89
+  r.bodyRoot.position.x=overhead ? side*.09*brace : -side*.074*weight
+  r.torso.rotation.set(overhead ? .24*coil-1.23*load*(1-rise)+.66*Math.sin(Math.PI*rise)
+    : (half?.4:.08-.34*height)*weight+.14*coil,side*(.32*coil-.37*weight),
+    side*(overhead?.64*brace:.32*weight))
+  r.head.rotation.set(overhead ? .52*load*(1-rise) : .18*weight,-r.torso.rotation.y*.6,0)
+  for(const s of [-1,1]){
+    const limb=s<0?'left':'right', swing=s===side
+    const leg=r[limb+'Leg'],calf=r[limb+'Calf']
+    r[limb+'Arm'].rotation.set(-.23+(swing?.72:-.82)*weight+.66*brace,0,
+      s*(.16+.76*weight+.42*coil+.62*brace))
+    r[limb+'Fore'].rotation.x=-.29-.49*weight-.45*brace
+    leg.rotation.z=s*(.05+.14*weight+.24*brace)
+    if(overhead){
+      // The free knee leads, then the striking leg scissors past it.
+      const scissor=easePhase(t,-.17,0)
+      const sweep=easePhase(t,0,.12)
+      const extension=swing ? -1.13*load-1.79*scissor-.34*sweep : -2.15*load-.65*coil+1.34*scissor
+      const grounded=swing ? -1.58 : -2.45
+      leg.rotation.x=fr.lerp(extension,grounded,land)*(1-rise)
+      calf.rotation.x=.13+fr.lerp(swing?.84*coil+.12*load:.84*load,swing?.23:1.5,land)*(1-rise)
+      ankle(calf).rotation.x=-.14*weight
+    }else if(swing){
+      const follow=Math.sin(Math.PI*fr.clamp(t/end,0,1))
+      const angle=Math.acos(fr.clamp((hip-height+.04)/.81,-1,1))
+      leg.rotation.x=-.09+.42*coil-(angle+.08)*weight-.76*follow
+      calf.rotation.x=.16+1.14*coil+.35*follow
+      ankle(calf).rotation.x=.21*weight
+    }else{
+      solveLeg(leg,calf,0,hip-.084,0)
+    }
+  }
+}
 const steps=new WeakMap(), catches=new WeakMap()
 export function applyStudioMotion(p,r,dt){
   r.bodyRoot.position.x=r.head.rotation.z=0
@@ -472,6 +520,10 @@ export function applyStudioMotion(p,r,dt){
     return
   }
   if(p.sliding||p.slideRecoverTimer>0||p.celebrating||p.getUpTimer>0||p.pokeTimer>0) return
+  if(p.aerialFinish){
+    aerialStrike(p,r,p.aerialFinish)
+    return
+  }
   if(p.throwTimer>0){
     footballAction(r,'Throw-in',p.throwPreparing?0:1-p.throwTimer/.58)
     return

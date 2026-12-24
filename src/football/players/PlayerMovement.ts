@@ -60,6 +60,12 @@ export function movePlayer(
   },
 ): void {
   if (player.sentOff) return;
+  if (player.aerialFinish) {
+    player.vx=player.vz=0;
+    player.sprinting=player.boosting=false;
+    player.tackleCooldown=Math.max(0,player.tackleCooldown-dt);
+    return;
+  }
   if (player.sliding || player.slideRecoverTimer > 0) player.plant = undefined;
   if (player.sliding) return;
   if (player.slideRecoverTimer > 0) {

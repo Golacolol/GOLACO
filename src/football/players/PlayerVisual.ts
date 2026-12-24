@@ -1065,6 +1065,7 @@ export function updatePlayerAnimation(player: Player, dt: number, time: number):
   mesh.rotation.x = mesh.rotation.z = 0;
   if (player.fallTime > 0) return;
   applyStudioMotion(player,rig,dt);
+  if (player.aerialFinish) return;
   if (!player.isGK && !player.sliding && !player.slideRecoverTimer && !player.celebrating &&
       !player.jumpTimer && !player.kickDuration) {
     if (player.stumble > 0) {

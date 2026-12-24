@@ -2108,7 +2108,7 @@ select.formation-chip.formation-select option {
   margin: 0 auto 6px;
 }
 .team-roster-card .kit-marker-roster {
-  /* Photos stay square. Shirt backs use the available card width. */
+  /* Fixed square — PNG and badge fallbacks must not resize the card. */
   --roster-marker: 144px;
   display: grid;
   justify-items: center;
@@ -2173,12 +2173,6 @@ select.formation-chip.formation-select option {
 .team-roster-card .kit-marker-roster .portrait-badge-kit {
   min-width: 0;
   min-height: 0;
-}
-/* Fill the shirt panel to the same inset on every edge. Keep photos square. */
-.char-select .team-roster-card .kit-marker-roster:not(.kit-marker-photo) .portrait {
-  width: 100%;
-  height: 100%;
-  padding: clamp(3px, 3cqmin, 5px);
 }
 .roster-kit {
   width: 100%;
@@ -3774,8 +3768,9 @@ select.formation-chip.formation-select option {
   }
   .char-select .team-roster-card .kit-marker-roster .portrait { padding: 3px; }
   .char-select .team-roster-card .kit-marker-roster:not(.kit-marker-photo) {
-    width: calc(100% - 24px);
+    --roster-marker: min(84cqw, clamp(27px, 20cqh - 25px, 144px));
   }
+  .char-select .team-roster-card .kit-marker-roster:not(.kit-marker-photo) .portrait-badge-kit { padding: 2px; }
   .char-select .team-roster-card .profile-stats {
     grid-area: 2 / 1;
     max-width: 100%;
@@ -3807,9 +3802,6 @@ select.formation-chip.formation-select option {
     display: flex;
     flex-direction: column;
     align-items: center;
-  }
-  .char-select .team-roster-card .kit-marker-roster:not(.kit-marker-photo) {
-    width: min(calc(100% - 12px), 184px);
   }
   .char-select .team-roster-card .profile-stats { order: 1; }
   .char-select .team-roster-card h3, .char-select .team-roster-card .char-meta { order: 2; }

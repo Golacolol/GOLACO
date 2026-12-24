@@ -1021,6 +1021,43 @@ describe("watching a live fixture", () => {
     });
   });
 
+  it.each(["volley","half-volley","overhead","deflected","crowded"] as const)("meets a live %s delivery once",async kind=>{
+    const m=await watchFixture();
+    try {
+      const {receiver,passer}=userDelivery(m);
+      const overhead=kind==="overhead" || kind==="deflected" || kind==="crowded";
+      const x=receiver.oppGoalX()-9;
+      Object.assign(m.away.gk(),{x:receiver.oppGoalX()-.8,z:0,vx:0,vz:0});
+      Object.assign(receiver,{x,z:0,facing:overhead?-Math.PI/2:Math.PI/2});
+      const b=m.ball;
+      Object.assign(b,{x:x+(overhead?-.18:.54),z:overhead?2.65:1.42,
+        y:overhead?2.44:kind==="volley"?1.12:.36,vy:overhead?-1:kind==="volley"?-2:-5,
+        vx:0,vz:overhead?-9:-11,spinX:0,spinY:0});
+      m["incomingAerial"]=true;
+      const input=Object.assign(new InputIntent(),{shootHeld:true,shootHold:.5,creativeShot:kind==="deflected"});
+      m["userReceive"]!.sample(input,m.time);
+      for(let frame=0;frame<28;frame++){
+        if(frame===4 && kind==="deflected") b.vz=8;
+        if(frame===14 && kind==="crowded") Object.assign(m.away.players.find(q=>!q.isGK)!,{x:x+1.4,z:0});
+        m.update(1/60,input);
+        if(m.stats.shots>0) break;
+      }
+      if(kind==="deflected" || kind==="crowded"){
+        expect(m.stats.shots).toBe(0);
+        expect(b.lastTouchId).not.toBe(receiver.id);
+        return;
+      }
+      expect(m.stats.shots).toBe(1);
+      expect(m["shotKind"]).toBe(kind);
+      expect(b.lastTouchId).toBe(receiver.id);
+      expect(m["assistCandidate"]).toBe(passer.id);
+      expect(receiver.hasBall).toBe(false);
+      expect(b.vx).toBeGreaterThan(5);
+      for(let f=0;f<4;f++) m.update(1/60,input);
+      expect(m.stats.shots).toBe(1);
+    } finally {m.dispose();}
+  });
+
   it.each(["pass","shoot"] as const)("respects a first-time headed %s inside the box",async action=>{
     const m=await watchFixture();
     try {

@@ -9,7 +9,7 @@ export interface GoalEvent {
   gameTime: number;
   homeScore: number;
   awayScore: number;
-  shotType: "open" | "header" | "setpiece";
+  shotType: import("./ball/AerialFinish").FinishKind | "open" | "header" | "setpiece";
   venueId: string;
 }
 

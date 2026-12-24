@@ -1,3 +1,4 @@
+import { finishContact, finishImpulse, overheadSpace, planFinish, plantTravel } from "./ball/AerialFinish";
 import { receivingStep } from "./players/Footwork";
 import { chasePull, manualPull, tickDuel } from "./players/Duel";
 import { kickingRight, strikeSetup } from "./players/KickTechnique";
@@ -1332,6 +1333,16 @@ export class Match {
       p.kickTimer = Math.max(0, p.kickTimer - dt);
       if (!p.kickTimer) { p.kickDuration = 0; p.strikeSetup = undefined; }
       p.throwTimer = Math.max(0, p.throwTimer - dt);
+      if (p.aerialFinish) {
+        const pose=p.aerialFinish;
+        const age=pose.time+pose.preparation;
+        const travel=plantTravel(age+dt)-plantTravel(age);
+        p.x+=(pose.runX??0)*travel;
+        p.z+=(pose.runZ??0)*travel;
+        applyPitchBounds(p);
+        pose.time+=dt;
+        if (pose.time>=pose.recovery) p.aerialFinish=undefined;
+      }
       p.jumpTimer = Math.max(0, p.jumpTimer - dt);
       p.jumpRecovery = Math.max(0,p.jumpRecovery-dt);
       p.headerFollow = Math.max(0,p.headerFollow-dt);
@@ -1343,7 +1354,7 @@ export class Match {
       p.ballControlLockout = Math.max(0, p.ballControlLockout - dt);
       if (p.kickTimer <= 0) p.handRelease = false;
     }
-    this.updatePossession();
+    this.updatePossession(intent);
     const contact = this.contactKick;
     this.contactKick = undefined;
     if (isRestartState(this.state) && this.practice !== "spot") return;
@@ -1801,7 +1812,92 @@ export class Match {
     this.queuedKick = null;
   }
 
-  private updatePossession(): void {
+  /** Commit before the ball arrives. Other players can still intercept it. */
+  private tryAerialFinish(intent?:InputIntent):boolean {
+    const ball=this.ball;
+    if (this.incomingShot || !ball.lastTouchId || !ball.lastTouchSide ||
+        (ball.y<.3 && ball.bounceAge>.17 && ball.vy>=0)) return false;
+    const team=ball.lastTouchSide==="home" ? this.home : this.away;
+    const commandFor=(p:Player) => {
+      if (this.autoplay || p!==this.controlled) return undefined;
+      if (this.userReceive?.receiver===p) return this.userReceive.contact(this.time);
+      if (intent && (intent.shoot || intent.shootHeld || intent.shootPressed)) return intent;
+    };
+    let striker=team.players.find(p=>p.aerialFinish && !p.aerialFinish.resolved);
+    if (!striker) {
+      if ((!this.incomingAerial && ball.y<.5 && ball.bounceAge>.17) ||
+          (ball.y<.3 && ball.bounceAge>.17) || ball.y>5 || Math.abs(ball.x)<HALF_LENGTH-34) return false;
+      const candidates=team.players.filter(p=>p.id!==ball.lastTouchId && !this.offsidePassIds.has(p.id) &&
+        p.distTo(ball.x,ball.z)<9 && (!this.passTargetId || p.id===this.passTargetId ||
+          this.setPieceDelivery || p.distTo(ball.x,ball.z)<1.2));
+      candidates.sort((a,b)=>a.distTo(ball.x,ball.z)-b.distTo(ball.x,ball.z));
+      for (const p of candidates) {
+        const manual=!this.autoplay && p===this.controlled;
+        const command=commandFor(p);
+        if (manual && !(command?.shoot || command?.shootHeld || command?.shootPressed)) continue;
+        // A deliberate Shoot hold works on keyboard and gamepad as well as touch.
+        const allowOverhead=!!command && (command.creativeShot || command.shootHold>=.16);
+        const plan=planFinish(p,ball,this.allPlayers(),manual,allowOverhead,
+          this.tuning.ballFrictionMultiplier,this.env.windZ);
+        if (!plan) continue;
+        const overhead=plan.kind==="overhead";
+        const recovery=overhead ? 1.12-.26*stat01(p.attrs.agility??p.attrs.pace)
+          : .47-.12*stat01(p.attrs.balance??p.attrs.strength);
+        p.aerialFinish={kind:plan.kind,right:plan.right,height:plan.height,time:-plan.lead,
+          preparation:plan.lead,recovery,source:ball.lastTouchId,resolved:false,
+          runX:p.vx,runZ:p.vz,command:command ? Object.assign(new InputIntent(),command) : undefined};
+        p.kickTimer=plan.lead+recovery;
+        p.kickDuration=0;
+        p.kickSwingRight=plan.right;
+        p.vx=p.vz=0;
+        p.plant=undefined;
+        p.energy.spend(overhead?.026:.009);
+        striker=p;
+        break;
+      }
+    }
+    const pose=striker?.aerialFinish;
+    if (!striker || !pose || pose.time<-.008) return false;
+    pose.resolved=true;
+    if (pose.time>.065 || pose.source!==ball.lastTouchId || this.offsidePassIds.has(striker.id) ||
+        striker.sentOff || striker.sliding || striker.slideRecoverTimer>0 ||
+        finishContact(striker,ball)!==pose.kind ||
+        (pose.kind==="overhead" && !overheadSpace(striker,this.allPlayers()))) return false;
+    const live=commandFor(striker);
+    const command=live ?? pose.command;
+    if ((intent && striker===this.controlled && intent.shootHold>=SHOT_CANCEL) ||
+        (command && command.shootHold>=SHOT_CANCEL)) return false;
+    if (command?.pass || !this.ballActor.tryClaim("kick",striker.id)) return false;
+    const keeper=striker.side==="home" ? this.away.gk() : this.home.gk();
+    const aim=command ? finishAim(command,this.invertShotY) :
+      {x:-Math.sign(keeper.z || striker.z || 1)*2.2,y:.85};
+    const pressure=computePressure(striker,this.opponentsOf(striker)).value;
+    const charge=command ? clamp(command.shootHold/SHOT_PEAK,0,1) : .36+.14*stat01(striker.attrs.finishing);
+    const shot=finishImpulse(striker,ball,pose,charge,aim.x,aim.y,pressure,keeper.z,command?.firstTimeAge??0);
+    const power=this.tuning.shotPowerMultiplier;
+    if (command && (command.shootHeld || this.userReceive?.kick?.shootHeld)) this.consumedHold="shoot";
+    const provider=this.pendingPassFrom ? this.playerById(this.pendingPassFrom) : null;
+    this.assistCandidate=provider && provider!==striker && provider.side===striker.side ? provider.id : null;
+    if (this.assistCandidate) this.stats.completedPasses++;
+    this.clearOwner();
+    this.releaseDelivery();
+    this.recordOffsidePhase(striker);
+    this.shotTarget=null;
+    this.shootCharge=0;
+    this.shotKind=pose.kind;
+    this.incomingShot=true;
+    this.incomingAerial=true;
+    ball.lastTouchId=striker.id;
+    ball.lastTouchSide=striker.side;
+    kickBall(ball,shot.vx*power,shot.vz*power,shot.vy,{backspin:pose.kind==="half-volley"?.18:-.06});
+    this.stats.shots++;
+    if (striker.distTo(striker.oppGoalX(),0)>23) this.stats.longShots++;
+    this.events.emit("SHOT",{playerId:striker.id,power:shot.speed*power});
+    this.stadium.crowd.setReaction(striker.side==="home"?"HOME":"AWAY","cheer",.67);
+    return true;
+  }
+
+  private updatePossession(intent?:InputIntent): void {
     // Retain radius > collect radius — prevents take/drop flicker (plan Phase 2).
     const retainRadius = 2.95;
     if (this.possessing && !this.possessing.isGK && this.possessing.distTo(this.ball.x, this.ball.z) > retainRadius) {
@@ -1839,6 +1935,7 @@ export class Match {
       this.awardOffsideFoul(offsideTouch);
       return;
     }
+    if (this.tryAerialFinish(intent)) return;
     // A first-time clearance needs contact, but no controlled first touch.
     if (!this.incomingShot && !this.passTargetId && this.ball.y < .94 && speed < 19 &&
         this.ball.lastTouchId && this.tryReboundClearance()) return;
@@ -4929,6 +5026,7 @@ export class Match {
     for (const p of this.allPlayers()) {
       p.sliding = false;
       p.tripSide = 0;
+      p.aerialFinish = undefined;
       p.headerFollow = p.jumpRecovery = 0;
       p.slideTimer = p.slideRecoverTimer = p.throwTimer = p.jumpTimer = p.y = 0;
       p.kickTimer = p.kickDuration = p.pokeTimer = 0;
@@ -6174,6 +6272,7 @@ export class Match {
       .sort((a,b) => a.distTo(scorer.x, scorer.z) - b.distTo(scorer.x, scorer.z))[0]!;
     for (const p of this.allPlayers()) {
       p.sliding = false;
+      p.aerialFinish = undefined;
       p.slideRecoverTimer = p.getUpTimer = p.diveTimer = p.jumpTimer = p.kickTimer = p.kickDuration = p.pokeTimer = 0;
       p.vx *= .72;
       p.vz *= .72;
@@ -6438,6 +6537,7 @@ export class Match {
       const dx = (x-z*bend)/norm, dz = (z+x*bend)/norm;
       const pace = (1.16+(seed%17)*.063)*(.88+.12*p.energy.value);
       const speed = this.walkOffTime < delay ? 0 : Math.min(pace,d*2);
+      p.aerialFinish = undefined;
       p.kickTimer = p.jumpTimer = p.slideTimer = p.slideRecoverTimer = p.y = 0;
       p.diveTimer = p.getUpTimer = 0;
       p.sliding = p.sprinting = p.jockeying = false;

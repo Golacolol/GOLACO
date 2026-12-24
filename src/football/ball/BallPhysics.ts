@@ -28,9 +28,11 @@ export interface BallMotion {
   vz: number;
   spinX: number;
   spinY: number;
+  bounceAge?: number;
 }
 
 export function stepBall(ball: BallMotion, dt: number, frictionMul = 1, windZ = 0): void {
+  if (ball.bounceAge !== undefined) ball.bounceAge += dt;
   // Integrate with drag before gravity so lofted balls arc naturally.
   const speed3 = Math.hypot(ball.vx, ball.vy, ball.vz);
   if (speed3 > 0.05) {
@@ -74,6 +76,7 @@ export function stepBall(ball: BallMotion, dt: number, frictionMul = 1, windZ = 
     ball.y = BALL_RADIUS;
     if (ball.vy < 0) {
       const impact = Math.abs(ball.vy);
+      if (impact > 2.5) ball.bounceAge = 0;
       // Topspin kills bounce; backspin keeps a bit more hop.
       const spinBounce = clamp(1 - ball.spinX * 0.12, 0.82, 1.12);
       ball.vy = impact * BALL_BOUNCE * spinBounce;
@@ -124,6 +127,7 @@ export function kickBall(
   vy = 0.4,
   opts?: { sidespin?: number; backspin?: number },
 ): void {
+  ball.bounceAge = Infinity;
   ball.vx = vx;
   ball.vz = vz;
   ball.vy = vy;
@@ -153,8 +157,8 @@ export function shapeFlight(ball: BallMotion, spin: number, distance: number) {
   ball.vz = s*vx+c*ball.vz;
 }
 
-export function motionCopy({x,y,z,vx,vy,vz,spinX,spinY}: BallMotion): BallMotion {
-  return {x,y,z,vx,vy,vz,spinX,spinY};
+export function motionCopy({x,y,z,vx,vy,vz,spinX,spinY,bounceAge}: BallMotion): BallMotion {
+  return {x,y,z,vx,vy,vz,spinX,spinY,bounceAge};
 }
 
 /**

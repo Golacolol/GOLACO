@@ -25,6 +25,8 @@ export class Ball {
   spinY = 0;
   /** Backspin / topspin about lateral axis — lifts or dumps bounce. */
   spinX = 0;
+  /** Seconds since a meaningful pitch bounce on this delivery. */
+  bounceAge = Infinity;
   prevX = 0;
   prevY = BALL_RADIUS;
   prevZ = 0;
@@ -111,6 +113,7 @@ export class Ball {
     this.vx = 0;
     this.vy = 0;
     this.vz = 0;
+    this.bounceAge = Infinity;
     this.spinY = 0;
     this.spinX = 0;
     this.ownerId = null;

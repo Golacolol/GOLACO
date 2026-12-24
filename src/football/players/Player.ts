@@ -135,6 +135,7 @@ export class Player {
   headerCooldown = 0;
   jumpRecovery = 0;
   headerFollow = 0;
+  aerialFinish?: import("../ball/AerialFinish").FinishPose;
   headerTurn = 0;
   /** Active slide challenge toward the ball. */
   sliding = false;
