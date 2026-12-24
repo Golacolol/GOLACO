@@ -107,6 +107,7 @@ export class Player {
   readonly preferredFoot?: "L" | "R";
   reception: import("../ai/PlayerPerception").Reception | null = null;
   tackleCooldown = 0;
+  blockRecoil = false;
   pokeTimer = 0;
   pokeDuration = .32;
   pokeAcross = 0;

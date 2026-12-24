@@ -21,11 +21,25 @@ export function ricochetOffDefender(
   ball: Ball,
   defender: Player,
   shooterSide: "home" | "away",
-  opts?: { power?: number },
+  opts?: { power?: number; solidity?: number },
 ): void {
   const attackDir = Math.sign(ball.vx) || (shooterSide === "home" ? 1 : -1);
   const incoming = Math.hypot(ball.vx, ball.vz);
   const power = opts?.power ?? Math.max(incoming, 18);
+  if (opts?.solidity !== undefined) {
+    // Resolve at the actual contact point. A glancing touch retains forward
+    // pace, while a square block takes the sting out and sends it back.
+    const solid = opts.solidity;
+    const offset = (ball.z-defender.z)*ball.vx-(ball.x-defender.x)*ball.vz;
+    const side = Math.sign(offset || defender.z*attackDir || 1);
+    const along = .78-1.24*solid, across = side*(.22+.25*(1-solid));
+    const vx = ball.vx;
+    ball.vx = vx*along-ball.vz*across;
+    ball.vz = ball.vz*along+vx*across;
+    ball.vy = .55+power*.085*(1-solid);
+    ball.ownerId = null;
+    return;
+  }
   const speed = Math.max(8.5, incoming * 0.9, power * 0.42);
   // Stronger efforts more often stay live toward the byline.
   const cornerBias = clamp(0.52 + (power - 22) * 0.018, 0.48, 0.88);

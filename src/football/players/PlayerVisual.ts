@@ -1376,6 +1376,14 @@ function animateTarget(player: Player, dt: number, _time: number): void {
     const right = player.kickSwingRight;
     player.y = mesh.position.y = 0;
     mesh.rotation.z = mesh.rotation.x = 0;
+    if (player.blockRecoil) {
+      // Tuck the arms, absorb the strike through bent knees and rock back.
+      rig.bodyRoot.position.y = -.09*reach;
+      rig.torso.rotation.y = (right ? -1 : 1)*.24*reach;
+      poseLimbs({la:-.35*reach,ra:-.35*reach,ll:-.36*reach,rl:-.36*reach,
+        lc:.64*reach,rc:.64*reach,lean:-.25*reach+.12*plant,headPitch:.22*reach});
+      return;
+    }
     rig.bodyRoot.position.y = -.105 * reach - .06 * plant;
     rig.leftArm.rotation.z -= (right ? .72 : .24)*reach;
     rig.rightArm.rotation.z += (right ? .24 : .72)*reach;

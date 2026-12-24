@@ -225,6 +225,7 @@ export function tryDefenderDisturbance(
   // Cooldown so the same defender cannot re-poke every frame.
   const step=best.step;
   def.kickTimer = .55*step.recovery;
+  def.blockRecoil = false;
   def.pokeDuration = def.pokeTimer = .32*step.recovery;
   def.pokeAcross = step.across;
   def.pokeForward = step.forward;

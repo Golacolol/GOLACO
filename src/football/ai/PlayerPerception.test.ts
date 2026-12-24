@@ -1,3 +1,4 @@
+import { clearanceContact, rescueWindow, shotBlock } from "../players/EmergencyDefence";
 import { it, expect } from "vitest";
 import { Player } from "../players/Player";
 import { Ball } from "../ball/Ball";
@@ -175,4 +176,46 @@ it("switches attention from a marked runner to a pass arriving at the feet",()=>
   expect(glance()).toBeGreaterThan(.15);
   ball.vz=-15;
   expect(glance()).toBeCloseTo(0);
+});
+
+it("rewards a set defender who reads the strike before extending a leg",()=>{
+  const expert=player("expert",0,0,95), late=player("late",0,0,32);
+  const hit=(p:Player)=>shotBlock(p,{x:.57,z:0},.3,0,-24,.2);
+  expert.facing=late.facing=0;
+  expect(hit(expert)?.extend).toBe(true);
+  expect(hit(late)).toBeUndefined();
+  expert.facing=Math.PI;
+  expect(hit(expert)).toBeUndefined();
+  expect(shotBlock(expert,{x:0,z:0},1,0,-28,.01)).toBeDefined();
+});
+
+it("makes a first-time clearance weaker when twisting or rushed",()=>{
+  const p=player("expert",0,0,94), novice=player("late",0,0,32);
+  p.facing=novice.facing=0;
+  const b=new Ball();
+  Object.assign(b,{x:.3,z:.4,vz:-16});
+  const clear=(q:Player)=>clearanceContact(q,b,0,14,.8);
+  const set=clear(p);
+  expect(set.setup.right).toBe(true);
+  expect(set.quality).toBeGreaterThan(clear(novice).quality);
+  p.facing=Math.PI;
+  expect(clear(p).quality).toBeLessThan(set.quality);
+  expect(clear(p).setup.right).toBe(false);
+  p.facing=0;
+  b.vz=-3;
+  expect(clear(p).quality).toBeGreaterThan(set.quality);
+});
+
+it("rejects a late lunge through the runner and rewards a clear side approach",()=>{
+  const p=player("cover",0,-.7,95), carrier=player("forward",0,0);
+  const b=new Ball();
+  b.z=.6;
+  p.facing=0;
+  expect(rescueWindow(p,carrier,b)).toBe(0);
+  p.x=-1.15;
+  p.z=.6;
+  p.facing=Math.PI/2;
+  expect(rescueWindow(p,carrier,b)).toBeGreaterThan(.5);
+  p.x=-.4;
+  expect(rescueWindow(p,carrier,b)).toBe(0);
 });

@@ -1594,6 +1594,83 @@ describe("watching a live fixture", () => {
     } finally { m.dispose(); }
   });
 
+  it.each(["home","away"] as const)("resolves %s blocks at the boot or chest without trapping a drive",async side=>{
+    const m=await watchFixture();
+    try {
+      m.startPlay();
+      m["clearOwner"]();
+      const p=m[side].players[3], shooter=m[side==="home"?"away":"home"].players[8];
+      const sign=p.attackSign;
+      for(const q of m[side].players) q.x=0;
+      Object.assign(p,{x:-40*sign,z:.58,facing:sign*Math.PI/2,vx:0,vz:0});
+      const fire=(height:number,age:number)=>{
+        Object.assign(m.ball,{prevX:p.x+.3*sign,x:p.x-.1*sign,prevZ:0,z:0,y:height,prevY:height,
+          vx:-24*sign,vz:0,ownerId:null,lastTouchId:shooter.id,lastTouchSide:shooter.side});
+        m["startShot"]();
+        m["shotStartedAt"]=m.time-age;
+        m["handleInterceptions"]();
+        return m.ball.lastTouchId;
+      };
+      expect(fire(.3,.02)).toBe(shooter.id);
+      expect(fire(.3,.32)).toBe(p.id);
+      expect(p.pokeTimer).toBeGreaterThan(0);
+      expect(m.ball.z).toBe(0);
+      expect(m.ball.ownerId).toBeNull();
+      p.z=0;
+      p.pokeTimer=0;
+      expect(fire(1.2,.3)).toBe(p.id);
+      expect(p.blockRecoil).toBe(true);
+      expect(m.ball.vx*sign).toBeGreaterThan(0);
+      p.fallTime=.5;
+      expect(fire(1.2,.3)).toBe(shooter.id);
+    } finally {m.dispose();}
+  });
+
+  it("clears an opposition spill near goal only after the delivery is loose",async()=>{
+    const m=await watchFixture();
+    try {
+      m.startPlay();
+      m.autoplay=true;
+      m["clearOwner"]();
+      const p=m.home.players[3], attacker=m.away.players[8];
+      const x=p.ownGoalX()+4*p.attackSign;
+      for(const q of m.allPlayers()) if (!q.isGK) q.x=0;
+      Object.assign(p,{x,z:2});
+      Object.assign(attacker,{x,z:4});
+      Object.assign(m.ball,{x,z:2.3,y:.3,vx:2,vz:1,lastTouchId:attacker.id,lastTouchSide:attacker.side});
+      m["passTargetId"]=attacker.id;
+      expect(m["tryReboundClearance"]()).toBe(false);
+      m["releaseDelivery"]();
+      expect(m["tryReboundClearance"]()).toBe(true);
+      expect(m.ball.vx*p.attackSign).toBeGreaterThan(0);
+      expect(p.strikeSetup?.right).toBe(p.kickSwingRight);
+    } finally {m.dispose();}
+  });
+
+  it("leaves a manual defender alone and lets AI cover cut across a breakaway",async()=>{
+    const m=await watchFixture();
+    try {
+      m.startPlay();
+      m.state=FootballState.AUTOPLAY;
+      m["clearOwner"]();
+      const p=m.home.players[3], runner=m.away.players[8], sign=runner.attackSign;
+      for(const q of m.home.players) q.x=0;
+      m.possessing=runner;
+      Object.assign(runner,{x:40*sign,z:0,vx:5*sign,vz:0});
+      Object.assign(m.ball,{x:40.6*sign,z:0,y:.12,vx:0,vz:0});
+      Object.assign(p,{x:41*sign,z:1.15,facing:Math.PI,vx:0,vz:0});
+      m["pressingId"]=m.home.players[5].id;
+      m.autoplay=false;
+      m.controlled=p;
+      m["maybeAiTackle"]();
+      expect(p.sliding).toBe(false);
+      m.autoplay=true;
+      m["maybeAiTackle"]();
+      expect(p.sliding).toBe(true);
+      expect(p.slideDirZ).toBeLessThan(-.8);
+    } finally {m.dispose();}
+  });
+
   it.each([["home",true],["home",false],["away",true],["away",false]] as const)(
     "allows a pressured %s defender to clear a parry first time, flank blocked %s", async (side,blocked) => {
     const match = await watchFixture();

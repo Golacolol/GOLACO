@@ -51,6 +51,7 @@ import {
 } from "./ai/PassingAI";
 import { tickStillPossession } from "./ai/StillPossession";
 import { updateTeamAI } from "./ai/TeamAI";
+import { clearanceContact, rescueWindow, shotBlock } from "./players/EmergencyDefence";
 import { watchBall, challengeStep, slideLine } from "./players/DefensiveFootwork";
 import { containTarget, nearestPressTargets, pressTarget, jockeyTarget } from "./ai/DefensiveAI";
 import {
@@ -415,6 +416,11 @@ export class Match {
   private ballClusterTimer = 0;
   private incomingAerial = false;
   private incomingShot = false;
+  private shotStartedAt = 0;
+  private startShot(): void {
+    this.shotStartedAt = this.time;
+    this.incomingShot = true;
+  }
   private shotKind: GoalEvent["shotType"] = "open";
   private passDebugLine: THREE.Line;
   private landMarker: THREE.Mesh;
@@ -1926,7 +1932,7 @@ export class Match {
     this.shotTarget=null;
     this.shootCharge=0;
     this.shotKind=pose.kind;
-    this.incomingShot=true;
+    this.startShot();
     this.incomingAerial=true;
     ball.lastTouchId=striker.id;
     ball.lastTouchSide=striker.side;
@@ -2066,13 +2072,19 @@ export class Match {
 
   private tryReboundClearance(): boolean {
     const b = this.ball;
-    const keeper = this.playerById(b.lastTouchId ?? "");
-    if (!keeper?.isGK || keeper.keeperReset <= 0 || Math.abs(b.x-keeper.ownGoalX()) > 16 ||
-        Math.abs(b.z) > 15) return false;
+    const last = this.playerById(b.lastTouchId ?? "");
+    if (!last || Math.abs(b.z)>15) return false;
+    // Also clear loose opposition touches inside the six-yard area. Never
+    // override a planned delivery or an uncontested keeper distribution.
+    const parry = last.isGK && last.keeperReset > 0;
+    const keeper = parry ? last : (last.side==="home" ? this.away : this.home).gk();
+    if (Math.abs(b.x-keeper.ownGoalX()) > (parry ? 16 : 5.5) ||
+        (!parry && (last.isGK || this.longPassLanding || this.incomingAerial || this.passTargetId || Math.abs(b.z)>9))) return false;
     const threats = this.opponentsOf(keeper).filter(p => !p.sentOff && !p.isGK &&
       !this.offsidePassIds.has(p.id) && p.distTo(b.x,b.z) < 4.6);
     if (!threats.length) return false;
     const defender = this.allPlayers().filter(p => p.side === keeper.side && !p.isGK && !p.sentOff &&
+      !p.prone && !p.getUpTimer && !p.pokeTimer && !p.jumpTimer &&
       !p.sliding && p.slideRecoverTimer <= 0 && p.kickTimer <= 0 && p.ballControlLockout <= 0 &&
       (this.autoplay || p !== this.controlled) &&
       p.distTo(b.x,b.z) < .72 + .32 * stat01(p.attrs.defending))
@@ -2080,19 +2092,21 @@ export class Match {
     if (!defender || threats.some(p => p.distTo(b.x,b.z) + .12 < defender.distTo(b.x,b.z)) ||
         !this.ballActor.tryClaim("kick",defender.id)) return false;
     const wide = Math.sign(b.z || b.vz || defender.z || 1);
-    const quality = stat01(defender.attrs.defending);
     this.releaseDelivery();
     this.recordOffsidePhase(defender);
-    defender.kickSwingRight = this.preferRightKickFoot(defender, defender.attackSign, wide);
-    defender.strike(.34);
     // If the nearest flank is blocked, lift the clearance up the channel.
     // Both paths take the ball away from the goal and never across its face.
     const lane = (forward:number,out:number) => passingLaneQuality(defender,
       b.x+defender.attackSign*forward,b.z+wide*out,this.opponentsOf(keeper),.4);
     const flank = lane(6,10);
     const channel = flank < .45 && lane(12,4)>flank+.2;
-    kickBall(b,defender.attackSign*(channel ? 16+7*quality : 7+8*quality),
-      wide*(channel ? 6+3*quality : 17+4*quality), (flank<.45 ? 6 : 4)+3*quality);
+    const pressure = 1-Math.min(...threats.map(p=>p.distTo(b.x,b.z)))/4.6;
+    const {setup,quality} = clearanceContact(defender,b,defender.attackSign*(channel?12:6),
+      wide*(channel?4:10),pressure);
+    defender.strike(.33*setup.recovery,"loft",.62+.38*quality,setup);
+    defender.ballControlLockout = .18;
+    kickBall(b,defender.attackSign*(channel ? 16.2+9*quality : 5+12*quality),
+      wide*(channel ? 5+4*quality : 16.2+6*quality), (flank<.45 ? 5 : 3)+5*quality);
     b.lastTouchId = defender.id;
     b.lastTouchSide = defender.side;
     this.assistCandidate = this.lastPassFrom = null;
@@ -2250,7 +2264,7 @@ export class Match {
       this.pendingPassFrom = null;
       this.clearAftertouch();
       this.shotKind = "header";
-      this.incomingShot = true;
+      this.startShot();
       this.incomingAerial = true;
       this.ballState = "loose";
       this.stats.shots += 1;
@@ -3999,7 +4013,7 @@ export class Match {
       shapeFlight(this.ball,(right ? 1 : -1)*spin,dist);
     }
     this.shotKind = isHeader ? "header" : "open";
-    this.incomingShot = true;
+    this.startShot();
     // Gate aerial from real loft — flat lasers with lift~1–3 must not use header/air collect.
     const apexApprox = BALL_RADIUS + (lift * lift) / (2 * BALL_GRAVITY);
     this.stats.shotApexSamples.push(apexApprox);
@@ -4036,13 +4050,35 @@ export class Match {
   }
 
   private maybeAiTackle(): void {
-    // Carrier challenge — defending presser only, preferably a defensive role.
+    // A beaten presser can be behind the play. Give one covering player
+    // the first chance to cut across an exposed ball near goal.
+    const runner = this.possessing;
+    if (runner && !runner.isGK && this.ball.y<=.72 && Math.abs(runner.z)<14 &&
+        Math.abs(runner.x-runner.oppGoalX())<19 && runner.vx*runner.attackSign>1.2) {
+      const defence = this.opponentsOf(runner);
+      if (defence.some(p=>!p.sentOff && p.sliding && p.distTo(runner.x,runner.z)<3)) return;
+      let cover: Player | undefined, best = .42;
+      for (const p of defence) {
+        if (p.sentOff || p.isGK || p.prone || p.getUpTimer || p.slideRecoverTimer || p.kickTimer ||
+            p.tackleCooldown || p.pokeTimer || p.jumpTimer || p.energy.value<SLIDE_MIN_ENERGY+.08 ||
+            (!this.autoplay && p===this.controlled) || !isThroughOnGoal(runner,p)) continue;
+        const score = rescueWindow(p,runner,this.ball);
+        if (score>best) { best=score; cover=p; }
+      }
+      if (cover) {
+        this.beginSlideChallenge(cover,false,true);
+        if (cover.sliding) return;
+      }
+    }
+
+    // Routine challenges stay with the presser.
     if (this.possessing && this.pressingId) {
       const presser = this.playerById(this.pressingId);
-      if (presser && presser.side !== this.possessing.side && !presser.isGK) {
+      if (presser && presser.side !== this.possessing.side && !presser.isGK &&
+          (this.autoplay || presser!==this.controlled)) {
         const through = isThroughOnGoal(this.possessing, presser);
         const defensiveRole = isDefensiveSlideRole(presser);
-        if (defensiveRole || through) {
+        if ((defensiveRole || through) && (!through || rescueWindow(presser,this.possessing,this.ball)>.18)) {
           const decision = shouldAiSlideTackle({
             distance: presser.distTo(this.possessing.x, this.possessing.z) / this.tuning.tackleWindowMultiplier,
             ballDistance: presser.distTo(this.ball.x, this.ball.z),
@@ -4065,7 +4101,7 @@ export class Match {
     }
 
     // Loose ball: only defending-side defenders cutting out an opponent pass — never attacking retrieves.
-    if (!this.possessing) {
+    if (!this.possessing && !this.incomingShot) {
       const speed = Math.hypot(this.ball.vx, this.ball.vz);
       if (speed < 5.5) return;
       const lastSide = this.ball.lastTouchSide;
@@ -4111,7 +4147,7 @@ export class Match {
   }
 
   /** User / AI commits to a slide toward the ball (and carrier if present). */
-  private beginSlideChallenge(defender: Player, timed: boolean): void {
+  private beginSlideChallenge(defender: Player, timed: boolean, rescue=false): void {
     if (defender.isGK || defender.sentOff || defender.sliding || defender.prone || defender.getUpTimer>0 ||
         defender.pokeTimer>0 || defender.jumpTimer>0 || this.ball.y > .72 ||
         this.possessing?.isGK || this.state === FootballState.KICK_OFF) return;
@@ -4120,7 +4156,7 @@ export class Match {
     if (this.possessing && this.possessing.side === defender.side) return;
 
     const target =
-      this.possessing && this.possessing.side !== defender.side
+      !rescue && this.possessing && this.possessing.side !== defender.side
         ? { x: this.ball.x * 0.65 + this.possessing.x * 0.35, z: this.ball.z * 0.65 + this.possessing.z * 0.35 }
         : { x: this.ball.x, z: this.ball.z };
     const dist = defender.distTo(target.x, target.z);
@@ -4139,7 +4175,8 @@ export class Match {
 
     // Commit once, leading the moving ball by the estimated time to boot contact.
     const lead = clamp((dist - .85) / SLIDE_SPEED, 0, .16);
-    const contact = { x: target.x + this.ball.vx * lead, z: target.z + this.ball.vz * lead };
+    const motion = rescue && this.possessing ? this.possessing : this.ball;
+    const contact = { x: target.x + motion.vx * lead, z: target.z + motion.vz * lead };
     const stance = challengeStep(defender,contact);
     const wanted = slideAimDir(defender,contact);
     const aim = slideLine(defender,wanted,stance);
@@ -4251,7 +4288,7 @@ export class Match {
           }
           this.applySlideOutcome(p, holder, resolved);
         }
-      } else if (!this.possessing && reachable) {
+      } else if (!this.possessing && !this.incomingShot && reachable) {
         resolved = resolveLooseBallSlide(p, this.ball, timed);
         this.applySlideOutcome(p, null, resolved);
       }
@@ -4491,6 +4528,7 @@ export class Match {
       const length2 = dx * dx + dz * dz;
       if (length2 < 1e-8 || length2 > 5) return;
       let blocker: Player | null = null, earliest = Infinity;
+      let contact: ReturnType<typeof shotBlock>;
       for (const p of this.opponentsOf(passer)) {
         if (p.isGK || p.sentOff) continue;
         const t = ((p.x - this.ball.prevX) * dx + (p.z - this.ball.prevZ) * dz) / length2;
@@ -4498,13 +4536,28 @@ export class Match {
         const at = Math.min(t, 1);
         const height = lerp(this.ball.prevY, this.ball.y, at);
         if (height > (p.sliding ? 0.55 : (p.height || 1.82) + headerElevation(p))) continue;
-        const reach = (p.sliding ? 0.86 : height < 0.8 ? 0.53 : 0.39);
-        if (p.distTo(this.ball.prevX + dx * at, this.ball.prevZ + dz * at) > reach) continue;
+        const hit = shotBlock(p,{x:this.ball.prevX+dx*at,z:this.ball.prevZ+dz*at},
+          height,this.ball.vx,this.ball.vz,this.time-this.shotStartedAt);
+        if (!hit) continue;
         earliest = t;
         blocker = p;
+        contact = hit;
       }
-      if (blocker) {
-        ricochetOffDefender(this.ball, blocker, passer.side, { power: speed });
+      if (blocker && contact) {
+        const at = Math.min(earliest,1);
+        this.ball.x = this.ball.prevX+dx*at;
+        this.ball.z = this.ball.prevZ+dz*at;
+        this.ball.y = lerp(this.ball.prevY,this.ball.y,at);
+        if (contact.extend || contact.recoil) {
+          const step = contact.step;
+          blocker.pokeDuration=blocker.pokeTimer=.26*step.recovery;
+          blocker.blockRecoil=contact.recoil;
+          blocker.pokeAcross=contact.recoil ? 0 : step.across;
+          blocker.pokeForward=step.forward;
+          blocker.kickSwingRight=step.side>0;
+        }
+        ricochetOffDefender(this.ball, blocker, passer.side, { power: speed, solidity:contact.solidity });
+        blocker.ballControlLockout=Math.max(blocker.ballControlLockout,.14);
         this.ball.lastTouchId = blocker.id;
         this.ball.lastTouchSide = blocker.side;
         this.releaseDelivery();
@@ -4519,6 +4572,7 @@ export class Match {
     if (!thief || (this.throwInOpen && this.throwInTakerId===thief.id)) return;
     if (this.ball.y<.75) {
       const step=challengeStep(thief,this.ball);
+      thief.blockRecoil=false;
       thief.pokeDuration=thief.pokeTimer=.21*step.recovery;
       thief.pokeAcross=step.across;
       thief.pokeForward=step.forward;
@@ -6141,7 +6195,7 @@ export class Match {
       this.stats.shots += 1;
       this.shotKind = "setpiece";
       this.assistCandidate = null;
-      this.incomingShot = true;
+      this.startShot();
       this.incomingAerial = false;
       // Penalties: light aftertouch only (SWOS near/penalty = low spin).
       this.aftertouch = openAftertouch({
@@ -6279,7 +6333,7 @@ export class Match {
     this.stats.shots += 1;
     this.shotKind = "setpiece";
     this.assistCandidate = null;
-    this.incomingShot = true;
+    this.startShot();
     const apexApprox = BALL_RADIUS + (lift * lift) / (2 * BALL_GRAVITY);
     this.incomingAerial = apexApprox >= 1.55;
     this.aftertouch = openAftertouch({
