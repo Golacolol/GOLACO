@@ -950,8 +950,12 @@ export function updateTeamAI(
     const shield = !wantSprint && p.x*attackSign < HALF_LENGTH-11 && wantsShield(p,them);
     // Side-step while tracking a nearby forward. Turn and sprint on a break.
     const jockey = !!mark && dist < 4.5 && !wantSprint && p.speed < 5;
-    movePlayer(p, dt, dx, dz, wantSprint || fbLag > 10, shield || jockey, {
-      facingHints: jockey || (run && p.supportRun?.kind==="check" && dist<2.5)
+    const preparing = run && (p.supportRun?.delay ?? 0)>0;
+    movePlayer(p, dt, dx, dz, !preparing && (wantSprint || fbLag > 10), shield || jockey, {
+      // Open the hips towards the channel while the head watches the ball.
+      facingHints: preparing
+        ? [{dirX:dx,dirZ:dz,priority:55}]
+        : jockey || (run && p.supportRun?.kind==="check" && dist<2.5)
         ? [{dirX:ball.x-p.x,dirZ:ball.z-p.z,priority:55}] : undefined,
       hasBall: p.hasBall,
       pressure: 0,

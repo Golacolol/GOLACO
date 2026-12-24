@@ -6,24 +6,75 @@ import { passingLaneQuality } from "./PassingAI";
 
 export interface SupportRun {
   carrierId: string;
-  kind: "check" | "beyond" | "overlap" | "underlap";
+  kind: "check" | "beyond" | "overlap" | "underlap" | "channel";
   x: number;
   z: number;
   remaining: number;
+  duration?: number;
+  delay?: number;
+  startX?: number;
 }
 
 // Score both the receiving pocket and the route to it. Avoid sending two
 // teammates to the same pass, even when the nearest defender is far away.
-function space(from:Player, runner:Player, x:number, z:number, us:Player[], them:Player[]) {
+function space(from:Player, runner:Player, x:number, z:number, us:Player[], them:Player[], horizon=.5) {
   let gap = 8;
   for (const p of them) {
     if (p.sentOff) continue;
-    gap = Math.min(gap, Math.hypot(x-p.x-p.vx*.5,z-p.z-p.vz*.5));
+    gap = Math.min(gap, Math.hypot(x-p.x-p.vx*horizon,z-p.z-p.vz*horizon));
   }
-  if (gap<2.5 || us.some(p=>p!==from && p!==runner && !p.sentOff && p.distTo(x,z)<4)) return -Infinity;
+  if (gap<2.5 || us.some(p=>p!==from && p!==runner && !p.sentOff && (p.distTo(x,z)<4 || Math.hypot(x-p.x-p.vx*horizon,z-p.z-p.vz*horizon)<3))) return -Infinity;
   const lane = passingLaneQuality(from,x,z,them,.45);
   if (lane<.12) return -Infinity;
   return gap + 4*lane - runner.distTo(x,z)*.21;
+}
+
+function alignment(p:Player,x:number,z:number) {
+  return ((x-p.x)*Math.sin(p.facing)+(z-p.z)*Math.cos(p.facing))/Math.max(.01,p.distTo(x,z));
+}
+
+// Closest approach along the runner's route, separate from the passing lane.
+function blocked(p:Player,x:number,z:number,them:Player[],horizon:number) {
+  return them.some(o=>{
+    if (o.sentOff) return false;
+    const dx=x-p.x-o.vx*horizon, dz=z-p.z-o.vz*horizon;
+    const t=clamp(((o.x-p.x)*dx+(o.z-p.z)*dz)/Math.max(.01,dx*dx+dz*dz),0,1);
+    return t>.08 && o.distTo(p.x+t*dx,p.z+t*dz)<1.35;
+  });
+}
+
+function findChannel(us:Player[],them:Player[],carrier:Player,ready:(p:Player)=>boolean,maxDepth:number) {
+  const dir=carrier.attackSign;
+  let best=5;
+  let choice:{player:Player,run:SupportRun}|undefined;
+  for (const p of us) {
+    const ahead=(p.x-carrier.x)*dir;
+    if (!ready(p) || ahead<1 || ahead>20 || !["CF","AM","W","WM"].includes(classifyFootballRole(p))) continue;
+    const a=p.attrs;
+    const read=((a.attackingAwareness ?? a.vision)*.55+(a.reactions ?? a.vision)*.3+a.vision*.15)/100;
+    const burst=((a.acceleration ?? a.pace)+a.pace)/200;
+    const x=dir*Math.min(maxDepth,p.x*dir+5+burst*5);
+    if ((x-p.x)*dir<3) continue;
+    for (const side of [-1,1]) {
+      const z=p.z+side*(5+read*2);
+      if (Math.abs(z)>26 || carrier.distTo(x,z)>30) continue;
+      const turn=(1-alignment(p,x,z))*.5;
+      const closed=(1-alignment(carrier,x,z))*.5;
+      const distance=p.distTo(x,z);
+      const momentum=clamp(((x-p.x)*p.vx+(z-p.z)*p.vz)/(distance*7),-1,1);
+      const delay=Math.max(0,carrier.firstTouchTimer)+closed*.32+(1-read)*.45+
+        turn*(.45-.003*(a.agility ?? a.dribbling));
+      const duration=clamp(distance/(4+3*burst)+.45-.25*momentum,1.35,2.65);
+      // Limit extrapolation since defenders can change direction quickly.
+      const horizon=Math.min(1.2,delay+duration*.45);
+      const score=space(carrier,p,x,z,us,them,horizon)+read*2+burst+p.energy.value+
+        momentum-turn-closed-Math.abs(z)*.06;
+      if (score<=best || blocked(p,x,z,them,horizon)) continue;
+      best=score;
+      choice={player:p,run:{kind:"channel",carrierId:carrier.id,x,z,startX:p.x,delay,duration,remaining:duration}};
+    }
+  }
+  if (choice) choice.player.supportRun=choice.run;
 }
 
 /** Hold a choice across strides. Reconsider on a change of possession,
@@ -35,8 +86,12 @@ export function coordinateRuns(us:Player[], them:Player[], carrier:Player|null, 
     if (p!==carrier) p.runScan = 0;
     const run=p.supportRun;
     if (!run) continue;
+    const wait=Math.min(dt,run.delay ?? 0);
+    run.delay=(run.delay ?? 0)-wait;
+    run.remaining-=dt-wait;
     if (run.carrierId!==carrier?.id || p.sentOff || p.sliding || skipped.has(p.id) ||
-        (run.remaining-=dt)<=0 || them.some(o=>!o.sentOff && o.distTo(run.x,run.z)<1.5)) {
+        p.slideRecoverTimer>0 || p.stumble>0 || run.remaining<=0 ||
+        (run.kind==="channel" && blocked(p,run.x,run.z,them,Math.min(.8,run.remaining))) || them.some(o=>!o.sentOff && o.distTo(run.x,run.z)<1.5)) {
       p.supportRun=null;
     } else active=true;
   }
@@ -45,7 +100,7 @@ export function coordinateRuns(us:Player[], them:Player[], carrier:Player|null, 
   const dir=carrier.attackSign, depth=carrier.x*dir;
   if (depth < -12 || depth>34 || line<depth+5) return;
   const ready = (p:Player)=>p!==carrier && !p.sentOff && !p.celebrating && !p.sliding &&
-    p.slideRecoverTimer<=0 && !skipped.has(p.id) && !p.followPass && p.giveAndGoTimer<=.3 &&
+    p.slideRecoverTimer<=0 && p.stumble<=0 && !skipped.has(p.id) && !p.followPass && p.giveAndGoTimer<=.3 &&
     p.energy.value>.3 && p.x*dir<=line+.2;
   const maxDepth=Math.min(line-1.4,HALF_LENGTH-5);
   let best=1.5;
@@ -73,9 +128,10 @@ export function coordinateRuns(us:Player[], them:Player[], carrier:Player|null, 
   const nine=us.find(p=>ready(p) && classifyFootballRole(p)==="CF" &&
     (p.x-carrier.x)*dir>9 && (p.x-carrier.x)*dir<23 && Math.abs(p.z)<12 &&
     them.some(o=>!o.sentOff && o.distTo(p.x,p.z)<3.6));
-  if (!nine || line-depth<10) return;
+  const channel=()=>findChannel(us,them,carrier,ready,maxDepth);
+  if (!nine || line-depth<10) return channel();
   const x=dir*Math.min(maxDepth,nine.x*dir+4);
-  if ((x-nine.x)*dir < -2) return;
+  if ((x-nine.x)*dir < -2) return channel();
   for (const p of us) {
     if (!ready(p) || !["CM","AM"].includes(classifyFootballRole(p)) ||
         p.distTo(nine.x,nine.z)>17 || (nine.x-p.x)*dir<2) continue;
@@ -84,9 +140,9 @@ export function coordinateRuns(us:Player[], them:Player[], carrier:Player|null, 
       if (score>best) { best=score; runner=p; lane=z; }
     }
   }
-  if (!runner) return;
+  if (!runner) return channel();
   const checkX=nine.x-dir*4.5, checkZ=nine.z+Math.sign(nine.z-lane)*2.5;
-  if (space(carrier,nine,checkX,checkZ,us,them)<1) return;
+  if (space(carrier,nine,checkX,checkZ,us,them)<1) return channel();
   setRun(nine,"check",checkX,checkZ);
   setRun(runner,"beyond",x,lane);
 }
@@ -94,5 +150,9 @@ export function coordinateRuns(us:Player[], them:Player[], carrier:Player|null, 
 export function runTarget(p:Player, line:number) {
   const run=p.supportRun!;
   const buffer=1+clamp(p.vx*p.attackSign*.23,0,1.8);
-  return {x:p.attackSign*Math.min(run.x*p.attackSign,line-buffer),z:run.z};
+  // Drift across the line first, then bend forward as the passer opens up.
+  const preparing=(run.delay ?? 0)>0;
+  const depth=preparing ? run.startX ?? p.x : run.x;
+  const z=preparing ? p.z+clamp(run.z-p.z,-1.6,1.6) : run.z;
+  return {x:p.attackSign*Math.min(depth*p.attackSign,line-buffer),z};
 }

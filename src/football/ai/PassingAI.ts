@@ -444,7 +444,7 @@ export function choosePassTarget(
     // Reward the timing of an unmarked run only when the projected lane
     // stays open. Explicit directional passes retain their normal weighting.
     const run = mate.supportRun;
-    const timed = opts?.readRuns && run?.carrierId===passer.id && !offside && space>3 && future>.6 &&
+    const timed = opts?.readRuns && run?.carrierId===passer.id && !run.delay && !offside && space>3 && future>.6 &&
       (run.kind==="check" ? passType==="short" : passType==="through" && mate.vx*attackX>2);
     const runBonus = timed ? .4*perception.read*future : 0;
     const total = scored.total + visionBias + runBonus + (opts?.preferOpen && open ? 1 : 0) - .55*perception.read*Math.max(0,laneClear-future);

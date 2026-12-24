@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { clamp, lerp, normalize2 } from "../../core/math";
 import type { PlayerAttributes, TeamKit } from "../../data/schema";
 import { HALF_LENGTH, HALF_WIDTH, PENALTY_AREA_LENGTH } from "../constants";
+import { yawDelta } from "../players/FacingControl";
 import { Player } from "../players/Player";
 import { createPlayerVisual, updatePlayerAnimation } from "../players/PlayerVisual";
 
@@ -156,12 +157,15 @@ export function chaseToward(
   const dx = targetX - x;
   const dz = targetZ - z;
   const dist = Math.hypot(dx, dz);
-  if (dist < ARRIVE_EPS) {
-    return { x: targetX, z: targetZ, vx: 0, vz: 0, facing: Math.atan2(dx || 0, dz || 1) };
+  // Keep a small standing zone. Moving the root onto a drifting target while
+  // returning zero velocity used to leave the legs in the idle pose.
+  const moving=Math.hypot(vx,vz)>.01;
+  if (dist < (moving ? .09 : ARRIVE_EPS) || dt<=0) {
+    return { x, z, vx: 0, vz: 0, facing: Math.atan2(dx, dz) };
   }
   const dir = normalize2(dx, dz);
   // Ease down when close so he doesn't overshoot.
-  const wantSpeed = Math.min(maxSpeed, dist * 2.4);
+  const wantSpeed = Math.min(maxSpeed, dist/dt, Math.max(.72,dist*2.4));
   let nvx = vx + dir.x * accel * dt;
   let nvz = vz + dir.z * accel * dt;
   const speed = Math.hypot(nvx, nvz);
@@ -174,12 +178,18 @@ export function chaseToward(
   const blend = Math.min(1, dt * 8);
   nvx = lerp(nvx, dir.x * wantSpeed, blend * 0.55);
   nvz = lerp(nvz, dir.z * wantSpeed, blend * 0.55);
+  // At a reversal, plant rather than gliding at sub-walk speeds.
+  if (Math.hypot(nvx,nvz)<.45) {
+    const launch=moving || wantSpeed<.45 ? 0 : .46;
+    nvx=dir.x*launch;
+    nvz=dir.z*launch;
+  }
   return {
     x: x + nvx * dt,
     z: z + nvz * dt,
     vx: nvx,
     vz: nvz,
-    facing: Math.atan2(dir.x, dir.z),
+    facing: Math.atan2(nvx, nvz),
   };
 }
 
@@ -246,11 +256,9 @@ export class MatchOfficials {
     const dist = Math.hypot(aim.x - p.x, aim.z - p.z);
     // Spot-kicks / penalties: once near the mark, stand still and watch.
     if (isPassiveOfficialsPhase(phase) && dist < SET_PIECE_HOLD_EPS) {
-      p.x = aim.x;
-      p.z = aim.z;
       p.vx = 0;
       p.vz = 0;
-      p.facing = Math.atan2(ballX - p.x, ballZ - p.z);
+      this.watchPlay(p,ballX,ballZ,dt);
       return;
     }
     const maxSpeed = isPassiveOfficialsPhase(phase) ? REF_MAX_SPEED * 0.55 : REF_MAX_SPEED;
@@ -259,8 +267,16 @@ export class MatchOfficials {
     p.z = next.z;
     p.vx = next.vx;
     p.vz = next.vz;
-    const toBall = Math.hypot(ballX - p.x, ballZ - p.z);
-    p.facing = toBall < 16 || isPassiveOfficialsPhase(phase) ? Math.atan2(ballX - p.x, ballZ - p.z) : next.facing;
+    this.watchPlay(p,ballX,ballZ,dt);
+  }
+
+  private watchPlay(p:Player,ballX:number,ballZ:number,dt:number):void {
+    // Run hips-first and turn the head towards play independently.
+    const gaze=Math.atan2(ballX-p.x,ballZ-p.z);
+    const travel=Math.atan2(p.vx,p.vz);
+    const aim=p.speed>.01 ? travel+clamp(yawDelta(travel,gaze),-.32,.32) : gaze;
+    p.facing+=clamp(yawDelta(p.facing,aim),-7*dt,7*dt);
+    p.lookYaw=lerp(p.lookYaw,clamp(yawDelta(p.facing,gaze),-1.15,1.15),1-Math.exp(-12*dt));
   }
 
   private updateAssistant(
@@ -285,8 +301,6 @@ export class MatchOfficials {
     const targetZ = coversPositiveHalf ? AR_FAR_Z : AR_NEAR_Z;
     const dist = Math.abs(targetX - p.x);
     if (isPassiveOfficialsPhase(phase) && dist < SET_PIECE_HOLD_EPS) {
-      p.x = targetX;
-      p.z = targetZ;
       p.vx = 0;
       p.vz = 0;
       p.facing = coversPositiveHalf ? 0 : Math.PI;

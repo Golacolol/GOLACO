@@ -15,7 +15,7 @@ export function updateAttention(p: Player, ball: Ball, carrier: Player | null,
     const glance = Math.max(0,Math.sin(Math.PI*Math.min(1,phase/.84)));
     const run = p.supportRun;
     const showing = run?.kind==="check";
-    const offering = attack && !p.hasBall && !p.isGK && distance > 5 && distance < 25 &&
+    const offering = attack && !run?.delay && !p.hasBall && !p.isGK && distance > 5 && distance < 25 &&
       ((p.vx*p.attackSign > 2 && p.speed > 3 && (p.giveAndGoTimer > .3 || !!run)) || showing);
     let tx = dx, tz = dz;
     if (!p.hasBall && !p.isGK && !target && glance > 0 && distance > 5) {
@@ -46,11 +46,11 @@ export function updateAttention(p: Player, ball: Ball, carrier: Player | null,
     }
     const delta = Math.atan2(tx,tz)-p.facing;
     if (distance > 1 && !p.hasBall) {
-      const interest = target || p.isGK || offering || runner ? 1 : p.speed < 3 ? .78 : .35 + .45*glance;
+      const interest = target || run?.delay || p.isGK || offering || runner ? 1 : p.speed < 3 ? .78 : .35 + .45*glance;
       look = clamp(Math.atan2(Math.sin(delta),Math.cos(delta)),-1.11,1.11)*interest;
     }
     if (offering && !opponents.some(o=>!o.sentOff && o.distTo(p.x,p.z)<2.3)) {
-      const strength = run ? Math.sin(Math.PI*clamp((1.9-run.remaining)/.95,0,1)) :
+      const strength = run ? Math.sin(Math.PI*clamp(((run.duration ?? 1.9)-run.remaining)/.95,0,1)) :
         clamp((p.giveAndGoTimer-.3)*2,0,1);
       signal = Math.sign((run?.z ?? p.z)-carrier.z || 1)*p.attackSign*strength;
     }

@@ -42,6 +42,11 @@ describe("match officials", () => {
     expect(aim.x).toBeLessThan(HALF_LENGTH - PENALTY_AREA_LENGTH + 1);
   });
 
+  it("plants instead of sliding onto a nearby drifting target",()=>{
+    const next=chaseToward(2,3,0,0,2.1,3.1,1/60,REF_MAX_SPEED,14);
+    expect(next).toMatchObject({x:2,z:3,vx:0,vz:0});
+  });
+
   it("chases at a capped natural speed instead of snapping to the ball", () => {
     let x = 0;
     let z = 0;

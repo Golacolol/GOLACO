@@ -375,7 +375,7 @@ describe("60 Hz match regression", () => {
       );
 
       let parries = 0, saveCorners = 0, offsides = 0;
-      const runs={check:0,beyond:0,overlap:0,underlap:0};
+      const runs={check:0,beyond:0,overlap:0,underlap:0,channel:0};
       const startedRuns = new WeakSet();
       const trackedRuns = new Set();
       // First contact after a loose save, including clearances and first-time finishes.
@@ -569,6 +569,29 @@ describe("watching a live fixture", () => {
       expect(contact.left).toBeCloseTo(opposite.left, 1);
       for (let i=0; i<15; i++) sample(2.1, -1);
       expect(rig.leftArm.rotation.x).toBeCloseTo(rig.rightArm.rotation.x);
+    } finally { m.dispose(); }
+  });
+
+  it("keeps the referee stepping while tracking a slowly drifting ball", async () => {
+    const m=await watchFixture();
+    try {
+      const [ref]=m.officials.players();
+      ref.x=0;
+      ref.z=-7.5;
+      const leg=ref.mesh!.userData.rig.leftLeg;
+      const swings:number[]=[];
+      for (let i=0;i<240;i++) {
+        const {x,z}=ref;
+        m.officials.update(1/60,0,i/55);
+        const moved=ref.distTo(x,z);
+        expect(moved).toBeCloseTo(ref.speed/60,7);
+        if (moved>0) {
+          expect(ref.gait).not.toBe("IDLE");
+          swings.push(leg.rotation.x);
+        }
+      }
+      expect(swings.length).toBeGreaterThan(60);
+      expect(Math.max(...swings)-Math.min(...swings)).toBeGreaterThan(.1);
     } finally { m.dispose(); }
   });
 

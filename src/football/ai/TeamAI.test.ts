@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Player } from "../players/Player";
 import type { PlayerAttributes } from "../../data/schema";
+import { coordinateRuns, runTarget } from "./OffBallRuns";
 import { Ball } from "../ball/Ball";
 import { bendAroundMarker, updateTeamAI } from "./TeamAI";
 
@@ -270,6 +271,71 @@ it("bends a forward run away from a close marker and leaves clear runs alone", (
 });
 
 describe("coordinated movement in open play",()=>{
+  it.each([1,-1])("opens sideways, then attacks the free channel in direction %i",dir=>{
+    const carrier=make("passer",4*dir,0,"CM"), nine=make("nine",13*dir,0,"ST");
+    const back=make("back",17*dir,3,"CB","away");
+    carrier.attackSign=nine.attackSign=dir;
+    carrier.facing=nine.facing=dir*Math.PI/2;
+    carrier.firstTouchTimer=.25;
+    const tick=(dt:number)=>coordinateRuns([carrier,nine],[back],carrier,new Set(),30,dt);
+    tick(1/60);
+    expect(nine.supportRun?.kind).toBe("channel");
+    expect(runTarget(nine,30).z).toBeLessThan(0);
+    tick(.2);
+    expect(runTarget(nine,30).x*dir).toBe(13);
+    tick(.6);
+    expect(runTarget(nine,30).x*dir).toBeGreaterThan(18);
+    nine.vx=dir*5;
+    expect(runTarget(nine,17).x*dir).toBeLessThan(16);
+    back.z=-3;
+    tick(1/60);
+    expect(nine.supportRun).toBeNull();
+  });
+
+  it("takes a sideways step during the first touch and accelerates forward on release",()=>{
+    const carrier=make("passer",4,0,"CM"), nine=make("nine",13,0,"ST");
+    const back=make("back",30,0,"CB","away"), keeper=make("keeper",50,0,"GK","away");
+    carrier.hasBall=true;
+    carrier.firstTouchTimer=.35;
+    carrier.facing=nine.facing=Math.PI/2;
+    const ball=new Ball();
+    ball.ownerId=carrier.id;
+    ball.x=carrier.x;
+    const tick=()=>{
+      updateTeamAI([carrier,nine,back,keeper],"home",ball,"home",1/60,new Set([carrier.id]));
+      carrier.firstTouchTimer=Math.max(0,carrier.firstTouchTimer-1/60);
+    };
+    for (let i=0;i<18;i++) tick();
+    expect(nine.x).toBeCloseTo(13,1);
+    expect(Math.abs(nine.z)).toBeGreaterThan(.1);
+    expect(nine.sprinting).toBe(false);
+    for (let i=0;i<60;i++) tick();
+    expect(nine.x).toBeGreaterThan(14);
+    expect(nine.vx).toBeGreaterThan(2);
+  });
+
+  it("favours alert runners, respects manual control and waits longer for a closed passer",()=>{
+    const carrier=make("passer",3,0,"CM"), slow=make("slow",12,-7,"ST"), fast=make("fast",12,7,"ST");
+    for (const p of [carrier,slow,fast]) {
+      p.attackSign=1;
+      p.facing=Math.PI/2;
+    }
+    Object.assign(fast,{attrs:{...attrs,attackingAwareness:96,reactions:94,acceleration:90}});
+    const tick=(skip:string[]=[])=>coordinateRuns([carrier,slow,fast],[],carrier,new Set(skip),32,1/60);
+    tick();
+    expect(slow.supportRun).toBeNull();
+    const early=fast.supportRun!.delay!;
+    tick([fast.id]);
+    expect(fast.supportRun).toBeNull();
+    carrier.runScan=0;
+    tick([fast.id]);
+    expect(slow.supportRun!.delay!).toBeGreaterThan(early);
+    carrier.facing=-Math.PI/2;
+    carrier.runScan=0;
+    tick([slow.id]);
+    expect(fast.supportRun!.delay!).toBeGreaterThan(early+.2);
+  });
+
   it.each([1,-1])("checks short while a midfielder goes beyond in direction %i",dir=>{
     const carrier=make("carrier",7*dir,0,"CM");
     const nine=make("nine",20*dir,0,"ST");
