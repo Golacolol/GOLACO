@@ -1,3 +1,4 @@
+import { looseBallRead } from "../players/LooseBallRead";
 import { clamp, stat01 } from "../../core/math";
 import { awareness01, reactions01 } from "./DefensiveAI";
 import type { Ball } from "../ball/Ball";
@@ -9,12 +10,12 @@ import { topSpeedFromPace } from "../players/PlayerMovement";
 /** Race to the first playable point. Sample the same flight once for the whole side. */
 export function recoveryRun(team: Player[], ball: Ball, skip: Set<string>,
   previous?: string | null, friction = 1, wind = 0, speedMul = 1,
-  pass?: {receiver:Player; through:boolean}) {
+  pass?: {receiver:Player; through:boolean}, age=Infinity) {
   const runners = team.filter(p => !p.isGK && !p.sentOff && !p.celebrating && !p.sliding &&
     !skip.has(p.id) && !p.prone && !p.getUpTimer && p.slideRecoverTimer <= 0 && p.kickTimer <= 0 && p.ballControlLockout <= 0)
     .map(p => {
       const speed=topSpeedFromPace(p.attrs.pace,p.energy.canSprint,false)*p.energy.speedMultiplier*speedMul;
-      if (!pass) return {p,speed,delay:(100-(p.attrs.reactions ?? 60))*.002,reach:1.05,tau:.34};
+      if (!pass) return {p,speed,...looseBallRead(p,ball,age)};
       const yaw=p.facing+p.lookYaw;
       const sight=((ball.x-p.x)*Math.sin(yaw)+(ball.z-p.z)*Math.cos(yaw))/Math.max(.1,p.distTo(ball.x,ball.z));
       const read=.48*awareness01(p)+.32*reactions01(p)+.2*stat01(p.attrs.concentration ?? p.attrs.composure);
@@ -25,7 +26,7 @@ export function recoveryRun(team: Player[], ball: Ball, skip: Set<string>,
     });
   const {x,y,z,vx,vy,vz,spinX,spinY} = ball;
   const path = {x,y,z,vx,vy,vz,spinX,spinY};
-  let best: {player: Player; x: number; z: number; score: number} | null = null;
+  let best: {player: Player; x: number; z: number; score: number; delay:number} | null = null;
   const steps=pass && !pass.through ? 12 : 24;
   for (let i=0; i<=steps; i++) {
     if (i) stepBall(path,.06,friction,wind);
@@ -45,13 +46,13 @@ export function recoveryRun(team: Player[], ball: Ball, skip: Set<string>,
       // Accelerate from current momentum, including time to reverse direction.
       const run = Math.max(0,t-delay);
       const inertia = tau*(1-Math.exp(-run/tau));
-      const gap = d - reach - along*inertia - speed*(run-inertia);
+      const gap = d - reach - along*(inertia+(pass ? 0 : Math.min(delay,t))) - speed*(run-inertia);
       if (pass && (gap>0 || (!pass.through && d>(p.slot.includes("CB") ? 2.1 : 3.7)))) continue;
       // A reachable interception always beats a speculative chase. If nobody
       // can arrive in time, minimise the remaining gap along the projected path.
       const score = (gap <= 0 ? t : 2 + Math.max(0,gap)/Math.max(1,speed) + (1.44-t)*.45)
-        + d*.009 + (airborne ? 4 : 0) - (p.id===previous && t>0 ? .065 : 0);
-      if (!best || score < best.score) best = {player:p,x:path.x,z:path.z,score};
+        + d*.009 + (pass ? 0 : .35*delay+.075*(1.2-reach)) + (airborne ? 4 : 0) - (p.id===previous && t>0 ? .065 : 0);
+      if (!best || score < best.score) best = {player:p,x:path.x,z:path.z,score,delay};
     }
     if ((best && best.score < t) || (path.y<.2 && Math.hypot(path.vx,path.vy,path.vz)<.1)) break;
   }

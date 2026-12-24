@@ -453,3 +453,28 @@ it.each(["LB","RB"])("%s stays with the rebound carrier after the keeper recover
     expect(tick()).toBeNull();
   }
 });
+
+it.each(["home","away"] as const)("keeps one %s runner outside the first rebound challenge",side=>{
+  const s=side==="home"?1:-1;
+  const striker=make("first",40*s,0,"ST",side);
+  const outlet=make("outlet",36*s,4,"CM",side);
+  const manual=make("manual",37*s,3,"CM",side);
+  const b=Object.assign(new Ball(),{x:40*s,z:0,y:.14,parriedBy:"keeper"});
+  const run=updateTeamAI([striker,outlet,manual],side,b,null,1/60,new Set([manual.id]),{looseAge:.5});
+  expect(run.primaryPursuerId).toBe(striker.id);
+  expect(outlet.desiredX*s).toBeCloseTo(37.2);
+  expect(outlet.desiredZ).toBeCloseTo(3.1);
+  expect(manual.speed).toBe(0);
+});
+
+it("carries a runner's momentum while reading a sudden change of direction",()=>{
+  const p=make("chaser",0,0,"CM");
+  p.vx=5;
+  p.facing=Math.PI/2;
+  const b=Object.assign(new Ball(),{x:-3,y:.12,z:0,vx:-2});
+  updateTeamAI([p],"home",b,null,1/60,new Set(),{looseAge:0});
+  expect(p.vx).toBeGreaterThan(4.9);
+  expect(p.desiredX).toBeLessThan(0);
+  for(let i=0;i<20;i++) updateTeamAI([p],"home",b,null,1/60,new Set(),{looseAge:.5+i/60});
+  expect(p.vx).toBeLessThan(0);
+});

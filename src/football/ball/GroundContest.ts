@@ -1,3 +1,4 @@
+import { looseBallRead } from "../players/LooseBallRead";
 import { challengeStep } from "../players/DefensiveFootwork";
 import { braceStrength } from "../players/Shield";
 import { clamp, normalize2, stat01 } from "../../core/math";
@@ -55,6 +56,7 @@ export function resolveGroundDuel(
   rng: () => number = Math.random,
   upsetMul = 1,
   opts?: {
+    looseAge?: number;
     favorSide?: "home" | "away" | null;
     favorBonus?: number;
     /** Designated pass outlet — strongly preferred so GK/restart releases aren't flipped. */
@@ -76,6 +78,7 @@ export function resolveGroundDuel(
       p,
       w:
         groundContestWeight(p, ball) +
+        (opts?.looseAge===undefined ? 0 : .85*(looseBallRead(p,ball,opts.looseAge).ready-.5)) +
         (favorSide && p.side === favorSide ? favorBonus : 0) +
         (favorPlayerId && p.id === favorPlayerId ? favorPlayerBonus : 0),
     }))

@@ -219,3 +219,24 @@ it("rejects a late lunge through the runner and rewards a clear side approach",(
   p.x=-.4;
   expect(rescueWindow(p,carrier,b)).toBe(0);
 });
+
+it("reads the spill sooner when scanning and accelerates towards a reachable bounce",()=>{
+  const sharp=player("sharp",0,0,96), slow=player("slow",0,0,34);
+  const b=Object.assign(new Ball(),{x:0,z:3,y:1.8,vy:-2,vz:3});
+  sharp.facing=slow.facing=0;
+  const race=(team:Player[],age=0)=>recoveryRun(team,b,new Set(),null,1,0,1,undefined,age)!;
+  expect(race([slow,sharp]).player.id).toBe(sharp.id);
+  expect(race([sharp]).z).toBeGreaterThan(b.z);
+  const delay=race([sharp]).delay;
+  expect(delay).toBeLessThan(race([slow]).delay);
+  sharp.facing=Math.PI;
+  expect(race([sharp]).delay).toBeGreaterThan(delay);
+  sharp.lookYaw=-Math.PI/2;
+  expect(race([sharp]).delay).toBeLessThan(delay+.15);
+  expect(race([sharp],.6).delay).toBe(0);
+  sharp.facing=0;
+  sharp.lookYaw=0;
+  sharp.vz=-6;
+  slow.vz=5;
+  expect(race([sharp,slow],.5).player.id).toBe(slow.id);
+});

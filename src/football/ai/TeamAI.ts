@@ -1,6 +1,7 @@
 import { readDummy } from "../players/SkillMove";
 import { watchBall } from "../players/DefensiveFootwork";
 import { coordinateRuns, runTarget } from "./OffBallRuns";
+import { looseBallRead } from "../players/LooseBallRead";
 import { recoveryRun } from "./LooseBall";
 import { wantsShield } from "../players/Shield";
 import { offsideLineX } from "../rules/Offside";
@@ -36,7 +37,7 @@ import { playStyleProfile, type PlayStyleProfile } from "./PlayStyle";
 import { positionArchetype } from "./PositionArchetype";
 import { bestSupportSpot } from "./SupportSpotCalculator";
 import type { Ball } from "../ball/Ball";
-import { movePlayer } from "../players/PlayerMovement";
+import { movePlayer, topSpeedFromPace } from "../players/PlayerMovement";
 import type { GameplayTuning } from "../gameplay/GameplayTuning";
 import type { SetPieceContext } from "./SetPieceAI";
 import { freeKickMovement, setPieceRole, setPieceTarget } from "./SetPieceAI";
@@ -82,6 +83,7 @@ export function updateTeamAI(
     minute01?: number;
     /** Team play-style (route one vs possession). */
     playStyle?: PlayStyleProfile;
+    looseAge?: number;
     activeDelivery?: boolean;
     incomingShot?: boolean;
     receiverId?: string | null;
@@ -153,7 +155,7 @@ export function updateTeamAI(
   const free = looseBall && !extras?.activeDelivery && !extras?.kickOff &&
     !extras?.keeperHold && !extras?.setPiece;
   const recovery = free ? recoveryRun(us, ball, skipIds, extras?.previousPressingId,
-    extras?.tuning?.ballFrictionMultiplier, extras?.windZ, extras?.tuning?.maxSpeedMultiplier) : null;
+    extras?.tuning?.ballFrictionMultiplier, extras?.windZ, extras?.tuning?.maxSpeedMultiplier,undefined,extras?.looseAge) : null;
   if (free) closers = recovery ? [recovery.player] : [];
   const openDefence = defending && !extras?.setPiece && !extras?.keeperHold && !extras?.kickOff;
   const flight = openDefence && looseBall && extras?.activeDelivery && extras.receiverId
@@ -226,6 +228,24 @@ export function updateTeamAI(
     p.distTo(pursuit.x,pursuit.z)>2.5)
     .sort((a,b)=>a.distTo(ownGoal,0)-b.distTo(ownGoal,0))[0] : undefined;
   const marker = runner ? nearest(runner.x,runner.z,pursuit?.player,goalCover) : undefined;
+  // On a spill or dropping clearance, keep one outlet off the first
+  // challenger's shoulder. Preserve goal cover and the cut-back marker.
+  let second: {player:Player;x:number;z:number} | undefined;
+  if (recovery && (ball.parriedBy || ball.y>.75 || Math.abs(ball.vy)>1.8 ||
+      (ball.bounceAge<.35 && Math.hypot(ball.vx,ball.vz)>3))) {
+    let best=9;
+    for (const q of us) {
+      if (!canCover(q) || q===recovery.player || q===goalCover || q===marker || q.getUpTimer ||
+          q.kickTimer || q.ballControlLockout || q.distTo(recovery.x,recovery.z)>12) continue;
+      const read=looseBallRead(q,ball,extras?.looseAge??Infinity);
+      if (read.delay>.05) continue;
+      const flank=Math.sign(q.z-recovery.z || -ball.vz || attackSign);
+      const spot=pitchClamp(recovery.x-attackSign*2.8,recovery.z+flank*3.1);
+      if (Math.hypot(spot.x-recovery.x,spot.z-recovery.z)<3) continue;
+      const cost=q.distTo(spot.x,spot.z)+3*(1-read.ready);
+      if (cost<best) { best=cost; second={player:q,...spot}; }
+    }
+  }
   if (closers.length > closerSlots) closers = closers.slice(0, closerSlots);
   const primaryPursuer = closers[0] ?? null;
   // Second man only on an intentional double-team. Auto "contain support" was still
@@ -453,17 +473,36 @@ export function updateTeamAI(
       });
       continue;
     }
+    if (second?.player===p) {
+      p.desiredX=second.x;
+      p.desiredZ=second.z;
+      const gap=p.distTo(second.x,second.z);
+      movePlayer(p,dt,gap<.45 ? 0 : second.x-p.x,gap<.45 ? 0 : second.z-p.z,
+        gap>4,false,{...moveEx,hasBall:false,pressure:0,
+          facingHints:gap<2.5 ? [watchBall(p,ball)] : undefined});
+      continue;
+    }
     if (pursuit?.player === p) {
       p.desiredX = pursuit.x;
       p.desiredZ = pursuit.z;
       const distance = p.distTo(pursuit.x, pursuit.z);
       const chasing = p===challenge && attacker && attacker.vx*towardsGoal>2;
+      // Carry existing momentum while spotting a deflection, then drive
+      // towards contact and open the hips to the incoming ball.
+      if (recovery?.player===p && recovery.delay>0) {
+        const cruise=topSpeedFromPace(p.attrs.pace,p.sprinting,false)*p.energy.speedMultiplier;
+        movePlayer(p,dt,p.vx,p.vz,p.sprinting,false,{
+          ...moveEx,hasBall:false,pressure:0,speedMul:clamp(p.speed/Math.max(1,cruise),0,1),
+          facingHints:[watchBall(p,ball)],
+        });
+        continue;
+      }
       const wait = distance < (chasing ? .12 : .35);
       movePlayer(p, dt, wait ? 0 : pursuit.x-p.x, wait ? 0 : pursuit.z-p.z,
         distance > (chasing ? 1.2 : 2.5), false, {
           ...moveEx, hasBall: false, pressure: 0,
           speedMul: (moveEx.speedMul ?? 1)*clamp(distance/1.6,chasing ? .85 : .3,1),
-          facingHints: wait || (p===intercept?.player && distance<1.55) ? [watchBall(p,ball)] : undefined,
+          facingHints: wait || (p===recovery?.player && distance<1.3 && p.distTo(ball.x,ball.z)>distance) || (p===intercept?.player && distance<1.55) ? [watchBall(p,ball)] : undefined,
         });
       continue;
     }

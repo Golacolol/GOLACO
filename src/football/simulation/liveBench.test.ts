@@ -1723,6 +1723,30 @@ describe("watching a live fixture", () => {
     } finally { match.dispose(); }
   });
 
+  it.each([-1,1])("needs a turn to reach a moving spill and cushions it on foot %i",async foot=>{
+    const m=await watchFixture();
+    try {
+      m.startPlay();
+      m.state=FootballState.AUTOPLAY;
+      m["clearOwner"]();
+      m["releaseDelivery"]();
+      for (const q of m.allPlayers()) q.x=20;
+      const p=m.home.players[6];
+      Object.assign(p,{x:0,z:0,facing:Math.PI,vx:0,vz:0});
+      Object.assign(m.ball,{x:.25*foot,z:.9,y:.12,vx:0,vz:-3,vy:0,
+        lastTouchId:m.away.players[4].id,lastTouchSide:"away"});
+      m["looseAge"]=0;
+      expect(m["contestForBall"]()?.id).toBeUndefined();
+      p.facing=0;
+      m["looseAge"]=.4;
+      expect(m["contestForBall"]()?.id).toBe(p.id);
+      m["updatePossession"]();
+      expect(m.possessing?.id).toBe(p.id);
+      expect(p.receiveStep?.foot).toBe(foot);
+      expect(p.firstTouchTimer).toBeGreaterThan(0);
+    } finally {m.dispose();}
+  });
+
   it("keeps teammates eligible when a challenger loses a ground duel", async () => {
     const match = await watchFixture();
     try {
@@ -2311,6 +2335,25 @@ describe("watching a live fixture", () => {
       expect(match.ball.vz).toBeLessThan(0);
       expect(match.stats.shortPasses).toBe(1);
     } finally { match.dispose(); }
+  });
+
+  it("opens the second ball to both sides after a defender heads away a targeted cross",async()=>{
+    const m=await watchFixture();
+    try {
+      m.startPlay();
+      m["clearOwner"]();
+      const back=m.home.players.find(p=>p.slot.includes("CB"))!;
+      back.x=back.ownGoalX()+10*back.attackSign;
+      Object.assign(m.ball,{x:back.x,y:1.8,z:back.z,lastTouchId:m.away.players[7].id,lastTouchSide:"away"});
+      m.passTargetId=m.away.players[9].id;
+      m["longPassLanding"]={x:back.x,z:back.z};
+      m["incomingAerial"]=true;
+      expect(m["tryAerialRedirect"](back,true)).toBe(true);
+      expect(m.passTargetId).toBeNull();
+      expect(m["hasLiveDelivery"]()).toBe(false);
+      expect(m.ball.lastTouchId).toBe(back.id);
+      expect(m.ball.vx*back.attackSign).toBeGreaterThan(0);
+    } finally {m.dispose();}
   });
 
   it("credits the cross when a header scores and closes the pass", async () => {
