@@ -1,3 +1,4 @@
+import { Ball } from "./Ball";
 import { describe, expect, it } from "vitest";
 import { nextTrack, nextView } from "../camera/MatchCamera";
 import { isLegalStationary } from "./StuckBall";
@@ -100,7 +101,7 @@ describe("camera modes", () => {
 describe("interceptions", () => {
   it("can intercept a pass in the lane", () => {
     const thief = player("d", 8, 0, 0, "away");
-    const hit = interceptCandidate(0, 0, 16, 0, 0.2, [thief]);
+    const hit = interceptCandidate(Object.assign(new Ball(),{x:8,z:0,y:.2,vx:16}), [thief]);
     expect(hit?.id).toBe("d");
   });
 });

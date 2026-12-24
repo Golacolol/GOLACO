@@ -42,6 +42,7 @@ import {
   choosePassTarget,
   quickPassTarget,
   interceptCandidate,
+  interceptionReach,
   isBackwardPass,
   passingLaneQuality,
   regainOutlet,
@@ -2133,6 +2134,9 @@ export class Match {
         if (p.ballControlLockout > 0) continue;
         const height = p.height || 1.82;
         const designated = p.id === this.passTargetId;
+        // The ground contest must not grant a second, longer reach on a moving pass.
+        if (this.passTargetId && this.ball.lastTouchSide!==p.side && ballSpeed>=6 &&
+            p.distTo(this.ball.x,this.ball.z)>=interceptionReach(p,this.ball,ballSpeed)) continue;
         const reach = designated && this.userReceive?.kick && this.ball.y <= .85
           ? 1.08 : (ballSpeed < .85 ? 1.55 : 1.42) *
           (designated ? 1.28 : .94 + Math.min(.14, (height - 1.7) * .35));
@@ -2301,6 +2305,21 @@ export class Match {
       }
     }
 
+    // A free defender meeting their own keeper's outlet can cushion it
+    // at first contact, including a high bounce escaping towards touch.
+    if (!duel && ownHalf && winner.id===this.passTargetId &&
+        this.ball.lastTouchId===this.teamOf(winner).gk().id) {
+      const inside=-clamp(winner.z/20,-1,1);
+      const kick=redirect("nod",winner.x+winner.attackSign,winner.z+inside);
+      headerKick(this.ball,winner.attackSign,inside,{
+        power:1.4+1.5*(1-head),lift:-1.2,scatter:kick.error*.12,
+      });
+      winner.headerCooldown=.65;
+      this.ball.lastTouchId=winner.id;
+      this.ball.lastTouchSide=winner.side;
+      this.longPassLanding=null;
+      return true;
+    }
     // Defensive headed clearance when contested / high in our half.
     if (ownHalf && (duel || this.ball.y > 1.7) && !isStriker(winner)) {
       const away = winner.attackSign;
@@ -4496,14 +4515,17 @@ export class Match {
     // Loose rebounds are resolved by the same ground contest for both sides.
     if (!this.passTargetId && !this.longPassLanding && !this.incomingAerial) return;
     if (this.incomingAerial && this.ball.y >= 1.35) return;
-    const pred = this.ball.x + this.ball.vx * 0.12;
-    const predZ = this.ball.z + this.ball.vz * 0.12;
-    const thief = interceptCandidate(passer.x, passer.z, pred, predZ, this.ball.y, this.opponentsOf(passer));
-    if (thief && this.throwInOpen && this.throwInTakerId === thief.id) return;
-    if (thief && thief.distTo(this.ball.x, this.ball.z) < 0.95 && this.ball.y < 1.45) {
-      this.takePossession(thief, this.ball.y > 1.2);
-      this.stats.turnovers += 1;
+    const thief = interceptCandidate(this.ball,this.opponentsOf(passer));
+    if (!thief || (this.throwInOpen && this.throwInTakerId===thief.id)) return;
+    if (this.ball.y<.75) {
+      const step=challengeStep(thief,this.ball);
+      thief.pokeDuration=thief.pokeTimer=.21*step.recovery;
+      thief.pokeAcross=step.across;
+      thief.pokeForward=step.forward;
+      thief.kickSwingRight=step.side>0;
     }
+    this.takePossession(thief, this.ball.y > 1.2);
+    this.stats.turnovers += 1;
   }
 
   private collectReceiverSkip(homeSkip: Set<string>, awaySkip: Set<string>): void {

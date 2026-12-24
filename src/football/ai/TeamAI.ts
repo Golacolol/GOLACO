@@ -13,6 +13,7 @@ import {
   assignCentreBacks,
   pickUpRuns,
   trackForward,
+  markingStance,
   blockLineDepth,
   centreBackLineX,
   closeDownTarget,
@@ -165,12 +166,22 @@ export function updateTeamAI(
     (receiver.x-ball.x)*towardsGoal > 1 &&
     !flight.offside?.has(flight.receiverId) && !forced.length;
   // Only break formation if someone can actually meet the pass before the receiver.
-  const cut = through ? recoveryRun(us,ball,skipIds,extras?.previousPressingId,
-    extras?.tuning?.ballFrictionMultiplier, extras?.windZ, extras?.tuning?.maxSpeedMultiplier) : null;
-  const intercept = cut && cut.score < 1.6 && receiver &&
-    (cut.x-receiver.x)*towardsGoal < 1.5 + Math.max(0,receiver.vx*towardsGoal)*cut.score ? cut : null;
+  const readable = flight && receiver && !forced.length && !flight.offside?.has(receiver.id) &&
+    ball.y<1.3 && Math.hypot(ball.vx,ball.vz)>5;
+  const intercept = readable ? recoveryRun(us,ball,skipIds,extras?.previousPressingId,
+    extras?.tuning?.ballFrictionMultiplier, extras?.windZ, extras?.tuning?.maxSpeedMultiplier,
+    {receiver,through:!!through}) : null;
   if (intercept) closers = [intercept.player];
-  else if (through) closers = closers.filter(p => !p.slot.includes("CB"));
+  // If the pass will beat us, keep the back line intact. One nearby
+  // midfielder or forward can close the receiver's next touch instead.
+  const closeReceiver = readable && !intercept && !through && autoClosers
+    ? us.filter(p=>!skipIds.has(p.id) && !p.isGK && !p.sentOff && !p.celebrating &&
+        !p.sliding && !p.slideRecoverTimer && !p.prone && !p.kickTimer &&
+        !p.slot.includes("CB") && !/^[LR]W?B$/.test(p.slot) && p.distTo(receiver.x,receiver.z)<8)
+      .sort((a,b)=>a.distTo(receiver.x,receiver.z)-b.distTo(receiver.x,receiver.z)
+        + 1.5*(awareness01(b)-awareness01(a)))[0] : undefined;
+  if (closeReceiver) closers=[closeReceiver];
+  else if (!intercept && flight && !forced.length && (readable || flight.offside?.has(flight.receiverId))) closers=[];
   // Keep the last line intact. If a centre-back steps out, leave the
   // midfielder free to screen instead of dragging both towards the carrier.
   if (openDefence && forced.length < 2 && closers.length > 1) {
@@ -261,7 +272,12 @@ export function updateTeamAI(
   const available = coveringCbs.filter(p => !skipIds.has(p.id));
   const marks = tracking ? assignCentreBacks(available, them, liveLine, ball, flight) : null;
   if (marks) pickUpRuns(marks,us.filter(p=>!skipIds.has(p.id) && !closerIds.has(p.id)),them,liveLine,ball,flight);
-  for (const p of us) p.trackedRunnerId=marks?.get(p)?.id ?? null;
+  for (const p of us) {
+    const marked=marks?.get(p);
+    p.runnerMemory=!marked ? 0 : marked.vx*towardsGoal>2.6
+      ? .22+.52*awareness01(p) : Math.max(0,p.runnerMemory-dt);
+    p.trackedRunnerId=marked?.id ?? null;
+  }
   marks?.forEach(p => markedIds.add(p.id));
   const openPlay = !extras?.kickOff && !extras?.keeperHold && !extras?.setPiece && !defending;
   const legalDepth = Math.max(0,line,ball.x*attackSign);
@@ -447,7 +463,7 @@ export function updateTeamAI(
         distance > (chasing ? 1.2 : 2.5), false, {
           ...moveEx, hasBall: false, pressure: 0,
           speedMul: (moveEx.speedMul ?? 1)*clamp(distance/1.6,chasing ? .85 : .3,1),
-          facingHints: wait ? [{dirX:ball.x-p.x,dirZ:ball.z-p.z,priority:65}] : undefined,
+          facingHints: wait || (p===intercept?.player && distance<1.55) ? [watchBall(p,ball)] : undefined,
         });
       continue;
     }
@@ -488,7 +504,11 @@ export function updateTeamAI(
           isPrimary &&
           (ballDist < 5.2 || styleStand >= 0.45) &&
           !(aggressive || counterPress);
-        if (containSupport || containPrimary) {
+        if (p===closeReceiver && receiver) {
+          const lead=Math.min(.15+.2*aw,receiver.distTo(ball.x,ball.z)/Math.max(1,Math.hypot(ball.vx,ball.vz)));
+          target={x:receiver.x+receiver.vx*lead+towardsGoal*1.35,
+            z:receiver.z+receiver.vz*lead-clamp(receiver.z*.07,-1,1)};
+        } else if (containSupport || containPrimary) {
           // Hold a jockey gap — creates the lane instead of a permanent 50/50 duel.
           const raw = containTarget(p, ball.x, ball.z, goalX, Math.max(styleStand, 0.55));
           const away = Math.hypot(raw.x - ball.x, raw.z - ball.z) || 1;
@@ -535,12 +555,12 @@ export function updateTeamAI(
         let dx = target.x - p.x;
         let dz = target.z - p.z;
         // If the waypoint is underfoot but the ball is still away, chase the ball (primary only on loose).
-        if (!standOff && Math.hypot(dx, dz) < 0.35 && ballDist > 1.15 && !containSupport && (!loose || isPrimary)) {
+        if (p!==closeReceiver && !standOff && Math.hypot(dx, dz) < 0.35 && ballDist > 1.15 && !containSupport && (!loose || isPrimary)) {
           dx = ball.x - p.x;
           dz = ball.z - p.z;
         }
         const dist = Math.hypot(dx, dz);
-        const sprint =
+        const sprint = p===closeReceiver ? dist>3.2 :
           (loose && isPrimary) || counterPress || (loose && isSupport && intentionalDouble)
             ? ballDist > 1.4
             : loose && containSupport
@@ -556,8 +576,8 @@ export function updateTeamAI(
               : loose && containSupport
                 ? 0.7 + aw * 0.25
                 : 0.76 + aw * 0.42;
-        const contain = !loose && !aggressive && !counterPress && dist < 4.2;
-        const settle = contain && standOff ? clamp(dist/.82,0,1) : 1;
+        const contain = p===closeReceiver ? !sprint : !loose && !aggressive && !counterPress && dist < 4.2;
+        const settle = contain && (standOff || p===closeReceiver) ? clamp(dist/.82,0,1) : 1;
         movePlayer(p, dt, dx, dz, sprint, contain, {
           facingHints: contain ? [watchBall(p,ball)] : undefined,
           hasBall: p.hasBall,
@@ -840,12 +860,6 @@ export function updateTeamAI(
     const mark = marks?.get(p);
     if (mark) {
       const track = trackForward(p, mark, ball, liveLine, !!flight);
-      // Midfielders and full-backs track from the runner’s current depth.
-      if (!p.slot.includes("CB")) {
-        const lead = .12+.33*aw;
-        track.x=mark.x+mark.vx*lead+towardsGoal*1.45;
-        track.z=mark.z+mark.vz*lead-clamp(mark.z*.08,-1.25,1.25);
-      }
       const weight = flight || mark.vx*towardsGoal > 2 ? .9 + .09*aw : .63 + .28*aw;
       target.x += (track.x - target.x) * weight;
       target.z += (track.z - target.z) * weight;
@@ -891,7 +905,7 @@ export function updateTeamAI(
           pressure: 0,
           ...moveEx,
         });
-      } else if (mustChaseLoose(p, ball, possessingSide, primaryPursuer?.id ?? null)) {
+      } else if (!flight && mustChaseLoose(p, ball, possessingSide, primaryPursuer?.id ?? null)) {
         // Only the primary pursuer refuses to plant on a loose ball.
         const bx = ball.x - p.x;
         const bz = ball.z - p.z;
@@ -905,7 +919,7 @@ export function updateTeamAI(
         // away from the ball after a recovery run.
         const watch = p.distTo(ball.x,ball.z) > 1 && p.speed < 2.4;
         movePlayer(p, dt, 0, 0, false, !!mark, { hasBall:false, pressure:0, ...moveEx,
-          facingHints: watch ? [{dirX:ball.x-p.x,dirZ:ball.z-p.z,priority:55}] : undefined,
+          facingHints: mark ? [markingStance(p,mark,ball)] : watch ? [{dirX:ball.x-p.x,dirZ:ball.z-p.z,priority:55}] : undefined,
         });
       }
       continue;
@@ -955,7 +969,8 @@ export function updateTeamAI(
       // Open the hips towards the channel while the head watches the ball.
       facingHints: preparing
         ? [{dirX:dx,dirZ:dz,priority:55}]
-        : jockey || (run && p.supportRun?.kind==="check" && dist<2.5)
+        : jockey && mark ? [markingStance(p,mark,ball)]
+        : (run && p.supportRun?.kind==="check" && dist<2.5)
         ? [{dirX:ball.x-p.x,dirZ:ball.z-p.z,priority:55}] : undefined,
       hasBall: p.hasBall,
       pressure: 0,

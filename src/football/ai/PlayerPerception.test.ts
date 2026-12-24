@@ -2,11 +2,14 @@ import { it, expect } from "vitest";
 import { Player } from "../players/Player";
 import { Ball } from "../ball/Ball";
 import { HALF_WIDTH } from "../constants";
+import { updateAttention } from "../players/OffBallMotion";
 import { stepDribble } from "../ball/DribbleModel";
 import { planCombination } from "./CombinationPlay";
 import { reactionDelay, readPlay, scanReception, tendencies } from "./PlayerPerception";
 import { updateTeamAI } from "./TeamAI";
-import { trackForward } from "./DefensiveAI";
+import { interceptCandidate } from "./PassingAI";
+import { recoveryRun } from "./LooseBall";
+import { assignCentreBacks, markingStance, trackForward } from "./DefensiveAI";
 
 function player(id:string,x:number,z:number,skill=70,slot="CM",side:"home"|"away"="home") {
   const p = new Player({id,name:id,displayName:id,shirtNumber:8,position:"CM",slot,side,overall:70,
@@ -78,4 +81,98 @@ it("keeps the first stride clear of a defender crossing the receiving lane",()=>
   const guarded=scanReception(receiver,[marker],0);
   expect(guarded.x).toBeLessThan(open.x);
   expect(guarded.lead).toBeLessThan(open.lead);
+});
+
+it.each([-1,1])("covers a diagonal run earlier when the runner is visible, end %i",dir=>{
+  const runner=player("runner",20*dir,2,75,"ST");
+  const back=player("back",22*dir,2,90,"CB","away");
+  back.attackSign=-dir;
+  runner.vx=dir*5;
+  runner.vz=3;
+  const ball=new Ball();
+  back.facing=dir*Math.PI/2;
+  const blind=trackForward(back,runner,ball,22*dir);
+  back.facing=-dir*Math.PI/2;
+  const seen=trackForward(back,runner,ball,22*dir);
+  expect(seen.x*dir).toBeGreaterThan(blind.x*dir);
+  expect(seen.z).toBeGreaterThan(blind.z);
+  runner.z=5;
+  expect(markingStance(back,runner,ball).dirZ).toBeGreaterThan(0);
+  runner.x=dir*26;
+  expect(assignCentreBacks([back],[runner],22*dir,ball).size).toBe(0);
+  expect(assignCentreBacks([back],[runner],22*dir,ball,{receiverId:runner.id}).size).toBe(1);
+  expect(assignCentreBacks([back],[runner],22*dir,ball,{receiverId:runner.id,offside:new Set([runner.id])}).size).toBe(0);
+});
+
+it("stays with a winger through a brief check and releases the mark when the run dies",()=>{
+  const carrier=player("passer",8,17), runner=player("wide",16,18,80,"RW");
+  const marker=player("marker",19,17,86,"LB","away"), keeper=player("keeper",50,0,70,"GK","away");
+  carrier.hasBall=true;
+  const ball=Object.assign(new Ball(),{x:8,z:17,ownerId:carrier.id});
+  const tick=()=>updateTeamAI([carrier,runner,marker,keeper],"away",ball,"home",1/60,new Set(),{autoClosers:false});
+  runner.vx=6;
+  tick();
+  runner.vx=0;
+  for(let i=0;i<12;i++) tick();
+  expect(marker.trackedRunnerId).toBe(runner.id);
+  for(let i=0;i<45;i++) tick();
+  expect(marker.trackedRunnerId).toBeNull();
+});
+
+it("steps into a square pass only when able to arrive ahead of the receiver",()=>{
+  const ball=Object.assign(new Ball(),{x:0,z:0,vz:12,y:.11});
+  const receiver=player("target",0,12);
+  const back=player("reader",2.15,6,96,"DM","away");
+  const cut=()=>recoveryRun([back],ball,new Set(),null,1,0,1,{receiver,through:false});
+  back.facing=Math.atan2(-2.15,-6);
+  const seen=cut()!;
+  expect(seen.player.id).toBe(back.id);
+  back.facing+=Math.PI;
+  expect(cut()!.z).toBeGreaterThan(seen.z);
+  receiver.z=seen.z+1;
+
+  expect(cut()).toBeNull();
+  back.facing-=Math.PI;
+  expect(cut()?.player.id).toBe(back.id);
+  receiver.z=4;
+  expect(cut()).toBeNull();
+});
+
+it("requires a reachable boot and ignores defenders already bypassed",()=>{
+  const ball=Object.assign(new Ball(),{x:8,z:0,y:.12,vx:15});
+  const late=player("late",2,0,99,"CB","away");
+  const marker=player("marker",8,.81,95,"DM","away");
+  marker.facing=Math.PI;
+  expect(interceptCandidate(ball,[late,marker])?.id).toBe(marker.id);
+  marker.facing=0;
+  expect(interceptCandidate(ball,[marker])).toBeNull();
+  marker.facing=Math.PI;
+  marker.slideRecoverTimer=.12;
+  expect(interceptCandidate(ball,[marker])).toBeNull();
+  marker.slideRecoverTimer=0;
+  const novice=player("novice",8,.81,26,"DM","away");
+  novice.facing=Math.PI;
+  expect(interceptCandidate(ball,[novice])).toBeNull();
+  ball.y=1.6;
+  expect(interceptCandidate(ball,[marker])).toBeNull();
+});
+
+it("switches attention from a marked runner to a pass arriving at the feet",()=>{
+  const marker=player("marker",0,0,85,"CB","away");
+  const runner=player("runner",3,0);
+  const ball=Object.assign(new Ball(),{x:0,z:3});
+  marker.trackedRunnerId=runner.id;
+  marker.facing=0;
+  const glance=()=>{
+    marker.lookYaw=0;
+    let peak=0;
+    for(let i=0;i<60;i++) {
+      updateAttention(marker,ball,null,[runner],false,i/60,1/60);
+      peak=Math.max(peak,marker.lookYaw);
+    }
+    return peak;
+  };
+  expect(glance()).toBeGreaterThan(.15);
+  ball.vz=-15;
+  expect(glance()).toBeCloseTo(0);
 });

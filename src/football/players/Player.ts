@@ -192,6 +192,7 @@ export class Player {
   supportRun: import("../ai/OffBallRuns").SupportRun | null = null;
   runScan = 0;
   trackedRunnerId: string | null = null;
+  runnerMemory = 0;
   runTargetX = 0;
   runTargetZ = 0;
   gait: Gait = "IDLE";

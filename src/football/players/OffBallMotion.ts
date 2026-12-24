@@ -34,7 +34,13 @@ export function updateAttention(p: Player, ball: Ball, carrier: Player | null,
     const runner = p.trackedRunnerId && opponents.find(o=>o.id===p.trackedRunnerId);
     if (runner && !attack && distance>2 && !p.isGK) {
       const gap=Math.max(.1,p.distTo(runner.x,runner.z));
-      const check=.5-.5*Math.cos(4.5*time+p.shirtNumber);
+      const awareness=(p.attrs.defensiveAwareness ?? p.attrs.defending)/100;
+      const focus=(p.attrs.concentration ?? p.attrs.composure)/100;
+      const cadence=2.7+1.8*awareness+.9*focus;
+      // Short shoulder checks while marking. Refocus on a ball arriving at the feet.
+      const closing=-(ball.vx*dx+ball.vz*dz)/distance;
+      const incoming=!carrier ? clamp(closing*.12,0,1)*clamp((9-distance)/6,0,1) : 0;
+      const check=(.5-.5*Math.cos(cadence*time+p.shirtNumber))*(1-incoming);
       tx=lerp(dx/distance,(runner.x-p.x)/gap,check);
       tz=lerp(dz/distance,(runner.z-p.z)/gap,check);
     }

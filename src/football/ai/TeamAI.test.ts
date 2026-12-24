@@ -197,6 +197,26 @@ describe("coordinated defending", () => {
     expect(cb.desiredZ).toBeCloseTo(6);
   });
 
+  it("holds cover on a missed square pass while respecting an explicit press",()=>{
+    const back=make("back",25,10,"LB","away");
+    const winger=make("winger",21,17,"RW");
+    const keeper=make("keeper",50,0,"GK","away");
+    const ball=Object.assign(new Ball(),{x:21,z:5,vz:19,lastTouchSide:"home"});
+    const tick=(forceClosers:Player[])=>updateTeamAI([back,keeper,winger],"away",ball,null,1/60,new Set(),{
+      activeDelivery:true,receiverId:winger.id,forceClosers});
+    expect(tick([]).primaryPursuerId).toBeNull();
+    expect(back.trackedRunnerId).toBe(winger.id);
+    expect(back.desiredZ).toBeGreaterThan(back.z);
+    expect(tick([back]).primaryPursuerId).toBe(back.id);
+    const mid=make("mid",24.5,13,"CM","away");
+    const res=updateTeamAI([mid,back,keeper,winger],"away",ball,null,1/60,new Set(),{
+      activeDelivery:true,receiverId:winger.id});
+    expect(res.primaryPursuerId).toBe(mid.id);
+    expect(mid.desiredX).toBeGreaterThan(winger.x);
+    expect(mid.desiredZ).toBeGreaterThan(mid.z);
+    expect(back.trackedRunnerId).toBe(winger.id);
+  });
+
   it("leaves a central covering back and a midfield screen after a turnover", () => {
     const front = make("front",22,8,"RCB","away");
     const cover = make("cover",23,-7,"LCB","away");

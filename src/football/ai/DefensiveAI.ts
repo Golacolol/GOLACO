@@ -430,6 +430,30 @@ export function pressTrapTarget(
 
 void dist2;
 
+/** Read a run from body orientation and visible motion. A defender already
+ * checking this shoulder can react sooner to a change of pace. */
+export function runnerRead(p:Player, runner:Player) {
+  const a=p.attrs;
+  const focus=stat01(a.concentration ?? a.composure);
+  const skill=.5*awareness01(p)+.3*reactions01(p)+.2*focus;
+  const yaw=p.facing+p.lookYaw;
+  const sight=((runner.x-p.x)*Math.sin(yaw)+(runner.z-p.z)*Math.cos(yaw)) /
+    Math.max(.1,p.distTo(runner.x,runner.z));
+  const blind=clamp(-sight,0,1)*(p.trackedRunnerId===runner.id ? .45 : 1);
+  const read=skill*(.74+.26*p.energy.value)*(1-blind*(.8-.42*skill));
+  const turning=clamp(-(p.vx*runner.vx+p.vz*runner.vz)/36,0,1);
+  return {lead:.06+.48*read, cost:1.7*blind+turning*(2-stat01(a.agility ?? a.pace))
+    -1.9*read-(p.trackedRunnerId===runner.id ? .65+focus : 0)};
+}
+
+/** Stand half-open to keep the pass and the runner in view. */
+export function markingStance(p:Player,runner:Player,ball:Ball) {
+  const d=Math.max(.1,p.distTo(ball.x,ball.z));
+  const weight=(.25+.55*awareness01(p))/Math.max(.1,p.distTo(runner.x,runner.z));
+  return {dirX:(ball.x-p.x)/d+(runner.x-p.x)*weight,
+    dirZ:(ball.z-p.z)/d+(runner.z-p.z)*weight,priority:55};
+}
+
 /** Assign each covering centre-back one forward. Do not chase a player
  * beyond the live line until the ball has been released. */
 export function assignCentreBacks(backs: Player[], opponents: Player[], lineX: number, ball: Ball,
@@ -453,7 +477,8 @@ export function assignCentreBacks(backs: Player[], opponents: Player[], lineX: n
     let cost = 18;
     for (const cb of backs) {
       if (marks.has(cb) || cb.sentOff || cb.sliding || cb.slideRecoverTimer > 0) continue;
-      const gap = cb.distTo(striker.x + .3*striker.vx, striker.z + .3*striker.vz)
+      const read=runnerRead(cb,striker);
+      const gap = cb.distTo(striker.x + read.lead*striker.vx, striker.z + read.lead*striker.vz) + read.cost
         + .22 * Math.abs(cb.anchorZ - striker.z);
       if (gap < cost) { nearest = cb; cost = gap; }
     }
@@ -464,8 +489,14 @@ export function assignCentreBacks(backs: Player[], opponents: Player[], lineX: n
 
 export function trackForward(cb: Player, striker: Player, ball: Ball, lineX: number, released = false) {
   const dir = -cb.attackSign;
-  const anticipation = (.08 + .27*awareness01(cb) + .13*reactions01(cb)) *
-    (.8+.2*cb.energy.value);
+  const anticipation = runnerRead(cb,striker).lead;
+  if (!cb.slot.includes("CB")) {
+    // Cover the inside shoulder and follow a diagonal cut without drifting
+    // out towards the touchline when the runner checks back.
+    const inside=clamp(striker.z*.08,-1.25,1.25);
+    const lead=clamp(striker.vx*dir*anticipation,-.6,2.8);
+    return {x:striker.x+dir*(1.45+lead),z:striker.z+striker.vz*anticipation-inside};
+  }
   const goalSide = striker.x * dir + 1.45 + clamp(striker.vx * dir * anticipation, -.5, 2);
   const line = lineX * dir;
   // Hold the line against a dropping nine. Cover a run into the box.
@@ -481,9 +512,10 @@ export function pickUpRuns(marks:Map<Player,Player>, defenders:Player[], opponen
   if (!defenders.length) return;
   const dir=-defenders[0].attackSign;
   const assigned=new Set(marks.values());
+  const retained=(p:Player,runner:Player)=>p.trackedRunnerId===runner.id && p.runnerMemory>0;
   const runners=opponents.filter(p=>!p.hasBall && !p.sentOff && !p.isGK && !p.sliding &&
     !assigned.has(p) && p.x*dir>2 && (p.x-ball.x)*dir > -4 &&
-    (p.vx*dir>2.6 || flight?.receiverId===p.id) &&
+    (p.vx*dir>2.6 || flight?.receiverId===p.id || defenders.some(d=>retained(d,p))) &&
     (flight ? !flight.offside?.has(p.id) : p.x*dir<=Math.max(lineX*dir,ball.x*dir)+.4));
   runners.sort((a,b)=>(b.x-a.x)*dir + (b.vx-a.vx)*dir*.55);
   for (const runner of runners) {
@@ -492,11 +524,12 @@ export function pickUpRuns(marks:Map<Player,Player>, defenders:Player[], opponen
       if (marks.has(p) || p.sentOff || p.sliding || p.slideRecoverTimer>0 || p.celebrating) continue;
       const wide=/^[LR]W?B$/.test(p.slot);
       if (!wide && !/DM|CM|^[LR]M$/.test(p.slot)) continue;
-      if (wide && (Math.abs(runner.z)<9 || p.z*runner.z<0)) continue;
-      const read=awareness01(p)*.65+reactions01(p)*.35;
-      const gap=p.distTo(runner.x+runner.vx*read*.5,runner.z+runner.vz*read*.5);
-      const cost=gap + (wide && Math.abs(runner.z)>16 ? -1 : 0) - read*2 -
-        (p.trackedRunnerId===runner.id ? 2 : 0);
+      const staying=retained(p,runner);
+      if (wide && (Math.abs(runner.z)<(staying ? 5 : 9) || p.z*runner.z<0)) continue;
+      if (!staying && runner.vx*dir<=2.6 && flight?.receiverId!==runner.id) continue;
+      const read=runnerRead(p,runner);
+      const gap=p.distTo(runner.x+runner.vx*read.lead,runner.z+runner.vz*read.lead);
+      const cost=gap + (wide && Math.abs(runner.z)>16 ? -1 : 0) + read.cost;
       if (cost<best) { best=cost; marker=p; }
     }
     if (marker) marks.set(marker,runner);

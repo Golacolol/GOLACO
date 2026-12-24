@@ -90,6 +90,8 @@ export function applyKickOffShape(players: Player[], kicking: boolean): void {
     p.slideTimer = p.slideRecoverTimer = p.slideRecoverMax = p.tackleCooldown = 0;
     p.kickTimer = p.kickDuration = p.ballControlLockout = p.firstTouchTimer = 0;
     p.jumpTimer = p.getUpTimer = p.diveTimer = p.throwTimer = p.headerCooldown = p.keeperReadTime = p.keeperAlert = 0;
+    p.trackedRunnerId=null;
+    p.runnerMemory=0;
     p.skillMove=undefined;
     p.skillStick=undefined;
     p.skillCooldown=0;

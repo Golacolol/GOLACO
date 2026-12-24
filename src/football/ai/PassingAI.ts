@@ -1,3 +1,4 @@
+import { challengeStep } from "../players/DefensiveFootwork";
 import { readPlay } from "./PlayerPerception";
 import { clamp, dist2, dot2, normalize2, stat01 } from "../../core/math";
 import { scorePassCandidate, type PassType } from "../ball/PassModel";
@@ -550,38 +551,28 @@ export function regainOutlet(carrier:Player, challenger:Player, teammates:Player
   return best;
 }
 
-export function interceptCandidate(
-  fromX: number,
-  fromZ: number,
-  toX: number,
-  toZ: number,
-  ballY: number,
-  opponents: Player[],
-): Player | null {
-  // Lofted balls are harder to pick off mid-flight.
-  if (ballY > 1.65) return null;
-  let best: Player | null = null;
-  let bestD = 1.15;
-  const dx = toX - fromX;
-  const dz = toZ - fromZ;
-  const len = Math.hypot(dx, dz) || 1;
-  for (const op of opponents) {
-    if (op.sentOff || op.kickTimer>0 || op.ballControlLockout>0 || op.sliding || op.slideRecoverTimer>.18) continue;
-    const t = Math.max(0.02, Math.min(0.98, ((op.x - fromX) * dx + (op.z - fromZ) * dz) / (len * len)));
-    const px = fromX + dx * t;
-    const pz = fromZ + dz * t;
-    const d = dist2(op.x, op.z, px, pz);
-    const toBall = dist2(op.x, op.z, toX, toZ);
-    // Must be genuinely in the lane and close enough to step across.
-    if (toBall > 3.4 && d > 1.35) continue;
-    const react = stat01(op.attrs.reactions ?? op.attrs.composure);
-    const pace = stat01(op.attrs.pace);
-    const reach = 0.85 + stat01(op.attrs.defending) * 0.4 + react * 0.25 + pace * 0.15;
-    // Low reactions miss sticky interceptions that used to feel automatic.
-    if (d < bestD && d < reach && (react > 0.38 || d < 0.7)) {
-      bestD = d;
-      best = op;
-    }
+/** Physical contact only. The predicted pass lane belongs to the movement planner. */
+export function interceptionReach(p:Player,ball:{x:number;z:number;y:number},speed:number) {
+  if (p.isGK || p.sentOff || p.sliding || p.slideRecoverTimer>0 || p.prone || p.getUpTimer>0 ||
+      p.kickTimer>0 || p.ballControlLockout>0 || p.celebrating || ball.y>=1.45) return 0;
+  const step=challengeStep(p,ball);
+  const read=stat01(p.attrs.defensiveAwareness ?? p.attrs.defending);
+  const reactions=stat01(p.attrs.reactions ?? p.attrs.composure);
+  const driven=clamp((speed-11)/14,0,1);
+  const high=clamp((ball.y-.5)/.8,0,1);
+  const behind=clamp(-step.forward/.6,0,1);
+  return clamp(.42+.44*step.ready+.15*read+.12*reactions
+    -.22*behind-.28*high-driven*(.33-.19*reactions),.3,1.08);
+}
+
+export function interceptCandidate(ball:Ball, opponents:Player[]):Player|null {
+  const speed=Math.hypot(ball.vx,ball.vz);
+  let best:Player|null=null, margin=0;
+  for (const p of opponents) {
+    const distance=p.distTo(ball.x,ball.z);
+    if (distance>1.08) continue;
+    const spare=interceptionReach(p,ball,speed)-distance;
+    if (spare>margin) { best=p; margin=spare; }
   }
   return best;
 }

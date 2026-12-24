@@ -493,6 +493,28 @@ describe("watching a live fixture", () => {
     },new EventBus());
   }
 
+  it.each([-1,1])("steps across a pass with the near foot on side %i",async side=>{
+    const m=await watchFixture();
+    try {
+      m.startPlay();
+      m["clearOwner"]();
+      m.state=FootballState.AUTOPLAY;
+      const passer=m.home.players[5], receiver=m.home.players[8];
+      for (const p of m.allPlayers()) Object.assign(p,{x:24,z:15});
+      const bypassed=m.away.players[4], defender=m.away.players[5];
+      Object.assign(passer,{x:0,z:0});
+      Object.assign(bypassed,{x:3,z:0});
+      Object.assign(defender,{x:8.35,z:side*.35,facing:-Math.PI/2});
+      Object.assign(m.ball,{x:8,z:0,y:.12,vx:12,vy:0,vz:0,lastTouchSide:"home",lastTouchId:passer.id,ownerId:null});
+      m.passTargetId=receiver.id;
+      m["handleInterceptions"]();
+      expect(m.ball.lastTouchId).toBe(defender.id);
+      expect(defender.pokeTimer).toBeGreaterThan(0);
+      expect(defender.kickSwingRight).toBe(side<0);
+      expect(bypassed.pokeTimer).toBe(0);
+    } finally { m.dispose(); }
+  });
+
   it("clears the slide after a foul near the box without rearming recovery", async ()=>{
     const m=await watchFixture();
     try {
