@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { PlayerAttributes } from "../../data/schema";
 import { computePassError } from "../ball/PassModel";
-import { receivingStep } from "./Footwork";
+import { guideFirstTouch, receivingStep } from "./Footwork";
 import { movePlayer, turnRateFromAttrs } from "./PlayerMovement";
 import { closeDownTarget, reactions01 } from "../ai/DefensiveAI";
 import { Player } from "./Player";
@@ -205,4 +205,36 @@ it.each([30,60,120])("distinguishes launch and stopping distance at equal pace a
   expect(light.top).toBeCloseTo(heavy.top,2);
   expect(light.stop).toBeLessThan(heavy.stop);
   expect(wet.stop).toBeGreaterThan(heavy.stop);
+});
+
+describe("directional first touch",()=>{
+  function trap(control=78, moveX=0, moveZ=1, sprint=false, jockey=false) {
+    const p=player(attrs({control,agility:control,balance:control}));
+    p.facing=0;
+    const input={moveX,moveZ,sprint,jockey,boost:false};
+    const step={...receivingStep(p,{x:p.x,z:p.z+.3,vx:0,vz:-12},0,{x:moveX,z:moveZ}),duration:.25};
+    p.firstTouchTimer=step.duration;
+    return {p,step,input,exit:guideFirstTouch(p,step,1/60,input)};
+  }
+  it("distinguishes close control, feathering, full stick and sprint",()=>{
+    const full=trap().exit.lead;
+    const feather=trap(78,0,.35).exit.lead;
+    expect(trap(78,0,1,true,true).exit.lead).toBeLessThan(feather);
+    expect(feather).toBeLessThan(full);
+    expect(trap(78,0,1,true).exit.lead).toBeGreaterThan(full);
+  });
+  it("opens opposite boots for left and right and rolls a reversal around the body",()=>{
+    expect(trap(78,1,0).step.foot).toBe(-1);
+    expect(trap(78,-1,0).step.foot).toBe(1);
+    expect(Math.abs(trap(78,0,-1).exit.side)).toBeGreaterThan(.8);
+  });
+  it("allows more correction with skill and less after committing the boot",()=>{
+    function adjust(control:number,time:number){
+      const {p,step,input}=trap(control);
+      p.firstTouchTimer=time;
+      return guideFirstTouch(p,step,1/60,{...input,moveX:1,moveZ:0}).x;
+    }
+    expect(adjust(90,.22)).toBeGreaterThan(adjust(40,.22));
+    expect(adjust(90,.22)).toBeGreaterThan(adjust(90,.02));
+  });
 });

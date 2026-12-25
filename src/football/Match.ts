@@ -8,7 +8,7 @@ import { boxMeeting, boxTargetScore } from "./ai/BoxMovement";
 import { advanceSkill, startSkill } from "./players/SkillMove";
 import { cushionPass, dropToFeet, readBodyPass, type BodyTouch } from "./ball/BodyControl";
 import { finishContact, finishImpulse, overheadSpace, planFinish, plantTravel } from "./ball/AerialFinish";
-import { receivingStep } from "./players/Footwork";
+import { guideFirstTouch, receivingStep } from "./players/Footwork";
 import { chasePull, manualPull, tickDuel, updatePressPoses } from "./players/Duel";
 import { kickingRight, strikeSetup } from "./players/KickTechnique";
 import { OpeningCrests } from "./pitch/OpeningCrests";
@@ -1504,7 +1504,7 @@ export class Match {
       this.looseAge=0;
     }
     if (activeDelivery && !(this.passTargetId && this.playerById(this.passTargetId)?.isGK)) this.guideReceivers(dt, homeSkip, awaySkip);
-    this.steerPassReceiver(dt, homeSkip, awaySkip);
+    this.steerPassReceiver(dt, homeSkip, awaySkip, intent);
     this.collectReceiverSkip(homeSkip, awaySkip);
     this.collectOffsideSkip(homeSkip, awaySkip);
     this.collectThrowInTakerSkip(homeSkip, awaySkip);
@@ -1833,16 +1833,11 @@ export class Match {
       const manual = !this.autoplay && this.controlled === this.possessing;
       const carrier = this.possessing;
       const step = carrier.receiveStep;
-      const travel = carrier.speed > 1 ? normalize2(carrier.vx,carrier.vz)
-        : { x: Math.sin(carrier.facing), z: Math.cos(carrier.facing) };
-      const plan = carrier.firstTouchTimer>0 ? carrier.reception : null;
-      const touch = step ? {
-        ...(plan ?? travel),
-        lead: plan ? .55*plan.lead+.45*step.lead : step.lead,
-      } : plan;
+      const plan = carrier.reception;
       const steer = manual && Math.hypot(intent.moveX,intent.moveZ) > .2;
-      const soft = stepDribble(this.ball, this.possessing, {
-        receive: touch && steer ? {...normalize2(intent.moveX,intent.moveZ),lead:touch.lead} : touch,
+      const soft = stepDribble(this.ball, carrier, {
+        receive: step ? guideFirstTouch(carrier,step,dt,manual ? intent : undefined)
+          : plan && steer ? {...normalize2(intent.moveX,intent.moveZ),lead:plan.lead} : plan,
         pressure: this.pressure,
         dt,
         magnetMul: this.tuning.dribbleMagnetMultiplier * 0.85,
@@ -2190,7 +2185,7 @@ export class Match {
       const looseStep = !wasAerial && !receiver && !this.longPassLanding && !this.incomingShot &&
         !!this.ball.lastTouchId && this.ball.y<=.72 && speed>.85;
       const atFeet = contest === receiver && this.ball.y <= .72 && !this.incomingShot;
-      this.takePossession(contest, wasAerial && !atFeet,false,undefined,looseStep);
+      this.takePossession(contest, wasAerial && !atFeet,false,undefined,looseStep,intent);
       this.incomingAerial = false;
     }
   }
@@ -2567,7 +2562,7 @@ export class Match {
     this.longPassLanding = null;
   }
 
-  private takePossession(player: Player, aerial = false, caught = false, body?: BodyTouch, looseStep=false): void {
+  private takePossession(player: Player, aerial = false, caught = false, body?: BodyTouch, looseStep=false, intent?: InputIntent): void {
     const saveBy=this.ball.parriedBy && this.playerById(this.ball.parriedBy);
     const wonRebound=saveBy && saveBy.side!==player.side && !player.isGK && !caught;
     this.ball.parriedBy = null;
@@ -2605,10 +2600,12 @@ export class Match {
       this.ball.y <= .85 && player.distTo(this.ball.x, this.ball.z) <= 1.1 && player.kickTimer <= 0 &&
       this.state === FootballState.PLAYING ? run.contact(this.time) : undefined;
     const pressure = computePressure(player, this.opponentsOf(player)).value;
+    const lane = !this.autoplay && player===this.controlled && intent
+      ? {x:intent.moveX,z:intent.moveZ} : prepared;
     const step = looseStep || (groundPass && !firstTime && (this.state === FootballState.PLAYING ||
       (this.state === FootballState.AUTOPLAY && this.incomingAerial && player.id === this.passTargetId) ||
       (this.state === FootballState.AUTOPLAY && prepared?.halfTurn !== undefined)))
-      ? receivingStep(player, this.ball, pressure) : undefined;
+      ? receivingStep(player, this.ball, pressure, lane) : undefined;
     const play = this.combination;
     this.idleHoldT = 0;
     this.clearOwner();
@@ -5330,7 +5327,7 @@ export class Match {
     }
   }
 
-  private steerPassReceiver(dt: number, homeSkip: Set<string>, awaySkip: Set<string>): void {
+  private steerPassReceiver(dt: number, homeSkip: Set<string>, awaySkip: Set<string>, intent?: InputIntent): void {
     if (this.possessing || !this.passTargetId) return;
     // Aerial / lofted: guideReceivers owns the landing run (onside only — see below).
     const offsideTarget = this.offsidePassIds.has(this.passTargetId);
@@ -5351,6 +5348,14 @@ export class Match {
     }
     const stance = !through && !offsideTarget && receiveStance(target, this.ball, plan, this.opponentsOf(target));
     const kick = this.userReceive?.receiver === target ? this.userReceive.kick : undefined;
+    if (stance && !kick && intent && !this.autoplay && target===this.controlled &&
+        Math.hypot(intent.moveX,intent.moveZ)>.2) {
+      // Open the chosen shoulder without turning away from the incoming pass.
+      const incoming=normalize2(-this.ball.vx,-this.ball.vz);
+      const turn=clamp(incoming.x*intent.moveZ-incoming.z*intent.moveX,-1,1);
+      stance.dirX=incoming.x-incoming.z*turn;
+      stance.dirZ=incoming.z+incoming.x*turn;
+    }
     // Let the normal turn rate open the hips in the final steps. A late
     // command cannot instantly rotate a player who is facing the passer.
     const prepare = kick && target.distTo(this.ball.x, this.ball.z) <

@@ -1295,3 +1295,42 @@ describe("keeper distribution",()=>{
     expect(pick()).toBeUndefined();
   });
 });
+
+describe.each(["home","away"] as const)("recovery blocks at the %s end",side=>{
+  function followup(height:number,offset:number,depth=.15){
+    const keeper=gk(side);
+    startDive(keeper,1,.6);
+    advanceKeeperPose(keeper,.62);
+    keeper.kickTimer=.24;
+    const ball=Object.assign(new Ball(),{x:keeper.x+depth*keeper.attackSign,y:height,z:offset,
+      lastTouchSide:side==="home"?"away":"home",lastTouchId:"striker",vx:-26*keeper.attackSign});
+    return {keeper,ball};
+  }
+  it("blocks a low follow-up even before the original parry cooldown ends",()=>{
+    const {keeper,ball}=followup(.21,.23);
+    const recovery=keeper.getUpTimer;
+    expect(updateGoalkeeper(keeper,ball,1/60,1,{incomingShot:true})).toBe("parry");
+    expect(keeper.reflexBlock?.side).toBe(-keeper.attackSign);
+    expect(ball.vx*keeper.attackSign).toBeGreaterThan(0);
+    expect(ball.parriedBy).toBe(keeper.id);
+    expect(keeper.getUpTimer).toBe(recovery);
+    expect(updateGoalkeeper(keeper,ball,1/60)).toBeNull();
+  });
+  it("reaches unsuccessfully above the prone body and then releases the pose",()=>{
+    const {keeper,ball}=followup(1.3,.2);
+    expect(updateGoalkeeper(keeper,ball,1/60,1,{incomingShot:true})).toBeNull();
+    expect(keeper.reflexBlock).toBeDefined();
+    expect(ball.lastTouchId).toBe("striker");
+    advanceKeeperPose(keeper,.3);
+    expect(keeper.reflexBlock).toBeUndefined();
+  });
+  it("checks a fast drive crossing the keeper in a single step",()=>{
+    const {keeper,ball}=followup(.35,-.1,.94);
+    expect(updateGoalkeeper(keeper,ball,.04,1,{incomingShot:true})).toBe("parry");
+  });
+  it("leaves shots already behind the keeper alone",()=>{
+    const {keeper,ball}=followup(.18,.1,-.5);
+    expect(updateGoalkeeper(keeper,ball,.04,1,{incomingShot:true})).toBeNull();
+    expect(keeper.reflexBlock).toBeUndefined();
+  });
+});

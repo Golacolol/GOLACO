@@ -550,3 +550,16 @@ it.each([1.4,2.6,4.8])("holds a support foot in world space while turning at %i 
   updatePlayerAnimation(p,1/60,3);
   expect(p.stride.support).toBeUndefined();
 });
+
+it("reaches with the free glove while getting up from a save",()=>{
+  const keeper=kitPlayer(true,"#ffa900");
+  keeper.getUpTimer=.36;
+  keeper.getUpDuration=.45;
+  keeper.diveDirZ=1;
+  const arm=keeper.mesh!.userData.rig.rightArm;
+  updatePlayerAnimation(keeper,1/60,1);
+  const before=arm.rotation.x;
+  keeper.reflexBlock={remaining:.27,side:1,height:.85};
+  updatePlayerAnimation(keeper,1/60,1.02);
+  expect(arm.rotation.x).toBeLessThan(before-.4);
+});

@@ -1248,6 +1248,25 @@ describe("watching a live fixture", () => {
     } finally {m.dispose();}
   }));
 
+  it("cushions a ground pass on a light stick and pushes it on with sprint",async()=>{
+    const travel=(strength:number,sprint=false)=>withSeededMathRandom(82,async()=>{
+      const m=await watchFixture();
+      try {
+        const {receiver}=userDelivery(m,true);
+        receiver.reception=null;
+        Object.assign(m.ball,{x:receiver.x-.36,z:receiver.z,vx:7,vz:0});
+        const input=Object.assign(new InputIntent(),{moveX:-strength,sprint});
+        m["takePossession"](receiver,false,false,undefined,false,input);
+        for(let i=0;i<4;i++) m.update(1/60,input);
+        expect(receiver.hasBall).toBe(true);
+        return receiver.x-m.ball.x;
+      } finally { m.dispose(); }
+    });
+    const light=await travel(.35), full=await travel(1), sprint=await travel(1,true);
+    expect(full).toBeGreaterThan(light+.025);
+    expect(sprint).toBeGreaterThan(full+.025);
+  });
+
   it.each([-1,1])("steers an unscanned ground pass on first touch to side %i", async side => {
     await withSeededMathRandom(82, async () => {
       const m = await watchFixture();

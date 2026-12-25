@@ -1074,6 +1074,24 @@ export function updatePlayerAnimation(player: Player, dt: number, time: number, 
   if (player.fallTime > 0) return;
   applyStudioMotion(player,rig,dt);
   if (player.aerialFinish || player.throwTimer>0 || player.claimJump) return;
+  const block=player.reflexBlock;
+  if (block && !player.hasBall && !player.celebrating) {
+    // Layer a short reflex reach over the existing dive or push off the turf.
+    const weight=clamp(block.remaining/.18,0,1);
+    const right=block.side>0;
+    const arm=right ? rig.rightArm : rig.leftArm;
+    const fore=right ? rig.rightFore : rig.leftFore;
+    const leg=right ? rig.rightLeg : rig.leftLeg;
+    const low=block.height<.56 && keeperUpright(player)>.45;
+    arm.rotation.x=lerp(arm.rotation.x,low ? -.76 : -1.2-.65*Math.min(2,block.height),weight);
+    arm.rotation.z=lerp(arm.rotation.z,block.side*.68,weight);
+    fore.rotation.x=lerp(fore.rotation.x,-.24,weight);
+    rig.torso.rotation.y+=block.side*.23*weight;
+    if (low) {
+      leg.rotation.z=lerp(leg.rotation.z,block.side*.71,weight);
+      leg.rotation.x=lerp(leg.rotation.x,-.42,weight);
+    }
+  }
   if (!player.isGK && !player.sliding && !player.slideRecoverTimer && !player.celebrating &&
       !player.jumpTimer && !player.kickDuration) {
     // Head yaw and leg spread are resolved after the base pose. Widen the

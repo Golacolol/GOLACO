@@ -92,7 +92,10 @@ export class Player {
   /** Which foot swings on the current kick pose (true = right). */
   kickSwingRight = true;
   plant?: import("./Footwork").Plant;
-  receiveStep?: ReturnType<typeof import("./Footwork").receivingStep> & { duration: number };
+  receiveStep?: ReturnType<typeof import("./Footwork").receivingStep> & {
+    duration: number;
+    exit?: { x:number; z:number; lead:number; side:number };
+  };
   bodyRead?: import("../ball/BodyControl").BodyRead & { since: number };
   bodyTouch?: import("../ball/BodyControl").BodyTouch;
   firstTouchTimer = 0;
@@ -142,6 +145,7 @@ export class Player {
   shieldSide = 0;
   shieldTime = 0;
   shieldCooldown = 0;
+  reflexBlock?: { remaining:number; side:number; height:number };
   keeperReset = 0;
   saveAction: "palm" | "punch" | "doublePunch" | "foot" = "palm";
   saveSide = 1;

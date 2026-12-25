@@ -390,6 +390,10 @@ function carryPose(p,r){
   const inside=receive || (p.jockeying && sign*p.touchAcross<.05)
   foot.rotation.y=sign*(receive ? .56-.35*receive.stride : inside ? .54 : .22)*weight
   if(receive){
+    const turn=(receive.exit?.side ?? 0)*weight
+    leg.rotation.z+=.21*progress*turn
+    foot.rotation.y+=.32*turn
+    r.torso.rotation.y+=.29*turn
     r.torso.rotation.x+=give*.32*weight
     r[sign<0?'rightArm':'leftArm'].rotation.z-=sign*.18*receive.impact*weight
   }
@@ -815,7 +819,7 @@ export function applyStudioMotion(p,r,dt){
     return
   }
   if(p.jockeying||p.gait==='IDLE'){
-    if(p.jockeying) carryPose(p,r)
+    if(p.jockeying || p.receiveStep) carryPose(p,r)
     else plantPose(p,r)
     p.turnLean*=Math.exp(-dt*9)
     return

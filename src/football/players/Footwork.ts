@@ -1,3 +1,4 @@
+import type { InputIntent } from "../controls/InputIntent";
 import { clamp, stat01 } from "../../core/math";
 import type { Player } from "./Player";
 
@@ -47,11 +48,13 @@ export function plantStep(p: Player, dt: number, x: number, z: number, dot: numb
 
 /** Rate the contact relative to the runner. A following pass can be taken
  * in stride, while a driven ball across the body needs a cushioning step. */
-export function receivingStep(p: Player, ball: {x:number; z:number; vx:number; vz:number}, pressure=0) {
+export function receivingStep(p: Player, ball: {x:number; z:number; vx:number; vz:number}, pressure=0, lane?: {x:number;z:number} | null) {
   const fx=Math.sin(p.facing), fz=Math.cos(p.facing);
   const across=(ball.x-p.x)*fz-(ball.z-p.z)*fx;
   const preferred=p.preferredFoot==="L" ? -1 : 1;
-  const foot=Math.abs(across)>.12 ? Math.sign(across) : preferred;
+  // For a central pass use the inside of the opposite boot to open out.
+  const side=lane ? lane.x*fz-lane.z*fx : 0;
+  const foot=Math.abs(across)>.12 ? Math.sign(across) : Math.abs(side)>.35 ? -Math.sign(side) : preferred;
   const a=p.attrs;
   const control=stat01(a.control), balance=stat01(a.balance??a.strength);
   const composure=stat01(a.composure), agility=stat01(a.agility??a.dribbling);
@@ -67,4 +70,38 @@ export function receivingStep(p: Player, ball: {x:number; z:number; vx:number; v
   return {foot,across:clamp(across,-.32,.32),stride,impact,skill,
     lead:.42+.37*pace+.24*stride+.42*difficulty,
     durationScale:1+.38*difficulty-.2*stride*skill+.12*(1-agility)};
+}
+
+/** Commit progressively to the exit lane as the boot gives with the ball. */
+export function guideFirstTouch(p:Player, step:NonNullable<Player["receiveStep"]>, dt:number,
+  input?:Pick<InputIntent,"moveX"|"moveZ"|"jockey"|"sprint"|"boost">) {
+  const fx=Math.sin(p.facing), fz=Math.cos(p.facing);
+  const plan=p.reception;
+  const strength=input ? Math.min(1,Math.hypot(input.moveX,input.moveZ)) : 0;
+  const steering=input && strength>.2;
+  const run=p.speed>1 && (!plan || step.stride>.35 || input);
+  const lane=steering ? {x:input.moveX,z:input.moveZ} : run ? {x:p.vx,z:p.vz}
+    : (!input && plan) || {x:fx,z:fz};
+  const length=Math.max(.001,Math.hypot(lane.x,lane.z));
+  const across=(lane.x*fz-lane.z*fx)/length;
+  const forward=(lane.x*fx+lane.z*fz)/length;
+  // A turn back must roll around a boot, never straight through the legs.
+  const angle=Math.atan2(Math.abs(across)<.04 && forward<0 ? .04*step.foot : across,forward);
+  const limit=1.48+.55*step.skill;
+  const turn=clamp(angle,-limit,limit);
+  const direction=p.facing+turn;
+  const x=Math.sin(direction), z=Math.cos(direction);
+  const open=Math.max(0,forward);
+  const carry=input?.jockey ? .68 : steering ? .65+.57*strength+
+    (input.sprint || input.boost ? .64*strength*open : 0) : .78+.22*step.stride;
+  const lead=input ? step.lead*carry : plan ? .55*plan.lead+.45*step.lead : step.lead;
+  const distance=clamp(lead*(1-.22*Math.max(0,-forward)),.29,1.5);
+  const exit=step.exit ??= {x,z,lead:distance,side:Math.sin(turn)};
+  const remaining=clamp(p.firstTouchTimer/Math.max(.001,step.duration),0,1);
+  const response=1-Math.exp(-dt*(7+19*step.skill)*remaining);
+  exit.x+=(x-exit.x)*response;
+  exit.z+=(z-exit.z)*response;
+  exit.lead+=(distance-exit.lead)*response;
+  exit.side=exit.x*fz-exit.z*fx;
+  return exit;
 }

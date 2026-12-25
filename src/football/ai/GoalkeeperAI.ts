@@ -10,7 +10,7 @@ import { preferKeeperPunch } from "../ball/AerialContest";
 import { passFlightTime, passKickVector, solvePassGroundSpeed } from "../ball/PassModel";
 import type { Player } from "../players/Player";
 import { movePlayer } from "../players/PlayerMovement";
-import { DIVE_DURATION_CLAIM, DIVE_DURATION_FULL, startDive } from "../players/PoseMotion";
+import { DIVE_DURATION_CLAIM, DIVE_DURATION_FULL, keeperUpright, startDive } from "../players/PoseMotion";
 import { passingLaneQuality } from "./PassingAI";
 import { TOUCHLINE_SAFE_MARGIN, clampInboundZ } from "../ThrowIn";
 
@@ -918,6 +918,36 @@ export function parryBall(gk: Player, ball: Ball, reach = 1.5, punch = false, op
   if (!punch && !gk.keeperGrounded && (Math.abs(ball.z-gk.z) > .5 || ball.y > 1.85)) startDive(gk, side, DIVE_DURATION_FULL * (0.78 + (1 - reflexes) * 0.2));
 }
 
+// Try to get a limb behind a close drive even when there is no time to
+// launch. Sample the flight at the keeper plane so a hard drive cannot
+// skip the grounded keeper between simulation frames.
+function reflexBlock(gk:Player, ball:Ball, dt:number, reflexes:number) {
+  const sign=gk.attackSign;
+  const depth=(ball.x-gk.x)*sign;
+  const inward=-ball.vx*sign;
+  if (depth<-.25 || depth>inward*.13+.24 || ball.lastTouchId===gk.id ||
+      !inPenaltyArea(gk.x,gk.z,gk.side,sign!==(gk.side==="home" ? 1 : -1))) return false;
+  const time=Math.max(0,depth/inward);
+  const offset=ball.z+ball.vz*time-gk.z;
+  const height=Math.max(BALL_RADIUS,ball.y+time*(ball.vy-.5*BALL_GRAVITY*time));
+  const upright=keeperUpright(gk);
+  const reach=.44+1.29*upright+.28*reflexes;
+  const width=.45+.32*(1-upright)+.24*reflexes;
+  const gap=Math.hypot(offset,Math.max(0,height-reach));
+  if (gap>width+.65 || height>reach+1.05) return false;
+  gk.reflexBlock={remaining:.27,side:-sign*Math.sign(offset || ball.vz || gk.diveDirZ || 1),height};
+  if (depth>Math.max(.22,inward*dt) || gap>width || height>reach) return false;
+  // Leave ordinary catches, foot saves and full dives to the main save model.
+  if (gk.claimJump || (!gk.getUpTimer && depth<=.83)) return false;
+  if (depth>.22) {
+    ball.x=gk.x+sign*.22;
+    ball.z=gk.z+offset;
+    ball.y=height;
+  }
+  parryBall(gk,ball,width);
+  return true;
+}
+
 export function updateGoalkeeper(
   gk: Player,
   ball: Ball,
@@ -944,6 +974,9 @@ export function updateGoalkeeper(
   }
   const reflexesPre = (gk.attrs.gkReflexes ?? gk.attrs.composure) / 100;
   const diving = (gk.attrs.gkDiving ?? gk.attrs.jumping ?? 62) / 100;
+  const drive=!ball.ownerId && ball.vx*gk.attackSign < -.5 && (opts?.incomingShot ||
+    (!opts?.cross && !opts?.corner && ball.lastTouchSide!==gk.side && ball.vx*gk.attackSign < -8));
+  if (drive && reflexBlock(gk,ball,dt,reflexesPre)) return "parry";
   // A keeper cannot shuffle, turn around or launch another dive from
   // the turf. A low rebound within arm's reach can still be smothered.
   if (gk.getUpTimer > 0) {

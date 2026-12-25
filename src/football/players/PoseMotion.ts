@@ -154,6 +154,7 @@ export function headerLean01(progress01: number): number {
 /** One clock for reach, landing, plant and rise. Carry fractional time
  * across the boundary even when a simulation uses longer frames. */
 export function advanceKeeperPose(p: Player, dt: number) {
+  if (p.reflexBlock && (p.hasBall || (p.reflexBlock.remaining-=dt)<=0)) p.reflexBlock=undefined;
   if (p.diveTimer > 0) {
     const airborne = Math.min(dt, p.diveTimer);
     p.diveTimer -= airborne;
