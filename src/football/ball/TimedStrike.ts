@@ -63,8 +63,8 @@ export function creativeFinish(charge: number, distance: number, aim: number, ke
 /** A cutback can be redirected with the inside foot. A bouncing ball or
  * a stretch across the weaker foot costs precision, especially under pressure. */
 export function firstTimeContact(side: number, preferred: "L" | "R" | undefined,
-  height: number, vertical: number, across: number, technique: number) {
-  const right = Math.abs(side) > .22 ? side > 0 : preferred ? preferred === "R" : side >= 0;
+  height: number, vertical: number, across: number, technique: number,
+  right = Math.abs(side) > .22 ? side > 0 : preferred ? preferred === "R" : side >= 0) {
   const weak = !!preferred && (preferred === "R") !== right;
   const volley = clamp((height-.2)/.55,0,1);
   const stretch = clamp((Math.abs(side)-.52)/.55,0,1);

@@ -14,14 +14,49 @@ export function kickTechnique(a: PlayerAttributes) {
   };
 }
 
+export interface KickPreparation {
+  shot: boolean;
+  right: boolean;
+  turn: number;
+  load: number;
+  across: number;
+}
+
 /** Local +X is the right boot. A ball beyond the stance overrides preference.
  * With no recorded preference, use the nearer boot or the delivery direction. */
 export function kickingRight(p: Player, ball: {x:number; z:number}, dx: number, dz: number, firstTime=false) {
   const cos = Math.cos(p.facing), sin = Math.sin(p.facing);
   const across = (ball.x-p.x)*cos - (ball.z-p.z)*sin;
   if (Math.abs(across) > (firstTime ? .22 : .38)) return across > 0;
+  // A loaded support leg is unavailable for a snap kick. Once a swing
+  // is underway, stay with it unless the ball actually crosses the stance.
+  if (!firstTime && p.kickPreparation) return p.kickPreparation.right;
+  const support=p.plant ?? p.stride.support;
+  if (support && support.load>.65 && Math.abs(across)<.14 &&
+      (firstTime || p.plant || p.speed>3)) return support.foot<0;
   if (p.preferredFoot) return p.preferredFoot === "R";
   return Math.abs(across) > .12 ? across > 0 : dx*cos - dz*sin >= 0;
+}
+
+/** Prepare the next dribble touch on the striking side. A late change
+ * of foot needs a new weight transfer even if the power button stays held. */
+export function prepareKick(p:Player, ball:{x:number;z:number}, dx:number, dz:number,
+  shot:boolean, dt:number) {
+  const prev=p.kickPreparation;
+  if (prev && prev.shot!==shot) p.kickPreparation=undefined;
+  // With time to set, transfer off a loaded preferred leg. A snap
+  // release without this preparation still has to use the free boot.
+  const across=(ball.x-p.x)*Math.cos(p.facing)-(ball.z-p.z)*Math.sin(p.facing);
+  const right=!p.kickPreparation && p.preferredFoot && Math.abs(across)<.22
+    ? p.preferredFoot==="R" : kickingRight(p,ball,dx,dz);
+  const side=right ? 1 : -1;
+  const turn=(dx*Math.cos(p.facing)-dz*Math.sin(p.facing))/Math.max(.001,Math.hypot(dx,dz));
+  const a=p.attrs;
+  const time=.32-.1*stat01(a.agility??a.control??p.overall)-.07*stat01(a.balance??a.strength??p.overall)+.06*(1-p.energy.value);
+  const prior=prev && prev.shot===shot && prev.right===right ? prev.load : 0;
+  const load=clamp(prior+dt/time,0,1);
+  p.kickPreparation={right,shot,turn,load,across:side*(shot?.17:.13)+.05*turn};
+  p.kickSwingRight=right;
 }
 
 /** No separate weak-foot rating in the database. Skilled players compensate
@@ -29,13 +64,13 @@ export function kickingRight(p: Player, ball: {x:number; z:number}, dx: number, 
 export function weakFootCost(p: Player, right: boolean, shot: boolean, pressure: number, execution = shot ? p.attrs.finishing : p.attrs.passing) {
   if (p.isGK || !p.preferredFoot || (p.preferredFoot === "R") === right) return 0;
   const a = p.attrs;
-  const skill = (.4*execution + .35*a.control + .25*a.composure)/100;
+  const skill = (.4*(execution??p.overall) + .35*(a.control??p.overall) + .25*(a.composure??p.overall))/100;
   return clamp(.035 + .12*(1-skill) + .035*pressure + .03*(1-p.energy.value), .035, .2);
 }
 
 /** Freeze the contact geometry at release. Directions are expressed relative
  * to the hips so mirrored attacks produce the same movement and ball speed. */
-export function strikeSetup(p: Player, ball: {x:number;z:number}, dx:number, dz:number,
+export function strikeSetup(p: Player, ball: {x:number;z:number;vx?:number;vz?:number}, dx:number, dz:number,
   kind:PassType|"shot", pressure:number, firstTime=false, placed=false) {
   const a=p.attrs, shot=kind==="shot";
   const distance=Math.max(.001,Math.hypot(dx,dz));
@@ -50,24 +85,46 @@ export function strikeSetup(p: Player, ball: {x:number;z:number}, dx:number, dz:
   const rating=shot ? .3*a.shooting+.7*((1-range)*a.finishing+range*a.longShots)
     : kind==="cross" ? a.crossing??a.longPassing
     : kind==="long" || kind==="chip" ? a.longPassing : passStatForDistance(a,distance);
-  const skill=stat01(rating);
-  const balance=stat01(a.balance??a.strength), agility=stat01(a.agility??a.control);
+  // A kit preview may only provide an overall rating and stamina.
+  const execution=Number.isFinite(rating) ? rating : p.overall;
+  const skill=stat01(execution);
+  const balance=stat01(a.balance??a.strength??p.overall), agility=stat01(a.agility??a.control??p.overall);
   const lateral=clamp(Math.abs(p.vx*nz-p.vz*nx)/8,0,1);
   const braking=clamp(-(p.vx*nx+p.vz*nz)/6,0,1);
   const reach=clamp(Math.max((forward-.85)/.95, (.08-forward)/.75,
     firstTime && shot ? 0 : (Math.abs(across-side*.17)-.27)/.6),0,1);
   // The inside face can open across the body more easily than a swing
   // out towards the same side. A loaded kicking leg must transfer weight.
-  const wrongPlant=p.plant?.foot===side ? p.plant.load : 0;
+  const support=p.plant ?? p.stride.support;
+  const wrongPlant=support?.foot===side ? support.load : 0;
+  const closed=clamp(-(nx*fx+nz*fz),0,1);
+  const prep=p.kickPreparation;
+  const set=!firstTime && prep?.shot===shot && prep.right===right
+    ? prep.load*clamp(1-Math.abs(prep.across-across)*2.5,0,1) : 0;
+  // A first-time pass across a fast delivery needs a softer ankle than
+  // a ball rolling in the direction of the intended pass.
+  const incoming=firstTime && !shot
+    ? clamp((Math.abs((ball.vx??0)*nz-(ball.vz??0)*nx)-4)/14,0,1) : 0;
+  const stretch=clamp((Math.abs(across-side*.16)-.19)/.37,0,1);
+  const rush=clamp((p.speed-4)/5,0,1)*(1-set);
+  const transfer=prep && !firstTime && prep.right!==right ? prep.load : 0;
+  const contact=clamp(.26*closed+.23*stretch+.24*incoming+.18*rush+.3*transfer,0,1);
   const load=clamp(.46*lateral+.32*braking+.35*wrongPlant+
-    .22*Math.max(0,turn*side)+.28*p.stumbleWeight,0,1);
-  const strain=clamp(load*(1-.43*balance-.22*agility)+reach*(1-.5*stat01(a.control))+
-    .13*(1-p.energy.value)+pressure*(1-stat01(a.composure))*.18,0,1);
+    .22*Math.max(0,turn*side)+.28*p.stumbleWeight+contact,0,1);
+  const strain=clamp(load*(1-.43*balance-.22*agility)*(1-.25*set)+reach*(1-.5*stat01(a.control??p.overall))+
+    .13*(1-p.energy.value)+pressure*(1-stat01(a.composure??p.overall))*.18,0,1);
   const difficulty=strain*(1-.45*skill);
-  const weak=weakFootCost(p,right,shot,pressure,rating);
-  const plantSide=-side*.15, lead=clamp(forward*.26,.025,.18);
-  return {right,turn,forward,across,skill,strain,placed,
-    plantX:p.x+fz*plantSide+fx*lead,plantZ:p.z-fx*plantSide+fz*lead,
+  const weak=weakFootCost(p,right,shot,pressure,execution);
+  const plantSide=-side*.15;
+  const lead=clamp(forward*.26+.045*set,.025,.22);
+  const planted=support?.foot===-side && support.load>.5 && p.distTo(support.x,support.z)<.34;
+  // Compact side-foot releases and full instep swings have different
+  // follow-throughs. The same contact quality controls delivered spin.
+  const quality=clamp(.54*skill+.26*stat01(a.control??p.overall)+.2*balance-.55*strain-weak,0,1);
+  const backlift=clamp(1-.3*closed-.23*incoming-.18*rush+.09*set,.48,1.09);
+  return {right,turn,forward,across,skill,strain,placed,quality,backlift,firstTime,
+    plantX:planted ? support.x : p.x+fz*plantSide+fx*lead,
+    plantZ:planted ? support.z : p.z-fx*plantSide+fz*lead,
     // First-time shots already account for weak-foot contact in TimedStrike.
     cost:(firstTime && shot ? 0 : weak)+difficulty*(shot?.16:.13),
     recovery:clamp(1+.24*strain+.36*weak+.12*(.7-agility)+.09*(.7-skill),.91,1.35)};

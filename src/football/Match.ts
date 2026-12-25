@@ -10,7 +10,7 @@ import { cushionPass, dropToFeet, readBodyPass, type BodyTouch } from "./ball/Bo
 import { finishContact, finishImpulse, overheadSpace, planFinish, plantTravel } from "./ball/AerialFinish";
 import { guideFirstTouch, receivingStep } from "./players/Footwork";
 import { chasePull, manualPull, tickDuel, updatePressPoses } from "./players/Duel";
-import { kickingRight, strikeSetup } from "./players/KickTechnique";
+import { kickingRight, prepareKick, strikeSetup } from "./players/KickTechnique";
 import { OpeningCrests } from "./pitch/OpeningCrests";
 import { SIMULATION_IDLE_SECONDS } from "./SimulationControl";
 import { UserReceive, firstTimeAccuracy } from "./controls/UserReceive";
@@ -1465,6 +1465,20 @@ export class Match {
     }
     intent = this.readShotButton(intent);
     this.handleActions(this.bufferKick(intent, dt), dt);
+    const carrier=this.possessing;
+    if (carrier) {
+      const shot=carrier.windUp>0;
+      if (!this.autoplay && carrier===this.controlled && !carrier.isGK && !kickOff &&
+          !carrier.kickTimer && !carrier.bodyTouch && !carrier.skillMove && (shot || this.passCharge>0)) {
+        const dir=shot ? {x:carrier.oppGoalX()-carrier.x,z:(this.shotTarget?.x ?? 0)-carrier.z}
+          : this.aimDir(intent,carrier);
+        // While standing, open the hips towards the intended delivery.
+        // A moving carrier has already turned with the stick this tick.
+        if (carrier.speed<.72 && Math.hypot(intent.moveX,intent.moveZ)<.08)
+          applyFacingHints(carrier,[{dirX:dir.x,dirZ:dir.z,priority:FACING_PRIORITY.KICK}],dt);
+        prepareKick(carrier,this.ball,dir.x,dir.z,shot,dt);
+      } else carrier.kickPreparation=undefined;
+    }
     if (!kickOff) this.handleTackles(intent);
     this.updateSlides(dt);
     if (!this.incomingShot) this.handleInterceptions();
@@ -1873,7 +1887,7 @@ export class Match {
     }
     // Ground receivers already turned once in steerPassReceiver.
     for (const p of this.allPlayers()) {
-      if (p.isGK || p.sliding || p.slideRecoverTimer > 0 || p.kickTimer > 0 || aiKickOff) continue;
+      if (p.isGK || p.sliding || p.slideRecoverTimer > 0 || p.kickTimer > 0 || p.kickPreparation || aiKickOff) continue;
       if (!this.possessing && this.passTargetId === p.id &&
           !receiveIsAerialOwned(this.ball, this.incomingAerial)) continue;
       const slow = p.speed < 1.35;
@@ -2495,6 +2509,7 @@ export class Match {
       this.possessing.skillStick=undefined;
       this.possessing.skillCooldown=0;
       this.possessing.runningTouch = false;
+      this.possessing.kickPreparation=undefined;
       this.possessing.challenge = null;
     }
     this.regainFrom = null;
@@ -4126,7 +4141,7 @@ export class Match {
     if (delivery==="cross" || delivery==="long") {
       const quality = stat01(delivery==="long" ? passer.attrs.longPassing : passer.attrs.crossing ?? passer.attrs.longPassing);
       const spin = delivery==="cross" ? .48+.55*quality : .16+.24*quality;
-      shapeFlight(this.ball,(right ? 1 : -1)*spin,Math.hypot(destX-this.ball.x,destZ-this.ball.z));
+      shapeFlight(this.ball,(right ? 1 : -1)*spin*(setup ? .68+.38*setup.quality : 1),Math.hypot(destX-this.ball.x,destZ-this.ball.z));
     }
     this.stats.passApexSamples.push(BALL_RADIUS + (loftVy * loftVy) / (2 * BALL_GRAVITY));
     if (this.stats.passApexSamples.length > 800) {
@@ -4253,7 +4268,7 @@ export class Match {
     const contact = intent.firstTimeAge !== undefined && setup ? firstTimeContact(
       setup.across, passer.preferredFoot, this.ball.y, this.ball.vy,
       (this.ball.vz*(goalX-passer.x)-this.ball.vx*(aim.x-passer.z))/Math.max(1,Math.hypot(goalX-passer.x,aim.x-passer.z)),
-      setup.skill*100) : null;
+      setup.skill*100,setup.right) : null;
     const touchScale = firstTouchKickScale(passer.firstTouchTimer) *
       firstTimeAccuracy(intent.firstTimeAge, hips) * (contact?.control ?? 1);
     const alignment = clamp(Math.min(hips, alignmentHint) * touchScale, 0.12, 1);
@@ -4372,7 +4387,7 @@ export class Match {
       driven ? {backspin: .04} : undefined);
     this.pendingPassFrom = null;
     if (!isHeader) {
-      const technique = stat01(placed ? passer.attrs.finishing : passer.attrs.longShots);
+      const technique = setup?.quality ?? stat01(passer.attrs.shooting);
       const spin = finesse ? finesse.curl*clamp((dist-4)/8,0,1)
         : (creative ? .12 : placed ? .86 : .62)*technique*clamp((dist-6)/13,0,1);
       shapeFlight(this.ball,(right ? 1 : -1)*spin,dist);
@@ -7354,7 +7369,7 @@ export class Match {
     for (const p of this.allPlayers()) {
       updateAttention(p,this.ball,this.possessing,this.opponentsOf(p),this.passTargetId===p.id,this.time,dt);
       p.passWindUp = p === this.possessing && !p.isGK && this.state !== FootballState.THROW_IN ? this.passCharge : 0;
-      if ((p.windUp || p.passWindUp) && p.hasBall && !p.kickTimer) {
+      if ((p.windUp || p.passWindUp) && !p.kickPreparation && p.hasBall && !p.kickTimer) {
         const aim = p.passWindUp ? this.passVector : null;
         p.kickSwingRight = kickingRight(p,this.ball,aim?.x ?? p.oppGoalX()-p.x,aim?.z ?? (this.shotTarget?.x ?? 0)-p.z);
       }

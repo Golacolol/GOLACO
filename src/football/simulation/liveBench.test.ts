@@ -3786,6 +3786,31 @@ describe("watching a live fixture", () => {
     } finally {m.dispose();}
   });
 
+  it.each(["pass","shoot"] as const)("sets the ball and uses the prepared foot on a held %s",async action=>{
+    const m=await watchFixture();
+    try {
+      const {receiver:p}=userDelivery(m);
+      m["takePossession"](p);
+      Object.assign(p,{x:21,z:0,facing:Math.PI/2,firstTouchTimer:0,kickTimer:0,touchTimer:0});
+      m.ball.reset(21.5,0);
+      m.ball.ownerId=p.id;
+      for(let i=1;i<=24;i++){
+        const held=action==="shoot" ? {shootHeld:true,shootHold:i/60} : {passHeld:true,passHold:i/60};
+        m.update(1/60,Object.assign(new InputIntent(),held));
+      }
+      const prep=p.kickPreparation!;
+      expect(prep.shot).toBe(action==="shoot");
+      expect(prep.load).toBe(1);
+      const across=(m.ball.x-p.x)*Math.cos(p.facing)-(m.ball.z-p.z)*Math.sin(p.facing);
+      expect(across*(prep.right?1:-1)).toBeGreaterThan(.04);
+      m.update(1/60,Object.assign(new InputIntent(),{[action]:true,shootHold:.4,passHold:.4}));
+      expect(p.strikeSetup?.right).toBe(prep.right);
+      expect(p.kickSwingRight).toBe(prep.right);
+      expect(p.kickPreparation).toBeUndefined();
+      expect(p.hasBall).toBe(false);
+    } finally {m.dispose();}
+  });
+
   it.each(["shot","cross"])("matches %s spin to the striking boot on either side",async kind=>{
     const m=await watchFixture();
     try {

@@ -1,6 +1,6 @@
 import { watchBall, challengeStep, slideLine } from "./DefensiveFootwork";
 import { chasePull, tickDuel, updatePressPoses } from "./Duel";
-import { kickingRight, strikeSetup, weakFootCost } from "./KickTechnique";
+import { kickingRight, prepareKick, strikeSetup, weakFootCost } from "./KickTechnique";
 import { Ball } from "../ball/Ball";
 import { stepDribble } from "../ball/DribbleModel";
 import { describe, expect, it } from "vitest";
@@ -587,5 +587,53 @@ describe("arm use under pressure",()=>{
       return time;
     }
     expect(turn(92)).toBeLessThan(turn(42));
+  });
+});
+
+describe("plant and release",()=>{
+  it.each(["L","R"] as const)("releases off the free foot or sets for the preferred %s boot",foot=>{
+    const p=make("kicker",0,0,"home",{},foot);
+    const side=foot==="R"?1:-1;
+    p.facing=0;
+    p.vz=4;
+    p.stride.support={x:.13*side,z:.09,load:.95,cut:0,foot:side};
+    const ball={x:0,z:.48};
+    const snap=strikeSetup(p,ball,0,13,"shot",0,true);
+    expect(snap.right).toBe(foot==="L");
+    expect(snap.plantX).toBeCloseTo(.13*side);
+    expect(snap.plantZ).toBeCloseTo(.09);
+    prepareKick(p,ball,0,13,true,.3);
+    expect(p.kickPreparation?.right).toBe(foot==="R");
+    expect(p.kickPreparation?.load).toBe(1);
+    const forced=strikeSetup(p,{x:-.54*side,z:.5},0,13,"shot",0);
+    expect(forced.right).toBe(foot==="L");
+    expect(forced.cost).toBeGreaterThan(strikeSetup(p,ball,0,13,"shot",0).cost);
+    prepareKick(p,{x:-.54*side,z:.5},0,13,true,1/60);
+    expect(p.kickPreparation?.load).toBeLessThan(.15);
+    p.strike(.35,"shot",1,forced);
+    expect(p.kickPreparation).toBeUndefined();
+    expect(p.kickSwingRight).toBe(forced.right);
+  });
+
+  it.each(["short","shot"] as const)("uses less backswing with closed hips on a %s",kind=>{
+    const p=make("kicker",0,0,"home",{},"R");
+    p.facing=0;
+    const ball={x:.16,z:.48};
+    const square=strikeSetup(p,ball,0,14,kind,.2);
+    const reverse=strikeSetup(p,ball,0,-14,kind,.2);
+    expect(reverse.quality).toBeLessThan(square.quality);
+    expect(reverse.backlift).toBeLessThan(square.backlift);
+    expect(reverse.recovery).toBeGreaterThan(square.recovery);
+  });
+
+  it("requires more technique to redirect a driven pass first time",()=>{
+    function redirect(rating:number,vx:number){
+      const p=make("mid",0,0,"home",{control:rating,passing:rating,balance:rating},"R");
+      p.facing=0;
+      return strikeSetup(p,{x:.12,z:.44,vx,vz:0},0,11,"short",.4,true);
+    }
+    expect(redirect(50,18).cost).toBeGreaterThan(redirect(50,2).cost);
+    expect(redirect(90,18).cost).toBeLessThan(redirect(50,18).cost);
+    expect(redirect(90,18).backlift).toBeLessThan(redirect(90,2).backlift);
   });
 });

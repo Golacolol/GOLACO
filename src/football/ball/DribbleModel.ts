@@ -110,7 +110,9 @@ function closeCarry(ball:Ball,p:Player,dt:number,pressure:number,rng:()=>number,
     const motion=clamp(p.speed/3,0,1);
     const lead=.32+.21*(1-quality)+.092*motion-.07*Math.abs(cut)+.19*unsteady;
     const tap=turning ? cut*(.16+.12*quality) : foot*.065*motion;
-    const lateral=tap*(1-Math.abs(protectedSide))-protectedSide*(.25+.12*control)-.23*p.stumbleSide*unsteady;
+    const prep=p.kickPreparation;
+    const aim=prep ? lerp(tap,prep.across,prep.load*quality) : tap;
+    const lateral=aim*(1-Math.abs(protectedSide))-protectedSide*(.25+.12*control)-.23*p.stumbleSide*unsteady;
     // Limit the angle per touch so a reversal travels around the support leg.
     const angle=Math.atan2(across,forward);
     const delta=Math.atan2(lateral,lead)-angle;
@@ -221,8 +223,13 @@ export function stepDribble(ball: Ball, player: Player, pressureOrOpts: number |
   const nextBoot=player.touchTimer<=0 ? -player.dribbleFoot : player.dribbleFoot;
   const tap=clamp((player.speed-.75)/2,0,1)*(close ? .052 : .1)*nextBoot;
   const unsteady=player.stumbleWeight*player.stumble/player.stumbleDuration;
+  const prep=player.kickPreparation;
+  // Offset uses the opposite sign to the local boot axis. A sprint touch
+  // remains out in front until the runner reaches it.
+  const nudge=prep && !opts.receive && !player.firstTouchTimer
+    ? lerp(tap,-prep.across,prep.load*(.48+.52*control)) : tap;
   const offset = player.stumbleSide*unsteady*.32 + player.shieldSide * (.23 + control * .16) +
-    tap*(1-Math.abs(player.shieldSide));
+    nudge*(1-Math.abs(player.shieldSide));
   // Blend a planned first touch with the actual stride. Poor control and
   // contact still affect the normal scatter, reach and loose-ball checks.
   const receive = opts.receive;

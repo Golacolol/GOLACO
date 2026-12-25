@@ -1,5 +1,5 @@
 /** @vitest-environment jsdom */
-import { strikeSetup } from "../football/players/KickTechnique";
+import { prepareKick, strikeSetup } from "../football/players/KickTechnique";
 import * as THREE from "three";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { PlayerAttributes } from "../data/schema";
@@ -229,4 +229,27 @@ it.each([-1,1])("loads the knee and opens the reaching leg on defensive side %i"
   updatePlayerAnimation(p,1/60,1/60);
   const lead=side>0?rig.rightLeg:rig.leftLeg;
   expect(lead.rotation.z*side).toBeGreaterThan(.25);
+});
+
+it.each([-1,1])("transfers weight away from the swinging boot while preparing on side %i",side=>{
+  const {p,rig,kit}=figure();
+  applyStudioFigure(rig,p.name,kit);
+  p.facing=p.x=p.z=0;
+  p.hasBall=true;
+  p.windUp=.48;
+  const ball={x:side*.42,z:.5};
+  prepareKick(p,ball,0,14,true,.3);
+  updatePlayerAnimation(p,1/60,0);
+  const pose=rig.group.userData.rig;
+  expect(pose.bodyRoot.position.x*side).toBeLessThan(-.06);
+  const swing=side>0?rig.rightLeg:rig.leftLeg;
+  const support=side>0?rig.leftLeg:rig.rightLeg;
+  expect(swing.rotation.x).toBeGreaterThan(support.rotation.x);
+  const setup=strikeSetup(p,ball,0,14,"shot",0);
+  expect(Number.isFinite(setup.quality+setup.cost+setup.recovery)).toBe(true);
+  p.windUp=0;
+  p.strike(.36,"shot",.8,setup);
+  p.kickTimer=.24;
+  updatePlayerAnimation(p,1/60,.12);
+  expect(swing.rotation.x).toBeLessThan(support.rotation.x);
 });

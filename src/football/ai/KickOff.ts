@@ -86,6 +86,7 @@ export function applyKickOffShape(players: Player[], kicking: boolean): void {
     p.claimJump=undefined;
     p.crossReadAge=0;
     p.reflexBlock=undefined;
+    p.kickPreparation=undefined;
     p.shieldSide = p.shieldTime = p.shieldCooldown = p.keeperReset = 0;
     p.touchTimer = 0.3;
     p.touchAge = Infinity;

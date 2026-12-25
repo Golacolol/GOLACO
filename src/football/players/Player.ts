@@ -1,6 +1,6 @@
 import { Stride } from "./Stride";
 import type { ShirtPrint } from "./ShirtPrint";
-import { kickTechnique, type StrikeSetup } from "./KickTechnique";
+import { kickTechnique, type KickPreparation, type StrikeSetup } from "./KickTechnique";
 import { movementStyle } from "./MovementStyle";
 import * as THREE from "three";
 import type { PlayerAttributes, PositionCode } from "../../data/schema";
@@ -81,7 +81,9 @@ export class Player {
   kickDuration = 0;
   /** Only authored strikes trigger the swing. Cooldowns also use kickTimer. */
   strikeSetup?: StrikeSetup;
+  kickPreparation?: KickPreparation;
   strike(duration: number, kind: Player["strikeKind"] = "shot", effort = 1, setup?: StrikeSetup): void {
+    this.kickPreparation = undefined;
     this.strikeSetup = setup;
     if (setup) this.kickSwingRight = setup.right;
     this.strikeKind = kind;

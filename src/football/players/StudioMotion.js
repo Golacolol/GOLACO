@@ -274,28 +274,30 @@ function strikePose(p,r,kind,effort,progress,loading){
   const style=kind==='shot'?drive:delivery
   const setup=loading ? null : p.strikeSetup
   const strain=setup?.strain??0
-  const turn=setup?.turn??0
+  const prep=loading ? p.kickPreparation : null
+  const turn=setup?.turn??prep?.turn??0
   const placed=setup?.placed
   const sweep=setup?.finesse ? .78 : setup?.service==='cross' ? 1-strain*.45 : 0
   const square=setup?.service==='cutback'
-  const arc=(1+.18*style-.13*weak)*(placed?.76:1)*(1-.16*strain)
+  const arc=(1+.18*style-.13*weak)*(placed?.76:1)*(1-.16*strain)*(setup?.backlift??1)
+  const transfer=prep?.load??0
   const open=setup?.finesse ? .82 : square ? .98 : placed?.62:kind==='shot'?.09+.055*placement:kind==='loft'?.39-.09*delivery:.88-.11*delivery
   const pass=kind==='pass', loft=kind==='loft', side=right?1:-1
   const t=progress
   const weight=loading ? fr.smoothstep(effort,0,.38) : 1-fr.smoothstep(t,.48,1)
-  const follow=loading ? 0 : fr.smoothstep(t,0,.34)*(1-fr.smoothstep(t,.44,.96))
-  const wind=loading ? effort : 0
+  const follow=loading ? 0 : fr.smoothstep(t,0,setup?.firstTime ? .25 : .34)*(1-fr.smoothstep(t,.44,.96))
+  const wind=loading ? effort*(prep ? .64+.36*transfer : 1) : 0
   const mix=(a,b)=>fr.lerp(a,b,weight)
   const push=(pass ? .19 : loft ? .49 : .68)*(.45+.55*effort)*arc
-  const lean=(square ? .19 : loft?-.07:pass?.10:.14+.12*effort)+.035*style-.025*weak
+  const lean=(square ? .19 : loft?-.07:pass?.10:.14+.12*effort)+.035*style-.025*weak+.07*transfer-.09*strain
   const twist=turn*(.18+.25*follow)+side*((pass?.21:.38)*wind*arc-(.08+push*.55+.13*sweep)*follow+.055*weak)
   r.torso.rotation.x=mix(r.torso.rotation.x,lean)
   r.torso.rotation.y=mix(r.torso.rotation.y,twist)
   r.torso.rotation.z=mix(r.torso.rotation.z,side*(.09+.06*effort))
   r.head.rotation.x=mix(r.head.rotation.x,.12-lean-.17*follow)
   r.head.rotation.y=mix(r.head.rotation.y,turn*.45-.8*twist)
-  r.bodyRoot.position.x=mix(r.bodyRoot.position.x,-side*(.038+.022*effort+.012*weak))
-  const knee=.35+.18*effort-.18*follow+.07*weak+.035*style
+  r.bodyRoot.position.x=mix(r.bodyRoot.position.x,-side*(.038+.022*effort+.012*weak+.029*transfer))
+  const knee=.35+.18*effort-.18*follow+.07*weak+.035*style+.14*transfer+.16*strain
   // Keep the support sole level as the knee flexes.
   r.bodyRoot.position.y=mix(r.bodyRoot.position.y,.81*(Math.cos(knee*.5)-1))
   for(const name of ['left','right']){
@@ -309,7 +311,8 @@ function strikePose(p,r,kind,effort,progress,loading){
     const reach=setup ? fr.clamp((setup.across-sign*.15)*1.2,-.34,.34)*(1-follow) : 0
     leg.rotation.z=mix(leg.rotation.z,swing?sign*(.11*wind-(.08+.16*sweep)*follow)+reach+turn*.24*follow:-sign*.064)
     foot.rotation.x=mix(foot.rotation.x,swing?(pass?.08:loft?-.12:.31)-.57*wind:-pitch-bend)
-    foot.rotation.y=mix(foot.rotation.y,swing?sign*open:-sign*(.055+.045*weak))
+    foot.rotation.y=mix(foot.rotation.y,swing?sign*open+turn*.16*(1-follow)
+      :-sign*(.055+.045*weak)+turn*.32*(1-follow))
     foot.rotation.z=mix(foot.rotation.z,-leg.rotation.z)
     const arm=r[name+'Arm']
     arm.rotation.x=mix(arm.rotation.x,(swing?1:-1)*(.58*follow-.42*wind))
