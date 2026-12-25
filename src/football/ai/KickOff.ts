@@ -102,6 +102,8 @@ export function applyKickOffShape(players: Player[], kicking: boolean): void {
     p.skillCooldown=0;
     p.aerialFinish = undefined;
     p.jumpRecovery = p.headerFollow = p.headerTurn = 0;
+    p.headerLoad=p.headerBrace=0;
+    p.headerLeap=undefined;
     p.divePush = 1;
     p.shotStance=undefined;
     p.keeperSet=p.keeperLoad=0;

@@ -31,6 +31,7 @@ export function divePhase(progress01: number): DivePosePhase {
 export function headerElevation(p: Player, peak = false): number {
   if (!peak && p.jumpTimer <= 0) return 0;
   const phase = peak ? .4 : timerProgress(p.jumpTimer,p.jumpDuration);
+  if (!peak && p.headerLeap) return jumpLift01(phase)*p.headerLeap.peak;
   const spring = clamp((p.attrs.jumping ?? p.attrs.strength ?? 55)/100,0,1);
   return jumpLiftMetres(phase,spring) * (.8+.2*p.energy.value);
 }

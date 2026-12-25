@@ -1,3 +1,5 @@
+import { headerElevation } from "../players/PoseMotion";
+import { BALL_GRAVITY } from "../constants";
 import { describe, expect, it } from "vitest";
 import { Player } from "../players/Player";
 import type { PlayerAttributes } from "../../data/schema";
@@ -5,6 +7,7 @@ import {
   anticipateHeader,
   canMeetAerial,
   headerKickVector,
+  headerLeverage,
   aerialContestReach,
   aerialContestScore,
   aerialTimingScore,
@@ -235,4 +238,92 @@ describe("meeting a cross",()=>{
     expect(clear().power).toBeGreaterThan(rushed.power);
     expect(aerialContestReach(p,9).yMax).toBe(reach.yMax);
   });
+});
+
+describe("individual heading technique",()=>{
+  it.each([30,60,120])("sets before jumping and reads the flight earlier with better awareness at %i Hz",hz=>{
+    const launch=(rating:number)=>{
+      const p=make("runner",5,0,{jumping:80});
+      p.attrs.attackingAwareness=p.attrs.reactions=rating;
+      const ball=new Ball();
+      const height=p.height+headerElevation(p,true);
+      let loaded=false;
+      for(let i=0;i<=hz*.4;i++){
+        const t=.4-i/hz;
+        Object.assign(ball,{x:p.x+10*t,vx:-10,z:0,y:height+7*t-.5*BALL_GRAVITY*t*t,vy:-7+BALL_GRAVITY*t});
+        anticipateHeader(p,ball);
+        if (p.headerLoad>.1) loaded=true;
+        if (p.jumpTimer>0){
+          expect(loaded).toBe(true);
+          expect(p.headerLoad).toBe(0);
+          return t;
+        }
+      }
+      throw new Error("missed approaching cross");
+    };
+    expect(launch(95)).toBeGreaterThan(launch(35));
+  });
+
+  it.each([-1,1])("takes off from the planted boot and retains lift in flight on side %i",side=>{
+    const p=make("jumper",0,0,{jumping:90});
+    p.stride.support={foot:side,x:.14*side,z:0,load:1,cut:0};
+    const ball=Object.assign(new Ball(),{x:1.5,z:0,y:3.04,vy:-5,vx:-11});
+    anticipateHeader(p,ball);
+    expect(p.headerLeap?.lead).toBe(-side);
+    p.jumpTimer=.6*p.jumpDuration;
+    const peak=headerElevation(p);
+    expect(peak).toBeGreaterThan(.3);
+    p.energy.value=.1;
+    expect(headerElevation(p)).toBe(peak);
+  });
+
+  it("loses lift and takes longer to land when reaching backwards",()=>{
+    const jump=(z:number)=>{
+      const p=make("jumper",0,0,{jumping:85});
+      p.facing=0;
+      anticipateHeader(p,Object.assign(new Ball(),{x:0,z,y:3.05,vy:-5}));
+      expect(p.jumpTimer).toBeGreaterThan(0);
+      return p;
+    };
+    const balanced=jump(.2), stretched=jump(-.78);
+    expect(stretched.headerLeap!.peak).toBeLessThan(balanced.headerLeap!.peak);
+    expect(stretched.jumpRecovery).toBeGreaterThan(balanced.jumpRecovery);
+  });
+
+  it.each([-1,1])("rewards getting across a delivery from flank %i without contact at distance",side=>{
+    const a=make("a",0,-.34*side), b=make("b",0,.34*side,{side:"away"});
+    a.facing=b.facing=Math.PI/2;
+    const ball=Object.assign(new Ball(),{x:0,z:0,y:1.8,vz:12*side,vy:-3});
+    expect(resolveAerialDuel([b,a],ball,()=>.55)?.winner).toBe(a);
+    ball.vz*=-1;
+    expect(resolveAerialDuel([a,b],ball,()=>.45)?.winner).toBe(b);
+    expect(headerLeverage(a,b,ball).brace*headerLeverage(b,a,ball).brace).toBeLessThan(0);
+    b.z=3;
+    expect(headerLeverage(a,b,ball)).toEqual({bonus:0,brace:0});
+  });
+
+  it("carries more of the cross through a glancing header than a square one",()=>{
+    const p=make("striker",0,0,{heading:70});
+    p.facing=Math.PI/2;
+    const ball=Object.assign(new Ball(),{x:.2,z:0,y:1.8,vz:-15,vy:-2});
+    const hit=()=>headerKickVector(p,"goal",7,0,ball,true);
+    const clean=hit();
+    ball.z=.63;
+    const edge=hit();
+    expect(edge.vz).toBeLessThan(clean.vz);
+    expect(edge.error).toBeGreaterThan(clean.error);
+    expect(edge.power).toBeLessThan(clean.power);
+  });
+});
+
+it("stays grounded when a driven cross passes beyond the reachable shoulder",()=>{
+  const p=make("runner",0,0,{heading:85,jumping:85,heightScale:1.05});
+  p.vx=-.52;
+  p.vz=-3.53;
+  const ball=Object.assign(new Ball(),{x:1.39,z:1.74,y:2.68,vx:-2.2,vz:-19.2,vy:-4.22,spinX:.23,spinY:-.2});
+  anticipateHeader(p,ball);
+  expect(p.jumpTimer).toBe(0);
+  ball.x=.4;
+  anticipateHeader(p,ball);
+  expect(p.jumpTimer).toBeGreaterThan(0);
 });

@@ -192,6 +192,12 @@ export function movePlayer(
   if (closeCarry && braking) {
     response*=grip*(.71+.63*poise-.1*player.inertia)*(.8+.2*player.energy.value);
   }
+  // Absorb the landing without killing the approach run. Turning back
+  // immediately costs more than following the header in stride.
+  if (player.jumpRecovery>0 && !player.isGK) {
+    const load=clamp(player.jumpRecovery/.18,0,1);
+    response*=1-load*(.18+.27*(1-stat01(balance))+.19*Math.max(0,-dot));
+  }
   const blend = 1 - Math.exp(-response * dt);
   const drive = skill ? 1 : plantStep(player, dt, intent.x, intent.z, dot, extras?.grip ?? 1,closeCarry && hasIntent);
   // A planted runner must unload the old direction before driving across it.

@@ -57,22 +57,52 @@ export function canMeetAerial(p:Player, ball:Ball, speed:number):boolean {
 /** Read the descending flight before the ball enters touching distance.
  * A late reader has less time to spring. A missed leap still has to land. */
 export function anticipateHeader(p:Player, ball:Ball):void {
-  if (p.isGK || p.sentOff || p.sliding || p.prone || p.slideRecoverTimer>0 ||
+  p.headerLoad=0;
+  if (p.isGK || p.sentOff || p.sliding || p.prone || p.slideRecoverTimer>0 || p.aerialFinish || p.getUpTimer>0 ||
       p.jumpTimer>0 || p.jumpRecovery>0 || p.headerCooldown>0 || p.kickTimer>0 ||
       p.ballControlLockout>0 || ball.y<p.height || p.distTo(ball.x,ball.z)>9) return;
   const peak=headerElevation(p,true);
   const height=ball.y-p.height-peak;
-  const disc=ball.vy**2+2*BALL_GRAVITY*height;
+  // Backspin holds a cross up, topspin brings the meeting point forward.
+  const gravity=BALL_GRAVITY-clamp(ball.spinX*2.8,-6,6);
+  const disc=ball.vy**2+2*gravity*height;
   if (disc<0) return;
-  const t=(ball.vy+Math.sqrt(disc))/BALL_GRAVITY;
+  const t=(ball.vy+Math.sqrt(disc))/gravity;
   const duration=JUMP_DURATION_CUE+.14*peak;
   const awareness=(p.x*p.attackSign>0 ? p.attrs.attackingAwareness : p.attrs.defensiveAwareness);
   const read=.56*stat01(p.attrs.reactions ?? p.attrs.composure)+.44*stat01(awareness ?? p.attrs.composure);
-  if (t<0 || t>duration*.4-.095*(1-read)) return;
-  const gap=Math.hypot(ball.x-p.x+(ball.vx-p.vx)*t,ball.z-p.z+(ball.vz-p.vz)*t);
+  const launch=duration*.4-.095*(1-read);
+  if (t<0 || t>launch+.12) return;
+  const bend=.5*t*t*clamp(ball.spinY*.55,-1,1);
+  const dx=ball.x-p.x+(ball.vx-p.vx)*t-ball.vz*bend;
+  const dz=ball.z-p.z+(ball.vz-p.vz)*t+ball.vx*bend;
+  const gap=Math.hypot(dx,dz);
   if (gap>1.05+.44*read) return;
+  // A fast cross can pass beside the runner even if the peak looks close.
+  // Check the nearest point during the short forehead-height window.
+  const rx=ball.vx-p.vx, rz=ball.vz-p.vz;
+  const shift=clamp(-(dx*rx+dz*rz)/Math.max(.01,rx*rx+rz*rz),-Math.min(.06,t),.1);
+  const miss=Math.hypot(dx+rx*shift,dz+rz*shift);
+  const {reach}=aerialContestReach(p,Math.hypot(ball.vx,ball.vz));
+  if (miss>reach+.08+.18*(1-read)) return;
+  if (t>launch) {
+    p.headerLoad=1-(t-launch)/.12;
+    return;
+  }
+  // Commit the take-off before the stride releases its supporting boot.
+  const sin=Math.sin(p.facing), cos=Math.cos(p.facing);
+  const across=dx*cos-dz*sin;
+  const back=clamp(-(dx*sin+dz*cos)/.8,0,1);
+  const balance=stat01(p.attrs.balance??p.attrs.strength);
+  const support=p.plant??p.stride.support;
+  const lead=support && support.load>.2 ? -support.foot :
+    Math.abs(across)>.1 ? Math.sign(across) : -p.stride.contactFoot;
+  const stretch=clamp((gap-.35)/.95,0,1);
+  const strain=clamp(.42*back+.32*stretch+.32*p.stumbleWeight+.25*(p.plant?.load??0),0,1);
+  const spring=1-strain*(.36-.18*balance);
+  p.headerLeap={lead,spring,peak:peak*spring};
   startJump(p,duration);
-  p.jumpRecovery=duration+.22-.12*stat01(p.attrs.balance ?? p.attrs.strength);
+  p.jumpRecovery=duration+.22-.12*balance+.16*(1-spring);
   p.energy.spend(.008);
 }
 
@@ -85,6 +115,21 @@ export function aerialTimingScore(p:Player, ball:Ball, timingMul=1):number {
     : ball.y<p.height-.06 ? .56 : .25;
   const descent=clamp((1-ball.vy)/5,0,1);
   return clamp((.33*fit+.51*timing+.24*descent)*clamp(timingMul,.55,1.45),.02,1.35);
+}
+
+/** A player across the delivery can hold the lane with a shoulder.
+ * Players separated by more than a shoulder width cannot lean on each other. */
+export function headerLeverage(p:Player, rival:Player, ball:Ball) {
+  const dx=rival.x-p.x, dz=rival.z-p.z;
+  const distance=Math.hypot(dx,dz);
+  if (distance<.01 || distance>=1.12 || ball.y<1.35) return {bonus:0,brace:0};
+  const near=clamp((1.12-distance)/.48,0,1);
+  const side=(dx*Math.cos(p.facing)-dz*Math.sin(p.facing))/distance;
+  const lane=(dx*ball.vx+dz*ball.vz)/(distance*Math.max(4,Math.hypot(ball.vx,ball.vz)));
+  const base=.48*stat01(p.attrs.strength)+.32*stat01(p.attrs.balance??p.attrs.strength)
+    +.2*aerialStance(p,ball).stability;
+  return {bonus:near*(.19*lane+.34*(base-.65)+.1*Math.abs(side)*base),
+    brace:near*side*(1-.36*base)};
 }
 
 /** Higher = more likely to win the jump. */
@@ -127,7 +172,7 @@ export function resolveAerialDuel(
   rng: () => number = Math.random,
   upsetMul = 1,
   timingMul = 1,
-): { winner: Player; contested: boolean; margin: number } | null {
+): { winner: Player; opponent?: Player; contested: boolean; margin: number } | null {
   if (!challengers.length) return null;
   if (challengers.length === 1) {
     return { winner: challengers[0]!, contested: false, margin: 1.5 };
@@ -152,8 +197,8 @@ export function resolveAerialDuel(
     return { winner: ranked[0]!.p, contested: true, margin: 0.2 };
   }
 
-  const a = bestHome.score;
-  const b = bestAway.score;
+  const a = bestHome.score+headerLeverage(bestHome.p,bestAway.p,ball).bonus;
+  const b = bestAway.score+headerLeverage(bestAway.p,bestHome.p,ball).bonus;
 
   const softUpset = clamp(upsetMul, 0.45, 1.55);
   // Soften mismatches so a well-timed smaller jumper can still pinch one.
@@ -162,7 +207,7 @@ export function resolveAerialDuel(
   homeChance = clamp(homeChance, 0.12, 0.88);
   const winner = rng() < homeChance ? bestHome.p : bestAway.p;
   const margin = Math.abs(a - b);
-  return { winner, contested: true, margin };
+  return { winner, opponent:winner===bestHome.p ? bestAway.p : bestHome.p, contested: true, margin };
 }
 
 /**
@@ -270,8 +315,22 @@ export function headerKickVector(
     const timing=clamp(aerialTimingScore(winner,ball),0,1);
     const composure=stat01(winner.attrs.composure);
     const pressure=contested ? .23*(1-.55*str-.45*composure) : 0;
+    // A shoulder-side contact glances off the forehead. Retain a share
+    // of the incoming flight, especially on an awkward, late stretch.
+    const offset=(ball.x-winner.x)*cos-(ball.z-winner.z)*sin;
+    const edge=clamp((Math.abs(offset)-.22)/.55,0,1);
+    const glance=clamp(.6*edge+.4*stance.behind+.26*Math.abs(winner.headerBrace),0,1)
+      *(1-.5*head-.25*timing);
     const quality=clamp(.42*head+.34*timing+.24*stance.stability
-      -twist*(kind==="flick" ? .08 : .29)-pressure,0,1);
+      -twist*(kind==="flick" ? .08 : .29)-pressure-.35*glance,0,1);
+    const speed=Math.hypot(ball.vx,ball.vz);
+    if (speed>1 && glance>0) {
+      const carry=glance*clamp(speed/15,0,1)*(kind==="flick" ? .55 : .35);
+      const aim=normalize2(dir.x+carry*ball.vx/speed,dir.z+carry*ball.vz/speed);
+      dir.x=aim.x;
+      dir.z=aim.z;
+      turn=dir.x*cos-dir.z*sin;
+    }
     const momentum=clamp((winner.vx*dir.x+winner.vz*dir.z)/7,-1,1);
     power*=.66+.42*quality+.1*momentum;
     error=(1-quality)*(kind==="goal" ? 6 : 4);

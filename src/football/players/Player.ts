@@ -161,6 +161,9 @@ export class Player {
   headerCooldown = 0;
   jumpRecovery = 0;
   headerFollow = 0;
+  headerLoad = 0;
+  headerLeap?: {lead:number; spring:number; peak:number};
+  headerBrace = 0; // signed shoulder pressure in local coordinates
   aerialFinish?: import("../ball/AerialFinish").FinishPose;
   headerTurn = 0;
   /** Active slide challenge toward the ball. */

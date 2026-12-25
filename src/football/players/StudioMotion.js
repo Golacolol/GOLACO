@@ -210,7 +210,7 @@ const easePhase=(t,a,b)=>fr.smoothstep(t,a,b)
 function footballAction(r,name,t,side=1,gather=0,height=1.05,upperOnly=false,gloves){
   const header=name==='Header', throwing=name==='Throw-in', save=name==='Save'
   const load=1-easePhase(t,.02,.24)
-  const snap=easePhase(t,.29,.49)*(1-easePhase(t,.53,.89))
+  const snap=header ? gather : easePhase(t,.29,.49)*(1-easePhase(t,.53,.89))
   const land=easePhase(t,.72,.96)
   const swing=throwing ? Math.min(0,t) : 0
   const release=easePhase(t,0,.36), recover=easePhase(t,.33,1)
@@ -230,8 +230,9 @@ function footballAction(r,name,t,side=1,gather=0,height=1.05,upperOnly=false,glo
       upper=-.35-.92*spring+.73*snap
       elbow=-.49-.34*spring
       spread=.21+.91*spring
-      knee=.34+spring*(.61+.2*s)
-      hip=-.17-spring*(.29+.32*s)
+      // Keep the base symmetric. The actual take-off selects the driving leg.
+      knee=.34+spring*.61
+      hip=-.17-spring*.29
     }else if(throwing){
       // Both elbows unfold over the crown, then the shoulders follow
       // through as the weight rolls onto the front foot.
@@ -708,22 +709,45 @@ export function applyStudioMotion(p,r,dt){
     const airborne=p.jumpTimer>0
     const phase=airborne ? 1-p.jumpTimer/(p.jumpDuration||.52) : 1
     const follow=easePhase(p.headerFollow||0,0,.24)
-    footballAction(r,'Header',phase)
+    // Only actual forehead contact drives the head and shoulders through.
+    footballAction(r,'Header',phase,1,follow)
     // Track the flight, drive through contact and absorb the landing.
-    const spring=Math.sin(Math.PI*phase)
+    const spring=Math.sin(Math.PI*phase)*(p.headerLeap?.spring??1)
+    const brace=p.headerBrace
     const turn=(p.headerTurn||0)*follow
     r.torso.rotation.y=.46*turn
     r.head.rotation.y=.27*turn
     r.head.rotation.x+=.24*follow-.12*spring*(1-follow)
-    r.torso.rotation.x+=.25*follow
+    r.torso.rotation.z=-.22*brace
+    r.head.rotation.z=.13*brace
+    r.torso.rotation.x+=.1*follow
     r.bodyRoot.position.y=-.075*Math.sin(Math.PI*easePhase(phase,.73,1))
-    const lead=p.kickSwingRight ? 1 : -1
+    const lead=p.headerLeap?.lead??-p.stride.contactFoot
     for(const s of [-1,1]){
       const limb=s<0?'left':'right'
-      const drive=s*lead*.23*spring
+      const drive=s*lead*.41*spring
       r[limb+'Leg'].rotation.x-=drive
-      r[limb+'Calf'].rotation.x+=drive
-      r[limb+'Arm'].rotation.z-=.18*turn
+      r[limb+'Calf'].rotation.x+=.76*drive
+      ankle(r[limb+'Calf']).rotation.x+=.24*drive
+      r[limb+'Arm'].rotation.z+=s*.42*Math.max(0,s*brace)-.18*turn
+      r[limb+'Fore'].rotation.x-=.35*Math.max(0,s*brace)
+    }
+    return
+  }
+  if(!p.hasBall && !p.kickTimer && (p.headerLoad>0 || Math.abs(p.headerBrace)>.04)){
+    // Keep the approach stride underneath a short crouch and look up.
+    if(p.gait!=='IDLE') locomotion(p,r,dt)
+    const load=p.headerLoad
+    r.bodyRoot.position.y-=.066*load
+    r.torso.rotation.x+=.18*load
+    r.torso.rotation.z-=.22*p.headerBrace
+    r.head.rotation.x-=.42*load
+    for(const s of [-1,1]){
+      const limb=s<0?'left':'right'
+      r[limb+'Leg'].rotation.x-=.18*load
+      r[limb+'Calf'].rotation.x+=.36*load
+      ankle(r[limb+'Calf']).rotation.x-=.18*load
+      r[limb+'Arm'].rotation.z+=s*(.29*load+.42*Math.max(0,s*p.headerBrace))
     }
     return
   }

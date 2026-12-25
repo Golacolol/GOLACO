@@ -596,3 +596,20 @@ it.each([-1,1])("bends the push-off knee and shifts over the keeper's loaded boo
   expect((rig.rightCalf.rotation.x-rig.leftCalf.rotation.x)*side).toBeGreaterThan(.3);
   expect(rig.bodyRoot.position.y).toBeLessThan(-.12);
 });
+
+it.each([-1,1])("prepares for a header and drives the free knee on side %i",lead=>{
+  const p=kitPlayer(false,"#125839");
+  const rig=p.mesh!.userData.rig;
+  p.headerLoad=.9;
+  updatePlayerAnimation(p,1/60,0);
+  expect(rig.bodyRoot.position.y).toBeLessThan(-.045);
+  Object.assign(p,{jumpDuration:.5,jumpTimer:.3,headerLoad:0,headerLeap:{lead,spring:1,peak:.4},
+    kickSwingRight:lead<0,headerBrace:.6*lead});
+  updatePlayerAnimation(p,1/60,.2);
+  expect((rig.leftLeg.rotation.x-rig.rightLeg.rotation.x)*lead).toBeGreaterThan(.35);
+  expect(rig.torso.rotation.z*lead).toBeLessThan(-.1);
+  const miss=rig.head.rotation.x;
+  p.headerFollow=.24;
+  updatePlayerAnimation(p,1/60,.21);
+  expect(rig.head.rotation.x).toBeGreaterThan(miss+.35);
+});

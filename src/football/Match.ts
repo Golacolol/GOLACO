@@ -109,6 +109,7 @@ import {
   canMeetAerial,
   aerialContestScore,
   headerKickVector,
+  headerLeverage,
   isAerialBall,
   pickAerialFlickTarget,
   resolveAerialDuel,
@@ -1433,7 +1434,10 @@ export class Match {
         pose.time+=dt;
         if (pose.time>=pose.recovery) p.aerialFinish=undefined;
       }
+      p.headerLoad=0;
+      p.headerBrace*=Math.exp(-dt*9);
       p.jumpTimer = Math.max(0, p.jumpTimer - dt);
+      if (!p.jumpTimer) p.headerLeap=undefined;
       p.jumpRecovery = Math.max(0,p.jumpRecovery-dt);
       p.headerFollow = Math.max(0,p.headerFollow-dt);
       p.headerCooldown = Math.max(0, p.headerCooldown - dt);
@@ -2189,7 +2193,7 @@ export class Match {
           headerCooldown: contest.headerCooldown,
         })) &&
         this.ballActor.tryClaim("header", contest.id) &&
-        this.tryAerialRedirect(contest, contested)
+        this.tryAerialRedirect(contest, contested, duel?.opponent)
       ) {
         this.setPieceDelivery = null;
         this.incomingAerial = !!this.passTargetId;
@@ -2329,7 +2333,7 @@ export class Match {
    * Contested aerials: attackers flick / nod on; defenders clear.
    * Returns true when the ball was redirected without taking possession.
    */
-  private tryAerialRedirect(winner: Player, contested = false): boolean {
+  private tryAerialRedirect(winner: Player, contested = false, opponent?:Player): boolean {
     if (winner.isGK || this.ball.y < 1.28) return false;
     const head = stat01(winner.attrs.heading ?? winner.attrs.finishing);
     const distGoal = winner.distTo(winner.oppGoalX(), 0);
@@ -2340,6 +2344,10 @@ export class Match {
       winner.id===this.passTargetId ? run.contact(this.time) : undefined;
     // Redirect from the current stance, without restarting the jump clock.
     const redirect = (kind: HeaderKind, x:number, z:number) => {
+      if (opponent) {
+        winner.headerBrace=headerLeverage(winner,opponent,this.ball).brace;
+        opponent.headerBrace=headerLeverage(opponent,winner,this.ball).brace;
+      }
       const kick = headerKickVector(winner,kind,x,z,this.ball,duel);
       if (command) {
         if (run?.kick?.shootHeld) this.consumedHold="shoot";
@@ -5605,6 +5613,8 @@ export class Match {
       p.tripSide = 0;
       p.aerialFinish = undefined;
       p.headerFollow = p.jumpRecovery = 0;
+      p.headerLoad=p.headerBrace=0;
+      p.headerLeap=undefined;
       p.claimJump=undefined;
       p.crossReadAge=0;
       p.slideTimer = p.slideRecoverTimer = p.throwTimer = p.jumpTimer = p.y = 0;
