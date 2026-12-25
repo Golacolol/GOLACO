@@ -13,6 +13,8 @@ export function movementStyle(a: PlayerAttributes, height: number, keeper: boole
   const cut = trait((agility + balance) / 2 - a.strength);
   const stature = keeper ? 0 : clamp(height - 1, -.08, .08);
   return {
+    // Time to settle after a change of action, independent of ball timing.
+    settle: .14 - .022 * quick - .014 * cut + .14 * stature,
     cadence: 1 + .065 * quick - .7 * stature,
     forwardLean: -.055 * poised + .025 * quick,
     armDrive: 1 - .12 * poised - .06 * quick,

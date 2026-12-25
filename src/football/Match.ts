@@ -182,7 +182,8 @@ import { lateMatchEffort, staminaMatchDrainScale } from "./players/PlayerEnergy"
 import { controlPlayer } from "./players/PlayerController";
 import { autoSelectPlayer, selectLivePlayer, cyclePlayer, selectSetPieceTaker } from "./players/PlayerSelection";
 import { applyStudioFigure, disposeStudioFigure, updateFigureDetail } from "../ui/StudioFootballer";
-import { createPlayerVisual, poseGroundMarkers, portraitStackIndex, setBodyVisible, setControlledMarker, setMarkerMeter, setHudMarker, setPassTargetMarker, setPortraitDecal, updatePlayerAnimation } from "./players/PlayerVisual";
+import { createPlayerVisual, poseGroundMarkers, portraitStackIndex, setBodyVisible, setControlledMarker, setMarkerMeter, setHudMarker, setPassTargetMarker, setPortraitDecal } from "./players/PlayerVisual";
+import { updateFootballAnimation } from "./players/FootballMotion";
 import { computePressure } from "./players/PressureModel";
 import {
   approachFromBehind,
@@ -7416,7 +7417,7 @@ export class Match {
         if (this.state !== FootballState.CORNER) p.cornerRally = undefined;
         else if (!p.keeperGrounded) p.cornerRally.elapsed += dt;
       }
-      updatePlayerAnimation(p, dt, this.time, strideAdvanced);
+      updateFootballAnimation(p, dt, this.time, strideAdvanced);
       if (p.mesh) updateFigureDetail(p.mesh, this.camera.camera.position);
       const controlled = !this.autoplay && p === this.controlled;
       const ringColor=p.side==="home" ? homeColor : awayColor;

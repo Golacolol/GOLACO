@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as THREE from "three";
 import { createPlayerVisual, poseGroundMarkers, sampleSleeveColor, setControlledMarker, setMarkerMeter, setHudMarker, setPortraitDecal, updatePlayerAnimation } from "./PlayerVisual";
 import { stagger, tickDuel, updatePressPoses } from "./Duel";
+import { updateFootballAnimation } from "./FootballMotion";
 import { Player } from "./Player";
 import type { PlayerAttributes } from "../../data/schema";
 
@@ -691,4 +692,89 @@ it("widens the keeper's arms and lowers both hips to block a close finish",()=>{
   expect(rig.bodyRoot.position.y).toBeLessThan(height-.04);
   expect(rig.rightArm.rotation.z).toBeGreaterThan(arm+.35);
   expect(rig.leftLeg.rotation.z).toBeLessThan(leg-.1);
+});
+
+describe("Football movement transitions", () => {
+  const figure = (attrs: Partial<PlayerAttributes> = {}) => kitPlayer(false, "#123456", .55, attrs);
+  const rig = (p: Player) => p.mesh!.userData.rig as import("./PlayerVisual").InternalRig;
+  const arms = (p: Player) => [rig(p).leftArm, rig(p).rightArm].map(a => a.quaternion.clone());
+  const gap = (a: THREE.Quaternion[], b: THREE.Quaternion[]) => Math.max(...a.map((q,i) => q.angleTo(b[i])));
+
+  it.each([30, 60, 120])("softens the sprint to jockey switch at %i Hz without delaying the legs", hz => {
+    const dt = 1 / hz;
+    const smooth = figure(), raw = figure();
+    for (const p of [smooth,raw]) Object.assign(p, {vz: 7.8, sprinting: true});
+    const step = () => {
+      updateFootballAnimation(smooth, dt, 0);
+      updatePlayerAnimation(raw, dt, 0);
+    };
+    for (let i=0; i<hz/2; i++) step();
+    const before = arms(smooth), baseline = arms(raw);
+    for (const p of [smooth,raw]) Object.assign(p, {vz: 0, vx: 2, sprinting: false, jockeying: true});
+    step();
+    const armsAtSwitch = arms(raw);
+    expect(gap(before, arms(smooth))).toBeLessThan(.55 * gap(baseline, armsAtSwitch));
+    for (const joint of ["leftLeg","rightLeg","leftCalf","rightCalf"] as const)
+      expect(rig(smooth)[joint].quaternion.angleTo(rig(raw)[joint].quaternion)).toBeLessThan(.00001);
+    // Measure the whole handover so a snap cannot simply move a few frames later.
+    let peak = gap(before, arms(smooth));
+    for (let i=0; i<hz/4; i++) {
+      const previous = arms(smooth);
+      step();
+      peak = Math.max(peak, gap(previous, arms(smooth)));
+    }
+    expect(peak).toBeLessThan(.65 * gap(baseline, armsAtSwitch));
+    expect(gap(arms(smooth), arms(raw))).toBeLessThan(.00001);
+  });
+
+  it("settles a light, agile player faster than a powerful player after the same tackle", () => {
+    const release = (agility: number, strength: number) => {
+      const p = figure({agility, acceleration: agility, balance: agility, strength});
+      p.pokeTimer = .15;
+      p.pokeDuration = .3;
+      for(let i=0;i<8;i++) updateFootballAnimation(p,1/60,0);
+      const start = arms(p);
+      p.pokeTimer = 0;
+      for(let i=0;i<5;i++) updateFootballAnimation(p,1/60,0);
+      return gap(start,arms(p));
+    };
+    expect(release(95,58)).toBeGreaterThan(release(58,95));
+  });
+
+  it("carries exertion into a stop, recovers and retains accumulated fatigue", () => {
+    const p = figure();
+    p.vz = 8;
+    const advance = (frames: number) => {
+      for(let i=0;i<frames;i++) updateFootballAnimation(p,1/60,0);
+      return rig(p).torso.rotation.x;
+    };
+    advance(120);
+    p.vz = 0;
+    const stop = advance(16), recovered = advance(480);
+    expect(stop).toBeGreaterThan(recovered + .02);
+    p.energy.value = .35;
+    expect(advance(30)).toBeGreaterThan(recovered + .035);
+    expect(p.energy.value).toBe(.35);
+  });
+
+  it("hands a live shot the full pose even mid-transition and discards momentum on repositioning", () => {
+    const smooth = figure(), raw = figure();
+    const step = () => {
+      updateFootballAnimation(smooth,1/60,0);
+      updatePlayerAnimation(raw,1/60,0);
+    };
+    step();
+    for (const p of [smooth,raw]) p.vz = 5;
+    step();
+    for (const p of [smooth,raw]) {
+      p.strike(.36, "shot");
+      p.kickTimer = .24;
+    }
+    step();
+    expect(gap(arms(smooth),arms(raw))).toBeLessThan(.00001);
+    expect(rig(smooth).rightLeg.quaternion.angleTo(rig(raw).rightLeg.quaternion)).toBeLessThan(.00001);
+    for (const p of [smooth,raw]) Object.assign(p,{x:25, kickTimer:0, kickDuration:0, jockeying:true});
+    step();
+    expect(gap(arms(smooth),arms(raw))).toBeLessThan(.00001);
+  });
 });
