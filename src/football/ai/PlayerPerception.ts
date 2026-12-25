@@ -35,14 +35,18 @@ export function reactionDelay(p:Player, pressure:number, prepared:boolean) {
 
 export interface Reception {
   x:number; z:number; lead:number; scannedAt:number; nextScan:number;
+  halfTurn?: number;
 }
 
 /** Look into adjacent lanes while the pass travels. Project moving markers
  * only as far ahead as this player can read, and never aim off the pitch. */
-export function scanReception(p:Player, opponents:Player[], time:number): Reception {
+export function scanReception(p:Player, opponents:Player[], time:number, incoming?:{vx:number;vz:number}): Reception {
   const {read,interval,horizon} = readPlay(p);
   const profile = tendencies(p);
   const dir = p.attackSign;
+  const speed = incoming ? Math.hypot(incoming.vx,incoming.vz) : 0;
+  const pass = incoming && speed>2 ? {x:incoming.vx/speed,z:incoming.vz/speed} : undefined;
+  const technique = .4*read + .35*stat01(p.attrs.control) + .25*stat01(p.attrs.agility ?? p.attrs.dribbling);
   let best = -Infinity;
   let x = dir, z = 0, room = 0;
   for (const angle of [0,.68,-.68,1.26,-1.26,1.93,-1.93,Math.PI]) {
@@ -64,11 +68,22 @@ export function scanReception(p:Player, opponents:Player[], time:number): Recept
     }
     const stride = (dx*p.vx + dz*p.vz)/Math.max(3,p.speed);
     const foot = p.preferredFoot === "R" ? -dir : p.preferredFoot === "L" ? dir : 0;
-    const score = clearance*(.42+.58*read) + dx*dir*(1.1+.3*profile.dribbler)
+    // For a pass from behind, favour a diagonal first stride. The marker
+    // and the receiver's preferred foot decide which shoulder opens.
+    const diagonal = pass ? Math.abs(pass.x*dz-pass.z*dx) : 0;
+    const score = .85*technique*diagonal + clearance*(.42+.58*read) + dx*dir*(1.1+.3*profile.dribbler)
       + stride*.58 + dz*foot*.14 - Math.abs(tz)*.018;
     if (score>best) { best=score; x=dx; z=dz; room=clearance; }
   }
   const lead = clamp(.46 + room*.085 + profile.dribbler*.1 -
     Math.max(0,profile.target)*.12 + p.speed*.035,.38,1.18);
-  return {x,z,lead,scannedAt:time,nextScan:time+interval};
+  const result: Reception={x,z,lead,scannedAt:time,nextScan:time+interval};
+  if (pass) {
+    const across = pass.x*z-pass.z*x;
+    // Keep a shorter touch with a defender tight or the hips still closed.
+    const aligned = clamp((1+x*Math.sin(p.facing)+z*Math.cos(p.facing))*.5,0,1);
+    result.lead *= .66+.34*technique*aligned*clamp(room/2,0,1);
+    result.halfTurn = clamp(across*1.8,-1,1)*(.55+technique)*clamp((room-.5)/1.7,0,1);
+  }
+  return result;
 }

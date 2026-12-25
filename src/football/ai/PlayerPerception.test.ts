@@ -1,3 +1,5 @@
+import { midfieldPocket, midfieldDwell } from "./Midfield";
+import { receiveStance } from "./ReceiveModel";
 import { boxApproach, boxTargetScore } from "./BoxMovement";
 import { passingLaneQuality } from "./PassingAI";
 import { aerialDeliveryVector, passKickVector } from "../ball/PassModel";
@@ -355,4 +357,67 @@ it("uses the third runner when cover cuts off the one-two, then abandons an expi
   expect(combinationOutlet(play,rivals,0,1.6,.12,true)).toBeUndefined();
   c.stumble=.3;
   expect(combinationOutlet(play,rivals,0,.6,.12,true)).toBeUndefined();
+});
+
+it.each([1,-1])("finds an unmarked lane and holds it for several steps, direction %i",dir=>{
+  const owner=player("cb",-10*dir,0,75,"CB");
+  const p=player("mid",2*dir,0,92);
+  owner.attackSign=p.attackSign=dir;
+  const marker=player("screen",-4*dir,0,70,"ST","away");
+  const us=[owner,p], them=[marker];
+  const pocket=midfieldPocket(p,owner,p,us,them,16,.016)!;
+  expect(Math.abs(pocket.z)).toBeGreaterThan(3);
+  expect(passingLaneQuality(owner,pocket.x,pocket.z,them)).toBeGreaterThan(.6);
+  p.pocket=pocket;
+  marker.z=.3;
+  expect(midfieldPocket(p,owner,p,us,them,16,.016)).toBe(pocket);
+  expect(midfieldPocket(p,owner,p,us,them,0,.016)!.x*dir).toBeLessThan(0);
+});
+
+it("separates the holding and attacking midfielders in live team shape",()=>{
+  const owner=player("carrier",0,0,70,"CB");
+  owner.hasBall=true;
+  owner.runScan=.2; // Test the supporting shape before the next channel run.
+  const ball=new Ball();
+  ball.ownerId=owner.id;
+  const dm=player("dm",-8,5,80,"DM"), am=player("am",12,-4,80,"AM");
+  const defence=[player("left",25,-10,70,"CB","away"),player("right",25,10,70,"CB","away")];
+  updateTeamAI([owner,dm,am,...defence],"home",ball,"home",1/60,new Set());
+  expect(dm.pocket?.x).toBeLessThan(0);
+  expect(am.pocket?.x).toBeGreaterThan(5);
+  expect(dm.desiredX).toBe(dm.pocket!.x);
+  expect(am.desiredZ).toBe(am.pocket!.z);
+  owner.runScan=0;
+  updateTeamAI([owner,dm,am,...defence],"home",ball,"home",1/60,new Set());
+  expect(am.supportRun?.kind).toBe("channel");
+  expect(am.pocket).toBeUndefined();
+});
+
+it.each([-1,1])("opens the hips and takes the first stride away from shoulder %i",side=>{
+  const mid=player("mid",0,0,95);
+  const marker=player("marker",1.5,side*1.6,75,"DM","away");
+  const b=new Ball();
+  b.x=-3; b.vx=11;
+  mid.reception=scanReception(mid,[marker],0,b);
+  const aim={x:0,z:0,sprint:false,speedMul:1,accelMul:1};
+  const stance=receiveStance(mid,b,aim,[marker])!;
+  expect(stance.dirZ*side).toBeLessThan(0);
+  expect(mid.reception.z*side).toBeLessThan(0);
+  expect(stance.dirX).toBeLessThan(0);
+  marker.z=-side*.9; marker.x=0;
+  expect(receiveStance(mid,b,aim,[marker])!.dirZ*side).toBeGreaterThan(0);
+});
+
+it("releases an open runner earlier with vision and an open stance, preserving covered lanes",()=>{
+  const expert=player("reader",0,0,95), novice=player("late",0,0,40);
+  const runner=player("runner",14,0);
+  runner.vx=5;
+  expert.facing=novice.facing=Math.PI/2;
+  const quick=midfieldDwell(expert,runner,[],2,0);
+  expect(quick).toBeLessThan(midfieldDwell(novice,runner,[],2,0));
+  expert.facing=-Math.PI/2;
+  expect(midfieldDwell(expert,runner,[],2,0)).toBeGreaterThan(quick);
+  expect(midfieldDwell(expert,runner,[player("block",7,0)],2,.8)).toBe(2);
+  runner.vx=0; runner.x=0; runner.z=11;
+  expect(midfieldDwell(expert,runner,[],2,.8)).toBeLessThan(midfieldDwell(expert,runner,[],2,0));
 });

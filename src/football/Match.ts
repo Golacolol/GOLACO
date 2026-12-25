@@ -1,3 +1,4 @@
+import { centralMidfielder, midfieldDwell } from "./ai/Midfield";
 import { pressExit } from "./ai/BuildUp";
 import { breakAim, counterOutlet, distributionBall, distributionRead, releaseQuality, releaseTime, throwRange, type ReleaseKind } from "./ai/KeeperDistribution";
 import { claimBallHeight } from "./ai/KeeperCross";
@@ -2490,6 +2491,7 @@ export class Match {
       p.bodyRead=p.bodyTouch=undefined;
       p.receiveStep = undefined;
       p.reception = null;
+      p.pocket = undefined;
     }
     this.possessing = null;
     this.ball.ownerId = null;
@@ -2571,7 +2573,8 @@ export class Match {
       this.ball.y <= .85 && player.distTo(this.ball.x, this.ball.z) <= 1.1 && player.kickTimer <= 0 &&
       this.state === FootballState.PLAYING ? run.contact(this.time) : undefined;
     const pressure = computePressure(player, this.opponentsOf(player)).value;
-    const step = looseStep || (groundPass && !firstTime && this.state === FootballState.PLAYING)
+    const step = looseStep || (groundPass && !firstTime && (this.state === FootballState.PLAYING ||
+      (this.state === FootballState.AUTOPLAY && prepared?.halfTurn !== undefined)))
       ? receivingStep(player, this.ball, pressure) : undefined;
     const play = this.combination;
     this.idleHoldT = 0;
@@ -3297,7 +3300,9 @@ export class Match {
         : this.pressure > 0.55
           ? clamp(0.85 + (1 - composure) * 0.22 - patience * 0.02, 0.65, 1.2)
           : clamp(1.25 + (1 - composure) * 0.28 + (1 - vision) * 0.1 + patience * 0.28, 1.05, 2.05);
-      if (passLike && this.possessionTime < dwell && !boxMustFinish && !mustTakeChance) action = "RUN";
+      const tempo = action==="PASS" && passTarget && !quickReturn
+        ? midfieldDwell(passer,passTarget,this.opponentsOf(passer),dwell,this.pressure) : dwell;
+      if (passLike && this.possessionTime < tempo && !boxMustFinish && !mustTakeChance) action = "RUN";
     }
     // Marker on the ball + a cut lane = carry / shield, not a hopeful pass straight into him.
     if (
@@ -5206,7 +5211,8 @@ export class Match {
       speedMul: (moveEx.speedMul ?? 1) * (offsideTarget ? 1.08 : 1),
     });
     if (!offsideTarget && !target.isGK && (!target.reception || this.time >= target.reception.nextScan)) {
-      target.reception = scanReception(target,this.opponentsOf(target),this.time);
+      target.reception = scanReception(target,this.opponentsOf(target),this.time,
+        !through && centralMidfielder(target) ? this.ball : undefined);
     }
     const stance = !through && !offsideTarget && receiveStance(target, this.ball, plan, this.opponentsOf(target));
     const kick = this.userReceive?.receiver === target ? this.userReceive.kick : undefined;

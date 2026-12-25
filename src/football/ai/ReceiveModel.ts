@@ -154,6 +154,10 @@ export function receiveStance(p: Player, ball: Ball, aim: ReceiveAim, opponents:
     room = Math.min(room, gap);
     bias -= (dz * x - dx * z) * (5 - gap) / Math.max(1, gap);
   }
-  const turn = clamp(bias * 2, -1, 1) * clamp((room - .6) / 3, .16, 1);
+  const planned = p.reception?.halfTurn;
+  // The stance looks back towards the passer, reversing the scan's lateral axis.
+  // Abandon the planned turn when a marker steps onto that shoulder late.
+  const turn = planned && room>1.3 && (room>3 || bias*planned<=0)
+    ? -planned : clamp(bias * 2, -1, 1) * clamp((room - .6) / 3, .16, 1);
   return { dirX: x - z * turn, dirZ: z + x * turn };
 }

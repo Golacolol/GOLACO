@@ -1189,6 +1189,34 @@ describe("watching a live fixture", () => {
     });
   });
 
+  it.each(["home","away"] as const)("prepares the %s midfielder for a half-turn in simulation",async side=>withSeededMathRandom(82,async()=>{
+    const m=await watchFixture();
+    try {
+      m.startPlay();
+      m.autoplay=true;
+      m.state=FootballState.AUTOPLAY;
+      m["clearOwner"]();
+      const mid=m[side].players.find(q=>q.slot.includes("CM") || q.slot.includes("DM"))!;
+      const cb=m[side].players.find(q=>q.slot.includes("CB"))!;
+      const marker=m.allPlayers().find(q=>q.side!==side && !q.isGK)!;
+      const dir=mid.attackSign;
+      for(const p of m.allPlayers()) Object.assign(p,{x:-21*dir,z:18,vx:0,vz:0});
+      Object.assign(mid,{x:0,z:0,facing:-dir*Math.PI/2,kickTimer:0});
+      Object.assign(marker,{x:1.5*dir,z:1.6});
+      m.ball.reset(-3*dir,0);
+      Object.assign(m.ball,{vx:10*dir,lastTouchSide:side,lastTouchId:cb.id});
+      m.passTargetId=mid.id;
+      m["pendingPassFrom"]=cb.id;
+      m["steerPassReceiver"](1/60,new Set(),new Set());
+      expect(mid.reception?.z).toBeLessThan(0);
+      m.ball.x=mid.x-.35*dir;
+      m["takePossession"](mid);
+      expect(mid.reception?.z).toBeLessThan(0);
+      expect(mid.receiveStep).toBeDefined();
+      expect(mid.hasBall).toBe(true);
+    } finally {m.dispose();}
+  }));
+
   it.each([-1,1])("steers an unscanned ground pass on first touch to side %i", async side => {
     await withSeededMathRandom(82, async () => {
       const m = await watchFixture();

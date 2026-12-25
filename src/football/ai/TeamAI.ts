@@ -1,3 +1,4 @@
+import { midfieldPocket } from "./Midfield";
 import { buildUpShape, openBody } from "./BuildUp";
 import { organiseLine } from "./BackLine";
 import { boxApproach } from "./BoxMovement";
@@ -355,6 +356,7 @@ export function updateTeamAI(
       movePlayer(p, dt, 0, 0, false, false, { hasBall: p.hasBall, pressure: 0, ...moveEx });
       continue;
     }
+    if (!openPlay || !onBall || p.hasBall) p.pocket=undefined;
     const offer = outlets?.get(p);
     const stance = offer && source ? [openBody(p,source,offer.read)] : undefined;
     if (extras?.keeperHold) {
@@ -982,6 +984,11 @@ export function updateTeamAI(
       target.x += (offer.x-target.x)*weight;
       target.z += (offer.z-target.z)*weight;
     }
+    p.pocket = openPlay && onBall && !showing && !run && !joining && !breakForward && !thirdRun &&
+      !boxLane && !changing && !p.hasBall
+      ? midfieldPocket(p,onBall,target,us,them,legalDepth,dt) : undefined;
+    if (p.pocket) target={x:p.pocket.x,z:p.pocket.z};
+    const pocketStance = p.pocket && onBall ? [openBody(p,onBall,stat01(p.attrs.vision))] : undefined;
     const urgent = defending && (target.x-p.x)*towardsGoal > 2.4 &&
       (!!flight || transition > .25 || p === coverBack || (mark && mark.vx*towardsGoal > 2));
     // Apply after every support/shape blend. Once the pass leaves the
@@ -1027,7 +1034,7 @@ export function updateTeamAI(
         // away from the ball after a recovery run.
         const watch = p.distTo(ball.x,ball.z) > 1 && p.speed < 2.4;
         movePlayer(p, dt, 0, 0, false, !!mark, { hasBall:false, pressure:0, ...moveEx,
-          facingHints: showing ? stance : mark ? [markingStance(p,mark,ball)] : watch ? [{dirX:ball.x-p.x,dirZ:ball.z-p.z,priority:55}] : undefined,
+          facingHints: showing ? stance : pocketStance ? pocketStance : mark ? [markingStance(p,mark,ball)] : watch ? [{dirX:ball.x-p.x,dirZ:ball.z-p.z,priority:55}] : undefined,
         });
       }
       continue;
@@ -1079,7 +1086,7 @@ export function updateTeamAI(
     const preparing = timedRun?.checking || (boxLane && !boxRun) || (run && (p.supportRun?.delay ?? 0)>0) || launch<.35;
     movePlayer(p, dt, dx, dz, !preparing && (wantSprint || fbLag > 10), shield || jockey, {
       // Open the hips towards the channel while the head watches the ball.
-      facingHints: showing && dist<4 ? stance : timedRun?.checking && onBall
+      facingHints: showing && dist<4 ? stance : pocketStance && dist<3.5 ? pocketStance : timedRun?.checking && onBall
         ? [{dirX:attackSign*.65,dirZ:clamp((onBall.z-p.z)/6,-1,1),priority:55}]
         : boxLane && !boxRun && dist<3 ? [watchBall(p,ball)] : preparing
         ? [{dirX:dx,dirZ:dz,priority:55}]
