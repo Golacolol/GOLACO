@@ -75,6 +75,74 @@ export function shieldPressure(p: Player, opponents: Player[]): number {
   return strongest;
 }
 
+// Close carries have discrete boot contacts. Between them the ball rolls on
+// its own heading, even when the player has already started the next turn.
+function closeCarry(ball:Ball,p:Player,dt:number,pressure:number,rng:()=>number,
+  fx:number,fz:number,technique:number,control:number):TouchResult {
+  // The player has moved this tick but the ball has not.
+  const dx=ball.x-p.x+p.vx*dt, dz=ball.z-p.z+p.vz*dt;
+  const gap=Math.hypot(dx,dz);
+  const forward=dx*fx+dz*fz, across=dx*fz-dz*fx;
+  const protectedSide=p.shieldSide;
+  const cut=p.closeExit;
+  const turning=Math.abs(cut)>.2 && Math.abs(protectedSide)<.35;
+  const reach=.74+.13*control;
+  // A long sprint touch must come back within reach before it can be cut.
+  if (p.runningTouch) {
+    p.runningTouch=false;
+    p.touchTimer=0;
+  }
+  if (gap>2.45 || (gap>reach && (forward<-.48 || p.touchTimer<-.35))) return "loose";
+  // Bring the free foot across as a marker arrives, then resume the touch rhythm.
+  if (Math.abs(protectedSide)>.16 && across*protectedSide>-.04 && p.touchAge>.09)
+    p.touchTimer=Math.min(p.touchTimer,0);
+  if (p.touchTimer<=0 && gap<=reach) {
+    const preferred=p.preferredFoot==="L" ? -1 : 1;
+    const foot=p.plant?.close ? -p.plant.foot : Math.abs(across)>.17 ? Math.sign(across)
+      : turning ? Math.sign(cut) : p.dribbleFoot;
+    const awkward=clamp(Math.abs(across-foot*.11)+Math.max(0,.24-forward),0,1);
+    const weak=p.preferredFoot && preferred!==foot ? .16*(1-control) : 0;
+    const composure=stat01(p.attrs.composure);
+    const unsteady=p.stumbleWeight*p.stumble/p.stumbleDuration;
+    const quality=clamp(.57*technique+.43*control-weak-.19*awkward-.3*unsteady-
+      .2*(1-p.energy.value)-pressure*(1-composure)*.27,0,1);
+    const duration=(.216-.102*quality)*(turning ? .89 : 1);
+    const motion=clamp(p.speed/3,0,1);
+    const lead=.32+.21*(1-quality)+.092*motion-.07*Math.abs(cut)+.19*unsteady;
+    const tap=turning ? cut*(.16+.12*quality) : foot*.065*motion;
+    const lateral=tap*(1-Math.abs(protectedSide))-protectedSide*(.25+.12*control)-.23*p.stumbleSide*unsteady;
+    // Limit the angle per touch so a reversal travels around the support leg.
+    const angle=Math.atan2(across,forward);
+    const delta=Math.atan2(lateral,lead)-angle;
+    const limit=.68+.47*quality;
+    const heading=p.facing+angle+clamp(Math.atan2(Math.sin(delta),Math.cos(delta)),-limit,limit);
+    const error=(rng()-.5)*(1-quality)*(.13+.23*pressure)*motion;
+    const radius=Math.hypot(lead,lateral)+error;
+    const tx=Math.sin(heading)*radius-dx, tz=Math.cos(heading)*radius-dz;
+    const impulse=Math.min(1/duration,(2.7+1.4*quality)/Math.max(.001,Math.hypot(tx,tz)));
+    const dragCompensation=duration*1.6/(1-Math.exp(-1.6*duration));
+    ball.vx=(p.vx+tx*impulse)*dragCompensation;
+    ball.vz=(p.vz+tz*impulse)*dragCompensation;
+    p.touchTimer=duration+(p.touchAge===Infinity || p.touchTimer < -dt ? 0 : p.touchTimer);
+    if (motion>.04 || Math.hypot(tx,tz)>.04) {
+      p.dribbleFoot=-foot;
+      p.touchForward=forward;
+      p.touchAcross=across;
+      p.stride.contactFoot=foot;
+      p.touchAge=0;
+    }
+    if (pressure>.48 && rng()<pressure*(1-quality)*(.015+.025*awkward)) return "loose";
+  }
+  const drag=Math.exp(-1.6*dt);
+  ball.x+=ball.vx*(1-drag)/1.6;
+  ball.z+=ball.vz*(1-drag)/1.6;
+  ball.vx*=drag;
+  ball.vz*=drag;
+  ball.y=BALL_RADIUS;
+  ball.vy=0;
+  return "keep";
+}
+
 export function stepDribble(ball: Ball, player: Player, pressureOrOpts: number | DribbleOpts, maybeDt?: number): TouchResult {
   const opts: DribbleOpts =
     typeof pressureOrOpts === "number"
@@ -150,15 +218,11 @@ export function stepDribble(ball: Ball, player: Player, pressureOrOpts: number |
     }
     return "keep";
   }
-  // On a close cut, use the boot on the exit side. Under pressure the
-  // shielding target wins, keeping the ball on the protected side.
-  const cut = close && !opts.receive && Math.abs(player.closeExit) > .2;
-  const exit = cut ? player.closeExit*(.08+.09*finesse) : 0;
   const nextBoot=player.touchTimer<=0 ? -player.dribbleFoot : player.dribbleFoot;
   const tap=clamp((player.speed-.75)/2,0,1)*(close ? .052 : .1)*nextBoot;
   const unsteady=player.stumbleWeight*player.stumble/player.stumbleDuration;
   const offset = player.stumbleSide*unsteady*.32 + player.shieldSide * (.23 + control * .16) +
-    (cut ? -exit : tap)*(1-Math.abs(player.shieldSide));
+    tap*(1-Math.abs(player.shieldSide));
   // Blend a planned first touch with the actual stride. Poor control and
   // contact still affect the normal scatter, reach and loose-ball checks.
   const receive = opts.receive;
@@ -209,7 +273,11 @@ export function stepDribble(ball: Ball, player: Player, pressureOrOpts: number |
     return "keep";
   }
 
-  // End the long touch as soon as the carrier brakes or switches to close control.
+  if (close && !receive && !player.firstTouchTimer) {
+    return closeCarry(ball,player,dt,pressure,rng,fx,fz,technique,control);
+  }
+
+  // End the long touch when the carrier slows to a normal jog.
   const running = !receive && !close && player.speed >= 5.3;
   if (!running && player.runningTouch) {
     player.runningTouch = false;

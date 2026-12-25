@@ -183,12 +183,22 @@ export function movePlayer(
         - cut*(.18*(1-agility) + .5*(1-grip));
     }
   }
+  // Side steps need less braking than a turn back across closed hips.
+  // A specialist move owns its own loading and release time.
+  const closeCarry=close && !skill && !bracing && !player.firstTouchTimer && !player.ballControlLockout;
+  const closed=closeCarry && hasIntent
+    ? clamp(.7-intent.x*Math.sin(player.facing)-intent.z*Math.cos(player.facing),0,1) : 0;
+  const poise=closeCarry ? .44*agility+.34*stat01(balance)+.22*stat01(player.attrs.dribbling) : 0;
+  if (closeCarry && braking) {
+    response*=grip*(.71+.63*poise-.1*player.inertia)*(.8+.2*player.energy.value);
+  }
   const blend = 1 - Math.exp(-response * dt);
-  const drive = skill ? 1 : plantStep(player, dt, intent.x, intent.z, dot, extras?.grip ?? 1);
+  const drive = skill ? 1 : plantStep(player, dt, intent.x, intent.z, dot, extras?.grip ?? 1,closeCarry && hasIntent);
   // A planted runner must unload the old direction before driving across it.
   // Ease the restriction as weight transfers onto the exit leg.
   const unloaded = player.plant ? clamp(player.plant.age / player.plant.duration,0,1) : 0;
-  const redirect = freeRun ? 1-cut*(1-unloaded)*(.16+.27*(1-agility)+.08*player.inertia+.4*(1-grip)) : 1;
+  const redirect = closeCarry ? 1-closed*(.87-.45*poise+.2*(1-grip))
+    : freeRun ? 1-cut*(1-unloaded)*(.16+.27*(1-agility)+.08*player.inertia+.4*(1-grip)) : 1;
   player.vx += (targetVx * drive * redirect - player.vx) * blend;
   player.vz += (targetVz * drive * redirect - player.vz) * blend;
   if (freeRun && !hasIntent && player.speed < .12) player.vx = player.vz = 0;
@@ -208,6 +218,7 @@ export function movePlayer(
     if (hints.length) {
       applyFacingHints(player, hints, dt, {
         turnMul: (extras?.turnMul ?? 1) * (skill ? (phase<.2?.42:1.1+.86*skill.quality) : 1) *
+          (closeCarry ? 1+closed*(.12+.58*poise)*grip : 1) *
           (hasIntent ? pivot : 1) * (freeRun ? 1-cut*(.17*(1-agility)+.045*player.inertia) : 1) *
           (hasIntent && !player.jockeying &&
           intent.x * Math.sin(facingBefore) + intent.z * Math.cos(facingBefore) < .35 ? 1.85 : 1),

@@ -563,3 +563,14 @@ it("reaches with the free glove while getting up from a save",()=>{
   updatePlayerAnimation(keeper,1/60,1.02);
   expect(arm.rotation.x).toBeLessThan(before-.4);
 });
+
+it.each([-1,1])("loads the outside leg and looks into the close turn on side %i",side=>{
+  const p=kitPlayer(false,"#125839");
+  Object.assign(p,{facing:0,hasBall:true,jockeying:true,closeExit:side,vz:3,
+    plant:{x:p.x-side*.14,z:p.z+.04,foot:-side,cut:side,load:1,age:.05,duration:.13,close:true}});
+  updatePlayerAnimation(p,1/60,0);
+  const rig=p.mesh!.userData.rig;
+  expect(rig.bodyRoot.position.y).toBeLessThan(-.08);
+  expect(rig.head.rotation.y*side).toBeGreaterThan(.1);
+  expect(rig[side>0?"leftArm":"rightArm"].rotation.z*side).toBeLessThan(-.25);
+});

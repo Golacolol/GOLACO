@@ -389,6 +389,11 @@ function carryPose(p,r){
   leg.rotation.z=fr.lerp(leg.rotation.z,fr.clamp(((receive ? receive.across : prepare ? sign*.07 : p.touchAcross)-sign*.105)/down,-.28,.28),weight)
   const inside=receive || (p.jockeying && sign*p.touchAcross<.05)
   foot.rotation.y=sign*(receive ? .56-.35*receive.stride : inside ? .54 : .22)*weight
+  if(!receive && p.jockeying){
+    const steer=p.closeExit*(1-Math.abs(p.shieldSide))*weight
+    leg.rotation.z+=.13*steer
+    foot.rotation.y-=.38*steer
+  }
   if(receive){
     const turn=(receive.exit?.side ?? 0)*weight
     leg.rotation.z+=.21*progress*turn
@@ -565,6 +570,7 @@ function skillPose(p,r,dt,m){
     calf.rotation.x=fr.lerp(oldKnee,calf.rotation.x,weight)
     foot.rotation.x=fr.lerp(oldPitch,foot.rotation.x,weight)
   }
+  if(m.support && load>0) plantPose(p,r,{...m.support,load},true)
 }
 const catches=new WeakMap()
 export function applyStudioMotion(p,r,dt){
@@ -819,6 +825,16 @@ export function applyStudioMotion(p,r,dt){
     return
   }
   if(p.jockeying||p.gait==='IDLE'){
+    if(p.jockeying && p.hasBall && !p.receiveStep){
+      const cut=p.closeExit*(1-Math.abs(p.shieldSide))
+      const load=Math.abs(cut)*fr.smoothstep(p.speed,.35,2.6)
+      r.bodyRoot.position.y-=.056*load
+      r.bodyRoot.position.x-=.043*cut*load
+      r.torso.rotation.y+=.27*cut
+      r.head.rotation.y+=.19*cut
+      r[cut>0?'leftArm':'rightArm'].rotation.z-=.37*cut*load
+      if(p.plant?.close && (p.touchAge>=.1 || p.stride.contactFoot!==p.plant.foot)) plantPose(p,r)
+    }
     if(p.jockeying || p.receiveStep) carryPose(p,r)
     else plantPose(p,r)
     p.turnLean*=Math.exp(-dt*9)

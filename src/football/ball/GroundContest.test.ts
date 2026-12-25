@@ -356,3 +356,64 @@ it("cannot poke backwards, from the ground or at chest height",()=>{
     expect(p.pokeTimer).toBe(0);
   }
 });
+
+describe("close dribbling",()=>{
+  function carrier(rating=80){
+    const p=make("carrier","home",0,0,{control:rating,dribbling:rating,balance:rating,agility:rating});
+    Object.assign(p,{hasBall:true,jockeying:true,vz:3,facing:0,prevFacing:0,touchTimer:0});
+    const b=Object.assign(new Ball(),{z:.39,vz:3});
+    return {p,b};
+  }
+  it("lets the ball keep its line between contacts even when the hips turn",()=>{
+    const {p,b}=carrier();
+    p.touchTimer=.09;
+    p.facing=Math.PI/2;
+    p.prevFacing=p.facing;
+    stepDribble(b,p,{dt:1/60,pressure:0,rng:()=>.5});
+    expect(b.x).toBe(0);
+    expect(b.z).toBeGreaterThan(.39);
+    expect(p.touchAge).toBe(Infinity);
+  });
+  it("does not retrieve an out-of-reach sprint touch with Close",()=>{
+    const {p,b}=carrier();
+    p.runningTouch=true;
+    b.z=1.4;
+    b.vz=6;
+    for(let i=0;i<30;i++){
+      const result=stepDribble(b,p,{dt:1/60,pressure:0,rng:()=>.5});
+      expect(b.vz).toBeGreaterThan(0);
+      expect(p.touchAge).toBe(Infinity);
+      if(result==="loose") return;
+    }
+    throw new Error("Unreachable ball remained attached");
+  });
+  it.each([30,60,120])("loads the support leg and carries through mirrored turns at %i Hz",hz=>{
+    function turn(side:number,rating:number,facing=0){
+      const {p,b}=carrier(rating);
+      p.facing=facing;
+      let touches=0, lead=0, speed=0;
+      for(let i=0;i<hz;i++){
+        p.prevFacing=p.facing;
+        movePlayer(p,1/hz,side,0,false,true);
+        const before=b.x;
+        expect(stepDribble(b,p,{dt:1/hz,pressure:0,rng:()=>.5})).toBe("keep");
+        if(!i){
+          expect(p.plant?.foot).toBe(-side);
+          expect(p.stride.contactFoot).toBe(side);
+          expect(b.x*side).toBeGreaterThan(0);
+        }
+        if (p.touchAge===0) touches++;
+        if(i===Math.round(hz*.13)) speed=p.vx*side;
+        expect(Math.abs(b.x-before)).toBeLessThan(9/hz);
+        if (i>hz*.5) lead=Math.max(lead,p.distTo(b.x,b.z));
+      }
+      return {touches,lead,speed};
+    }
+    const expert=turn(1,95), novice=turn(1,48);
+    expect(turn(-1,95)).toEqual(expert);
+    expect(expert.speed).toBeGreaterThan(novice.speed);
+    expect(expert.touches).toBeGreaterThan(novice.touches);
+    expect(expert.lead).toBeLessThan(novice.lead);
+    expect(turn(1,80,.88).speed).toBeGreaterThan(turn(1,80,-.4).speed);
+  });
+});

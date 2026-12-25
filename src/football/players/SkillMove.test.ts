@@ -176,3 +176,17 @@ it("favours a timed, controlled touch and refuses a blocked AI exit",()=>{
   expect(attempt(94,3.75,true)).toBeUndefined();
   expect(attempt(94,1.5)).toBeUndefined();
 });
+
+it("makes a cut against momentum harder and anchors the opposite boot",()=>{
+  const cut=(vx:number)=>{
+    const {p,b}=setup(75);
+    p.vx=vx;
+    const move=startSkill(p,b,1,0,0)!;
+    expect(move.support?.foot).toBe(-move.foot);
+    const anchor={...move.support};
+    movePlayer(p,1/60,1,0,false,true);
+    expect(move.support).toEqual(anchor);
+    return move;
+  };
+  expect(cut(-3).quality).toBeLessThan(cut(3).quality);
+});

@@ -17,6 +17,7 @@ export interface SkillMove {
   exitZ: number;
   automatic: boolean;
   exitTimed?: boolean;
+  support?: {x:number;z:number;foot:number};
   roundSide?: number;
   cutTime?: number;
 }
@@ -44,11 +45,20 @@ export function startSkill(p:Player, ball:Ball, x:number, z:number, pressure:num
   // A touch just taken or immediately due is easier to redirect than a ball mid-stride.
   const timing=p.speed<.8 ? 1 : 1-clamp(Math.min(p.touchAge,Math.max(0,p.touchTimer))/.19,0,1);
   const reach=Math.abs(forward-.43)+Math.abs(across-foot*.12);
-  const quality=clamp(.22+.73*skill+.13*timing-.27*reach-.18*(1-p.energy.value)
+  // Cutting back against the loaded leg costs more than rolling with it.
+  const opposition=clamp(-(p.vx*dir.x+p.vz*dir.z)/4,0,1);
+  const crossed=clamp(-across*side*2,0,1);
+  const strain=(kind==="cut" || kind==="drag") ?
+    (.2*opposition+.12*crossed)*(1.2-.8*stat01(a.balance??a.strength)) : 0;
+  const quality=clamp(.22-strain+.73*skill+.13*timing-.27*reach-.18*(1-p.energy.value)
     -.24*pressure*(1.35-skill)-.07*Math.max(0,p.speed-3)
     -(foot!==preferred ? .16*(1-skill):0),0,1);
   const duration=({drag:.59,stepover:.46,cut:.37,feint:.35,fakeShot:.42})[kind]*(1.31-.48*quality);
   p.skillMove={kind,age:0,duration,quality,foot,fx,fz,exitX:dir.x,exitZ:dir.z,automatic};
+  if (kind==="cut" || kind==="drag") {
+    const lead=Math.min(.18,p.speed*duration*.14);
+    p.skillMove.support={foot:-foot,x:p.x+fx*lead-fz*foot*.14,z:p.z+fz*lead+fx*foot*.14};
+  }
   p.skillCooldown=duration+(automatic?2.1:.24)+.35*(1-quality);
   p.energy.spend(.005+.009*(1-skill));
   p.runningTouch=false;

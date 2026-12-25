@@ -10,28 +10,32 @@ export interface Plant {
   duration: number;
   age: number;
   load: number;
+  close?: boolean;
 }
 
 // Take one braking step. Store contact in pitch coordinates so camera and
 // render cadence cannot move the support foot or influence the simulation.
-export function plantStep(p: Player, dt: number, x: number, z: number, dot: number, grip: number) {
-  if (p.isGK || p.jockeying || p.sliding || p.stumble > 0 || p.jumpTimer > 0 ||
+export function plantStep(p: Player, dt: number, x: number, z: number, dot: number, grip: number, close=false) {
+  if (p.plant && !!p.plant.close!==close) p.plant=undefined;
+  if (p.isGK || (p.jockeying && !close) || p.sliding || p.stumble > 0 || p.jumpTimer > 0 ||
       p.fallTime > 0 || p.getUpTimer > 0 || p.celebrating || p.kickTimer > 0) {
     p.plant = undefined;
     return 1;
   }
   const speed = p.speed;
-  if (!p.plant && speed > 3.6 && dot < .42) {
+  if (!p.plant && (close ? speed>1.25 && dot<.65 : speed>3.6 && dot<.42)) {
     const agility = stat01(p.attrs.agility ?? p.attrs.pace);
     const balance = stat01(p.attrs.balance ?? p.attrs.strength);
-    const duration = .21 - .055*agility - .035*balance +
+    const duration = (close ? .19 : .21) - .055*agility - .035*balance +
       .035*(1-p.energy.value) + .08*clamp(1-grip,0,.5);
     const ux = p.vx/speed, uz = p.vz/speed;
     const cut = x*uz-z*ux;
     const foot = Math.abs(cut) > .12 ? -Math.sign(cut) : p.preferredFoot === "L" ? 1 : -1;
-    const lead = Math.min(.32, speed*duration*.36);
+    const lead = Math.min(close ? .18 : .32, speed*duration*.36);
+    // Time the redirect to the weight transfer, without cancelling a fresh touch.
+    if (close) p.touchTimer=Math.min(p.touchTimer, duration*(.56-.28*agility));
     p.plant = { x: p.x+ux*lead+uz*foot*.16, z: p.z+uz*lead-ux*foot*.16,
-      foot, cut, duration, age: 0, load: 0 };
+      foot, cut, duration, age: 0, load: 0, close };
   }
   const step = p.plant;
   if (!step) return 1;
