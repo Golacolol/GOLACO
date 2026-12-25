@@ -1,3 +1,4 @@
+import { organiseLine } from "./BackLine";
 import { transitionRead, turnoverPress, recoveryLane } from "./Transition";
 import { describe, expect, it } from "vitest";
 import { Player } from "../players/Player";
@@ -559,4 +560,91 @@ it.each([-1,1])("holds the last shoulder and reads a stepping line in direction 
   expect(lineStep([...opponents,cover],dir,19)).toBeCloseTo(0);
   passer.facing=-dir*Math.PI/2;
   expect(runTarget(nine,19,passer).x*dir).toBeLessThan(hold.x*dir);
+});
+
+describe("holding the line and turning after release",()=>{
+  function setup(count:number,dir=1) {
+    const slots=count===3 ? ["LCB","CB","RCB"] : count===4 ? ["LB","LCB","RCB","RB"]
+      : ["LWB","LCB","CB","RCB","RWB"];
+    const backs=slots.map((slot,i)=>{
+      const p=make(slot,28*dir,(i-(count-1)/2)*7,slot,"away");
+      p.anchorX=p.x;
+      p.anchorZ=p.z;
+      return p;
+    });
+    const carrier=make("passer",14*dir,0,"CM");
+    carrier.hasBall=true;
+    const runner=make("run",26*dir,9,"ST");
+    runner.vx=6*dir;
+    const press=make("press",16*dir,0,"DM","away");
+    const us=[...backs,press,make("keeper",50*dir,0,"GK","away")];
+    for (const p of us) p.attackSign=-dir;
+    const ball=Object.assign(new Ball(),{x:carrier.x,ownerId:carrier.id});
+    const plan=(flight=false,skip=new Set<string>(),dt=.1)=>organiseLine(us,[carrier,runner],ball,dir,
+      flight ? undefined : carrier,flight ? runner : undefined,skip,new Set([press.id]),dt);
+    return {us,backs,press,ball,runner,carrier,plan};
+  }
+  for (const dir of [-1,1]) {
+    it.each([3,4,5])("steps a back %i together towards the passer, attack direction "+dir,count=>{
+      const {us,backs,ball,carrier,runner}=setup(count,dir);
+      const tick=()=>updateTeamAI([...us,carrier,runner],"away",ball,"home",1/60,new Set(),{autoClosers:false});
+      tick();
+      expect(backs.every(p=>p.desiredX*dir===28)).toBe(true);
+      for(let i=0;i<30;i++) tick();
+      for(const p of backs) {
+        expect(p.desiredX*dir).toBeLessThan(27);
+        expect(p.x*dir).toBeLessThan(28);
+      }
+    });
+    it("turns one defender into the channel with central cover, direction "+dir,()=>{
+      const {backs,ball,runner,plan}=setup(3,dir);
+      plan();
+      ball.vx=17*dir;
+      ball.vz=8;
+      const moves=plan(true)!;
+      expect(backs[2]!.lineCall?.kind).toBe("recover");
+      expect(moves.get(backs[2]!)!.x*dir).toBeGreaterThan(28);
+      expect(moves.get(backs[2]!)!.z).toBeGreaterThan(moves.get(backs[1]!)!.z!);
+      ball.x=runner.x+dir*2;
+      expect(plan(true)!.get(backs[2]!)!.x*dir).toBeGreaterThan(29);
+    });
+  }
+  it("allows a high wing-back but vetoes a trap when a manual defender sits deep",()=>{
+    const {backs,plan}=setup(5);
+    const wing=backs[0]!;
+    const skip=new Set([wing.id]);
+    wing.x=19;
+    expect(plan(false,skip)?.has(wing)).toBe(false);
+    expect(backs[2]!.lineCall?.kind).toBe("step");
+    wing.x=31;
+    expect(plan(false,skip)?.has(wing)).toBe(false);
+    expect(backs[2]!.lineCall?.age).toBeGreaterThanOrEqual(.65);
+    expect(plan(false,skip)?.get(backs[2]!)?.x).toBe(28);
+  });
+  it("lets a tired defender miss the cue and a wrong-footed one turn late",()=>{
+    const {backs,plan,ball}=setup(3);
+    const [quick,late,turned]=backs as [Player,Player,Player];
+    Object.assign(quick,{attrs:{...attrs,reactions:95,defensiveAwareness:96}});
+    late.energy.value=.1;
+    turned.facing=-Math.PI/2;
+    turned.vx=-4;
+    plan();
+    const step=plan(false,new Set(),.16)!;
+    expect(step.get(quick)!.x).toBeLessThan(step.get(late)!.x);
+    ball.vx=18;
+    const recovery=plan(true,new Set(),.17)!;
+    expect(recovery.get(quick)!.drive).toBeGreaterThan(recovery.get(turned)!.drive!);
+  });
+  it("drops when the pressure disappears and does not chase a flagged pass",()=>{
+    const {us,backs,plan,press,ball,runner,carrier}=setup(4);
+    plan();
+    press.z=9;
+    carrier.facing=Math.PI/2;
+    expect(plan()!.get(backs[0]!)!.x).toBeGreaterThan(28);
+    ball.vx=17;
+    carrier.hasBall=false;
+    updateTeamAI([...us,carrier,runner],"away",ball,null,1/60,new Set(),{
+      activeDelivery:true,receiverId:runner.id,offsideAtRelease:new Set([runner.id])});
+    expect(backs.every(p=>!p.lineCall)).toBe(true);
+  });
 });

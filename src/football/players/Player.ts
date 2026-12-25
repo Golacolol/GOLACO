@@ -198,6 +198,7 @@ export class Player {
   runScan = 0;
   trackedRunnerId: string | null = null;
   runnerMemory = 0;
+  lineCall?: import("../ai/BackLine").LineCall;
   runTargetX = 0;
   runTargetZ = 0;
   gait: Gait = "IDLE";

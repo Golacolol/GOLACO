@@ -1,3 +1,4 @@
+import { organiseLine } from "./BackLine";
 import { boxApproach } from "./BoxMovement";
 import { pressingArc, recoveryLane, transitionRead, turnoverPress } from "./Transition";
 import { readDummy } from "../players/SkillMove";
@@ -300,6 +301,10 @@ export function updateTeamAI(
   const line = onBall ? offsideLineX(them, attackSign) * attackSign : HALF_LENGTH;
   const tracking = openDefence && (!looseBall || !!flight);
   const available = coveringCbs.filter(p => !skipIds.has(p.id));
+  const lineMoves = organiseLine(us,them,ball,towardsGoal,
+    openDefence && !changing && !forced.length ? liveCarrier : undefined,
+    receiver && !flight?.offside?.has(receiver.id) && !forced.length ? receiver : undefined,
+    skipIds,closerIds,dt);
   const marks = tracking ? assignCentreBacks(available, them, liveLine, ball, flight) : null;
   if (marks) pickUpRuns(marks,us.filter(p=>!skipIds.has(p.id) && !closerIds.has(p.id)),them,liveLine,ball,flight);
   for (const p of us) {
@@ -943,6 +948,11 @@ export function updateTeamAI(
         target.z+=(lane.z-target.z)*pull;
       }
     }
+    const lineMove = lineMoves?.get(p);
+    if (lineMove) {
+      target.x += (lineMove.x-target.x)*lineMove.weight;
+      if (lineMove.z!=null) target.z += (lineMove.z-target.z)*lineMove.weight;
+    }
     const urgent = defending && (target.x-p.x)*towardsGoal > 2.4 &&
       (!!flight || transition > .25 || p === coverBack || (mark && mark.vx*towardsGoal > 2));
     // Apply after every support/shape blend. Once the pass leaves the
@@ -1036,7 +1046,7 @@ export function updateTeamAI(
     // On regaining the ball, allow an open runner to break immediately.
     // A player still tracking back needs to check, plant and reverse first.
     const redirect=response && (defending ? -1 : 1)*dx*attackSign>1;
-    const launch=burst?.drive ?? (redirect ? response.drive : 1);
+    const launch=lineMove?.drive ?? burst?.drive ?? (redirect ? response.drive : 1);
     const preparing = timedRun?.checking || (boxLane && !boxRun) || (run && (p.supportRun?.delay ?? 0)>0) || launch<.35;
     movePlayer(p, dt, dx, dz, !preparing && (wantSprint || fbLag > 10), shield || jockey, {
       // Open the hips towards the channel while the head watches the ball.
