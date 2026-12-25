@@ -1186,3 +1186,84 @@ describe("reading a through ball",()=>{
     expect(keeper.sprinting).toBe(false);
   });
 });
+
+describe("coming for crosses",()=>{
+  function delivery(side:"home"|"away",depth:number,flank:number,skill=91) {
+    const k=gk(side,{gkHandling:skill,gkPositioning:skill,jumping:skill,
+      reactions:skill,gkReflexes:skill,pace:skill,agility:skill,balance:skill});
+    const b=Object.assign(new Ball(),{x:k.ownGoalX()+depth*k.attackSign,z:flank*10,
+      vx:0,vz:-flank*10,y:2.4,vy:8,lastTouchSide:side==="home"?"away" as const:"home" as const});
+    return {k,b};
+  }
+  for (const side of ["home","away"] as const) {
+    it.each([-1,1])("jumps to catch a clean "+side+" cross from flank %i and lands",flank=>{
+      const {k,b}=delivery(side,4,flank);
+      let result:ReturnType<typeof updateGoalkeeper>=null;
+      for(let frame=0;frame<90 && !result;frame++){
+        result=updateGoalkeeper(k,b,1/60,1,{cross:true,opponents:[]});
+        if (!result) stepBall(b,1/60);
+      }
+      expect(result).toBe("hold");
+      expect(k.y).toBeGreaterThan(.16);
+      expect(b.y).toBeGreaterThan(2);
+      expect(k.claimJump?.caught).toBeDefined();
+      k.hasBall=true;
+      for(let i=0;i<45;i++) updateGoalkeeper(k,b,1/60);
+      expect(k.y).toBe(0);
+      expect(k.claimJump).toBeUndefined();
+    });
+  }
+  it("recognises the same flight sooner when alert, fresh and facing the cross",()=>{
+    function commit(skill:number,tired:boolean,turned:boolean) {
+      const {k,b}=delivery("home",3,1,skill);
+      if(tired) k.energy.value=.25;
+      k.facing=turned ? Math.PI : 0;
+      for(let i=0;i<45;i++){
+        updateGoalkeeper(k,b,1/60,1,{cross:true});
+        if (goalkeeperTarget(k,b,1,{cross:true}).rush) return i;
+        stepBall(b,1/60);
+      }
+      throw new Error("Keeper failed to come for a reachable ball");
+    }
+    const ready=commit(92,false,false);
+    expect(commit(45,false,false)).toBeGreaterThan(ready);
+    expect(commit(92,true,true)).toBeGreaterThan(ready);
+  });
+  it("punches a contested corner away from goal at the top of the jump",()=>{
+    const {k,b}=delivery("away",3,1);
+    const opponents=[0,1].map(i=>outfield("runner"+i,"home",b.x,i,"ST"));
+    let result:ReturnType<typeof updateGoalkeeper>=null;
+    for(let frame=0;frame<90 && !result;frame++){
+      result=updateGoalkeeper(k,b,1/60,1,{corner:true,opponents});
+      if(!result) stepBall(b,1/60);
+    }
+    expect(result).toBe("parry");
+    expect(k.claimJump?.punched).toBe(true);
+    expect(k.y).toBeGreaterThan(.25);
+    expect(b.vx*k.attackSign).toBeGreaterThan(8);
+    expect(b.ownerId).toBeNull();
+  });
+  it("leaves a deeper delivery for the defence if the keeper cannot cover the distance",()=>{
+    const good=delivery("home",6.4,1), slow=delivery("home",6.4,1,35);
+    expect(goalkeeperTarget(good.k,good.b,1,{cross:true}).rush).toBe(true);
+    expect(goalkeeperTarget(slow.k,slow.b,1,{cross:true}).rush).toBe(false);
+    const opponents=[0,1,2].map(i=>outfield(String(i),"away",good.b.x,i-.5,"ST"));
+    expect(goalkeeperTarget(good.k,good.b,1,{cross:true,opponents}).rush).toBe(false);
+  });
+  it("does not collect a cross overhead without a timed jump",()=>{
+    const {k,b}=delivery("home",1,1);
+    Object.assign(b,{y:2.7,z:0,vy:-1});
+    expect(updateGoalkeeper(k,b,1/60,1,{corner:true})).toBeNull();
+    expect(b.ownerId).toBeNull();
+  });
+  it("uses handling and pressure to choose between a catch and a punch",()=>{
+    function result(skill:number,traffic:number) {
+      const {k,b}=delivery("home",1,1,skill);
+      Object.assign(b,{y:2.02,z:.43,vy:-2,vz:-11});
+      return updateGoalkeeper(k,b,1/60,1,{cross:true,traffic});
+    }
+    expect(result(93,1)).toBe("hold");
+    expect(result(40,1)).toBe("parry");
+    expect(result(93,3)).toBe("parry");
+  });
+});

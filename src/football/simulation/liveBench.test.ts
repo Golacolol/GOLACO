@@ -2666,6 +2666,35 @@ describe("watching a live fixture", () => {
     } finally { match.dispose(); }
   });
 
+  it("carries a high cross down from the gloves to the chest in autoplay",async()=>{
+    const m=await watchFixture();
+    try {
+      m.startPlay();
+      m.state=FootballState.AUTOPLAY;
+      m["clearOwner"]();
+      const k=m.away.gk();
+      for(const p of m.allPlayers()) if(!p.isGK) Object.assign(p,{x:0,z:p.anchorZ});
+      Object.assign(k,{x:HALF_LENGTH-.8,z:0,facing:-Math.PI/2,
+        attrs:{...k.attrs,gkHandling:95,gkPositioning:95,gkReflexes:95,jumping:94,pace:90}});
+      m.ball.reset(HALF_LENGTH-4,10);
+      Object.assign(m.ball,{y:2.4,vy:8,vz:-10,bounceAge:Infinity,lastTouchId:m.home.players[8]!.id,lastTouchSide:"home"});
+      m["longPassLanding"]={x:m.ball.x,z:0,cross:true};
+      m["incomingAerial"]=true;
+      for(let i=0;i<90 && !m.possessing;i++) m.update(1/60,new InputIntent());
+      expect(m.possessing?.id).toBe(k.id);
+      expect(m.ball.y).toBeGreaterThan(2);
+      expect(k.claimJump?.caught).toBeDefined();
+      for(let i=0;i<32;i++){
+        const height=m.ball.y;
+        m.update(1/60,new InputIntent());
+        expect(m.ball.ownerId).toBe(k.id);
+        expect(Math.abs(m.ball.y-height)).toBeLessThan(.25);
+      }
+      expect(k.claimJump).toBeUndefined();
+      expect(m.ball.y).toBeCloseTo(1.08);
+    } finally {m.dispose();}
+  });
+
   it("sweeps an overhit through pass in autoplay and ends the delivery at the keeper's boot",async()=>{
     const m=await watchFixture();
     try {

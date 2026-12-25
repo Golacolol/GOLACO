@@ -170,6 +170,8 @@ export class Player {
   /** Goalkeeper dive / stretch save pose. */
   diveTimer = 0;
   keeperReadTime = 0;
+  crossReadAge = 0;
+  claimJump?: import("../ai/KeeperCross").ClaimJump;
   sweepRead?: { runnerId:string; age:number; committed:boolean };
   keeperAlert = 0;
   // Retain the quality of the plant throughout the dive.

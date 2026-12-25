@@ -1072,7 +1072,7 @@ export function updatePlayerAnimation(player: Player, dt: number, time: number):
   mesh.rotation.x = mesh.rotation.z = 0;
   if (player.fallTime > 0) return;
   applyStudioMotion(player,rig,dt);
-  if (player.aerialFinish || player.throwTimer>0) return;
+  if (player.aerialFinish || player.throwTimer>0 || player.claimJump) return;
   if (!player.isGK && !player.sliding && !player.slideRecoverTimer && !player.celebrating &&
       !player.jumpTimer && !player.kickDuration) {
     // Head yaw and leg spread are resolved after the base pose. Widen the
@@ -1255,6 +1255,7 @@ function animateTarget(player: Player, dt: number, _time: number): void {
   const rig = asRig(mesh);
   if (!rig) return;
   rig.bodyRoot.position.y = 0;
+  if (player.claimJump) return;
   rig.leftArm.rotation.z = -.16;
   rig.rightArm.rotation.z = .16;
   rig.torso.rotation.y = rig.torso.rotation.z = 0;

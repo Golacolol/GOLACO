@@ -1,3 +1,4 @@
+import { claimBallHeight } from "./ai/KeeperCross";
 import { boxMeeting, boxTargetScore } from "./ai/BoxMovement";
 import { advanceSkill, startSkill } from "./players/SkillMove";
 import { cushionPass, dropToFeet, readBodyPass, type BodyTouch } from "./ball/BodyControl";
@@ -1617,6 +1618,7 @@ export class Match {
       ...gkOpts.home,
       sweepPass:this.ball.lastTouchSide==="away" ? sweepPass : undefined,
       defenders:this.home.players,
+      friction:this.tuning.ballFrictionMultiplier, windZ:this.env.windZ,
       cross:liveCross && this.ball.lastTouchSide==="away",
       manualCharge: charge && this.userSide === "home",
       steering: this.userSide === "home" ? steering : undefined,
@@ -1632,6 +1634,7 @@ export class Match {
       ...gkOpts.away,
       sweepPass:this.ball.lastTouchSide==="home" ? sweepPass : undefined,
       defenders:this.away.players,
+      friction:this.tuning.ballFrictionMultiplier, windZ:this.env.windZ,
       cross:liveCross && this.ball.lastTouchSide==="home",
       manualCharge: charge && this.userSide === "away",
       steering: this.userSide === "away" ? steering : undefined,
@@ -1782,7 +1785,7 @@ export class Match {
       const reach = .32 + (gk.smothering ? .91 * (1-upright) : 0);
       this.ball.x = gk.x + fx * reach;
       this.ball.z = gk.z + fz * reach + (gk.smothering ? 0 : gk.diveDirZ * .91 * (1-upright));
-      this.ball.y = gk.keeperAtFeet ? BALL_RADIUS : .27 + .81 * upright;
+      this.ball.y = gk.keeperAtFeet ? BALL_RADIUS : gk.claimJump?.caught ? claimBallHeight(gk) : .27 + .81 * upright;
       this.ball.vx = 0;
       this.ball.vz = 0;
       this.ball.vy = 0;
@@ -2853,7 +2856,7 @@ export class Match {
     const userOnBall = !this.autoplay && passer.side === this.userSide && (passer.isGK || passer === this.controlled);
     if (passer.isGK) {
       this.shootCharge = 0;
-      if (passer.keeperGrounded) return;
+      if (passer.keeperGrounded || passer.claimJump) return;
       if (intent.quickPass === -1 && (this.autoplay || userOnBall || passer.side === this.userSide)) {
         this.puntKeeper(passer, {x:0,z:clamp(passer.z,-8,8)}, true);
         return;
@@ -5418,6 +5421,8 @@ export class Match {
       p.tripSide = 0;
       p.aerialFinish = undefined;
       p.headerFollow = p.jumpRecovery = 0;
+      p.claimJump=undefined;
+      p.crossReadAge=0;
       p.slideTimer = p.slideRecoverTimer = p.throwTimer = p.jumpTimer = p.y = 0;
       p.kickTimer = p.kickDuration = p.pokeTimer = 0;
     }

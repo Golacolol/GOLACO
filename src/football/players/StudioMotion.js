@@ -570,6 +570,27 @@ export function applyStudioMotion(p,r,dt){
     return
   }
   if(p.sliding||p.slideRecoverTimer>0||p.celebrating||p.getUpTimer>0||p.pokeTimer>0) return
+  if(p.claimJump){
+    const jump=p.claimJump, t=jump.age/jump.duration
+    const rise=easePhase(t,0,.36), land=easePhase(t,.65,1)
+    const gather=jump.caught ? easePhase(jump.age,jump.caught.at,jump.duration) : land
+    const reach=rise*(1-gather)
+    const knee=4*t*(1-t), bend=Math.sin(Math.PI*land)
+    r.bodyRoot.position.y=-.085*bend
+    r.torso.rotation.set(.14-.23*reach+.18*bend,0,0)
+    r.head.rotation.set(-.22*reach,0,0)
+    for(const s of [-1,1]){
+      const limb=s<0?'left':'right'
+      const lead=s===jump.side
+      const punch=jump.punched && (p.saveAction==='doublePunch'||s===p.saveSide)
+      const extension=jump.punched && !punch ? .32*reach : reach
+      r[limb+'Arm'].rotation.set(-.64-2.12*extension-.27*gather,0,s*(.31-.46*extension))
+      r[limb+'Fore'].rotation.set(-.96+(punch?.94:.74)*extension-.29*gather,0,0)
+      r[limb+'Leg'].rotation.set(-(lead?1.03:.18)*knee-.29*bend,0,s*.1*knee)
+      r[limb+'Calf'].rotation.x=(lead?1.16:.55)*knee+.58*bend
+    }
+    return
+  }
   if(p.throwTimer>0){
     const phase=p.throwPreparing ? ((p.throwSwing??0)-1)*.5 : 1-p.throwTimer/.58
     footballAction(r,'Throw-in',phase)

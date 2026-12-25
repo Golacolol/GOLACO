@@ -446,3 +446,21 @@ it.each([.4,1,2,5])("keeps the energy and power meter between the counter and te
   setMarkerMeter(p,false,true,true,0,0,false);
   expect(meter.visible).toBe(false);
 });
+
+it("lifts a knee and both gloves on a cross, then tucks the ball in on landing",()=>{
+  const k=kitPlayer(true,"#117722");
+  k.claimJump={age:.3,duration:.6,lift:.44,side:1};
+  k.y=.44;
+  updatePlayerAnimation(k,1/60,0);
+  const rig=k.mesh!.userData.rig;
+  expect(k.mesh!.position.y).toBeCloseTo(.44);
+  expect(rig.leftArm.rotation.x).toBeLessThan(-2.5);
+  expect(rig.rightArm.rotation.x).toBeLessThan(-2.5);
+  expect(rig.rightLeg.rotation.x).toBeLessThan(rig.leftLeg.rotation.x-.5);
+  k.claimJump.caught={at:.3,lift:.44};
+  k.claimJump.age=.59;
+  k.hasBall=true;
+  updatePlayerAnimation(k,1/60,.29);
+  expect(rig.leftArm.rotation.x).toBeGreaterThan(-1.1);
+  expect(rig.rightFore.rotation.x).toBeLessThan(-1);
+});
