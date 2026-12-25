@@ -1286,6 +1286,30 @@ describe("watching a live fixture", () => {
     });
   });
 
+  it("starts a central stepover in simulation and carries it through the AI decision",async()=>{
+    const m=await watchFixture();
+    try {
+      m.startPlay();
+      m["clearOwner"]();
+      const passer=m.home.players.find(p=>!p.isGK)!;
+      for(const p of m.allPlayers()) Object.assign(p,{x:22,z:23,vx:0,vz:0});
+      Object.assign(passer,{x:-17,z:0,facing:Math.PI/2});
+      m.autoplay=true;
+      m.state=FootballState.AUTOPLAY;
+      Object.assign(passer,{vx:2,attrs:{...passer.attrs,dribbling:92,control:90}});
+      Object.assign(m.away.players.find(p=>!p.isGK)!,{x:passer.x+2.4,z:.15,vx:-1,vz:0});
+      m.ball.reset(passer.x+.42,0);
+      m["takePossession"](passer);
+      passer.firstTouchTimer=0;
+      m.update(1/60,new InputIntent());
+      expect(passer.skillMove?.kind).toBe("stepover");
+      expect(passer.skillMove?.automatic).toBe(true);
+      m["thinkAttack"](passer,.25);
+      expect(passer.runTargetZ).toBeLessThan(passer.z);
+      expect(passer.hasBall).toBe(true);
+    } finally {m.dispose();}
+  });
+
   it.each(["stepover","fakeShot"] as const)("can pass out of a live %s without firing a shot",async kind=>{
     const m=await watchFixture();
     try {

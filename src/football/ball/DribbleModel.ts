@@ -1,3 +1,4 @@
+import { skillPhase, skillContact } from "../players/SkillMove";
 import { shielding } from "../players/Shield";
 import { BALL_RADIUS } from "../constants";
 import { clamp, lerp, normalize2, stat01 } from "../../core/math";
@@ -185,9 +186,9 @@ export function stepDribble(ball: Ball, player: Player, pressureOrOpts: number |
   player.shieldSide=lerp(player.shieldSide,side,1-Math.exp(-dt*transfer));
   const skill=player.skillMove;
   if(skill && !opts.receive && player.firstTouchTimer<=0 && player.ballControlLockout<=0){
-    const t=clamp(skill.age/(skill.cutTime ?? skill.duration),0,1);
+    const t=skillPhase(skill);
     const drag=skill.kind==="drag";
-    const start=skill.roundSide ? .09 : drag?.16:skill.kind==="cut"?.26:.43;
+    const start=skillContact(skill);
     const u=clamp((t-start)/((skill.roundSide ? .6 : .92)-start),0,1);
     const exit=u*u*(3-2*u);
     const arc=Math.sin(Math.PI*exit);
@@ -195,8 +196,12 @@ export function stepDribble(ball: Ball, player: Player, pressureOrOpts: number |
     const lead=.46+.62*error+.08*player.speed+(skill.roundSide ? .3*Math.sin(Math.PI*t) : 0);
     // Pull round the planted boot on reversals, rather than through the legs.
     const reverse=skill.exitX*skill.fx+skill.exitZ*skill.fz<-.6;
-    const across=skill.foot*((reverse?.4:-.09)*arc+.09*(1-exit));
-    const forward=drag?.48:.42;
+    // The boot circles a stepover without first dragging the ball sideways.
+    const entry=skill.roundSide ? undefined : skill.entry;
+    const hook=skill.kind==="hook";
+    const sweep=hook?.32:reverse?.4:skill.kind==="cut"?-.09:0;
+    const across=skill.foot*sweep*arc+(entry?.across??skill.foot*.09)*(1-exit);
+    const forward=entry?.forward??(drag?.48:.42);
     const tx=lerp(skill.fx*forward,skill.exitX*lead,exit)+skill.fz*across;
     const tz=lerp(skill.fz*forward,skill.exitZ*lead,exit)-skill.fx*across;
     const dx=player.x+tx-ball.x,dz=player.z+tz-ball.z;

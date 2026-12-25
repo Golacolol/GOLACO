@@ -3,7 +3,7 @@ import type { Ball } from "../ball/Ball";
 import type { InputIntent } from "../controls/InputIntent";
 import type { Player } from "./Player";
 
-export type SkillKind = "feint" | "stepover" | "cut" | "drag" | "fakeShot";
+export type SkillKind = "feint" | "stepover" | "cut" | "drag" | "hook" | "fakeShot";
 export interface SkillMove {
   kind: SkillKind;
   age: number;
@@ -17,13 +17,29 @@ export interface SkillMove {
   exitZ: number;
   automatic: boolean;
   exitTimed?: boolean;
+  transfer?: number;
+  entry?: {forward:number; across:number};
   support?: {x:number;z:number;foot:number};
   roundSide?: number;
   cutTime?: number;
 }
 
+// Use the same weight transfer for the boot, ball and defender's read.
+// A loaded striking foot needs an extra step before it can play the ball.
+export function skillPhase(m:SkillMove) {
+  const t=clamp(m.age/(m.cutTime ?? m.duration),0,1);
+  const shift=m.roundSide ? 0 : m.transfer ?? 0;
+  return t<=.36+shift ? t*.36/(.36+shift) : .36+(t-.36-shift)*.64/(.64-shift);
+}
+
+const contacts:Record<SkillKind,number>={drag:.16,hook:.31,cut:.26,feint:.43,fakeShot:.43,stepover:.48};
+export function skillContact(m:SkillMove) {
+  return m.roundSide ? .09 : contacts[m.kind];
+}
+
 export function startSkill(p:Player, ball:Ball, x:number, z:number, pressure:number,
-    automatic=false, fakeShot=false, rounding=false) {
+    automatic=false, action?:"fakeShot"|"roundKeeper"|"stepover") {
+  const rounding=action==="roundKeeper", sellStep=action==="stepover";
   if (!p.hasBall || p.isGK || p.skillMove || p.skillCooldown>0 || p.firstTouchTimer>0 ||
       p.ballControlLockout>0 || p.kickTimer>0 || p.jumpTimer>0 || p.sliding || p.prone ||
       p.slideRecoverTimer>0 || p.stumble>0 || p.aerialFinish || p.bodyTouch ||
@@ -35,10 +51,11 @@ export function startSkill(p:Player, ball:Ball, x:number, z:number, pressure:num
   const still=Math.hypot(x,z)<.25;
   const dir=still ? {x:fx,z:fz} : normalize2(x,z);
   const side=dir.x*fz-dir.z*fx;
-  const kind:SkillKind=fakeShot ? "fakeShot" : still ? "feint" :
-    dir.x*fx+dir.z*fz<-.6 ? "drag" : Math.abs(side)>.54 ? "cut" : "stepover";
+  const kind:SkillKind=action==="fakeShot" ? "fakeShot" : sellStep ? "stepover" : still ? "feint" :
+    dir.x*fx+dir.z*fz<-.6 ? (Math.abs(side)>.34 ? "hook" : "drag") : Math.abs(side)>.54 ? "cut" : "stepover";
   const preferred=p.preferredFoot==="L"?-1:1;
-  const foot=kind==="cut" ? -Math.sign(side) : Math.abs(across)>.13 ? Math.sign(across) : preferred;
+  const plant=p.plant??p.stride.support;
+  const foot=kind==="hook" ? Math.sign(side) : kind==="cut" || sellStep ? -Math.sign(side) : Math.abs(across)>.13 ? Math.sign(across) : preferred;
   const a=p.attrs;
   const skill=stat01(.32*a.dribbling+.24*a.control+.2*(a.agility??a.pace)+
     .15*(a.balance??a.strength)+.09*a.composure);
@@ -48,16 +65,23 @@ export function startSkill(p:Player, ball:Ball, x:number, z:number, pressure:num
   // Cutting back against the loaded leg costs more than rolling with it.
   const opposition=clamp(-(p.vx*dir.x+p.vz*dir.z)/4,0,1);
   const crossed=clamp(-across*side*2,0,1);
-  const strain=(kind==="cut" || kind==="drag") ?
+  const balance=stat01(a.balance??a.strength);
+  const agility=stat01(a.agility??a.pace);
+  const loaded=plant?.foot===foot ? plant.load : 0;
+  const closed=clamp((1-dir.x*fx-dir.z*fz)*.5,0,1);
+  const rush=clamp(p.speed/5,0,1)*closed;
+  const transfer=rounding ? 0 : (.11*loaded+.065*rush+.05*(1-timing))*(1.35-.7*agility);
+  const strain=(kind==="cut" || kind==="drag" || kind==="hook") ?
     (.2*opposition+.12*crossed)*(1.2-.8*stat01(a.balance??a.strength)) : 0;
-  const quality=clamp(.22-strain+.73*skill+.13*timing-.27*reach-.18*(1-p.energy.value)
+  const quality=clamp(.22-strain-transfer*(1.05-.6*balance)+.73*skill+.13*timing-.27*reach-.18*(1-p.energy.value)
     -.24*pressure*(1.35-skill)-.07*Math.max(0,p.speed-3)
     -(foot!==preferred ? .16*(1-skill):0),0,1);
-  const duration=({drag:.59,stepover:.46,cut:.37,feint:.35,fakeShot:.42})[kind]*(1.31-.48*quality);
-  p.skillMove={kind,age:0,duration,quality,foot,fx,fz,exitX:dir.x,exitZ:dir.z,automatic};
-  if (kind==="cut" || kind==="drag") {
+  const duration=({drag:.59,hook:.53,stepover:.46,cut:.37,feint:.35,fakeShot:.42})[kind]*(1.31-.48*quality+.64*transfer);
+  p.skillMove={kind,age:0,duration,quality,foot,fx,fz,exitX:dir.x,exitZ:dir.z,automatic,transfer,entry:{forward,across}};
+  if (!rounding) {
     const lead=Math.min(.18,p.speed*duration*.14);
-    p.skillMove.support={foot:-foot,x:p.x+fx*lead-fz*foot*.14,z:p.z+fz*lead+fx*foot*.14};
+    p.skillMove.support=plant && plant.foot===-foot && plant.load>.25 && p.distTo(plant.x,plant.z)<.36
+      ? {foot:-foot,x:plant.x,z:plant.z} : {foot:-foot,x:p.x+fx*lead-fz*foot*.14,z:p.z+fz*lead+fx*foot*.14};
   }
   p.skillCooldown=duration+(automatic?2.1:.24)+.35*(1-quality);
   p.energy.spend(.005+.009*(1-skill));
@@ -67,7 +91,7 @@ export function startSkill(p:Player, ball:Ball, x:number, z:number, pressure:num
   return p.skillMove;
 }
 
-export function advanceSkill(p:Player,ball:Ball,dt:number,pressure:number,input?:InputIntent,marker?:Player) {
+export function advanceSkill(p:Player,ball:Ball,dt:number,pressure:number,input?:InputIntent,marker?:Player,opponents:readonly Player[]=[]) {
   p.skillCooldown=Math.max(0,p.skillCooldown-dt);
   const move=p.skillMove;
   if(move){
@@ -82,19 +106,24 @@ export function advanceSkill(p:Player,ball:Ball,dt:number,pressure:number,input?
       const angle=1.31-.94*t*t*(3-2*t)-.42*drive;
       move.exitX=p.attackSign*Math.cos(angle);
       move.exitZ=move.roundSide*Math.sin(angle);
-    } else if(input && move.age<move.duration*.6 && Math.hypot(input.moveX,input.moveZ)>.28){
+    } else if(input && !move.exitTimed && skillPhase(move)<skillContact(move) && Math.hypot(input.moveX,input.moveZ)>.28){
       const exit=normalize2(input.moveX,input.moveZ);
       // Judge the first decisive change only. Analogue jitter cannot farm a bonus.
-      if(!move.exitTimed && (move.kind==="stepover" || move.kind==="feint" || move.kind==="fakeShot") &&
+      if((move.kind==="stepover" || move.kind==="feint" || move.kind==="fakeShot") &&
          exit.x*move.fx+exit.z*move.fz<.7){
-        const phase=move.age/move.duration;
-        const timing=clamp(1-Math.abs(phase-.36)/.23,0,1);
+        const phase=skillPhase(move);
+        const window=.12+.11*stat01(p.attrs.reactions??p.attrs.composure);
+        const timing=clamp(1-Math.abs(phase-.36)/window,0,1);
         const sellsDummy=(exit.x*move.fz-exit.z*move.fx)*move.foot<-.3;
         move.quality=clamp(move.quality-.12+timing*(sellsDummy?.22:.13),0,1);
         move.exitTimed=true;
       }
-      move.exitX=exit.x;
-      move.exitZ=exit.z;
+      // A hook or drag keeps its original pivot. A last-second reversal
+      // would otherwise pull the ball straight through the support boot.
+      if(move.exitTimed || exit.x*move.exitX+exit.z*move.exitZ>.8) {
+        move.exitX=exit.x;
+        move.exitZ=exit.z;
+      }
     }
   }
   const previous=p.skillStick;
@@ -113,8 +142,20 @@ export function advanceSkill(p:Player,ball:Ball,dt:number,pressure:number,input?
     const gap=Math.hypot(dx,dz);
     if(gap<1.5 || gap>2.65 || dx*fx+dz*fz<.8*gap ||
        (p.vx-marker.vx)*dx+(p.vz-marker.vz)*dz<gap) return;
-    const side=dx*fz-dz*fx>0?-1:1;
-    startSkill(p,ball,fx+.86*side*fz,fz-.86*side*fx,pressure,true);
+    const lateral=marker.vx*fz-marker.vz*fx;
+    const read=stat01(.55*p.attrs.vision+.45*(p.attrs.reactions??p.attrs.composure));
+    const offset=dx*fz-dz*fx+lateral*.25*read;
+    const side=offset>0?-1:1;
+    // Leave the passing decision intact if a second defender can meet
+    // the exit touch, or the carrier is turning back towards their own goal.
+    const x=fx+.86*side*fz,z=fz-.86*side*fx;
+    if(opponents.length && (x*p.attackSign<.2 || opponents.some(d=>
+      d!==marker && !d.sentOff && !d.prone &&
+      Math.hypot(d.x+.4*d.vx-p.x-1.8*x,d.z+.4*d.vz-p.z-1.8*z)<2.6))) return;
+    // Sell a stepover only with room to get the other foot down.
+    const closing=((p.vx-marker.vx)*dx+(p.vz-marker.vz)*dz)/gap;
+    const sell=p.attrs.dribbling>=84 && gap>2 && gap/closing>.5 && Math.abs(offset)<.65;
+    startSkill(p,ball,x,z,pressure,true,sell?"stepover":undefined);
   }
 }
 
@@ -122,7 +163,11 @@ export function advanceSkill(p:Player,ball:Ball,dt:number,pressure:number,input?
 export function readDummy(d:Player,m:SkillMove) {
   const a=d.attrs;
   const read=stat01(.5*(a.defensiveAwareness??a.defending)+.3*(a.reactions??a.defending)+.2*a.composure);
-  const phase=m.age/m.duration;
+  const phase=skillPhase(m);
+  const across=d.vx*m.fz-d.vz*m.fx;
+  const fakeSide=m.kind==="hook" ? -m.foot : m.foot;
+  const committed=clamp(across*fakeSide/4,-1,1);
+  const square=clamp(-Math.sin(d.facing)*m.fx-Math.cos(d.facing)*m.fz,0,1);
   const weight=Math.sin(Math.PI*clamp(phase/(.85-.32*read),0,1));
-  return m.foot*weight*clamp(1.45*m.quality-1.15*read,0,1);
+  return fakeSide*weight*clamp(1.45*m.quality-1.15*read+.22*committed-.1*square,0,1);
 }

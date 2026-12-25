@@ -327,14 +327,14 @@ it.each(["chest","thigh"] as const)("prepares the rig for a %s reception", kind=
   expect(r.rightArm.rotation.z).toBeGreaterThan(.5);
 });
 
-it.each(["stepover","drag","feint","cut","fakeShot"] as const)("animates a %s over the supporting boot",kind=>{
+it.each(["stepover","drag","feint","cut","fakeShot","hook"] as const)("animates a %s over the supporting boot",kind=>{
   const p=kitPlayer(false,"#123456");
   const r=p.mesh!.userData.rig;
   p.hasBall=p.jockeying=true;
   p.skillMove={kind,age:.32,duration:1,quality:.85,foot:1,fx:0,fz:1,exitX:-1,exitZ:0,automatic:false};
   updatePlayerAnimation(p,1/60,0);
   const foot=(side:string)=>r[side+"Calf"].getObjectByName("ankle").getWorldPosition(new THREE.Vector3());
-  expect(r.torso.rotation.z).toBeLessThan(-.1);
+  expect(r.torso.rotation.z*(kind==="hook"?-1:1)).toBeLessThan(-.1);
   expect(foot("left").y).toBeLessThan(.21);
   if(kind==="stepover") expect(foot("right").y).toBeGreaterThan(.28);
   if(kind==="fakeShot") expect(foot("right").z).toBeLessThan(-.1);

@@ -1,3 +1,4 @@
+import {skillPhase} from './SkillMove'
 import {gloveExtension} from './KeeperFootwork'
 import {Group as Ce, MathUtils as fr, CylinderGeometry as En, Float32BufferAttribute as ae,
   CatmullRomCurve3 as hs, Vector3 as z} from 'three'
@@ -562,12 +563,18 @@ function aerialStrike(p,r,pose){
 }
 function skillPose(p,r,dt,m){
   locomotion(p,r,dt)
-  const t=Math.min(1,m.age/(m.cutTime ?? m.duration)), side=m.foot
+  const t=skillPhase(m), side=m.foot
   const load=easePhase(t,0,.24)*(1-easePhase(t,.35,.72))
   const push=easePhase(t,.33,.65)*(1-easePhase(t,.66,1))
   const weight=easePhase(t,0,.16)*(1-easePhase(t,.74,1))
   const fake=m.kind==='fakeShot', circle=m.kind==='stepover', drag=m.kind==='drag'
-  const lean=side*(load-.58*push)*(.13+.14*m.quality)
+  const hook=m.kind==='hook'
+  const exitSide=m.exitX*m.fz-m.exitZ*m.fx
+  const lean=((hook?-side:side)*load+.64*exitSide*push)*(.13+.14*m.quality)
+  const pivot=hook?side:drag?side*.72:exitSide
+  r.head.rotation.y+=pivot*.42*push
+  r.torso.rotation.y+=pivot*.36*push
+  r.bodyRoot.position.y-=(m.transfer??0)*.19*load
   if(m.roundSide){
     r.head.rotation.y+=side*.38*push
     r.torso.rotation.x+=.16*push
@@ -591,11 +598,12 @@ function skillPose(p,r,dt,m){
     if(sign===side){
       const sweep=easePhase(t,.06,.63)
       const lift=Math.sin(Math.PI*sweep)
-      const reach=circle?.42*lift:drag?.36*load-.16*push:fake?-.27*load+.24*push:.25*load
+      const reach=hook?.4*load-.22*push:circle?.42*lift:drag?.36*load-.16*push:fake?-.27*load+.24*push:.25*load
       const down=.8+r.bodyRoot.position.y-(circle?.29:drag?.19:.1)*lift
       solveLeg(leg,calf,reach,down,drag?.26*load:0)
       leg.rotation.z+=side*weight*(circle?-.32*Math.cos(Math.PI*sweep):.11*load-.29*push)
-      foot.rotation.y+=side*(drag?.21:.45)*load
+      if(hook) leg.rotation.z+=side*.42*push
+      foot.rotation.y+=side*(hook?-.52:drag?.21:.45)*load
     }else{
       solveLeg(leg,calf,0,.81+r.bodyRoot.position.y,0)
     }

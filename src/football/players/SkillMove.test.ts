@@ -190,3 +190,85 @@ it("makes a cut against momentum harder and anchors the opposite boot",()=>{
   };
   expect(cut(-3).quality).toBeLessThan(cut(3).quality);
 });
+
+it.each([30,60,120])("hooks diagonally back around either boot at %i Hz",hz=>{
+  for(const side of [-1,1]){
+    const {p,b}=setup();
+    const input=stick(side,-1);
+    const move=startSkill(p,b,side,-1,0)!;
+    expect(move.kind).toBe("hook");
+    expect(move.support?.foot).toBe(-side);
+    while(move.age+1/hz<move.duration){
+      const x=b.x,z=b.z;
+      advanceSkill(p,b,1/hz,0,input);
+      movePlayer(p,1/hz,side,-1,false,true);
+      expect(stepDribble(b,p,{dt:1/hz,pressure:0,rng:()=>1})).toBe("keep");
+      expect(Math.hypot(b.x-x,b.z-z)).toBeLessThan(11/hz);
+      if(b.z<p.z) expect((b.x-p.x)*side).toBeGreaterThan(.24);
+    }
+    expect(b.z).toBeLessThan(p.z);
+  }
+});
+
+it("keeps the support boot anchored and delays a cut off the loaded foot",()=>{
+  function plant(foot:number) {
+    const {p,b}=setup();
+    p.stride.support={foot,x:.12*foot,z:.03,load:1,cut:0};
+    return startSkill(p,b,1,0,.25)!;
+  }
+  const free=plant(1),loaded=plant(-1);
+  expect(free.support).toEqual({foot:1,x:.12,z:.03});
+  expect(loaded.duration).toBeGreaterThan(free.duration);
+  expect(loaded.quality).toBeLessThan(free.quality);
+});
+
+it("circles the existing ball position and commits to one timed exit",()=>{
+  const {p,b}=setup();
+  b.x=.18;
+  const m=startSkill(p,b,0,1,0)!;
+  advanceSkill(p,b,m.duration*.36,0,stick(-1,0));
+  stepDribble(b,p,{dt:1/60,pressure:0});
+  expect(b.x).toBeCloseTo(.18);
+  advanceSkill(p,b,m.duration*.3,0,stick(1,0));
+  movePlayer(p,1/60,1,0,false,true);
+  stepDribble(b,p,{dt:1/60,pressure:0});
+  expect(m.exitX).toBe(-1);
+  expect(p.vx).toBeLessThan(0);
+  expect(b.vx).toBeLessThan(0);
+});
+
+it("reads lateral commitment and chooses a quicker cut if the marker closes fast",()=>{
+  function ai(vx:number,vz:number){
+    const {p,b}=setup(92),d=setup().p;
+    p.vz=2; d.x=.1; d.z=2.4; d.vx=vx; d.vz=vz;
+    advanceSkill(p,b,1/60,.2,undefined,d);
+    return p.skillMove!;
+  }
+  expect(ai(2,-1).kind).toBe("stepover");
+  expect(ai(2,-1).exitX).toBeLessThan(0);
+  expect(ai(-2,-1).exitX).toBeGreaterThan(0);
+  expect(ai(2,-5).kind).toBe("cut");
+});
+
+it("wrong-foots a defender already leaning into the dummy more than a square defender",()=>{
+  const {p,b}=setup(),d=setup(70).p;
+  const m=startSkill(p,b,0,1,.3)!;
+  m.age=m.duration*.35;
+  d.facing=Math.PI;
+  const square=readDummy(d,m);
+  d.vx=3; d.facing=Math.PI/2;
+  expect(readDummy(d,m)).toBeGreaterThan(square);
+});
+
+it("leaves the AI free to pass if cover is arriving in the exit lane",()=>{
+  const {p,b}=setup(92),marker=setup().p,cover=setup().p;
+  p.facing=Math.PI/2; p.vx=2;
+  b.x=.43; b.z=0;
+  Object.assign(marker,{x:2.4,z:.15,vx:-1});
+  Object.assign(cover,{x:1.8,z:-5,vz:4});
+  advanceSkill(p,b,1/60,.2,undefined,marker,[marker,cover]);
+  expect(p.skillMove).toBeUndefined();
+  cover.vz=-4;
+  advanceSkill(p,b,1/60,.2,undefined,marker,[marker,cover]);
+  expect(p.skillMove?.kind).toBe("stepover");
+});

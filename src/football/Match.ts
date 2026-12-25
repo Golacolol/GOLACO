@@ -1238,11 +1238,11 @@ export class Match {
     }
     this.pressure = this.possessing ? computePressure(this.possessing, this.opponentsOf(this.possessing)).value : 0;
     if(this.possessing && !this.possessing.isGK && (this.state===FootballState.PLAYING ||
-        (this.state===FootballState.AUTOPLAY && this.possessing.skillCooldown>0))){
+        this.state===FootballState.AUTOPLAY)){
       const p=this.possessing;
       const manual=!this.autoplay && p===this.controlled;
       let marker:Player|undefined;
-      if(!manual && p.skillCooldown<=0 && p.attrs.dribbling>=76 && !wingZone(p)){
+      if(!manual && p.skillCooldown<=0 && p.attrs.dribbling>=76 && p.x*p.attackSign>=-HALF_LENGTH/3 && !wingZone(p)){
         let gap=2.66;
         for(const d of this.opponentsOf(p)){
           const distance=d.distTo(p.x,p.z);
@@ -1271,7 +1271,7 @@ export class Match {
         p.skillMove=undefined;
         p.touchTimer=0;
       }
-      advanceSkill(p,this.ball,dt,this.pressure,manual?intent:undefined,marker);
+      advanceSkill(p,this.ball,dt,this.pressure,manual?intent:undefined,marker,marker ? this.opponentsOf(p) : undefined);
     }
     this.switchLock = Math.max(0, this.switchLock - dt);
     {
@@ -2828,7 +2828,7 @@ export class Match {
       this.aiAct = 0;
       this.feintBy = p;
       if(this.state===FootballState.PLAYING)
-        startSkill(p,this.ball,input.moveX,input.moveZ,this.pressure,false,true);
+        startSkill(p,this.ball,input.moveX,input.moveZ,this.pressure,false,"fakeShot");
       this.toast("FEINT");
     }
     if (this.cancelledShot) {
@@ -3139,7 +3139,7 @@ export class Match {
     // tackle or manual takeover still interrupts it through normal play.
     if (this.continueWingMove(passer,dt)) return;
     const cut=passer.skillMove;
-    if (cut?.automatic && cut.roundSide) {
+    if (cut?.automatic) {
       passer.runTargetX=passer.x+cut.exitX*4;
       passer.runTargetZ=passer.z+cut.exitZ*4;
       return;

@@ -1,3 +1,4 @@
+import { skillPhase, skillContact } from "./SkillMove";
 import { jockeyStep } from "./DefensiveFootwork";
 import { plantStep } from "./Footwork";
 import { shoulderImpact } from "./Duel";
@@ -97,8 +98,12 @@ export function movePlayer(
   const arrived = travel < 0.08;
   let intent = arrived ? { x: 0, z: 0 } : normalize2(dirX, dirZ);
   const skill=player.hasBall ? player.skillMove : undefined;
-  const phase=skill ? clamp(skill.age/(skill.cutTime ?? skill.duration),0,1) : 0;
-  if(skill?.automatic && !arrived) intent={x:skill.exitX,z:skill.exitZ};
+  const phase=skill ? skillPhase(skill) : 0;
+  const contact=skill ? skillContact(skill) : 0;
+  // Rounding the keeper uses a longer running touch before the hips turn.
+  const hipRelease=skill?.roundSide ? .2 : contact;
+  const skillTurn=skill ? (phase < hipRelease ? .42 : 1.1+.86*skill.quality) : 1;
+  if(skill && !arrived) intent={x:skill.exitX,z:skill.exitZ};
   intent = deflectFromBoundary(player, intent);
   const hasIntent = !arrived && Math.hypot(intent.x, intent.z) > 0.05;
   const wantBoost = !!(extras?.boost && hasIntent && player.energy.canBoost && !jockey && !player.isGK);
@@ -145,9 +150,10 @@ export function movePlayer(
 
   if(skill){
     // Load the supporting boot before pushing out of the turn.
-    const exit=clamp((phase-.28)/.42,0,1);
+    const exit=clamp((phase-contact)/.38,0,1);
+    const pivoting=skill.kind==="hook" || skill.kind==="drag";
     max*=skill.roundSide ? .54+clamp(phase/.4,0,1)*(.24+.48*skill.quality)
-      : .32+exit*(.4+.42*skill.quality);
+      : (pivoting ? .16 : .28)*(1-exit)+exit*(.72+.42*skill.quality);
   }
   const accel =
     accelFromAttrs(pace, acceleration, player.jockeying) *
@@ -223,7 +229,7 @@ export function movePlayer(
     const facingBefore = player.facing;
     if (hints.length) {
       applyFacingHints(player, hints, dt, {
-        turnMul: (extras?.turnMul ?? 1) * (skill ? (phase<.2?.42:1.1+.86*skill.quality) : 1) *
+        turnMul: (extras?.turnMul ?? 1) * skillTurn *
           (closeCarry ? 1+closed*(.12+.58*poise)*grip : 1) *
           (hasIntent ? pivot : 1) * (freeRun ? 1-cut*(.17*(1-agility)+.045*player.inertia) : 1) *
           (hasIntent && !player.jockeying &&

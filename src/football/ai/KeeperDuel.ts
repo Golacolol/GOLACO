@@ -44,7 +44,7 @@ export function roundKeeper(p:Player, ball:Ball, keeper:Player, opponents:Player
     if(Math.max(left,right)<.22) return;
     side=left===right ? (p.preferredFoot==="L" ? dir : -dir) : right>left ? 1 : -1;
   }
-  const move=startSkill(p,ball,dir*.42,side,pressure,!stick,false,true);
+  const move=startSkill(p,ball,dir*.42,side,pressure,!stick,"roundKeeper");
   if(!move) return;
   move.roundSide=side;
   move.foot=dir*side;
