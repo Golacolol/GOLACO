@@ -317,7 +317,7 @@ it.each(["volley","half-volley","overhead"] as const)("drives the boot to %s con
 it.each(["chest","thigh"] as const)("prepares the rig for a %s reception", kind=>{
   const p=kitPlayer(false,"#123456");
   const r=p.mesh!.userData.rig;
-  p.bodyRead={kind,right:false,height:kind==="chest"?1.35:.93,across:-.1,lead:.01,since:0};
+  p.bodyRead={kind,right:false,height:kind==="chest"?1.35:.93,across:-.1,forward:.32,lead:.01,since:0};
   updatePlayerAnimation(p,1/60,0);
   if(kind==="chest") expect(r.torso.rotation.x).toBeLessThan(-.18);
   else {
@@ -640,5 +640,24 @@ describe("aerial boot contact",()=>{
         expect(foot(-side).distanceTo(support)).toBeLessThan(.015);
       }
     });
+  }
+});
+
+it.each(["chest","thigh"] as const)("absorbs a %s touch and turns over the chosen shoulder",kind=>{
+  for (const side of [-1,1]) {
+    const p=kitPlayer(false,"#125839");
+    p.hasBall=true;
+    const r=p.mesh!.userData.rig;
+    p.bodyTouch={kind,right:side>0,height:kind==="chest"?1.34:.93,forward:.32,
+      across:.15*side,lead:0,quality:.85,turn:side*.65,timing:1,impact:12,
+      elapsed:0,duration:.35,vx:0,vy:-1,vz:1};
+    updatePlayerAnimation(p,1/60,0);
+    const surface=kind==="chest"?r.torso:r[side>0?"rightLeg":"leftLeg"];
+    const angle=surface.rotation.x;
+    expect(r.torso.rotation.y*side).toBeGreaterThan(.2);
+    p.bodyTouch.elapsed=.1;
+    updatePlayerAnimation(p,1/60,.1);
+    expect(surface.rotation.x).toBeGreaterThan(angle+.15);
+    expect(r.bodyRoot.position.y).toBeLessThan(-.06);
   }
 });

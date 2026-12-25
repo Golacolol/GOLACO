@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import { BALL_RADIUS } from "../constants";
 import { Player } from "../players/Player";
 import { Ball } from "./Ball";
-import { readBodyPass, cushionPass, dropToFeet } from "./BodyControl";
+import { bodyReadSince, readBodyPass, receiveBodyDrop, cushionPass, dropToFeet } from "./BodyControl";
 
 function setup(skill=85) {
   const p=new Player({id:"8",name:"Receiver",displayName:"Receiver",shirtNumber:8,
@@ -55,4 +55,60 @@ it.each([.94,1.34])("brings a %sm ball down continuously at different frame rate
   dropToFeet(copy,other,1);
   expect(b.y).toBe(BALL_RADIUS);
   expect(b.z).toBeCloseTo(copy.z,6);
+});
+
+it.each([.94,1.34])("directs the body drop from %sm to either boot without steering the released ball",height=>{
+  for(const side of [-1,1]){
+    const {p,b}=setup();
+    b.y=height*p.appearance.heightScale;
+    const read=readBodyPass(p,b)!;
+    const touch=cushionPass(p,b,read,.2,0,{x:side,z:0});
+    const late=cushionPass(p,b,read,0,0,{x:side,z:0});
+    expect(touch.turn*side).toBeGreaterThan(late.turn*side);
+    expect(touch.vx*side).toBeGreaterThan(0);
+    const vx=touch.vx;
+    dropToFeet(b,touch,touch.duration*.5);
+    p.vx=-5*side;
+    dropToFeet(b,touch,touch.duration);
+    expect(b.x).toBeCloseTo(vx*touch.duration,6);
+    p.firstTouchTimer=.15;
+    expect(receiveBodyDrop(p,b,touch,0)?.foot).toBe(side);
+    p.x+=side*3;
+    expect(receiveBodyDrop(p,b,touch,0)).toBeUndefined();
+  }
+});
+
+it("chooses the free thigh centrally and penalises lifting the loaded leg",()=>{
+  const {p,b}=setup();
+  b.y=.93*p.appearance.heightScale;
+  p.stride.support={x:-.1,z:0,load:1,cut:0,foot:-1};
+  expect(readBodyPass(p,b)?.right).toBe(true);
+  b.x=-.17;
+  const read=readBodyPass(p,b)!;
+  expect(read.right).toBe(false);
+  const loaded=cushionPass(p,b,read,.2,0);
+  p.stride.support=undefined;
+  expect(cushionPass(p,b,read,.2,0).quality).toBeGreaterThan(loaded.quality);
+});
+
+it("resets preparation on a change of thigh or late deflection",()=>{
+  const {p,b}=setup();
+  b.y=.93*p.appearance.heightScale;
+  const read=readBodyPass(p,b)!;
+  const prior={...read,since:1};
+  expect(bodyReadSince(prior,read,1.2)).toBe(1);
+  expect(bodyReadSince(prior,{...read,right:!read.right},1.2)).toBe(1.2);
+  expect(bodyReadSince(prior,{...read,across:.32},1.2)).toBe(1.2);
+});
+
+it("retains more of the crossing velocity on a rushed body touch",()=>{
+  const {p,b}=setup();
+  b.vx=8;
+  const read=readBodyPass(p,b)!;
+  const clean=cushionPass(p,b,read,.2,0);
+  const rushed=cushionPass(p,b,read,0,.85);
+  expect(rushed.vx).toBeGreaterThan(clean.vx);
+  expect(rushed.duration).toBeGreaterThan(clean.duration);
+  b.vx=0;b.vz=8;b.vy=0;
+  expect(readBodyPass(p,b)).toBeUndefined();
 });

@@ -1348,6 +1348,28 @@ describe("watching a live fixture", () => {
     } finally {m.dispose();}
   });
 
+  it.each([-1,1])("takes a chest touch into the chosen lane and settles at the boot, side %i",async side=>{
+    const m=await watchFixture();
+    try {
+      const {receiver}=userDelivery(m);
+      const b=m.ball;
+      Object.assign(b,{x:receiver.x-.35,z:0,y:1.34*receiver.appearance.heightScale,vy:-2,vx:7,vz:0});
+      m["incomingAerial"]=true;
+      const steer=Object.assign(new InputIntent(),{moveZ:side});
+      m.update(1/60,steer);
+      expect(receiver.bodyTouch!.turn*side).toBeGreaterThan(.1);
+      const lateral=b.vz;
+      expect(lateral*side).toBeGreaterThan(0);
+      for(let i=0;i<32 && receiver.bodyTouch;i++){
+        m.update(1/60,steer);
+        expect(b.vz).toBeCloseTo(lateral);
+      }
+      expect(receiver.receiveStep).toBeDefined();
+      expect(b.z*side).toBeGreaterThan(.12);
+      expect(m.possessing).toBe(receiver);
+    } finally {m.dispose();}
+  });
+
   it("abandons a prepared chest touch when a defender closes down",async()=>{
     const m=await watchFixture();
     try {
@@ -1366,7 +1388,8 @@ describe("watching a live fixture", () => {
     } finally {m.dispose();}
   });
 
-  it.each(["chest","thigh"] as const)("cushions a live %s pass before playing a buffered pass",async kind=>{
+  it.each(["chest","thigh"].flatMap(kind=>[30,60,120].map(hz=>[kind,hz] as const)))(
+    "cushions a live %s pass before playing a buffered pass at %i Hz",async (kind,hz)=>{
     const m=await watchFixture();
     try {
       const {receiver}=userDelivery(m);
@@ -1374,13 +1397,13 @@ describe("watching a live fixture", () => {
       const height=(kind==="chest"?1.34:.94)*receiver.appearance.heightScale;
       Object.assign(b,{x:receiver.x-.35,z:0,y:height,vy:-2,vx:7,vz:0});
       m["incomingAerial"]=true;
-      m.update(1/60,new InputIntent());
+      m.update(1/hz,new InputIntent());
       expect(receiver.bodyTouch?.kind).toBe(kind);
       expect(b.y).toBeLessThan(height);
       expect(b.y).toBeGreaterThan(.7);
-      m.update(1/60,Object.assign(new InputIntent(),{pass:true,moveX:1}));
+      m.update(1/hz,Object.assign(new InputIntent(),{pass:true,moveX:1}));
       expect(receiver.hasBall).toBe(true);
-      for(let f=0;f<48 && receiver.hasBall;f++) m.update(1/60,new InputIntent());
+      for(let f=0;f<hz*.8 && receiver.hasBall;f++) m.update(1/hz,new InputIntent());
       expect(receiver.bodyTouch).toBeUndefined();
       expect(receiver.hasBall).toBe(false);
       expect(b.lastTouchId).toBe(receiver.id);

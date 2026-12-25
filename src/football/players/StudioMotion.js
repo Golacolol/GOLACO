@@ -696,22 +696,31 @@ export function applyStudioMotion(p,r,dt){
     const load=easePhase(t,-.23,0)*(1-easePhase(t,.03,.91))
     const give=easePhase(t,0,.29)*(1-easePhase(t,.29,.97))
     const thigh=trap.kind==='thigh', side=trap.right?1:-1
-    const lean=thigh?-.12*load:.11*give-.32*load
+    // Present the receiving surface, give with impact and look down to
+    // the boot. A hurried player has less time to absorb the delivery.
+    const impact=fr.clamp((trap.impact??0)/15,0,1)
+    const absorb=give*(.55+.45*(trap.timing??0))*(.72+.45*impact)
+    const turn=(trap.turn??0)*load
+    const reach=fr.clamp((trap.forward-(thigh?.36:.26))/.3,-1,1)
+    const lean=thigh?-.12*load:(-.32+.12*reach)*load+.22*absorb
     r.torso.rotation.x+=lean
-    r.torso.rotation.y+=trap.across*.85*load
-    r.head.rotation.x+=.23*load-lean+.26*give
-    r.bodyRoot.position.y-=.055*give
-    r.bodyRoot.position.x-=side*(thigh?.062:.024)*load
+    r.torso.rotation.y+=trap.across*.85*load+(thigh?.28:.54)*turn
+    r.torso.rotation.z+=thigh?side*.13*load:-trap.across*.38*load
+    r.head.rotation.y-=turn*.29
+    r.head.rotation.x+=.16*load-lean+.34*give
+    r.bodyRoot.position.y-=.069*absorb+.027*load
+    r.bodyRoot.position.x+=(thigh?-side*.062:trap.across*.26)*load
     for(const name of ['left','right']){
       const sign=name==='right'?1:-1
-      r[name+'Arm'].rotation.z+=sign*(.65*load+.18*give)
-      r[name+'Fore'].rotation.x-=.31*load
+      r[name+'Arm'].rotation.z+=sign*(.65*load+.18*absorb)-.18*turn
+      r[name+'Fore'].rotation.x-=.31*load+.17*absorb
       const leg=r[name+'Leg'], calf=r[name+'Calf']
       if(thigh && side===sign){
-        leg.rotation.x=fr.lerp(leg.rotation.x,-1.38-(trap.height-.93)*2,load)
-        leg.rotation.z+=trap.across*.56*load
-        calf.rotation.x=fr.lerp(calf.rotation.x,1.41,load)
-        ankle(calf).rotation.x+=.2*load
+        const lift=1.38+(trap.height-.93)*2+.12*reach
+        leg.rotation.x=fr.lerp(leg.rotation.x,-lift+.49*absorb,load)
+        leg.rotation.z=fr.lerp(leg.rotation.z,trap.across*.68+.26*turn,load)
+        calf.rotation.x=fr.lerp(calf.rotation.x,1.41-.36*absorb-.21*reach,load)
+        ankle(calf).rotation.x=fr.lerp(ankle(calf).rotation.x,.2+.27*absorb,load)
       }else if(p.speed<.5){
         solveLeg(leg,calf,0,.81+r.bodyRoot.position.y,0)
       }

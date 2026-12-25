@@ -6,7 +6,7 @@ import { breakAim, counterOutlet, distributionBall, distributionRead, releaseQua
 import { claimBallHeight } from "./ai/KeeperCross";
 import { boxMeeting, boxTargetScore } from "./ai/BoxMovement";
 import { advanceSkill, startSkill } from "./players/SkillMove";
-import { cushionPass, dropToFeet, readBodyPass, type BodyTouch } from "./ball/BodyControl";
+import { bodyReadSince, bodyTurn, cushionPass, dropToFeet, readBodyPass, receiveBodyDrop, type BodyTouch } from "./ball/BodyControl";
 import { meetsSwing, finishImpulse, overheadSpace, planFinish, plantTravel } from "./ball/AerialFinish";
 import { guideFirstTouch, receivingStep } from "./players/Footwork";
 import { chasePull, manualPull, stagger, tickDuel, updatePressPoses } from "./players/Duel";
@@ -968,11 +968,21 @@ export class Match {
     return resolveMiTeamPlayerKit(this.db, this.miteam, player.id, player.isGK, fallback);
   }
 
+  // The lab seeds gameplay after construction. Keep Three.js UUIDs on the
+  // original stream, even when a substitute needs uncached geometry mid-match.
+  private readonly visualRandom = Math.random;
+
   private createMatchVisual(team: Team, player: Player) {
     const kit = this.kitForPlayer(team, player);
-    const visual = createPlayerVisual(player, kit, player.isGK);
-    applyStudioFigure(visual, player.displayName || player.name, kit, true, player.shirtPrint);
-    return visual;
+    const gameplayRandom = Math.random;
+    try {
+      Math.random = this.visualRandom;
+      const visual = createPlayerVisual(player, kit, player.isGK);
+      applyStudioFigure(visual, player.displayName || player.name, kit, true, player.shirtPrint);
+      return visual;
+    } finally {
+      Math.random = gameplayRandom;
+    }
   }
 
   private spawnPlayers(homeSquad: SquadPlayer[], awaySquad: SquadPlayer[]): void {
@@ -1824,8 +1834,16 @@ export class Match {
     } else if (this.possessing?.bodyTouch) {
       const p=this.possessing, touch=p.bodyTouch!;
       const landed=dropToFeet(this.ball,touch,dt);
-      if (landed) p.bodyTouch=undefined;
-      if (p.distTo(this.ball.x,this.ball.z)>1.55+.4*touch.quality || (landed && touch.quality<.27)) {
+      if (landed) {
+        p.bodyTouch=undefined;
+        p.receiveStep=receiveBodyDrop(p,this.ball,touch,this.pressure);
+        if (p.receiveStep) {
+          p.dribbleFoot=-p.receiveStep.foot;
+          // The ball has already lost its incoming speed on the chest or thigh.
+          p.touchTimer=p.firstTouchTimer+.025;
+        }
+      }
+      if (p.distTo(this.ball.x,this.ball.z)>1.55+.4*touch.quality || (landed && !p.receiveStep)) {
         p.ballControlLockout=.2;
         this.makeLoose(p);
       }
@@ -2124,14 +2142,16 @@ export class Match {
       receiver.bodyRead=undefined;
       const read=!this.incomingShot && !this.userReceive?.kick && !this.offsidePassIds.has(receiver.id) &&
         this.ball.lastTouchSide===receiver.side && this.ball.lastTouchId!==receiver.id &&
-        readBodyPass(receiver,this.ball);
+        readBodyPass(receiver,this.ball,this.tuning.ballFrictionMultiplier,this.env.windZ);
       if (read && !this.opponentsOf(receiver).some(q=>!q.sentOff &&
           (q.distTo(receiver.x,receiver.z)<1.65 || q.distTo(this.ball.x,this.ball.z)<1.2))) {
-        const since=prior?.kind===read.kind ? prior.since : this.time;
-        if (read.lead>0) receiver.bodyRead={...read,since};
+        const since=bodyReadSince(prior,read,this.time);
+        const manual=!this.autoplay && receiver===this.controlled;
+        const lane=manual ? intent && {x:intent.moveX,z:intent.moveZ} : receiver.reception;
+        if (read.lead>0) receiver.bodyRead={...read,since,turn:bodyTurn(receiver,read,lane)};
         else if (this.ballActor.tryClaim("collect",receiver.id)) {
           const pressure=computePressure(receiver,this.opponentsOf(receiver)).value;
-          this.takePossession(receiver,true,false,cushionPass(receiver,this.ball,read,this.time-since,pressure));
+          this.takePossession(receiver,true,false,cushionPass(receiver,this.ball,read,this.time-since,pressure,lane));
           this.incomingAerial=false;
           return;
         }
@@ -2618,7 +2638,7 @@ export class Match {
     }
     const groundPass = from && from !== player && from.side === player.side &&
       !aerial && !caught && this.ball.y <= .72 && !player.isGK;
-    const prepared = groundPass && player.id === this.passTargetId ? player.reception : null;
+    const prepared = (groundPass || body) && player.id === this.passTargetId ? player.reception : null;
     const run = this.userReceive;
     const firstTime = run?.receiver === player && run.kick && !caught && !this.autoplay &&
       player === this.controlled && player.id === this.passTargetId && from?.side === player.side &&
