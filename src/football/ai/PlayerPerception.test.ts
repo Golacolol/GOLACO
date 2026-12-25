@@ -11,7 +11,7 @@ import { clearanceContact, rescueWindow, shotBlock } from "../players/EmergencyD
 import { it, expect } from "vitest";
 import { Player } from "../players/Player";
 import { Ball } from "../ball/Ball";
-import { HALF_WIDTH } from "../constants";
+import { BALL_RADIUS, HALF_LENGTH, HALF_WIDTH } from "../constants";
 import { updateAttention } from "../players/OffBallMotion";
 import { stepDribble } from "../ball/DribbleModel";
 import { combinationOutlet, combinationTarget, planCombination, RUN_WINDOW } from "./CombinationPlay";
@@ -588,4 +588,20 @@ it("glances into a planned run before looking back for the delivery",()=>{
   p.supportRun.delay=0;
   updateAttention(p,ball,carrier,[],false,1.2,.2);
   expect(p.lookYaw).toBeLessThan(0);
+});
+
+it("chases a loose ball until the whole ball crosses either touchline or end line", () => {
+  for (const sign of [-1, 1]) {
+    for (const axis of ["x", "z"] as const) {
+      const limit = axis === "x" ? HALF_LENGTH : HALF_WIDTH;
+      const ball = new Ball();
+      const runner = player("recover", 10, 10);
+      for (const over of [.07055, BALL_RADIUS, BALL_RADIUS + .001]) {
+        ball[axis] = sign * (limit + over);
+        const run = recoveryRun([runner], ball, new Set());
+        if (over <= BALL_RADIUS) expect(run?.player).toBe(runner);
+        else expect(run).toBeNull();
+      }
+    }
+  }
 });

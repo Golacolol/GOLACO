@@ -2,8 +2,7 @@ import { looseBallRead } from "../players/LooseBallRead";
 import { clamp, stat01 } from "../../core/math";
 import { awareness01, reactions01 } from "./DefensiveAI";
 import type { Ball } from "../ball/Ball";
-import { stepBall } from "../ball/BallPhysics";
-import { HALF_LENGTH, HALF_WIDTH } from "../constants";
+import { outOfPitch, stepBall } from "../ball/BallPhysics";
 import type { Player } from "../players/Player";
 import { topSpeedFromPace } from "../players/PlayerMovement";
 
@@ -30,7 +29,7 @@ export function recoveryRun(team: Player[], ball: Ball, skip: Set<string>,
   const steps=pass && !pass.through ? 12 : 24;
   for (let i=0; i<=steps; i++) {
     if (i) stepBall(path,.06,friction,wind);
-    if (Math.abs(path.x)>HALF_LENGTH || Math.abs(path.z)>HALF_WIDTH) break;
+    if (outOfPitch(path)) break;
     const t = i*.06;
     const airborne = path.y > 1.45 || (path.y > .7 && path.vy > 2);
     if (pass) {

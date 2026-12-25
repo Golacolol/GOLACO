@@ -1,3 +1,4 @@
+import { calibrateLeagueOne, restoreUneditedSkills } from "../data/LeagueOneRatings";
 import { shortEraName } from "../data/classicTeams/era";
 import { weatherAllowedAt } from "../football/environment/Environment";
 import type {
@@ -77,6 +78,7 @@ export class GameDatabase {
     const teams = (teamsData as TeamRecord[]).map(seasonTeam);
     const memberships = (membershipsData as TeamMembership[]).map(m => ({...m}));
     const lineups = (lineupsData as LineupRecord[]).map(l => ({...l, starters:l.starters.map(s => ({...s}))}));
+    calibrateLeagueOne(players, teams, lineups, memberships);
     const fixtures = fixturesData as FixtureRecord[];
     const stadiums = stadiumsData as StadiumRecord[];
     const advertising = advertisingData as AdvertisingBoardRecord[];
@@ -269,7 +271,9 @@ export class GameDatabase {
       if (!p?.id) continue;
       const old = originals.get(p.id);
       const current = this.players.get(p.id);
-      this.players.set(p.id, old && current ? mergeSavedPlayer(old, current, p) : { ...current, ...p });
+      const merged = old && current ? mergeSavedPlayer(old, current, p) : { ...current, ...p };
+      if (old && current) restoreUneditedSkills(old, current, p, merged);
+      this.players.set(p.id, merged);
     }
     for (const t of save.data.teams as TeamRecord[]) {
       if (!t?.id) continue;

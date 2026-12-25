@@ -3167,27 +3167,27 @@
     "formation": "4-2-3-1",
     "starters": [
       {
-        "playerId": "player_oxford_simon_eastwood_13",
+        "playerId": "player_oxford_jamie_cumming_1",
         "slot": "GK"
       },
       {
-        "playerId": "player_oxford_ciaron_brown_3",
+        "playerId": "player_oxford_brodie_spencer_15",
         "slot": "RB"
       },
       {
-        "playerId": "player_oxford_micha_helik_6",
+        "playerId": "player_oxford_sam_long_2",
         "slot": "RCB"
       },
       {
-        "playerId": "player_oxford_brodie_spencer_15",
+        "playerId": "player_oxford_ciaron_brown_3",
         "slot": "LCB"
       },
       {
-        "playerId": "player_oxford_peter_kioso_30",
+        "playerId": "player_oxford_jack_currie_26",
         "slot": "LB"
       },
       {
-        "playerId": "player_oxford_cameron_brannagan_8",
+        "playerId": "player_oxford_louie_sibley_32",
         "slot": "RDM"
       },
       {
@@ -3195,19 +3195,19 @@
         "slot": "LDM"
       },
       {
-        "playerId": "player_oxford_siriki_dembele_23",
+        "playerId": "player_oxford_luka_lynch_20",
         "slot": "RAM"
       },
       {
-        "playerId": "player_oxford_mo_missanga_57",
+        "playerId": "player_oxford_tyler_goodrham_11",
         "slot": "CAM"
       },
       {
-        "playerId": "player_oxford_tyler_goodrham_11",
+        "playerId": "player_oxford_mo_missanga_57",
         "slot": "LAM"
       },
       {
-        "playerId": "player_oxford_louie_sibley_32",
+        "playerId": "player_oxford_mark_harris_9",
         "slot": "ST"
       }
     ]

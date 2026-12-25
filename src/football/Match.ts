@@ -1,3 +1,4 @@
+import { matchdaySquad } from "../data/MatchdaySquads";
 import { crossingWindow, takeOn, wingExit, wingZone } from "./ai/WingPlay";
 import { diagonalAim, switchOption } from "./ai/SwitchPlay";
 import { centralMidfielder, midfieldDwell } from "./ai/Midfield";
@@ -593,8 +594,8 @@ export class Match {
       homeChoice: options.homeKitChoice,
       awayChoice: options.awayKitChoice,
     });
-    this.home = new Team(homeTeam, homeLine, "home", homeSquad, db.getSquad(fixture.homeTeamId), kits.home);
-    this.away = new Team(awayTeam, awayLine, "away", awaySquad, db.getSquad(fixture.awayTeamId), kits.away);
+    this.home = new Team(homeTeam, homeLine, "home", homeSquad, matchdaySquad(fixture, "home", db.getSquad(fixture.homeTeamId), homeSquad), kits.home);
+    this.away = new Team(awayTeam, awayLine, "away", awaySquad, matchdaySquad(fixture, "away", db.getSquad(fixture.awayTeamId), awaySquad), kits.away);
     this.homePlayStyle = resolvePlayStyle(homeTeam, this.home.players, homeLine.playStyle ?? null);
     this.awayPlayStyle = resolvePlayStyle(awayTeam, this.away.players, awayLine.playStyle ?? null);
     this.clock = new MatchClock(fixture.durationSeconds);

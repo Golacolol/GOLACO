@@ -242,7 +242,7 @@ export function inGoal(ball: Ball, side: "home" | "away"): boolean {
   return past && Math.abs(ball.z) + BALL_RADIUS < GOAL_WIDTH / 2 && ball.y + BALL_RADIUS < GOAL_HEIGHT && ball.y > 0;
 }
 
-export function outOfPitch(ball: Ball): "sideline" | "home-line" | "away-line" | null {
+export function outOfPitch(ball: Pick<BallMotion, "x" | "z">): "sideline" | "home-line" | "away-line" | null {
   if (Math.abs(ball.x) > HALF_LENGTH + BALL_RADIUS) {
     return ball.x < 0 ? "home-line" : "away-line";
   }

@@ -71138,8 +71138,10 @@
     "id": "player_oxford_ciaron_brown_3",
     "name": "Ciaron Brown",
     "displayName": "C. Brown",
-    "primaryPosition": "RB",
-    "secondaryPositions": [],
+    "primaryPosition": "CB",
+    "secondaryPositions": [
+      "LB"
+    ],
     "pace": 76,
     "passing": 62,
     "longPassing": 65,
@@ -71208,8 +71210,10 @@
     "id": "player_oxford_brodie_spencer_15",
     "name": "Brodie Spencer",
     "displayName": "B. Spencer",
-    "primaryPosition": "CB",
-    "secondaryPositions": [],
+    "primaryPosition": "RB",
+    "secondaryPositions": [
+      "CB"
+    ],
     "pace": 59,
     "passing": 67,
     "longPassing": 66,
@@ -71240,7 +71244,7 @@
     "id": "player_oxford_peter_kioso_30",
     "name": "Peter Kioso",
     "displayName": "P. Kioso",
-    "primaryPosition": "LB",
+    "primaryPosition": "RB",
     "secondaryPositions": [],
     "pace": 71,
     "passing": 64,
@@ -71339,8 +71343,10 @@
     "id": "player_oxford_mo_missanga_57",
     "name": "Mo Missanga",
     "displayName": "M. Missanga",
-    "primaryPosition": "AM",
-    "secondaryPositions": [],
+    "primaryPosition": "LW",
+    "secondaryPositions": [
+      "AM"
+    ],
     "pace": 64,
     "passing": 61,
     "longPassing": 60,
@@ -71369,8 +71375,10 @@
     "id": "player_oxford_tyler_goodrham_11",
     "name": "Tyler Goodrham",
     "displayName": "T. Goodrham",
-    "primaryPosition": "LW",
-    "secondaryPositions": [],
+    "primaryPosition": "AM",
+    "secondaryPositions": [
+      "LW"
+    ],
     "pace": 74,
     "passing": 64,
     "longPassing": 62,
@@ -71404,8 +71412,11 @@
     "id": "player_oxford_louie_sibley_32",
     "name": "Louie Sibley",
     "displayName": "L. Sibley",
-    "primaryPosition": "ST",
-    "secondaryPositions": [],
+    "primaryPosition": "CM",
+    "secondaryPositions": [
+      "AM",
+      "DM"
+    ],
     "pace": 69,
     "passing": 62,
     "longPassing": 61,
@@ -71416,7 +71427,7 @@
     "finishing": 68,
     "shotPower": 58,
     "longShots": 53,
-    "defending": 35,
+    "defending": 59,
     "strength": 67,
     "stamina": 66,
     "composure": 63,
@@ -71435,8 +71446,8 @@
   },
   {
     "id": "player_oxford_sam_long_2",
-    "name": "[[Sam Long",
-    "displayName": "[. Long",
+    "name": "Sam Long",
+    "displayName": "S. Long",
     "primaryPosition": "CB",
     "secondaryPositions": [],
     "pace": 54,
@@ -71467,8 +71478,10 @@
     "id": "player_oxford_greg_leigh_22",
     "name": "Greg Leigh",
     "displayName": "G. Leigh",
-    "primaryPosition": "CB",
-    "secondaryPositions": [],
+    "primaryPosition": "LB",
+    "secondaryPositions": [
+      "CB"
+    ],
     "pace": 55,
     "passing": 64,
     "longPassing": 60,
@@ -71500,8 +71513,8 @@
   },
   {
     "id": "player_oxford_james_golding_25",
-    "name": "[[James Golding",
-    "displayName": "[. Golding",
+    "name": "James Golding",
+    "displayName": "J. Golding",
     "primaryPosition": "CB",
     "secondaryPositions": [],
     "pace": 57,
@@ -71530,9 +71543,9 @@
   },
   {
     "id": "player_oxford_jack_currie_26",
-    "name": "[[Jack Currie",
-    "displayName": "[. Currie",
-    "primaryPosition": "CB",
+    "name": "Jack Currie",
+    "displayName": "J. Currie",
+    "primaryPosition": "LB",
     "secondaryPositions": [],
     "pace": 57,
     "passing": 60,
@@ -71557,8 +71570,8 @@
   },
   {
     "id": "player_oxford_stanley_mills_17",
-    "name": "[[Stanley Mills",
-    "displayName": "[. Mills",
+    "name": "Stanley Mills",
+    "displayName": "S. Mills",
     "primaryPosition": "CM",
     "secondaryPositions": [],
     "pace": 65,
@@ -71584,8 +71597,8 @@
   },
   {
     "id": "player_oxford_jamie_mcdonnell_18",
-    "name": "[[Jamie McDonnell",
-    "displayName": "[. McDonnell",
+    "name": "Jamie McDonnell",
+    "displayName": "J. McDonnell",
     "primaryPosition": "CM",
     "secondaryPositions": [],
     "pace": 59,
@@ -97071,5 +97084,134 @@
     "strength": 79,
     "stamina": 77,
     "composure": 70
+  },
+  {
+    "id": "player_oxford_luka_lynch_20",
+    "name": "Luka Lynch",
+    "displayName": "L. Lynch",
+    "primaryPosition": "RW",
+    "secondaryPositions": [
+      "LW"
+    ],
+    "pace": 79,
+    "passing": 66,
+    "longPassing": 58,
+    "vision": 65,
+    "control": 70,
+    "dribbling": 73,
+    "shooting": 64,
+    "finishing": 63,
+    "shotPower": 64,
+    "longShots": 60,
+    "defending": 39,
+    "strength": 61,
+    "stamina": 69,
+    "composure": 65,
+    "appearance": {
+      "portraitAsset": null
+    }
+  },
+  {
+    "id": "player_oxford_jeon_jin_woo_7",
+    "name": "Jeon Jin-Woo",
+    "displayName": "Jeon",
+    "primaryPosition": "LW",
+    "secondaryPositions": [
+      "RW"
+    ],
+    "pace": 77,
+    "passing": 65,
+    "longPassing": 59,
+    "vision": 65,
+    "control": 68,
+    "dribbling": 71,
+    "shooting": 65,
+    "finishing": 64,
+    "shotPower": 65,
+    "longShots": 62,
+    "defending": 40,
+    "strength": 61,
+    "stamina": 69,
+    "composure": 65,
+    "appearance": {
+      "portraitAsset": null
+    }
+  },
+  {
+    "id": "player_oxford_aidomo_emakhu_10",
+    "name": "Aidomo Emakhu",
+    "displayName": "A. Emakhu",
+    "primaryPosition": "RW",
+    "secondaryPositions": [
+      "LW",
+      "ST"
+    ],
+    "pace": 80,
+    "passing": 62,
+    "longPassing": 56,
+    "vision": 61,
+    "control": 66,
+    "dribbling": 71,
+    "shooting": 64,
+    "finishing": 64,
+    "shotPower": 68,
+    "longShots": 58,
+    "defending": 37,
+    "strength": 67,
+    "stamina": 68,
+    "composure": 62,
+    "appearance": {
+      "portraitAsset": null
+    }
+  },
+  {
+    "id": "player_oxford_gatlin_odonkor_19",
+    "name": "Gatlin O'Donkor",
+    "displayName": "G. O'Donkor",
+    "primaryPosition": "ST",
+    "secondaryPositions": [],
+    "pace": 69,
+    "passing": 61,
+    "longPassing": 55,
+    "vision": 58,
+    "control": 65,
+    "dribbling": 63,
+    "shooting": 68,
+    "finishing": 69,
+    "shotPower": 71,
+    "longShots": 57,
+    "defending": 36,
+    "strength": 76,
+    "stamina": 67,
+    "composure": 63,
+    "appearance": {
+      "portraitAsset": null
+    }
+  },
+  {
+    "id": "player_oxford_harrison_bradney_44",
+    "name": "Harrison Bradney",
+    "displayName": "H. Bradney",
+    "primaryPosition": "CM",
+    "secondaryPositions": [
+      "DM"
+    ],
+    "pace": 66,
+    "passing": 64,
+    "longPassing": 62,
+    "vision": 63,
+    "control": 64,
+    "dribbling": 62,
+    "shooting": 54,
+    "finishing": 51,
+    "shotPower": 59,
+    "longShots": 54,
+    "defending": 60,
+    "strength": 59,
+    "stamina": 69,
+    "composure": 60,
+    "appearance": {
+      "portraitAsset": null
+    }
   }
 ]
