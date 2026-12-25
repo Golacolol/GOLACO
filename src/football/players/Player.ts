@@ -195,6 +195,8 @@ export class Player {
   keeperAtFeet = false;
   smothering = false;
   handThrow = false;
+  distribution?: import("../ai/KeeperDistribution").KeeperRelease;
+  counterRunnerId?: string;
   handRelease = false;
   followPass: {x:number; z:number; remaining:number} | null = null;
   giveAndGoTimer = 0;

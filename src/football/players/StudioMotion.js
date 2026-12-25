@@ -570,6 +570,37 @@ export function applyStudioMotion(p,r,dt){
     return
   }
   if(p.sliding||p.slideRecoverTimer>0||p.celebrating||p.getUpTimer>0||p.pokeTimer>0) return
+  if(p.distribution || (p.handRelease && p.kickTimer>0)){
+    const d=p.distribution
+    const t=d ? fr.clamp(d.age/d.duration,0,1) : 1
+    const follow=d ? 0 : fr.clamp(1-p.kickTimer/.72,0,1)
+    const load=Math.sin(t*Math.PI), swing=easePhase(t,.48,1)
+    const release=easePhase(follow,0,.44), recover=easePhase(follow,.3,1)
+    const roll=d ? d.kind==='roll' : !p.handThrow
+    const punt=d?.kind==='punt'
+    const weight=1-recover
+    const side=punt&&!p.kickSwingRight ? -1 : 1
+    const bend=roll ? .62*t : .14*load
+    r.bodyRoot.position.y=-(roll?.28:.07)*t*weight
+    r.torso.rotation.set((.08+bend+(punt?-.2*swing:.16*swing))*weight,
+      side*(.51*load-.28*swing)*weight,side*(roll?.24:.08)*t*weight)
+    r.head.rotation.x=-r.torso.rotation.x*.76
+    for(const s of [-1,1]){
+      const limb=s<0?'left':'right', delivery=s===side
+      const arm=r[limb+'Arm'], fore=r[limb+'Fore']
+      const guide=-.7-.55*load+.34*swing
+      const pitch=punt ? -.7-.43*load+.67*swing : !delivery ? guide :
+        roll ? -.7+1.45*load-.58*swing-.43*release : -.7-2.45*load-1.84*swing+2.22*release
+      arm.rotation.set(pitch*weight,0,s*(.12+(.42*load+.16*swing)*weight))
+      fore.rotation.x=-.23-1.04*(1-easePhase(t,0,.56))
+      const hip=punt && delivery ? .44*load-.48*swing : (delivery?.15:-.28)*t-bend*.55
+      const knee=punt && delivery ? .24*t+1.04*load : .18+t*.17+bend*.91
+      r[limb+'Leg'].rotation.x=hip*weight
+      r[limb+'Calf'].rotation.x=knee*weight
+      ankle(r[limb+'Calf']).rotation.x=-(hip+knee)*weight
+    }
+    return
+  }
   if(p.claimJump){
     const jump=p.claimJump, t=jump.age/jump.duration
     const rise=easePhase(t,0,.36), land=easePhase(t,.65,1)

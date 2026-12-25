@@ -464,3 +464,21 @@ it("lifts a knee and both gloves on a cross, then tucks the ball in on landing",
   expect(rig.leftArm.rotation.x).toBeGreaterThan(-1.1);
   expect(rig.rightFore.rotation.x).toBeLessThan(-1);
 });
+
+it("loads the throwing arm, bends low to roll and swings the preferred leg on a punt",()=>{
+  const k=kitPlayer(true,"#121281");
+  const rig=k.mesh!.userData.rig;
+  k.hasBall=true;
+  k.distribution={kind:"throw",age:.16,duration:.32,x:0,z:0,halfway:false,counter:false};
+  updatePlayerAnimation(k,1/60,0);
+  expect(rig.rightArm.rotation.x).toBeLessThan(-2.8);
+  k.distribution.kind="roll";
+  k.distribution.age=.30;
+  updatePlayerAnimation(k,1/60,.1);
+  expect(rig.torso.rotation.x).toBeGreaterThan(.65);
+  k.distribution.kind="punt";
+  k.kickSwingRight=false;
+  k.distribution.age=.16;
+  updatePlayerAnimation(k,1/60,.2);
+  expect(rig.leftCalf.rotation.x).toBeGreaterThan(rig.rightCalf.rotation.x+.55);
+});

@@ -82,6 +82,7 @@ export function applyKickOffShape(players: Player[], kicking: boolean): void {
     p.vx = 0;
     p.vz = 0;
     p.hasBall = p.sliding = p.sprinting = p.boosting = p.jockeying = false;
+    p.distribution=p.counterRunnerId=undefined;
     p.claimJump=undefined;
     p.crossReadAge=0;
     p.shieldSide = p.shieldTime = p.shieldCooldown = p.keeperReset = 0;

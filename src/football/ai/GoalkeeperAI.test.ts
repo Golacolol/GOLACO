@@ -1,3 +1,4 @@
+import { breakAim, counterOutlet, distributionRead, releaseTime, throwRange } from "./KeeperDistribution";
 import { advanceKeeperPose, keeperUpright, startDive } from "../players/PoseMotion";
 import { describe, expect, it } from "vitest";
 import { Player } from "../players/Player";
@@ -1265,5 +1266,32 @@ describe("coming for crosses",()=>{
     expect(result(93,1)).toBe("hold");
     expect(result(40,1)).toBe("parry");
     expect(result(93,3)).toBe("parry");
+  });
+});
+
+describe("keeper distribution",()=>{
+  it("uses different skills for fast throws and punts and takes time to turn",()=>{
+    const passer=gk("home",{gkHandling:95,passing:92,gkKicking:42,longPassing:43,vision:95,reactions:90});
+    const kicker=gk("home",{gkHandling:45,passing:50,gkKicking:95,longPassing:95,vision:55,reactions:60});
+    expect(releaseTime(passer,"throw",0)).toBeLessThan(releaseTime(kicker,"throw",0));
+    expect(releaseTime(passer,"punt",0)).toBeGreaterThan(releaseTime(kicker,"punt",0));
+    expect(releaseTime(kicker,"roll",0)).toBeLessThan(releaseTime(kicker,"roll",1.4));
+    expect(distributionRead(passer)).toBeGreaterThan(distributionRead(kicker));
+    expect(throwRange(passer)).toBeGreaterThan(throwRange(kicker));
+  });
+  it.each(["home","away"] as const)("leads an onside %s runner and rejects a blocked lane",side=>{
+    const k=gk(side), sign=k.attackSign, other=side==="home"?"away":"home";
+    const runner=outfield("run",side,k.x+sign*17,12,"RB");
+    runner.vx=sign*6;
+    const opponents=[0,1,2].map(i=>outfield("press"+i,other,sign*(-30+i),-8,"ST"));
+    const pick=()=>counterOutlet(k,[k,runner],opponents,[]);
+    expect(pick()).toBe(runner);
+    const aim=breakAim(k,runner,"throw");
+    expect((aim.x-runner.x)*sign).toBeGreaterThan(2);
+    Object.assign(opponents[0]!,{x:(k.x+aim.x)/2,z:aim.z/2});
+    expect(pick()).toBeUndefined();
+    opponents[0]!.z=-12;
+    runner.x=8*sign;
+    expect(pick()).toBeUndefined();
   });
 });

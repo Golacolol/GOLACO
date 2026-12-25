@@ -9,7 +9,7 @@ import { recoveryRun } from "./LooseBall";
 import { wantsShield } from "../players/Shield";
 import { offsideLineX } from "../rules/Offside";
 import { combinationTarget, type Combination } from "./CombinationPlay";
-import { clamp } from "../../core/math";
+import { clamp, stat01 } from "../../core/math";
 import type { Player } from "../players/Player";
 import { attackingSupport } from "./AttackingAI";
 import {
@@ -354,6 +354,18 @@ export function updateTeamAI(
       // Own team recycles to outlets; opposition must NOT hunt the keeper.
       let holdX = p.anchorX;
       let holdZ = p.anchorZ;
+      if (onBall?.isGK && onBall.counterRunnerId===p.id && !p.prone) {
+        const read=stat01(p.attrs.attackingAwareness ?? p.attrs.reactions ?? p.attrs.composure);
+        const sign=p.attackSign;
+        // Stay onside until the keeper actually releases.
+        const depth=Math.min(Math.max(0,line)-.7,p.x*sign+6+5*read);
+        p.desiredX=sign*depth;
+        p.desiredZ=clamp(p.z+Math.sign(p.z)*1.1,-29,29);
+        movePlayer(p,dt,p.desiredX-p.x,p.desiredZ-p.z,depth>p.x*sign+2,false,{
+          ...moveEx,hasBall:false,pressure:0,accelMul:(moveEx.accelMul ?? 1)*(.68+.38*read)
+        });
+        continue;
+      }
       if (defending) {
         const ownGoal = p.ownGoalX();
         holdX = clamp(p.anchorX * 0.42 + ownGoal * 0.12, -HALF_LENGTH + 8, HALF_LENGTH - 8);

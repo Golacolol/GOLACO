@@ -722,11 +722,16 @@ export function goalKickAimPoint(
 
 /** Find the release speed for a high, dropping goal kick. Solve to the
  * first bounce, using the pitch conditions rather than the eventual roll. */
-export function longGoalKick(fromX:number, fromZ:number, toX:number, toZ:number, friction=1, wind=0) {
+export function longGoalKick(fromX:number, fromZ:number, toX:number, toZ:number, friction=1, wind=0,
+  puntSkill?:number) {
   const dx=toX-fromX, dz=toZ-fromZ;
   const distance=Math.max(1,Math.hypot(dx,dz));
-  const vy=clamp(10 + distance*.14,13,17.8);
-  const ball = { x:fromX,y:BALL_RADIUS,z:fromZ,vx:0,vy,vz:0,spinX:.85,spinY:0 };
+  // A punt starts above the turf and travels flatter than a dead-ball kick.
+  // Solve the actual first bounce instead of clipping the loft after solving.
+  const vy=puntSkill==null ? clamp(10 + distance*.14,13,17.8)
+    : clamp(6.4+distance*.17-1.5*puntSkill,6,15);
+  const ball = { x:fromX,y:puntSkill==null ? BALL_RADIUS : .28,z:fromZ,vx:0,vy,vz:0,
+    spinX:Math.min(.85,vy/10),spinY:0 };
   let speed=solvePassGroundSpeed(distance,vy,"long",2.4);
   let angle=Math.atan2(dz,dx);
   for(let i=0;i<5;i++) {

@@ -1,3 +1,4 @@
+import { breakAim, counterOutlet, distributionBall, distributionRead, releaseQuality, releaseTime, throwRange, type ReleaseKind } from "./ai/KeeperDistribution";
 import { claimBallHeight } from "./ai/KeeperCross";
 import { boxMeeting, boxTargetScore } from "./ai/BoxMovement";
 import { advanceSkill, startSkill } from "./players/SkillMove";
@@ -1786,6 +1787,7 @@ export class Match {
       this.ball.x = gk.x + fx * reach;
       this.ball.z = gk.z + fz * reach + (gk.smothering ? 0 : gk.diveDirZ * .91 * (1-upright));
       this.ball.y = gk.keeperAtFeet ? BALL_RADIUS : gk.claimJump?.caught ? claimBallHeight(gk) : .27 + .81 * upright;
+      if (gk.distribution) this.positionKeeperRelease(gk);
       this.ball.vx = 0;
       this.ball.vz = 0;
       this.ball.vy = 0;
@@ -2477,7 +2479,11 @@ export class Match {
       this.charging = null;
       this.shotTarget = null;
     }
-    if (this.possessing) { this.possessing.hasBall = false; this.possessing.keeperAtFeet = false; }
+    if (this.possessing) {
+      this.possessing.hasBall = this.possessing.keeperAtFeet = false;
+      this.possessing.distribution=undefined;
+      this.possessing.counterRunnerId=undefined;
+    }
     for (const p of this.allPlayers()) {
       p.hasBall = false;
       p.bodyRead=p.bodyTouch=undefined;
@@ -2857,8 +2863,18 @@ export class Match {
     if (passer.isGK) {
       this.shootCharge = 0;
       if (passer.keeperGrounded || passer.claimJump) return;
+      if (passer.distribution) {
+        this.advanceKeeperRelease(passer,dt);
+        return;
+      }
+      const runner=!passer.keeperAtFeet && this.possessionTime<1.6
+        ? counterOutlet(passer,this.teamOf(passer).players,this.opponentsOf(passer),this.passForbidIds(passer))
+        : undefined;
+      passer.counterRunnerId=runner?.id;
       if (intent.quickPass === -1 && (this.autoplay || userOnBall || passer.side === this.userSide)) {
-        this.puntKeeper(passer, {x:0,z:clamp(passer.z,-8,8)}, true);
+        const aim={x:0,z:clamp(passer.z,-8,8)};
+        if (passer.keeperAtFeet) this.puntKeeper(passer,aim,true);
+        else this.prepareKeeperRelease(passer,"punt",aim,undefined,false,true);
         return;
       }
       if (passer.keeperAtFeet) {
@@ -2878,7 +2894,7 @@ export class Match {
         return;
       }
       if (userOnBall && this.possessionTime < KEEPER_DISTRIBUTE_MAX) return;
-      this.thinkKeeperDistribution(passer, dt);
+      this.thinkKeeperDistribution(passer,runner);
       return;
     }
     if (!userOnBall) {
@@ -3574,130 +3590,115 @@ export class Match {
     this.executePass(kicker, target, fake, "short", dir);
   }
 
-  /** User-controlled release from the hands: roll / throw / kick / punt. */
-  private handleUserKeeperRelease(gk: Player, intent: InputIntent): void {
-    this.faceKeeperToPlay(gk);
-    const dir = this.aimDir(intent, gk);
-    const wantPunt = intent.loftedPass || intent.shoot || intent.through;
-    if (wantPunt) {
-      this.puntKeeper(gk, { x: gk.x + gk.attackSign * (38 + Math.min(1.1, intent.passHold) * 10),
-        z: clamp(dir.z * 22, -22, 22) });
-      return;
-    }
-    const forbid = this.passForbidIds(gk);
-    const throwOut = intent.pass && intent.passHold >= .22;
-    const teammates = this.teamOf(gk).players.filter(p => !p.sentOff &&
-      (!throwOut || gk.distTo(p.x,p.z) <= 30));
-    const target =
-      choosePassTarget(
-        gk,
-        teammates,
-        this.opponentsOf(gk),
-        this.ball,
-        dir.x || gk.attackSign,
-        dir.z,
-        intent.cross ? "long" : "short",
-        { forbidIds: forbid, style: "buildup" },
-      ) ?? chooseKeeperOutlet(gk, teammates, this.opponentsOf(gk), forbid);
-    if (!target) {
-      this.puntKeeper(gk, { x: gk.x + gk.attackSign * 36, z: clamp(dir.z * 16, -18, 18) });
-      return;
-    }
-    const dist = gk.distTo(target.x, target.z);
-    const delivery = throwOut ? "throw" : keeperPassDelivery(dist, this.pressure);
-    gk.facing = Math.atan2(target.x - gk.x, target.z - gk.z);
-    if (delivery === "roll" || delivery === "throw") {
-      this.executeKeeperHandRelease(gk, target, delivery);
-      return;
-    }
-    const passType: PassType = dist > 18 ? "long" : "short";
-    const passHold = idealPassHold01(passType, dist, {
-      composure: gk.attrs.composure ?? 70,
-      pressure: this.pressure,
-      tempo: 1,
-    });
-    const fake = {
-      moveX: dir.x,
-      moveZ: dir.z,
-      aimX: dir.x,
-      aimY: 0,
-      passHold,
-      pass: true,
-      shootHold: 0,
-    } as InputIntent;
-    this.executePass(gk, target, fake, passType, normalize2(target.x - gk.x, target.z - gk.z));
-    gk.handRelease = false;
-    gk.kickTimer = 0.95;
+  private prepareKeeperRelease(k:Player,kind:ReleaseKind,aim:{x:number;z:number;targetId?:string},
+    target?:Player,counter=false,halfway=false):void {
+    const yaw=Math.atan2(aim.x-k.x,aim.z-k.z)-k.facing;
+    const turn=Math.abs(Math.atan2(Math.sin(yaw),Math.cos(yaw)));
+    k.distribution={kind,x:aim.x,z:aim.z,targetId:target?.id ?? aim.targetId,counter,halfway,
+      age:0,duration:releaseTime(k,kind,turn)};
+    k.counterRunnerId=counter ? target?.id : undefined;
+    k.kickSwingRight=k.preferredFoot!=="L";
+    k.vx=k.vz=0;
   }
 
-  private thinkKeeperDistribution(gk: Player, dt: number): void {
-    gk.vx = 0;
-    gk.vz = 0;
-    gk.runTargetX = gk.x;
-    gk.runTargetZ = gk.z;
-    this.faceKeeperToPlay(gk);
-    const decided = decideKeeperDistribution({
-      gk,
-      teammates: this.teamOf(gk).players,
-      opponents: this.opponentsOf(gk),
-      possessionTime: this.possessionTime,
-      pressure: this.pressure,
-      skipIds: this.passForbidIds(gk),
-    });
-    if (decided.action === "wait") return;
-    if (decided.action === "pass") {
-      const aim = keeperOutletAimPoint(decided.target);
-      const dir = normalize2(aim.x - gk.x, aim.z - gk.z);
-      gk.facing = Math.atan2(dir.x, dir.z);
-      const dist = gk.distTo(aim.x, aim.z);
-      if (decided.delivery === "roll" || decided.delivery === "throw") {
-        this.executeKeeperHandRelease(gk, decided.target, decided.delivery);
-        return;
-      }
-      const passType: PassType = dist > 18 ? "long" : "short";
-      const passHold = idealPassHold01(passType, dist, {
-        composure: gk.attrs.composure ?? 70,
-        pressure: this.pressure,
-        tempo: 1,
-      });
-      const fake = {
-        moveX: dir.x,
-        moveZ: dir.z,
-        aimX: dir.x,
-        aimY: 0,
-        passHold,
-        pass: true,
-        shootHold: 0,
-      } as InputIntent;
-      this.executePass(gk, decided.target, fake, passType, dir);
-      this.passTargetId = decided.target.id;
-      this.longPassLanding = { x: aim.x, z: aim.z };
-      gk.handRelease = false;
-      gk.kickTimer = 0.95;
+  private positionKeeperRelease(k:Player):void {
+    const pose=distributionBall(k.distribution!);
+    const fx=Math.sin(k.facing),fz=Math.cos(k.facing);
+    const side=pose.side*(k.distribution!.kind==="punt" && !k.kickSwingRight ? -1 : 1);
+    this.ball.x=k.x+pose.forward*fx+side*fz;
+    this.ball.z=k.z+pose.forward*fz-side*fx;
+    this.ball.y=pose.y;
+  }
+
+  private advanceKeeperRelease(k:Player,dt:number):void {
+    const r=k.distribution!;
+    r.age+=dt;
+    const target=r.targetId ? this.playerById(r.targetId) : undefined;
+    const aim=target && r.counter ? breakAim(k,target,r.kind)
+      : target && r.kind!=="punt" ? keeperOutletAimPoint(target) : r;
+    k.facing=lerpAngle(k.facing,Math.atan2(aim.x-k.x,aim.z-k.z),Math.min(1,dt/Math.max(dt,r.duration-r.age)));
+    // Recheck the lane until the arm starts its final swing or the ball
+    // drops away from the gloves. After that, a late interception is live.
+    const automatic=this.autoplay || k.side!==this.userSide;
+    const canCancel=r.kind==="punt" ? r.duration-r.age>.34 : r.age<.55*r.duration;
+    if (canCancel && r.counter && automatic && target && (target.sentOff || target.prone || offsideDepthM(target,k.x,this.opponentsOf(k))>0 ||
+        this.opponentsOf(k).some(p=>!p.sentOff && p.distTo(target.x,target.z)<2.2) ||
+        passingLaneQuality(k,aim.x,aim.z,this.opponentsOf(k),.45)<.42)) {
+      k.distribution=undefined;
+      k.counterRunnerId=undefined;
       return;
     }
-    this.puntKeeper(gk,decided);
-    void dt;
+    if (r.age<r.duration) return;
+    this.positionKeeperRelease(k);
+    if (r.kind==="punt" || !target) this.puntKeeper(k,{x:aim.x,z:aim.z,targetId:target?.id},r.halfway);
+    else this.executeKeeperHandRelease(k,target,r.kind,aim);
+    if (r.counter && target && this.passTargetId===target.id) this.throughRunner=target;
+  }
+
+  /** A tap finds nearby feet. Hold for a throw or use loft/shoot for a punt. */
+  private handleUserKeeperRelease(gk: Player, intent: InputIntent): void {
+    const dir=this.aimDir(intent,gk);
+    if (intent.loftedPass || intent.shoot || intent.through) {
+      this.prepareKeeperRelease(gk,"punt",{x:gk.x+gk.attackSign*(38+Math.min(1.1,intent.passHold)*10),
+        z:clamp(dir.z*22,-22,22)});
+      return;
+    }
+    const forbid=this.passForbidIds(gk);
+    const throwOut=intent.pass && intent.passHold>=.22;
+    const teammates=this.teamOf(gk).players.filter(p=>!p.sentOff && (!throwOut || gk.distTo(p.x,p.z)<=30));
+    const opponents=this.opponentsOf(gk);
+    const target=choosePassTarget(gk,teammates,opponents,this.ball,dir.x || gk.attackSign,dir.z,
+      intent.cross ? "long" : "short",{forbidIds:forbid,style:"buildup"})
+      ?? chooseKeeperOutlet(gk,teammates,opponents,forbid);
+    if (!target) {
+      this.prepareKeeperRelease(gk,"punt",{x:gk.x+gk.attackSign*36,z:clamp(dir.z*16,-18,18)});
+      return;
+    }
+    const delivery=throwOut ? "throw" : keeperPassDelivery(gk.distTo(target.x,target.z),this.pressure);
+    this.prepareKeeperRelease(gk,delivery==="kick" ? "punt" : delivery,target,target,
+      target.id===gk.counterRunnerId && target.vx*gk.attackSign>1);
+  }
+
+  private thinkKeeperDistribution(gk: Player, runner?:Player): void {
+    gk.vx=gk.vz=0;
+    gk.runTargetX=gk.x;
+    gk.runTargetZ=gk.z;
+    if (runner) {
+      const read=distributionRead(gk);
+      const delay=.18+.55*(1-read)+this.pressure*.24*(1-stat01(gk.attrs.composure));
+      if (this.possessionTime<delay) return;
+      const dist=gk.distTo(runner.x,runner.z);
+      const kind=dist<14 ? "roll" : dist<=throwRange(gk) ? "throw" : "punt";
+      this.prepareKeeperRelease(gk,kind,runner,runner,true);
+      return;
+    }
+    const decided=decideKeeperDistribution({
+      gk,teammates:this.teamOf(gk).players,opponents:this.opponentsOf(gk),
+      possessionTime:this.possessionTime,pressure:this.pressure,skipIds:this.passForbidIds(gk),
+    });
+    if (decided.action==="wait") return;
+    if (decided.action==="punt") this.prepareKeeperRelease(gk,"punt",decided);
+    else this.prepareKeeperRelease(gk,decided.delivery==="kick" ? "punt" : decided.delivery,decided.target,decided.target);
   }
 
   private puntKeeper(gk: Player, decided: {x:number; z:number; targetId?:string|null}, halfway = false): void {
     if (!halfway) {
       const range = 33 + 20 * stat01(gk.attrs.gkKicking ?? gk.attrs.longPassing);
       const scale = Math.min(1, range / Math.max(1, gk.distTo(decided.x, decided.z)));
-      if (scale < 1) decided = { x:gk.x + (decided.x-gk.x)*scale, z:gk.z + (decided.z-gk.z)*scale };
+      if (scale < 1) decided = { ...decided, x:gk.x + (decided.x-gk.x)*scale, z:gk.z + (decided.z-gk.z)*scale };
     }
     const dx = decided.x - this.ball.x;
     const dz = decided.z - this.ball.z;
     gk.facing = Math.atan2(dx, dz);
     // Drop from the hands then clear — solver aims the landing; keep impulse at real punt carry.
-    const kick = passKickVector(this.ball.x, this.ball.z, decided.x, decided.z, "long");
+    const kick = halfway ? passKickVector(this.ball.x,this.ball.z,decided.x,decided.z,"long")
+      : longGoalKick(this.ball.x,this.ball.z,decided.x,decided.z,this.tuning.ballFrictionMultiplier,
+          this.env.windZ,releaseQuality(gk,"punt"));
     this.ball.y = 0.28;
     this.recordOffsidePhase(gk);
-    if (halfway) kickBall(this.ball,kick.vx,kick.vz,kick.vy);
-    else kickBall(this.ball, kick.vx * 0.97, kick.vz * 0.97, Math.min(Math.max(kick.vy, 5.2), 6.6));
+    kickBall(this.ball,kick.vx,kick.vz,kick.vy);
     this.clearOwner();
     gk.handRelease = false;
-    gk.kickTimer = 0.95;
     this.ball.lastTouchId = gk.id;
     this.ball.lastTouchSide = gk.side;
     this.ballState = "loose";
@@ -3707,13 +3708,14 @@ export class Match {
     this.stats.passes += 1;
     this.stats.longPasses += 1;
     this.pendingPassFrom = gk.id;
-    if (halfway) gk.strike(.75);
+    this.assistCandidate=gk.id;
+    gk.strike(halfway ? .75 : .64,"loft",.94);
   }
 
   /** Roll or throw from the hands after a claim. */
-  private executeKeeperHandRelease(gk: Player, target: Player, delivery: "throw" | "roll"): void {
-    const aim = keeperOutletAimPoint(target);
-    const releaseSkill = stat01(.6 * (gk.attrs.gkHandling ?? gk.attrs.control) + .4 * gk.attrs.passing);
+  private executeKeeperHandRelease(gk: Player, target: Player, delivery: "throw" | "roll",
+    aim=keeperOutletAimPoint(target)): void {
+    const releaseSkill=releaseQuality(gk,delivery);
     const impulse = keeperHandReleaseVector(
       this.ball.x,
       this.ball.z,

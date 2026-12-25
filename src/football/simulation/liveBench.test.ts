@@ -2819,6 +2819,93 @@ describe("watching a live fixture", () => {
     } finally { m.dispose(); }
   });
 
+  it.each(["home","away"] as const)("starts a %s counter before the defence resets",async side=>{
+    const m=await watchFixture();
+    try {
+      m.startPlay();
+      m.state=FootballState.AUTOPLAY;
+      const k=m[side].gk(),dir=k.attackSign;
+      const team=m[side].players,other=m[side==="home"?"away":"home"].players;
+      const runner=team.find(p=>p.slot==="RB")!;
+      for(const p of team) Object.assign(p,{x:-38*dir,z:-12,kickTimer:0,vx:0,vz:0});
+      for(const [i,p] of other.entries()) {
+        Object.assign(p,{x:(i<6 ? -32 : 12)*dir,z:-16+i*.35,vx:0,vz:0});
+      }
+      Object.assign(k,{x:-47*dir,z:0,attrs:{...k.attrs,vision:95,reactions:95,composure:95,gkHandling:95}});
+      Object.assign(runner,{x:-34*dir,z:12,vx:4*dir,facing:dir*Math.PI/2});
+      m.ball.reset(k.x,k.z);
+      m["takePossession"](k,false,true);
+      let prepared=false;
+      for(let i=0;i<55 && m.possessing===k;i++){
+        m.update(1/60,new InputIntent());
+        if(k.distribution?.counter){
+          expect(k.distribution.targetId).toBe(runner.id);
+          expect(m.ball.ownerId).toBe(k.id);
+          expect((runner.desiredX-runner.x)*dir).toBeGreaterThan(1);
+          prepared=true;
+        }
+      }
+      expect(prepared).toBe(true);
+      expect(k.handThrow).toBe(true);
+      expect(m.passTargetId).toBe(runner.id);
+      expect(m["throughRunner"]).toBe(runner);
+      expect((m.longPassLanding!.x-runner.x)*dir).toBeGreaterThan(1);
+      expect(m.ball.vx*dir).toBeGreaterThan(5);
+      for(let i=0;i<160 && !m.possessing;i++) m.update(1/60,new InputIntent());
+      expect(m.possessing?.id).toBe(runner.id);
+    } finally {m.dispose();}
+  });
+
+  it("can cancel an early throw but cannot recall it during the final swing",async()=>{
+    const m=await watchFixture();
+    try {
+      m.startPlay();
+      m.state=FootballState.AUTOPLAY;
+      const k=m.home.gk(),runner=m.home.players[4]!;
+      Object.assign(k,{x:-47,z:0});
+      Object.assign(runner,{x:-30,z:10,vx:5});
+      m.ball.reset(k.x,k.z);
+      m["takePossession"](k,false,true);
+      const prepare=()=>m["prepareKeeperRelease"](k,"throw",runner,runner,true);
+      prepare();
+      Object.assign(m.away.players[9]!,{x:-30,z:11});
+      m["handleActions"](new InputIntent(),1/60);
+      expect(k.distribution).toBeUndefined();
+      expect(m.possessing).toBe(k);
+      prepare();
+      k.distribution!.age=k.distribution!.duration-.01;
+      m["handleActions"](new InputIntent(),1/60);
+      expect(m.possessing).toBeNull();
+      expect(m.passTargetId).toBe(runner.id);
+    } finally {m.dispose();}
+  });
+
+  it("drops a punt onto the preferred boot before releasing once",async()=>{
+    const m=await watchFixture();
+    try {
+      m.startPlay();
+      m.state=FootballState.PLAYING;
+      m.autoplay=false;
+      const k=m.home.gk();
+      Object.assign(k,{x:-47,z:0,preferredFoot:"L"});
+      m.ball.reset(k.x,k.z);
+      m["takePossession"](k,false,true);
+      const passes=m.stats.passes;
+      let low=2;
+      for(let i=0;i<50 && m.possessing===k;i++){
+        m.update(1/60,Object.assign(new InputIntent(),{shoot:i===0}));
+        if(m.possessing===k) low=Math.min(low,m.ball.y);
+      }
+      expect(low).toBeLessThan(.5);
+      expect(k.kickSwingRight).toBe(false);
+      expect(k.kickDuration).toBeGreaterThan(0);
+      expect(m.stats.passes).toBe(passes+1);
+      const path=motionCopy(m.ball);
+      for(let i=0;i<200 && path.y>.11;i++) stepBall(path,1/60,m["tuning"].ballFrictionMultiplier,m["env"].windZ);
+      expect(Math.abs(path.x-m.longPassLanding!.x)).toBeLessThan(1);
+    } finally {m.dispose();}
+  });
+
   it("limits punt range according to keeper kicking", async () => {
     const m = await watchFixture();
     try {
@@ -2856,6 +2943,9 @@ describe("watching a live fixture", () => {
       m["handleActions"](Object.assign(new InputIntent(),{passHeld:true, passHold:hold}),1/60);
       expect(m.possessing).toBe(k);
       m["handleActions"](Object.assign(new InputIntent(),{pass:true, passHold:hold}),1/60);
+      expect(m.possessing).toBe(k);
+      expect(k.distribution?.kind).toBe(hold>=.22 ? "throw" : "roll");
+      for(let i=0;i<36 && m.possessing;i++) m["handleActions"](new InputIntent(),1/60);
       expect(k.handRelease).toBe(true);
       expect(k.handThrow).toBe(hold >= .22);
       expect(m.ball.y).toBeCloseTo(hold >= .22 ? 1.68 : .25);
