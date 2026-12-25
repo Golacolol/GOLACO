@@ -13,6 +13,8 @@ export interface SupportRun {
   duration?: number;
   delay?: number;
   startX?: number;
+  scanIn?: number;
+  adjusted?: boolean;
 }
 
 // Score both the receiving pocket and the route to it. Avoid sending two
@@ -43,6 +45,42 @@ function blocked(p:Player,x:number,z:number,them:Player[],horizon:number) {
   });
 }
 
+/** Read the passing shoulder and the space beyond it. Turning away from
+ * the passer, or running tired, makes the second look less reliable. */
+function runRead(p:Player,carrier:Player) {
+  const a=p.attrs;
+  const yaw=p.facing+p.lookYaw;
+  const sight=((carrier.x-p.x)*Math.sin(yaw)+(carrier.z-p.z)*Math.cos(yaw))/
+    Math.max(.1,p.distTo(carrier.x,carrier.z));
+  const skill=(.46*(a.attackingAwareness??a.vision)+.24*(a.reactions??a.composure)+
+    .18*a.vision+.12*(a.concentration??a.composure))/100;
+  return skill*(.76+.24*p.energy.value)*(1-.2*clamp(-sight,0,1));
+}
+
+// Make one measured correction to an existing run. Keep depth and the
+// original clock so changing lanes cannot restart a burst or bypass offside.
+function rescan(p:Player,run:SupportRun,carrier:Player,us:Player[],them:Player[],dt:number) {
+  if(run.adjusted || run.kind==="check" || run.remaining<.42 || p.distTo(run.x,run.z)<3) return;
+  run.scanIn=(run.scanIn??0)-dt;
+  if(run.scanIn>0) return;
+  const read=runRead(p,carrier);
+  run.scanIn=.48-.32*read;
+  const horizon=Math.min(run.remaining,.23+.69*read);
+  const crowded=(o:Player)=>!o.sentOff &&
+    Math.hypot(run.x-o.x-horizon*o.vx,run.z-o.z-horizon*o.vz)<2.3+read;
+  if(!them.some(crowded) && !us.some(o=>o!==p && o!==carrier && crowded(o))) return;
+  let best=space(carrier,p,run.x,run.z,us,them,horizon)+1;
+  let lane=run.z;
+  for(const side of [-1,1]){
+    const z=run.z+side*(2.6+2*read);
+    if(Math.abs(z)>HALF_WIDTH-2.5 || (run.kind==="overlap" && Math.abs(z)<=Math.abs(carrier.z)) ||
+      (run.kind==="underlap" && Math.abs(z)>=Math.abs(carrier.z))) continue;
+    const score=space(carrier,p,run.x,z,us,them,horizon)-.7*(1-alignment(p,run.x,z));
+    if(score>best && !blocked(p,run.x,z,them,horizon)) { best=score; lane=z; }
+  }
+  if(lane!==run.z) {run.z=lane;run.adjusted=true;}
+}
+
 function findChannel(us:Player[],them:Player[],carrier:Player,ready:(p:Player)=>boolean,maxDepth:number) {
   const dir=carrier.attackSign;
   let best=5;
@@ -51,7 +89,7 @@ function findChannel(us:Player[],them:Player[],carrier:Player,ready:(p:Player)=>
     const ahead=(p.x-carrier.x)*dir;
     if (!ready(p) || ahead<1 || ahead>20 || !["CF","AM","W","WM"].includes(classifyFootballRole(p))) continue;
     const a=p.attrs;
-    const read=((a.attackingAwareness ?? a.vision)*.55+(a.reactions ?? a.vision)*.3+a.vision*.15)/100;
+    const read=runRead(p,carrier);
     const burst=((a.acceleration ?? a.pace)+a.pace)/200;
     // A forward already on the last shoulder can move laterally to stay
     // available. Score the space beyond the line, then hold until release.
@@ -92,24 +130,30 @@ export function coordinateRuns(us:Player[], them:Player[], carrier:Player|null, 
     const wait=Math.min(dt,run.delay ?? 0);
     run.delay=(run.delay ?? 0)-wait;
     run.remaining-=dt-wait;
-    if (run.carrierId!==carrier?.id || p.sentOff || p.sliding || skipped.has(p.id) ||
+    if (!carrier || run.carrierId!==carrier.id || p.sentOff || p.sliding || p.prone || p.getUpTimer || skipped.has(p.id) ||
         p.slideRecoverTimer>0 || p.stumble>0 || run.remaining<=0 ||
         (run.kind==="channel" && blocked(p,run.x,run.z,them,Math.min(.8,run.remaining))) || them.some(o=>!o.sentOff && o.distTo(run.x,run.z)<1.5)) {
       p.supportRun=null;
-    } else active=true;
+    } else {
+      rescan(p,run,carrier,us,them,dt);
+      active=true;
+    }
   }
   if (!carrier || carrier.isGK || active || (carrier.runScan-=dt)>0) return;
-  carrier.runScan=.28;
+  carrier.runScan=.44-.24*(.6*carrier.attrs.vision+.4*(carrier.attrs.reactions??carrier.attrs.composure))/100;
   const dir=carrier.attackSign, depth=carrier.x*dir;
   if (depth < -12 || depth>34 || line<depth+5) return;
-  const ready = (p:Player)=>p!==carrier && !p.sentOff && !p.celebrating && !p.sliding &&
+  const ready = (p:Player)=>p!==carrier && !p.sentOff && !p.celebrating && !p.sliding && !p.prone && !p.getUpTimer &&
     p.slideRecoverTimer<=0 && p.stumble<=0 && !skipped.has(p.id) && !p.followPass && p.giveAndGoTimer<=.3 &&
     p.energy.value>.3 && p.x*dir<=line+.2;
   const maxDepth=Math.min(line-1.4,HALF_LENGTH-5);
   let best=1.5;
   let runner:Player|undefined, lane=0;
   const setRun=(p:Player,kind:SupportRun["kind"],tx:number,z:number)=>{
-    p.supportRun={carrierId:carrier.id,kind,x:tx,z,remaining:1.9};
+    const read=runRead(p,carrier);
+    const turn=(1-alignment(p,tx,z))*.5;
+    const delay=kind==="check" ? 0 : (.24*(1-read)+.15*turn+.32*carrier.firstTouchTimer);
+    p.supportRun={carrierId:carrier.id,kind,x:tx,z,remaining:1.9,delay};
   };
   if (Math.abs(carrier.z)>=15) {
     const side=Math.sign(carrier.z);
@@ -119,7 +163,7 @@ export function coordinateRuns(us:Player[], them:Player[], carrier:Player|null, 
           p.distTo(carrier.x,carrier.z)>17 || (x-p.x)*dir<4) continue;
       for (const z of [carrier.z+side*6,carrier.z-side*8]) {
         if (Math.abs(z)>HALF_WIDTH-2.5) continue;
-        const score=space(carrier,p,x,z,us,them);
+        const score=space(carrier,p,x,z,us,them)+runRead(p,carrier)+.45*alignment(p,x,z);
         if (score>best) { best=score; runner=p; lane=z; }
       }
     }
@@ -182,7 +226,9 @@ export function runTarget(p:Player, line:number, carrier?:Player, step=0) {
   }
   // Drift across the line first, then bend forward as the passer opens up.
   const preparing=(run.delay ?? 0)>0;
-  const depth=preparing ? run.startX ?? p.x : run.x;
+  // A supporting midfielder or full-back can jog into the lane before
+  // accelerating. Only the last-line runner holds depth for the release.
+  const depth=preparing && run.kind==="channel" ? run.startX ?? p.x : run.x;
   const z=preparing ? p.z+clamp(run.z-p.z,-1.6,1.6) : run.z;
   const checking=!!bend && line-buffer-p.x*dir<1.2;
   return {x:dir*Math.min(depth*dir,line-buffer),z,checking};

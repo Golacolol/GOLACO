@@ -19,6 +19,7 @@ import {
   awareness01,
   assignCentreBacks,
   pickUpRuns,
+  observeRunner,
   trackForward,
   markingStance,
   blockLineDepth,
@@ -310,12 +311,7 @@ export function updateTeamAI(
     skipIds,closerIds,dt);
   const marks = tracking ? assignCentreBacks(available, them, liveLine, ball, flight) : null;
   if (marks) pickUpRuns(marks,us.filter(p=>!skipIds.has(p.id) && !closerIds.has(p.id)),them,liveLine,ball,flight);
-  for (const p of us) {
-    const marked=marks?.get(p);
-    p.runnerMemory=!marked ? 0 : marked.vx*towardsGoal>2.6
-      ? .22+.52*awareness01(p) : Math.max(0,p.runnerMemory-dt);
-    p.trackedRunnerId=marked?.id ?? null;
-  }
+  for (const p of us) observeRunner(p,marks?.get(p),dt);
   marks?.forEach(p => markedIds.add(p.id));
   const openPlay = !extras?.kickOff && !extras?.keeperHold && !extras?.setPiece && !defending;
   const legalDepth = Math.max(0,line,ball.x*attackSign);
@@ -1090,8 +1086,9 @@ export function updateTeamAI(
     // A player still tracking back needs to check, plant and reverse first.
     const redirect=response && (defending ? -1 : 1)*dx*attackSign>1;
     const launch=lineMove?.drive ?? burst?.drive ?? (redirect ? response.drive : 1);
+    const gathering=run && (p.supportRun?.delay??0)>0;
     const opening = p.hasBall && (p.switchTarget ?? p.wingMove?.opening);
-    const preparing = opening || timedRun?.checking || (boxLane && !boxRun) || (run && (p.supportRun?.delay ?? 0)>0) || launch<.35;
+    const preparing = opening || timedRun?.checking || (boxLane && !boxRun) || gathering || launch<.35;
     movePlayer(p, dt, dx, dz, !preparing && (wantSprint || fbLag > 10 || !!(p.hasBall && p.wingMove?.outside && !p.skillMove && energyOk)), shield || jockey, {
       // Open the hips towards the channel while the head watches the ball.
       facingHints: opening ? [{dirX:opening.x-p.x,dirZ:opening.z-p.z,priority:70}]
@@ -1107,7 +1104,7 @@ export function updateTeamAI(
       ...moveEx,
       accelMul: (moveEx.accelMul ?? 1) * (.32+.68*launch) * (fbLag > 8 ? 1.65 : fbOverlap ? 1.35 : 1),
       speedMul:
-        (moveEx.speedMul ?? 1) * (opening ? .42 : 1) *
+        (moveEx.speedMul ?? 1) * (opening ? .42 : gathering ? .7 : 1) *
         (!p.hasBall && !closerIds.has(p.id) ? clamp(dist / 4, 0.28, 1) : 1) *
         (fbCatch > 1
           ? fbCatch

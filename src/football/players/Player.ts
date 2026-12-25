@@ -229,6 +229,7 @@ export class Player {
   runScan = 0;
   trackedRunnerId: string | null = null;
   runnerMemory = 0;
+  runnerMotion?: {vx:number;vz:number};
   lineCall?: import("../ai/BackLine").LineCall;
   runTargetX = 0;
   runTargetZ = 0;

@@ -717,3 +717,25 @@ describe("playing out under pressure", () => {
     expect(exit()).toBeUndefined();
   });
 });
+
+it.each([-1,1])("adjusts once for a teammate arriving in the receiving lane towards end %i",dir=>{
+  const passer=make("pass",2*dir,0,"CM"),nine=make("nine",11*dir,0,"ST"),mate=make("mate",21*dir,11,"CM");
+  passer.attackSign=nine.attackSign=mate.attackSign=dir;
+  nine.facing=-dir*Math.PI/2;
+  mate.vz=-5;
+  const tick=()=>coordinateRuns([passer,nine,mate],[],passer,new Set(),24,1/60);
+  function plan(skill:number){
+    Object.assign(nine,{attrs:{...attrs,vision:skill,reactions:skill,attackingAwareness:skill,concentration:skill}});
+    nine.supportRun={kind:"channel",carrierId:passer.id,x:21*dir,z:5,remaining:1.6};
+    tick();
+    return nine.supportRun.z;
+  }
+  expect(plan(38)).toBe(5);
+  const lane=plan(94);
+  expect(lane).toBeLessThan(5);
+  expect(nine.supportRun!.remaining).toBeCloseTo(1.6-1/60);
+  mate.z=lane;
+  for(let i=0;i<24;i++) tick();
+  expect(nine.supportRun!.z).toBe(lane);
+  expect(runTarget(nine,18,passer).x*dir).toBeLessThan(18);
+});

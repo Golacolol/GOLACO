@@ -29,6 +29,14 @@ export function updateAttention(p: Player, ball: Ball, carrier: Player | null,
         tz = lerp(dz/distance,(o.z-p.z)/Math.max(.1,d),glance);
       }
     }
+    // Glance into the intended lane before accelerating and then look
+    // back to the passer. Do not override an incoming reception.
+    if(attack && run && !target && distance>3 && (run.delay??0)>0){
+      const gap=Math.max(.1,p.distTo(run.x,run.z));
+      const check=clamp((run.delay??0)*5,0,.85);
+      tx=lerp(dx/distance,(run.x-p.x)/gap,check);
+      tz=lerp(dz/distance,(run.z-p.z)/gap,check);
+    }
     // A tracking defender alternates between the assigned runner and the
     // carrier, even when another attacker is closer.
     const runner = p.trackedRunnerId && opponents.find(o=>o.id===p.trackedRunnerId);

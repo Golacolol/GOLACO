@@ -19,7 +19,7 @@ import { reactionDelay, readPlay, scanReception, tendencies } from "./PlayerPerc
 import { updateTeamAI } from "./TeamAI";
 import { interceptCandidate } from "./PassingAI";
 import { recoveryRun } from "./LooseBall";
-import { assignCentreBacks, markingStance, trackForward } from "./DefensiveAI";
+import { assignCentreBacks, markingStance, trackForward, observeRunner, pickUpRuns } from "./DefensiveAI";
 
 function player(id:string,x:number,z:number,skill=70,slot="CM",side:"home"|"away"="home") {
   const p = new Player({id,name:id,displayName:id,shirtNumber:8,position:"CM",slot,side,overall:70,
@@ -530,4 +530,62 @@ it("requires a planted striker with a genuine shooting lane around cover",()=>{
   expect(exposedFinish(p,[k,d],.6)).toBeUndefined();
   p.facing=-Math.PI/2;
   expect(exposedFinish(p,[k],.6)).toBeUndefined();
+});
+
+it.each([30,60,120])("reads a change of direction from the last visible stride at %i Hz",hz=>{
+  const runner=player("wing",20,14,80,"RW");
+  const ball=Object.assign(new Ball(),{x:10,z:14});
+  function response(skill:number,blind=false){
+    const back=player("back",22,14,skill,"LB","away");
+    back.facing=-Math.PI/2;
+    runner.vx=4; runner.vz=4;
+    for(let i=0;i<hz;i++) observeRunner(back,runner,1/hz);
+    if(blind) back.facing=Math.PI/2;
+    runner.vz=-4;
+    for(let i=0;i<hz/10;i++) observeRunner(back,runner,1/hz);
+    const lateral=trackForward(back,runner,ball,22).z;
+    const other=player("second",21,13,80,"ST");
+    observeRunner(back,other,1/hz);
+    expect(back.runnerMotion?.vz).toBe(0);
+    expect(back.runnerMemory).toBe(0);
+    observeRunner(back,undefined,1/hz);
+    expect(back.runnerMotion).toBeUndefined();
+    return lateral;
+  }
+  expect(response(94)).toBeLessThan(response(94,true));
+  expect(response(94)).toBeLessThan(response(42));
+});
+
+it.each([-1,1])("spots a wide player starting to cut inside on flank %i",side=>{
+  const runner=player("wing",18,17*side,85,"RW");
+  runner.vx=1.6;runner.vz=-3*side;
+  const ball=Object.assign(new Ball(),{x:11,z:10*side});
+  const back=player("back",21,17*side,91,"LB","away");
+  const check=()=>{
+    const marks=new Map<Player,Player>();
+    pickUpRuns(marks,[back],[runner],23,ball);
+    return marks.get(back);
+  };
+  back.facing=Math.PI/2;
+  expect(check()).toBeUndefined();
+  back.facing=-Math.PI/2;
+  expect(check()).toBe(runner);
+  runner.vz=3*side;
+  expect(check()).toBeUndefined();
+  runner.vz=-3*side;
+  back.getUpTimer=.2;
+  expect(check()).toBeUndefined();
+});
+
+it("glances into a planned run before looking back for the delivery",()=>{
+  const carrier=player("carrier",0,-5);
+  const p=player("nine",10,0,88,"ST");
+  p.facing=0;
+  const ball=Object.assign(new Ball(),{x:0,z:-5});
+  p.supportRun={kind:"channel",carrierId:carrier.id,x:19,z:6,remaining:2,delay:.25};
+  updateAttention(p,ball,carrier,[],false,1,.1);
+  expect(p.lookYaw).toBeGreaterThan(0);
+  p.supportRun.delay=0;
+  updateAttention(p,ball,carrier,[],false,1.2,.2);
+  expect(p.lookYaw).toBeLessThan(0);
 });

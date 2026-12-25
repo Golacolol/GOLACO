@@ -97,6 +97,9 @@ export function applyKickOffShape(players: Player[], kicking: boolean): void {
     p.jumpTimer = p.getUpTimer = p.diveTimer = p.throwTimer = p.headerCooldown = p.keeperReadTime = p.keeperAlert = 0;
     p.trackedRunnerId=null;
     p.runnerMemory=0;
+    p.runnerMotion=undefined;
+    p.supportRun=null;
+    p.runScan=0;
     p.skillMove=undefined;
     p.skillStick=undefined;
     p.skillCooldown=0;
