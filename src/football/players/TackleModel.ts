@@ -70,6 +70,15 @@ export function slideTimingQuality(distance: number, windowMul = 1): number {
   return lerp(0.72, 0.08, (distance - sweetMax) / (SLIDE_COMMIT_RANGE - sweetMax + 0.01));
 }
 
+/** Rate the actual contact along the committed line. A toe at the edge of
+ * reach or a ball already under the hips is harder to win cleanly. */
+export function slideContactQuality(start:number, ready:number, extension:number, ahead:number, across:number) {
+  const stretch=clamp((across-.18)/.53,0,1);
+  const jammed=clamp((.4-ahead)/.58,0,1);
+  const contact=.78+.22*clamp(extension,0,1)-.28*stretch-.32*jammed;
+  return clamp(start*(.72+.39*ready)*contact,0,1);
+}
+
 function lerp(a: number, b: number, t: number): number {
   return a + (b - a) * clamp(t, 0, 1);
 }
@@ -185,7 +194,8 @@ export function resolveTackle(ctx: TackleContext): TackleOutcome {
     stat01(ctx.attackerDribbling) * 0.4 +
     stat01(ctx.attackerControl) * 0.35 +
     stat01(ctx.attackerComposure) * 0.25;
-  const timing = ctx.timed ? 1.12 : 0.78;
+  const timingQ = ctx.timingQuality ?? slideTimingQuality(Math.min(ctx.distance, ctx.ballDistance));
+  const timing = ctx.timed ? .91+.21*timingQ : .78;
   const angle = (ctx.angleAlignment + 1) / 2;
   const speedFactor = clamp(ctx.slideSpeed / 14, 0.25, 1);
   const range = clamp(1.15 - Math.min(ctx.distance, ctx.ballDistance), 0, 1);
@@ -198,7 +208,7 @@ export function resolveTackle(ctx: TackleContext): TackleOutcome {
         ctx.fromBehind * 0.22 +
         speedFactor * 0.08 +
         (1 - skill) * 0.16 -
-        (ctx.timed ? 0.16 : 0) +
+        (ctx.timed ? 0.16*timingQ : 0) +
         boundedNoise(0.05),
       0.02,
       0.55,
@@ -226,7 +236,6 @@ export function resolveTackle(ctx: TackleContext): TackleOutcome {
     if (Math.random() < clipChance * 0.55) return "FOUL";
   }
 
-  const timingQ = ctx.timingQuality ?? slideTimingQuality(Math.min(ctx.distance, ctx.ballDistance));
   const score =
     0.2 +
     skill * 0.42 +

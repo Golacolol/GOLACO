@@ -574,3 +574,14 @@ it.each([-1,1])("loads the outside leg and looks into the close turn on side %i"
   expect(rig.head.rotation.y*side).toBeGreaterThan(.1);
   expect(rig[side>0?"leftArm":"rightArm"].rotation.z*side).toBeLessThan(-.25);
 });
+
+it.each([-1,1])("shifts the hips over the braking boot on jockey side %i",side=>{
+  const p=kitPlayer(false,"#125839");
+  Object.assign(p,{facing:0,jockeying:true,vx:side*1.8,
+    plant:{x:p.x+side*.19,z:p.z,foot:side,cut:-side,load:1,age:.05,duration:.15,defensive:true}});
+  updatePlayerAnimation(p,1/60,0);
+  const rig=p.mesh!.userData.rig;
+  expect(rig.bodyRoot.position.x*side).toBeGreaterThan(.03);
+  expect(rig.bodyRoot.position.y).toBeLessThan(-.08);
+  expect(rig[side>0?"rightCalf":"leftCalf"].rotation.x).toBeGreaterThan(.55);
+});

@@ -828,6 +828,14 @@ export function applyStudioMotion(p,r,dt){
     return
   }
   if(p.jockeying||p.gait==='IDLE'){
+    if(p.jockeying && !p.hasBall && p.plant?.defensive){
+      const shift=p.plant.foot*p.plant.load
+      r.bodyRoot.position.x+=.045*shift
+      r.torso.rotation.z-=.13*shift
+      r.head.rotation.y-=.16*p.plant.cut*p.plant.load
+      plantPose(p,r)
+      return
+    }
     if(p.jockeying && p.hasBall && !p.receiveStep){
       const cut=p.closeExit*(1-Math.abs(p.shieldSide))
       const load=Math.abs(cut)*fr.smoothstep(p.speed,.35,2.6)

@@ -53,6 +53,20 @@ export function challengeStep(p:Player, target:{x:number;z:number}) {
     recovery:clamp(1.22-.36*skill+.28*strain,.86,1.46)};
 }
 
+/** Judge the instant between touches. Read the ball relative to the defender,
+ * so two players running together do not register a fast escaping ball. */
+export function pokeTiming(p:Player, carrier:Player, ball:{x:number;z:number;vx:number;vz:number}) {
+  const dx=ball.x-p.x, dz=ball.z-p.z;
+  const length=Math.max(.1,Math.hypot(dx,dz));
+  const vx=ball.vx-p.vx, vz=ball.vz-p.vz;
+  const escaping=clamp((dx*vx+dz*vz)/(length*5),-1,1);
+  const crossing=clamp(Math.abs(dx*vz-dz*vx)/(length*6),0,1);
+  const exposed=clamp((carrier.distTo(ball.x,ball.z)-.55)/.55,-1,1);
+  const a=p.attrs;
+  const read=stat01(.55*(a.reactions??a.defending)+.45*(a.defensiveAwareness??a.defending));
+  return clamp(.2*exposed-.13*escaping-.32*crossing*(1-.76*read),-.42,.33);
+}
+
 /** Commit along a fixed line. A sprinting defender cannot reverse the slide
  * or steer it after the attacker cuts away. */
 export function slideLine(p:Player, aim:{x:number;z:number}, step:ReturnType<typeof challengeStep>) {

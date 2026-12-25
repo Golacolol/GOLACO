@@ -1,4 +1,4 @@
-import { watchBall, challengeStep, slideLine } from "./DefensiveFootwork";
+import { watchBall, challengeStep, pokeTiming, slideLine } from "./DefensiveFootwork";
 import { chasePull, tickDuel, updatePressPoses } from "./Duel";
 import { kickingRight, prepareKick, strikeSetup, weakFootCost } from "./KickTechnique";
 import { Ball } from "../ball/Ball";
@@ -16,6 +16,7 @@ import {
   resolveTackle,
   shouldAiAttemptTackle,
   shouldAiSlideTackle,
+  slideContactQuality,
   tacklingStat,
 } from "./TackleModel";
 import { PlayerEnergy } from "./PlayerEnergy";
@@ -635,5 +636,47 @@ describe("plant and release",()=>{
     expect(redirect(50,18).cost).toBeGreaterThan(redirect(50,2).cost);
     expect(redirect(90,18).cost).toBeLessThan(redirect(50,18).cost);
     expect(redirect(90,18).backlift).toBeLessThan(redirect(90,2).backlift);
+  });
+});
+
+describe("defensive weight transfer and timing",()=>{
+  it.each([30,60,120])("brakes on the outside foot then releases it at %i Hz",hz=>{
+    for(const side of [-1,1]){
+      const p=make("cb",0,0,"home");
+      p.facing=0;
+      p.vx=2.5*side;
+      const shuffle=()=>movePlayer(p,1/hz,-side,0,false,true,{facingHints:[watchBall(p,{x:0,z:9})]});
+      shuffle();
+      expect(p.plant).toMatchObject({defensive:true,foot:side});
+      const anchor=p.plant!.x;
+      shuffle();
+      expect(p.plant!.x).toBe(anchor);
+      expect(challengeStep(p,{x:p.x,z:p.z+.55}).side).toBe(-side);
+      for(let i=2;i<hz*.5;i++) shuffle();
+      expect(p.plant).toBeUndefined();
+      expect(p.vx*side).toBeLessThan(0);
+    }
+  });
+
+  it("reads the exposed touch and reacts to a cut across the boot",()=>{
+    const d=make("cb",0,0,"home",{reactions:95,defensiveAwareness:95});
+    const c=make("st",0,1.5,"away");
+    const b={x:0,z:.5,vx:0,vz:-3};
+    const open=pokeTiming(d,c,b);
+    c.z=.8;
+    expect(pokeTiming(d,c,b)).toBeLessThan(open);
+    b.vz=3;
+    expect(pokeTiming(d,c,b)).toBeLessThan(pokeTiming(d,c,{...b,vz:-3}));
+    b.vx=6;
+    const read=pokeTiming(d,c,b);
+    const slow=make("cb2",0,0,"home",{reactions:40,defensiveAwareness:40});
+    expect(pokeTiming(slow,c,b)).toBeLessThan(read);
+  });
+
+  it("rewards a straight extended boot over a cramped or glancing slide",()=>{
+    const clean=slideContactQuality(.9,.84,1,.9,0);
+    expect(clean).toBeGreaterThan(slideContactQuality(.9,.84,.12,.9,0));
+    expect(clean).toBeGreaterThan(slideContactQuality(.9,.84,1,.9,.62));
+    expect(clean).toBeGreaterThan(slideContactQuality(.9,.84,1,0,0));
   });
 });

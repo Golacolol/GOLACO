@@ -24,7 +24,7 @@ function record(p: Player, defender: Player, kind: Challenge["kind"]) {
   p.challenge = {defender, x:p.x, z:p.z, remaining:kind==="pull" ? .36 : .24, kind};
 }
 
-function stagger(p: Player, load: number, side: number) {
+export function stagger(p: Player, load: number, side: number) {
   if (load < 2.7 || p.stumble > 0 || p.duelCooldown > 0) return;
   const balance = stat01(p.attrs.balance ?? p.attrs.strength);
   const a=p.attrs;

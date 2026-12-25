@@ -3228,6 +3228,21 @@ describe("watching a live fixture", () => {
     } finally { m.dispose(); }
   });
 
+  it.each([.1,.73,1])("distinguishes a trip, a brush and ball-only contact at offset %s",async z=>{
+    const m=await watchFixture();
+    try {
+      m.startPlay();
+      m.state=FootballState.PLAYING;
+      const p=m.home.players[4], runner=m.away.players[5];
+      Object.assign(p,{x:0,z:0,slideDirX:1,slideDirZ:0});
+      Object.assign(runner,{x:.85,z});
+      m["takePossession"](runner);
+      m["applySlideOutcome"](p,runner,"KNOCKED_LOOSE");
+      expect(runner.slideRecoverTimer>0).toBe(z===.1);
+      expect(runner.stumble>0).toBe(z===.73);
+    } finally { m.dispose(); }
+  });
+
   it("keeps a runner upright on a ball-only slide and refuses an out-of-reach clearance", async () => {
     const m = await watchFixture();
     try {

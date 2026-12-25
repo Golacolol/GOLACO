@@ -9,7 +9,7 @@ import { advanceSkill, startSkill } from "./players/SkillMove";
 import { cushionPass, dropToFeet, readBodyPass, type BodyTouch } from "./ball/BodyControl";
 import { finishContact, finishImpulse, overheadSpace, planFinish, plantTravel } from "./ball/AerialFinish";
 import { guideFirstTouch, receivingStep } from "./players/Footwork";
-import { chasePull, manualPull, tickDuel, updatePressPoses } from "./players/Duel";
+import { chasePull, manualPull, stagger, tickDuel, updatePressPoses } from "./players/Duel";
 import { kickingRight, prepareKick, strikeSetup } from "./players/KickTechnique";
 import { OpeningCrests } from "./pitch/OpeningCrests";
 import { SIMULATION_IDLE_SECONDS } from "./SimulationControl";
@@ -192,6 +192,7 @@ import {
   shouldAiSlideTackle,
   slideAimDir,
   slideTimingQuality,
+  slideContactQuality,
   SLIDE_COMMIT_RANGE,
   SLIDE_CONTACT,
   SLIDE_DURATION,
@@ -4562,6 +4563,7 @@ export class Match {
     const aim = slideLine(defender,wanted,stance);
     // AI stays upright when the predicted ball path lies outside the slide.
     if (!timed && (aim.x*wanted.x+aim.z*wanted.z<0 || Math.abs(aim.x*wanted.z-aim.z*wanted.x)*dist>.65)) return;
+    defender.plant = undefined;
     defender.slideReadiness = stance.ready;
     defender.slideRecoveryScale = stance.recovery;
     defender.slideStartDistance = dist;
@@ -4662,7 +4664,8 @@ export class Match {
         const nearBody = p.distTo(holder.x, holder.z) <= .84;
         if (nearBody || reachable) {
           const ctx = buildTackleContext(p, holder, this.ball, this.pressure, timed);
-          ctx.timingQuality = clamp(slideTimingQuality(p.slideStartDistance, this.tuning.tackleWindowMultiplier)*(.72+.39*p.slideReadiness),0,1);
+          const start=slideTimingQuality(p.slideStartDistance,this.tuning.tackleWindowMultiplier);
+          ctx.timingQuality=slideContactQuality(start,p.slideReadiness,extension,ahead,across);
           ctx.ballFirst = reachable && ctx.ballFirst;
           resolved = resolveTackle(ctx);
           if (!reachable && (resolved === "CLEAN_WIN" || resolved === "DEFLECTION" || resolved === "KNOCKED_LOOSE")) {
@@ -4726,19 +4729,18 @@ export class Match {
       const dx = holder.x - defender.x, dz = holder.z - defender.z;
       const along = dx*defender.slideDirX + dz*defender.slideDirZ;
       const across = dx*defender.slideDirZ - dz*defender.slideDirX;
-      if (along > -.35 && along < 1.32 && Math.abs(across) < .68 && holder.jumpTimer <= 0) {
+      const inPath = along > -.35 && along < 1.32 && holder.jumpTimer <= 0;
+      if (inPath && Math.abs(across) < .68) {
         holder.tripSide = Math.sign(across) || defender.slideFoot;
         holder.slideDuration = 0;
         holder.slideRecoverMax = holder.slideRecoverTimer = .59 + .12*Math.min(1,holder.speed/7);
         holder.vx += defender.slideDirX * 2.2;
         holder.vz += defender.slideDirZ * 2.2;
         holder.sprinting = holder.boosting = false;
-      } else if (outcome === "KNOCKED_LOOSE" && holder.jumpTimer <= 0) {
-        // A glancing challenge still puts the runner off balance for a step.
-        holder.slideDuration = 0;
-        holder.slideRecoverMax = holder.slideRecoverTimer = .55;
-        holder.vx += defender.slideDirX * 2.2;
-        holder.vz += defender.slideDirZ * 2.2;
+      } else if (inPath && Math.abs(across) < .84) {
+        // A brushing boot checks the stride. Ball-only contact leaves it intact.
+        const side=dz*Math.sin(holder.facing)-dx*Math.cos(holder.facing);
+        stagger(holder,2.8+1.4*clamp(holder.speed/7,0,1),side);
       }
     }
     if (outcome === "CLEAN_WIN") {

@@ -417,3 +417,15 @@ describe("close dribbling",()=>{
     expect(turn(1,80,.88).speed).toBeGreaterThan(turn(1,80,-.4).speed);
   });
 });
+
+it("recovers sooner after meeting the ball than reaching after it",()=>{
+  const poke=(vz:number)=>{
+    const d=make("d","home",0,0);
+    const c=make("c","away",0,1.15);
+    d.facing=0;
+    const ball=Object.assign(new Ball(),{x:0,z:.45,y:.11,vz});
+    expect(tryDefenderDisturbance(ball,c,[d],1,()=>0)).not.toBe("none");
+    return d.kickTimer;
+  };
+  expect(poke(-4)).toBeLessThan(poke(4));
+});

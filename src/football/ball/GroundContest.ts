@@ -1,5 +1,5 @@
 import { looseBallRead } from "../players/LooseBallRead";
-import { challengeStep } from "../players/DefensiveFootwork";
+import { challengeStep, pokeTiming } from "../players/DefensiveFootwork";
 import { braceStrength } from "../players/Shield";
 import { clamp, normalize2, stat01 } from "../../core/math";
 import type { Ball } from "./Ball";
@@ -209,7 +209,8 @@ export function tryDefenderDisturbance(
     0.2,
     3.2,
   );
-  const pokeChance = 1 - Math.exp(-pokeRate * Math.max(dt, 1 / 120));
+  const timing=pokeTiming(def,carrier,ball);
+  const pokeChance = 1 - Math.exp(-pokeRate * (1+timing) * dt);
   if (rng() > pokeChance) return "none";
 
   // Direction: away from defender through the ball (partial redirect).
@@ -227,9 +228,11 @@ export function tryDefenderDisturbance(
   ball.y = Math.max(ball.y, 0.18);
   // Cooldown so the same defender cannot re-poke every frame.
   const step=best.step;
-  def.kickTimer = .55*step.recovery;
+  const recovery=step.recovery*(1-.32*timing);
+  def.plant=undefined;
+  def.kickTimer = .55*recovery;
   def.blockRecoil = false;
-  def.pokeDuration = def.pokeTimer = .32*step.recovery;
+  def.pokeDuration = def.pokeTimer = .32*recovery;
   def.pokeAcross = step.across;
   def.pokeForward = step.forward;
   def.kickSwingRight = step.side>0;

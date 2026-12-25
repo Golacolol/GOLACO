@@ -11,19 +11,35 @@ export interface Plant {
   age: number;
   load: number;
   close?: boolean;
+  defensive?: boolean;
 }
 
 // Take one braking step. Store contact in pitch coordinates so camera and
 // render cadence cannot move the support foot or influence the simulation.
 export function plantStep(p: Player, dt: number, x: number, z: number, dot: number, grip: number, close=false) {
-  if (p.plant && !!p.plant.close!==close) p.plant=undefined;
-  if (p.isGK || (p.jockeying && !close) || p.sliding || p.stumble > 0 || p.jumpTimer > 0 ||
+  const defensive=p.jockeying && !p.hasBall && !close;
+  if (p.plant && (!!p.plant.close!==close || !!p.plant.defensive!==defensive)) p.plant=undefined;
+  if (p.isGK || (p.jockeying && p.hasBall && !close) || p.sliding || p.stumble > 0 || p.jumpTimer > 0 ||
       p.fallTime > 0 || p.getUpTimer > 0 || p.celebrating || p.kickTimer > 0) {
     p.plant = undefined;
     return 1;
   }
   const speed = p.speed;
-  if (!p.plant && (close ? speed>1.25 && dot<.65 : speed>3.6 && dot<.42)) {
+  if (defensive) {
+    // A shuffle brakes on the outside boot, even while the chest faces play.
+    const fx=Math.sin(p.facing), fz=Math.cos(p.facing);
+    const drift=p.vx*fz-p.vz*fx;
+    const exit=x*fz-z*fx;
+    if (!p.plant && Math.abs(drift)>1.1 && drift*exit<-.45 && dot<.35) {
+      const foot=Math.sign(drift);
+      const a=p.attrs;
+      const quick=stat01(.4*(a.agility??a.pace)+.35*(a.balance??a.strength)+.25*(a.reactions??a.defending));
+      const duration=.21-.105*quick+.04*(1-p.energy.value)+.1*clamp(1-grip,0,.5);
+      const lead=Math.min(.12,speed*duration*.32)/speed;
+      p.plant={x:p.x+fz*foot*.17+p.vx*lead,z:p.z-fx*foot*.17+p.vz*lead,
+        foot,cut:exit,duration,age:0,load:0,defensive:true};
+    }
+  } else if (!p.plant && (close ? speed>1.25 && dot<.65 : speed>3.6 && dot<.42)) {
     const agility = stat01(p.attrs.agility ?? p.attrs.pace);
     const balance = stat01(p.attrs.balance ?? p.attrs.strength);
     const duration = (close ? .19 : .21) - .055*agility - .035*balance +
