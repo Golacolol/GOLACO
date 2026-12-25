@@ -60,6 +60,7 @@ export class Team {
       slot,
       side: this.side,
       attrs: sp.attrs,
+      weightKg: sp.player.weightKg,
       preferredFoot: sp.player.preferredFoot,
       overall: sp.overall,
       appearance,

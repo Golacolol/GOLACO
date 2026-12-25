@@ -236,8 +236,18 @@ export function stepDribble(ball: Ball, player: Player, pressureOrOpts: number |
     const excess = Math.max(0,speed-Math.max(allowed,player.speed-3));
     ball.vx -= stride.x*excess;
     ball.vz -= stride.z*excess;
-    ball.x += ball.vx*travel;
-    ball.z += ball.vz*travel;
+    // On transition into a run the boot can already be beside the ball.
+    // Stop at the edge of its reach if the ball would roll past in one tick.
+    const bootReach = .72;
+    let roll = travel;
+    if ((!player.runningTouch || player.touchTimer<=0) && rx*rx+rz*rz <= bootReach**2 &&
+        (rx+ball.vx*travel)**2+(rz+ball.vz*travel)**2 > bootReach**2) {
+      const vv = ball.vx**2+ball.vz**2;
+      const dot = rx*ball.vx+rz*ball.vz;
+      roll = (Math.sqrt(dot*dot+vv*(bootReach**2-(rx*rx+rz*rz)))-dot)/vv;
+    }
+    ball.x += ball.vx*roll;
+    ball.z += ball.vz*roll;
     ball.vx *= drag;
     ball.vz *= drag;
     ball.y = BALL_RADIUS;
@@ -246,7 +256,7 @@ export function stepDribble(ball: Ball, player: Player, pressureOrOpts: number |
     const gap = Math.hypot(dx,dz);
     const lead = dx*stride.x + dz*stride.z;
     if (gap > 2.8 || (lead < -.6 && gap > 1.15)) return "loose";
-    if (gap > 1.03 && lead > .42) {
+    if (gap > bootReach+1e-6 && lead > .42) {
       player.runningTouch = true;
       return "keep";
     }
@@ -262,14 +272,17 @@ export function stepDribble(ball: Ball, player: Player, pressureOrOpts: number |
       const impulse = dragRate / (1-Math.exp(-dragRate*duration));
       const forward = (player.speed*duration + .72+(.76-technique)*.23-lead)*impulse;
       const lateral = -dx*stride.z + dz*stride.x;
-      player.dribbleFoot *= -1;
-      player.touchAge = 0;
+
       player.touchForward = dx*fx + dz*fz;
       player.touchAcross = dx*fz - dz*fx;
+      player.stride.contactFoot = player.stride.boot(player,player.touchAcross);
+      player.touchAge = 0;
+      player.dribbleFoot = -player.stride.contactFoot;
       const scatter = (rng()-.5) * (.1 + (1-drib)*.28 + pressure*.32);
       const across = (.14*player.dribbleFoot + scatter-lateral)*impulse;
       ball.vx = stride.x*forward - stride.z*across;
       ball.vz = stride.z*forward + stride.x*across;
+      player.stride.pushDuration = duration;
       player.touchTimer = duration*.75;
       player.runningTouch = true;
       return "keep";
@@ -312,9 +325,11 @@ export function stepDribble(ball: Ball, player: Player, pressureOrOpts: number |
 
     if (player.speed > .75 && !receive) {
       player.dribbleFoot = close && Math.abs(offset) > .045 ? Math.sign(offset) : -player.dribbleFoot;
-      player.touchAge = 0;
       player.touchForward = (ball.x-player.x)*fx + (ball.z-player.z)*fz;
       player.touchAcross = (ball.x-player.x)*fz - (ball.z-player.z)*fx;
+      player.stride.contactFoot = player.stride.boot(player,player.touchAcross);
+      player.touchAge = 0;
+      if (!close) player.dribbleFoot = -player.stride.contactFoot;
     }
     const intent = player.speed * (0.88 + dash * 0.3);
     const keep = lerp(0.18, 0.1, magnetMul);

@@ -1,3 +1,4 @@
+import { Stride } from "./Stride";
 import type { ShirtPrint } from "./ShirtPrint";
 import { kickTechnique, type StrikeSetup } from "./KickTechnique";
 import { movementStyle } from "./MovementStyle";
@@ -27,6 +28,10 @@ export class Player {
   readonly technique: ReturnType<typeof kickTechnique>;
   readonly style: ReturnType<typeof movementStyle>;
   readonly energy: PlayerEnergy;
+  /** Small inertial adjustment at equal ratings, independent of cosmetic edits. */
+  readonly inertia: number;
+  driveLean = 0;
+  brakeLoad = 0;
   readonly appearance: {
     skinTone: number;
     hairStyle: string;
@@ -212,6 +217,7 @@ export class Player {
   runTargetX = 0;
   runTargetZ = 0;
   gait: Gait = "IDLE";
+  readonly stride = new Stride();
   stridePhase = 0;
   mesh: THREE.Group | null = null;
 
@@ -225,6 +231,7 @@ export class Player {
     position: PositionCode;
     slot: string;
     side: Side;
+    weightKg?: number;
     preferredFoot?: "left" | "right" | "L" | "R";
     attrs: PlayerAttributes;
     overall: number;
@@ -246,6 +253,8 @@ export class Player {
     };
   }) {
     this.id = init.id;
+    const kg = init.weightKg;
+    this.inertia = kg && Number.isFinite(kg) ? Math.max(-1,Math.min(1,(kg-76)/22)) : 0;
     this.teamId = init.teamId;
     this.name = init.name;
     this.displayName = init.displayName;

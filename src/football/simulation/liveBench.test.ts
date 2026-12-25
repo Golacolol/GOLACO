@@ -28,6 +28,7 @@ import { CharacterSelect } from "../../ui/CharacterSelect";
 import { getFormation } from "../teams/Formation";
 import { applyTacticsToLineup } from "../teams/TeamTactics";
 import { FootballState } from "../FootballState";
+import { InputManager } from "../controls/InputManager";
 import { InputIntent } from "../controls/InputIntent";
 import { buildLabFixture, withSeededMathRandom } from "./MatchSimulationLab";
 
@@ -2514,6 +2515,49 @@ describe("watching a live fixture", () => {
       expect(match["restartPrep"]).toBeNull();
       expect(match.state).toBe(FootballState.CORNER);
     } finally {match.dispose();}
+  });
+
+  it.each(["home","away"] as const)("keeps Space and the camera on a watched %s goal kick through release",async side=>{
+    const m=await watchFixture(), keys=new InputManager();
+    try {
+      m.startPlay();
+      m["clearOwner"]();
+      const k=m[side].gk(), sign=k.attackSign;
+      const ballX=k.ownGoalX()+5.5*sign, ballZ=6;
+      m.ball.reset(k.ownGoalX()-sign,12);
+      m["beginRestart"]({type:"GOAL_KICK",takingSide:side,ballX,ballZ});
+      m.camera.trackMode="PLAYER";
+      m.camera.viewMode="CLOSE";
+      m.controlled=m.home.players[8];
+      m.controlled.x=0;
+      const tick=()=>{
+        const input=keys.update(1/60,undefined,m.canSkipCollection);
+        m.updateWatchControl(1/60,input);
+        m.update(1/60,input);
+        expect(m.autoplay).toBe(true);
+        m.camera.camera.updateMatrixWorld(true);
+        const screen=new THREE.Vector3(m.ball.x,m.ball.y,m.ball.z).project(m.camera.camera);
+        expect(Math.abs(screen.x)).toBeLessThan(.85);
+        expect(Math.abs(screen.y)).toBeLessThan(.85);
+      };
+      const space=(down:boolean)=>window.dispatchEvent(new KeyboardEvent(down?"keydown":"keyup",{code:"Space"}));
+      space(true);
+      tick();
+      expect(m.collectingEndBall).toBe(false);
+      expect(m.possessing).toBe(k);
+      space(false);
+      for(let i=0;i<12;i++) tick();
+      expect(m.state).toBe(FootballState.GOAL_KICK);
+      space(true);
+      tick();
+      expect(m.state).toBe(FootballState.AUTOPLAY);
+      for(let i=0;i<9;i++) tick();
+      space(false);
+      tick();
+      space(true);
+      m.updateWatchControl(1/60,keys.update(1/60,undefined,m.canSkipCollection));
+      expect(m.autoplay).toBe(false);
+    } finally { keys.dispose(); m.dispose(); }
   });
 
   it.each([["home",60],["away",30]] as const)("moves both legs while the %s keeper carries a goal kick at %i Hz",async(side,hz)=>{

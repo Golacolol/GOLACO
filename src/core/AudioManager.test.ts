@@ -129,7 +129,7 @@ describe("AudioManager stadium bed", () => {
     audio.goal("AWAY");
     expect(goal.play).toHaveBeenCalledTimes(2);
     audio.setVolume(.5);
-    expect(goal.volume).toBeCloseTo(.42*.5*.64);
+    expect(goal.volume).toBeCloseTo(.594*.5*.64);
     expect(audio["stadium"]?.paused).toBe(false);
   });
 
@@ -170,7 +170,7 @@ describe("AudioManager stadium bed", () => {
     audio.goal("HOME");
     const roar=audio["effects"].get("goal")!;
     const home=roar.volume;
-    expect(home).toBeCloseTo(.42 * audio.volume);
+    expect(home).toBeCloseTo(.594 * audio.volume);
     expect(roar.paused).toBe(false);
     expect(audio["effects"].get("kickoff")!.paused).toBe(false);
     audio.goal("AWAY");

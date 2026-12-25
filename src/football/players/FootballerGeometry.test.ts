@@ -1,4 +1,6 @@
 /** @vitest-environment jsdom */
+import { Ball } from "../ball/Ball";
+import { stepDribble } from "../ball/DribbleModel";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as THREE from "three";
 import { createPlayerVisual, poseGroundMarkers, sampleSleeveColor, setControlledMarker, setMarkerMeter, setHudMarker, setPortraitDecal, updatePlayerAnimation } from "./PlayerVisual";
@@ -481,4 +483,70 @@ it("loads the throwing arm, bends low to roll and swings the preferred leg on a 
   k.distribution.age=.16;
   updatePlayerAnimation(k,1/60,.2);
   expect(rig.leftCalf.rotation.x).toBeGreaterThan(rig.rightCalf.rotation.x+.55);
+});
+
+it.each([30,60,120])("keeps loaded ankles planted and uses the swinging boot on sprint touches at %i Hz",hz=>{
+  const p=kitPlayer(false,"#223399",.55,{pace:88,control:83,dribbling:86,strength:75,agility:82,balance:80});
+  const rig=p.mesh!.userData.rig;
+  const ankle=(foot:number)=> (foot>0 ? rig.rightCalf : rig.leftCalf)
+    .getObjectByName("ankle").getWorldPosition(new THREE.Vector3());
+  p.hasBall=p.sprinting=true;
+  p.vz=8;
+  p.facing=p.prevFacing=0;
+  p.touchTimer=0;
+  const b=new Ball();
+  b.reset(0,.69);
+  b.vz=p.vz;
+  let contacts=0, plants=0, worst=0, far=0;
+  for(let i=0;i<4*hz;i++){
+    p.z+=p.vz/hz;
+    p.stride.advance(p,1/hz);
+    expect(stepDribble(b,p,{dt:1/hz,pressure:0,rng:()=>.5})).toBe("keep");
+    const phase=p.stride.phase;
+    updatePlayerAnimation(p,1/hz,i/hz,true);
+    expect(p.stride.phase).toBe(phase);
+    const anchor=p.stride.support;
+    if(anchor && anchor.load===1 && p.touchAge>=.025) {
+      const a=ankle(anchor.foot);
+      worst=Math.max(worst,Math.hypot(a.x-anchor.x,a.z-anchor.z));
+      plants++;
+    }
+    if(p.touchAge===0) {
+      const a=ankle(p.stride.contactFoot);
+      if(contacts) expect(Math.abs(phase-(p.stride.contactFoot>0?.91:.41))).toBeLessThan(.1);
+      far=Math.max(far,Math.hypot(a.x-b.x,a.z-b.z));
+      if(anchor && anchor.load>.35) expect(anchor.foot).not.toBe(p.stride.contactFoot);
+      contacts++;
+    }
+  }
+  expect(contacts).toBeGreaterThan(4);
+  expect(plants).toBeGreaterThan(2);
+  expect(worst).toBeLessThan(.025);
+  expect(far).toBeLessThan(.32);
+});
+
+it.each([1.4,2.6,4.8])("holds a support foot in world space while turning at %i m/s",speed=>{
+  const p=kitPlayer(false,"#145544");
+  const rig=p.mesh!.userData.rig;
+  let samples=0;
+  for(let i=0;i<180;i++){
+    p.prevFacing=p.facing;
+    p.facing+=.008;
+    p.vx=speed*Math.sin(p.facing);
+    p.vz=speed*Math.cos(p.facing);
+    p.x+=p.vx/60;
+    p.z+=p.vz/60;
+    updatePlayerAnimation(p,1/60,i/60);
+    const support=p.stride.support;
+    if(support?.load!==1) continue;
+    const leg=support.foot>0 ? rig.rightCalf : rig.leftCalf;
+    const a=leg.getObjectByName("ankle").getWorldPosition(new THREE.Vector3());
+    expect(Math.hypot(a.x-support.x,a.z-support.z)).toBeLessThan(.025);
+    expect(Math.abs(a.y-.082*p.appearance.heightScale)).toBeLessThan(.015);
+    samples++;
+  }
+  expect(samples).toBeGreaterThan(10);
+  p.vx=p.vz=0;
+  updatePlayerAnimation(p,1/60,3);
+  expect(p.stride.support).toBeUndefined();
 });

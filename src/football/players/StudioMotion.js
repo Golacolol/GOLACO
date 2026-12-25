@@ -124,11 +124,11 @@ const walkingPath=[
   [.92,.307,.128,-.19,1.16,-.41,-.85],
   [1,.282,.093,-.20,-1.30,0,0]
 ]
-function walkPose(r,clock){
+function walkPose(r,clock,lower){
   const cycle=clock/walkPeriod%1, phase=cycle*2*Math.PI
   const shift=Math.sin(phase-.14), rise=-Math.cos(2*phase-.36)
   r.bodyRoot.position.x=.031*shift
-  r.bodyRoot.position.y=-.036+.023*rise
+  r.bodyRoot.position.y=-.036+.023*rise-lower
   r.torso.rotation.set(.069-.012*rise,.104*Math.cos(phase-.12),-.026*shift)
   r.head.rotation.set(-.054+.009*rise,-.78*r.torso.rotation.y,.021*shift)
   for(const side of ['left','right']){
@@ -180,10 +180,10 @@ function solveLeg(leg,calf,forward,down,pitch){
   calf.rotation.x=knee
   ankle(calf).rotation.x=pitch-thigh-knee
 }
-function runPose(r,clock,travel){
+function runPose(r,clock,travel,lower){
   const cycle=clock/runPeriod%1, phase=2*Math.PI*cycle
   const load=Math.cos(2*(phase-.85)), shift=Math.cos(phase-.85)
-  r.bodyRoot.position.y=-.052-.031*load
+  r.bodyRoot.position.y=-.052-.031*load-lower
   r.bodyRoot.position.x=.019*shift
   r.torso.rotation.set(.201+.024*load,-.178*Math.cos(phase+.65),.038*shift)
   r.head.rotation.set(-.168-.018*load,-.83*r.torso.rotation.y,-.032*shift)
@@ -332,7 +332,7 @@ function gaitScratch(r){
 }
 // Meet the simulated touch with the boot, then release the leg back into
 // the gait. Never reposition the ball or stretch the shin to reach it.
-function plantPose(p,r,step=p.plant){
+function plantPose(p,r,step=p.plant,stance=false){
   if(!step) return
   const side=step.foot<0?'left':'right'
   const leg=r[side+'Leg'],calf=r[side+'Calf'],boot=ankle(calf)
@@ -343,7 +343,7 @@ function plantPose(p,r,step=p.plant){
   const reach=Math.hypot(across,forward)
   const weight=step.load*(1-fr.smoothstep(reach,.23,.39))
   if(weight<=0) return
-  r.bodyRoot.position.y=fr.lerp(r.bodyRoot.position.y,-.105,weight)
+  if(!stance) r.bodyRoot.position.y=fr.lerp(r.bodyRoot.position.y,-.105,weight)
   const down=.89+r.bodyRoot.position.y-.082
   // Solve in the hip's XYZ rotation order, retaining its natural toe-out.
   const knee=Math.acos(fr.clamp((down*down+reach*reach-.43**2-.38**2)/(2*.43*.38),-1,1))
@@ -356,28 +356,37 @@ function plantPose(p,r,step=p.plant){
   calf.rotation.x=fr.lerp(calf.rotation.x,knee,weight)
   boot.rotation.x=fr.lerp(boot.rotation.x,-hip-knee,weight)
   boot.rotation.z=fr.lerp(boot.rotation.z,-roll,weight)
+  if(stance) return
   r.torso.rotation.x-=.09*weight
   r.torso.rotation.y+=step.cut*.24*weight
   r[side+'Arm'].rotation.z+=step.foot*.32*weight
 }
 function carryPose(p,r){
   const receive=p.firstTouchTimer>0 && p.receiveStep
-  if(!p.hasBall || (!receive && (p.touchAge>=.15 || p.touchForward<0))) return
-  const sign=receive ? receive.foot : Math.abs(p.touchAcross)>.16 ? Math.sign(p.touchAcross) : -p.dribbleFoot
+  if(!p.hasBall) return
+  // Bring the swinging foot forward before the impulse. The touch itself
+  // supplies the measured local ball position and the boot for follow-through.
+  const prepare=!receive && p.touchAge>=.15 && p.stride.remaining>0 &&
+    p.stride.remaining<.09 && !p.plant && !p.ballControlLockout &&
+    p.stride.support?.foot!==p.stride.approachingFoot
+  if(!receive && !prepare && (p.touchAge>=.15 || p.touchForward<0)) return
+  const sign=receive ? receive.foot : prepare ? p.stride.approachingFoot : p.stride.contactFoot
   const side=sign<0?'left':'right', leg=r[side+'Leg'], calf=r[side+'Calf']
   const progress=receive ? 1-p.firstTouchTimer/receive.duration : 0
-  const weight=receive ? .88*(1-fr.smoothstep(progress,.2,1)) : 1-fr.smoothstep(p.touchAge,.01,.15)
+  const weight=receive ? .88*(1-fr.smoothstep(progress,.2,1)) :
+    prepare ? .8*(1-fr.smoothstep(p.stride.remaining,0,.09)) : 1-fr.smoothstep(p.touchAge,.01,.15)
   const hip=leg.rotation.x, knee=calf.rotation.x, foot=ankle(calf), pitch=foot.rotation.x
   // Give with the pass on a trap. Open the ankle and follow through when
   // running onto a pass, leaving the other leg in its normal gait.
   const give=receive ? (.11+.14*receive.impact*receive.skill)*(1-receive.stride) : 0
-  const forward=receive ? .34+progress*(.14*receive.stride-give) : fr.clamp(p.touchForward-.22,.1,.46)+.045*Math.sin(Math.PI*p.touchAge/.15)
+  const forward=receive ? .34+progress*(.14*receive.stride-give) : prepare ? .39 : fr.clamp(p.touchForward-.26,.1,.46)+.035*Math.sin(Math.PI*p.touchAge/.15)
+  if(!receive && !p.jockeying) r.bodyRoot.position.y-=.044*weight
   const down=Math.min(.89+r.bodyRoot.position.y-.105,Math.sqrt(.805**2-forward**2))
   solveLeg(leg,calf,forward,down,-.08)
   leg.rotation.x=fr.lerp(hip,leg.rotation.x,weight)
   calf.rotation.x=fr.lerp(knee,calf.rotation.x,weight)
   foot.rotation.x=fr.lerp(pitch,foot.rotation.x,weight)
-  leg.rotation.z=fr.lerp(leg.rotation.z,fr.clamp(((receive ? receive.across : p.touchAcross)-sign*.105)/down,-.28,.28),weight)
+  leg.rotation.z=fr.lerp(leg.rotation.z,fr.clamp(((receive ? receive.across : prepare ? sign*.07 : p.touchAcross)-sign*.105)/down,-.28,.28),weight)
   const inside=receive || (p.jockeying && sign*p.touchAcross<.05)
   foot.rotation.y=sign*(receive ? .56-.35*receive.stride : inside ? .54 : .22)*weight
   if(receive){
@@ -390,36 +399,39 @@ function carryPose(p,r){
 function locomotion(p,r,dt){
   const blend=fr.smoothstep(p.speed,1.8,3.15)
   const style=p.style
-  const rate=fr.lerp(1,style.cadence,blend)*fr.lerp(fr.clamp(p.speed/1.30,.55,1.55),fr.clamp(p.speed/1.94,1.26,2.02),blend)
-  let phase=((steps.get(p)??0)+dt*rate)%1
-  if(p.hasBall && p.touchTimer>0 && p.touchTimer<.32){
-    // Aim the next swing at contact without resetting the current stride.
-    const target=p.dribbleFoot>0 ? .91 : .41
-    const remaining=p.runningTouch ? p.touchTimer/.75 : p.touchTimer
-    const error=target-phase-remaining*rate
-    phase=(phase+fr.clamp(error-Math.round(error),-.18,.18)*dt*3.5+1)%1
-  }
-  steps.set(p,phase)
-  if(blend===0) walkPose(r,phase*walkPeriod)
-  else if(blend===1) runPose(r,phase*runPeriod,p.speed/rate)
+  const {phase,rate}=p.stride
+  // Lower the pelvis before solving both knees so the soles stay on the turf.
+  const drive=p.driveLean, brake=p.brakeLoad
+  const lower=.037*brake+.016*drive
+  if(blend===0) walkPose(r,phase*walkPeriod,lower)
+  else if(blend===1) runPose(r,phase*runPeriod,p.speed/rate,lower)
   else {
     // Both feet stay on the same cycle as the player changes gait.
     const {nodes,walk,shift}=gaitScratch(r)
-    walkPose(r,phase*walkPeriod)
+    walkPose(r,phase*walkPeriod,lower)
     for(let i=0;i<nodes.length;i++) walk[i].copy(nodes[i].quaternion)
     shift.copy(r.bodyRoot.position)
     for(const side of ['left','right']){
       r[side+'Leg'].rotation.z=0
       ankle(r[side+'Calf']).rotation.z=0
     }
-    runPose(r,phase*runPeriod,p.speed/rate)
+    runPose(r,phase*runPeriod,p.speed/rate,lower)
     nodes.forEach((n,i)=>n.quaternion.slerp(walk[i],1-blend))
     r.bodyRoot.position.lerp(shift,1-blend)
   }
   const burst=fr.smoothstep(p.speed,4,8)
   r.torso.rotation.x+=burst*(p.hasBall?.045:.09)
   r.head.rotation.x-=burst*.07
-  const posture=blend*style.forwardLean
+  // Drive from the hips on acceleration. Sit back over bent knees while
+  // braking, with the head steadier than the upper body.
+  const posture=blend*style.forwardLean+.145*drive-.16*brake
+  for(const side of ['left','right']){
+    const sign=side==='left'?-1:1
+    const arm=r[side+'Arm'].rotation
+    arm.x+=(arm.x-.135)*.22*drive
+    arm.z+=sign*(.21*brake+.045*drive)
+    r[side+'Fore'].rotation.x-=.12*drive
+  }
   r.torso.rotation.x+=posture
   r.head.rotation.x-=posture*.8
   for(const side of ['left','right']){
@@ -437,6 +449,9 @@ function locomotion(p,r,dt){
   r.torso.rotation.x+=.12*fatigue
   r.head.rotation.x-=.05*fatigue
   if(!p.isGK || p.keeperAtFeet) carryPose(p,r)
+  const support=p.stride.support
+  const touching=p.hasBall && (p.receiveStep?.foot ?? (p.touchAge<.025 ? p.stride.contactFoot : 0))
+  if(support && support.foot!==touching) plantPose(p,r,support,true)
   p.mesh.position.y=0
 }
 // Cache a single set of surfaces. Match meshes keep the database's kit materials.
@@ -547,7 +562,7 @@ function skillPose(p,r,dt,m){
     foot.rotation.x=fr.lerp(oldPitch,foot.rotation.x,weight)
   }
 }
-const steps=new WeakMap(), catches=new WeakMap()
+const catches=new WeakMap()
 export function applyStudioMotion(p,r,dt){
   r.bodyRoot.position.x=r.head.rotation.z=0
   r.leftArm.rotation.y=r.rightArm.rotation.y=0

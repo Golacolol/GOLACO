@@ -6,7 +6,7 @@ const WHISTLES = {
 const EFFECTS = {
   ...WHISTLES,
   chant:["chant",.28], swell:["swell",.34], gasp:["gasp",.47], applause:["applause",.51],
-  goal:["goal-reaction",.42],
+  goal:["goal-reaction",.594],
 } as const;
 type Effect = keyof typeof EFFECTS;
 

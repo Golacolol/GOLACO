@@ -163,12 +163,35 @@ export function movePlayer(
   // Personalise the first steps and planted cuts, leaving cruising speed alone.
   const launch = 1 + (player.style.launch - 1) * Math.max(0, 1 - prevSpeed / 5);
   const pivot = (player.jockeying ? (close ? 1+.24*shielding(player).skill : defence?.pivot ?? 1) : player.style.pivot)*(1-.28*unsteady);
-  const response = accel * (player.jockeying || !hasIntent ? 1 : braking ? pivot : launch) *
+  // Keep specialist footwork independent. Weight affects the first few steps
+  // and changes of direction, never the player's maximum running speed.
+  const freeRun = !player.isGK && !player.jockeying && !skill && !player.kickTimer;
+  const grip = clamp(extras?.grip ?? 1,.65,1);
+  const agility = stat01(player.attrs.agility ?? pace);
+  const speedLoad = clamp((prevSpeed-2)/6,0,1);
+  const cut = hasIntent ? speedLoad*clamp((.93-dot)/.93,0,1) : 0;
+  const push = clamp(1-prevSpeed/5,0,1);
+  const leverage = .055*stat01(player.attrs.strength) + .095*stat01(balance) - .105;
+  let response = accel * (player.jockeying || !hasIntent ? 1 : braking ? pivot : launch) *
     (braking ? 0.19 + 0.08 * stat01(balance) : 0.105);
+  if (freeRun) {
+    if (!hasIntent || braking) {
+      // On poor ground the old momentum takes longer to arrest.
+      response *= grip * (1 + leverage - .09*player.inertia);
+    } else {
+      response *= 1 + push*(.14*(stat01(acceleration)-.7) - .08*player.inertia + .4*leverage)
+        - cut*(.18*(1-agility) + .5*(1-grip));
+    }
+  }
   const blend = 1 - Math.exp(-response * dt);
   const drive = skill ? 1 : plantStep(player, dt, intent.x, intent.z, dot, extras?.grip ?? 1);
-  player.vx += (targetVx * drive - player.vx) * blend;
-  player.vz += (targetVz * drive - player.vz) * blend;
+  // A planted runner must unload the old direction before driving across it.
+  // Ease the restriction as weight transfers onto the exit leg.
+  const unloaded = player.plant ? clamp(player.plant.age / player.plant.duration,0,1) : 0;
+  const redirect = freeRun ? 1-cut*(1-unloaded)*(.16+.27*(1-agility)+.08*player.inertia+.4*(1-grip)) : 1;
+  player.vx += (targetVx * drive * redirect - player.vx) * blend;
+  player.vz += (targetVz * drive * redirect - player.vz) * blend;
+  if (freeRun && !hasIntent && player.speed < .12) player.vx = player.vz = 0;
 
   {
     const hints: FacingHint[] = [...(extras?.facingHints ?? [])];
@@ -185,7 +208,8 @@ export function movePlayer(
     if (hints.length) {
       applyFacingHints(player, hints, dt, {
         turnMul: (extras?.turnMul ?? 1) * (skill ? (phase<.2?.42:1.1+.86*skill.quality) : 1) *
-          (hasIntent ? pivot : 1) * (hasIntent && !player.jockeying &&
+          (hasIntent ? pivot : 1) * (freeRun ? 1-cut*(.17*(1-agility)+.045*player.inertia) : 1) *
+          (hasIntent && !player.jockeying &&
           intent.x * Math.sin(facingBefore) + intent.z * Math.cos(facingBefore) < .35 ? 1.85 : 1),
         jockeying: player.jockeying,
       });
@@ -207,6 +231,14 @@ export function movePlayer(
       player.vz *= Math.max(0.72, 1 - shed);
     }
   }
+
+  // Filter measured acceleration so a tap, a hard stop and a sustained
+  // sprint have different poses. Never feed the pose back into velocity.
+  const change = (player.speed-prevSpeed)/Math.max(dt,.001);
+  const lean = freeRun ? clamp(change/16,0,1) : 0;
+  const load = freeRun ? clamp(-change/26,0,1)*clamp(prevSpeed/4,0,1) : 0;
+  player.driveLean += (lean-player.driveLean)*(1-Math.exp(-dt*12));
+  player.brakeLoad += (load-player.brakeLoad)*(1-Math.exp(-dt*16));
 
   player.x += player.vx * dt;
   player.z += player.vz * dt;

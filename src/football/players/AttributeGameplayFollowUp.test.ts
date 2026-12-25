@@ -17,10 +17,10 @@ function attrs(over: Partial<PlayerAttributes>): PlayerAttributes {
   });
 }
 
-function player(a: PlayerAttributes, id = "p"): Player {
+function player(a: PlayerAttributes, id = "p", weightKg?:number): Player {
   return new Player({
     id, name: id, displayName: id, shirtNumber: 8, position: "CM", slot: "LCM", side: "home",
-    attrs: a, overall: deriveOverall("CM", a),
+    attrs: a, weightKg, overall: deriveOverall("CM", a),
   });
 }
 
@@ -180,4 +180,29 @@ it("keeps a following pass in stride and needs a longer weak-foot trap when tire
   expect(other.durationScale).toBeGreaterThan(across.durationScale);
   p.energy.value=.35;
   expect(receivingStep(p,{...ball,vz:-9}).durationScale).toBeGreaterThan(across.durationScale);
+});
+
+it.each([30,60,120])("distinguishes launch and stopping distance at equal pace at %i Hz",hz=>{
+  const run=(weight:number,grip:number)=>{
+    const p=player(attrs({pace:83,acceleration:80,balance:77,agility:75}),"runner",weight);
+    for(let i=0;i<hz/5;i++) movePlayer(p,1/hz,0,1,true,false);
+    const launch=p.speed;
+    expect(p.driveLean).toBeGreaterThan(.25);
+    for(let i=0;i<3*hz;i++) movePlayer(p,1/hz,0,1,true,false);
+    const top=p.speed;
+    expect(p.driveLean).toBeLessThan(.05);
+    const start=p.z;
+    for(let i=0;i<2*hz;i++) {
+      movePlayer(p,1/hz,0,0,false,false,{grip});
+      if(i===Math.floor(hz/10)) expect(p.brakeLoad).toBeGreaterThan(.3);
+      expect(p.vz).toBeGreaterThanOrEqual(0);
+    }
+    expect(p.speed).toBe(0);
+    return {launch,top,stop:p.z-start};
+  };
+  const light=run(64,1), heavy=run(92,1), wet=run(92,.86);
+  expect(light.launch).toBeGreaterThan(heavy.launch);
+  expect(light.top).toBeCloseTo(heavy.top,2);
+  expect(light.stop).toBeLessThan(heavy.stop);
+  expect(wet.stop).toBeGreaterThan(heavy.stop);
 });

@@ -1778,6 +1778,7 @@ export class Match {
     }
     // Break 3+ player cling clusters around a slow ball (jitter / "everyone stuck to the ball").
     this.breakBallCluster(dt);
+    for (const p of this.allPlayers()) p.stride.advance(p,dt);
 
     if (this.state === FootballState.KICK_OFF && this.possessing) {
       this.ball.x = 0;
@@ -1891,7 +1892,7 @@ export class Match {
     if (this.practice === "spot") this.tickSpotKick(dt);
     this.assertSingleOwner();
     this.camera.update(dt, this.ball, this.cameraFocusPlayer(), this.state, { landing: this.longPassLanding, freeKickTaker: this.userFreeKickTaker });
-    this.syncVisuals(dt);
+    this.syncVisuals(dt,true);
     this.drawScoreboard();
     this.updateShotMarker(intent);
     this.updatePassDebug();
@@ -1900,7 +1901,13 @@ export class Match {
 
   private spectatorFocus: Player | null = null;
 
-  private cameraFocusPlayer(): Player {
+  private cameraFocusPlayer(): Player | null {
+    // The highlighted outfielder may be at midfield. Track the actual ball
+    // through a watched goal kick and its flight, preserving first-person view.
+    if (this.autoplay && !isPlayerView(this.camera.viewMode) &&
+        (this.state === FootballState.GOAL_KICK ||
+          (!this.possessing && this.pendingPassFrom && this.pendingPassFrom === this.ball.lastTouchId &&
+            this.playerById(this.pendingPassFrom)?.isGK))) return null;
     if (!isPlayerView(this.camera.viewMode) || !this.autoplay) {
       this.spectatorFocus=null;
       return this.controlled;
@@ -6172,6 +6179,12 @@ export class Match {
     return this.restartPrep?.plan.takingSide ?? this.possessing?.side;
   }
 
+  // Consume Space until release even if it arrives after the keeper has
+  // placed the ball. A fresh press in open play can take control as usual.
+  get canSkipCollection(): boolean {
+    return this.collectingEndBall || (this.autoplay && this.state === FootballState.GOAL_KICK);
+  }
+
   get collectingEndBall(): boolean {
     return this.restartPrep?.kind === "goal_kick" || this.restartPrep?.kind === "corner" || this.restartPrep?.kind === "stands_return";
   }
@@ -6326,7 +6339,7 @@ export class Match {
       (!auto && (intent.pass || intent.shoot || intent.cross || intent.through));
     const close = !taker || taker.distTo(this.ball.x, this.ball.z) < 2.2;
     const windingUp = ((!auto && intent.passHeld) || ((!auto || watchShot) && intent.shootHeld)) && this.restartElapsed < 7;
-    const due = restartDue(this.restartElapsed, auto) || (auto && this.quickFreeKick && this.restartElapsed >= .55);
+    const due = (goalKick && this.autoplay && intent.skipCollection) || restartDue(this.restartElapsed, auto) || (auto && this.quickFreeKick && this.restartElapsed >= .55);
     const release=userKick || (!windingUp && due && (close || this.restartElapsed >= 4.85));
     if (this.state===FootballState.THROW_IN && taker && (release || this.throwWindup)) {
       // Freeze the chosen input through the overhead motion. The ball remains
@@ -7315,7 +7328,7 @@ export class Match {
     return this.teamOf(p) === this.home ? this.away.players : this.home.players;
   }
 
-  private syncVisuals(dt: number): void {
+  private syncVisuals(dt: number, strideAdvanced = false): void {
     if (this.openingCrests?.fade(dt)) {
       this.openingCrests.dispose();
       this.openingCrests = undefined;
@@ -7344,7 +7357,7 @@ export class Match {
         if (this.state !== FootballState.CORNER) p.cornerRally = undefined;
         else if (!p.keeperGrounded) p.cornerRally.elapsed += dt;
       }
-      updatePlayerAnimation(p, dt, this.time);
+      updatePlayerAnimation(p, dt, this.time, strideAdvanced);
       if (p.mesh) updateFigureDetail(p.mesh, this.camera.camera.position);
       const controlled = !this.autoplay && p === this.controlled;
       const ringColor=p.side==="home" ? homeColor : awayColor;

@@ -366,7 +366,7 @@ export class MatchCamera {
       this.track(dt, ball, focus, state, extras);
     }
     if (!taker && supportsViewZoom(this.viewMode) &&
-        (state === FootballState.PLAYING || state === FootballState.AUTOPLAY)) {
+        (state === FootballState.PLAYING || state === FootballState.AUTOPLAY || state === FootballState.GOAL_KICK)) {
       this.keepBallInFrame(ball);
     }
     this.seedView = false;
@@ -556,6 +556,9 @@ export class MatchCamera {
         hasBall: focus.hasBall,
         facing: focus.facing,
       };
+    } else {
+      this.softFocusX = this.softBallX;
+      this.softFocusZ = this.softBallZ;
     }
     return {
       ball: { x: this.softBallX, z: this.softBallZ, vx: this.softBallVx },

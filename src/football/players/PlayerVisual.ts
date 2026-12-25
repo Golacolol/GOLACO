@@ -1012,7 +1012,8 @@ const poseHistory = new WeakMap<InternalRig, Float32Array>();
 const joints = ["leftArm","rightArm","leftFore","rightFore","leftLeg","rightLeg",
   "leftCalf","rightCalf","torso","head"] as const;
 
-export function updatePlayerAnimation(player: Player, dt: number, time: number): void {
+export function updatePlayerAnimation(player: Player, dt: number, time: number, strideAdvanced = false): void {
+  if (!strideAdvanced) player.stride.advance(player,dt);
   animateTarget(player,dt,time);
   const mesh = player.mesh;
   if (!mesh || mesh.userData.useSkinned) return;
@@ -1623,7 +1624,11 @@ function animateTarget(player: Player, dt: number, _time: number): void {
   mesh.rotation.x = 0;
 
   mesh.rotation.z = 0;
-  player.stridePhase += dt * cadence * (player.boosting ? 1.12 : 1);
+  if (gait !== "IDLE" && !player.jockeying && !player.isGK) {
+    player.stridePhase = player.stride.phase * Math.PI * 2;
+  } else {
+    player.stridePhase += dt * cadence * (player.boosting ? 1.12 : 1);
+  }
   const swing = Math.sin(player.stridePhase) * amp;
   // Softer vertical bob — less "bobble" bounce at match camera distance.
   const bob =

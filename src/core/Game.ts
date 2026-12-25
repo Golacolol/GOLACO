@@ -2574,7 +2574,7 @@ export class Game {
     if (live) live.userOwnRuns = !!this.save.data.settings.userOwnRuns;
     if (live) live.switchMode = this.save.data.settings.switchMode ?? "nearest";
     this.touch.setTapContext(live?.state === FootballState.GOAL_CELEBRATION ? "goal" :
-      live?.collectingEndBall ? "collection" : null);
+      live?.canSkipCollection ? "collection" : null);
     const soccer = this.appState === AppState.MATCH ? this.soccer?.engine : null;
     if (soccer) this.touch.sync(soccer.phase!=="full",!soccer.attacking,!soccer.control.automatic,
       !this.onscreenControls,this.onscreenControls || this.touchDevice,null,soccer.duel?"duel":"play");
@@ -2586,7 +2586,7 @@ export class Game {
       !!live && !live.autoplay, !this.onscreenControls, this.onscreenControls || this.touchDevice,
       live?.state === FootballState.PLAYING && !live.autoplay && live.possessing === live.controlled &&
         !live.controlled.isGK && !live.controlled.sliding && !live.controlled.slideRecoverTimer ? live.controlled : null);
-    const intent = this.input.update(dt, this.touch, !!this.match?.collectingEndBall &&
+    const intent = this.input.update(dt, this.touch, !!this.match?.canSkipCollection &&
       (this.appState === AppState.MATCH || this.appState === AppState.ATTRACT));
     this.menuNav = Math.max(0, this.menuNav - dt);
     this.fpsT += dt;
