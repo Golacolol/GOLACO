@@ -1,7 +1,7 @@
 /** @vitest-environment jsdom */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as THREE from "three";
-import { createPlayerVisual, poseGroundMarkers, sampleSleeveColor, setControlledMarker, setHudMarker, setPortraitDecal, updatePlayerAnimation } from "./PlayerVisual";
+import { createPlayerVisual, poseGroundMarkers, sampleSleeveColor, setControlledMarker, setMarkerMeter, setHudMarker, setPortraitDecal, updatePlayerAnimation } from "./PlayerVisual";
 import { updatePressPoses } from "./Duel";
 import { Player } from "./Player";
 import type { PlayerAttributes } from "../../data/schema";
@@ -388,4 +388,61 @@ it.each([-1,1])("bends the near arm in a running press without stopping the legs
   expect(Math.abs(near.rotation.z)).toBeGreaterThan(Math.abs(far.rotation.z)+.25);
   expect(Math.max(...leg)-Math.min(...leg)).toBeGreaterThan(.35);
   expect(Math.abs(rig.head.rotation.y)).toBeLessThan(.5);
+});
+
+it.each([-1,1])("mirrors hooks, braced tackles and sliding recoveries on boot %i",side=>{
+  function pose(changes:Record<string,unknown>) {
+    const p=kitPlayer(false,"#112233",.55,{defending:80});
+    Object.assign(p,{kickSwingRight:side>0,slideFoot:side},changes);
+    updatePlayerAnimation(p,1/60,0);
+    const rig=p.mesh!.userData.rig;
+    return {hip:(side>0 ? rig.rightLeg : rig.leftLeg).rotation.z,
+      knee:(side>0 ? rig.rightCalf : rig.leftCalf).rotation.x,
+      twist:rig.torso.rotation.y,lean:rig.torso.rotation.x};
+  }
+  const poke={pokeTimer:.16,pokeDuration:.32,pokeForward:.8};
+  const straight=pose(poke);
+  const hook=pose({...poke,pokeAcross:side*.6});
+  expect(hook.hip*side).toBeGreaterThan(.15);
+  expect(hook.knee).toBeGreaterThan(straight.knee+.5);
+  expect(pose({...poke,pokeForward:.4}).knee).toBeGreaterThan(straight.knee+.15);
+  const slide={sliding:true,slideDuration:.6,slideTimer:.3};
+  const normal=pose(slide);
+  const sweep=pose({...slide,slideStyle:"sweep"});
+  expect(sweep.hip*side).toBeGreaterThan(.3);
+  expect(sweep.twist*side).toBeGreaterThan(normal.twist*side);
+  expect(pose({...slide,slideStyle:"stretch"}).lean).toBeLessThan(normal.lean-.1);
+});
+
+it.each([.4,1,2,5])("keeps the energy and power meter between the counter and team ring at %sx",size=>{
+  const p=kitPlayer(false,"#123456");
+  const mesh=p.mesh!;
+  mesh.scale.set(1.15,.92,1.15);
+  mesh.position.y=.7;
+  mesh.rotation.y=1.1;
+  setPortraitDecal(p,true,.85,"under",size,0,true);
+  setControlledMarker(p,true,0x123456);
+  p.energy.value=.64;
+  setMarkerMeter(p,true,true,true,0,0,false);
+  poseGroundMarkers(mesh,new THREE.Vector3(0,100,0));
+  const meter=mesh.getObjectByName("markerMeter")!;
+  const fill=meter.children[1] as THREE.Mesh<THREE.RingGeometry,THREE.MeshBasicMaterial>;
+  const outer=mesh.getObjectByName("controlMarker")!;
+  expect(outer.getWorldScale(new THREE.Vector3()).x).toBeCloseTo(size);
+  expect(fill.getWorldScale(new THREE.Vector3()).x).toBeCloseTo(size);
+  expect(fill.getWorldPosition(new THREE.Vector3()).y).toBeCloseTo(.043);
+  expect(fill.geometry.parameters.innerRadius).toBeGreaterThan(.55);
+  expect(fill.geometry.parameters.outerRadius).toBeLessThan((103-11)/128);
+  expect(fill.geometry.drawRange.count).toBe(64*6);
+  setMarkerMeter(p,true,true,true,.51,0,true);
+  expect(fill.geometry.drawRange.count).toBe(51*6);
+  expect(fill.material.color.getHex()).toBe(0xff453b);
+  setMarkerMeter(p,true,false,true,0,.25,false);
+  expect(fill.geometry.drawRange.count).toBe(25*6);
+  setMarkerMeter(p,true,true,false,.9,0,true);
+  expect(fill.geometry.drawRange.count).toBe(64*6);
+  setMarkerMeter(p,true,false,false,.5,0,false);
+  expect(meter.visible).toBe(false);
+  setMarkerMeter(p,false,true,true,0,0,false);
+  expect(meter.visible).toBe(false);
 });

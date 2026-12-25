@@ -416,6 +416,9 @@ export class SettingsMenu {
             <span class="settings-range-value" data-club-glow-diff>${clampClubNameGlowDiffusion(settings.clubNameGlowDiffusion)}</span>
           </label>
           <label class="check"><input id="club-name-invert" type="checkbox" ${settings.clubNameInvertColors ? "checked" : ""}/> Invert stadium &amp; team name colours</label>
+          <label class="check"><input id="ring-energy" type="checkbox" ${settings.ringEnergy !== false ? "checked" : ""}/> Energy inside player ring</label>
+          <label class="check"><input id="ring-power" type="checkbox" ${settings.ringPower !== false ? "checked" : ""}/> Pass and shot power inside player ring</label>
+          <p class="hint">Power replaces energy while charging. Shots turn red above 50%.</p>
           <label class="check"><input id="ball-ring" type="checkbox" ${settings.ballGoldRing ? "checked" : ""}/> Gold ring around the ball</label>
           <label class="check"><input id="formation-overlays" type="checkbox" ${settings.formationOverlays ? "checked" : ""}/> Info overlays</label>
           <p class="hint">When on, hover buttons and controls for help tips, and pitch or substitute counters for player names. Off by default.</p>
@@ -506,6 +509,14 @@ export class SettingsMenu {
       input.addEventListener("input", sync);
       sync();
     });
+    for (const side of ["home","away"]) {
+      const color = root.querySelector<HTMLInputElement>('#'+side+'-ring-color');
+      const custom = root.querySelector<HTMLInputElement>('#'+side+'-ring-custom');
+      if (color && custom) {
+        color.disabled = !custom.checked;
+        custom.addEventListener("change",()=>{color.disabled = !custom.checked;});
+      }
+    }
     const zoomInput = root.querySelector<HTMLInputElement>("#camera-zoom");
     zoomInput?.addEventListener("input", () => {
       const label = root.querySelector("[data-camera-zoom]");
@@ -722,6 +733,13 @@ export class SettingsMenu {
     const form = root.querySelector("#form") as HTMLInputElement | null;
     if (form) out.formationDebug = form.checked;
     if (root.querySelector("#home-ring")) {
+      out.ringEnergy = root.querySelector<HTMLInputElement>("#ring-energy")!.checked;
+      out.ringPower = root.querySelector<HTMLInputElement>("#ring-power")!.checked;
+      for (const side of ["home","away"] as const) {
+        const custom = root.querySelector<HTMLInputElement>('#'+side+'-ring-custom')!.checked;
+        out[side==="home" ? "homeRingColor" : "awayRingColor"] =
+          custom ? root.querySelector<HTMLInputElement>('#'+side+'-ring-color')!.value : "";
+      }
       out.homeHudRing = (root.querySelector("#home-ring") as HTMLInputElement).checked;
       out.awayHudRing = (root.querySelector("#away-ring") as HTMLInputElement).checked;
       out.homeShowPortraits = (root.querySelector("#home-portraits") as HTMLInputElement).checked;
@@ -815,6 +833,8 @@ function readScale(root: HTMLElement, id: string): number {
 }
 
 function teamVisualSection(label: string, side: "home" | "away", settings: SavedSettings): string {
+  const color = settings[side==="home" ? "homeRingColor" : "awayRingColor"];
+  const custom = /^#[a-f0-9]{6}$/i.test(color);
   const ring = side === "home" ? settings.homeHudRing : settings.awayHudRing;
   const portraits = side === "home" ? settings.homeShowPortraits : settings.awayShowPortraits;
   const opacity = Math.round((side === "home" ? settings.homePortraitOpacity : settings.awayPortraitOpacity) * 100);
@@ -825,7 +845,9 @@ function teamVisualSection(label: string, side: "home" | "away", settings: Saved
         <h3 class="league-head">${label}</h3>
         <div class="settings-team">
           <label class="check"><input id="${side}-ring" type="checkbox" ${ring ? "checked" : ""}/> Team ring on HUD player</label>
-          <p class="hint">Ring in this team's colour under the player shown on the matching player-details card.</p>
+          <label class="check"><input id="${side}-ring-custom" type="checkbox" ${custom ? "checked" : ""}/> Custom outer ring colour</label>
+          <label>Outer ring colour <input type="color" id="${side}-ring-color" value="${custom ? color : "#ffffff"}"/></label>
+          <p class="hint">Turn off custom colour to use the team’s primary colour.</p>
           <label class="check"><input id="${side}-portraits" type="checkbox" ${portraits ? "checked" : ""}/> Show markers under players</label>
           <label class="check"><input id="${side}-portrait-upright" type="checkbox" ${upright ? "checked" : ""}/> Upright markers</label>
           <p class="hint">Off = flat on the pitch (best for bird's-eye). On = standing upright.</p>

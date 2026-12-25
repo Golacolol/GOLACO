@@ -139,6 +139,7 @@ export class Player {
   cornerRally?: { elapsed: number; target: Player | undefined; flank: number };
   slideStartDistance = 0;
   slideFoot = 1;
+  slideStyle: "straight" | "sweep" | "stretch" = "straight";
   // Direction of a trip over an opponent’s extended leg. Zero for the tackler.
   tripSide = 0;
   /** After a header — blocks chain-heading the same flight / immediate re-headers. */

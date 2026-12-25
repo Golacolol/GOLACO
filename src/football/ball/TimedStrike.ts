@@ -93,9 +93,16 @@ export function chooseSpecialFinish(p:Player, keeper:Player, pressure:number, al
   const a=p.attrs;
   const skill=stat01(.4*a.finishing+.25*a.control+.2*a.composure+.15*a.vision);
   const depth=(p.oppGoalX()-keeper.x)*p.attackSign;
-  if (depth>5.4 && depth<distance-2 && distance<18 && skill>.63 && Math.abs(p.z)<8)
+  // A high starting position alone is no reason to lob. Look for a committed
+  // rush across the direct shooting lane with space to lift the ball.
+  const gap=(keeper.x-p.x)*p.attackSign;
+  const laneZ=p.z*depth/Math.max(.1,depth+gap);
+  const closing=-keeper.vx*p.attackSign;
+  if (depth>6.5 && gap>3 && gap<7 && distance<17 && closing>2.2 &&
+      Math.abs(keeper.z-laneZ)<1.25 && skill>.74 && alignment>.8 &&
+      pressure<.32 && Math.abs(p.z)<6 && !keeper.diveTimer)
     return {charge:.2+.045*skill,aim:-Math.sign(keeper.z || p.z || 1)*.36};
   const angle=Math.abs(p.z)/distance;
-  if (angle<.19 || angle>.82 || skill+.16*alignment-.19*pressure<.78) return null;
+  if (depth>4 || angle<.31 || angle>.75 || skill+.16*alignment-.19*pressure<.87) return null;
   return {charge:.38+.095*skill,aim:-Math.sign(Math.abs(keeper.z)>.85 ? keeper.z : p.z)*.88};
 }

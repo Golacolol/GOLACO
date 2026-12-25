@@ -86,7 +86,16 @@ it("chooses finesse across goal, a chip over a rush and an ordinary shot under p
   const finesse=chooseSpecialFinish(p,k,.15,.92);
   expect(finesse?.aim).toBeLessThan(0);
   expect(finesse?.charge).toBeGreaterThan(.25);
-  k.x=p.oppGoalX()-6;
+  p.x=p.oppGoalX()-12;
+  k.x=p.oppGoalX()-7;
+  k.z=3;
+  expect(chooseSpecialFinish(p,k,.15,.92)).toBeNull();
+  k.vx=3;
+  expect(chooseSpecialFinish(p,k,.15,.92)).toBeNull();
+  k.vx=-3;
+  k.z=-2;
+  expect(chooseSpecialFinish(p,k,.15,.92)).toBeNull();
+  k.z=3;
   expect(chooseSpecialFinish(p,k,.15,.92)?.charge).toBeLessThan(.25);
   expect(chooseSpecialFinish(p,k,.85,.92)).toBeNull();
   const good=finesseProfile(p.attrs,.95,.05,.1,.95,.44,"R",true);

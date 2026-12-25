@@ -9,7 +9,7 @@ import { Ball } from "../ball/Ball";
 import { HALF_WIDTH } from "../constants";
 import { updateAttention } from "../players/OffBallMotion";
 import { stepDribble } from "../ball/DribbleModel";
-import { planCombination } from "./CombinationPlay";
+import { combinationOutlet, combinationTarget, planCombination, RUN_WINDOW } from "./CombinationPlay";
 import { reactionDelay, readPlay, scanReception, tendencies } from "./PlayerPerception";
 import { updateTeamAI } from "./TeamAI";
 import { interceptCandidate } from "./PassingAI";
@@ -302,4 +302,57 @@ it("keeps the cutback low and anticipates a defender stepping across it",()=>{
   defender.vx=5;
   expect(lane()).toBeLessThan(.61);
   expect(passKickVector(45,16,41,0,"short",false,true).vy).toBeLessThan(1.8);
+});
+
+it.each([-1,1])("peels outside the winger before sprinting through on flank %i",side=>{
+  const back=player("back",5,16*side,90,"RB"), wing=player("wing",13,18*side,80,"RW");
+  const opponents=[player("cb",31,0),player("gk",50,0)];
+  back.facing=Math.PI/2;
+  const play=planCombination(back,wing,opponents)!;
+  expect(play.overlap).toBe(true);
+  back.giveAndGoTimer=RUN_WINDOW;
+  const start=combinationTarget(play,opponents,10);
+  expect(start.z*side).toBeGreaterThan(16);
+  expect(start.x).toBeLessThan(wing.x);
+  back.z=play.channel;
+  back.giveAndGoTimer=1.7;
+  expect(combinationTarget(play,opponents,10).x).toBeGreaterThan(wing.x);
+  back.facing=-Math.PI/2;
+  back.energy.value=.5;
+  expect(planCombination(back,wing,opponents)!.launchDelay).toBeGreaterThan(play.launchDelay);
+  expect(planCombination(back,wing,[...opponents,player("marker",18,23*side)])).toBeNull();
+});
+
+it("only plays first time with open hips, a clean arrival and a clear moving lane",()=>{
+  const a=player("a",0,0), b=player("b",0,10,95);
+  const rivals=[player("cb",24,0),player("gk",50,0)];
+  const play=planCombination(a,b,rivals)!;
+  Object.assign(a,{giveAndGoTimer:2,x:6,vx:5});
+  Object.assign(b,{hasBall:true,facing:2.5});
+  play.cleanArrival=true;
+  const outlet=(age=0)=>combinationOutlet(play,rivals,0,age,.15,true);
+  expect(outlet()).toBe(a);
+  b.facing=-.64;
+  expect(outlet()).toBeUndefined();
+  b.facing=2.5;
+  Object.assign(b.attrs,{vision:45,passing:45,composure:45,control:45});
+  expect(outlet()).toBeUndefined();
+  expect(outlet(.6)).toBe(a);
+  rivals.push(Object.assign(player("cover",6.6,5),{vx:-6}));
+  expect(outlet(.6)).toBeUndefined();
+});
+
+it("uses the third runner when cover cuts off the one-two, then abandons an expired move",()=>{
+  const a=player("passer",0,0), b=player("wall",0,10,90), c=player("third",6,17,88);
+  const rivals=[player("cb",27,0),player("gk",50,0)];
+  const play=planCombination(a,b,rivals,[a,b,c])!;
+  expect(play.third?.player).toBe(c);
+  Object.assign(a,{giveAndGoTimer:2,x:6,vx:5});
+  Object.assign(b,{hasBall:true,facing:Math.PI/2});
+  c.vx=4;
+  rivals.push(player("cover",3.5,5));
+  expect(combinationOutlet(play,rivals,0,.6,.12,true)).toBe(c);
+  expect(combinationOutlet(play,rivals,0,1.6,.12,true)).toBeUndefined();
+  c.stumble=.3;
+  expect(combinationOutlet(play,rivals,0,.6,.12,true)).toBeUndefined();
 });

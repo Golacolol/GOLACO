@@ -869,17 +869,18 @@ export function updateTeamAI(
     }
     const play = extras?.combination;
     const breakForward = play && play.runner === p && !defending && !extras?.setPiece &&
-      p.giveAndGoTimer > 0 && !p.hasBall && !wideAttack;
-    if (breakForward) target = combinationTarget(play, them, ball.x);
+      p.giveAndGoTimer > 0 && !p.hasBall && (!wideAttack || play.overlap);
+    const burst = breakForward ? combinationTarget(play, them, ball.x) : null;
+    if (burst) target = burst;
     const third = play?.third;
     const thirdRun = play && third?.player === p && play.runner.giveAndGoTimer > .3 &&
-      !defending && !wideAttack && !extras?.setPiece && !p.hasBall;
+      !defending && (!wideAttack || classifyFootballRole(p)==="FB") && !extras?.setPiece && !p.hasBall;
     if (thirdRun) {
       const limit = Math.max(0,offsideLineX(them,attackSign)*attackSign,ball.x*attackSign);
       target = {x:attackSign*Math.min(third.depth,limit-1.25), z:third.z};
     }
     let boxRun = false, boxLane = false;
-    if (wideAttack && !p.hasBall && !extras?.setPiece) {
+    if (wideAttack && !breakForward && !thirdRun && !p.hasBall && !extras?.setPiece) {
       const role = classifyFootballRole(p);
       const side = Math.sign(ball.z);
       const farWing = (role === "W" || role === "WM") && p.anchorZ * side < 0;
@@ -1033,7 +1034,7 @@ export function updateTeamAI(
     // On regaining the ball, allow an open runner to break immediately.
     // A player still tracking back needs to check, plant and reverse first.
     const redirect=response && (defending ? -1 : 1)*dx*attackSign>1;
-    const launch=redirect ? response.drive : 1;
+    const launch=burst?.drive ?? (redirect ? response.drive : 1);
     const preparing = (boxLane && !boxRun) || (run && (p.supportRun?.delay ?? 0)>0) || launch<.35;
     movePlayer(p, dt, dx, dz, !preparing && (wantSprint || fbLag > 10), shield || jockey, {
       // Open the hips towards the channel while the head watches the ball.

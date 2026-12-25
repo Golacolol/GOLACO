@@ -172,3 +172,22 @@ it("shows detailed roofs by default and keeps the optional open bird's-eye frami
   menu.render({...DEFAULT_SETTINGS,...menu.read()},[],{section:"display"});
   expect(option().checked).toBe(true);
 });
+
+it("saves independent ring meters and restores the club colour when the override is cleared",()=>{
+  const menu=new SettingsMenu(document.createElement("div"));
+  menu.render(DEFAULT_SETTINGS,[],{section:"display"});
+  const field=(id:string)=>menu.root.querySelector<HTMLInputElement>("#"+id)!;
+  expect(field("home-ring-color").disabled).toBe(true);
+  field("home-ring-custom").checked=true;
+  field("home-ring-custom").dispatchEvent(new Event("change"));
+  expect(field("home-ring-color").disabled).toBe(false);
+  field("home-ring-color").value="#de3810";
+  field("ring-energy").click();
+  const saved={...DEFAULT_SETTINGS,...menu.read()};
+  expect(saved).toMatchObject({ringEnergy:false,ringPower:true,homeRingColor:"#de3810",awayRingColor:""});
+  menu.render(saved,[],{section:"display"});
+  expect(field("home-ring-color").value).toBe("#de3810");
+  field("home-ring-custom").click();
+  field("ring-power").click();
+  expect(menu.read()).toMatchObject({ringEnergy:false,ringPower:false,homeRingColor:""});
+});

@@ -632,14 +632,14 @@ function controlTexture(): THREE.CanvasTexture {
   ctx.lineCap = ctx.lineJoin = "round";
   for (const outline of [true, false]) {
     ctx.strokeStyle = outline ? "#101822" : "#ffffff";
-    ctx.lineWidth = outline ? 29 : 17;
+    ctx.lineWidth = outline ? 22 : 14;
     ctx.beginPath();
-    ctx.arc(128, 128, 87, Math.PI * .65, Math.PI * 2.35);
+    ctx.arc(128, 128, 103, Math.PI * .65, Math.PI * 2.35);
     ctx.stroke();
     ctx.beginPath();
-    ctx.moveTo(104, 207);
-    ctx.lineTo(128, 229);
-    ctx.lineTo(152, 207);
+    ctx.moveTo(104, 222);
+    ctx.lineTo(128, 243);
+    ctx.lineTo(152, 222);
     ctx.stroke();
   }
   controlMap = new THREE.CanvasTexture(canvas);
@@ -650,10 +650,14 @@ function controlTexture(): THREE.CanvasTexture {
 export function poseGroundMarkers(mesh: THREE.Group, camera: THREE.Vector3): void {
   const ground = mesh.userData.groundMarkers as THREE.Group | undefined;
   if (!ground) return;
-  ground.position.y = -mesh.position.y;
+  ground.position.y = -mesh.position.y/mesh.scale.y;
+  const meter=ground.getObjectByName("markerMeter");
+  if (meter?.visible) meter.rotation.y=-mesh.rotation.y;
   // Keep the marker readable at broadcast distances without covering nearby players.
   const distance = camera.distanceTo(mesh.position);
-  ground.scale.setScalar(1 + .32 * THREE.MathUtils.smoothstep(distance, 22, 70));
+  const zoom = ground.userData.flatCounter ? 1 : 1 + .32 * THREE.MathUtils.smoothstep(distance, 22, 70);
+  const size = (ground.userData.markerSize ?? 1)*zoom;
+  ground.scale.set(size/mesh.scale.x,1/mesh.scale.y,size/mesh.scale.z);
 }
 
 export function createPlayerVisual(player: Player, kit: TeamKit, keeper: boolean,
@@ -862,7 +866,7 @@ export function createPlayerVisual(player: Player, kit: TeamKit, keeper: boolean
   ground.add(marker);
 
   const hudMarker = new THREE.Mesh(
-    new THREE.RingGeometry(0.58, 0.78, 40),
+    new THREE.RingGeometry(.72, .86, 64),
     new THREE.MeshBasicMaterial({
       color: 0xffffff,
       transparent: true,
@@ -878,7 +882,7 @@ export function createPlayerVisual(player: Player, kit: TeamKit, keeper: boolean
   ground.add(hudMarker);
 
   const passTargetMarker = new THREE.Mesh(
-    new THREE.RingGeometry(0.5, 0.68, 32),
+    new THREE.RingGeometry(.71, .82, 48),
     new THREE.MeshBasicMaterial({
       color: 0x7dffc2,
       transparent: true,
@@ -1038,7 +1042,7 @@ export function updatePlayerAnimation(player: Player, dt: number, time: number):
     previous[i] = rotation.x = lerp(previous[i], rotation.x, blend);
   }
   const yaw = player.facing - player.prevFacing;
-  const lean = player.sliding || player.slideRecoverTimer > 0 ? rig.torso.rotation.z : player.diveTimer > 0 || player.celebrating ? 0
+  const lean = player.sliding || player.slideRecoverTimer > 0 || player.pokeTimer>0 ? rig.torso.rotation.z : player.diveTimer > 0 || player.celebrating ? 0
     : clamp(player.contactLean - Math.sin(yaw) * player.speed / Math.max(.001, dt) * .008,-.29,.29);
   previous[10] = rig.torso.rotation.z = lerp(previous[10], lean, blend*.56);
   previous[11] = rig.torso.rotation.y = lerp(previous[11], rig.torso.rotation.y, blend);
@@ -1060,8 +1064,11 @@ export function updatePlayerAnimation(player: Player, dt: number, time: number):
   const spread = ready ? .095 + .055*stance + Math.abs(reach)*.56 : 0;
   const poke = player.pokeTimer>0 ? clamp(player.pokeAcross*.85,-.74,.74) *
     THREE.MathUtils.smoothstep(player.pokeTimer/player.pokeDuration,0,1) : 0;
-  previous[17] = rig.leftLeg.rotation.z = lerp(previous[17],-spread+reach*beat+(player.kickSwingRight ? 0 : poke),blend);
-  previous[18] = rig.rightLeg.rotation.z = lerp(previous[18],spread-reach*beat+(player.kickSwingRight ? poke : 0),blend);
+  // Open the leading hip on entry and draw the boot back under the knee.
+  const arc = player.slideStyle==="sweep" && player.sliding && !player.tripSide
+    ? player.slideFoot*.38*Math.sin(Math.PI*timerProgress(player.slideTimer,player.slideDuration || SLIDE_FALLBACK)) : 0;
+  previous[17] = rig.leftLeg.rotation.z = lerp(previous[17],(arc<0 ? arc : 0)-spread+reach*beat+(player.kickSwingRight ? 0 : poke),blend);
+  previous[18] = rig.rightLeg.rotation.z = lerp(previous[18],(arc>0 ? arc : 0)+spread-reach*beat+(player.kickSwingRight ? poke : 0),blend);
   mesh.rotation.x = mesh.rotation.z = 0;
   if (player.fallTime > 0) return;
   applyStudioMotion(player,rig,dt);
@@ -1402,14 +1409,22 @@ function animateTarget(player: Player, dt: number, _time: number): void {
     rig.torso.rotation.y = player.slideFoot * .32 * flat;
     rig.torso.rotation.z = player.slideFoot * .24 * flat;
     const extension = player.sliding ? bootExtension(progress,player.slideReadiness) : flat*bootExtension(1,player.slideReadiness);
-    const lead = -1.38 * extension - .48*sweep, trail = -1.84 * flat - .26 * plant;
+    const stretch = player.slideStyle==="stretch" ? flat : 0;
+    const hook = player.slideStyle==="sweep" ? flat*Math.sin(Math.PI*progress) : 0;
+    rig.torso.rotation.y += player.slideFoot*(.42*hook-.14*stretch);
+    rig.torso.rotation.z += player.slideFoot*.27*hook;
+    const lead = -1.38 * extension - .48*sweep - .11*stretch;
+    const trail = -1.84 * flat - .26 * plant + .48*stretch;
+    const tucked = 1.55*flat-.62*stretch;
+    const knee = .08*flat+.24*hook;
     rig.leftArm.rotation.z -= (right ? .69 : .31) * flat;
     rig.rightArm.rotation.z += (right ? .31 : .69) * flat;
 
-    poseLimbs({la:(right ? .74 : -.88)*flat,ra:(right ? -.88 : .74)*flat,
+    const brace=.74*flat+.32*stretch, reach=-.88*flat-.36*hook;
+    poseLimbs({la:right ? brace : reach,ra:right ? reach : brace,
       ll:right ? trail : lead,rl:right ? lead : trail,
-      lc:(right ? 1.55 : .08)*flat + .52*plant,rc:(right ? .08 : 1.55)*flat + .52*plant,
-      lean:-.66*flat + .58*plant, headPitch:.37*flat});
+      lc:(right ? tucked : knee)+.52*plant,rc:(right ? knee : tucked)+.52*plant,
+      lean:-.66*flat-.25*stretch+.58*plant, headPitch:.37*flat});
     return;
   }
 
@@ -1427,6 +1442,32 @@ function animateTarget(player: Player, dt: number, _time: number): void {
       rig.torso.rotation.y = (right ? -1 : 1)*.24*reach;
       poseLimbs({la:-.35*reach,ra:-.35*reach,ll:-.36*reach,rl:-.36*reach,
         lc:.64*reach,rc:.64*reach,lean:-.25*reach+.12*plant,headPitch:.22*reach});
+      return;
+    }
+    // Use the same local contact point as the ground contest. A lateral
+    // challenge hooks back, a close frontal challenge braces on both knees.
+    if (Math.abs(player.pokeAcross)>.42) {
+      const fold = .17*reach+.82*plant;
+      const leg = -.73*reach-.35*plant;
+      rig.bodyRoot.position.y=-.145*reach-.04*plant;
+      rig.torso.rotation.y=(right ? -1 : 1)*(.58*reach-.3*plant);
+      rig.torso.rotation.z=(right ? 1 : -1)*.26*reach;
+      rig.leftArm.rotation.z-=(right ? .95 : .33)*reach;
+      rig.rightArm.rotation.z+=(right ? .33 : .95)*reach;
+      poseLimbs({la:(right ? -.55 : .65)*reach,ra:(right ? .65 : -.55)*reach,
+        ll:right ? -.58*reach : leg,rl:right ? leg : -.58*reach,
+        lc:right ? 1.06*reach : fold,rc:right ? fold : 1.06*reach,lean:.29*reach});
+      return;
+    }
+    if (player.pokeForward<.58) {
+      rig.bodyRoot.position.y=-.16*reach;
+      rig.torso.rotation.y=(right ? -1 : 1)*.19*reach;
+      rig.leftArm.rotation.z-=.44*reach;
+      rig.rightArm.rotation.z+=.44*reach;
+      poseLimbs({la:-.37*reach,ra:-.37*reach,lf:.9*reach,rf:.9*reach,
+        ll:(right ? -.64 : -.81)*reach,rl:(right ? -.81 : -.64)*reach,
+        lc:(right ? 1.22 : .57)*reach,rc:(right ? .57 : 1.22)*reach,
+        lean:.46*reach-.18*plant,headPitch:-.22*reach});
       return;
     }
     rig.bodyRoot.position.y = -.105 * reach - .06 * plant;
@@ -1754,6 +1795,41 @@ function animateTarget(player: Player, dt: number, _time: number): void {
   }
 }
 
+/** One arc per highlighted player. Adjust the index count instead of rebuilding the geometry. */
+export function setMarkerMeter(player:Player, active:boolean, energy:boolean, power:boolean,
+    shot:number, pass:number, late:boolean) {
+  const ground=player.mesh?.userData.groundMarkers as THREE.Group | undefined;
+  if (!ground) return;
+  let meter=ground.getObjectByName("markerMeter");
+  const charging=power && (shot>0 || pass>0);
+  if (!active || !(energy || charging)) {
+    if (meter) meter.visible=false;
+    return;
+  }
+  if (!meter) {
+    meter=new THREE.Group();
+    meter.name="markerMeter";
+    for (const track of [true,false]) {
+      const band=new THREE.Mesh(
+        new THREE.RingGeometry(track ? .566 : .582,track ? .692 : .676,100,1,Math.PI/2,-Math.PI*2),
+        new THREE.MeshBasicMaterial({color:0x07121a,transparent:true,opacity:track ? .74 : .96,
+          depthWrite:false,toneMapped:false,side:THREE.DoubleSide}));
+      band.rotation.x=-Math.PI/2;
+      band.position.y=.043;
+      band.renderOrder=track ? 5 : 6;
+      meter.add(band);
+    }
+    ground.add(meter);
+  }
+  meter.visible=true;
+  const fill=meter.children[1] as THREE.Mesh<THREE.RingGeometry,THREE.MeshBasicMaterial>;
+  const level=charging ? (shot>0 ? shot : pass) : player.energy.value;
+  fill.geometry.setDrawRange(0,6*Math.round(100*clamp(level,0,1)));
+  fill.material.color.setHex(charging
+    ? shot>0 ? (late ? 0xff453b : 0xffde55) : 0x52ceff
+    : level<.25 ? 0xff614a : level<.5 ? 0xffbc42 : 0x56ed98);
+}
+
 export function setControlledMarker(player: Player, active: boolean, color: number): void {
   const marker = player.mesh?.getObjectByName("controlMarker") as THREE.Mesh | undefined;
   if (!marker) return;
@@ -1768,7 +1844,7 @@ export function setHudMarker(player: Player, active: boolean, color: number, con
   const mat = marker.material as THREE.MeshBasicMaterial;
   mat.color.setHex(color);
   // Keep the optional kit colour outside the control ring.
-  marker.scale.setScalar(controlled ? 1.34 : 1);
+  marker.scale.setScalar(controlled ? 1.25 : 1);
   mat.opacity = controlled ? 0.70 : 0.95;
   marker.visible = active;
 }
@@ -1826,6 +1902,11 @@ export function setPortraitDecal(
   const alpha = Number.isFinite(opacity) ? Math.min(1, Math.max(0, opacity)) : 0.85;
   const size = Number.isFinite(scale) ? Math.min(5, Math.max(0.4, scale)) : 1;
   const on = show && hasMap && alpha > 0.01;
+  const ground=mesh.userData.groundMarkers;
+  if (ground) {
+    ground.userData.markerSize=size;
+    ground.userData.flatCounter=on && mode==="under";
+  }
   decal.visible = on;
   mat.opacity = on ? alpha : 0;
   if (!on) return;

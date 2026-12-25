@@ -3115,6 +3115,41 @@ describe("watching a live fixture", () => {
     } finally { match.dispose(); }
   });
 
+  it.each([true,false])("releases the runner on clean contact (simulation %s)",async auto=>{
+    const m=await watchFixture();
+    try {
+      m.startPlay();
+      m.state=auto ? FootballState.AUTOPLAY : FootballState.PLAYING;
+      m.autoplay=auto;
+      m["clearOwner"]();
+      const runner=m.home.players.find(p=>p.position==="ST")!;
+      const receiver=m.home.players.find(p=>!p.isGK && p!==runner)!;
+      for (const p of m.allPlayers()) Object.assign(p,{x:28,z:23,vx:0,vz:0,kickTimer:0});
+      Object.assign(runner,{x:0,z:0,facing:0});
+      Object.assign(receiver,{x:0,z:10,facing:2.5});
+      Object.assign(receiver.attrs,{control:94,vision:94,passing:94,composure:94});
+      m.controlled=runner;
+      m.ball.reset(0,0);
+      m["takePossession"](runner);
+      m["executePass"](runner,receiver,new InputIntent(),"short",{x:0,z:1});
+      Object.assign(runner,{x:6,vx:5,kickTimer:0});
+      Object.assign(m.ball,{x:0,z:9.6,vx:0,vz:8,y:.12});
+      m["takePossession"](receiver);
+      const input=new InputIntent();
+      if (!auto) {
+        input.pass=true;
+        input.firstTimeAge=.15;
+        receiver.firstTouchTimer=0;
+      }
+      m["handleActions"](input,1/60);
+      expect(m.passTargetId).toBe(runner.id);
+      expect(m["throughRunner"]).toBeNull();
+      expect(m.ball.vx).toBeGreaterThan(0);
+      expect(m.ball.vz).toBeLessThan(0);
+      expect(m["combination"]).toBeNull();
+    } finally {m.dispose();}
+  });
+
   it("allows the previous passer back into play only after a clear forward run", async () => {
     const match = await watchFixture();
     try {

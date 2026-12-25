@@ -659,6 +659,10 @@ export class Game {
       applyClubNameAppearance(this.save.data.settings);
       this.applyAudioSettings();
       if (this.match) {
+        this.match.ringEnergy = this.save.data.settings.ringEnergy;
+        this.match.ringPower = this.save.data.settings.ringPower;
+        this.match.homeRingColor = this.save.data.settings.homeRingColor;
+        this.match.awayRingColor = this.save.data.settings.awayRingColor;
         this.match.homeHudRing = this.save.data.settings.homeHudRing;
         this.match.awayHudRing = this.save.data.settings.awayHudRing;
         this.match.groundCounters = this.save.data.settings.groundCounters;
@@ -1992,6 +1996,10 @@ export class Game {
         weather: saved.weather,
         graphicsPreset: saved.graphicsPreset,
         teamControl: this.teamControl,
+        ringEnergy: saved.ringEnergy,
+        ringPower: saved.ringPower,
+        homeRingColor: saved.homeRingColor,
+        awayRingColor: saved.awayRingColor,
         homeHudRing: saved.homeHudRing,
         awayHudRing: saved.awayHudRing,
         homeShowPortraits: saved.homeShowPortraits,
@@ -2847,6 +2855,10 @@ export class Game {
         matchLevel: saved.matchLevel,
         weather: saved.weather ?? fixture.weather,
         graphicsPreset: saved.graphicsPreset,
+        ringEnergy: saved.ringEnergy,
+        ringPower: saved.ringPower,
+        homeRingColor: saved.homeRingColor,
+        awayRingColor: saved.awayRingColor,
         homeHudRing: saved.homeHudRing,
         awayHudRing: saved.awayHudRing,
         homeShowPortraits: saved.homeShowPortraits,

@@ -3802,6 +3802,22 @@ select.formation-chip.formation-select option {
     padding-block: 0;
     line-height: 1.1;
   }
+  /* Keep the original top edge. Each extra pixel of counter height
+     also adds a pixel above its centred box, using only the space below. */
+  @container formation-roster (height > 630px) {
+    .char-select .team-roster-card .kit-marker-roster:not(.kit-marker-photo) {
+      --grow: clamp(0px, 12cqh - 76px, min(18px, 84cqw - var(--roster-marker)));
+      width: calc(var(--roster-marker) + var(--grow));
+      height: calc(var(--roster-marker) + var(--grow));
+      margin: var(--grow) auto 0;
+    }
+    .char-select .team-roster-card .profile-stats:has(.profile-hex-svg) {
+      /* Override the shared chart’s inline dimensions only in this grid. */
+      width: 100% !important;
+      height: 100% !important;
+      padding: 4px;
+    }
+  }
   @container formation-roster (height < 350px) {
     .char-select .team-roster-card .char-meta { display: none; }
     .char-select .team-roster-card h3 { font-size: 14px !important; }

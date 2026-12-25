@@ -9,7 +9,7 @@ import { OpeningCrests } from "./pitch/OpeningCrests";
 import { SIMULATION_IDLE_SECONDS } from "./SimulationControl";
 import { UserReceive, firstTimeAccuracy } from "./controls/UserReceive";
 import { chooseSpecialFinish, finesseProfile, creativeFinish, penaltyScatter, timedStrike, strikeHeight, firstTimeContact } from "./ball/TimedStrike";
-import { SHOT_PEAK, SHOT_CANCEL, shotPower } from "./controls/ShotCharge";
+import { SHOT_PEAK, SHOT_CANCEL, SHOT_LIMIT, shotPower } from "./controls/ShotCharge";
 import { stepEndLine } from "./stadium/EndLine";
 import { planBallReturn, stepBallReturn, type BallReturn } from "./stadium/CrowdReturn";
 import { updateAttention } from "./players/OffBallMotion";
@@ -70,7 +70,7 @@ import { isPlayStyleId, resolvePlayStyle, type PlayStyleId, type PlayStyleProfil
 import { decisionTelemetry } from "./ai/DecisionTelemetry";
 import { decideFreeKick, routineFreeKick } from "./ai/FreeKickDecision";
 import { kickOffPositions, AI_CELEBRATION_SECONDS, chooseKickOffReceiver, KICK_OFF_PASS_DELAY, USER_CELEBRATION_MAX } from "./ai/KickOff";
-import { planCombination, canReturn, releaseDelay, type Combination } from "./ai/CombinationPlay";
+import { planCombination, canReturn, combinationOutlet, combinationLead, RUN_WINDOW, releaseDelay, type Combination } from "./ai/CombinationPlay";
 import { receiveStance, planReceiveRun, receiveIsAerialOwned } from "./ai/ReceiveModel";
 import {
   applySetPieceShape,
@@ -174,7 +174,7 @@ import { lateMatchEffort, staminaMatchDrainScale } from "./players/PlayerEnergy"
 import { controlPlayer } from "./players/PlayerController";
 import { autoSelectPlayer, selectLivePlayer, cyclePlayer, selectSetPieceTaker } from "./players/PlayerSelection";
 import { applyStudioFigure, disposeStudioFigure, updateFigureDetail } from "../ui/StudioFootballer";
-import { createPlayerVisual, poseGroundMarkers, portraitStackIndex, setBodyVisible, setControlledMarker, setHudMarker, setPassTargetMarker, setPortraitDecal, updatePlayerAnimation } from "./players/PlayerVisual";
+import { createPlayerVisual, poseGroundMarkers, portraitStackIndex, setBodyVisible, setControlledMarker, setMarkerMeter, setHudMarker, setPassTargetMarker, setPortraitDecal, updatePlayerAnimation } from "./players/PlayerVisual";
 import { computePressure } from "./players/PressureModel";
 import {
   approachFromBehind,
@@ -230,6 +230,10 @@ export interface MatchOptions {
   weather?: WeatherChoice;
   graphicsPreset?: "LOW" | "MEDIUM" | "HIGH" | "VERY_HIGH";
   teamControl?: boolean;
+  ringEnergy?: boolean;
+  ringPower?: boolean;
+  homeRingColor?: string;
+  awayRingColor?: string;
   homeHudRing?: boolean;
   awayHudRing?: boolean;
   homeShowPortraits?: boolean;
@@ -318,6 +322,10 @@ export class Match {
   cameraToast = "";
   cameraToastT = 0;
   showPassDebug = false;
+  ringEnergy = true;
+  ringPower = true;
+  homeRingColor = "";
+  awayRingColor = "";
   homeHudRing = false;
   awayHudRing = false;
   homeShowPortraits = false;
@@ -589,6 +597,10 @@ export class Match {
     this.preferredPlayerId = this.userTeam().players.find(p => p.id === options.preferredPlayerId)?.id
       ?? this.userTeam().players.find(p => !p.isGK)!.id;
     this.teamControl = options.autoplay || (options.teamControl ?? false);
+    this.ringEnergy = options.ringEnergy ?? true;
+    this.ringPower = options.ringPower ?? true;
+    this.homeRingColor = options.homeRingColor ?? "";
+    this.awayRingColor = options.awayRingColor ?? "";
     this.homeHudRing = options.homeHudRing ?? false;
     this.awayHudRing = options.awayHudRing ?? false;
     this.homeShowPortraits = options.homeShowPortraits ?? false;
@@ -2591,7 +2603,10 @@ export class Match {
       );
     }
     if (play && play.receiver === player && play.runner === from && !aerial && !caught) {
+      play.cleanArrival = !!groundPass && !body && speed>2 && speed<17 && this.ball.y<.46 &&
+        player.distTo(this.ball.x,this.ball.z)<1 && bodyAlignment(player.facing,-this.ball.vx,-this.ball.vz)>.38;
       this.combination = play;
+      this.pressure = pressure;
     }
     this.aiAct = 0;
     if (step) {
@@ -2908,7 +2923,12 @@ export class Match {
           : intent.passHold > 0.55
             ? "long"
             : "short";
-    const target = choosePassTarget(
+    // A neutral short tap can play the runner in. Explicit aim always wins.
+    const relay = intent.pass && passType==="short" && this.combination?.receiver===passer &&
+      Math.hypot(intent.moveX,intent.moveZ,intent.aimX,intent.aimY)<=.25
+      ? combinationOutlet(this.combination,this.opponentsOf(passer),this.ball.x,this.possessionTime,this.pressure,false)
+      : undefined;
+    const target = relay ?? choosePassTarget(
       passer,
       this.teamOf(passer).players,
       this.opponentsOf(passer),
@@ -2987,6 +3007,24 @@ export class Match {
       forbidIds: this.passForbidIds(passer),
       playStyle: (passer.side === "home" ? this.homePlayStyle : this.awayPlayStyle) ?? undefined,
     });
+    // Read the return on contact, before the normal carry/reassessment cadence.
+    const play = this.combination;
+    if (play?.receiver===passer && (this.state===FootballState.PLAYING || this.state===FootballState.AUTOPLAY) &&
+        passer.x*passer.attackSign<32 &&
+        (decision.action==="PASS" || decision.action==="HOLD" || decision.action==="RUN")) {
+      const outlet=combinationOutlet(play,this.opponentsOf(passer),this.ball.x,this.possessionTime,this.pressure,true);
+      if (outlet && (outlet===play.runner || !this.recentPassIds.includes(outlet.id))) {
+        this.lastDecision={...decision,action:"PASS",passTarget:outlet,passType:"short"};
+        const kick=new InputIntent();
+        kick.quickPass=1;
+        if (this.possessionTime===0) {
+          kick.firstTimeAge=0;
+          passer.firstTouchTimer=0;
+        }
+        this.executePass(passer,outlet,kick,"short",normalize2(outlet.x-passer.x,outlet.z-passer.z));
+        return;
+      }
+    }
     this.lastDecision = decision;
     if (decisionTelemetry.enabled) {
       const scores = decision.scores;
@@ -3220,7 +3258,7 @@ export class Match {
       const vision = stat01(passer.attrs.vision);
       const patience = stallStyle?.receivePatience ?? 0.45;
       const openGrass = this.pressure < 0.34 && decision.space.score > 1.3 && decision.space.kind !== "back";
-      const dwell = quickReturn ? releaseDelay(passer) : openGrass
+      const dwell = quickReturn ? releaseDelay(passer,passTarget ?? undefined,this.pressure) : openGrass
         ? clamp(1.85 + (1 - composure) * 0.3 + stat01(passer.attrs.pace) * 0.25 + patience * 0.4, 1.55, 2.65)
         : this.pressure > 0.55
           ? clamp(0.85 + (1 - composure) * 0.22 - patience * 0.02, 0.65, 1.2)
@@ -3827,6 +3865,15 @@ export class Match {
       destX = target.x + target.vx * lead;
       destZ = target.z + target.vz * lead;
     }
+    const play = this.combination;
+    const relay = delivery==="short" && target && play?.receiver===passer && play.runner.giveAndGoTimer>.15 &&
+      (play.runner===target || play.third?.player===target) && target.vx*passer.attackSign>1;
+    if (relay && target && !meeting) {
+      const lead=combinationLead(passer,target);
+      destX=lead.x;
+      destZ=lead.z;
+      distance=passer.distTo(destX,destZ);
+    }
     if (passer.isGK && target) {
       const aim = keeperOutletAimPoint(target);
       destX = aim.x;
@@ -3978,15 +4025,21 @@ export class Match {
     if (this.recentPassIds.length > 3) this.recentPassIds.splice(0, this.recentPassIds.length - 3);
     const returnDist = target ? passer.distTo(target.x, target.z) : 99;
     // Avoid one-two loops between two close players — only invite a return if they spread.
-    this.combination = !openingKick && delivery === "short" && target
+    this.combination = !openingKick && !relay && delivery === "short" && target
       ? planCombination(passer, target, this.opponentsOf(passer), this.teamOf(passer).players) : null;
     passer.followPass = !openingKick && target && !target.isGK && !passer.isGK &&
       (target.x-passer.x)*passer.attackSign > 1 && delivery !== "cross"
       ? {x:passer.x, z:passer.z, remaining:2.25} : null;
-    passer.giveAndGoTimer = this.combination ? 2.6 : returnDist >= 10 ? 1.55 : 0.35;
+    passer.giveAndGoTimer = this.combination ? RUN_WINDOW : returnDist >= 10 ? 1.55 : 0.35;
     this.longPassLanding = cross ? {x:destX,z:destZ,cross:true} : {x:destX,z:destZ};
     this.passVector = normalize2(kick.vx, kick.vz);
-    this.throughRunner = passType === "through" && !openingKick ? target : null;
+    // Keep the receiver moving through a led return instead of checking back to feet.
+    // Square returns still need a side-foot collection. Through-ball reception
+    // waits for the ball to overtake the runner, which can miss a crossfield pass.
+    const runningReturn = relay && target && !meeting &&
+      (target.x-passer.x)*passer.attackSign > Math.abs(target.z-passer.z) &&
+      (destX-target.x)*passer.attackSign>1;
+    this.throughRunner = (passType === "through" || runningReturn) && !openingKick ? target : null;
     this.passTargetId = target?.id ?? null;
     if (openingKick) {
       this.clearOffsidePhase();
@@ -4335,6 +4388,8 @@ export class Match {
     defender.slideRecoveryScale = stance.recovery;
     defender.slideStartDistance = dist;
     defender.slideFoot = stance.side;
+    defender.slideStyle = rescue || dist>SLIDE_COMMIT_RANGE*.85 ? "stretch"
+      : Math.abs(stance.across)>.55 && stance.ready>.42 ? "sweep" : "straight";
     defender.slideRecoverMax = 0;
     defender.sliding = true;
     defender.slideDuration = SLIDE_DURATION * (0.88 + stat01(tacklingStat(defender)) * 0.22);
@@ -7076,8 +7131,8 @@ export class Match {
       ? hudFocusPlayers(this.possessing, this.allPlayers(), this.ball.x, this.ball.z, this.userSide)
       : { home: null, away: null };
     if (!this.autoplay) focus[this.userSide] = this.controlled;
-    const homeColor = hexColor(this.home.kit.shirt || "#ffffff");
-    const awayColor = hexColor(this.away.kit.shirt || "#ffdd55");
+    const homeColor = hexColor(this.homeRingColor || this.home.record.primaryColor || this.home.kit.shirt || "#ffffff");
+    const awayColor = hexColor(this.awayRingColor || this.away.record.primaryColor || this.away.kit.shirt || "#ffdd55");
     for (const p of this.allPlayers()) {
       updateAttention(p,this.ball,this.possessing,this.opponentsOf(p),this.passTargetId===p.id,this.time,dt);
       p.passWindUp = p === this.possessing && !p.isGK && this.state !== FootballState.THROW_IN ? this.passCharge : 0;
@@ -7092,11 +7147,15 @@ export class Match {
       updatePlayerAnimation(p, dt, this.time);
       if (p.mesh) updateFigureDetail(p.mesh, this.camera.camera.position);
       const controlled = !this.autoplay && p === this.controlled;
-      setControlledMarker(p, controlled && !p.prone, p.side === "home" ? 0xffffff : 0xffdd55);
+      const ringColor=p.side==="home" ? homeColor : awayColor;
+      setControlledMarker(p, controlled && !p.prone, ringColor);
       const onHud =
         (p.side === "home" && this.homeHudRing && p.id === focus.home?.id) ||
         (p.side === "away" && this.awayHudRing && p.id === focus.away?.id);
-      setHudMarker(p, onHud && !p.prone, p.side === "home" ? homeColor : awayColor, controlled);
+      setHudMarker(p, onHud && !p.prone, ringColor, controlled);
+      const shot=controlled ? (p===this.possessing ? this.shootCharge : this.receiveShotPower) : 0;
+      setMarkerMeter(p,(controlled || onHud) && !p.prone,this.ringEnergy,this.ringPower,
+        shot,controlled ? this.passMeterFor(p) : 0,this.shotFading || shot>SHOT_LIMIT);
       const onPassTarget =
         this.showPassTargetHighlight &&
         !!this.passTargetId &&
@@ -7151,7 +7210,6 @@ export class Match {
       p.mesh.position.y = lerp(p.prevY, p.y, t);
       p.mesh.position.z = lerp(p.prevZ, p.z, t);
       p.mesh.rotation.y = lerpAngle(p.prevFacing, p.facing, t);
-      poseGroundMarkers(p.mesh, this.camera.camera.position);
       // Re-apply after interpolated facing so flat/upright world orientation stays correct.
       const hide = p.side === "home" ? this.homeHidePlayers : this.awayHidePlayers;
       const showPortrait =
@@ -7163,6 +7221,7 @@ export class Match {
       if (this.possessing?.id === p.id) stack += 400;
       if (p === this.controlled) stack += 800;
       setPortraitDecal(p, showPortrait && (!p.prone || hide), opacity ?? 0.85, upright && !this.groundCounters ? "avatar" : "under", scale ?? 1, stack, this.groundCounters);
+      poseGroundMarkers(p.mesh, this.camera.camera.position);
     }
     for (const p of this.officials.players()) {
       if (!p.mesh) continue;

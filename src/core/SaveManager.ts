@@ -68,6 +68,10 @@ export interface SavedSettings extends MatchNotifications {
   clubNameGlowDiffusion: number;
   clubNameInvertColors: boolean;
   keyBindings: KeyBindings;
+  ringEnergy: boolean;
+  ringPower: boolean;
+  homeRingColor: string;
+  awayRingColor: string;
   homeHudRing: boolean;
   awayHudRing: boolean;
   usePlayerImages: boolean;
@@ -205,6 +209,10 @@ export const DEFAULT_SETTINGS: SavedSettings = {
   clubNameGlowDiffusion: DEFAULT_CLUB_NAME_GLOW_DIFFUSION,
   clubNameInvertColors: DEFAULT_CLUB_NAME_INVERT_COLORS,
   keyBindings: { ...DEFAULT_KEY_BINDINGS },
+  ringEnergy: true,
+  ringPower: true,
+  homeRingColor: "",
+  awayRingColor: "",
   homeHudRing: false,
   awayHudRing: false,
   usePlayerImages: true,
