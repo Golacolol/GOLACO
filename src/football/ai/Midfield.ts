@@ -5,6 +5,21 @@ import { classifyFootballRole } from "./MatchBrain";
 import { passingLaneQuality } from "./PassingAI";
 import { readPlay, tendencies } from "./PlayerPerception";
 
+// Relative strengths distinguish players with the same overall rating.
+// The weights overlap so a distributor can still carry through an open lane.
+export function playmaker(p:Player) {
+  const a=p.attrs;
+  const range=.55*a.longPassing+.45*a.vision;
+  const combine=.55*a.passing+.25*a.control+.2*a.composure;
+  const carry=.55*a.dribbling+.25*(a.agility ?? a.pace)+.2*a.pace;
+  const preference=(strength:number,other:number)=>clamp((strength-other)/30,0,1);
+  return {
+    distributor:preference(range,Math.max(combine,carry)),
+    organiser:preference(combine,Math.max(range,carry)),
+    carrier:preference(carry,Math.max(range,combine)),
+  };
+}
+
 export interface Pocket {
   owner: string;
   x: number;
@@ -80,6 +95,9 @@ export function midfieldDwell(p:Player, target:Player, them:Player[], normal:num
   const skill=.4*read+.3*stat01(p.attrs.passing)+.3*stat01(p.attrs.composure);
   const turn=1-bodyAlignment(p.facing,dx,dz);
   const release=.24+.57*(1-skill)+turn*(.64-.3*skill);
-  const patience = creator*skill*(1-urgency)*.22;
+  const style=playmaker(p);
+  const short=Math.hypot(dx,dz)<17;
+  const patience = (creator*.22*skill + style.carrier*.28 -
+    (short ? style.organiser*.38 : 0))*(1-urgency);
   return normal + patience - Math.max(0,normal-release)*clamp(urgency*(.65+.45*skill+.16*creator),0,1);
 }

@@ -1,4 +1,5 @@
-import { midfieldPocket, midfieldDwell } from "./Midfield";
+import { diagonalAim, farSideOffer, switchOption } from "./SwitchPlay";
+import { midfieldPocket, midfieldDwell, playmaker } from "./Midfield";
 import { receiveStance } from "./ReceiveModel";
 import { boxApproach, boxTargetScore } from "./BoxMovement";
 import { passingLaneQuality } from "./PassingAI";
@@ -420,4 +421,56 @@ it("releases an open runner earlier with vision and an open stance, preserving c
   expect(midfieldDwell(expert,runner,[player("block",7,0)],2,.8)).toBe(2);
   runner.vx=0; runner.x=0; runner.z=11;
   expect(midfieldDwell(expert,runner,[],2,.8)).toBeLessThan(midfieldDwell(expert,runner,[],2,0));
+});
+
+it.each([-1,1])("recognises the free flank and checks both ends of a diagonal, direction %i",dir=>{
+  const p=player("director",0,10,95), q=player("wing",8*dir,-24,75,"LW");
+  p.attackSign=q.attackSign=dir;
+  p.attrs.longPassing=96;
+  p.facing=Math.atan2(dir*8,-34);
+  const them=[player("a",9*dir,12,70,"CM","away"),player("b",16*dir,9,70,"CB","away"),
+    player("c",20*dir,7,70,"CB","away"),player("k",50*dir,0,70,"GK","away")];
+  const choose=()=>switchOption(p,[p,q],them,[],.1,1.2);
+  expect(choose()).toBe(q);
+  expect(switchOption(p,[p,q],them,[q.id],0,1)).toBeUndefined();
+  expect(switchOption(p,[p,q],them,[],.8,1)).toBeUndefined();
+  p.facing+=Math.PI;
+  expect(choose()).toBeUndefined();
+  p.facing-=Math.PI;
+  them.push(player("close",dir,7,60,"CM","away"));
+  expect(choose()).toBeUndefined();
+  them.pop();
+  them.push(player("cover",q.x,q.z+1,60,"CB","away"));
+  expect(choose()).toBeUndefined();
+  them.pop();
+  q.x=22*dir;
+  expect(choose()).toBeUndefined();
+  q.x=8*dir;
+  Object.assign(p.attrs,{vision:35,longPassing:40});
+  expect(choose()).toBeUndefined();
+});
+
+it("staggers the far full-back, keeps a runner onside and leads infield",()=>{
+  const p=player("p",4,9), wide=player("wide",11,-21,90,"LW"), back=player("fb",-4,-17,70,"LB");
+  const us=[p,wide,back];
+  const high=farSideOffer(wide,p,us,15)!, low=farSideOffer(back,p,us,15)!;
+  expect(high.x).toBeLessThan(15);
+  expect(high.x).toBeGreaterThan(low.x);
+  expect(high.z).toBeLessThan(low.z);
+  wide.vx=5; wide.vz=-6; wide.z=-30;
+  const aim=diagonalAim(p,wide);
+  expect(aim.x).toBeGreaterThan(wide.x);
+  expect(aim.z).toBeGreaterThan(-31);
+});
+
+it("distinguishes distributors, organisers and ball carriers with equal overall",()=>{
+  const p=player("p",0,0,85), q=player("support",0,11);
+  Object.assign(p.attrs,{vision:96,longPassing:97});
+  expect(playmaker(p).distributor).toBeGreaterThan(.5);
+  Object.assign(p.attrs,{passing:97,control:96,vision:70,longPassing:69});
+  expect(playmaker(p).organiser).toBeGreaterThan(.5);
+  const quick=midfieldDwell(p,q,[],1.6,0);
+  Object.assign(p.attrs,{dribbling:99,agility:96,pace:91,passing:70});
+  expect(playmaker(p).carrier).toBeGreaterThan(.5);
+  expect(midfieldDwell(p,q,[],1.6,0)).toBeGreaterThan(quick);
 });

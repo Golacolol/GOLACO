@@ -1,3 +1,4 @@
+import { diagonalAim, switchOption } from "./ai/SwitchPlay";
 import { centralMidfielder, midfieldDwell } from "./ai/Midfield";
 import { pressExit } from "./ai/BuildUp";
 import { breakAim, counterOutlet, distributionBall, distributionRead, releaseQuality, releaseTime, throwRange, type ReleaseKind } from "./ai/KeeperDistribution";
@@ -2492,6 +2493,7 @@ export class Match {
       p.receiveStep = undefined;
       p.reception = null;
       p.pocket = undefined;
+      p.switchTarget = undefined;
     }
     this.possessing = null;
     this.ball.ownerId = null;
@@ -3193,6 +3195,7 @@ export class Match {
     const delay = this.autoplay || passer.side === this.userSide ? 1 : this.decisionDelay;
     if (this.aiAct < aiCadence * delay) return;
     this.aiAct = 0;
+    passer.switchTarget = undefined;
     let action = decision.action;
     let passTarget = decision.passTarget;
     // Progressive through only when it beats the carry and a runner is clearly ahead —
@@ -3465,7 +3468,24 @@ export class Match {
       passTarget = exit.target;
       action = exit.long ? "LONG_PASS" : "PASS";
     }
-    this.lastDecision = { ...decision, action, passTarget, passType: exit ? (exit.long ? "long" : "short") : decision.passType };
+    // Preserve quick returns, through balls and clear chances. Re-evaluate
+    // the far side after opening the hips so a late marker can cancel the kick.
+    const diagonal = !exit && !boxPass && !quickReturn && !mustTakeChance &&
+      (this.state===FootballState.PLAYING || this.state===FootballState.AUTOPLAY) &&
+      (action==="RUN" || action==="HOLD" || action==="LONG_PASS" || action==="PASS") &&
+      decision.action!=="THROUGH" && kickCommitReady(passer.firstTouchTimer,passer.kickTimer,.1)
+      ? switchOption(passer,this.teamOf(passer).players,this.opponentsOf(passer),forbid,this.pressure,this.possessionTime)
+      : undefined;
+    if (diagonal) {
+      const aim=diagonalAim(passer,diagonal);
+      if (bodyAlignment(passer.facing,aim.x-passer.x,aim.z-passer.z)<.82) {
+        passer.switchTarget=aim;
+        return;
+      }
+      passTarget=diagonal;
+      action="LONG_PASS";
+    }
+    this.lastDecision = { ...decision, action, passTarget, passType: diagonal ? "long" : exit ? (exit.long ? "long" : "short") : decision.passType };
     const gk = this.opponentsOf(passer).find((p) => p.isGK);
     const aiAim = aiShotAimIntent({
       shooterX: passer.x,
@@ -3891,6 +3911,15 @@ export class Match {
         (target.desiredZ !== 0 ? (target.desiredZ - target.z) * desireW : target.vz * 0.45) +
         target.vz * velW
       : passer.z + dir.z * distance;
+    const diagonal = !openingKick && !passer.isGK && target && delivery==="long" &&
+      centralMidfielder(passer) && Math.abs(target.z-passer.z)>=20 && target.z*passer.z<=0 &&
+      Math.abs(target.z)>=14 && (target.x-passer.x)*passer.attackSign>=0;
+    if (diagonal && target) {
+      const aim=diagonalAim(passer,target);
+      destX=aim.x;
+      destZ=aim.z;
+      distance=passer.distTo(destX,destZ);
+    }
     if (openingKick && target) {
       destX = target.x;
       destZ = target.z;
@@ -3997,7 +4026,7 @@ export class Match {
     this.passFeedback = { player: passer, until: this.time + .32,
       power: intent.quickPass && !intent.loftedPass ? clamp(Math.hypot(this.ball.vx, this.ball.vz) / 30, 0, 1) : hold01 };
     if (delivery==="cross" || delivery==="long") {
-      const quality = stat01(passer.attrs.crossing ?? passer.attrs.longPassing);
+      const quality = stat01(delivery==="long" ? passer.attrs.longPassing : passer.attrs.crossing ?? passer.attrs.longPassing);
       const spin = delivery==="cross" ? .48+.55*quality : .16+.24*quality;
       shapeFlight(this.ball,(right ? 1 : -1)*spin,Math.hypot(destX-this.ball.x,destZ-this.ball.z));
     }

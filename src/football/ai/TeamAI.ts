@@ -1,3 +1,4 @@
+import { farSideOffer } from "./SwitchPlay";
 import { midfieldPocket } from "./Midfield";
 import { buildUpShape, openBody } from "./BuildUp";
 import { organiseLine } from "./BackLine";
@@ -984,11 +985,17 @@ export function updateTeamAI(
       target.x += (offer.x-target.x)*weight;
       target.z += (offer.z-target.z)*weight;
     }
-    p.pocket = openPlay && onBall && !showing && !run && !joining && !breakForward && !thirdRun &&
-      !boxLane && !changing && !p.hasBall
-      ? midfieldPocket(p,onBall,target,us,them,legalDepth,dt) : undefined;
+    const freeSupport = openPlay && onBall && !showing && !run && !joining && !breakForward && !thirdRun &&
+      !boxLane && !changing && !p.hasBall ? onBall : undefined;
+    const farOffer = freeSupport && farSideOffer(p,freeSupport,us,legalDepth);
+    if (farOffer) {
+      target.x += (farOffer.x-target.x)*.55;
+      target.z = farOffer.z;
+      target.x = attackSign*Math.min(legalDepth-1.1,target.x*attackSign);
+    }
+    p.pocket = freeSupport ? midfieldPocket(p,freeSupport,target,us,them,legalDepth,dt) : undefined;
     if (p.pocket) target={x:p.pocket.x,z:p.pocket.z};
-    const pocketStance = p.pocket && onBall ? [openBody(p,onBall,stat01(p.attrs.vision))] : undefined;
+    const pocketStance = (p.pocket || farOffer) && onBall ? [openBody(p,onBall,stat01(p.attrs.vision))] : undefined;
     const urgent = defending && (target.x-p.x)*towardsGoal > 2.4 &&
       (!!flight || transition > .25 || p === coverBack || (mark && mark.vx*towardsGoal > 2));
     // Apply after every support/shape blend. Once the pass leaves the
@@ -1010,7 +1017,7 @@ export function updateTeamAI(
     const dx = target.x - p.x;
     const dz = target.z - p.z;
     const dist = Math.hypot(dx, dz);
-    if (dist < 0.85) {
+    if (dist < 0.85 && !(p.hasBall && p.switchTarget)) {
       if (p.hasBall) {
         // Soft carry — unit direction so movePlayer keeps intent (not a micro-delta stop).
         const cutIn = Math.abs(p.z) > 12 ? -Math.sign(p.z) * 0.45 : 0;
@@ -1083,10 +1090,12 @@ export function updateTeamAI(
     // A player still tracking back needs to check, plant and reverse first.
     const redirect=response && (defending ? -1 : 1)*dx*attackSign>1;
     const launch=lineMove?.drive ?? burst?.drive ?? (redirect ? response.drive : 1);
-    const preparing = timedRun?.checking || (boxLane && !boxRun) || (run && (p.supportRun?.delay ?? 0)>0) || launch<.35;
+    const opening = p.hasBall && p.switchTarget;
+    const preparing = opening || timedRun?.checking || (boxLane && !boxRun) || (run && (p.supportRun?.delay ?? 0)>0) || launch<.35;
     movePlayer(p, dt, dx, dz, !preparing && (wantSprint || fbLag > 10), shield || jockey, {
       // Open the hips towards the channel while the head watches the ball.
-      facingHints: showing && dist<4 ? stance : pocketStance && dist<3.5 ? pocketStance : timedRun?.checking && onBall
+      facingHints: opening ? [{dirX:opening.x-p.x,dirZ:opening.z-p.z,priority:70}]
+        : showing && dist<4 ? stance : pocketStance && dist<3.5 ? pocketStance : timedRun?.checking && onBall
         ? [{dirX:attackSign*.65,dirZ:clamp((onBall.z-p.z)/6,-1,1),priority:55}]
         : boxLane && !boxRun && dist<3 ? [watchBall(p,ball)] : preparing
         ? [{dirX:dx,dirZ:dz,priority:55}]
@@ -1098,7 +1107,7 @@ export function updateTeamAI(
       ...moveEx,
       accelMul: (moveEx.accelMul ?? 1) * (.32+.68*launch) * (fbLag > 8 ? 1.65 : fbOverlap ? 1.35 : 1),
       speedMul:
-        (moveEx.speedMul ?? 1) *
+        (moveEx.speedMul ?? 1) * (opening ? .42 : 1) *
         (!p.hasBall && !closerIds.has(p.id) ? clamp(dist / 4, 0.28, 1) : 1) *
         (fbCatch > 1
           ? fbCatch

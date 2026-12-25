@@ -105,6 +105,7 @@ export class Player {
   touchAcross = 0;
   turnLean = 0;
   readonly preferredFoot?: "L" | "R";
+  switchTarget?: {x:number;z:number};
   pocket?: import("../ai/Midfield").Pocket;
   reception: import("../ai/PlayerPerception").Reception | null = null;
   tackleCooldown = 0;

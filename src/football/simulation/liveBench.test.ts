@@ -1189,6 +1189,36 @@ describe("watching a live fixture", () => {
     });
   });
 
+  it.each([["home",60],["away",60],["home",30],["away",30]] as const)("opens up for a diagonal switch in %s midfield at %i Hz",async (side,hz)=>withSeededMathRandom(42,async()=>{
+    const m=await watchFixture();
+    try {
+      m.startPlay();
+      m.autoplay=true;
+      m.state=FootballState.AUTOPLAY;
+      m["clearOwner"]();
+      const mid=m[side].players.find(q=>q.slot.includes("CM") || q.slot.includes("DM"))!;
+      const wide=m[side].players.find(q=>q.slot==="LB")!;
+      const dir=mid.attackSign;
+      for(const p of m.allPlayers()) if(!p.isGK) Object.assign(p,{x:(p.side===side?-16:15)*dir,z:19,vx:0,vz:0});
+      Object.assign(mid,{x:0,z:9,facing:dir*Math.PI/2,attrs:{...mid.attrs,vision:97,longPassing:96,reactions:92,composure:94}});
+      Object.assign(wide,{x:8*dir,z:-22,anchorZ:-22});
+      m.ball.reset(.42*dir,9);
+      m["takePossession"](mid);
+      mid.firstTouchTimer=0;
+      m.possessionTime=1.1;
+      m["thinkAttack"](mid,.4);
+      expect(mid.switchTarget).toBeDefined();
+      expect(mid.hasBall).toBe(true);
+      for(let i=0;i<hz*.75 && mid.hasBall;i++) m.update(1/hz,new InputIntent());
+      expect(m.passTargetId).toBe(wide.id);
+      expect(m.ball.vz).toBeLessThan(-10);
+      expect(m.ball.vy).toBeGreaterThan(3);
+      expect(mid.switchTarget).toBeUndefined();
+      for(let i=0;i<hz*4 && !m.ball.ownerId;i++) m.update(1/hz,new InputIntent());
+      expect(m.ball.ownerId).toBe(wide.id);
+    } finally {m.dispose();}
+  }));
+
   it.each(["home","away"] as const)("prepares the %s midfielder for a half-turn in simulation",async side=>withSeededMathRandom(82,async()=>{
     const m=await watchFixture();
     try {
