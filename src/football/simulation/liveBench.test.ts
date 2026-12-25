@@ -2666,6 +2666,33 @@ describe("watching a live fixture", () => {
     } finally { match.dispose(); }
   });
 
+  it.each([0,.18])("judges a through ball at release with the forward %s metres beyond the line",async beyond=>{
+    const m=await watchFixture();
+    try {
+      m.startPlay();
+      m.state=FootballState.PLAYING;
+      m.autoplay=false;
+      m["clearOwner"]();
+      const [passer,runner]=m.home.players.filter(p=>!p.isGK);
+      for (const p of m.home.players) Object.assign(p,{x:3,z:20,kickTimer:0});
+      for (const p of m.away.players) Object.assign(p,{x:p.isGK ? 47 : 19,z:13});
+      Object.assign(passer,{x:6,z:0,facing:Math.PI/2});
+      Object.assign(runner,{x:19+beyond,z:0,vx:5,vz:0,facing:Math.PI/2});
+      m.controlled=passer!;
+      m.ball.reset(6,0);
+      m["takePossession"](passer!);
+      m["executePass"](passer!,runner!,Object.assign(new InputIntent(),{through:true}),"through",{x:1,z:0});
+      expect(m["longPassLanding"]!.x).toBeGreaterThan(19);
+      // The same meeting point is legal only when the run began on time.
+      runner!.x=m.ball.x=24;
+      runner!.z=m.ball.z=0;
+      m["takePossession"](runner!);
+      expect(m.stats.offsides).toBe(beyond ? 1 : 0);
+      if (beyond) expect(m.state).toBe(FootballState.FREE_KICK);
+      else expect(m.possessing).toBe(runner);
+    } finally {m.dispose();}
+  });
+
   it("keeps the offside snapshot after a save and flags involvement at the new spot", async () => {
     const match = await watchFixture();
     try {

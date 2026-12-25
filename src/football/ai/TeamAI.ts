@@ -2,7 +2,7 @@ import { boxApproach } from "./BoxMovement";
 import { pressingArc, recoveryLane, transitionRead, turnoverPress } from "./Transition";
 import { readDummy } from "../players/SkillMove";
 import { watchBall } from "../players/DefensiveFootwork";
-import { coordinateRuns, runTarget } from "./OffBallRuns";
+import { coordinateRuns, lineStep, runTarget } from "./OffBallRuns";
 import { looseBallRead } from "../players/LooseBallRead";
 import { recoveryRun } from "./LooseBall";
 import { wantsShield } from "../players/Shield";
@@ -914,7 +914,9 @@ export function updateTeamAI(
       target = {x:p.x+p.reception.x*2.4, z:p.z+p.reception.z*2.4};
     }
     const run = p.supportRun && !joining && !breakForward && !thirdRun && !boxLane && !p.hasBall;
-    if (run) target=runTarget(p,legalDepth);
+    const timedRun=run && onBall ? runTarget(p,legalDepth,onBall,
+      line===legalDepth ? lineStep(them,attackSign,line) : 0) : null;
+    if (timedRun) target=timedRun;
     const mark = marks?.get(p);
     if (mark) {
       const track = trackForward(p, mark, ball, liveLine, !!flight);
@@ -954,7 +956,7 @@ export function updateTeamAI(
         target.z = bendAroundMarker(p, them, target.z, aw);
       }
       const buffer = recovering ? 2.4 : .95 + clamp(p.vx * attackSign * .2, 0, 1.6);
-      target.x = attackSign * Math.min(target.x * attackSign, limit - buffer);
+      if (!timedRun || recovering) target.x = attackSign * Math.min(target.x * attackSign, limit - buffer);
     }
     target = pitchClamp(target.x, target.z, 2.2);
     p.desiredX = target.x;
@@ -1035,10 +1037,12 @@ export function updateTeamAI(
     // A player still tracking back needs to check, plant and reverse first.
     const redirect=response && (defending ? -1 : 1)*dx*attackSign>1;
     const launch=burst?.drive ?? (redirect ? response.drive : 1);
-    const preparing = (boxLane && !boxRun) || (run && (p.supportRun?.delay ?? 0)>0) || launch<.35;
+    const preparing = timedRun?.checking || (boxLane && !boxRun) || (run && (p.supportRun?.delay ?? 0)>0) || launch<.35;
     movePlayer(p, dt, dx, dz, !preparing && (wantSprint || fbLag > 10), shield || jockey, {
       // Open the hips towards the channel while the head watches the ball.
-      facingHints: boxLane && !boxRun && dist<3 ? [watchBall(p,ball)] : preparing
+      facingHints: timedRun?.checking && onBall
+        ? [{dirX:attackSign*.65,dirZ:clamp((onBall.z-p.z)/6,-1,1),priority:55}]
+        : boxLane && !boxRun && dist<3 ? [watchBall(p,ball)] : preparing
         ? [{dirX:dx,dirZ:dz,priority:55}]
         : jockey && mark ? [markingStance(p,mark,ball)]
         : (run && p.supportRun?.kind==="check" && dist<2.5)

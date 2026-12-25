@@ -1,3 +1,4 @@
+import { bodyAlignment } from "../ball/BodyMechanics";
 import { boxTargetScore } from "./BoxMovement";
 import { challengeStep } from "../players/DefensiveFootwork";
 import { readPlay } from "./PlayerPerception";
@@ -217,7 +218,6 @@ export function choosePassTarget(
   passType: PassType,
   opts?: { forbidIds?: string[]; style?: "attack" | "buildup"; playStyle?: PlayStyleProfile; extraLead?: number; preferOpen?: boolean; readRuns?: boolean },
 ): Player | null {
-  void ball;
   const perception = readPlay(passer);
   const forbid = new Set(opts?.forbidIds ?? []);
   const buildup = opts?.style === "buildup" || setPieceRole(passer) === "mid";
@@ -236,7 +236,11 @@ export function choosePassTarget(
     if (mate.isGK) continue;
     if (forbid.has(mate.id)) continue;
     // Need a real defensive line (2+ opponents) before offside filtering applies.
-    const offDepth = opponents.length >= 2 ? offsideDepthM(mate, passer.x, opponents) : 0;
+    const threaded=passType==="through" || passType==="chip";
+    const offDepth = opponents.length >= 2 ? offsideDepthM(mate, threaded ? ball.x : passer.x, opponents) : 0;
+    // AI reads the actual kick position. A manually aimed late pass can still be flagged.
+    if (threaded && (mate.prone || mate.sliding || mate.getUpTimer || mate.slideRecoverTimer ||
+        (opts?.readRuns && offDepth>1e-6))) continue;
     const offside = offDepth > 0.22;
     // Short/cross stay legal; through/long may target a barely-offside stretcher (risk).
     if (offside && passType !== "through" && passType !== "long") continue;
@@ -459,7 +463,9 @@ export function choosePassTarget(
     const run = mate.supportRun;
     const timed = opts?.readRuns && run?.carrierId===passer.id && !run.delay && !offside && space>3 && future>.6 &&
       (run.kind==="check" ? passType==="short" : passType==="through" && mate.vx*attackX>2);
-    const runBonus = timed ? .4*perception.read*future : 0;
+    const window=passType==="through" && offDepth<=1e-6 && alignment>.55
+      ? throughWindow(passer,mate,opponents,ball.x,lead) : 0;
+    const runBonus = (timed ? .4*perception.read*future : 0)+window*(opts?.readRuns ? .65 : .32);
     const total = scored.total + (box ? box.score*(.5+.5*perception.read) : 0) + visionBias + runBonus + (opts?.preferOpen && open ? 1 : 0) - .55*perception.read*Math.max(0,laneClear-future);
     if (total > bestScore) {
       bestScore = total;
@@ -498,17 +504,53 @@ export function throughBallAim(
   const horizon = clamp(0.25 + distance / 22, .45, 1.45);
   const speed = Math.max(0, mate.vx * fwd);
   const line = opponents.length >= 2 ? offsideLineX(opponents, fwd) : mate.x;
-  const breaking = (line - mate.x) * fwd < 5 && speed > 2;
+  const gap=(line-mate.x)*fwd;
+  const run=mate.supportRun;
+  const staged=run?.carrierId===passer.id && run.kind!=="check";
+  const breaking = gap<5 && (speed>2 || (staged && !run.delay));
+  const facing=bodyAlignment(mate.facing,fwd,0);
+  const acceleration=stat01(mate.attrs.acceleration ?? mate.attrs.pace);
+  const read=stat01(mate.attrs.attackingAwareness ?? mate.attrs.vision);
+  const prepared=.38*facing+.24*acceleration+.23*read+.15*mate.energy.value;
+  const delivery=.5*bodyAlignment(passer.facing,mate.x-passer.x,mate.z-passer.z)
+    +.25*vision01+.25*stat01(passer.attrs.passing);
   const lead = clamp((2.4 + pace01 * 2.5 + speed * .48) * horizon * (.8 + vision01 * .25)
-    + (breaking ? 1.3 : 0), 2.2, 12) + extraLead;
+    + (breaking ? 1.3 : 0), 2.2, 12) *
+    (.52+.33*prepared+.15*delivery) + extraLead;
   let x = mate.x + fwd * lead;
   const keeper = opponents.find(p => p.isGK && !p.sentOff);
   if (keeper && (keeper.x - mate.x) * fwd > 0) {
-    const cushion = Math.min(lead, Math.max(0, (keeper.x - mate.x) * fwd - 4.5));
+    const rush=clamp(-keeper.vx*fwd,0,7)*.32;
+    const cushion = Math.min(lead, Math.max(0, (keeper.x - mate.x) * fwd - 4.5-rush));
     x = mate.x + fwd * cushion;
   }
-  const z = mate.z + mate.vz * horizon * .72 + clamp((mate.desiredZ || mate.z) - mate.z, -5, 5) * .28;
+  const lane=staged ? run.z : mate.desiredZ || mate.z;
+  // A runner travelling parallel to the line will turn into the gap on release.
+  const z = mate.z + mate.vz*horizon*(staged ? .38 : .72) +
+    clamp(lane-mate.z,-5,5)*(staged ? .48 : .28);
   return { x: clamp(x, -HALF_LENGTH + 2, HALF_LENGTH - 2), z: clampInboundZ(z, 2.5) };
+}
+
+/** A short release window while the receiver can break beyond the line.
+ * Keep judgement of offside at the kick independent of the projected meet. */
+export function throughWindow(passer:Player, runner:Player, opponents:Player[], ballX:number,
+    aim=throughBallAim(passer,runner,opponents)) {
+  const dir=passer.attackSign;
+  const gap=Math.max(0,ballX*dir,offsideLineX(opponents,dir)*dir)-runner.x*dir;
+  if (gap< -1e-6 || gap>5 || (runner.x-passer.x)*dir<5 || (aim.x-runner.x)*dir<gap+1 ||
+      runner.stumble>0 || runner.prone || runner.sliding || runner.energy.value<.18) return 0;
+  const run=runner.supportRun;
+  const staged=run?.carrierId===passer.id && run.kind!=="check" && !run.delay;
+  if (!staged && runner.vx*dir<2) return 0;
+  const open=bodyAlignment(passer.facing,aim.x-passer.x,aim.z-passer.z);
+  const turn=bodyAlignment(runner.facing,aim.x-runner.x,aim.z-runner.z);
+  if (open<.62 || turn<.38) return 0;
+  const lane=passingLaneQuality(passer,aim.x,aim.z,opponents,.55);
+  if (lane<.55 || opponents.some(o=>!o.sentOff &&
+      Math.hypot(o.x+o.vx*.45-aim.x,o.z+o.vz*.45-aim.z)<(o.isGK ? 3.1 : 1.8))) return 0;
+  const read=stat01(.4*passer.attrs.vision+.3*passer.attrs.passing+.3*passer.attrs.composure);
+  const timing=stat01(runner.attrs.attackingAwareness ?? runner.attrs.vision);
+  return lane*open*(.4+.6*turn)*(.55*read+.25*timing+.2*runner.energy.value);
 }
 
 export function passingLaneQuality(from: Player, toX: number, toZ: number, opponents: Player[], horizon=0): number {

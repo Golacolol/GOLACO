@@ -3,7 +3,7 @@ import { clamp, stat01 } from "../../core/math";
 import { GOAL_WIDTH, HALF_LENGTH, HALF_WIDTH, PENALTY_AREA_LENGTH, PENALTY_AREA_WIDTH } from "../constants";
 import type { Player } from "../players/Player";
 import type { GameplayTuning } from "../gameplay/GameplayTuning";
-import { canShoot, choosePassTarget, isBackwardPass, passingLaneQuality } from "./PassingAI";
+import { canShoot, choosePassTarget, isBackwardPass, throughWindow, passingLaneQuality } from "./PassingAI";
 import { matchPhase, roleOnBallBias, classifyFootballRole } from "./MatchBrain";
 import { bestAvailableSpace, forwardPathCongested } from "./SpaceField";
 import type { SpaceSample } from "./SpaceField";
@@ -11,7 +11,7 @@ import type { PassType } from "../ball/PassModel";
 import type { Ball } from "../ball/Ball";
 import { playStylePassWeights, playStyleProfile, type PlayStyleProfile } from "./PlayStyle";
 import { positionArchetype } from "./PositionArchetype";
-import { offsideLineX } from "../rules/Offside";
+
 
 export type AttackAction = "PASS" | "THROUGH" | "LONG_PASS" | "CROSS" | "RUN" | "SHOT" | "LONG_SHOT" | "HOLD";
 
@@ -370,12 +370,7 @@ export function decideAttack(ctx: AttackContext): AttackDecision {
     if (thruAhead > 4 && thruSpace > 4.5 && thruLane >= 0.5) {
       throughBallScore += 0.22 + vision * 0.12 + Math.min(0.18, (thruSpace - 4) * 0.04);
     }
-    // Reward playing into a stretcher sitting on / beyond the line (risk → offside).
-    const line = offsideLineX(opponents, carrier.attackSign);
-    const depth = (throughT.x - line) * carrier.attackSign;
-    if (depth > -0.4 && depth < 2.8 && thruAhead > 5) {
-      throughBallScore += 0.16 + vision * 0.08;
-    }
+    throughBallScore += throughWindow(carrier,throughT,opponents,ball.x)*(.68+.48*vision);
   }
   throughBallScore += styleW.throughBonus + arch.progressiveRisk * 0.12;
   if (throughT && isWideAttacker(throughT) && (throughT.x - carrier.x) * carrier.attackSign > 5) {

@@ -53,7 +53,10 @@ function findChannel(us:Player[],them:Player[],carrier:Player,ready:(p:Player)=>
     const a=p.attrs;
     const read=((a.attackingAwareness ?? a.vision)*.55+(a.reactions ?? a.vision)*.3+a.vision*.15)/100;
     const burst=((a.acceleration ?? a.pace)+a.pace)/200;
-    const x=dir*Math.min(maxDepth,p.x*dir+5+burst*5);
+    // A forward already on the last shoulder can move laterally to stay
+    // available. Score the space beyond the line, then hold until release.
+    const shoulder=maxDepth-p.x*dir<3 && ahead>=5 && maxDepth<HALF_LENGTH-8;
+    const x=dir*Math.min(shoulder ? maxDepth+5 : maxDepth,p.x*dir+5+burst*5);
     if ((x-p.x)*dir<3) continue;
     for (const side of [-1,1]) {
       const z=p.z+side*(5+read*2);
@@ -147,12 +150,40 @@ export function coordinateRuns(us:Player[], them:Player[], carrier:Player|null, 
   setRun(runner,"beyond",x,lane);
 }
 
-export function runTarget(p:Player, line:number) {
+/** Forecast the second-last opponent again after a short step. A covering
+ * full-back can hold the line even while both centre-backs step out. */
+export function lineStep(them:Player[],dir:number,line:number) {
+  let last=-Infinity, second=-Infinity;
+  for (const p of them) {
+    if (p.sentOff) continue;
+    const depth=(p.x+p.vx*.24)*dir;
+    if (depth>last) { second=last; last=depth; }
+    else if (depth>second) second=depth;
+  }
+  return Number.isFinite(second) ? clamp(line-second,0,1.8) : 0;
+}
+
+export function runTarget(p:Player, line:number, carrier?:Player, step=0) {
   const run=p.supportRun!;
-  const buffer=1+clamp(p.vx*p.attackSign*.23,0,1.8);
+  const dir=p.attackSign;
+  const speed=Math.max(0,p.vx*dir);
+  let buffer=1+clamp(speed*.23,0,1.8);
+  const bend=carrier && run.kind!=="check" && run.x*dir>=line-4 && line-p.x*dir<7;
+  if (bend) {
+    const a=p.attrs;
+    const awareness=((a.attackingAwareness ?? a.vision)*.55+(a.reactions ?? a.vision)*.3+
+      (a.agility ?? a.dribbling)*.15)/100;
+    const open=clamp(alignment(carrier,p.x+dir*4,run.z),0,1);
+    const ready=open*clamp(1-carrier.firstTouchTimer*3,0,1);
+    // Read the step and shorten the stride. Fatigue and a closed passer
+    // move the holding point deeper, leaving room to turn back onside.
+    buffer=.45+.83*(1-awareness)+.6*(1-ready)+.42*(1-p.energy.value)
+      +speed*(.29-.13*awareness)+step*awareness;
+  }
   // Drift across the line first, then bend forward as the passer opens up.
   const preparing=(run.delay ?? 0)>0;
   const depth=preparing ? run.startX ?? p.x : run.x;
   const z=preparing ? p.z+clamp(run.z-p.z,-1.6,1.6) : run.z;
-  return {x:p.attackSign*Math.min(depth*p.attackSign,line-buffer),z};
+  const checking=!!bend && line-buffer-p.x*dir<1.2;
+  return {x:dir*Math.min(depth*dir,line-buffer),z,checking};
 }

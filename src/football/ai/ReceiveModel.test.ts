@@ -23,7 +23,7 @@ const attrs: PlayerAttributes = {
   composure: 70,
 };
 
-function makeReceiver(): Player {
+function makeReceiver(ratings: PlayerAttributes = attrs): Player {
   const p = new Player({
     id: "r",
     name: "r",
@@ -32,7 +32,7 @@ function makeReceiver(): Player {
     position: "CM",
     slot: "CM",
     side: "home",
-    attrs,
+    attrs: ratings,
     overall: 70,
   });
   p.x = 0;
@@ -193,4 +193,22 @@ describe("Preparing a combination", () => {
     p.energy.value = .2;
     expect(releaseDelay(p)).toBeGreaterThan(fresh);
   });
+});
+
+it("needs longer to turn onto a through ball with tired legs or closed hips",()=>{
+  const p=makeReceiver();
+  const ball=Object.assign(new Ball(),{x:-10,z:0,vx:17,y:.11});
+  const response=()=>planReceiveRun(p,ball,{through:true}).accelMul;
+  p.facing=Math.PI/2;
+  const fresh=response();
+  p.facing=-Math.PI/2;
+  expect(response()).toBeLessThan(fresh);
+  p.facing=Math.PI/2;
+  p.energy.value=.4;
+  expect(response()).toBeLessThan(fresh);
+  const tired=response();
+  const quick=makeReceiver({...p.attrs,acceleration:95,reactions:95,agility:95});
+  quick.facing=p.facing;
+  quick.energy.value=p.energy.value;
+  expect(planReceiveRun(quick,ball,{through:true}).accelMul).toBeGreaterThan(tired);
 });

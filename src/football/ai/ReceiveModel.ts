@@ -53,7 +53,7 @@ export function planReceiveRun(
   const sprint = topSpeedFromPace(receiver.attrs.pace, receiver.energy.canSprint, false) * baseMul * receiver.energy.speedMultiplier;
   if (opts?.through && ball.vx * receiver.attackSign > 1) {
     const run = throughRun(receiver, ball, sprint, opts.frictionMul);
-    if (run) return { ...run, sprint: true, speedMul: baseMul * run.speedMul, accelMul: 1.05 };
+    if (run) return { ...run, sprint: true, speedMul: baseMul * run.speedMul };
   }
   const stranded = ground < 3.2 && receiver.distTo(ball.x, ball.z) > 3.2;
   let aim = receiveAimPoint(ball);
@@ -88,7 +88,11 @@ export function planReceiveRun(
 function throughRun(p: Player, ball: Ball, sprint: number, friction = 1) {
   const path = { x: ball.x, y: ball.y, z: ball.z, vx: ball.vx, vy: ball.vy, vz: ball.vz,
     spinX: ball.spinX, spinY: ball.spinY };
-  let best: { x: number; z: number; speedMul: number } | undefined;
+  const a=p.attrs;
+  const burst=((a.acceleration ?? a.pace)*.48+(a.reactions ?? a.vision)*.26+
+    (a.agility ?? a.dribbling)*.26)/100;
+  const fx=Math.sin(p.facing), fz=Math.cos(p.facing);
+  let best: { x: number; z: number; speedMul: number; accelMul:number } | undefined;
   let bestGap = Infinity;
   for (let i = 1; i <= 50; i++) {
     stepBall(path, .04, friction);
@@ -97,13 +101,18 @@ function throughRun(p: Player, ball: Ball, sprint: number, friction = 1) {
     const time = i * .04;
     const distance = Math.hypot(dx, dz);
     const along = (dx * p.vx + dz * p.vz) / distance;
-    const ramp = .34 * (1 - Math.exp(-time / .34));
+    // A receiver on the half-turn can plant and accelerate earlier than
+    // one facing the passer. Keep the same response in steering and prediction.
+    const turn=clamp(.5-.5*(dx*fx+dz*fz)/distance,0,1);
+    const accelMul=.86+.24*burst-.22*turn-.1*(1-p.energy.value);
+    const response=.34/accelMul;
+    const ramp = response * (1 - Math.exp(-time / response));
     const travel = along * ramp + sprint * (time - ramp);
     const gap = distance - travel - .45;
     // On a diagonal, favour the closest approach if the pass runs beyond reach.
     if (Math.abs(gap) < bestGap) {
       bestGap = Math.abs(gap);
-      best = { x: path.x, z: path.z, speedMul: clamp(distance / Math.max(.1, travel), .45, 1) };
+      best = { x: path.x, z: path.z, accelMul, speedMul: clamp(distance / Math.max(.1, travel), .45, 1) };
     }
     // A diagonal can still be closing sideways even after it passes our X.
     const separating = (dx * path.vx + dz * path.vz) / distance;

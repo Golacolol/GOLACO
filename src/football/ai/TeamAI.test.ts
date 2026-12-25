@@ -2,7 +2,7 @@ import { transitionRead, turnoverPress, recoveryLane } from "./Transition";
 import { describe, expect, it } from "vitest";
 import { Player } from "../players/Player";
 import type { PlayerAttributes } from "../../data/schema";
-import { coordinateRuns, runTarget } from "./OffBallRuns";
+import { coordinateRuns, lineStep, runTarget } from "./OffBallRuns";
 import { Ball } from "../ball/Ball";
 import { bendAroundMarker, updateTeamAI } from "./TeamAI";
 
@@ -537,4 +537,26 @@ describe("turnover movement",()=>{
     expect(p.desiredZ).toBeCloseTo(.65);
     expect(mate.desiredZ).toBeCloseTo(-.65);
   });
+});
+
+it.each([-1,1])("holds the last shoulder and reads a stepping line in direction %i",dir=>{
+  const passer=make("passer",6*dir,0,"CM"), nine=make("nine",18*dir,0,"ST");
+  const back=make("back",19*dir,3,"CB","away"), keeper=make("keeper",49*dir,0,"GK","away");
+  const opponents=[back,keeper];
+  passer.attackSign=nine.attackSign=dir;
+  passer.facing=nine.facing=dir*Math.PI/2;
+  coordinateRuns([passer,nine],opponents,passer,new Set(),19,1/60);
+  expect(nine.supportRun?.kind).toBe("channel");
+  expect(nine.supportRun!.x*dir).toBeGreaterThan(19);
+  nine.supportRun!.delay=0;
+  const hold=runTarget(nine,19,passer);
+  expect(hold.x*dir).toBeLessThan(19);
+  expect(hold.z).toBeLessThan(0);
+  back.vx=-5*dir;
+  const step=lineStep(opponents,dir,19);
+  expect(runTarget(nine,19,passer,step).x*dir).toBeLessThan(hold.x*dir);
+  const cover=make("cover",19*dir,-13,"LB","away");
+  expect(lineStep([...opponents,cover],dir,19)).toBeCloseTo(0);
+  passer.facing=-dir*Math.PI/2;
+  expect(runTarget(nine,19,passer).x*dir).toBeLessThan(hold.x*dir);
 });

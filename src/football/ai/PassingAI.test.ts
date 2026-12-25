@@ -4,7 +4,7 @@ import { Player } from "../players/Player";
 import { Ball } from "../ball/Ball";
 import {
   choosePassTarget,
-  throughBallAim,
+  throughBallAim, throughWindow,
   isAcrossOwnGoalBoxPass,
   isFlatCrossFieldPass,
   layoffOptionBonus,
@@ -272,4 +272,35 @@ it("prefers the K outlet on a tap and a distant runner on a charged loft", () =>
   const rivals = [make("cb",43,8,"CB","away"), make("keeper",50,0,"GK","away")];
   expect(quickPassTarget(p,team,rivals,0,1,0,0)).toBe(short);
   expect(quickPassTarget(p,team,rivals,0,1,0,1)).toBe(far);
+});
+
+it.each([-1,1])("reads a legal break and closes the window as cover arrives (%i)",dir=>{
+  const p=make("passer",6*dir,0), r=make("runner",18*dir,0,"ST");
+  const g=make("keeper",42*dir,0,"GK","away"), d=make("back",20*dir,3,"CB","away");
+  const them=[d,g], b=new Ball();
+  p.attackSign=r.attackSign=dir;
+  p.facing=r.facing=dir*Math.PI/2;
+  b.x=p.x;
+  r.vx=5*dir;
+  const window=()=>throughWindow(p,r,them,b.x);
+  const open=window();
+  expect(open).toBeGreaterThan(.4);
+  const lead=()=>throughBallAim(p,r,them).x*dir;
+  const running=lead();
+  r.facing=-dir*Math.PI/2;
+  expect(lead()).toBeLessThan(running);
+  expect(window()).toBe(0);
+  r.facing=p.facing;
+  d.vz=-6;
+  expect(window()).toBe(0);
+  d.vz=0;
+  d.x=17.9*dir;
+  expect(window()).toBe(0);
+  expect(choosePassTarget(p,[p,r],them,b,dir,0,"through",{readRuns:true})).toBeNull();
+  d.x=r.x;
+  expect(window()).toBeGreaterThan(0);
+  g.x=25*dir;
+  const held=lead();
+  g.vx=-4*dir;
+  expect(lead()).toBeLessThan(held);
 });

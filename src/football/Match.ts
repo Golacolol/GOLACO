@@ -49,7 +49,7 @@ import {
   passingLaneQuality,
   regainOutlet,
   safePassDestination,
-  throughBallAim,
+  throughBallAim, throughWindow,
 } from "./ai/PassingAI";
 import { tickStillPossession } from "./ai/StillPossession";
 import { updateTeamAI } from "./ai/TeamAI";
@@ -3258,7 +3258,9 @@ export class Match {
       const vision = stat01(passer.attrs.vision);
       const patience = stallStyle?.receivePatience ?? 0.45;
       const openGrass = this.pressure < 0.34 && decision.space.score > 1.3 && decision.space.kind !== "back";
-      const dwell = quickReturn ? releaseDelay(passer,passTarget ?? undefined,this.pressure) : openGrass
+      const opening = action==="THROUGH" && passTarget
+        ? throughWindow(passer,passTarget,this.opponentsOf(passer),this.ball.x) : 0;
+      const dwell = opening>.35 ? .16+.46*(1-opening)+.16*this.pressure : quickReturn ? releaseDelay(passer,passTarget ?? undefined,this.pressure) : openGrass
         ? clamp(1.85 + (1 - composure) * 0.3 + stat01(passer.attrs.pace) * 0.25 + patience * 0.4, 1.55, 2.65)
         : this.pressure > 0.55
           ? clamp(0.85 + (1 - composure) * 0.22 - patience * 0.02, 0.65, 1.2)
@@ -3485,6 +3487,8 @@ export class Match {
         return;
       }
     }
+    // The defence may have stepped up while the AI was shaping the pass.
+    if (action==="THROUGH" && passTarget && offsideDepthM(passTarget,this.ball.x,this.opponentsOf(passer))>1e-6) return;
     const passType: PassType =
       action === "THROUGH" ? "through" : action === "LONG_PASS" ? "long" : action === "CROSS" ? "cross" : "short";
     const passDist = passTarget
