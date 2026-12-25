@@ -1,7 +1,8 @@
+import { shortEraName } from "../data/classicTeams/era";
 import type { Match } from "../football/Match";
 import { DEFAULT_KICK_OFF_TIME, MATCH_CARD_FADE_LEAD } from "../football/constants";
 import { goalMinuteLabel } from "../football/GoalEvent";
-import { escapeHtml } from "./playerCardShared";
+import { escapeHtml, scoreEraHtml } from "./playerCardShared";
 import { teamBadgeHtml } from "./Portrait";
 
 export type MatchCardPhase = "live" | "kickoff" | "goal" | "half" | "full";
@@ -113,8 +114,8 @@ export class MatchCard {
       <div class="match-card-teams">
         <div class="match-card-club">
           <div class="match-card-club-text">
-            <strong>${escapeHtml(home.abbreviation)}</strong>
-            <span>${escapeHtml(home.name)}</span>
+            <strong>${escapeHtml(home.abbreviation)}${scoreEraHtml(home)}</strong>
+            <span>${escapeHtml(shortEraName(home.name))}</span>
           </div>
           ${teamBadgeHtml(home, { className: "match-card-crest", size: 52 })}
         </div>
@@ -126,8 +127,8 @@ export class MatchCard {
         <div class="match-card-club away">
           ${teamBadgeHtml(away, { className: "match-card-crest", size: 52 })}
           <div class="match-card-club-text">
-            <strong>${escapeHtml(away.abbreviation)}</strong>
-            <span>${escapeHtml(away.name)}</span>
+            <strong>${escapeHtml(away.abbreviation)}${scoreEraHtml(away)}</strong>
+            <span>${escapeHtml(shortEraName(away.name))}</span>
           </div>
         </div>
       </div>

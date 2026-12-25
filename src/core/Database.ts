@@ -1,3 +1,4 @@
+import { shortEraName } from "../data/classicTeams/era";
 import { weatherAllowedAt } from "../football/environment/Environment";
 import type {
   AdvertisingBoardRecord,
@@ -107,6 +108,9 @@ export class GameDatabase {
       if (entry) Object.assign(entry, {shirtNumber:saved.shirtNumber, shirtPrint:saved.shirtPrint});
     }
     await db.applyAssetPack();
+    for (const team of db.teams.values()) {
+      if (isClassicMenuTeam(team)) team.name=shortEraName(team.name);
+    }
     return db;
   }
 

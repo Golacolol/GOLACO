@@ -1,3 +1,4 @@
+import { scoreEra } from "../data/classicTeams/era";
 import { appearanceFields, readAppearance } from "./AppearanceFields";
 /**
  * Shared player sports-card markup (Formation PLAYER SELECT + Player Database).
@@ -443,3 +444,8 @@ export function readSquadPlayerEditFromHost(
 }
 
 export { escapeAttr, escapeHtml, kitHeadingName };
+
+export function scoreEraHtml(team:Parameters<typeof scoreEra>[0]):string {
+  const era=scoreEra(team);
+  return era ? "<small> '"+era+"</small>" : "";
+}

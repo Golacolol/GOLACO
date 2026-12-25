@@ -6879,3 +6879,12 @@ table .portrait { width: 36px; height: 36px; margin: 0; }
   .kit-edit-stage { grid-column:1/-1; grid-row:2; }
   .kit-quick-edit .player-card-edit-row { grid-template-columns:1fr; }
 }
+
+/* Keep historic sides distinguishable when the score folds down. */
+.match-card-club strong small { display:none; }
+.match-card.compact .match-card-club strong small, .hud-score small {
+  display:inline; font-size:.73em; letter-spacing:0; white-space:nowrap;
+}
+.match-card.compact .match-card-club strong:has(small), .hud-score :is(.home,.away):has(small) {
+  white-space:nowrap; letter-spacing:0; font-size:clamp(10px,1.65vw,13px);
+}

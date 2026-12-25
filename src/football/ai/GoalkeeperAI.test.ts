@@ -127,7 +127,7 @@ describe("goalkeeper box claims", () => {
     ball.ownerId = null;
     ball.lastTouchSide = "away";
     expect(inPenaltyArea(ball.x, ball.z, "home")).toBe(true);
-    let claimed: "hold" | "parry" | null = null;
+    let claimed: ReturnType<typeof updateGoalkeeper> = null;
     for (let i = 0; i < 45 && !claimed; i++) {
       claimed = updateGoalkeeper(keeper, ball, 0.05);
     }
@@ -1105,4 +1105,84 @@ it("smothers a heavy rounding touch but cannot catch it behind the keeper",()=>{
   b.z=.25;
   expect(updateGoalkeeper(k,b,1/60,1,{opponents:[runner]})).toBe("hold");
   expect(k.smothering).toBe(true);
+});
+
+describe("reading a through ball",()=>{
+  const pass={runnerId:"runner"};
+  const options={sweepPass:pass,opponents:[],defenders:[]};
+  function race(side:"home"|"away",start=5,depth=29,speed=14) {
+    const keeper=gk(side,{gkPositioning:94,reactions:92,gkReflexes:90,pace:82,acceleration:86});
+    const dir=keeper.attackSign, line=keeper.ownGoalX();
+    keeper.x=line+dir*start;
+    const ball=Object.assign(new Ball(),{x:line+dir*depth,y:.11,z:1,vx:-dir*speed,
+      lastTouchSide:side==="home" ? "away" as const : "home" as const,lastTouchId:"passer"});
+    return {keeper,ball,line,dir};
+  }
+  it.each(["home","away"] as const)("sprints from %s goal before the ball reaches 24m and gathers inside",side=>{
+    const {keeper,ball,line,dir}=race(side);
+    let launch=0;
+    for(let i=0;i<150;i++) {
+      const result=updateGoalkeeper(keeper,ball,1/60,1,options);
+      if (!launch && keeper.sprinting) launch=(ball.x-line)*dir;
+      if (result) {
+        expect(result).toBe("hold");
+        expect(inPenaltyArea(ball.x,ball.z,side)).toBe(true);
+        break;
+      }
+      stepBall(ball,1/60);
+    }
+    expect(launch).toBeGreaterThan(24);
+    expect(ball.ownerId).toBe(keeper.id);
+    expect((keeper.x-line)*dir).toBeGreaterThan(9);
+  });
+  it.each(["home","away"] as const)("clears outside the %s box only at boot contact",side=>{
+    const {keeper,ball,line,dir}=race(side,12,31,11);
+    let result:ReturnType<typeof updateGoalkeeper>=null;
+    for(let i=0;i<120 && !result;i++) {
+      result=updateGoalkeeper(keeper,ball,1/60,1,options);
+      if (!result) stepBall(ball,1/60);
+    }
+    expect(result).toBe("clear");
+    expect((ball.x-line)*dir).toBeGreaterThan(16.5);
+    expect(keeper.distTo(ball.x,ball.z)).toBeLessThanOrEqual(1);
+    expect(ball.ownerId).toBeNull();
+    expect(ball.vx*dir).toBeGreaterThan(10);
+    expect(ball.vz).toBeGreaterThan(0);
+    expect(ball.lastTouchId).toBe(keeper.id);
+  });
+  it.each(["home","away"] as const)("abandons a rush if a %s player reaches the pass earlier",side=>{
+    const {keeper,ball}=race("home");
+    for(let i=0;i<12;i++) updateGoalkeeper(keeper,ball,1/60,1,options);
+    expect(keeper.sweepRead?.committed).toBe(true);
+    const player=outfield("runner",side,ball.x-3,1);
+    const crowded=side==="home" ? {...options,defenders:[player]} : {...options,opponents:[player]};
+    updateGoalkeeper(keeper,ball,1/60,1,crowded);
+    expect(keeper.sweepRead?.committed).toBe(false);
+    expect(goalkeeperTarget(keeper,ball,1,crowded).rush).toBe(false);
+  });
+  it("reads later with poor anticipation, fatigue or a turn to make",()=>{
+    function launch(change:(k:Player)=>void) {
+      const {keeper,ball}=race("home");
+      change(keeper);
+      for(let i=1;i<=45;i++) {
+        updateGoalkeeper(keeper,ball,1/60,1,options);
+        if (keeper.sweepRead?.committed) return i;
+        stepBall(ball,1/60);
+      }
+      throw new Error("keeper never came out");
+    }
+    const ready=launch(()=>{});
+    expect(launch(k=>{k.facing=-Math.PI/2})).toBeGreaterThan(ready);
+    expect(launch(k=>{k.energy.value=.35})).toBeGreaterThan(ready);
+    expect(launch(k=>Object.assign(k.attrs,{gkPositioning:40,reactions:35,gkReflexes:42}))).toBeGreaterThan(ready);
+  });
+  it("respects a manual rush and resets the read on a shot",()=>{
+    const {keeper,ball}=race("home");
+    expect(goalkeeperTarget(keeper,ball,1,{...options,manualCharge:true}).rush).toBe(true);
+    updateGoalkeeper(keeper,ball,1/60,1,options);
+    expect(keeper.sweepRead).toBeDefined();
+    updateGoalkeeper(keeper,ball,1/60,1,{...options,incomingShot:true});
+    expect(keeper.sweepRead).toBeUndefined();
+    expect(keeper.sprinting).toBe(false);
+  });
 });

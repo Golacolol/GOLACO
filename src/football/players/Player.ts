@@ -166,9 +166,11 @@ export class Player {
   /** Overhead throw-in release pose. */
   throwTimer = 0;
   throwPreparing = false;
+  throwSwing = 0; // -1 behind the head, +1 at release
   /** Goalkeeper dive / stretch save pose. */
   diveTimer = 0;
   keeperReadTime = 0;
+  sweepRead?: { runnerId:string; age:number; committed:boolean };
   keeperAlert = 0;
   // Retain the quality of the plant throughout the dive.
   divePush = 1;

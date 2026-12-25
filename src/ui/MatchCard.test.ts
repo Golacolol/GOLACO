@@ -74,3 +74,17 @@ it("opens the live score for five seconds and never closes a subsequent goal car
     vi.useRealTimers();
   }
 });
+
+it("keeps classic years on both the expanded and compact scoreboard",()=>{
+  const card=new MatchCard(document.createElement("div"));
+  const team=(name:string,abbreviation:string)=>({record:{id:abbreviation,name,abbreviation},kit:{shirt:"#117744"}});
+  const match={
+    home:team("Italy — 1994","ITA"),away:team("Arsenal '03/04","ARS"),homeScore:0,awayScore:0,
+    stadium:{record:{name:"Wembley"}},goals:[],clock:{duration:90,display:()=>"01:15"},
+  } as unknown as import("../football/Match").Match;
+  card.show(match,"kickoff");
+  expect(card.root.querySelector(".match-card-club-text span")?.textContent).toBe("Italy '94");
+  card.compact(match);
+  expect(Array.from(card.root.querySelectorAll(".match-card-club strong"),el=>el.textContent))
+    .toEqual(["ITA '94","ARS '03/04"]);
+});

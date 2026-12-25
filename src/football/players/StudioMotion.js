@@ -211,12 +211,13 @@ function footballAction(r,name,t,side=1,gather=0,height=1.05,upperOnly=false){
   const load=1-easePhase(t,.02,.24)
   const snap=easePhase(t,.29,.49)*(1-easePhase(t,.53,.89))
   const land=easePhase(t,.72,.96)
-  const release=easePhase(t,0,.51), recover=easePhase(t,.49,1)
+  const swing=throwing ? Math.min(0,t) : 0
+  const release=easePhase(t,0,.36), recover=easePhase(t,.33,1)
   const extend=easePhase(t,.03,.44)*(1-easePhase(t,.62,.96))
   const high=easePhase(height,.2,2.15)
   const catchBall=easePhase(t,.28,.66)
   const lean=header?-.17+.32*load+.45*snap+.24*land:
-    throwing?-.09+.43*release-.30*recover:save?.19-.14*extend:.19-.12*catchBall
+    throwing?.055+.15*swing+.31*release-.34*recover:save?.19-.14*extend:.19-.12*catchBall
   r.torso.rotation.set(lean,0,0)
   r.head.rotation.set(header?-.15+.4*snap:-.73*lean,0,0)
   for(const limb of ['left','right']){
@@ -231,11 +232,13 @@ function footballAction(r,name,t,side=1,gather=0,height=1.05,upperOnly=false){
       knee=.34+spring*(.61+.2*s)
       hip=-.17-spring*(.29+.32*s)
     }else if(throwing){
-      upper=-2.62+.78*release+1.72*recover
-      elbow=-.83+.65*release-.12*recover
-      spread=-.146+.31*recover
-      knee=.26+.13*release
-      hip=-knee*.47+s*.09
+      // Both elbows unfold over the crown, then the shoulders follow
+      // through as the weight rolls onto the front foot.
+      upper=-2.38+.31*swing+1.04*release+1.22*recover
+      elbow=-.36+.49*swing+.23*release-.2*recover
+      spread=-.146+.19*release+.11*recover
+      knee=.2-.12*swing+(.19-.08*s)*release-.29*recover
+      hip=-knee*.47+s*.12*(1-recover)
     }else if(save){
       // Lower glove sweeps the grass. The upper arm reaches over on high shots.
       const lower=s*side<0
@@ -567,6 +570,11 @@ export function applyStudioMotion(p,r,dt){
     return
   }
   if(p.sliding||p.slideRecoverTimer>0||p.celebrating||p.getUpTimer>0||p.pokeTimer>0) return
+  if(p.throwTimer>0){
+    const phase=p.throwPreparing ? ((p.throwSwing??0)-1)*.5 : 1-p.throwTimer/.58
+    footballAction(r,'Throw-in',phase)
+    return
+  }
   if(p.aerialFinish){
     aerialStrike(p,r,p.aerialFinish)
     return
@@ -598,10 +606,6 @@ export function applyStudioMotion(p,r,dt){
         solveLeg(leg,calf,0,.81+r.bodyRoot.position.y,0)
       }
     }
-    return
-  }
-  if(p.throwTimer>0){
-    footballAction(r,'Throw-in',p.throwPreparing?0:1-p.throwTimer/.58)
     return
   }
   if(p.diveTimer>0){

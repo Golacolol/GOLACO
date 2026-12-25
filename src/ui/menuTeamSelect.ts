@@ -53,7 +53,7 @@ export const MENU_TEAM_GROUP_LABEL: Record<MenuTeamGroup, string> = {
  * Accepts em/en dashes and space-hyphen-space (not hyphenated club names like Saint-Germain).
  */
 export function clubBaseName(name: string): string {
-  return name.split(/\s*[—–]\s*|\s+-\s+/)[0]!.trim();
+  return name.replace(/\s+'\d{2}(?:\/\d{2})?\b.*$/,"").split(/\s*[—–]\s*|\s+-\s+/)[0]!.trim();
 }
 
 /** Authored Argyle classic / fans sides — always one Classics Club dial entry. */
@@ -235,7 +235,8 @@ export function secondaryDialLabel(option: MenuTeamOption): string {
 /** Continuous opposition roll label — classics keep a short era tag. */
 export function oppositionRollLabel(option: MenuTeamOption): string {
   if (option.group === "CLASSIC" && option.eraLabel && option.eraLabel !== "—") {
-    return `${option.label} ${option.eraLabel}`;
+    const era=/^\d{2}$/.test(option.eraLabel) ? "'"+option.eraLabel : option.eraLabel;
+    return option.label+" "+era;
   }
   return option.label;
 }

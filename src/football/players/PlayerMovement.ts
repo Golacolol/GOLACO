@@ -55,6 +55,7 @@ export function movePlayer(
     matchDrainScale?: number;
     grip?: number;
     boost?: boolean;
+    keeperRush?: boolean;
     /** Extra facing hints (kick / receive / ball) applied with move intent. */
     facingHints?: FacingHint[];
   },
@@ -102,7 +103,7 @@ export function movePlayer(
   const hasIntent = !arrived && Math.hypot(intent.x, intent.z) > 0.05;
   const wantBoost = !!(extras?.boost && hasIntent && player.energy.canBoost && !jockey && !player.isGK);
   player.boosting = wantBoost;
-  player.sprinting = (sprint || !!extras?.boost) && hasIntent && player.energy.canSprint && !jockey && !player.isGK;
+  player.sprinting = (sprint || !!extras?.boost) && hasIntent && player.energy.canSprint && !jockey && (!player.isGK || !!extras?.keeperRush);
   player.jockeying = jockey && !player.isGK;
 
   const pace = player.attrs.pace;

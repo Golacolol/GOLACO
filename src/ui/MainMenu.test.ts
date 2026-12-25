@@ -148,12 +148,16 @@ describe("MainMenu LEAGUE mode button", () => {
     vi.useFakeTimers();
     const menu = paint(false, [team("alpha", "Alpha", "ALP")]);
     try {
+      menu.lockTeamSelect();
       menu.unlockTeamSelect();
       const change = vi.fn();
       menu.onClubChange = change;
       const dial = menu.root.querySelector<HTMLElement>("[data-team-spin]")!;
       touch(dial, "pointerdown", 120);
       touch(menu.root, "pointermove", 96);
+      const label=dial.querySelector("strong")!.textContent;
+      expect(label).not.toBe("Home");
+      expect(menu.root.querySelector(".club-team")?.textContent).toBe(label);
       vi.advanceTimersByTime(450);
       expect(change).not.toHaveBeenCalled();
       touch(menu.root, "pointerup", 96);

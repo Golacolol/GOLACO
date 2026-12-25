@@ -99,6 +99,7 @@ export class MainMenu {
   private oppositionOptions: MenuTeamOption[] = [];
   private oppositionIndex = 0;
   private teamGroup: MenuTeamGroup = "LEAGUE_ONE";
+  private previewClub?: (id:string)=>void;
   private pendingTeamId: string | null = null;
   private clubCommitTimer: ReturnType<typeof setTimeout> | null = null;
   private oppositionCommitTimer: ReturnType<typeof setTimeout> | null = null;
@@ -183,10 +184,7 @@ export class MainMenu {
           <div class="menu-hero-stack">
             <h1><span class="title-line"></span></h1>
             <div class="club-wrap">
-              <div class="club-meta" style="${clubBadgeStyle(club.team)}">
-                ${teamBadgeHtml(club.team, { className: "club-crest", size: 52 })}
-                <span class="club-line"><span class="club-ground">${escapeHtml(club.homeGround.name)}</span><span class="club-sep">·</span><span class="club-team">${escapeHtml(club.team.name)}</span></span>
-              </div>
+              ${clubHeader(club.team,club.homeGround.name)}
             </div>
             <div class="menu-fixture team-select-fixture">
               <span class="tod-row team-dials${showEra ? " has-era" : ""} has-kit">
@@ -316,6 +314,16 @@ export class MainMenu {
       venues.delete(active==="stadio_luigi_ferraris" ? "luigi_ferraris" : "stadio_luigi_ferraris");
     }
     this.bindMatchDials([...venues.values()],club.matchGround.id,club.venueOverride);
+    // Preview the same selection as the dial while the heavier stadium
+    // change waits for the finger to lift and momentum to settle.
+    this.previewClub=id=>{
+      const team=db.teams.get(id);
+      const wrap=this.root.querySelector<HTMLElement>(".club-wrap");
+      if (!team || !wrap) return;
+      wrap.innerHTML=clubHeader(team,db.stadiums.get(team.defaultStadiumId)?.name ?? "");
+      scheduleFitMenuLabels(this.root);
+    };
+    if (this.pendingTeamId) this.previewClub(this.pendingTeamId);
     this.bindTeamSelectSpin();
     this.bindOppositionSpin();
     if (this.teamSelectLocked) {
@@ -1090,6 +1098,7 @@ export class MainMenu {
 
   private scheduleClubCommit(teamId: string): void {
     if (this.teamSelectLocked) return;
+    this.previewClub?.(teamId);
     if (this.clubCommitTimer) clearTimeout(this.clubCommitTimer);
     this.clubCommitTimer = setTimeout(() => {
       this.clubCommitTimer = null;
@@ -1292,6 +1301,13 @@ function kickCountdownBlockHtml(date: string, time: string): string {
   const unit = kickCountdownUnit(cd.phase);
   const hidden = remaining <= 0 ? " hidden" : "";
   return `<span class="fixture-kick-block"${hidden} data-kick-block><span class="vs">·</span><span class="kick-countdown phase-${cd.phase}" data-kick-count aria-label="Kick-off in ${cd.value} ${cd.phase}"><strong>${cd.value}</strong><span class="kick-unit" data-kick-unit>${unit}</span></span></span>`;
+}
+
+function clubHeader(team:TeamRecord,ground:string):string {
+  return `<div class="club-meta" style="${clubBadgeStyle(team)}">
+                ${teamBadgeHtml(team, { className: "club-crest", size: 52 })}
+                <span class="club-line"><span class="club-ground">${escapeHtml(ground)}</span><span class="club-sep">·</span><span class="club-team">${escapeHtml(team.name)}</span></span>
+              </div>`;
 }
 
 function clubBadgeStyle(team: TeamRecord): string {

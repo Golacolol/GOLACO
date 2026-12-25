@@ -2666,6 +2666,35 @@ describe("watching a live fixture", () => {
     } finally { match.dispose(); }
   });
 
+  it("sweeps an overhit through pass in autoplay and ends the delivery at the keeper's boot",async()=>{
+    const m=await watchFixture();
+    try {
+      m.startPlay();
+      m.state=FootballState.AUTOPLAY;
+      m["clearOwner"]();
+      const keeper=m.away.gk(),runner=m.home.players[9]!;
+      for (const p of m.allPlayers()) Object.assign(p,{x:0,z:p.anchorZ,kickTimer:0});
+      Object.assign(keeper,{x:HALF_LENGTH-13,z:0,facing:-Math.PI/2});
+      Object.assign(keeper,{attrs:{...keeper.attrs,gkPositioning:95,gkReflexes:95,reactions:95,pace:86}});
+      Object.assign(runner,{x:14,z:3,vx:5});
+      m.ball.reset(HALF_LENGTH-30,1);
+      Object.assign(m.ball,{vx:11,lastTouchId:m.home.players[5]!.id,lastTouchSide:"home"});
+      m.passTargetId=runner.id;
+      m["throughRunner"]=runner;
+      let sprinted=false;
+      for(let frame=0;frame<100 && m.passTargetId;frame++) {
+        m.update(1/60,new InputIntent());
+        sprinted ||= keeper.sprinting;
+      }
+      expect(sprinted).toBe(true);
+      expect(m.ball.lastTouchId).toBe(keeper.id);
+      expect(m.ball.vx).toBeLessThan(0);
+      expect(m.ball.ownerId).toBeNull();
+      expect(m.passTargetId).toBeNull();
+      expect(m["throughRunner"]).toBeNull();
+    } finally {m.dispose();}
+  });
+
   it.each([0,.18])("judges a through ball at release with the forward %s metres beyond the line",async beyond=>{
     const m=await watchFixture();
     try {
@@ -3083,6 +3112,31 @@ describe("watching a live fixture", () => {
     } finally {m.dispose();}
   });
 
+  it("shows both team rims and energy rings in simulation with different counter sizes",async()=>{
+    const m=await watchFixture();
+    try {
+      m.startPlay();
+      m.state=FootballState.AUTOPLAY;
+      Object.assign(m,{autoplay:true,homeHudRing:false,awayHudRing:true,ringEnergy:true,
+        homeRingColor:"#a11428",awayRingColor:"#1199cc",homePortraitScale:1.35,awayPortraitScale:.85,
+        homeShowPortraits:true,awayShowPortraits:true,groundCounters:true});
+      m["syncVisuals"](1/60);
+      m.poseFrame(.5);
+      for(const team of [m.home,m.away]) {
+        const marked=team.players.filter(p=>p.mesh?.getObjectByName("hudMarker")?.visible);
+        expect(marked).toHaveLength(1);
+        const mesh=marked[0]!.mesh!;
+        const rim=mesh.getObjectByName("hudMarker") as THREE.Mesh<THREE.RingGeometry,THREE.MeshBasicMaterial>;
+        expect(rim.material.color.getHex()).toBe(team===m.home ? 0xa11428 : 0x1199cc);
+        expect(mesh.getObjectByName("markerMeter")?.visible).toBe(true);
+        expect(rim.getWorldScale(new THREE.Vector3()).x).toBeCloseTo(team===m.home ? 1.35 : .85);
+      }
+      m.ringEnergy=false;
+      m["syncVisuals"](1/60);
+      expect(m.home.players.some(p=>p.mesh?.getObjectByName("hudMarker")?.visible)).toBe(false);
+    } finally {m.dispose();}
+  });
+
   it.each([-1,1])("returns a routine throw-in to the taker on flank %i",async flank=>{
     const m = await watchFixture();
     try {
@@ -3118,6 +3172,21 @@ describe("watching a live fixture", () => {
       expect(m.collectingEndBall).toBe(false);
       expect(m.state).toBe(FootballState.THROW_IN);
       expect(m.possessing?.throwPreparing).toBe(true);
+      const thrower=m.possessing!;
+      const rig=thrower.mesh!.userData.rig;
+      m.update(1/60,Object.assign(new InputIntent(),{pass:true,passHold:.52}));
+      for(let i=0;i<6;i++) m.update(1/60,new InputIntent());
+      expect(m.ball.ownerId).toBe(thrower.id);
+      expect(m.ball.z*flank).toBeGreaterThan(thrower.z*flank);
+      const back=rig.leftArm.rotation.x;
+      expect(back).toBeLessThan(-2.6);
+      for(let i=0;i<7;i++) m.update(1/60,new InputIntent());
+      expect(m.ball.vz*flank).toBeLessThan(0);
+      expect(thrower.throwPreparing).toBe(false);
+      expect(rig.rightArm.rotation.x).toBeGreaterThan(back+.2);
+      for(let i=0;i<12;i++) m.update(1/60,new InputIntent());
+      expect(rig.leftArm.rotation.x).toBeGreaterThan(-1.6);
+      expect(rig.rightArm.rotation.x).toBeCloseTo(rig.leftArm.rotation.x);
     } finally {m.dispose();}
   });
 

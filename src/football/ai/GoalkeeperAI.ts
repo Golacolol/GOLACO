@@ -1,5 +1,6 @@
+import { sweepPoint, type SweepPass } from "./KeeperSweep";
 import { keeperFootwork } from "../players/KeeperFootwork";
-import { motionCopy, stepBall } from "../ball/BallPhysics";
+import { kickBall, motionCopy, stepBall } from "../ball/BallPhysics";
 import { clamp } from "../../core/math";
 import { BALL_GRAVITY, BALL_RADIUS, GOAL_WIDTH, HALF_LENGTH, HALF_WIDTH } from "../constants";
 import { inPenaltyArea, inSixYardArea } from "../pitch/PitchZones";
@@ -28,6 +29,7 @@ export function isFullBackOutlet(player: Player): boolean {
 
 export interface KeeperTargetOpts {
   manualCharge?: boolean;
+  sweepPass?: SweepPass;
   steering?: { x: number; z: number; sprint: boolean; grip: number };
   opponents?: readonly Player[];
   defenders?: readonly Player[];
@@ -180,7 +182,7 @@ export function goalkeeperTarget(gk: Player, ball: Ball, reactionMul = 1, opts?:
   }
 
   if (opts?.manualCharge && !opts.incomingShot && !opts.corner && !opts.setPieceHold &&
-      (opponentBall || (loose && !shotComing && ball.lastTouchSide !== gk.side))) {
+      (opponentBall || (loose && (!shotComing || opts.sweepPass) && ball.lastTouchSide !== gk.side))) {
     return { x: clampBoxX(ball.x + .12 * ball.vx), z: clamp(ball.z + .12 * ball.vz, -19.5, 19.5), rush: true };
   }
 
@@ -308,6 +310,18 @@ export function goalkeeperTarget(gk: Player, ball: Ball, reactionMul = 1, opts?:
   if (loose && !inSix && speed>5 && ball.vx*gk.attackSign>1 && ballDepth<38) {
     const cover = keeperAngleStand(readX,readZ,goalX,gk.attackSign,1.35);
     return {...cover,rush:false};
+  }
+
+  if (opts?.sweepPass && loose && !opts.steering && !opts.incomingShot && !opts.setPieceHold &&
+      !opts.cross && !opts.corner && !gk.keeperGrounded && ball.lastTouchSide!==gk.side &&
+      ball.vx*gk.attackSign<-.5 && liveDepth>2 && liveDepth<42) {
+    const point=sweepPoint(gk,ball,opts.sweepPass,opts.opponents ?? [],opts.defenders ?? [],reactionMul);
+    if (point) return point;
+    // Still reading, or beaten to the pass. Set on the angle rather than
+    // letting the generic loose-ball rush bring us out a second time.
+    const stand=keeperAngleStand(readX,readZ,gk.ownGoalX(),gk.attackSign,
+      Math.min(liveDepth*.58,2.1+positioning*2.4));
+    return {...stand,rush:false};
   }
 
   // Race a loose pass to the top of the box only with a clear head start.
@@ -912,7 +926,12 @@ export function updateGoalkeeper(
   dt: number,
   reactionMul = 1,
   opts?: KeeperTargetOpts,
-): "hold" | "parry" | null {
+): "hold" | "parry" | "clear" | null {
+  const pass=opts?.sweepPass;
+  if (!pass || ball.ownerId || gk.hasBall || gk.keeperGrounded || opts?.incomingShot ||
+      opts?.manualCharge || opts?.steering || opts?.holdLine || opts?.setPieceHold) gk.sweepRead=undefined;
+  else if (gk.sweepRead?.runnerId===pass.runnerId) gk.sweepRead.age+=dt;
+  else gk.sweepRead={runnerId:pass.runnerId,age:dt,committed:false};
   if (!gk.keeperGrounded) gk.keeperReset = Math.max(0,gk.keeperReset-dt);
   const tracking = !!opts?.incomingShot && !ball.ownerId && ball.vx * gk.attackSign < -4;
   gk.keeperReadTime = tracking ? gk.keeperReadTime + dt : 0;
@@ -944,6 +963,7 @@ export function updateGoalkeeper(
   if (!gk.keeperGrounded) gk.divePush = feet.push;
   gk.keeperAlert += (feet.alert-gk.keeperAlert)*(1-Math.exp(-dt*(6+8*feet.positioning)));
   const aim = goalkeeperTarget(gk, ball, reactionMul, opts);
+  if (gk.sweepRead) gk.sweepRead.committed=!!aim.intercept;
   if (tracking) {
     // Delay directional commitment. A close drive can still hit a planted keeper.
     const reactions = (gk.attrs.reactions ?? gk.attrs.composure)/100;
@@ -994,6 +1014,7 @@ export function updateGoalkeeper(
   const shuffle = !aim.rush && !recoveringAcrossGoal && lateralGap > Math.abs(aim.x-gk.x)
     ? feet.shuffle : 1;
   const moveEx = {
+    keeperRush:!!aim.intercept && !!gk.sweepRead,
     speedMul: (allowSprint ? 1.14 : 1.06) * reactBoost * shuffle * (aim.setStep ?? 1),
     accelMul: (allowSprint ? 1.28 : 1.12) * (1 + reflexesPre * 0.22) * shuffle,
   };
@@ -1034,6 +1055,21 @@ export function updateGoalkeeper(
   const reflexes = reflexesPre;
   const speed = Math.hypot(ball.vx, ball.vz);
   // Prediction directs footwork. Only the live ball can reach the gloves.
+  if (!inBoxEarly && gk.sweepRead?.committed && loose && !gk.keeperGrounded &&
+      gk.kickTimer<=0 && ball.y<=.45 && gk.distTo(ball.x,ball.z)<=1 &&
+      (ball.x-gk.x)*gk.attackSign>=-.15) {
+    // Outside the handling area clear towards the nearer flank with the boot.
+    const side=Math.sign(ball.z || ball.vz || gk.attackSign);
+    const power=(gk.attrs.gkKicking ?? gk.attrs.longPassing)/100;
+    kickBall(ball,gk.attackSign*(13+9*power),side*(10+4*power),5+3*power);
+    ball.lastTouchId=gk.id;
+    ball.lastTouchSide=gk.side;
+    ball.parriedBy=null;
+    gk.kickSwingRight=side*gk.attackSign<0;
+    gk.strike(.43,"loft",.95);
+    gk.sweepRead=undefined;
+    return "clear";
+  }
   if (handsBusy || !inBoxEarly) return null;
   const claimDist = gk.distTo(ball.x, ball.z);
   const inSix = inSixYardArea(ball.x, ball.z, gk.side, endsFlipped);
@@ -1062,7 +1098,12 @@ export function updateGoalkeeper(
   }
   // Follow a blocked shot with a forward gather once the hands are free.
   const rebound = ball.parriedBy===gk.id && ball.lastTouchId===gk.id && gk.keeperReset>0;
-  const smother = rounding || loose && !teammateTouch && !gk.keeperGrounded && ball.y < (rebound ? .72 : .58) &&
+  // Meet a controllable through pass low and square. Keep hard, wide or
+  // awkward contacts on the existing save/parry path.
+  const scoop = gk.sweepRead?.committed && forward>0 && ball.y<.55 &&
+    Math.abs(ball.z-gk.z)<.48+.3*handling && feet.turn<.35 &&
+    speed<9+7*handling-2*feet.strain;
+  const smother = scoop || rounding || loose && !teammateTouch && !gk.keeperGrounded && ball.y < (rebound ? .72 : .58) &&
     speed < (rebound ? 6 : 10) && forward > (rebound ? .28 : .48) &&
     Math.abs(ball.z - gk.z) < (rebound ? .85+.32*diving : .72) &&
     (rebound || forward > .88 || speed > 2 || (opts?.traffic ?? 0) > 0);
@@ -1079,7 +1120,7 @@ export function updateGoalkeeper(
   const strain = gk.diveTimer > 0 ? Math.max(0, 1 - push) : feet.strain;
   const stretch = wrongFoot ? .06 : tracking ? .19 + .34 * extension : .48;
   const span=clamp(gk.appearance.heightScale,.9,1.12);
-  const catchRange = smother ? 1.35 + .55 * diving + .2 * reflexes : shotThreat && !softClaim
+  const catchRange = scoop ? 1.1+.25*handling : smother ? 1.35 + .55 * diving + .2 * reflexes : shotThreat && !softClaim
     ? 0.64 + diveReach * stretch * push * span + handling * 0.12 : gatherRange;
   if (shotThreat && !softClaim && !smother) {
     const depth = (ball.x - gk.x) * gk.attackSign;
@@ -1138,7 +1179,7 @@ export function updateGoalkeeper(
     traffic: opts?.traffic ?? 0,
   }) || (ball.y>1.8 && (opts?.traffic ?? 0)>=2 && (speed>8 || ball.y>2.1)));
   // Prefer holding soft loose balls / six-yard claims over punching them away.
-  const forceHold = (rounding && speed<7+handling*4) || softClaim && ball.y < 1.45 && (opts?.traffic ?? 0) < 2;
+  const forceHold = scoop || (rounding && speed<7+handling*4) || softClaim && ball.y < 1.45 && (opts?.traffic ?? 0) < 2;
   const kind = forceHold
     ? "hold"
     : keeperSaveKind(speed + (shotThreat ? 5.6*strain : 0), handling, inSix, claimDist, {

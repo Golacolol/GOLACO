@@ -1,3 +1,4 @@
+import { scoreEra } from "./era";
 import { CLASSIC_EXPANSION } from "./classicExpansion";
 import { kitCaptionSurname, kitInitialSurnameLabel } from "../../ui/Portrait";
 import { describe, expect, it } from "vitest";
@@ -28,6 +29,11 @@ describe("Classic Teams V4 expansion", () => {
 
   it("makes all twelve additional sides playable with complete squads and venues", async()=>{
     const db=await GameDatabase.load(new SaveManager());
+    const italy=db.getTeam("classic_italy_1994");
+    expect(italy.name).toBe("Italy '94");
+    expect(scoreEra(italy)).toBe("94");
+    expect(buildMenuTeamOptions([italy])[0]?.label).toBe("Italy");
+    expect(db.getTeam("classic_manutd_1998_99").name).toContain("'98/99");
     expect(CLASSIC_EXPANSION).toHaveLength(12);
     expect(new Set(CLASSIC_TEAM_DEFINITIONS.map(d=>d.teamId)).size).toBe(125);
     for(const def of CLASSIC_EXPANSION){

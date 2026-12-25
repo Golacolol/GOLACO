@@ -504,6 +504,7 @@ export class Match {
   private throwInTakerId: string | null = null;
   private cornerFollowThrough: { player: Player; x: number; z: number; t: number } | null = null;
   /** Delay stepping the thrower onto the pitch so the throw pose reads. */
+  private throwWindup?: { taker:Player; input:InputIntent; elapsed:number };
   private pendingThrowStepIn: { playerId: string; x: number; z: number; t: number } | null = null;
   private periodWhistleGrace = 0;
   private finalAttack: Player["side"] | null = null;
@@ -1608,8 +1609,13 @@ export class Match {
       : undefined;
     const liveCross=!!this.longPassLanding?.cross && this.incomingAerial &&
       !this.incomingShot && this.ball.bounceAge===Infinity && (this.ball.vy>0 || this.ball.y>.65);
+    const sweepPass = activeDelivery && this.throughRunner && this.throughRunner.id===this.passTargetId &&
+      !this.offsidePassIds.has(this.throughRunner.id) && !this.setPieceDelivery
+      ? {runnerId:this.throughRunner.id, friction:this.tuning.ballFrictionMultiplier, windZ:this.env.windZ}
+      : undefined;
     const homeSave = receivingKeeper === this.home.gk() ? null : updateGoalkeeper(this.home.gk(), this.ball, dt, this.tuning.keeperReactionMultiplier, {
       ...gkOpts.home,
+      sweepPass:this.ball.lastTouchSide==="away" ? sweepPass : undefined,
       defenders:this.home.players,
       cross:liveCross && this.ball.lastTouchSide==="away",
       manualCharge: charge && this.userSide === "home",
@@ -1624,6 +1630,7 @@ export class Match {
     });
     const awaySave = receivingKeeper === this.away.gk() ? null : updateGoalkeeper(this.away.gk(), this.ball, dt, this.tuning.keeperReactionMultiplier, {
       ...gkOpts.away,
+      sweepPass:this.ball.lastTouchSide==="home" ? sweepPass : undefined,
       defenders:this.away.players,
       cross:liveCross && this.ball.lastTouchSide==="home",
       manualCharge: charge && this.userSide === "away",
@@ -1659,6 +1666,11 @@ export class Match {
         this.stadium.crowd.setReaction("AWAY", "cheer", 0.78);
         this.stadium.crowd.setReaction("HOME", "down", 0.35);
       }
+    }
+    if (homeSave === "clear" || awaySave === "clear") {
+      this.releaseDelivery();
+      this.clearOffsidePhase();
+      this.assistCandidate=null;
     }
     if (homeSave === "parry" || awaySave === "parry") {
       if (this.incomingShot) this.events.emit("SAVE", {
@@ -5361,6 +5373,7 @@ export class Match {
     this.clearOffsidePhase();
     this.setPieceDelivery = null;
     this.cornerFollowThrough = null;
+    this.throwWindup = undefined;
     this.pendingThrowStepIn = null;
     this.throwInOpen = false;
     this.throwInTakerId = null;
@@ -5506,6 +5519,7 @@ export class Match {
     this.restartPrep?.retrieval?.source.pose(0);
     const prepared = this.restartPrep?.takerId ? this.playerById(this.restartPrep.takerId) : null;
     this.restartPrep = null;
+    this.throwWindup = undefined;
     this.restartElapsed = 0;
     this.restartSpot = { x: plan.ballX, z: plan.ballZ };
     this.ball.reset(plan.ballX, plan.ballZ);
@@ -5568,6 +5582,7 @@ export class Match {
         const gap = taker.distTo(prep.pickX,prep.pickZ);
         if (gap > 1.4) prep.t = Math.min(prep.t,relay.release);
         if (prep.t >= relay.release + relay.flight - .27) {
+          taker.throwSwing = 0;
           taker.throwPreparing = true;
           taker.throwTimer = .18;
         }
@@ -5751,6 +5766,7 @@ export class Match {
       p.x = spot.x;
       p.z = side*(HALF_WIDTH+.43);
       p.facing = Math.atan2(0,-side);
+      p.throwSwing = 0;
       p.throwPreparing = true;
       p.throwTimer = .18;
       this.ball.x = p.x;
@@ -6062,6 +6078,10 @@ export class Match {
 
     this.restartElapsed += dt;
     const taker = this.possessing;
+    if (this.throwWindup) {
+      if (this.state!==FootballState.THROW_IN || taker!==this.throwWindup.taker) this.throwWindup=undefined;
+      else intent=this.throwWindup.input;
+    }
     const watchShot = this.autoplay && this.state === FootballState.FREE_KICK && !this.indirectRestart;
     if (watchShot || (!this.autoplay && taker === this.controlled &&
         (this.state === FootballState.FREE_KICK || this.state === FootballState.PENALTY))) {
@@ -6147,7 +6167,21 @@ export class Match {
     const close = !taker || taker.distTo(this.ball.x, this.ball.z) < 2.2;
     const windingUp = ((!auto && intent.passHeld) || ((!auto || watchShot) && intent.shootHeld)) && this.restartElapsed < 7;
     const due = restartDue(this.restartElapsed, auto) || (auto && this.quickFreeKick && this.restartElapsed >= .55);
-    if (userKick || (!windingUp && due && (close || this.restartElapsed >= 4.85))) this.executeRestart(intent);
+    const release=userKick || (!windingUp && due && (close || this.restartElapsed >= 4.85));
+    if (this.state===FootballState.THROW_IN && taker && (release || this.throwWindup)) {
+      // Freeze the chosen input through the overhead motion. The ball remains
+      // in the hands until both arms reach the forward release point.
+      const wind=this.throwWindup ??= {taker,input:Object.assign(new InputIntent(),intent),elapsed:0};
+      wind.elapsed+=dt;
+      const draw=THREE.MathUtils.smoothstep(wind.elapsed,0,.12);
+      const send=THREE.MathUtils.smoothstep(wind.elapsed,.12,.23);
+      taker.throwSwing=2*send-draw;
+      this.ball.z=taker.z-Math.sign(taker.z)*(.13+.32*taker.throwSwing);
+      this.ball.y=taker.height+.13+.08*Math.sin(Math.PI*send)-.07*(draw-send);
+      if (wind.elapsed<.23) return;
+      this.throwWindup=undefined;
+      this.executeRestart(wind.input);
+    } else if (release) this.executeRestart(intent);
   }
 
   private executeRestart(intent: InputIntent): void {
@@ -6194,6 +6228,7 @@ export class Match {
       this.longPassLanding = { x: land.x, z: landZ };
       this.throwInOpen = true;
       this.throwInTakerId = taker.id;
+      taker.throwSwing = 0;
       taker.throwPreparing = false;
       taker.throwTimer = 0.58;
       taker.handRelease = false;
@@ -6851,6 +6886,7 @@ export class Match {
     this.pressingWithPass = this.incomingAerial = this.throwInOpen = false;
     this.setPieceDelivery = this.advantage = null;
     this.cornerFollowThrough = null;
+    this.throwWindup = undefined;
     this.pendingThrowStepIn = null;
     this.home.resetKickoff(side === "home");
     this.away.resetKickoff(side === "away");
@@ -7131,7 +7167,7 @@ export class Match {
       this.state === FootballState.GOAL_CELEBRATION ? this.lastGoal?.scoringTeam ?? null : null);
     this.stadium.update(dt, this.camera.camera.position, this.camera.overhead, this.camera.overhead && this.stadium.openBirdView);
     this.officials.update(dt, this.ball.x, this.ball.z, this.officialsPhase());
-    const focus = this.homeHudRing || this.awayHudRing
+    const focus = this.ringEnergy || this.homeHudRing || this.awayHudRing
       ? hudFocusPlayers(this.possessing, this.allPlayers(), this.ball.x, this.ball.z, this.userSide)
       : { home: null, away: null };
     if (!this.autoplay) focus[this.userSide] = this.controlled;
@@ -7153,10 +7189,11 @@ export class Match {
       const controlled = !this.autoplay && p === this.controlled;
       const ringColor=p.side==="home" ? homeColor : awayColor;
       setControlledMarker(p, controlled && !p.prone, ringColor);
-      const onHud =
-        (p.side === "home" && this.homeHudRing && p.id === focus.home?.id) ||
-        (p.side === "away" && this.awayHudRing && p.id === focus.away?.id);
-      setHudMarker(p, onHud && !p.prone, ringColor, controlled);
+      // The energy ring needs a matching outer rim on both HUD players,
+      // even when only one side has enabled the additional team highlight.
+      const highlight=p.side==="home" ? this.homeHudRing : this.awayHudRing;
+      const onHud=p===focus[p.side] && (highlight || this.ringEnergy);
+      setHudMarker(p, onHud && (!controlled || highlight) && !p.prone, ringColor, controlled);
       const shot=controlled ? (p===this.possessing ? this.shootCharge : this.receiveShotPower) : 0;
       setMarkerMeter(p,(controlled || onHud) && !p.prone,this.ringEnergy,this.ringPower,
         shot,controlled ? this.passMeterFor(p) : 0,this.shotFading || shot>SHOT_LIMIT);

@@ -11,7 +11,7 @@ import { hudFocusPlayers } from "./HudFocus";
 import type { KeyBindings } from "../controls/KeyBindings";
 import { HUD_CARD_RAISE_MS, hudSheetFading, hudSheetShowing } from "./HudCardRaise";
 import { subAnnounceFading, type SubAnnouncement } from "../Substitution";
-import { applyPlayerCardFlip, nextPlayerCardFlipY, playerCardFlipSideFromClientX, sportsCardHtml } from "../../ui/playerCardShared";
+import { scoreEraHtml, applyPlayerCardFlip, nextPlayerCardFlipY, playerCardFlipSideFromClientX, sportsCardHtml } from "../../ui/playerCardShared";
 
 type PlayerDisplay = Pick<Match,"home"|"away"|"possessing"|"autoplay"|"userSide"|
   "allPlayers"|"shootCharge"|"passMeterFor"> & {
@@ -198,9 +198,9 @@ export class MatchHUD {
       match.state === FootballState.HALF_TIME || match.state === FootballState.FULL_TIME;
     this.scoreEl.hidden = ceremony || this.externalScore;
     const score = `
-      <span class="home">${escapeHtml(match.home.record.abbreviation)}</span>
+      <span class="home">${escapeHtml(match.home.record.abbreviation)}${scoreEraHtml(match.home.record)}</span>
       <strong>${match.homeScore} – ${match.awayScore}</strong>
-      <span class="away">${escapeHtml(match.away.record.abbreviation)}</span>
+      <span class="away">${escapeHtml(match.away.record.abbreviation)}${scoreEraHtml(match.away.record)}</span>
       <span class="clock">${match.clock.display()}</span>
     `;
     if (!this.externalScore && score !== this.lastScore) {
