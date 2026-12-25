@@ -875,23 +875,25 @@ export function applyStudioMotion(p,r,dt){
     footballAction(r,'Catch',progress,1,0,p.saveHeight,walking)
     if(holding) return
     const load=p.keeperLoad
+    const spread=p.keeperSpread*(1-Math.abs(load))
     const set=Math.max(easePhase(p.keeperReadTime,0,.14),.72*(p.keeperAlert??0),p.keeperSet)
     const side=shuffle ? fr.clamp(across/3,-1,1) : 0
     const back=shuffle ? fr.clamp(-forward/3,0,1) : 0
     const transfer=Math.cos(p.stridePhase)*side*(1-Math.abs(load))
     r.bodyRoot.position.x=.045*transfer+.078*load
-    r.bodyRoot.position.y=-.036-.047*set-.018*Math.abs(transfer)-.05*Math.abs(load)
-    r.torso.rotation.x+=.015*Math.sin(p.stridePhase)+.13*set
+    r.bodyRoot.position.y=-.036-.047*set-.018*Math.abs(transfer)-.05*Math.abs(load)-.06*spread
+    r.torso.rotation.x+=.015*Math.sin(p.stridePhase)+.13*set+.15*spread
     r.torso.rotation.z=-.07*transfer-.13*load
     for(const s of [-1,1]){
       const limb=s<0?'left':'right'
-      r[limb+'Arm'].rotation.z+=s*.24*set
+      r[limb+'Arm'].rotation.z+=s*(.24*set+.46*spread)
+      r[limb+'Fore'].rotation.x-=.21*spread
       // Lift the unloaded foot, keeping the supporting boot flat.
       const lift=Math.max(0,s*Math.sin(p.stridePhase))*(Math.abs(side)+back)
-      const knee=.26*set+.26*lift+.37*Math.max(0,s*load)
+      const knee=.26*set+.22*spread+.26*lift+.37*Math.max(0,s*load)
       r[limb+'Arm'].rotation.x-=.31*Math.abs(load)
       const stride=s*.22*back*Math.cos(p.stridePhase)
-      r[limb+'Leg'].rotation.z=s*(.09+.07*set)+.11*transfer
+      r[limb+'Leg'].rotation.z=s*(.09+.07*set+.14*spread)+.11*transfer
       r[limb+'Leg'].rotation.x+=stride-.5*knee
       r[limb+'Calf'].rotation.x+=knee
       ankle(r[limb+'Calf']).rotation.x-=stride+.5*knee

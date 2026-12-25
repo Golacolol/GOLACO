@@ -1,0 +1,60 @@
+import { clamp, stat01 } from "../../core/math";
+import type { Ball } from "../ball/Ball";
+import type { Player } from "../players/Player";
+
+/** Snapshot the view at release. A player behind the shooter or outside the
+ * sightline cannot delay the read. Overlapping bodies share one blind spot. */
+export function sightDelay(k:Player,b:Ball,defenders?:readonly Player[],opponents?:readonly Player[]) {
+  const x=b.x-k.x,z=b.z-k.z;
+  const range=Math.hypot(x,z);
+  if(range<1.5) return 0;
+  let screen=0;
+  for(const team of [defenders,opponents]){
+    if(!team) continue;
+    for(const p of team){
+      if(p===k || p.id===b.lastTouchId || p.sentOff || p.prone || p.sliding) continue;
+      const dx=p.x-k.x,dz=p.z-k.z;
+      const along=(x*dx+z*dz)/range;
+      if(along<.45 || along>range-.4) continue;
+      const across=Math.abs(dx*z-dz*x)/range;
+      const width=.32*(p.appearance.bodyWidth??1)+.13;
+      screen=Math.max(screen,clamp((width-across)/.28,0,1));
+    }
+  }
+  const awareness=stat01(.55*(k.attrs.concentration??k.attrs.composure)+
+    .45*(k.attrs.gkPositioning??k.attrs.composure));
+  return screen*(.112-.053*awareness);
+}
+
+/** Measure how much of the ball the striker has shown towards the keeper.
+ * A lateral step across the ball is different from pushing it into reach. */
+export function strikerTouch(k:Player,b:Ball,p:Player) {
+  const dx=k.x-p.x,dz=k.z-p.z;
+  const distance=Math.max(.01,Math.hypot(dx,dz));
+  const lead=((b.x-p.x)*dx+(b.z-p.z)*dz)/distance;
+  const speed=((b.vx-p.vx)*dx+(b.vz-p.vz)*dz)/distance;
+  const read=stat01(.44*(k.attrs.gkPositioning??k.attrs.composure)+
+    .31*(k.attrs.reactions??k.attrs.composure)+.25*k.attrs.composure)*(.8+.2*k.energy.value);
+  const exposed=clamp((lead-.55+clamp(speed*.05,-.12,.2))/.65,0,1);
+  return {read,lead,exposed};
+}
+
+/** Assess a second ball at the point of collection, with time to free
+ * the hands and change direction. Do not abandon goal for a lost race. */
+export function reboundRace(k:Player,x:number,z:number,opponents?:readonly Player[]) {
+  const dx=x-k.x,dz=z-k.z;
+  const gap=Math.max(.01,Math.hypot(dx,dz));
+  const a=k.attrs;
+  const read=stat01(.4*(a.gkReflexes??a.composure)+.3*(a.reactions??a.composure)+
+    .3*(a.agility??a.pace))*(.75+.25*k.energy.value);
+  const moving=(k.vx*dx+k.vz*dz)/gap;
+  const travel=Math.max(0,gap-1.15)/(3.6+2.4*read)+clamp(-moving/5,0,1)*.21;
+  const ready=Math.max(k.kickTimer,travel+.16*(1-read));
+  return !opponents?.some(p=>{
+    if(p.sentOff || p.isGK || p.prone || p.sliding || p.getUpTimer) return false;
+    const t=Math.min(.55,ready);
+    const room=Math.hypot(p.x+t*p.vx-x,p.z+t*p.vz-z);
+    const burst=stat01(p.attrs.acceleration??p.attrs.pace);
+    return room<.84+(.9+2*burst)*t*t;
+  });
+}

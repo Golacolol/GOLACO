@@ -1435,3 +1435,66 @@ describe("keeper set, push-off and glove contact",()=>{
     expect(contact(2.39,.04)).toBeNull();
   });
 });
+
+describe("reading close chances",()=>{
+  it.each(["home","away"] as const)("sets for close control and attacks the heavy touch at the %s end",side=>{
+    const k=gk(side),dir=k.attackSign;
+    k.x=k.ownGoalX()+dir*5;
+    const nine=outfield("nine",side==="home"?"away":"home",k.x+2.6*dir,0,"ST");
+    const ball=Object.assign(new Ball(),{x:nine.x-.4*dir,z:0,ownerId:nine.id,lastTouchId:nine.id,lastTouchSide:nine.side});
+    const opts={opponents:[nine],exposed:true};
+    expect(goalkeeperTarget(k,ball,1,opts).rush).toBe(false);
+    expect(goalkeeperTarget(k,ball,1,{...opts,manualCharge:true}).rush).toBe(true);
+    for(let i=0;i<10;i++) expect(updateGoalkeeper(k,ball,1/60,1,opts)).toBeNull();
+    expect(k.keeperSpread).toBeGreaterThan(.5);
+    ball.x=k.x+dir*1.25;
+    nine.x=ball.x+dir*.3;
+    expect(updateGoalkeeper(k,ball,1/60,1,opts)).toBeNull();
+    nine.x=ball.x+dir*1.45;
+    expect(goalkeeperTarget(k,ball,1,opts).rush).toBe(true);
+    expect(updateGoalkeeper(k,ball,1/60,1,opts)).toBe("hold");
+    expect(k.smothering).toBe(true);
+  });
+
+  it.each([30,60,120])("delays the first push only for a screened shot at %i Hz",hz=>{
+    function launch(z:number,skill:number,behind=false){
+      const k=gk("home",{concentration:skill,reactions:skill,gkReflexes:skill});
+      const b=Object.assign(new Ball(),{x:k.x+5,z:2,y:1,vx:-24,lastTouchId:"nine"});
+      const d=outfield("back","home",k.x+(behind?6:2.5),z);
+      for(let i=1;i<=hz;i++){
+        updateGoalkeeper(k,b,1/hz,1,{incomingShot:true,defenders:[d],traffic:2});
+        if(k.diveTimer) return i/hz;
+      }
+      throw new Error("no dive");
+    }
+    expect(launch(1,80)).toBeGreaterThan(launch(3,80));
+    expect(launch(1,80,true)).toBe(launch(3,80));
+    expect(launch(1,95)).toBeLessThan(launch(1,45));
+  });
+
+  it("separates clean drives from late bounces and fast drops at the same horizontal speed",()=>{
+    const attempt=(handling:number,bounceAge:number,vy=0)=>{
+      const k=gk("home",{gkHandling:handling});
+      const b=Object.assign(new Ball(),{x:k.x+.32,y:.75,z:.12,vx:-18,vy,bounceAge,lastTouchSide:"away"});
+      return updateGoalkeeper(k,b,1/60,1,{incomingShot:true});
+    };
+    expect(attempt(75,Infinity)).toBe("hold");
+    expect(attempt(75,.02)).toBe("parry");
+    expect(attempt(75,Infinity,-11)).toBe("parry");
+    expect(attempt(96,.02)).toBe("hold");
+  });
+
+  it("checks a following striker and the time needed to free the gloves on a rebound",()=>{
+    const k=gk();
+    k.keeperReset=1;
+    const b=Object.assign(new Ball(),{x:k.x+2.1,y:.25,lastTouchId:k.id,parriedBy:k.id,lastTouchSide:k.side});
+    const nine=outfield("nine","away",b.x+2.5,0,"ST");
+    nine.vx=-5;
+    const target=()=>goalkeeperTarget(k,b,1,{opponents:[nine]});
+    expect(target().rush).toBe(true);
+    k.kickTimer=.42;
+    expect(target().rush).toBe(false);
+    nine.vx=5;
+    expect(target().rush).toBe(true);
+  });
+});

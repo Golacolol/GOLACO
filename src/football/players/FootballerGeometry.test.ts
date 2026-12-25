@@ -679,3 +679,16 @@ it.each(["chest","thigh"] as const)("absorbs a %s touch and turns over the chose
     expect(r.bodyRoot.position.y).toBeLessThan(-.06);
   }
 });
+
+it("widens the keeper's arms and lowers both hips to block a close finish",()=>{
+  const k=kitPlayer(true,"#123456");
+  const rig=k.mesh!.userData.rig;
+  k.keeperAlert=1;
+  updatePlayerAnimation(k,1/60,0);
+  const height=rig.bodyRoot.position.y,arm=rig.rightArm.rotation.z,leg=rig.leftLeg.rotation.z;
+  k.keeperSpread=1;
+  updatePlayerAnimation(k,1/60,0);
+  expect(rig.bodyRoot.position.y).toBeLessThan(height-.04);
+  expect(rig.rightArm.rotation.z).toBeGreaterThan(arm+.35);
+  expect(rig.leftLeg.rotation.z).toBeLessThan(leg-.1);
+});
