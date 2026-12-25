@@ -1,3 +1,5 @@
+import { exposedFinish } from "./BoxCarry";
+import { crossingWindow, takeOn } from "./WingPlay";
 import { diagonalAim, farSideOffer, switchOption } from "./SwitchPlay";
 import { midfieldPocket, midfieldDwell, playmaker } from "./Midfield";
 import { receiveStance } from "./ReceiveModel";
@@ -473,4 +475,59 @@ it("distinguishes distributors, organisers and ball carriers with equal overall"
   Object.assign(p.attrs,{dribbling:99,agility:96,pace:91,passing:70});
   expect(playmaker(p).carrier).toBeGreaterThan(.5);
   expect(midfieldDwell(p,q,[],1.6,0)).toBeGreaterThan(quick);
+});
+
+it.each([1,-1])("reads the full-back's momentum and supporting cover on flank %i",side=>{
+  const p=player("wing",28,side*21,94,"RW");
+  p.facing=Math.PI/2;
+  Object.assign(p.attrs,{pace:92,acceleration:92,dribbling:95,control:90,agility:90,crossing:88});
+  const d=player("back",31,p.z,75,"LB","away");
+  d.facing=-Math.PI/2;
+  d.vz=-4*side;
+  expect(takeOn(p,[d],.2,.7)?.outside).toBe(true);
+  d.vz=4*side;
+  expect(takeOn(p,[d],.2,.7)?.outside).toBe(false);
+  const cover=player("cover",32,p.z-side*5,80,"CB","away");
+  expect(takeOn(p,[d,cover],.2,.7)).toBeUndefined();
+  p.facing=-Math.PI/2;
+  expect(takeOn(p,[d],.2,.7)).toBeUndefined();
+});
+
+it("uses foot preference and individual ability when both routes are open",()=>{
+  const p=player("wide",25,20,88,"RM");
+  p.facing=Math.PI/2;
+  Object.assign(p.attrs,{dribbling:90,control:90,pace:90,agility:90,finishing:90,crossing:90});
+  const d=player("back",28,20,70,"LB","away");
+  d.facing=-Math.PI/2;
+  Object.assign(p,{preferredFoot:"R"});
+  expect(takeOn(p,[d],.2,.9)?.outside).toBe(true);
+  Object.assign(p,{preferredFoot:"L"});
+  expect(takeOn(p,[d],.2,.9)?.outside).toBe(false);
+  Object.assign(p.attrs,{dribbling:32,control:40,agility:38,pace:40,finishing:30});
+  expect(takeOn(p,[d],.2,.9)).toBeUndefined();
+});
+
+it("aborts the delivery if a defender blocks the cross or the runner moves offside",()=>{
+  const p=player("wide",35,22,90,"RW"), q=player("nine",42,1,80,"ST");
+  const d=player("cover",45,12,70,"CB","away"), k=player("keeper",51,0,70,"GK","away");
+  const choice=()=>crossingWindow(p,[p,q],[d,k],[]);
+  expect(choice()).toBe(q);
+  d.x=36; d.z=19;
+  q.x=35;
+  expect(choice()).toBeUndefined();
+  q.x=42; d.z=12;
+  expect(choice()).toBeUndefined();
+});
+
+it("requires a planted striker with a genuine shooting lane around cover",()=>{
+  const p=player("forward",38,0,90,"ST");
+  const k=player("keeper",51,2,80,"GK","away");
+  const d=player("block",46,0,80,"CB","away");
+  p.facing=Math.PI/2;
+  expect(exposedFinish(p,[k,d],.6)).toBeLessThan(0);
+  expect(exposedFinish(p,[k,d],.05)).toBeUndefined();
+  d.x=39;
+  expect(exposedFinish(p,[k,d],.6)).toBeUndefined();
+  p.facing=-Math.PI/2;
+  expect(exposedFinish(p,[k],.6)).toBeUndefined();
 });

@@ -897,7 +897,7 @@ export class MiTeamBuilder {
         const sp = this.squadFor(row.playerId, row.shirtNumber);
         const cols = this.coloursForPlayer(row.playerId, row.sourceTeamId);
         const on = row.playerId === this.selectedPlayerId ? " on" : "";
-        return `<button type="button" class="bench-card${on}" draggable="true" data-slot="${slot}" data-player-id="${escapeAttr(row.playerId)}" data-miteam-player="${escapeAttr(row.playerId)}" aria-label="${escapeAttr(sp.player.name)}">${kitMarkerHtml(sp.player, row.shirtNumber, {
+        return `<button type="button" class="bench-card${on}" draggable="true" data-slot="${slot}" data-player-id="${escapeAttr(row.playerId)}" data-miteam-player="${escapeAttr(row.playerId)}" aria-label="${escapeAttr(sp.player.name)}">${kitMarkerHtml(sp.player, row.shirtNumber, { teamId: MITEAM_TEAM_ID,
           ...kitMarkerColors(sp.player.primaryPosition, cols.primary, cols.secondary),
           className: "kit-marker-bench",
         })}</button>`;
@@ -923,7 +923,7 @@ export class MiTeamBuilder {
           const on = row.playerId === this.selectedPlayerId ? " on" : "";
           return `<div class="pitch-slot${on}" data-slot="${slot.id}" style="left:${pos.left}%; bottom:${pos.bottom}%">
             <button type="button" class="pitch-token" draggable="true" data-slot="${slot.id}" data-player-id="${escapeAttr(row.playerId)}" data-miteam-player="${escapeAttr(row.playerId)}" aria-label="${name}">
-              ${kitMarkerHtml(sp.player, row.shirtNumber, {
+              ${kitMarkerHtml(sp.player, row.shirtNumber, { teamId: MITEAM_TEAM_ID,
                 ...kitMarkerColors(sp.player.primaryPosition, cols.primary, cols.secondary),
               })}
             </button>

@@ -8,7 +8,7 @@ import * as THREE from "three";
 import { assetUrl } from "../../core/assetUrl";
 import { clamp, hexColor, lerp } from "../../core/math";
 import type { TeamKit } from "../../data/schema";
-import { kitSurnameFromName, usePlayerImages } from "../../ui/Portrait";
+import { kitSurnameFromName, playerImagesFor } from "../../ui/Portrait";
 import type { Player } from "./Player";
 import { gaitCadence, gaitFromSpeed, gaitStride } from "./PlayerAnimation";
 import {
@@ -540,7 +540,7 @@ function badgePortraitTexture(number: number, surname: string, color: string): T
   return tex;
 }
 
-function resolvePortraitMap(player: Player, kitColor: string, images = usePlayerImages): THREE.Texture {
+function resolvePortraitMap(player: Player, kitColor: string, images = playerImagesFor(player.teamId)): THREE.Texture {
   const surname = kitSurnameFromName(player.displayName || player.name || "?");
   const badge = () => badgePortraitTexture(player.shirtNumber, surname, kitColor);
   if (!images) return badge();
@@ -911,7 +911,7 @@ export function createPlayerVisual(player: Player, kit: TeamKit, keeper: boolean
   portrait.position.set(0, 0.1, 0);
   portrait.rotation.x = -Math.PI / 2;
   portrait.userData.shirtHex = shirtHex;
-  portrait.userData.images = usePlayerImages;
+  portrait.userData.images = playerImagesFor(player.teamId);
   portrait.name = "portraitDecal";
   portrait.visible = false;
   portrait.frustumCulled = false;
@@ -1893,7 +1893,7 @@ export function setPortraitDecal(
   const decal = mesh?.getObjectByName("portraitDecal") as THREE.Mesh | undefined;
   if (!decal || !mesh) return;
   const mat = decal.material as THREE.MeshBasicMaterial;
-  const images = !counter && usePlayerImages;
+  const images = !counter && playerImagesFor(player.teamId);
   if (show && decal.userData.images !== images && decal.userData.shirtHex) {
     mat.map = resolvePortraitMap(player, decal.userData.shirtHex, images);
     decal.userData.images = images;

@@ -1,7 +1,7 @@
 import { Team } from "../football/teams/Team";
 import { openKitEditor, saveKitPlayer } from "../ui/KitPlayerEditor";
 import { fitGameTitle, setGameTitle } from "../ui/GameTitle";
-import { setPlayerImages } from "../ui/Portrait";
+import { applyImageSettings } from "../ui/Portrait";
 import * as THREE from "three";
 import { AppState } from "./AppState";
 import { AssetManager } from "./AssetManager";
@@ -53,7 +53,7 @@ import {
   randomMiTeamFixture,
   xiComplete,
 } from "../football/miteam/MiTeam";
-import { MITEAM_TEAM_ID } from "./SaveManager";
+import { DEFAULT_MARKER_SCALE, MITEAM_TEAM_ID } from "./SaveManager";
 import { MatchPresentation } from "../football/camera/MatchPresentation";
 import { PauseMenu } from "../ui/PauseMenu";
 import { SettingsMenu, type OptionsSection } from "../ui/Settings";
@@ -78,7 +78,7 @@ import {
   CLASSIC_STRESS_FIXTURES,
   type SimulationLabOptions,
 } from "../football/simulation/MatchSimulationLab";
-import type { EnglishLeague, FixtureRecord, KitChoice } from "../data/schema";
+import type { EnglishLeague, FixtureRecord, KitChoice, PlayerRecord, TeamMembership } from "../data/schema";
 import { weatherChoicesAt, clampWeatherForTime, resolveEnvironment, matchLighting, type LightingChoice, type WeatherChoice } from "../football/environment/Environment";
 import { defaultSpotKick } from "../football/practice/SpotKick";
 import { todayIso } from "../data/leagueSchedule";
@@ -157,7 +157,7 @@ export class Game {
   private canvas: HTMLCanvasElement;
 
   constructor(canvas: HTMLCanvasElement, ui: HTMLElement) {
-    setPlayerImages(this.save.data.settings.usePlayerImages !== false);
+    applyImageSettings(this.save.data.settings);
     this.ui = ui;
     this.presentation = new MatchPresentation(ui);
     this.touch = new TouchControls(ui, canvas);
@@ -217,8 +217,9 @@ export class Game {
     this.menu.onPredictionsRefresh = () => this.paintMainMenu();
     this.chars = new CharacterSelect(this.ui);
     this.chars.onKitRendered = models => this.refreshKitPanelPreview(models);
-    this.chars.onPlayerImagesChange = (enabled) => {
-      this.save.data.settings.usePlayerImages = enabled;
+    this.chars.onPlayerImagesChange = (enabled, teamId) => {
+      const settings = this.save.data.settings;
+      settings.playerImagesByTeam = { ...settings.playerImagesByTeam, [teamId]: enabled };
       this.save.save();
     };
     this.chars.onSquadPlayerSave = (edit) => this.persistSquadPlayerEdit(edit);
@@ -322,6 +323,7 @@ export class Game {
 
   private applyAudioSettings(): void {
     const settings = this.save.data.settings;
+    this.audio.setGoalReactionAudio(settings.goalReactionAudio !== false);
     this.audio.setExtraMatchSounds(settings.extraMatchSounds === true);
     this.audio.setVolume(settings.masterVolume);
     this.audio.setEnabled(settings.audioEnabled !== false);
@@ -600,6 +602,7 @@ export class Game {
       }
       if (act === "reset") {
         this.save.resetDefaults();
+        applyImageSettings(this.save.data.settings);
         this.touch.setMirrored(this.save.data.settings.mirrorTouchControls);
         this.input.keyboard.setBindings(this.save.data.settings.keyBindings);
         this.hud?.setBindings(this.save.data.settings.keyBindings);
@@ -643,7 +646,7 @@ export class Game {
       }
       this.save.data.settings = next;
       this.touch.setMirrored(this.save.data.settings.mirrorTouchControls);
-      setPlayerImages(this.save.data.settings.usePlayerImages !== false);
+      applyImageSettings(this.save.data.settings);
       this.save.data.settings.matchDuration = clampMatchDuration(this.save.data.settings.matchDuration);
       this.save.data.settings.keyBindings = mergeKeyBindings(this.save.data.settings.keyBindings);
       this.input.keyboard.setBindings(this.save.data.settings.keyBindings);
@@ -651,6 +654,7 @@ export class Game {
       const ads = this.settings.readAds();
       if (ads.length) {
         this.db.advertising = ads;
+        this.save.data.advertising = ads;
         this.match?.stadium.ads.applyRecords(ads);
         this.menuStadium?.ads.applyRecords(ads);
       }
@@ -670,8 +674,8 @@ export class Game {
         this.match.awayShowPortraits = this.save.data.settings.awayShowPortraits;
         this.match.homePortraitOpacity = this.save.data.settings.homePortraitOpacity ?? 0.85;
         this.match.awayPortraitOpacity = this.save.data.settings.awayPortraitOpacity ?? 0.85;
-        this.match.homePortraitScale = this.save.data.settings.homePortraitScale ?? 1;
-        this.match.awayPortraitScale = this.save.data.settings.awayPortraitScale ?? 1;
+        this.match.homePortraitScale = this.save.data.settings.homePortraitScale ?? DEFAULT_MARKER_SCALE;
+        this.match.awayPortraitScale = this.save.data.settings.awayPortraitScale ?? DEFAULT_MARKER_SCALE;
         this.match.homePortraitUpright = this.save.data.settings.homePortraitUpright;
         this.match.awayPortraitUpright = this.save.data.settings.awayPortraitUpright;
         this.match.homeHidePlayers = this.save.data.settings.homeHidePlayers;
@@ -692,13 +696,13 @@ export class Game {
         }
       }
     }
-    if (this.appState === AppState.TEAM_EDITOR) this.teams.apply(this.db);
+    // The bundled database and calendar exceed the browser storage quota.
+    // Only persist editor changes here. Career progress has its own save path.
+    if (this.appState === AppState.TEAM_EDITOR) {
+      this.teams.apply(this.db);
+      this.save.data.teams = [...this.db.teams.values()];
+    }
     if (this.appState === AppState.PLAYER_DATABASE) this.players.apply(this.db);
-    this.save.data.teams = [...this.db.teams.values()];
-    this.save.data.players = [...this.db.players.values()];
-    this.save.data.memberships = this.db.memberships;
-    this.save.data.fixtures = this.db.fixtures;
-    this.save.data.advertising = this.db.advertising;
     this.save.save();
     this.audio.ui();
   }
@@ -1591,13 +1595,15 @@ export class Game {
     }
     player.overall = resolvePlayerRatings(player).overall;
     const teamId = edit.teamId || this.charTeamId;
-    for (const m of this.db.memberships) {
-      if (m.playerId === edit.playerId && (!teamId || m.teamId === teamId)) {
-        m.shirtNumber = edit.shirtNumber;
-      }
-    }
-    this.save.data.players = [...this.db.players.values()];
-    this.save.data.memberships = this.db.memberships;
+    const changed = this.db.memberships.filter(m => m.playerId === edit.playerId && (!teamId || m.teamId === teamId));
+    for (const m of changed) m.shirtNumber = edit.shirtNumber;
+    const data = this.save.data;
+    data.players = [...(data.players as PlayerRecord[]).filter(p => p.id !== player.id), player];
+    data.memberships = [
+      ...(data.memberships as TeamMembership[]).filter(m => !changed.some(c =>
+        c.playerId === m.playerId && c.teamId === m.teamId)),
+      ...changed,
+    ];
     this.save.save();
     this.audio.ui();
   }

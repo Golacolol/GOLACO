@@ -27,6 +27,8 @@ export const ZOOMABLE_VIEWS: ViewMode[] = ["CLOSE", "MEDIUM", "WIDE"];
 
 const BIRD_UP = new THREE.Vector3(0, 0, -1);
 const WORLD_UP = new THREE.Vector3(0, 1, 0);
+const KICKOFF_GLIDE = 2.4;
+const WHISTLE_GLIDE = 3;
 const PLAYER_DIVE_SECONDS = 1.28;
 const ease = (t:number) => t*t*t*(10+t*(6*t-15));
 
@@ -174,15 +176,6 @@ export function computeCameraTarget(
     lookZ = focus.z + fz * 3.5;
     lookY = 1.05;
   }
-  if (state === FootballState.HALF_TIME) {
-    targetX = 0;
-    targetY = 26;
-    targetZ = 52;
-    lookX = 0;
-    lookZ = 0;
-    lookY = 0.85;
-  }
-
   return { targetX, targetY, targetZ, lookX, lookY, lookZ };
 }
 
@@ -246,6 +239,7 @@ export class MatchCamera {
   private source = new THREE.PerspectiveCamera();
   private transitionTime = 0;
   private transitionDuration = 0;
+  private atWhistle = false;
   private seedView = false;
   private playerFocus: Player | null = null;
   private playerYaw = 0;
@@ -285,14 +279,14 @@ export class MatchCamera {
     this.beginTransition(mode);
   }
 
-  private beginTransition(mode: ViewMode): void {
+  private beginTransition(mode: ViewMode, seconds?: number): void {
     // Start at the displayed frame, even halfway through a previous switch.
     this.capture(this.source, this.camera);
     this.capture(this.current, this.source);
     this.snapshot();
     this.transitionTime = 0;
-    this.transitionDuration = mode === "PLAYER" ? PLAYER_DIVE_SECONDS
-      : this.viewMode === "PLAYER" || isBirdView(mode) !== isBirdView(this.viewMode) ? 1.12 : .78;
+    this.transitionDuration = seconds ?? (mode === "PLAYER" ? PLAYER_DIVE_SECONDS
+      : this.viewMode === "PLAYER" || isBirdView(mode) !== isBirdView(this.viewMode) ? 1.12 : .78);
     this.softReady = false;
     this.playerFocus=null;
     this.handoverDuration=0;
@@ -341,11 +335,26 @@ export class MatchCamera {
     extras?: { landing?: { x: number; z: number } | null; freeKickTaker?: Player | null; manualCelebration?: boolean },
   ): void {
     const taker = state === FootballState.FREE_KICK && extras?.freeKickTaker;
-    if (!!taker !== this.behindTaker) {
+    const whistle = state === FootballState.HALF_TIME || state === FootballState.FULL_TIME;
+    if (whistle !== this.atWhistle) {
+      this.atWhistle = whistle;
+      this.behindTaker = !!taker;
+      this.beginTransition(this.viewMode, whistle ? WHISTLE_GLIDE : KICKOFF_GLIDE);
+    } else if (!!taker !== this.behindTaker) {
       this.behindTaker = !!taker;
       this.beginTransition(this.viewMode);
     }
-    if (taker) {
+    if (whistle) {
+      // Hold a centred overview while players walk off, independent of the
+      // last ball position. Keep an overhead camera overhead.
+      const bird = isBirdView(this.viewMode);
+      const wide = computeCameraTarget(bird ? "BIRD_FAR" : "WIDE", "BALL",
+        { x: 0, z: 0 }, null, FootballState.KICK_OFF,
+        { aspect: this.camera.aspect, viewZoom: Math.min(1, this.viewZoom) });
+      this.camera.position.set(wide.targetX, wide.targetY, wide.targetZ);
+      this.camera.up.copy(bird ? BIRD_UP : WORLD_UP);
+      this.camera.lookAt(wide.lookX, wide.lookY, wide.lookZ);
+    } else if (taker) {
       const dx = taker.oppGoalX() - ball.x;
       const distance = Math.hypot(dx, ball.z) || 1;
       const x = dx / distance, z = -ball.z / distance;
@@ -361,7 +370,8 @@ export class MatchCamera {
       this.keepBallInFrame(ball);
     }
     this.seedView = false;
-    const targetFov = taker ? 50 : VIEW[this.viewMode].fov;
+    const targetFov = whistle ? VIEW[isBirdView(this.viewMode) ? "BIRD_FAR" : "WIDE"].fov
+      : taker ? 50 : VIEW[this.viewMode].fov;
     if (this.transitionDuration > 0) {
       this.transitionTime += dt;
       const t = Math.min(1, this.transitionTime / this.transitionDuration);
@@ -553,12 +563,18 @@ export class MatchCamera {
     };
   }
 
+  resumeFromBroadcast(frame: THREE.PerspectiveCamera): void {
+    this.capture(this.camera, frame);
+    this.camera.updateProjectionMatrix();
+    this.beginTransition(this.viewMode, this.atWhistle ? WHISTLE_GLIDE : KICKOFF_GLIDE);
+  }
+
   preMatch(t: number): void {
     this.camera.up.copy(WORLD_UP);
     this.camera.position.set(Math.sin(t * 0.18) * 16, 26, 56);
     this.camera.lookAt(0, 13, -8);
-    // The last intro frame is the starting pose for kick-off.
-    this.beginTransition(this.viewMode);
+    this.atWhistle = this.behindTaker = false;
+    this.beginTransition(this.viewMode, KICKOFF_GLIDE);
   }
 
   snapshot(): void {
@@ -578,6 +594,7 @@ export class MatchCamera {
   }
 
   establish(): void {
+    this.atWhistle = this.behindTaker = false;
     this.camera.up.copy(WORLD_UP);
     this.camera.position.set(0, 26, 56);
     this.camera.lookAt(0, 3.5, -6);

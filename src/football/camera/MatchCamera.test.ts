@@ -230,3 +230,29 @@ it.each([...ZOOMABLE_VIEWS, "BIRD" as const])("keeps fast passes above the HUD a
     }
   }
 });
+
+describe("match opening and whistle camera glides", () => {
+  it.each([30, 60])("eases into both halves and out at both whistles at %i Hz", hz => {
+    const rig = new MatchCamera(16/9);
+    rig.setCameraZoom(1.4);
+    const ball = { x:0, z:0, y:.11, vx:0, vz:0 } as Ball;
+    const advance = (state: FootballState, seconds: number) => {
+      for (let i=0; i<Math.round(seconds*hz); i++) rig.update(1/hz, ball, null, state);
+      return rig.camera.position.z;
+    };
+    rig.preMatch(4);
+    for (const whistle of [FootballState.HALF_TIME, FootballState.FULL_TIME]) {
+      const start = rig.camera.position.z;
+      const live = 40/1.4;
+      const opening = advance(FootballState.KICK_OFF, .8);
+      expect(opening).toBeGreaterThan((start+live)/2);
+      expect(opening).toBeLessThan(start);
+      expect(advance(FootballState.KICK_OFF, 1.7)).toBeCloseTo(live);
+      const pullback = advance(whistle, 1);
+      expect(pullback).toBeGreaterThan(live);
+      expect(pullback).toBeLessThan((52+live)/2);
+      expect(advance(whistle, 2.1)).toBeCloseTo(52);
+      expect(rig.getCameraZoom()).toBeCloseTo(1.4);
+    }
+  });
+});

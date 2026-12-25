@@ -2581,6 +2581,73 @@ describe("watching a live fixture", () => {
     } finally { match.dispose(); }
   });
 
+  it.each([["home",60,true],["away",30,true],["home",30,false],["away",60,false]] as const)(
+    "reads the full-back in %s wing play at %i Hz (outside %s)",async(side,hz,outside)=>withSeededMathRandom(42,async()=>{
+    const m=await watchFixture();
+    try {
+      m.startPlay();
+      m.state=FootballState.AUTOPLAY;
+      m.autoplay=true;
+      m["clearOwner"]();
+      const wing=m[side].players.find(p=>["LW","RW","RM","LM","RAM","LAM"].includes(p.slot))!;
+      const st=m[side].players.find(p=>p.slot.includes("ST"))!;
+      const dir=wing.attackSign;
+      const [back,cover]=m.allPlayers().filter(p=>p.side!==side && !p.isGK);
+      for(const p of m.allPlayers()) if(!p.isGK) Object.assign(p,{x:-15*dir,z:-20,vx:0,vz:0});
+      Object.assign(wing,{x:31*dir,z:21*dir,facing:dir*Math.PI/2,preferredFoot:outside?"R":"L",
+        attrs:{...wing.attrs,dribbling:93,agility:95,control:96,acceleration:94,crossing:92}});
+      Object.assign(st,{x:41*dir,z:0});
+      Object.assign(cover,{x:46*dir,z:-12*dir});
+      Object.assign(back,{x:34*dir,z:(outside?19.5:22.5)*dir,vz:(outside?-3:3)*dir,facing:-dir*Math.PI/2});
+      m.ball.reset(wing.x+.4*dir,wing.z);
+      m["takePossession"](wing);
+      wing.firstTouchTimer=0;
+      m.possessionTime=.9;
+      m["thinkAttack"](wing,.35);
+      expect(wing.wingMove?.outside).toBe(outside);
+      if (!outside) {
+        expect(wing.skillMove?.kind).toBe("cut");
+        for(let i=0;i<hz*.65;i++) m.update(1/hz,new InputIntent());
+        expect(wing.z*dir).toBeLessThan(20.5);
+        expect(wing.hasBall).toBe(true);
+        expect(m.ball.z*dir).toBeLessThan(21);
+        return;
+      }
+      expect(wing.skillMove?.kind).toBe("stepover");
+
+      for(let i=0;i<hz*1.5 && wing.hasBall;i++) m.update(1/hz,new InputIntent());
+      expect(wing.z*dir).toBeGreaterThan(21.25);
+      expect(m.longPassLanding?.cross).toBe(true);
+      expect(m.passTargetId).toBe(st.id);
+      expect(wing.wingMove).toBeUndefined();
+    } finally {m.dispose();}
+  }));
+
+  it.each(["home","away"] as const)("shoots through the exposed side of goal for %s before carrying again",async side=>withSeededMathRandom(42,async()=>{
+    const m=await watchFixture();
+    try {
+      m.startPlay();
+      m.state=FootballState.AUTOPLAY;
+      m.autoplay=true;
+      m["clearOwner"]();
+      const p=m[side].players.find(q=>q.slot.includes("ST"))!;
+      const dir=p.attackSign, goal=p.oppGoalX();
+      const opp=m[side==="home"?"away":"home"];
+      for(const q of m.allPlayers()) Object.assign(q,{x:0,z:22,vx:0,vz:0});
+      Object.assign(p,{x:goal-15*dir,z:0,facing:dir*Math.PI/2});
+      Object.assign(opp.gk(),{x:goal-dir,z:1.9});
+      Object.assign(opp.players.find(q=>!q.isGK)!,{x:goal-6*dir,z:.1});
+      m.ball.reset(p.x+.4*dir,p.z);
+      m["takePossession"](p);
+      p.firstTouchTimer=0;
+      m.possessionTime=.65;
+      m["thinkAttack"](p,.4);
+      expect(m.stats.shots).toBe(1);
+      expect(m.ball.vz).toBeLessThan(0);
+      expect(m.ball.vx*dir).toBeGreaterThan(0);
+    } finally {m.dispose();}
+  }));
+
   it.each(["square","cross"])("finds the spare attacker with a %s ball",async kind=>{
     const m=await watchFixture();
     try {
@@ -2694,9 +2761,15 @@ describe("watching a live fixture", () => {
       m.broadcastEnabled = true;
       film.kickoff(m);
       expect(film.active).toBe(true);
-      film.draw(m,cam => expect(cam).not.toBe(m.camera.camera));
+      film.tick(1,false);
+      let displayed = m.camera.camera.position.clone();
+      film.draw(m,cam => {
+        expect(cam).not.toBe(m.camera.camera);
+        displayed = cam.position.clone();
+      });
       film.overlay.click();
       film.tick(.01,false);
+      expect(m.camera.camera.position.distanceTo(displayed)).toBeLessThan(.001);
       expect(film.active).toBe(false);
       m.broadcastEnabled = false;
       m.replaysEnabled = true;

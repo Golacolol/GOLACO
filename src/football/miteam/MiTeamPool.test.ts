@@ -86,8 +86,8 @@ describe("MiTeamPool", () => {
       teamType: "CURRENT_TEAM",
       league: "LEAGUE_ONE",
     });
-    expect(clubFilterLabel(a)).toBe("Plymouth Argyle 95-96");
-    expect(clubFilterLabel(b)).toBe("Plymouth Argyle 03-04");
+    expect(clubFilterLabel(a)).toBe("Plymouth Argyle 95/96");
+    expect(clubFilterLabel(b)).toBe("Plymouth Argyle 03/04");
     expect(clubFilterLabel(current)).toBe("Plymouth Argyle");
   });
 });

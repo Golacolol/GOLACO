@@ -658,12 +658,12 @@ describe("MainMenu LEAGUE mode button", () => {
     expect(fields[2]?.querySelector(".team-dial-label")?.textContent).toBe("Team");
     expect(fields[3]?.querySelector(".team-dial-label")?.textContent).toBe("Kit");
     expect(menu.root.querySelector("[data-team-spin] strong")?.textContent).toBe("Chelsea");
-    expect(menu.root.querySelector("[data-era-spin] strong")?.textContent).toBe("04-05");
+    expect(menu.root.querySelector("[data-era-spin] strong")?.textContent).toBe("04/05");
     expect(menu.root.querySelector("[data-kit-spin] strong")?.textContent).toBe("Home");
     expect(menu.root.querySelector("[data-team-spin]")?.textContent).not.toContain("Mourinho");
     expect(menu.root.querySelector("[data-era-spin]")?.textContent).not.toContain("Mourinho");
     // Full display name stays on the club line / Formation title source.
-    expect(menu.root.querySelector(".club-team")?.textContent).toBe("Chelsea — 2004/05 Mourinho");
+    expect(menu.root.querySelector(".club-team")?.textContent).toBe("Chelsea 04/05");
 
     menu.dispose();
     host.remove();

@@ -94,3 +94,26 @@ it("preserves authored ratings across every active squad and resolves valid play
   }
   expect(failures).toEqual([]);
 });
+
+it("loads the Mansfield XI, captain and seven named subs over the old Plymouth defaults", async () => {
+  const teamId = "plymouth_argyle_current";
+  const save = new SaveManager();
+  save.data.memberships = [
+    {teamId,playerId:"player_arg_boateng",shirtNumber:19,squadRole:"BENCH"},
+    {teamId,playerId:"player_arg_tolaj",shirtNumber:16,squadRole:"BENCH"},
+  ];
+  save.data.teamTactics[teamId] = {
+    formation:"4-4-2-W", selection:"4-4-2-W",
+    starters:["cooper","sorinola","pleguezuelo","mitchell","edwards","watts","white","ibrahim","curtis","people","evans"]
+      .map((key,i)=>({playerId:"player_arg_"+key,slot:["GK","LB","LCB","RCB","RB","LM","LCM","RCM","RM","LST","RST"][i]})),
+  };
+  const db = await GameDatabase.load(save);
+  const lineup = db.getLineup(undefined,teamId);
+  const squad = db.getSquad(teamId);
+  expect(lineup.formation).toBe("3-4-1-2");
+  expect(db.getStartingSquad(lineup).map(p=>p.shirtNumber)).toEqual([1,6,22,3,11,19,7,42,10,9,27]);
+  expect(squad.filter(p=>p.membership.captain).map(p=>p.shirtNumber)).toEqual([11]);
+  expect(squad.slice(11,18).map(p=>p.shirtNumber)).toEqual([21,17,26,38,43,46,47]);
+  expect(new Set(squad.map(p=>p.shirtNumber)).size).toBe(33);
+  expect(squad[0].player.appearance?.fullName).toBe("Murphy Cooper");
+});

@@ -4,64 +4,31 @@
     "teamId": "plymouth_argyle_current",
     "shirtNumber": 1,
     "squadRole": "FIRST_TEAM",
-    "from": "2024-07-01",
+    "from": "2026-07-01",
     "to": null
   },
   {
-    "playerId": "player_arg_sorinola",
+    "playerId": "player_arg_boateng",
     "teamId": "plymouth_argyle_current",
-    "shirtNumber": 29,
+    "shirtNumber": 6,
     "squadRole": "FIRST_TEAM",
-    "from": "2024-07-01",
+    "from": "2026-07-01",
     "to": null
   },
   {
-    "playerId": "player_arg_pleguezuelo",
+    "playerId": "player_arg_hartridge",
     "teamId": "plymouth_argyle_current",
-    "shirtNumber": 5,
+    "shirtNumber": 22,
     "squadRole": "FIRST_TEAM",
-    "from": "2024-07-01",
+    "from": "2026-07-01",
     "to": null
   },
   {
-    "playerId": "player_arg_mitchell",
+    "playerId": "player_arg_mackenzie",
     "teamId": "plymouth_argyle_current",
-    "shirtNumber": 15,
+    "shirtNumber": 3,
     "squadRole": "FIRST_TEAM",
-    "from": "2024-07-01",
-    "to": null
-  },
-  {
-    "playerId": "player_arg_edwards",
-    "teamId": "plymouth_argyle_current",
-    "shirtNumber": 8,
-    "squadRole": "FIRST_TEAM",
-    "captain": true,
-    "from": "2024-07-01",
-    "to": null
-  },
-  {
-    "playerId": "player_arg_watts",
-    "teamId": "plymouth_argyle_current",
-    "shirtNumber": 17,
-    "squadRole": "FIRST_TEAM",
-    "from": "2024-07-01",
-    "to": null
-  },
-  {
-    "playerId": "player_arg_white",
-    "teamId": "plymouth_argyle_current",
-    "shirtNumber": 7,
-    "squadRole": "FIRST_TEAM",
-    "from": "2024-07-01",
-    "to": null
-  },
-  {
-    "playerId": "player_arg_ibrahim",
-    "teamId": "plymouth_argyle_current",
-    "shirtNumber": 23,
-    "squadRole": "FIRST_TEAM",
-    "from": "2024-07-01",
+    "from": "2026-07-01",
     "to": null
   },
   {
@@ -69,15 +36,40 @@
     "teamId": "plymouth_argyle_current",
     "shirtNumber": 11,
     "squadRole": "FIRST_TEAM",
-    "from": "2024-07-01",
+    "captain": true,
+    "from": "2026-07-01",
     "to": null
   },
   {
-    "playerId": "player_arg_people",
+    "playerId": "player_arg_bakinson",
     "teamId": "plymouth_argyle_current",
-    "shirtNumber": 27,
+    "shirtNumber": 19,
     "squadRole": "FIRST_TEAM",
-    "from": "2024-07-01",
+    "from": "2026-07-01",
+    "to": null
+  },
+  {
+    "playerId": "player_arg_white",
+    "teamId": "plymouth_argyle_current",
+    "shirtNumber": 7,
+    "squadRole": "FIRST_TEAM",
+    "from": "2026-07-01",
+    "to": null
+  },
+  {
+    "playerId": "player_arg_rendle",
+    "teamId": "plymouth_argyle_current",
+    "shirtNumber": 42,
+    "squadRole": "FIRST_TEAM",
+    "from": "2026-07-01",
+    "to": null
+  },
+  {
+    "playerId": "player_arg_amaechi",
+    "teamId": "plymouth_argyle_current",
+    "shirtNumber": 10,
+    "squadRole": "FIRST_TEAM",
+    "from": "2026-07-01",
     "to": null
   },
   {
@@ -85,7 +77,198 @@
     "teamId": "plymouth_argyle_current",
     "shirtNumber": 9,
     "squadRole": "FIRST_TEAM",
-    "from": "2024-07-01",
+    "from": "2026-07-01",
+    "to": null
+  },
+  {
+    "playerId": "player_arg_people",
+    "teamId": "plymouth_argyle_current",
+    "shirtNumber": 27,
+    "squadRole": "FIRST_TEAM",
+    "from": "2026-07-01",
+    "to": null
+  },
+  {
+    "playerId": "player_arg_storer",
+    "teamId": "plymouth_argyle_current",
+    "shirtNumber": 21,
+    "squadRole": "BENCH",
+    "from": "2026-07-01",
+    "to": null,
+    "matchdayBenchOrder": 1
+  },
+  {
+    "playerId": "player_arg_watts",
+    "teamId": "plymouth_argyle_current",
+    "shirtNumber": 17,
+    "squadRole": "BENCH",
+    "from": "2026-07-01",
+    "to": null,
+    "matchdayBenchOrder": 2
+  },
+  {
+    "playerId": "player_arg_finn",
+    "teamId": "plymouth_argyle_current",
+    "shirtNumber": 26,
+    "squadRole": "BENCH",
+    "from": "2026-07-01",
+    "to": null,
+    "matchdayBenchOrder": 3
+  },
+  {
+    "playerId": "player_arg_campbell",
+    "teamId": "plymouth_argyle_current",
+    "shirtNumber": 38,
+    "squadRole": "BENCH",
+    "from": "2026-07-01",
+    "to": null,
+    "matchdayBenchOrder": 4
+  },
+  {
+    "playerId": "player_arg_sharpe",
+    "teamId": "plymouth_argyle_current",
+    "shirtNumber": 43,
+    "squadRole": "BENCH",
+    "from": "2026-07-01",
+    "to": null,
+    "matchdayBenchOrder": 5
+  },
+  {
+    "playerId": "player_arg_maund",
+    "teamId": "plymouth_argyle_current",
+    "shirtNumber": 46,
+    "squadRole": "BENCH",
+    "from": "2026-07-01",
+    "to": null,
+    "matchdayBenchOrder": 6
+  },
+  {
+    "playerId": "player_arg_devlin",
+    "teamId": "plymouth_argyle_current",
+    "shirtNumber": 47,
+    "squadRole": "BENCH",
+    "from": "2026-07-01",
+    "to": null,
+    "matchdayBenchOrder": 7
+  },
+  {
+    "playerId": "player_arg_ross",
+    "teamId": "plymouth_argyle_current",
+    "shirtNumber": 2,
+    "squadRole": "BENCH",
+    "from": "2026-07-01",
+    "to": null
+  },
+  {
+    "playerId": "player_arg_pleguezuelo",
+    "teamId": "plymouth_argyle_current",
+    "shirtNumber": 5,
+    "squadRole": "BENCH",
+    "from": "2026-07-01",
+    "to": null
+  },
+  {
+    "playerId": "player_arg_edwards",
+    "teamId": "plymouth_argyle_current",
+    "shirtNumber": 8,
+    "squadRole": "BENCH",
+    "from": "2026-07-01",
+    "to": null
+  },
+  {
+    "playerId": "player_arg_irow",
+    "teamId": "plymouth_argyle_current",
+    "shirtNumber": 14,
+    "squadRole": "BENCH",
+    "from": "2026-07-01",
+    "to": null
+  },
+  {
+    "playerId": "player_arg_mitchell",
+    "teamId": "plymouth_argyle_current",
+    "shirtNumber": 15,
+    "squadRole": "BENCH",
+    "from": "2026-07-01",
+    "to": null
+  },
+  {
+    "playerId": "player_arg_oseni",
+    "teamId": "plymouth_argyle_current",
+    "shirtNumber": 18,
+    "squadRole": "BENCH",
+    "from": "2026-07-01",
+    "to": null
+  },
+  {
+    "playerId": "player_arg_baidoo",
+    "teamId": "plymouth_argyle_current",
+    "shirtNumber": 20,
+    "squadRole": "BENCH",
+    "from": "2026-07-01",
+    "to": null
+  },
+  {
+    "playerId": "player_arg_ibrahim",
+    "teamId": "plymouth_argyle_current",
+    "shirtNumber": 23,
+    "squadRole": "BENCH",
+    "from": "2026-07-01",
+    "to": null
+  },
+  {
+    "playerId": "player_arg_roberts",
+    "teamId": "plymouth_argyle_current",
+    "shirtNumber": 24,
+    "squadRole": "BENCH",
+    "from": "2026-07-01",
+    "to": null
+  },
+  {
+    "playerId": "player_arg_issaka",
+    "teamId": "plymouth_argyle_current",
+    "shirtNumber": 25,
+    "squadRole": "BENCH",
+    "from": "2026-07-01",
+    "to": null
+  },
+  {
+    "playerId": "player_arg_sorinola",
+    "teamId": "plymouth_argyle_current",
+    "shirtNumber": 29,
+    "squadRole": "BENCH",
+    "from": "2026-07-01",
+    "to": null
+  },
+  {
+    "playerId": "player_arg_mwaro",
+    "teamId": "plymouth_argyle_current",
+    "shirtNumber": 40,
+    "squadRole": "BENCH",
+    "from": "2026-07-01",
+    "to": null
+  },
+  {
+    "playerId": "player_arg_mccormick",
+    "teamId": "plymouth_argyle_current",
+    "shirtNumber": 41,
+    "squadRole": "BENCH",
+    "from": "2026-07-01",
+    "to": null
+  },
+  {
+    "playerId": "player_arg_armytage",
+    "teamId": "plymouth_argyle_current",
+    "shirtNumber": 44,
+    "squadRole": "BENCH",
+    "from": "2026-07-01",
+    "to": null
+  },
+  {
+    "playerId": "player_arg_harding",
+    "teamId": "plymouth_argyle_current",
+    "shirtNumber": 45,
+    "squadRole": "BENCH",
+    "from": "2026-07-01",
     "to": null
   },
   {
@@ -360,118 +543,6 @@
     "shirtNumber": 25,
     "squadRole": "LEGEND",
     "from": "2021-07-01",
-    "to": null
-  },
-  {
-    "playerId": "player_arg_hazard",
-    "teamId": "plymouth_argyle_current",
-    "shirtNumber": 13,
-    "squadRole": "BENCH",
-    "from": "2025-07-01",
-    "to": null
-  },
-  {
-    "playerId": "player_arg_ashby_hammond",
-    "teamId": "plymouth_argyle_current",
-    "shirtNumber": 21,
-    "squadRole": "BENCH",
-    "from": "2025-07-01",
-    "to": null
-  },
-  {
-    "playerId": "player_arg_ross",
-    "teamId": "plymouth_argyle_current",
-    "shirtNumber": 2,
-    "squadRole": "BENCH",
-    "from": "2025-07-01",
-    "to": null
-  },
-  {
-    "playerId": "player_arg_szucs",
-    "teamId": "plymouth_argyle_current",
-    "shirtNumber": 6,
-    "squadRole": "BENCH",
-    "from": "2025-07-01",
-    "to": null
-  },
-  {
-    "playerId": "player_arg_galloway",
-    "teamId": "plymouth_argyle_current",
-    "shirtNumber": 22,
-    "squadRole": "BENCH",
-    "from": "2025-07-01",
-    "to": null
-  },
-  {
-    "playerId": "player_arg_mackenzie",
-    "teamId": "plymouth_argyle_current",
-    "shirtNumber": 3,
-    "squadRole": "BENCH",
-    "from": "2025-07-01",
-    "to": null
-  },
-  {
-    "playerId": "player_arg_wiredu",
-    "teamId": "plymouth_argyle_current",
-    "shirtNumber": 4,
-    "squadRole": "BENCH",
-    "from": "2025-07-01",
-    "to": null
-  },
-  {
-    "playerId": "player_arg_boateng",
-    "teamId": "plymouth_argyle_current",
-    "shirtNumber": 19,
-    "squadRole": "BENCH",
-    "from": "2025-07-01",
-    "to": null
-  },
-  {
-    "playerId": "player_arg_mumba",
-    "teamId": "plymouth_argyle_current",
-    "shirtNumber": 14,
-    "squadRole": "BENCH",
-    "from": "2025-07-01",
-    "to": null
-  },
-  {
-    "playerId": "player_arg_tolaj",
-    "teamId": "plymouth_argyle_current",
-    "shirtNumber": 16,
-    "squadRole": "BENCH",
-    "from": "2025-07-01",
-    "to": null
-  },
-  {
-    "playerId": "player_arg_amaechi",
-    "teamId": "plymouth_argyle_current",
-    "shirtNumber": 10,
-    "squadRole": "BENCH",
-    "from": "2025-07-01",
-    "to": null
-  },
-  {
-    "playerId": "player_arg_oseni",
-    "teamId": "plymouth_argyle_current",
-    "shirtNumber": 18,
-    "squadRole": "BENCH",
-    "from": "2025-07-01",
-    "to": null
-  },
-  {
-    "playerId": "player_arg_dale",
-    "teamId": "plymouth_argyle_current",
-    "shirtNumber": 35,
-    "squadRole": "BENCH",
-    "from": "2025-07-01",
-    "to": null
-  },
-  {
-    "playerId": "player_arg_paterson",
-    "teamId": "plymouth_argyle_current",
-    "shirtNumber": 20,
-    "squadRole": "BENCH",
-    "from": "2025-07-01",
     "to": null
   },
   {

@@ -1,3 +1,4 @@
+import { shortEraName } from "../data/classicTeams/era";
 import { matchOptionLabel } from "./MatchOptionLabel";
 import { MenuDialDrag } from "./MenuDialDrag";
 import { fitGameTitle, setGameTitle } from "./GameTitle";
@@ -1306,7 +1307,7 @@ function kickCountdownBlockHtml(date: string, time: string): string {
 function clubHeader(team:TeamRecord,ground:string):string {
   return `<div class="club-meta" style="${clubBadgeStyle(team)}">
                 ${teamBadgeHtml(team, { className: "club-crest", size: 52 })}
-                <span class="club-line"><span class="club-ground">${escapeHtml(ground)}</span><span class="club-sep">·</span><span class="club-team">${escapeHtml(team.name)}</span></span>
+                <span class="club-line"><span class="club-ground">${escapeHtml(ground)}</span><span class="club-sep">·</span><span class="club-team">${escapeHtml(shortEraName(team.name))}</span></span>
               </div>`;
 }
 

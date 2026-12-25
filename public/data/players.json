@@ -933,11 +933,11 @@
       "bodyType": "stocky",
       "heightScale": 1.04,
       "portraitAsset": null,
-      "birthplace": "Exeter",
-      "fullName": "Michael Cooper"
+      "birthplace": "Reading",
+      "fullName": "Murphy Cooper"
     },
     "heightCm": 186,
-    "age": 27,
+    "age": 24,
     "weightKg": 82
   },
   {
@@ -1119,7 +1119,8 @@
       "hairStyle": "short",
       "hairColor": "#2a2018",
       "bodyType": "standard",
-      "portraitAsset": null
+      "portraitAsset": null,
+      "fullName": "Caleb Watts"
     }
   },
   {
@@ -1192,7 +1193,7 @@
       "portraitAsset": "/assets/players/player_arg_ibrahim.jpg",
       "birthplace": "Macclesfield",
       "heightScale": 1.034,
-      "fullName": "Bradley Ibrahim"
+      "fullName": "Bradly Ibrahim"
     },
     "heightCm": 185,
     "age": 22,
@@ -1205,7 +1206,8 @@
     "primaryPosition": "RM",
     "secondaryPositions": [
       "RW",
-      "AM"
+      "AM",
+      "RWB"
     ],
     "pace": 78,
     "passing": 73,
@@ -1264,7 +1266,8 @@
       "hairStyle": "fade",
       "hairColor": "#111",
       "bodyType": "standard",
-      "portraitAsset": null
+      "portraitAsset": null,
+      "fullName": "Aribim Pepple"
     }
   },
   {
@@ -1296,7 +1299,8 @@
       "hairColor": "#2a2018",
       "bodyType": "standard",
       "heightScale": 1.02,
-      "portraitAsset": null
+      "portraitAsset": null,
+      "fullName": "Will Evans"
     }
   },
   {
@@ -43162,9 +43166,9 @@
       "hairColor": "#1a1410",
       "bodyType": "standard",
       "portraitAsset": null,
-      "birthplace": "Wishaw",
+      "birthplace": "Aalborg",
       "heightScale": 0.994,
-      "fullName": "Max Ross"
+      "fullName": "Mathias Ross"
     },
     "pace": 68,
     "passing": 64,
@@ -43181,7 +43185,7 @@
     "stamina": 78,
     "composure": 72,
     "heightCm": 178,
-    "age": 20,
+    "age": 25,
     "weightKg": 77
   },
   {
@@ -43258,7 +43262,8 @@
     "displayName": "J. MacKenzie",
     "primaryPosition": "LB",
     "secondaryPositions": [
-      "LWB"
+      "LWB",
+      "CB"
     ],
     "preferredFoot": "L",
     "appearance": {
@@ -43269,7 +43274,7 @@
       "portraitAsset": null,
       "birthplace": "Aberdeen",
       "heightScale": 0.983,
-      "fullName": "Jack Mackenzie"
+      "fullName": "Jack MacKenzie"
     },
     "pace": 74,
     "passing": 68,
@@ -43333,7 +43338,8 @@
     "displayName": "M. Boateng",
     "primaryPosition": "CM",
     "secondaryPositions": [
-      "DM"
+      "DM",
+      "CB"
     ],
     "preferredFoot": "R",
     "appearance": {
@@ -43439,7 +43445,8 @@
     "primaryPosition": "RW",
     "secondaryPositions": [
       "RM",
-      "LW"
+      "LW",
+      "AM"
     ],
     "preferredFoot": "R",
     "appearance": {
@@ -43482,7 +43489,8 @@
       "hairStyle": "short",
       "hairColor": "#0d0d0d",
       "bodyType": "standard",
-      "portraitAsset": null
+      "portraitAsset": null,
+      "fullName": "Owen Oseni"
     },
     "pace": 78,
     "passing": 60,
@@ -96576,5 +96584,492 @@
       "bodyType": "standard",
       "portraitAsset": null
     }
+  },
+  {
+    "id": "player_arg_hartridge",
+    "name": "A. Hartridge",
+    "displayName": "A. Hartridge",
+    "primaryPosition": "CB",
+    "secondaryPositions": [
+      "LB"
+    ],
+    "preferredFoot": "L",
+    "appearance": {
+      "fullName": "Alex Hartridge",
+      "portraitAsset": null
+    },
+    "pace": 66,
+    "passing": 64,
+    "longPassing": 64,
+    "vision": 57,
+    "control": 63,
+    "dribbling": 55,
+    "shooting": 36,
+    "finishing": 34,
+    "shotPower": 60,
+    "longShots": 41,
+    "defending": 75,
+    "strength": 78,
+    "stamina": 75,
+    "composure": 71
+  },
+  {
+    "id": "player_arg_bakinson",
+    "name": "T. Bakinson",
+    "displayName": "T. Bakinson",
+    "primaryPosition": "CM",
+    "secondaryPositions": [
+      "DM"
+    ],
+    "preferredFoot": "R",
+    "appearance": {
+      "fullName": "Tyreeq Bakinson",
+      "portraitAsset": null
+    },
+    "pace": 67,
+    "passing": 72,
+    "longPassing": 74,
+    "vision": 72,
+    "control": 73,
+    "dribbling": 69,
+    "shooting": 66,
+    "finishing": 60,
+    "shotPower": 75,
+    "longShots": 71,
+    "defending": 66,
+    "strength": 78,
+    "stamina": 74,
+    "composure": 71
+  },
+  {
+    "id": "player_arg_rendle",
+    "name": "J. Rendle",
+    "displayName": "J. Rendle",
+    "primaryPosition": "LWB",
+    "secondaryPositions": [
+      "LB",
+      "LM"
+    ],
+    "preferredFoot": "L",
+    "appearance": {
+      "fullName": "Jared Rendle",
+      "portraitAsset": null
+    },
+    "pace": 76,
+    "passing": 62,
+    "longPassing": 60,
+    "vision": 61,
+    "control": 66,
+    "dribbling": 67,
+    "shooting": 46,
+    "finishing": 43,
+    "shotPower": 57,
+    "longShots": 48,
+    "defending": 59,
+    "strength": 54,
+    "stamina": 70,
+    "composure": 59
+  },
+  {
+    "id": "player_arg_storer",
+    "name": "J. Storer",
+    "displayName": "J. Storer",
+    "primaryPosition": "GK",
+    "secondaryPositions": [],
+    "preferredFoot": "R",
+    "appearance": {
+      "fullName": "James Storer",
+      "portraitAsset": null
+    },
+    "pace": 47,
+    "passing": 52,
+    "longPassing": 60,
+    "vision": 52,
+    "control": 50,
+    "dribbling": 35,
+    "shooting": 17,
+    "finishing": 16,
+    "shotPower": 48,
+    "longShots": 18,
+    "defending": 22,
+    "strength": 70,
+    "stamina": 62,
+    "composure": 65,
+    "gkDiving": 68,
+    "gkHandling": 65,
+    "gkPositioning": 64,
+    "gkReflexes": 71,
+    "gkKicking": 64
+  },
+  {
+    "id": "player_arg_finn",
+    "name": "T. Finn",
+    "displayName": "T. Finn",
+    "primaryPosition": "RW",
+    "secondaryPositions": [
+      "LW",
+      "AM"
+    ],
+    "preferredFoot": "R",
+    "appearance": {
+      "fullName": "Tegan Finn",
+      "portraitAsset": null
+    },
+    "pace": 79,
+    "passing": 61,
+    "longPassing": 56,
+    "vision": 62,
+    "control": 68,
+    "dribbling": 70,
+    "shooting": 58,
+    "finishing": 58,
+    "shotPower": 61,
+    "longShots": 57,
+    "defending": 31,
+    "strength": 52,
+    "stamina": 64,
+    "composure": 58
+  },
+  {
+    "id": "player_arg_campbell",
+    "name": "S. Campbell",
+    "displayName": "S. Campbell",
+    "primaryPosition": "CM",
+    "secondaryPositions": [
+      "DM"
+    ],
+    "preferredFoot": "R",
+    "appearance": {
+      "fullName": "Seb Campbell",
+      "portraitAsset": null
+    },
+    "pace": 66,
+    "passing": 65,
+    "longPassing": 64,
+    "vision": 66,
+    "control": 67,
+    "dribbling": 63,
+    "shooting": 54,
+    "finishing": 52,
+    "shotPower": 63,
+    "longShots": 59,
+    "defending": 60,
+    "strength": 65,
+    "stamina": 70,
+    "composure": 64
+  },
+  {
+    "id": "player_arg_sharpe",
+    "name": "J. Sharpe",
+    "displayName": "J. Sharpe",
+    "primaryPosition": "ST",
+    "secondaryPositions": [
+      "RW"
+    ],
+    "preferredFoot": "R",
+    "appearance": {
+      "fullName": "James Sharpe",
+      "portraitAsset": null
+    },
+    "pace": 76,
+    "passing": 56,
+    "longPassing": 48,
+    "vision": 56,
+    "control": 63,
+    "dribbling": 66,
+    "shooting": 60,
+    "finishing": 62,
+    "shotPower": 64,
+    "longShots": 52,
+    "defending": 30,
+    "strength": 57,
+    "stamina": 64,
+    "composure": 57
+  },
+  {
+    "id": "player_arg_maund",
+    "name": "F. Maund",
+    "displayName": "F. Maund",
+    "primaryPosition": "ST",
+    "secondaryPositions": [],
+    "preferredFoot": "R",
+    "appearance": {
+      "fullName": "Frankie Maund",
+      "portraitAsset": null
+    },
+    "pace": 72,
+    "passing": 56,
+    "longPassing": 47,
+    "vision": 56,
+    "control": 61,
+    "dribbling": 60,
+    "shooting": 63,
+    "finishing": 66,
+    "shotPower": 66,
+    "longShots": 54,
+    "defending": 29,
+    "strength": 63,
+    "stamina": 66,
+    "composure": 60
+  },
+  {
+    "id": "player_arg_devlin",
+    "name": "B. Devlin",
+    "displayName": "B. Devlin",
+    "primaryPosition": "CM",
+    "secondaryPositions": [],
+    "preferredFoot": "R",
+    "appearance": {
+      "fullName": "Billy Devlin",
+      "portraitAsset": null
+    },
+    "pace": 68,
+    "passing": 62,
+    "longPassing": 60,
+    "vision": 63,
+    "control": 63,
+    "dribbling": 62,
+    "shooting": 50,
+    "finishing": 49,
+    "shotPower": 57,
+    "longShots": 55,
+    "defending": 56,
+    "strength": 59,
+    "stamina": 66,
+    "composure": 59
+  },
+  {
+    "id": "player_arg_irow",
+    "name": "O. Irow",
+    "displayName": "O. Irow",
+    "primaryPosition": "LW",
+    "secondaryPositions": [
+      "RW",
+      "ST"
+    ],
+    "preferredFoot": "R",
+    "appearance": {
+      "fullName": "Oliver Irow",
+      "portraitAsset": null
+    },
+    "pace": 82,
+    "passing": 65,
+    "longPassing": 57,
+    "vision": 63,
+    "control": 71,
+    "dribbling": 73,
+    "shooting": 65,
+    "finishing": 65,
+    "shotPower": 68,
+    "longShots": 60,
+    "defending": 33,
+    "strength": 62,
+    "stamina": 70,
+    "composure": 64
+  },
+  {
+    "id": "player_arg_baidoo",
+    "name": "M. Baidoo",
+    "displayName": "M. Baidoo",
+    "primaryPosition": "AM",
+    "secondaryPositions": [
+      "CM",
+      "ST"
+    ],
+    "preferredFoot": "R",
+    "appearance": {
+      "fullName": "Michael Baidoo",
+      "portraitAsset": null
+    },
+    "pace": 73,
+    "passing": 71,
+    "longPassing": 68,
+    "vision": 72,
+    "control": 75,
+    "dribbling": 74,
+    "shooting": 71,
+    "finishing": 70,
+    "shotPower": 73,
+    "longShots": 71,
+    "defending": 49,
+    "strength": 69,
+    "stamina": 73,
+    "composure": 72
+  },
+  {
+    "id": "player_arg_roberts",
+    "name": "C. Roberts",
+    "displayName": "C. Roberts",
+    "primaryPosition": "CM",
+    "secondaryPositions": [
+      "DM"
+    ],
+    "preferredFoot": "L",
+    "appearance": {
+      "fullName": "Caleb Roberts",
+      "portraitAsset": null
+    },
+    "pace": 68,
+    "passing": 65,
+    "longPassing": 67,
+    "vision": 64,
+    "control": 66,
+    "dribbling": 64,
+    "shooting": 58,
+    "finishing": 54,
+    "shotPower": 66,
+    "longShots": 62,
+    "defending": 58,
+    "strength": 61,
+    "stamina": 70,
+    "composure": 62
+  },
+  {
+    "id": "player_arg_issaka",
+    "name": "F. Issaka",
+    "displayName": "F. Issaka",
+    "primaryPosition": "LW",
+    "secondaryPositions": [
+      "RW",
+      "ST"
+    ],
+    "preferredFoot": "R",
+    "appearance": {
+      "fullName": "Freddie Issaka",
+      "portraitAsset": null
+    },
+    "pace": 82,
+    "passing": 61,
+    "longPassing": 54,
+    "vision": 60,
+    "control": 67,
+    "dribbling": 72,
+    "shooting": 60,
+    "finishing": 62,
+    "shotPower": 63,
+    "longShots": 55,
+    "defending": 31,
+    "strength": 57,
+    "stamina": 68,
+    "composure": 61
+  },
+  {
+    "id": "player_arg_mwaro",
+    "name": "J. Mwaro",
+    "displayName": "J. Mwaro",
+    "primaryPosition": "RB",
+    "secondaryPositions": [
+      "RWB"
+    ],
+    "preferredFoot": "R",
+    "appearance": {
+      "fullName": "Joe Mwaro",
+      "portraitAsset": null
+    },
+    "pace": 74,
+    "passing": 61,
+    "longPassing": 56,
+    "vision": 60,
+    "control": 64,
+    "dribbling": 63,
+    "shooting": 40,
+    "finishing": 38,
+    "shotPower": 54,
+    "longShots": 46,
+    "defending": 61,
+    "strength": 62,
+    "stamina": 72,
+    "composure": 60
+  },
+  {
+    "id": "player_arg_mccormick",
+    "name": "L. McCormick",
+    "displayName": "L. McCormick",
+    "primaryPosition": "GK",
+    "secondaryPositions": [],
+    "preferredFoot": "R",
+    "appearance": {
+      "fullName": "Leo McCormick",
+      "portraitAsset": null
+    },
+    "pace": 44,
+    "passing": 45,
+    "longPassing": 52,
+    "vision": 49,
+    "control": 46,
+    "dribbling": 31,
+    "shooting": 15,
+    "finishing": 14,
+    "shotPower": 46,
+    "longShots": 15,
+    "defending": 18,
+    "strength": 57,
+    "stamina": 57,
+    "composure": 55,
+    "gkDiving": 61,
+    "gkHandling": 58,
+    "gkPositioning": 57,
+    "gkReflexes": 65,
+    "gkKicking": 56
+  },
+  {
+    "id": "player_arg_armytage",
+    "name": "T. Armytage",
+    "displayName": "T. Armytage",
+    "primaryPosition": "GK",
+    "secondaryPositions": [],
+    "preferredFoot": "R",
+    "appearance": {
+      "fullName": "Thomas Armytage",
+      "portraitAsset": null
+    },
+    "pace": 45,
+    "passing": 43,
+    "longPassing": 50,
+    "vision": 48,
+    "control": 47,
+    "dribbling": 29,
+    "shooting": 15,
+    "finishing": 13,
+    "shotPower": 44,
+    "longShots": 16,
+    "defending": 19,
+    "strength": 59,
+    "stamina": 58,
+    "composure": 54,
+    "gkDiving": 60,
+    "gkHandling": 56,
+    "gkPositioning": 56,
+    "gkReflexes": 64,
+    "gkKicking": 54
+  },
+  {
+    "id": "player_arg_harding",
+    "name": "W. Harding",
+    "displayName": "W. Harding",
+    "primaryPosition": "CB",
+    "secondaryPositions": [
+      "RB",
+      "RWB"
+    ],
+    "preferredFoot": "R",
+    "appearance": {
+      "fullName": "Wes Harding",
+      "portraitAsset": null
+    },
+    "pace": 73,
+    "passing": 65,
+    "longPassing": 64,
+    "vision": 59,
+    "control": 65,
+    "dribbling": 62,
+    "shooting": 40,
+    "finishing": 37,
+    "shotPower": 62,
+    "longShots": 46,
+    "defending": 73,
+    "strength": 79,
+    "stamina": 77,
+    "composure": 70
   }
 ]

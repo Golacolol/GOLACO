@@ -26,7 +26,7 @@ export function preloadMiTeamRevealAssets(
   sp: SquadPlayer,
   team: { id?: string; badgeAsset?: string | null },
 ): Promise<void> {
-  return Promise.all([preloadImage(portraitAsset(sp.player)), preloadImage(teamBadgeAsset(team))]).then(
+  return Promise.all([preloadImage(portraitAsset(sp.player, team.id)), preloadImage(teamBadgeAsset(team))]).then(
     () => undefined,
   );
 }

@@ -75,7 +75,7 @@ it("opens the live score for five seconds and never closes a subsequent goal car
   }
 });
 
-it("keeps classic years on both the expanded and compact scoreboard",()=>{
+it("keeps classic dates on names and leaves the codes alone",()=>{
   const card=new MatchCard(document.createElement("div"));
   const team=(name:string,abbreviation:string)=>({record:{id:abbreviation,name,abbreviation},kit:{shirt:"#117744"}});
   const match={
@@ -84,7 +84,8 @@ it("keeps classic years on both the expanded and compact scoreboard",()=>{
   } as unknown as import("../football/Match").Match;
   card.show(match,"kickoff");
   expect(card.root.querySelector(".match-card-club-text span")?.textContent).toBe("Italy '94");
+  expect(card.root.querySelectorAll(".match-card-club-text span")[1]?.textContent).toBe("Arsenal 03/04");
   card.compact(match);
   expect(Array.from(card.root.querySelectorAll(".match-card-club strong"),el=>el.textContent))
-    .toEqual(["ITA '94","ARS '03/04"]);
+    .toEqual(["ITA","ARS"]);
 });

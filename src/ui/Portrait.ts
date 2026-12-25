@@ -1,11 +1,33 @@
+import { contrastingKitText } from "./kitContrast";
 import { isSurnameParticle, surnameTokens } from "../data/surname";
 import { assetUrl } from "../core/assetUrl";
 import { resolvePlayerPortraitUrl, resolveTeamCrestUrl } from "../data/AssetPack";
 
 // Shared by HTML markers and Three.js decals. Leave the assigned assets intact.
-export let usePlayerImages = true;
-export function setPlayerImages(enabled: boolean) {
+let usePlayerImages = true;
+let byTeam: Record<string, boolean> = {};
+export let useTeamEmblems = true;
+
+export function setPlayerImages(enabled: boolean, overrides: Record<string, boolean> = {}) {
   usePlayerImages = enabled;
+  byTeam = { ...overrides };
+}
+
+export function applyImageSettings(settings: Pick<import("../core/SaveManager").SavedSettings,
+  "usePlayerImages" | "playerImagesByTeam" | "useTeamEmblems">) {
+  setPlayerImages(settings.usePlayerImages, settings.playerImagesByTeam);
+  useTeamEmblems = settings.useTeamEmblems;
+}
+
+export function playerImagesFor(teamId?: string): boolean {
+  return teamId && typeof byTeam[teamId] === "boolean" ? byTeam[teamId] : usePlayerImages;
+}
+
+export function toggleTeamImages(teamId: string): boolean {
+  const enabled = !playerImagesFor(teamId);
+  if (teamId) byTeam[teamId] = enabled;
+  else setPlayerImages(enabled);
+  return enabled;
 }
 
 export interface PortraitSource {
@@ -23,6 +45,7 @@ export interface PortraitFallback {
 }
 
 export interface KitMarkerOptions {
+  teamId?: string;
   /** Primary kit / badge fill. */
   primaryColor?: string;
   /** Number + surname text colour (secondary kit colour). */
@@ -41,8 +64,8 @@ export interface KitMarkerOptions {
  * Do not speculative-resolve convention `/assets/players/{id}.png` here — missing files
  * would flash number/name under the formation disc until img.onerror.
  */
-export function portraitAsset(player: PortraitSource | undefined): string | null {
-  if (!usePlayerImages) return null;
+export function portraitAsset(player: PortraitSource | undefined, teamId?: string): string | null {
+  if (!playerImagesFor(teamId)) return null;
   const explicit = player?.appearance?.portraitAsset;
   if (explicit && typeof explicit === "string" && explicit.trim()) return assetUrl(explicit.trim());
   return null;
@@ -50,6 +73,7 @@ export function portraitAsset(player: PortraitSource | undefined): string | null
 
 /** Team crest / emblem URL from TeamRecord.badgeAsset (asset pack or explicit). */
 export function teamBadgeAsset(team: { id?: string; badgeAsset?: string | null } | undefined): string | null {
+  if (!useTeamEmblems) return null;
   const explicit = team?.badgeAsset;
   if (explicit && typeof explicit === "string" && explicit.trim()) return assetUrl(explicit.trim());
   if (team?.id) return resolveTeamCrestUrl(team.id, null);
@@ -65,7 +89,7 @@ export function teamBadgeHtml(
 ): string {
   const cls = ["team-badge", options?.className].filter(Boolean).join(" ");
   const primary = team.primaryColor || "#333333";
-  const secondary = team.secondaryColor || "#ffffff";
+  const secondary = contrastingKitText(primary, team.secondaryColor);
   const label = (team.abbreviation || team.name || "?").slice(0, 3).toUpperCase();
   const src = teamBadgeAsset(team);
   const size = options?.size ? `width:${options.size}px;height:${options.size}px;` : "";
@@ -176,6 +200,16 @@ export function fitKitSurnameElements(root: ParentNode): void {
   );
   for (const el of nodes) {
     const caption = el.closest<HTMLElement>(".kit-marker-caption");
+    const line = caption?.querySelector<HTMLElement>(".kit-caption-line");
+    if (line && caption && caption.closest(".team-pitch")) {
+      // The pitch grid sets the available height. Fit both pieces together
+      // so a long surname cannot push its number outside the marker.
+      const width = line.offsetWidth;
+      if (width && caption.clientWidth) {
+        line.style.transform = `scaleX(${Math.min(1, (caption.clientWidth - 2) / width)})`;
+      }
+      continue;
+    }
     const marker = el.closest<HTMLElement>(".kit-marker");
     const host =
       caption ??
@@ -357,9 +391,9 @@ export function kitMarkerHtml(
   // Caption under PNG: number + surname only (no given-name initial).
   const captionLabel = kitCaptionSurname(player.displayName, player.name);
   // Trusted = explicit appearance path. Speculative convention paths only promote on load.
-  const trustedSrc = portraitAsset(player);
+  const trustedSrc = portraitAsset(player, options?.teamId);
   const speculativeSrc =
-    usePlayerImages && !trustedSrc && player.id ? resolvePlayerPortraitUrl(player.id, null) : null;
+    playerImagesFor(options.teamId) && !trustedSrc && player.id ? resolvePlayerPortraitUrl(player.id, null) : null;
   const src = trustedSrc ?? speculativeSrc;
   const bench = (options.className ?? "").includes("kit-marker-bench");
   const roster = (options.className ?? "").includes("kit-marker-roster");
@@ -373,9 +407,9 @@ export function kitMarkerHtml(
   const nameStyle = `font-size:${captionSize}px;letter-spacing:${captionTracking}em;margin-inline-end:-${captionTracking}em`;
   const surStyle = `font-size:${surSize}px;letter-spacing:${tracking}em;margin-inline-end:-${tracking}em`;
   // Under PNG: "12. SURNAME". The fallback remains hidden until an image fails.
-  const caption = `<div class="kit-marker-caption" style="color:${escapePortrait(text)}"><span class="kit-marker-num">${shirtNumber}.</span><span class="kit-marker-name" style="${nameStyle}">${escapePortrait(captionLabel.trim())}</span></div>`;
+  const caption = `<div class="kit-marker-caption" style="color:${escapePortrait(text)}"><span class="kit-caption-line"><span class="kit-marker-num">${shirtNumber}.</span><span class="kit-marker-name" style="${nameStyle}">${escapePortrait(captionLabel.trim())}</span></span></div>`;
   const badgeLabel = (
-    usePlayerImages && badgeMode === "initials"
+    playerImagesFor(options?.teamId) && badgeMode === "initials"
       ? `<span class="ini">${escapePortrait(initials)}</span>`
       : `<span class="sur" style="${surStyle}">${escapePortrait(surname.trim())}</span>`);
   const numSpan = `<span class="num">${shirtNumber}</span>`;
@@ -413,6 +447,7 @@ export function portraitHtml(
   shirtNumber: number,
   color = "#007A3D",
   options?: {
+    teamId?: string;
     surnameOnly?: boolean;
     textColor?: string;
     className?: string;
@@ -421,13 +456,14 @@ export function portraitHtml(
 ): string {
   if (options?.surnameOnly) {
     return kitMarkerHtml(player, shirtNumber, {
+      teamId: options.teamId,
       primaryColor: color,
       textColor: options.textColor ?? "#ffffff",
       className: options.className,
       badgeMode: options.badgeMode,
     });
   }
-  const src = portraitAsset(player);
+  const src = portraitAsset(player, options?.teamId);
   const label = player.displayName ?? player.name ?? "?";
   const fb = portraitFallback(label, shirtNumber, color);
   const surname = kitSurnameFromName(label);
@@ -436,7 +472,7 @@ export function portraitHtml(
   const text = options?.textColor?.trim() || "#ffffff";
   const badgeMode = options?.badgeMode ?? "surname";
   const badgeInner =
-    usePlayerImages && badgeMode === "initials"
+    playerImagesFor(options?.teamId) && badgeMode === "initials"
       ? `<span class="num">${fb.number}</span><span class="ini">${escapePortrait(fb.initials)}</span>`
       : `<span class="num">${fb.number}</span><span class="sur" style="font-size:${surSize}px;letter-spacing:${tracking}em">${escapePortrait(surname)}</span>`;
   const badge = `<div class="portrait-badge" style="background:${fb.color};color:${escapePortrait(text)}">${badgeInner}</div>`;

@@ -7,11 +7,15 @@ it("saves extra match sounds separately from master audio",()=>{
   const menu=new SettingsMenu(document.createElement("div"));
   menu.render(DEFAULT_SETTINGS,[],{section:"audio"});
   const toggle=menu.root.querySelector<HTMLInputElement>("#extra-match-sounds")!;
+  const goal=menu.root.querySelector<HTMLInputElement>("#goal-reaction-audio")!;
+  expect(goal.checked).toBe(true);
+  goal.click();
   expect(toggle.checked).toBe(false);
   toggle.click();
-  expect(menu.read()).toMatchObject({extraMatchSounds:true,audioEnabled:true});
+  expect(menu.read()).toMatchObject({extraMatchSounds:true,audioEnabled:true,goalReactionAudio:false});
   menu.render({...DEFAULT_SETTINGS,...menu.read()},[],{section:"audio"});
   expect(menu.root.querySelector<HTMLInputElement>("#extra-match-sounds")!.checked).toBe(true);
+  expect(menu.root.querySelector<HTMLInputElement>("#goal-reaction-audio")!.checked).toBe(false);
 });
 
 it("allows the shortcut strip to be disabled from Notifications", () => {
@@ -190,4 +194,14 @@ it("saves independent ring meters and restores the club colour when the override
   field("home-ring-custom").click();
   field("ring-power").click();
   expect(menu.read()).toMatchObject({ringEnergy:false,ringPower:false,homeRingColor:""});
+});
+
+it("starts both teams at 155% and preserves separately saved counter sizes",()=>{
+  const menu=new SettingsMenu(document.createElement("div"));
+  menu.render(DEFAULT_SETTINGS,[],{section:"display"});
+  const scale=(side:string)=>menu.root.querySelector<HTMLInputElement>("#"+side+"-portrait-scale")!;
+  expect(scale("home").value).toBe("155");
+  expect(scale("away").value).toBe("155");
+  menu.render({...DEFAULT_SETTINGS,homePortraitScale:1,awayPortraitScale:1.8},[],{section:"display"});
+  expect(menu.read()).toMatchObject({homePortraitScale:1,awayPortraitScale:1.8});
 });

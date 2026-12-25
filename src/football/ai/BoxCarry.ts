@@ -37,3 +37,43 @@ export function boxCarry(p: Player, opponents: Player[], age: number) {
   }
   return target;
 }
+
+// A defender can cover the centre without covering the posts. Check several
+// actual lines to goal before taking another touch. A visible lane can still
+// be saved, so keep the normal shot error and live keeper response.
+export function exposedFinish(p:Player, opponents:Player[], age:number) {
+  const dx=p.oppGoalX()-p.x;
+  const depth=dx*p.attackSign;
+  if (depth<2 || depth>18 || Math.abs(p.z)>Math.min(10,depth*.8+1) ||
+      p.skillMove || p.prone || p.stumble>0 || p.firstTouchTimer>.1 || p.kickTimer>0) return;
+  const a=p.attrs;
+  const read=stat01(.4*a.finishing+.3*a.composure+.3*(a.reactions??a.vision));
+  if (age<.55-.34*read) return;
+  const keeper=opponents.find(o=>o.isGK && !o.sentOff);
+  const fraction=keeper ? (keeper.x-p.x)/dx : -1;
+  const gloves=keeper ? keeper.z+keeper.vz*clamp(fraction*depth/22,0,.24) : 0;
+  const offset=Math.abs(p.z*(1-fraction)-gloves);
+  const exposed=!keeper || keeper.keeperGrounded || fraction<=0 || offset>1.05;
+  let centreBlocked=false;
+  let best=-Infinity, aim:number|undefined;
+  for (const z of [0,-1.55,1.55,-2.72,2.72]) {
+    const dz=z-p.z;
+    let clearance=2;
+    for (const o of opponents) {
+      if (o.sentOff || o.isGK) continue;
+      const t=(o.x-p.x)/dx;
+      if (t<=0 || t>1) continue;
+      const gap=Math.abs(p.z+dz*t-o.z-o.vz*Math.min(.25,depth*t/22));
+      clearance=Math.min(clearance,gap*depth/Math.hypot(dx,dz));
+    }
+    if (z===0 && clearance<1.2) centreBlocked=true;
+    const facing=(dx*Math.sin(p.facing)+dz*Math.cos(p.facing))/Math.hypot(dx,dz);
+    if (facing<.58-.26*read || clearance<1.12-.36*read) continue;
+    const gap=keeper && fraction>0 && fraction<=1.05
+      ? Math.abs(p.z+dz*fraction-gloves) : 5;
+    if (gap<(keeper?.keeperGrounded ? .65:1.85-.6*read)) continue;
+    const score=Math.min(3.1,gap)+.52*clearance+.35*facing-.14*Math.abs(z);
+    if (score>best) { best=score; aim=z; }
+  }
+  return exposed || centreBlocked ? aim : undefined;
+}

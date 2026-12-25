@@ -20,7 +20,7 @@ export interface MenuTeamOption {
    * Same for every season of e.g. AC Milan.
    */
   clubKey: string;
-  /** Short roll label e.g. "91-92"; empty for current league clubs. */
+  /** Short roll label e.g. "91/92"; empty for current league clubs. */
   eraLabel: string;
   /** Sort key for eras (season string). */
   eraSort: string;
@@ -53,7 +53,7 @@ export const MENU_TEAM_GROUP_LABEL: Record<MenuTeamGroup, string> = {
  * Accepts em/en dashes and space-hyphen-space (not hyphenated club names like Saint-Germain).
  */
 export function clubBaseName(name: string): string {
-  return name.replace(/\s+'\d{2}(?:\/\d{2})?\b.*$/,"").split(/\s*[—–]\s*|\s+-\s+/)[0]!.trim();
+  return name.replace(/\s+(?:'\d{2}(?:\/\d{2})?|\d{2}\/\d{2})\b.*$/,"").split(/\s*[—–]\s*|\s+-\s+/)[0]!.trim();
 }
 
 /** Authored Argyle classic / fans sides — always one Classics Club dial entry. */
@@ -87,7 +87,7 @@ export function classicClubIdentity(team: TeamRecord): { key: string; label: str
 }
 
 /**
- * Compact era for the roll dial: "2003/04" → "03-04", "1991/92" → "91-92",
+ * Compact era for the roll dial: "2003/04" → "03/04", "1991/92" → "91/92",
  * "2000" → "00", "1990s" → "90s". Never returns nicknames (e.g. Mourinho).
  */
 export function formatEraRoll(season: string | null | undefined): string {
@@ -98,7 +98,7 @@ export function formatEraRoll(season: string | null | undefined): string {
   if (pair) {
     const a = pair[1]!.slice(2);
     const b = pair[2]!.length === 4 ? pair[2]!.slice(2) : pair[2]!;
-    return `${a}-${b}`;
+    return `${a}/${b}`;
   }
   // Single year 2000 / 1986 (standalone or after em-dash)
   const year = /(?:^|[—–\s])(\d{4})(?:\s|$)/.exec(raw);
@@ -107,7 +107,7 @@ export function formatEraRoll(season: string | null | undefined): string {
   const decade = /^(\d{4})s$/i.exec(raw);
   if (decade) return `${decade[1]!.slice(2)}s`;
   // Already a short date token like "04-05" / "91/92"
-  if (/^\d{2}[\/\-–]\d{2}$/.test(raw)) return raw.replace(/[\/–]/g, "-");
+  if (/^\d{2}[\/\-–]\d{2}$/.test(raw)) return raw.replace(/[-–]/g, "/");
   // Short era codes (FANS, LEG) — not calendar seasons
   if (/^[A-Za-z0-9]{2,6}$/.test(raw) && !/^\d{4}$/.test(raw)) return raw.toUpperCase();
   return "";
@@ -116,6 +116,8 @@ export function formatEraRoll(season: string | null | undefined): string {
 /** Prefer historicSeason; else parse from "Club — 2003/04 …" or "Club — FANS". */
 export function eraFromTeam(team: TeamRecord): string {
   if (team.historicSeason?.trim()) return team.historicSeason.trim();
+  const compact=team.name.match(/ (?:'(\d{2})|(\d{2}\/\d{2}))\b/);
+  if (compact) return compact[1] ?? compact[2]!;
   const parts = team.name.split(/\s*[—–]\s*|\s+-\s+/);
   if (parts.length < 2) return "";
   const tail = parts.slice(1).join(" — ").trim();
@@ -182,7 +184,7 @@ export function buildMenuTeamOptions(teams: TeamRecord[]): MenuTeamOption[] {
       clubKey: classic ? classic.key : team.id,
       eraLabel:
         group === "CLASSIC" || group === "USER"
-          ? formatEraRoll(eraRaw) || formatEraRoll(team.name) || (group === "USER" ? "25-26" : "—")
+          ? formatEraRoll(eraRaw) || formatEraRoll(team.name) || (group === "USER" ? "25/26" : "—")
           : "",
       eraSort: eraRaw || team.name,
     });

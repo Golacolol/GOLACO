@@ -1,3 +1,4 @@
+import { crossingWindow, takeOn, wingExit, wingZone } from "./ai/WingPlay";
 import { diagonalAim, switchOption } from "./ai/SwitchPlay";
 import { centralMidfielder, midfieldDwell } from "./ai/Midfield";
 import { pressExit } from "./ai/BuildUp";
@@ -20,7 +21,7 @@ import { planBallReturn, stepBallReturn, type BallReturn } from "./stadium/Crowd
 import { updateAttention } from "./players/OffBallMotion";
 import { ContactShadows } from "./players/ContactShadows";
 import { finishPressure, roundKeeper } from "./ai/KeeperDuel";
-import { boxCarry } from "./ai/BoxCarry";
+import { boxCarry, exposedFinish } from "./ai/BoxCarry";
 import { reactionDelay, scanReception } from "./ai/PlayerPerception";
 import * as THREE from "three";
 import type { GameDatabase, SquadPlayer } from "../core/Database";
@@ -28,7 +29,7 @@ import type { EventBus } from "../core/EventBus";
 import { hexColor, clamp, lerp, lerpAngle, normalize2, rotate2, stat01 } from "../core/math";
 import type { FixtureRecord, KitChoice, TeamKit } from "../data/schema";
 import type { MiTeamSave } from "../core/SaveManager";
-import { MITEAM_TEAM_ID } from "../core/SaveManager";
+import { DEFAULT_MARKER_SCALE, MITEAM_TEAM_ID } from "../core/SaveManager";
 import { positionsForSlot } from "./miteam/MiTeamPool";
 import { resolveMiTeamPlayerKit } from "./miteam/MiTeam";
 import { celebrateAI, slideCelebration, retrieveGoalBall, celebrationSpot, celebrationStaysPut, clearCelebration, concedeReaction, type CelebrationRoutine } from "./ai/CelebrationAI";
@@ -337,8 +338,8 @@ export class Match {
   awayShowPortraits = false;
   homePortraitOpacity = 0.85;
   awayPortraitOpacity = 0.85;
-  homePortraitScale = 1;
-  awayPortraitScale = 1;
+  homePortraitScale = DEFAULT_MARKER_SCALE;
+  awayPortraitScale = DEFAULT_MARKER_SCALE;
   homePortraitUpright = false;
   awayPortraitUpright = false;
   homeHidePlayers = false;
@@ -613,8 +614,8 @@ export class Match {
     this.awayShowPortraits = options.awayShowPortraits ?? false;
     this.homePortraitOpacity = options.homePortraitOpacity ?? 0.85;
     this.awayPortraitOpacity = options.awayPortraitOpacity ?? 0.85;
-    this.homePortraitScale = options.homePortraitScale ?? 1;
-    this.awayPortraitScale = options.awayPortraitScale ?? 1;
+    this.homePortraitScale = options.homePortraitScale ?? DEFAULT_MARKER_SCALE;
+    this.awayPortraitScale = options.awayPortraitScale ?? DEFAULT_MARKER_SCALE;
     this.homePortraitUpright = options.homePortraitUpright ?? false;
     this.awayPortraitUpright = options.awayPortraitUpright ?? false;
     this.homeHidePlayers = options.homeHidePlayers ?? false;
@@ -1229,7 +1230,7 @@ export class Match {
       const p=this.possessing;
       const manual=!this.autoplay && p===this.controlled;
       let marker:Player|undefined;
-      if(!manual && p.skillCooldown<=0 && p.attrs.dribbling>=76){
+      if(!manual && p.skillCooldown<=0 && p.attrs.dribbling>=76 && !wingZone(p)){
         let gap=2.66;
         for(const d of this.opponentsOf(p)){
           const distance=d.distTo(p.x,p.z);
@@ -1248,6 +1249,11 @@ export class Match {
             (keeper.x-p.x)*p.attackSign>0 && p.distTo(keeper.x,keeper.z)<8)
           p.skillStick={x:intent.moveX,z:intent.moveZ};
         else roundKeeper(p,this.ball,keeper,this.opponentsOf(p),this.pressure,intent);
+      }
+      if (manual && p.wingMove) {
+        p.wingMove=undefined;
+        if (p.skillMove?.automatic) p.skillMove=undefined;
+        p.touchTimer=0;
       }
       if (manual && p.skillMove?.roundSide && p.skillMove.automatic) {
         p.skillMove=undefined;
@@ -1828,7 +1834,7 @@ export class Match {
       const step = carrier.receiveStep;
       const travel = carrier.speed > 1 ? normalize2(carrier.vx,carrier.vz)
         : { x: Math.sin(carrier.facing), z: Math.cos(carrier.facing) };
-      const plan = carrier.reception;
+      const plan = carrier.firstTouchTimer>0 ? carrier.reception : null;
       const touch = step ? {
         ...(plan ?? travel),
         lead: plan ? .55*plan.lead+.45*step.lead : step.lead,
@@ -2466,6 +2472,7 @@ export class Match {
   private clearOwner(): void {
     this.ball.reboundOwnerId = null;
     if (this.possessing) {
+      this.possessing.wingMove=undefined;
       this.possessing.skillMove=undefined;
       this.possessing.skillStick=undefined;
       this.possessing.skillCooldown=0;
@@ -3024,9 +3031,47 @@ export class Match {
     });
   }
 
+  private continueWingMove(p:Player,dt:number):boolean {
+    const move=p.wingMove;
+    if (!move) return false;
+    move.remaining-=dt;
+    const opponents=this.opponentsOf(p);
+    const exit=wingExit(p,move);
+    const covered=opponents.some(d=>!d.isGK && !d.sentOff && !d.prone &&
+      d.distTo(p.x+exit.x*1.9,p.z+exit.z*1.9)<1.12);
+    if (p.prone || p.stumble>0 || move.remaining<=0 || this.pressure>.82 ||
+        (!p.skillMove && covered)) {
+      p.wingMove=undefined;
+      return false;
+    }
+    p.runTargetX=move.x;
+    p.runTargetZ=move.z;
+    if (p.skillMove) return true;
+    if (move.outside && move.remaining<.78) {
+      const target=crossingWindow(p,this.teamOf(p).players,opponents,this.passForbidIds(p));
+      if (target) {
+        const aim=boxMeeting(p,target,true);
+        move.opening=aim;
+        const dir=normalize2(aim.x-p.x,aim.z-p.z);
+        if (bodyAlignment(p.facing,dir.x,dir.z)<.8 || !kickCommitReady(p.firstTouchTimer,p.kickTimer)) return true;
+        const kick=new InputIntent();
+        kick.pass=true;
+        kick.passHold=idealPassHold01("cross",p.distTo(aim.x,aim.z),{
+          pressure:this.pressure,composure:p.attrs.composure});
+        this.executePass(p,target,kick,"cross",dir);
+        return true;
+      }
+      move.opening=undefined;
+    }
+    if (p.distTo(move.x,move.z)>1) return true;
+    p.wingMove=undefined;
+    return false;
+  }
+
   private thinkAttack(passer: Player, dt: number): void {
     // Keep the lateral touch intact across AI decision ticks. A loose ball,
     // tackle or manual takeover still interrupts it through normal play.
+    if (this.continueWingMove(passer,dt)) return;
     const cut=passer.skillMove;
     if (cut?.automatic && cut.roundSide) {
       passer.runTargetX=passer.x+cut.exitX*4;
@@ -3232,6 +3277,27 @@ export class Match {
     const forbid = this.passForbidIds(passer);
     const quickReturn = this.combination?.receiver === passer && this.combination.runner === passTarget &&
       action === "PASS" && !forbid.includes(passTarget.id);
+    if (!quickReturn && wide && (action==="RUN" || action==="HOLD" || action==="PASS" || action==="CROSS") &&
+        (this.state===FootballState.AUTOPLAY || this.state===FootballState.PLAYING)) {
+      const opponents=this.opponentsOf(passer);
+      // Use the crossing lane immediately when already open and set.
+      const ready=action==="CROSS" && passTarget &&
+        bodyAlignment(passer.facing,passTarget.x-passer.x,passTarget.z-passer.z)>.81 &&
+        crossingWindow(passer,this.teamOf(passer).players,opponents,forbid)===passTarget;
+      const move=!ready && takeOn(passer,opponents,this.pressure,this.possessionTime);
+      if (move) {
+        const exit=wingExit(passer,move);
+        const skill=startSkill(passer,this.ball,exit.x,exit.z,this.pressure,true);
+        if (skill || (move.outside && passer.speed>5.3 && passer.kickTimer<=0 && passer.ballControlLockout<=0)) {
+          passer.wingMove=move;
+          if (!skill) passer.skillCooldown=2.2;
+          passer.runTargetX=move.x;
+          passer.runTargetZ=move.z;
+          this.lastDecision={...decision,action:"RUN",passTarget:null};
+          return;
+        }
+      }
+    }
     if (passLike && !passTarget) action = "RUN";
     if (passLike && passTarget?.isGK) {
       passTarget = null;
@@ -3409,6 +3475,8 @@ export class Match {
     // Check for a square ball from the wing or a runner splitting the
     // centre backs before taking a speculative shot from the edge.
     let boxPass = false;
+    const visible = isStriker(passer) && this.ball.y<.85 && !quickReturn
+      ? exposedFinish(passer,this.opponentsOf(passer),this.possessionTime) : undefined;
     const shooting = action === "SHOT" || action === "LONG_SHOT";
     const wideDelivery = (shooting || action === "CROSS" || boxMustFinish) &&
       goalDepth < 17 && Math.abs(passer.z) > 7 && Math.abs(passer.z) < 23;
@@ -3453,13 +3521,18 @@ export class Match {
         boxPass = true;
       }
     }
-    if (!boxPass && oppGkEarly && (shooting || action==="RUN") && inBox &&
+    const takeOpening = visible!==undefined && !boxPass;
+    if (takeOpening) {
+      action="SHOT";
+      passTarget=null;
+    }
+    if (!takeOpening && !boxPass && oppGkEarly && (shooting || action==="RUN") && inBox &&
         this.possessionTime>.18 && roundKeeper(passer,this.ball,oppGkEarly,this.opponentsOf(passer),this.pressure)) {
       action="RUN";
       passer.runTargetX=passer.x+attackDir*2;
       passer.runTargetZ=passer.z+passer.skillMove!.exitZ*4;
     }
-    if (shooting && !boxPass && openRun) action = "RUN";
+    if (!takeOpening && shooting && !boxPass && openRun) action = "RUN";
     // Bypass normal receive patience only once the first touch is planted.
     const exit = progress < .35 && kickCommitReady(passer.firstTouchTimer,passer.kickTimer,.1)
       ? pressExit(passer,this.teamOf(passer).players,this.opponentsOf(passer),forbid,this.possessionTime)
@@ -3497,6 +3570,10 @@ export class Match {
       powerBias: action === "LONG_SHOT" ? 0.9 : 0.5,
       facing: passer.facing,
     });
+    if (takeOpening) {
+      aiAim.aimX=visible/3.15;
+      aiAim.bodyAlignment=bodyAlignment(passer.facing,goalX-passer.x,visible-passer.z);
+    }
     const fakeBase = {
       moveX: decision.space.dx,
       moveZ: decision.space.dz,
@@ -3533,7 +3610,7 @@ export class Match {
               : isStriker(passer)
                 ? 0.48
                 : 0.72;
-      if (this.possessionTime < minShotHold && !boxMustFinish && !mustTakeChance) {
+      if (!takeOpening && this.possessionTime < minShotHold && !boxMustFinish && !mustTakeChance) {
         if (passTarget && decision.scores.passScore >= 0.28) action = "PASS";
         else {
           action = decision.scores.runScore >= 0.1 ? "RUN" : "HOLD";
@@ -3543,7 +3620,7 @@ export class Match {
         fakeBase.shootHold = action === "LONG_SHOT" ? 1.05 : isStriker(passer) ? 0.85 : 0.7;
         const special = action==="SHOT" && gk && this.ball.y<.9
           ? chooseSpecialFinish(passer,gk,this.pressure,aiAim.bodyAlignment) : null;
-        if (special) {
+        if (special && (!takeOpening || special.aim*visible>0)) {
           fakeBase.creativeShot=true;
           fakeBase.shootHold=special.charge*SHOT_PEAK;
           fakeBase.aimX=special.aim;

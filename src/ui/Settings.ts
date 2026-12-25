@@ -3,7 +3,7 @@ import { matchOptionLabel } from "./MatchOptionLabel";
 import { isTableLayout, TABLE_FORMATS } from "../football/table/TableLayouts";
 import { bindTimeWeatherSelects, weatherOptionsHtml } from "./MatchSetup";
 import { LIGHTING_CHOICES, clampWeatherForTime, type WeatherChoice } from "../football/environment/Environment";
-import type { SavedSettings } from "../core/SaveManager";
+import { DEFAULT_SETTINGS, DEFAULT_MARKER_SCALE, type SavedSettings } from "../core/SaveManager";
 import type { AdvertisingBoardRecord } from "../data/schema";
 import { clampMatchDuration, DEFAULT_CAMERA_ZOOM } from "../football/constants";
 import { applyClubNameAppearance, applyTitleFont, DEFAULT_CLUB_NAME_FONT, DEFAULT_CLUB_NAME_GLOW, DEFAULT_CLUB_NAME_GLOW_DIFFUSION, DEFAULT_CLUB_NAME_INVERT_COLORS, TITLE_FONTS, clampClubNameGlowDiffusion } from "./TitleFonts";
@@ -339,8 +339,9 @@ export class SettingsMenu {
         <section class="settings-section">
           <h3>Audio</h3>
           <label class="check"><input id="audio-on" type="checkbox" ${settings.audioEnabled !== false ? "checked" : ""}/> Enable audio</label>
+          <label class="check"><input id="goal-reaction-audio" type="checkbox" ${settings.goalReactionAudio !== false ? "checked" : ""}/> Goal reaction audio</label>
           <label class="check"><input id="extra-match-sounds" type="checkbox" ${settings.extraMatchSounds ? "checked" : ""}/> Extra match sounds</label>
-          <p class="hint">Adds chants, crowd reactions, goal roars and distinct kick-off, half-time and full-time whistles.</p>
+          <p class="hint">Adds chants, near misses, applause and distinct kick-off, half-time and full-time whistles.</p>
           <label class="settings-range">Master volume
             <input id="vol" type="range" min="0" max="100" step="1" value="${Math.round((settings.masterVolume ?? 0.7) * 100)}" />
             <span class="settings-range-value" data-vol>${Math.round((settings.masterVolume ?? 0.7) * 100)}%</span>
@@ -358,6 +359,10 @@ export class SettingsMenu {
           ).join("")}
         </section>`;
       case "display":
+        const overrides = settings.playerImagesByTeam ?? {};
+        const defaultTeams = !settings.usePlayerImages && Object.keys(overrides).length === 1 &&
+          Object.keys(DEFAULT_SETTINGS.playerImagesByTeam).every(id => overrides[id]);
+        const customTeams = !defaultTeams && Object.keys(overrides).length > 0;
         return `
         <section class="settings-section">
           <h3>Display</h3>
@@ -377,10 +382,15 @@ export class SettingsMenu {
           </label>
           <label>Player markers &amp; detail bars
             <select id="player-images">
-              <option value="photo" ${settings.usePlayerImages !== false ? "selected" : ""}>Player PNGs when available</option>
-              <option value="name" ${settings.usePlayerImages === false ? "selected" : ""}>Name and number only</option>
+              ${customTeams ? '<option value="custom" selected>Custom team choices</option>' : ""}
+              <option value="fans" ${defaultTeams ? "selected" : ""}>Plymouth Argyle Fans XI only</option>
+              <option value="photo" ${!customTeams && settings.usePlayerImages ? "selected" : ""}>All teams with PNGs</option>
+              <option value="name" ${!customTeams && !defaultTeams && !settings.usePlayerImages ? "selected" : ""}>Name and number only</option>
             </select>
           </label>
+          <p class="hint">Use PNG in Formation to change one team. Choosing a preset replaces your team choices.</p>
+          <label class="check"><input type="checkbox" id="team-emblems" ${settings.useTeamEmblems ? "checked" : ""}/> Team emblem PNGs</label>
+          <p class="hint">Off shows club initials in team colours.</p>
           <label>Camera view
             <select id="view">
               ${(["CLOSE", "MEDIUM", "WIDE", "BIRD", "BIRD_FAR", "PLAYER"] as const)
@@ -669,6 +679,8 @@ export class SettingsMenu {
     if (passTarget) out.showPassTargetHighlight = passTarget.checked;
     const audioOn = root.querySelector("#audio-on") as HTMLInputElement | null;
     if (audioOn) out.audioEnabled = audioOn.checked;
+    const goal = root.querySelector<HTMLInputElement>("#goal-reaction-audio");
+    if (goal) out.goalReactionAudio = goal.checked;
     const extras = root.querySelector<HTMLInputElement>("#extra-match-sounds");
     if (extras) out.extraMatchSounds = extras.checked;
     const vol = root.querySelector("#vol") as HTMLInputElement | null;
@@ -695,7 +707,12 @@ export class SettingsMenu {
         if (input) out[key] = input.checked;
       }
     }
-    if (images) out.usePlayerImages = images.value === "photo";
+    if (images && images.value !== "custom") {
+      out.usePlayerImages = images.value === "photo";
+      out.playerImagesByTeam = images.value === "fans" ? { ...DEFAULT_SETTINGS.playerImagesByTeam } : {};
+    }
+    const emblems = root.querySelector<HTMLInputElement>("#team-emblems");
+    if (emblems) out.useTeamEmblems = emblems.checked;
     if (gfx) out.graphicsPreset = gfx.value as SavedSettings["graphicsPreset"];
     const view = root.querySelector("#view") as HTMLSelectElement | null;
     if (view) out.viewMode = view.value as SavedSettings["viewMode"];
@@ -827,8 +844,8 @@ function readBallScale(root: HTMLElement): number {
 }
 
 function readScale(root: HTMLElement, id: string): number {
-  const raw = Number((root.querySelector(`#${id}`) as HTMLInputElement | null)?.value ?? 100);
-  if (!Number.isFinite(raw)) return 1;
+  const raw = Number((root.querySelector(`#${id}`) as HTMLInputElement | null)?.value ?? DEFAULT_MARKER_SCALE*100);
+  if (!Number.isFinite(raw)) return DEFAULT_MARKER_SCALE;
   return Math.min(5, Math.max(0.4, raw / 100));
 }
 

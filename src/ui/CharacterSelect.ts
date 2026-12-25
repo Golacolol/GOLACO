@@ -52,8 +52,8 @@ import {
   kitMarkerHtml,
   kitSurnameFromName,
   portraitAsset,
-  setPlayerImages,
-  usePlayerImages,
+  toggleTeamImages,
+  playerImagesFor,
   teamBadgeHtml,
 } from "./Portrait";
 import { kitMarkerColors } from "./kitContrast";
@@ -265,7 +265,8 @@ export function fitPitchCounters(root: ParentNode): void {
   const pitch = root.querySelector<HTMLElement>(".team-pitch");
   if (!pitch) return;
   const w = pitch.clientWidth;
-  const mobile = !!pitch.ownerDocument.defaultView?.matchMedia?.(
+  const h = pitch.clientHeight;
+  const mobile = (h > 0 && h <= 360 && w <= 600) || !!pitch.ownerDocument.defaultView?.matchMedia?.(
     "(max-width: 760px), (pointer: coarse) and (max-height: 700px)"
   ).matches;
   pitch.classList.toggle("compact-counters", mobile);
@@ -276,7 +277,6 @@ export function fitPitchCounters(root: ParentNode): void {
     return;
   }
   // ~560px pitch ≈ comfortable for 88px discs at MARKER_MIN_DX spacing.
-  const h = pitch.clientHeight;
   if (mobile) {
     // Reserve space for five across. On short screens the PNG caption sits on the disc.
     const size = Math.round(Math.min(88, w * .18, h ? Math.max(42, h * .18) : 88));
@@ -708,7 +708,7 @@ export class CharacterSelect {
   showOverlays = false;
   /** Formation chalk board — draw thick lines on the pitch under player counters. */
   private chalkMode = false;
-  onPlayerImagesChange?: (enabled: boolean) => void;
+  onPlayerImagesChange?: (enabled: boolean, teamId: string) => void;
   /** Normalized 0–1 stroke polylines relative to the pitch box. */
   private chalkStrokes: { x: number; y: number }[][] = [];
   private chalkDraft: { x: number; y: number }[] | null = null;
@@ -722,8 +722,8 @@ export class CharacterSelect {
     this.hide();
     if (typeof ResizeObserver !== "undefined") {
       this.fitObserver = new ResizeObserver(() => {
-        fitKitSurnameElements(this.root);
         fitFormationHeaderChips(this.root);
+        fitKitSurnameElements(this.root);
       });
       this.fitObserver.observe(this.root);
     }
@@ -758,8 +758,8 @@ export class CharacterSelect {
       const png = (e.target as HTMLElement).closest<HTMLElement>("[data-char='png']");
       if (png && this.root.contains(png)) {
         e.stopPropagation();
-        setPlayerImages(!usePlayerImages);
-        this.onPlayerImagesChange?.(usePlayerImages);
+        const enabled = toggleTeamImages(this.teamId);
+        this.onPlayerImagesChange?.(enabled, this.teamId);
         this.render();
         this.root.querySelector<HTMLElement>("[data-char='png']")?.focus({ preventScroll: true });
         return;
@@ -1654,7 +1654,7 @@ export class CharacterSelect {
       const a = selected.attrs;
       const look = this.clubLookFor(selected.player.id);
       card.innerHTML = `
-        ${kitMarkerHtml(selected.player, selected.shirtNumber, {
+        ${kitMarkerHtml(selected.player, selected.shirtNumber, { teamId: this.teamId,
           className: "kit-marker-roster",
           ...kitMarkerColors(selected.player.primaryPosition, look.teamColor, look.teamSecondaryColor),
         })}
@@ -1672,8 +1672,8 @@ export class CharacterSelect {
     if (list) list.scrollTop = scrollTop;
     requestAnimationFrame(() => {
       if (list) list.scrollTop = scrollTop;
-      fitKitSurnameElements(this.root);
       fitFormationHeaderChips(this.root);
+      fitKitSurnameElements(this.root);
     });
   }
 
@@ -1707,8 +1707,8 @@ export class CharacterSelect {
     if (restored && rosterScroll > 0) restored.scrollTop = rosterScroll;
     requestAnimationFrame(() => {
       this.observePitchFit();
-      fitKitSurnameElements(this.root);
       fitFormationHeaderChips(this.root);
+      fitKitSurnameElements(this.root);
     });
   }
 
@@ -1820,7 +1820,7 @@ export class CharacterSelect {
   }
 
   private playerCardPhotoHtml(sp: SquadPlayer): string {
-    const src = portraitAsset(sp.player);
+    const src = portraitAsset(sp.player, this.teamId);
     const crestBlock = `<div class="player-card-photo has-crest"><div class="player-card-crest-host">${this.playerCardCrestHtml(sp)}</div></div>`;
     if (src) {
       // Portrait only in the DOM — crest is swapped in only if the PNG fails to load.
@@ -2419,7 +2419,7 @@ export class CharacterSelect {
                   const look = this.clubLookFor(p.player.id);
                   return `<div class="pitch-slot ${on}" data-slot="${slot.id}" data-player-id="${p.player.id}" style="--slot-left:${pos.left}%; --slot-bottom:${pos.bottom}%">
                   <button type="button" class="pitch-token ${on}" data-char="pick" data-id="${p.player.id}" data-player-id="${p.player.id}" data-from-slot="${slot.id}" aria-label="${name}"${tip ? ` title="${tip}"` : ""}>
-                    ${kitMarkerHtml(p.player, p.shirtNumber, {
+                    ${kitMarkerHtml(p.player, p.shirtNumber, { teamId: this.teamId,
                       ...kitMarkerColors(p.player.primaryPosition, look.teamColor, look.teamSecondaryColor),
                     })}
                   </button>
@@ -2449,7 +2449,7 @@ export class CharacterSelect {
               overlayMode
                 ? ""
                 : `<button type="button" class="formation-chip chalk-chip ${this.chalkMode ? "on" : ""}" data-char="chalk"${titleAttr("Chalk — draw on the pitch. Right-click to wipe.")} aria-pressed="${this.chalkMode ? "true" : "false"}">Chalk</button>
-                  <button type="button" class="formation-chip ${usePlayerImages ? "on" : ""}" data-char="png" aria-pressed="${usePlayerImages}" aria-label="PNG player images"${titleAttr("Toggle player PNGs or names and shirt numbers")}>PNG</button>`
+                  <button type="button" class="formation-chip ${playerImagesFor(this.teamId) ? "on" : ""}" data-char="png" aria-pressed="${playerImagesFor(this.teamId)}" aria-label="PNG player images"${titleAttr("Toggle player PNGs or names and shirt numbers")}>PNG</button>`
             }
             ${isSoccerFormation(this.formation)
               ? '<button type="button" class="formation-chip" data-char="best-seven" title="Pick the strongest seven by position and reset their positions">Best 7</button>'
@@ -2483,7 +2483,7 @@ export class CharacterSelect {
             <div class="team-roster-card">
               ${(() => {
                 const look = this.clubLookFor(selected.player.id);
-                return `${kitMarkerHtml(selected.player, selected.shirtNumber, {
+                return `${kitMarkerHtml(selected.player, selected.shirtNumber, { teamId: this.teamId,
                   className: "kit-marker-roster",
                   ...kitMarkerColors(selected.player.primaryPosition, look.teamColor, look.teamSecondaryColor),
                 })}`;
@@ -2519,7 +2519,7 @@ export class CharacterSelect {
                   const nameTip = this.showOverlays ? ` title="${name}"` : "";
                   const look = this.clubLookFor(p.player.id);
                   return `<button type="button" class="bench-card ${active}" draggable="true" data-player-id="${p.player.id}" data-from-slot="" data-char="pick" data-id="${p.player.id}" aria-label="${name}"${nameTip}>
-                    ${kitMarkerHtml(p.player, p.shirtNumber, {
+                    ${kitMarkerHtml(p.player, p.shirtNumber, { teamId: this.teamId,
                       ...kitMarkerColors(p.player.primaryPosition, look.teamColor, look.teamSecondaryColor),
                       className: "kit-marker-bench",
                     })}
@@ -3193,7 +3193,9 @@ export class CharacterSelect {
           p.shirtNumber,
         ];
       }
-      // Bench: substitute GK stays top; everyone else by shirt number.
+      // Keep the named substitutes together before the rest of the squad.
+      if (p.membership?.matchdayBenchOrder) return [1, -1, p.membership.matchdayBenchOrder, 0];
+      // Remaining goalkeepers first, then outfield players by shirt number.
       return [
         1,
         p.player.primaryPosition === "GK" ? 0 : 1,

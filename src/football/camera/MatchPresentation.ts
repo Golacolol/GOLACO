@@ -79,6 +79,7 @@ export class MatchPresentation {
   private duration = 0;
   private clipStart = 0;
   private skip = false;
+  private broadcastRig?: Match["camera"];
   readonly overlay = document.createElement("button");
   get active() { return this.duration > 0; }
 
@@ -91,6 +92,7 @@ export class MatchPresentation {
   }
 
   reset() {
+    this.broadcastRig = undefined;
     this.duration = this.elapsed = 0;
     this.skip = false;
     this.overlay.hidden = true;
@@ -143,11 +145,15 @@ export class MatchPresentation {
 
   tick(dt: number, skip: boolean) {
     this.elapsed += dt;
-    if (skip || this.skip || this.elapsed >= this.duration) this.reset();
+    if (skip || this.skip || this.elapsed >= this.duration) {
+      this.broadcastRig?.resumeFromBroadcast(this.camera);
+      this.reset();
+    }
   }
 
   draw(m: Match, render: (camera: THREE.PerspectiveCamera) => void) {
     const cam = this.camera;
+    if (this.replay) cam.fov = 43;
     cam.aspect = m.camera.camera.aspect;
     cam.updateProjectionMatrix();
     const hidden: THREE.Object3D[] = m.presentationMarkers().filter(o => o.visible);
@@ -170,9 +176,17 @@ export class MatchPresentation {
         });
       } else {
         const progress = this.elapsed/this.duration;
-        const t = m.state === State.KICK_OFF ? progress : 1-progress;
-        cam.position.set(-22+32*t, 31-12*t, 44-10*t);
+        // Ease out of the frozen match frame and hand the last displayed
+        // pose back to the rig, even when the broadcast is skipped.
+        this.broadcastRig = m.camera;
+        const from = m.camera.camera;
+        const mix = progress * progress * (3 - 2 * progress);
+        cam.position.set(-12, 32, 54);
         cam.lookAt(0,0,0);
+        cam.position.lerp(from.position, 1 - mix);
+        cam.quaternion.slerp(from.quaternion, 1 - mix);
+        cam.fov = from.fov + (44 - from.fov) * mix;
+        cam.updateProjectionMatrix();
         render(cam);
       }
     } finally {

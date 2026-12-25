@@ -34,11 +34,11 @@ describe("menuTeamSelect", () => {
   });
 
   it("formats season rolls as short dates, never nicknames", () => {
-    expect(formatEraRoll("2004/05")).toBe("04-05");
-    expect(formatEraRoll("1991/92")).toBe("91-92");
+    expect(formatEraRoll("2004/05")).toBe("04/05");
+    expect(formatEraRoll("1991/92")).toBe("91/92");
     expect(formatEraRoll("2000")).toBe("00");
-    expect(formatEraRoll("2021-22")).toBe("21-22");
-    expect(formatEraRoll("Chelsea — 2004/05 Mourinho")).toBe("04-05");
+    expect(formatEraRoll("2021-22")).toBe("21/22");
+    expect(formatEraRoll("Chelsea — 2004/05 Mourinho")).toBe("04/05");
     expect(formatEraRoll("101")).toBe("101");
     expect(formatEraRoll("FANS")).toBe("FANS");
   });
@@ -125,19 +125,19 @@ describe("menuTeamSelect", () => {
       "Plymouth Argyle",
       "Real Madrid",
     ]);
-    expect(classic.map((o) => o.eraLabel)).toEqual(["04-05", "11-12", "21-22", "FANS", "02-03"]);
+    expect(classic.map((o) => o.eraLabel)).toEqual(["04/05", "11/12", "21/22", "FANS", "02/03"]);
     expect(classic.every((o) => !o.eraLabel.includes("Mourinho"))).toBe(true);
     expect(classic.every((o) => !o.label.includes("Mourinho"))).toBe(true);
 
     const chelseaEras = erasForClub(options, "chelsea");
-    expect(chelseaEras.map((o) => o.eraLabel)).toEqual(["04-05", "11-12"]);
+    expect(chelseaEras.map((o) => o.eraLabel)).toEqual(["04/05", "11/12"]);
     expect(chelseaEras.map((o) => o.id)).toEqual([
       "classic_chelsea_2004_05",
       "classic_chelsea_2011_12",
     ]);
 
     const argyleEras = erasForClub(options, "plymouth argyle");
-    expect(argyleEras.map((o) => o.eraLabel)).toEqual(["21-22", "FANS"]);
+    expect(argyleEras.map((o) => o.eraLabel)).toEqual(["21/22", "FANS"]);
     expect(argyleEras.map((o) => o.id)).toEqual(["argyle_historic_sample", "argyle_fans_xi"]);
 
     const clubs = uniqueClubsInGroup(options, "CLASSIC");
@@ -163,7 +163,7 @@ describe("menuTeamSelect", () => {
     const roll = oppositionRollOptions(options, "argyle");
     expect(roll.map((o) => o.id)).toEqual(["arsenal", "burnley", "classic_chelsea_2004_05"]);
     expect(oppositionRollIndex(roll, "burnley")).toBe(1);
-    expect(oppositionRollLabel(roll[2]!)).toBe("Chelsea 04-05");
+    expect(oppositionRollLabel(roll[2]!)).toBe("Chelsea 04/05");
     expect(oppositionRollOptions(options, "argyle").every((o) => o.clubKey !== "plymouth argyle")).toBe(
       true,
     );

@@ -1,4 +1,4 @@
-import { scoreEra } from "../data/classicTeams/era";
+import { shortEraName } from "../data/classicTeams/era";
 import { appearanceFields, readAppearance } from "./AppearanceFields";
 /**
  * Shared player sports-card markup (Formation PLAYER SELECT + Player Database).
@@ -168,7 +168,7 @@ function escapeHtml(s: string): string {
 /**
  * Player-card header label:
  * - "Inter Milan — 1993/94" → "Inter Milan 93/94"
- * - "Italy — 1982" / "Portugal — 2016" → "Italy 1982" / "Portugal 2016"
+ * - "Italy — 1982" / "Portugal — 2016" → "Italy '82" / "Portugal '16"
  * - "Plymouth Argyle — FANS" → "Plymouth Argyle Fans"
  */
 export function formatPlayerCardTeamName(name: string): string {
@@ -176,11 +176,7 @@ export function formatPlayerCardTeamName(name: string): string {
   if (!s) return s;
   // "Club — FANS" / "Club - Fans" → "Club Fans"
   s = s.replace(/\s*[—–-]\s*(Fans)\b/gi, " $1");
-  // "Club — 1993/94 …" / "Club - 2004/05 Istanbul" → "Club 93/94 …"
-  s = s.replace(/\s*[—–-]\s*(?=(?:19|20)\d{2}\/\d{2}\b)/g, " ");
-  s = s.replace(/\b(?:19|20)(\d{2})\/(\d{2})\b/g, "$1/$2");
-  // Single calendar year: keep the full year, drop the dash — "Italy — 1982" → "Italy 1982"
-  s = s.replace(/\s*[—–-]\s*((?:19|20)\d{2})\b/g, " $1");
+  s = shortEraName(s);
   // Title-case the Fans tag after a strip so it doesn't stay ALL CAPS.
   s = s.replace(/\bFANS\b/g, "Fans");
   return s.replace(/\s{2,}/g, " ").trim();
@@ -247,7 +243,7 @@ function crestHtml(team: PlayerCardTeamContext): string {
 }
 
 function photoHtml(sp: SquadPlayer, team: PlayerCardTeamContext): string {
-  const src = portraitAsset(sp.player);
+  const src = portraitAsset(sp.player, team.team?.id ?? sp.membership?.teamId);
   const crestBlock = `<div class="player-card-photo has-crest"><div class="player-card-crest-host">${crestHtml(team)}</div></div>`;
   if (src) {
     return `<div class="player-card-photo has-photo" data-crest-fallback="${escapeAttr(encodeURIComponent(crestBlock))}">
@@ -444,8 +440,3 @@ export function readSquadPlayerEditFromHost(
 }
 
 export { escapeAttr, escapeHtml, kitHeadingName };
-
-export function scoreEraHtml(team:Parameters<typeof scoreEra>[0]):string {
-  const era=scoreEra(team);
-  return era ? "<small> '"+era+"</small>" : "";
-}

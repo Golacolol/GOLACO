@@ -2717,7 +2717,7 @@ select.formation-chip.formation-select option {
   object-position: center center;
   display: block;
 }
-.player-card-crest .team-badge-fallback {
+.player-card-crest .team-badge-fallback:not([hidden]) {
   width: 100%;
   height: 100%;
   display: grid;
@@ -6411,7 +6411,17 @@ table .portrait { width: 36px; height: 36px; margin: 0; }
   line-height: 1.25;
   text-overflow: ellipsis;
 }
-.team-pitch.compact-counters .kit-marker-caption span { font-size: inherit !important; }
+/* Keep the entire number and surname inside the available caption row. */
+.team-pitch .kit-marker-photo .kit-marker-caption {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.team-pitch:not(.compact-counters) .kit-marker-photo .kit-marker-caption {
+  font-size: min(16px, calc(var(--counter-caption, 22px) * .77));
+}
+.team-pitch .kit-caption-line { flex: none; width: max-content; line-height: 1.2; }
+.team-pitch .kit-marker-caption span { font-size: inherit !important; }
 
 
 :is(.touch-fullscreen, .touch-tools button) { transition: opacity .35s ease; }
@@ -6878,13 +6888,4 @@ table .portrait { width: 36px; height: 36px; margin: 0; }
   .kit-quick-edit form { grid-template: auto minmax(0, 1fr) minmax(0,1.15fr) / repeat(2,minmax(0,1fr)); }
   .kit-edit-stage { grid-column:1/-1; grid-row:2; }
   .kit-quick-edit .player-card-edit-row { grid-template-columns:1fr; }
-}
-
-/* Keep historic sides distinguishable when the score folds down. */
-.match-card-club strong small { display:none; }
-.match-card.compact .match-card-club strong small, .hud-score small {
-  display:inline; font-size:.73em; letter-spacing:0; white-space:nowrap;
-}
-.match-card.compact .match-card-club strong:has(small), .hud-score :is(.home,.away):has(small) {
-  white-space:nowrap; letter-spacing:0; font-size:clamp(10px,1.65vw,13px);
 }

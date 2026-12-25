@@ -179,6 +179,8 @@ export interface TeamRecord {
 }
 
 export interface TeamMembership {
+  /** Named matchday substitutes appear ahead of squad depth in Formation. */
+  matchdayBenchOrder?: number;
   shirtPrint?: import("../football/players/ShirtPrint").ShirtPrint;
   playerId: string;
   teamId: string;

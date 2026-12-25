@@ -11,6 +11,7 @@ export type Side = "home" | "away";
 
 export class Player {
   readonly id: string;
+  readonly teamId?: string;
   readonly name: string;
   readonly displayName: string;
   readonly shirtNumber: number;
@@ -95,6 +96,7 @@ export class Player {
   touchTimer = 0.3;
   runningTouch = false;
   dribbleFoot = 1;
+  wingMove?: import("../ai/WingPlay").WingMove;
   skillMove?: import("./SkillMove").SkillMove;
   skillStick?: {x:number;z:number};
   skillCooldown = 0;
@@ -214,6 +216,7 @@ export class Player {
   mesh: THREE.Group | null = null;
 
   constructor(init: {
+    teamId?: string;
     id: string;
     name: string;
     displayName: string;
@@ -243,6 +246,7 @@ export class Player {
     };
   }) {
     this.id = init.id;
+    this.teamId = init.teamId;
     this.name = init.name;
     this.displayName = init.displayName;
     this.shirtNumber = init.shirtNumber;

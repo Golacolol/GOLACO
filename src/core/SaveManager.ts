@@ -1,3 +1,4 @@
+import { ARGYLE_FANS_TEAM_ID } from "../data/argyleFansXi";
 import { cleanMenuTitle } from "../ui/GameTitle";
 import { isTableLayout, type TableLayoutId } from "../football/table/TableLayouts";
 import { MATCH_LEVELS, type MatchLevel } from "../football/gameplay/GameplayTuning";
@@ -75,6 +76,8 @@ export interface SavedSettings extends MatchNotifications {
   homeHudRing: boolean;
   awayHudRing: boolean;
   usePlayerImages: boolean;
+  playerImagesByTeam: Record<string, boolean>;
+  useTeamEmblems: boolean;
   homeShowPortraits: boolean;
   awayShowPortraits: boolean;
   homePortraitOpacity: number;
@@ -117,6 +120,7 @@ export interface SavedSettings extends MatchNotifications {
   ballScale: number;
   leagueProgression: boolean;
   audioEnabled: boolean;
+  goalReactionAudio: boolean;
   extraMatchSounds: boolean;
 }
 
@@ -163,6 +167,8 @@ export type MiTeamSave = {
 };
 
 const KEY = "argyle-football-save-v05";
+
+export const DEFAULT_MARKER_SCALE = 1.55;
 
 export const DEFAULT_SETTINGS: SavedSettings = {
   matchDuration: DEFAULT_MATCH_DURATION,
@@ -215,13 +221,15 @@ export const DEFAULT_SETTINGS: SavedSettings = {
   awayRingColor: "",
   homeHudRing: false,
   awayHudRing: false,
-  usePlayerImages: true,
+  usePlayerImages: false,
+  playerImagesByTeam: { [ARGYLE_FANS_TEAM_ID]: true },
+  useTeamEmblems: true,
   homeShowPortraits: false,
   awayShowPortraits: false,
   homePortraitOpacity: 0.85,
   awayPortraitOpacity: 0.85,
-  homePortraitScale: 1,
-  awayPortraitScale: 1,
+  homePortraitScale: DEFAULT_MARKER_SCALE,
+  awayPortraitScale: DEFAULT_MARKER_SCALE,
   homePortraitUpright: false,
   awayPortraitUpright: false,
   homeHidePlayers: false,
@@ -259,6 +267,7 @@ export const DEFAULT_SETTINGS: SavedSettings = {
   ballScale: 1,
   leagueProgression: false,
   audioEnabled: true,
+  goalReactionAudio: true,
   extraMatchSounds: false,
 };
 
@@ -276,6 +285,11 @@ export class SaveManager {
       const parsed = JSON.parse(raw) as Partial<SaveData>;
       const rawSettings = (parsed.settings ?? {}) as Partial<SavedSettings> & { hudPlayerRings?: boolean };
       const settings = { ...DEFAULT_SETTINGS, ...rawSettings, keyBindings: mergeKeyBindings(rawSettings.keyBindings) };
+      // Legacy saves always wrote the global PNG default. Preserve an explicit opt-out.
+      if (!rawSettings.playerImagesByTeam) {
+        settings.usePlayerImages = false;
+        if (rawSettings.usePlayerImages === false) settings.playerImagesByTeam = {};
+      }
       if (!rawSettings.flickWallsChosen) settings.flickWalls = true;
       settings.menuTitle = cleanMenuTitle(settings.menuTitle);
       if (settings.titleFont === "anton") settings.titleFont = DEFAULT_TITLE_FONT;
@@ -456,7 +470,7 @@ function clampBallScaleSetting(n: number): number {
 }
 
 function clampScale(n: number): number {
-  if (!Number.isFinite(n)) return 1;
+  if (!Number.isFinite(n)) return DEFAULT_MARKER_SCALE;
   return Math.min(5, Math.max(0.4, n));
 }
 

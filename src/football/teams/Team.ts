@@ -51,6 +51,7 @@ export class Team {
     );
     return new Player({
       id: sp.player.id,
+      teamId: this.record.id,
       name: sp.player.name,
       displayName: sp.player.displayName,
       shirtNumber: sp.shirtNumber,

@@ -1,8 +1,8 @@
 /** @vitest-environment jsdom */
 import { SettingsMenu } from "./Settings";
-import { DEFAULT_SETTINGS } from "../core/SaveManager";
-import { it, expect } from "vitest";
-import { fitPlayerCardTeamNames, kitMarkerHtml, portraitHtml, setPlayerImages } from "./Portrait";
+import { DEFAULT_SETTINGS, SaveManager } from "../core/SaveManager";
+import { it, expect, vi } from "vitest";
+import { applyImageSettings, playerImagesFor, teamBadgeHtml, fitPlayerCardTeamNames, kitMarkerHtml, portraitHtml, setPlayerImages } from "./Portrait";
 
 it("uses name and number for both explicit and inferred PNGs without deleting assets", () => {
   const player = { id:"cooper", displayName:"M. Cooper", appearance:{portraitAsset:"/images/cooper.png"} };
@@ -63,4 +63,41 @@ it("fits the full club and season between the position and overall after opening
   fitPlayerCardTeamNames(host);
   expect(label.style.transform).toBe("");
   expect(label.style.fontSize).toBe("24px");
+});
+
+it("saves independent team portraits and emblem counters across display tabs and reloads", () => {
+  const storage = new Map<string, string>();
+  vi.stubGlobal("localStorage", {
+    getItem: (key:string) => storage.get(key) ?? null,
+    setItem: (key:string, value:string) => storage.set(key, value),
+  });
+  const save = new SaveManager();
+  const settings = save.data.settings;
+  const club = { id:"other", badgeAsset:"/crest.png", primaryColor:"#ffffff", secondaryColor:"#ffffff", abbreviation:"OTH" };
+  const menu = new SettingsMenu(document.createElement("div"));
+  const host = document.createElement("div");
+  try {
+    applyImageSettings(settings);
+    expect(playerImagesFor("argyle_fans_xi")).toBe(true);
+    expect(playerImagesFor("other")).toBe(false);
+    expect(teamBadgeHtml(club)).toContain("crest.png");
+
+    settings.playerImagesByTeam = {argyle_fans_xi:false, other:true};
+    menu.render(settings, [], {embedHost:host, section:"display"});
+    expect(host.querySelector<HTMLSelectElement>("#player-images")!.value).toBe("custom");
+    host.querySelector<HTMLInputElement>("#team-emblems")!.click();
+    host.querySelector<HTMLButtonElement>('[data-options-tab="audio"]')!.click();
+    Object.assign(settings,menu.read());
+    save.save();
+    applyImageSettings(new SaveManager().data.settings);
+    expect(teamBadgeHtml(club)).not.toContain("<img");
+    expect(teamBadgeHtml(club)).toContain("color:#111111");
+    expect(playerImagesFor("argyle_fans_xi")).toBe(false);
+    expect(playerImagesFor("other")).toBe(true);
+    expect(playerImagesFor("third")).toBe(false);
+  } finally {
+    vi.unstubAllGlobals();
+    menu.hide();
+    applyImageSettings({...DEFAULT_SETTINGS,usePlayerImages:true,playerImagesByTeam:{},useTeamEmblems:true});
+  }
 });

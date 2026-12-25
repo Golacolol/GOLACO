@@ -22,7 +22,7 @@
       "numberColor": "#111111"
     },
     "defaultStadiumId": "home_park",
-    "defaultFormation": "4-4-2-W",
+    "defaultFormation": "3-4-1-2",
     "league": "LEAGUE_ONE",
     "awayKit": {
       "shirt": "#FFFFFF",

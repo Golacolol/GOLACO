@@ -2,6 +2,7 @@ export type FormationName =
   | "4-2-3-1"
   | "4-3-3"
   | "4-4-2"
+  | "3-4-1-2"
   | "3-4-2-1"
   | "4-4-2-W"
   | "3-5-2"
@@ -59,6 +60,19 @@ const FORMATIONS: Record<FormationName, FormationSlot[]> = {
     { id: "LM", role: "MID", x: 0.5, z: -0.4 },
     { id: "RST", role: "FWD", x: 0.82, z: 0.15 },
     { id: "LST", role: "FWD", x: 0.82, z: -0.15 },
+  ],
+  "3-4-1-2": [
+    { id: "GK", role: "GK", x: 0.07, z: 0 },
+    { id: "RCB", role: "DEF", x: 0.22, z: 0.22 },
+    { id: "CB", role: "DEF", x: 0.18, z: 0 },
+    { id: "LCB", role: "DEF", x: 0.22, z: -0.22 },
+    { id: "RWB", role: "MID", x: 0.43, z: 0.41 },
+    { id: "RCM", role: "MID", x: 0.43, z: 0.12 },
+    { id: "LCM", role: "MID", x: 0.43, z: -0.12 },
+    { id: "LWB", role: "MID", x: 0.43, z: -0.41 },
+    { id: "CAM", role: "MID", x: 0.62, z: 0 },
+    { id: "RST", role: "FWD", x: 0.83, z: 0.15 },
+    { id: "LST", role: "FWD", x: 0.83, z: -0.15 },
   ],
   "3-4-2-1": [
     { id: "GK", role: "GK", x: 0.07, z: 0 },
@@ -182,6 +196,7 @@ export const FORMATION_NAMES: FormationName[] = [
   "4-4-2",
   "4-3-3",
   "4-2-3-1",
+  "3-4-1-2",
   "3-4-2-1",
   "3-5-2",
   "5-3-2",
@@ -246,7 +261,8 @@ export function remapPlayersToFormation(
   return out;
 }
 
-export function slotRole(slotId: string, _formation?: string): FormationSlot["role"] {
+export function slotRole(slotId: string, formation?: string): FormationSlot["role"] {
+  if (formation === "3-4-1-2" && (slotId === "RWB" || slotId === "LWB")) return "MID";
   if (slotId === "GK") return "GK";
   if (["RB", "RCB", "CB", "LCB", "LB", "RWB", "LWB"].includes(slotId)) return "DEF";
   if (["ST", "RST", "LST", "RW", "LW"].includes(slotId)) return "FWD";

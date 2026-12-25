@@ -1,5 +1,5 @@
 import { contrastingKitText } from "../../ui/kitContrast";
-import { kitMarkerHtml, usePlayerImages } from "../../ui/Portrait";
+import { kitMarkerHtml, playerImagesFor } from "../../ui/Portrait";
 import { escapeHtml } from "../../ui/playerCardShared";
 
 import type { SquadPlayer } from "../../core/Database";
@@ -17,7 +17,8 @@ export const tabletopStrip = `
 export function fillTabletopCard(root:HTMLElement,side:"home"|"away",abbr:string,color:string,
     role:string,member?:SquadPlayer) {
   const el=root.querySelector<HTMLElement>('[data-card="'+side+'"]')!;
-  const key=[member?.player.id,role,color,usePlayerImages].join("-");
+  const teamId=member?.membership?.teamId;
+  const key=[member?.player.id,role,color,playerImagesFor(teamId)].join("-");
   if (el.dataset.key===key) return;
   el.dataset.key=key;
   const primaryColor=color;
@@ -25,7 +26,7 @@ export function fillTabletopCard(root:HTMLElement,side:"home"|"away",abbr:string
   const number=member?.shirtNumber ?? 0;
   el.style.setProperty("--hud-primary",primaryColor);
   el.innerHTML=`
-    ${kitMarkerHtml(player,number,{primaryColor,textColor:contrastingKitText(primaryColor),className:"kit-marker-hud"})}
+    ${kitMarkerHtml(player,number,{teamId,primaryColor,textColor:contrastingKitText(primaryColor),className:"kit-marker-hud"})}
     <div><div class="tag">${escapeHtml(abbr)} · ${role}</div>
     <div class="row"><span class="num">${number ? "#"+number : ""}</span>
     <span class="name">${escapeHtml(player.displayName.toUpperCase())}</span></div>

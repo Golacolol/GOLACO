@@ -6,7 +6,7 @@ const WHISTLES = {
 const EFFECTS = {
   ...WHISTLES,
   chant:["chant",.28], swell:["swell",.34], gasp:["gasp",.47], applause:["applause",.51],
-  goal:["goal-roar",.68],
+  goal:["goal-reaction",.84],
 } as const;
 type Effect = keyof typeof EFFECTS;
 
@@ -15,6 +15,7 @@ export class AudioManager {
   private master: GainNode | null = null;
   private readonly effects = new Map<Effect,HTMLAudioElement>();
   private extras = false;
+  private goalReactionAudio = true;
   private chantIn = 16;
   private swellCooldown = 0;
   private reactionCooldown = 0;
@@ -69,10 +70,16 @@ export class AudioManager {
     if (this.matchAmbienceActive && !this.stadiumSuspended) void this.playStadiumBed();
   }
 
+  setGoalReactionAudio(enabled: boolean): void {
+    this.goalReactionAudio = enabled;
+    if (!enabled) this.effects.get("goal")?.pause();
+    else if (this.enabled && this.matchAmbienceActive) this.preloadGoal();
+  }
+
   setExtraMatchSounds(enabled:boolean): void {
     this.extras=enabled;
     if (enabled) return;
-    for (const [key,el] of this.effects) if (key!=="restart" && !el.paused) el.pause();
+    for (const [key,el] of this.effects) if (key!=="restart" && key!=="goal" && !el.paused) el.pause();
     this.chantIn=16;
     this.swellCooldown=this.reactionCooldown=0;
   }
@@ -106,6 +113,7 @@ export class AudioManager {
     this.ensureContext();
     if (!this.enabled) return;
     const el = this.ensureStadium();
+    if (this.goalReactionAudio) this.preloadGoal();
     // Already warmed from a menu gesture — stay live at volume 0 until fade-up.
     if (!el.paused && !el.muted) {
       el.volume = 0;
@@ -134,6 +142,7 @@ export class AudioManager {
       return;
     }
 
+    if (this.goalReactionAudio) this.preloadGoal();
     if (el.paused || el.muted) {
       el.volume = 0;
       el.muted = false;
@@ -197,8 +206,16 @@ export class AudioManager {
     this.blip(180, 0.09, 0.2);
   }
 
+  private preloadGoal(): void {
+    if (this.effects.has("goal")) return;
+    const clip = new Audio(import.meta.env.BASE_URL + "audio/" + EFFECTS.goal[0] + ".mp3");
+    clip.preload = "auto";
+    this.effects.set("goal", clip);
+  }
+
   private playEffect(key: Effect): void {
-    if (!this.enabled || this.stadiumSuspended || (!this.extras && key!=="restart")) return;
+    if (!this.enabled || this.stadiumSuspended) return;
+    if (key === "goal" ? !this.goalReactionAudio : key !== "restart" && !this.extras) return;
     const [file,gain] = EFFECTS[key];
     let el = this.effects.get(key);
     if (!el) {
@@ -250,7 +267,7 @@ export class AudioManager {
   }
 
   goal(section: "HOME" | "AWAY"): void {
-    if (!this.extras) return;
+    if (!this.goalReactionAudio || !this.enabled || this.stadiumSuspended) return;
     this.quietTerraces();
     this.reactionCooldown=4;
     this.chantIn=18;

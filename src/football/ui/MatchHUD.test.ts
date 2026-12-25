@@ -14,7 +14,7 @@ it("keeps both substitution cards stable during the fade and honours the PNG swi
     offName: "A. Smith", offPortrait: "/smith.png", offNumber: 11,
     onName: "B. <West>", onPortrait: null, onNumber: 23,
   };
-  const update = (el: HTMLElement, ann: SubAnnouncement | null) => hud["syncSubBanner"](el, ann);
+  const update = (el: HTMLElement, ann: SubAnnouncement | null) => hud["syncSubBanner"](el, el === home ? "home-club" : "away-club", ann);
   try {
     update(home, sub);
     update(away, { ...sub, side: "away", teamColor: "#007A3D" });

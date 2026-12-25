@@ -18,7 +18,9 @@ import {
   kitMarkerHtml,
   kitSurnameFromName,
   setPlayerImages,
+  applyImageSettings,
 } from "./Portrait";
+import { DEFAULT_SETTINGS } from "../core/SaveManager";
 import type { SquadPlayer } from "../core/Database";
 import type { PlayerRecord } from "../data/schema";
 
@@ -78,6 +80,34 @@ describe("character select", () => {
     view.placePlayerOnSlot("17","ST");
     expect(view.getEditedLineup().starters[6].playerId).toBe("17");
     expect(view.bench).toHaveLength(11);
+  });
+
+  it("keeps the Fans XI PNG switch separate from another club using the same player", () => {
+    const view = new CharacterSelect(document.createElement("div"));
+    const players = squad();
+    players[0]!.player.appearance = { portraitAsset: "/images/l8.png" };
+    const open = (id: string) => {
+      view.setSquad(id, players, "#007A3D", { team: {id}, starterSlots: ["GK","CAM","ST"] });
+      view.selectPlayerId("gk");
+      view.render();
+      return view.root.querySelector<HTMLButtonElement>('[data-char="png"]')!;
+    };
+    const photo = () => view.root.querySelector('.team-roster-card img[src*="l8.png"]');
+    applyImageSettings(DEFAULT_SETTINGS);
+    try {
+      const fans = open("argyle_fans_xi");
+      expect(photo()).toBeTruthy();
+      fans.click();
+      expect(photo()).toBeNull();
+      const other = open("plymouth");
+      expect(photo()).toBeNull();
+      other.click();
+      expect(photo()).toBeTruthy();
+      expect(open("argyle_fans_xi").getAttribute("aria-pressed")).toBe("false");
+      expect(photo()).toBeNull();
+    } finally {
+      applyImageSettings({...DEFAULT_SETTINGS, usePlayerImages:true, playerImagesByTeam:{}, useTeamEmblems:true});
+    }
   });
 
   it("switches PNGs beside Chalk without changing the lineup or selection", () => {
@@ -1124,6 +1154,8 @@ describe("kitSurnameFromName", () => {
       expect(size(320, 450)).toBe("58px");
       expect(size(400, 240)).toBe("43px");
       mobile = false;
+      expect(size(440, 280)).toBe("50px");
+      expect(pitch.classList.contains("compact-counters")).toBe(true);
       expect(size(700, 680)).toBe("");
       expect(pitch.classList.contains("compact-counters")).toBe(false);
     } finally { vi.unstubAllGlobals(); }

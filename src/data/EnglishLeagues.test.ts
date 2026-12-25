@@ -24,7 +24,7 @@ describe("English league database", () => {
   it("gives each league club a named 18-player squad with unique shirt numbers and an XI", () => {
     const leagueTeams = teams.filter((t) => t.league && t.teamType === "CURRENT_TEAM");
     for (const team of leagueTeams) {
-      if (team.id === "plymouth_argyle_current") continue;
+
       const squad = memberships.filter((m) => m.teamId === team.id && (m.to == null));
       expect(squad.length, team.id).toBeGreaterThanOrEqual(16);
       const numbers = squad.map((m) => m.shirtNumber);
@@ -39,7 +39,7 @@ describe("English league database", () => {
     }
   });
 
-  it("keeps the supplied Argyle XI, numbers and 4-4-2-W formation", () => {
+  it("starts the 19 December Argyle XI in the Mansfield 3-4-1-2", () => {
     const lineup = lineups.find((l) => l.id === "argyle_current_xi")!;
     expect(lineup.formation).toBe(DEFAULT_ARGYLE_FORMATION);
     for (const starter of DEFAULT_ARGYLE_XI) {

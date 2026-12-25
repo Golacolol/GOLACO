@@ -76,7 +76,7 @@ export class GameDatabase {
     const players = (playersData as PlayerRecord[]).map(seasonPlayer);
     const teams = (teamsData as TeamRecord[]).map(seasonTeam);
     const memberships = (membershipsData as TeamMembership[]).map(m => ({...m}));
-    const lineups = lineupsData as LineupRecord[];
+    const lineups = (lineupsData as LineupRecord[]).map(l => ({...l, starters:l.starters.map(s => ({...s}))}));
     const fixtures = fixturesData as FixtureRecord[];
     const stadiums = stadiumsData as StadiumRecord[];
     const advertising = advertisingData as AdvertisingBoardRecord[];
@@ -282,6 +282,15 @@ export class GameDatabase {
       for (const raw of save.data.memberships as TeamMembership[]) {
         if (!raw?.playerId || !raw?.teamId) continue;
         const i = this.memberships.findIndex((m) => m.teamId === raw.teamId && m.playerId === raw.playerId);
+        if (raw.teamId === DEFAULT_TEAM_ID && raw.playerId.startsWith("player_arg_")) {
+          // Old saves copied the entire squad, including departures and former shirt numbers.
+          if (i < 0) continue;
+          const current = this.memberships[i];
+          const oldNumber = raw.playerId === "player_arg_boateng" && raw.shirtNumber === 19;
+          this.memberships[i] = { ...current, ...raw, squadRole:current.squadRole,
+            captain:current.captain, shirtNumber:oldNumber && !raw.shirtPrint ? current.shirtNumber : raw.shirtNumber };
+          continue;
+        }
         if (i >= 0) this.memberships[i] = { ...this.memberships[i], ...raw };
         else this.memberships.push(raw);
       }
@@ -295,6 +304,18 @@ export class GameDatabase {
       this.overlayUserFixtureResults(save.data.fixtures as FixtureRecord[]);
     }
     if (save.data.advertising.length) this.advertising = save.data.advertising as AdvertisingBoardRecord[];
+    const argyle = save.data.teamTactics?.[DEFAULT_TEAM_ID];
+    if (argyle?.starters?.length) {
+      const available = new Set(this.membershipsForTeam(DEFAULT_TEAM_ID).map(m => m.playerId));
+      const oldXI = ["cooper","sorinola","pleguezuelo","mitchell","edwards","watts","white","ibrahim","curtis","people","evans"];
+      const oldDefault = argyle.selection === "4-4-2-W" && argyle.starters.length === 11 &&
+        argyle.starters.every((s,i) => s.playerId === "player_arg_" + oldXI[i] && !s.offsetX && !s.offsetZ);
+      if (oldDefault || argyle.starters.some(s => !available.has(s.playerId))) {
+        const latest = this.getLineup(undefined, DEFAULT_TEAM_ID);
+        argyle.selection = argyle.formation = "3-4-1-2";
+        argyle.starters = latest.starters.map(s => ({...s}));
+      }
+    }
     this.scrubStaleArgyleFansTactics(save);
     this.applyTeamTactics(save.data.teamTactics ?? {});
     this.migrateArgyleFansStartingXi();

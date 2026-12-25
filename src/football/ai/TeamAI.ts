@@ -1017,7 +1017,7 @@ export function updateTeamAI(
     const dx = target.x - p.x;
     const dz = target.z - p.z;
     const dist = Math.hypot(dx, dz);
-    if (dist < 0.85 && !(p.hasBall && p.switchTarget)) {
+    if (dist < 0.85 && !(p.hasBall && (p.switchTarget || p.wingMove?.opening))) {
       if (p.hasBall) {
         // Soft carry — unit direction so movePlayer keeps intent (not a micro-delta stop).
         const cutIn = Math.abs(p.z) > 12 ? -Math.sign(p.z) * 0.45 : 0;
@@ -1090,9 +1090,9 @@ export function updateTeamAI(
     // A player still tracking back needs to check, plant and reverse first.
     const redirect=response && (defending ? -1 : 1)*dx*attackSign>1;
     const launch=lineMove?.drive ?? burst?.drive ?? (redirect ? response.drive : 1);
-    const opening = p.hasBall && p.switchTarget;
+    const opening = p.hasBall && (p.switchTarget ?? p.wingMove?.opening);
     const preparing = opening || timedRun?.checking || (boxLane && !boxRun) || (run && (p.supportRun?.delay ?? 0)>0) || launch<.35;
-    movePlayer(p, dt, dx, dz, !preparing && (wantSprint || fbLag > 10), shield || jockey, {
+    movePlayer(p, dt, dx, dz, !preparing && (wantSprint || fbLag > 10 || !!(p.hasBall && p.wingMove?.outside && !p.skillMove && energyOk)), shield || jockey, {
       // Open the hips towards the channel while the head watches the ball.
       facingHints: opening ? [{dirX:opening.x-p.x,dirZ:opening.z-p.z,priority:70}]
         : showing && dist<4 ? stance : pocketStance && dist<3.5 ? pocketStance : timedRun?.checking && onBall

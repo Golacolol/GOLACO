@@ -3,7 +3,7 @@ import { SHOT_LIMIT, shotPercent } from "../controls/ShotCharge";
 import type { Match } from "../Match";
 import { FootballState } from "../FootballState";
 import { isRestartState, restartLabel } from "../Restarts";
-import { fitPlayerCardTeamNames, kitMarkerHtml, portraitHtml, usePlayerImages } from "../../ui/Portrait";
+import { fitPlayerCardTeamNames, kitMarkerHtml, portraitHtml, playerImagesFor } from "../../ui/Portrait";
 import { contrastingKitText } from "../../ui/kitContrast";
 import type { Player } from "../players/Player";
 import { topSpeedFromPace } from "../players/PlayerMovement";
@@ -11,7 +11,7 @@ import { hudFocusPlayers } from "./HudFocus";
 import type { KeyBindings } from "../controls/KeyBindings";
 import { HUD_CARD_RAISE_MS, hudSheetFading, hudSheetShowing } from "./HudCardRaise";
 import { subAnnounceFading, type SubAnnouncement } from "../Substitution";
-import { scoreEraHtml, applyPlayerCardFlip, nextPlayerCardFlipY, playerCardFlipSideFromClientX, sportsCardHtml } from "../../ui/playerCardShared";
+import { applyPlayerCardFlip, nextPlayerCardFlipY, playerCardFlipSideFromClientX, sportsCardHtml } from "../../ui/playerCardShared";
 
 type PlayerDisplay = Pick<Match,"home"|"away"|"possessing"|"autoplay"|"userSide"|
   "allPlayers"|"shootCharge"|"passMeterFor"> & {
@@ -198,9 +198,9 @@ export class MatchHUD {
       match.state === FootballState.HALF_TIME || match.state === FootballState.FULL_TIME;
     this.scoreEl.hidden = ceremony || this.externalScore;
     const score = `
-      <span class="home">${escapeHtml(match.home.record.abbreviation)}${scoreEraHtml(match.home.record)}</span>
+      <span class="home">${escapeHtml(match.home.record.abbreviation)}</span>
       <strong>${match.homeScore} – ${match.awayScore}</strong>
-      <span class="away">${escapeHtml(match.away.record.abbreviation)}${scoreEraHtml(match.away.record)}</span>
+      <span class="away">${escapeHtml(match.away.record.abbreviation)}</span>
       <span class="clock">${match.clock.display()}</span>
     `;
     if (!this.externalScore && score !== this.lastScore) {
@@ -246,8 +246,8 @@ export class MatchHUD {
 
     this.updatePlayers(match);
     const subs = enabled && notifications.showSubNotifications ? match.subAnnouncements : [];
-    this.syncSubBanner(this.homeSubEl, subs.find((a) => a.side === "home") ?? null);
-    this.syncSubBanner(this.awaySubEl, subs.find((a) => a.side === "away") ?? null);
+    this.syncSubBanner(this.homeSubEl, match.home.record.id, subs.find((a) => a.side === "home") ?? null);
+    this.syncSubBanner(this.awaySubEl, match.away.record.id, subs.find((a) => a.side === "away") ?? null);
   }
 
   renderPlayers(match:PlayerDisplay,length:number,width:number,force=false,focus?:ReturnType<typeof hudFocusPlayers>): void {
@@ -273,7 +273,7 @@ export class MatchHUD {
     this.sheetFocus = focus;
   }
 
-  private syncSubBanner(el: HTMLElement, ann: SubAnnouncement | null): void {
+  private syncSubBanner(el: HTMLElement, teamId: string, ann: SubAnnouncement | null): void {
     if (!ann) {
       if (el.hidden) return;
       el.hidden = true;
@@ -285,12 +285,12 @@ export class MatchHUD {
     el.hidden = false;
     el.classList.toggle("fade-out", subAnnounceFading(ann.age));
     const current = this.subCards.get(el);
-    if (current?.announcement === ann && current.images === usePlayerImages) return;
-    this.subCards.set(el, { announcement: ann, images: usePlayerImages });
+    if (current?.announcement === ann && current.images === playerImagesFor(teamId)) return;
+    this.subCards.set(el, { announcement: ann, images: playerImagesFor(teamId) });
     el.style.setProperty("--sub-strip", ann.teamColor);
     const row = (direction: "off" | "on", name: string, number: number, portraitAsset: string | null) => {
       const portrait = portraitHtml({ displayName: name, appearance: { portraitAsset } },
-        number, ann.teamColor, { textColor: contrastingKitText(ann.teamColor) });
+        number, ann.teamColor, { teamId, textColor: contrastingKitText(ann.teamColor) });
       return `<div class="hud-sub-row ${direction}">
         <div aria-hidden="true">${portrait}</div>
         <div class="hud-sub-meta">
@@ -316,7 +316,8 @@ export class MatchHUD {
     }
     el.hidden = false;
     el.classList.toggle("away", opp);
-    const key = usePlayerImages ? player.id : `kit:${player.id}`;
+    const teamId = match[player.side].record.id;
+    const key = playerImagesFor(teamId) ? player.id : `kit:${player.id}`;
     const cache = opp ? this.lastAwayId : this.lastHomeId;
     if (key !== cache) {
       if (opp) this.lastAwayId = key;
@@ -328,6 +329,7 @@ export class MatchHUD {
       el.style.setProperty("--hud-secondary", secondaryColor);
       el.innerHTML = `
         ${kitMarkerHtml(player, player.shirtNumber, {
+          teamId,
           primaryColor, textColor: contrastingKitText(primaryColor, secondaryColor),
           className: "kit-marker-hud",
         })}

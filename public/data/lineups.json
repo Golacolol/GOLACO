@@ -2,51 +2,51 @@
   {
     "id": "argyle_current_xi",
     "teamId": "plymouth_argyle_current",
-    "formation": "4-4-2-W",
+    "formation": "3-4-1-2",
     "starters": [
       {
         "playerId": "player_arg_cooper",
         "slot": "GK"
       },
       {
-        "playerId": "player_arg_sorinola",
-        "slot": "LB"
-      },
-      {
-        "playerId": "player_arg_pleguezuelo",
-        "slot": "LCB"
-      },
-      {
-        "playerId": "player_arg_mitchell",
+        "playerId": "player_arg_boateng",
         "slot": "RCB"
       },
       {
-        "playerId": "player_arg_edwards",
-        "slot": "RB"
+        "playerId": "player_arg_hartridge",
+        "slot": "CB"
       },
       {
-        "playerId": "player_arg_watts",
-        "slot": "LM"
+        "playerId": "player_arg_mackenzie",
+        "slot": "LCB"
+      },
+      {
+        "playerId": "player_arg_curtis",
+        "slot": "RWB"
+      },
+      {
+        "playerId": "player_arg_bakinson",
+        "slot": "RCM"
       },
       {
         "playerId": "player_arg_white",
         "slot": "LCM"
       },
       {
-        "playerId": "player_arg_ibrahim",
-        "slot": "RCM"
+        "playerId": "player_arg_rendle",
+        "slot": "LWB"
       },
       {
-        "playerId": "player_arg_curtis",
-        "slot": "RM"
-      },
-      {
-        "playerId": "player_arg_people",
-        "slot": "LST"
+        "playerId": "player_arg_amaechi",
+        "slot": "CAM"
       },
       {
         "playerId": "player_arg_evans",
         "slot": "RST"
+      },
+      {
+        "playerId": "player_arg_people",
+        "slot": "LST"
       }
     ]
   },

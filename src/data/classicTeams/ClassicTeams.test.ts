@@ -1,4 +1,4 @@
-import { scoreEra } from "./era";
+import { scoreEra, shortEraName } from "./era";
 import { CLASSIC_EXPANSION } from "./classicExpansion";
 import { kitCaptionSurname, kitInitialSurnameLabel } from "../../ui/Portrait";
 import { describe, expect, it } from "vitest";
@@ -23,6 +23,19 @@ import {
 } from "../../football/simulation/MatchSimulationLab";
 
 describe("Classic Teams V4 expansion", () => {
+  it("uses clean codes and compact names throughout the Classics", async()=>{
+    const db=await GameDatabase.load(new SaveManager());
+    for(const def of CLASSIC_TEAM_DEFINITIONS){
+      const team=db.getTeam(def.teamId);
+      expect(team.abbreviation).not.toMatch(/\d/);
+      expect(team.name).not.toMatch(/\b(?:19|20)\d{2}\b|'\d{2}\//);
+      expect(shortEraName(team.name)).toBe(team.name);
+    }
+    expect(shortEraName("Celtic '66/67 Lisbon Lions")).toBe("Celtic 66/67");
+    expect(shortEraName("Real Madrid — 2002/2003 Galácticos")).toBe("Real Madrid 02/03");
+    expect(shortEraName("Italy — 1994")).toBe("Italy '94");
+  });
+
   it("defines exactly 125 classic teams", () => {
     expect(CLASSIC_TEAM_DEFINITIONS).toHaveLength(125);
   });
@@ -33,7 +46,7 @@ describe("Classic Teams V4 expansion", () => {
     expect(italy.name).toBe("Italy '94");
     expect(scoreEra(italy)).toBe("94");
     expect(buildMenuTeamOptions([italy])[0]?.label).toBe("Italy");
-    expect(db.getTeam("classic_manutd_1998_99").name).toContain("'98/99");
+    expect(db.getTeam("classic_manutd_1998_99").name).toContain(" 98/99");
     expect(CLASSIC_EXPANSION).toHaveLength(12);
     expect(new Set(CLASSIC_TEAM_DEFINITIONS.map(d=>d.teamId)).size).toBe(125);
     for(const def of CLASSIC_EXPANSION){
@@ -66,7 +79,7 @@ describe("Classic Teams V4 expansion", () => {
     const db = await GameDatabase.load(new SaveManager());
     const id = "classic_falmouth_town_2026_27";
     const team = db.getTeam(id);
-    expect(buildMenuTeamOptions([team])).toMatchObject([{ group: "CLASSIC", label: "Falmouth Town AFC", eraLabel: "26-27" }]);
+    expect(buildMenuTeamOptions([team])).toMatchObject([{ group: "CLASSIC", label: "Falmouth Town AFC", eraLabel: "26/27" }]);
     expect(db.getStadium(team.defaultStadiumId)).toMatchObject({ name: "Bickland Park", standConfiguration: "four" });
     const squad = db.getSquad(id);
     expect(squad).toHaveLength(23);

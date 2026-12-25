@@ -52,7 +52,7 @@ describe("AudioManager stadium bed", () => {
     );
   });
 
-  it("keeps extra effects off by default and can stop them independently",async()=>{
+  it("plays goal reactions by default independently of extra sounds",async()=>{
     const audio=new AudioManager();
     await audio.startStadiumAmbience();
     const effects=audio["effects"];
@@ -60,12 +60,22 @@ describe("AudioManager stadium bed", () => {
     audio.updateCrowd(20,false);
     audio.crowdReaction("gasp");
     audio.whistle("full");
-    expect([...effects.keys()]).toEqual(["restart"]);
+    expect([...effects.keys()].sort()).toEqual(["goal","restart"]);
+    const goal = effects.get("goal")!;
+    expect(goal.paused).toBe(false);
     audio.setExtraMatchSounds(true);
-    audio.goal("HOME");
-    expect(effects.get("goal")?.paused).toBe(false);
     audio.setExtraMatchSounds(false);
-    expect(effects.get("goal")?.paused).toBe(true);
+    expect(goal.paused).toBe(false);
+    audio.setGoalReactionAudio(false);
+    expect(goal.paused).toBe(true);
+    audio.setExtraMatchSounds(true);
+    audio.goal("AWAY");
+    expect(goal.play).toHaveBeenCalledTimes(1);
+    audio.setGoalReactionAudio(true);
+    audio.goal("AWAY");
+    expect(goal.play).toHaveBeenCalledTimes(2);
+    audio.setVolume(.5);
+    expect(goal.volume).toBeCloseTo(.84*.5*.64);
     expect(audio["stadium"]?.paused).toBe(false);
   });
 
@@ -98,6 +108,8 @@ describe("AudioManager stadium bed", () => {
     const audio=new AudioManager();
     audio.setExtraMatchSounds(true);
     await audio.startStadiumAmbience();
+    expect(Audio).toHaveBeenCalledWith(expect.stringContaining("audio/goal-reaction.mp3"));
+    expect(audio["effects"].get("goal")!.play).not.toHaveBeenCalled();
     const music=audio["stadium"]!;
     music.currentTime=33;
     audio.whistle("kickoff");
