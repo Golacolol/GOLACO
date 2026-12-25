@@ -1272,6 +1272,49 @@ describe("watching a live fixture", () => {
     } finally {m.dispose();}
   });
 
+  it("uses Special in simulation to curl past a set keeper",async()=>{
+    const m=await watchFixture();
+    try {
+      m.startPlay();
+      m.autoplay=true;
+      m.state=FootballState.AUTOPLAY;
+      m["clearOwner"]();
+      const p=m.home.players.find(p=>p.position==="ST" || p.slot.includes("ST"))!;
+      const goal=p.oppGoalX(),dir=p.attackSign;
+      for(const q of m.allPlayers()) Object.assign(q,{x:goal-30*dir,z:21,vx:0,vz:0});
+      Object.assign(m.away.gk(),{x:goal-dir,z:1});
+      Object.assign(p,{x:goal-7*dir,z:4,facing:Math.atan2(7*dir,-4),firstTouchTimer:0,
+        attrs:{...p.attrs,control:94,finishing:94,composure:94,vision:94}});
+      m.ball.reset(p.x+.38*dir,p.z);
+      m.possessing=p;
+      m.possessionTime=2;
+      m["thinkAttack"](p,.35);
+      expect(m.stats.shots).toBe(1);
+      expect(p.strikeSetup?.finesse).toBe(true);
+      expect(Math.abs(m.ball.spinY)).toBeGreaterThan(.2);
+      expect(m.ball.vz).toBeLessThan(0);
+    } finally {m.dispose();}
+  });
+
+  it("commits to a Special overhead from a simulated cross without user input",async()=>{
+    const m=await watchFixture();
+    try {
+      const {receiver}=userDelivery(m);
+      m.autoplay=true;
+      m.state=FootballState.AUTOPLAY;
+      const x=receiver.oppGoalX()-10;
+      Object.assign(receiver,{x,z:0,facing:-Math.PI/2,attrs:{...receiver.attrs,
+        finishing:95,shooting:95,control:95,agility:95,balance:95,jumping:95,composure:95}});
+      Object.assign(m.ball,{x:x-.18,z:2.65,y:2.44,vy:-1,vx:0,vz:-9,spinX:0,spinY:0});
+      m["incomingAerial"]=true;
+      m.update(1/60,new InputIntent());
+      expect(receiver.aerialFinish?.command?.creativeShot).toBe(true);
+      for(let i=0;i<25 && !m.stats.shots;i++) m.update(1/60,new InputIntent());
+      expect(m.stats.shots).toBe(1);
+      expect(m["shotKind"]).toBe("overhead");
+    } finally {m.dispose();}
+  });
+
   it.each(["volley","half-volley","overhead","deflected","crowded"] as const)("meets a live %s delivery once",async kind=>{
     const m=await watchFixture();
     try {

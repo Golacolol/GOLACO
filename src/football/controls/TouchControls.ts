@@ -409,7 +409,7 @@ export class TouchControls {
         el.hidden = !action || !!unused;
         if (!action) { delete el.dataset.action; return; }
         el.dataset.action = action;
-        const label = soccer && action==="pass" ? "Short" : soccer && action==="forward" ? "Long" :
+        const label = !soccer && action==="creative" ? "Special" : soccer && action==="pass" ? "Short" : soccer && action==="forward" ? "Long" :
           action === "close" ? (defending ? "Jockey" : "Close") :
           action === "press" ? "Press" : labels[action as keyof typeof labels];
         el.setAttribute("aria-label", soccer && action==="pass" ? "Short pass, hold to reach farther" :
@@ -421,7 +421,7 @@ export class TouchControls {
           action === "close" && defending ? "Tap to pull, hold to jockey" :
           action === "double" ? "Hold Circle to send two teammates to press the ball carrier" :
           action === "slide" ? "Tap Y to switch forward, hold to slide" :
-          action === "creative" ? "Tap Y to pass back, hold to chip or aim for a corner" :
+          action === "creative" ? "Special: tap Y to pass back, hold for a chip, finesse shot or overhead kick" :
           action === "through" ? "Hold Triangle for a longer through ball" :
           action === "keeper" ? "Hold for goalkeeper rush" : label);
         el.innerHTML = (symbols[i] ?? "") + label;

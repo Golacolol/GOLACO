@@ -16,6 +16,7 @@ export interface KeeperTarget {
   x: number;
   z: number;
   rush: boolean;
+  intercept?: boolean;
 }
 
 /** Prefer full-backs / wing-backs as primary restart outlets. */
@@ -28,6 +29,8 @@ export interface KeeperTargetOpts {
   manualCharge?: boolean;
   steering?: { x: number; z: number; sprint: boolean; grip: number };
   opponents?: readonly Player[];
+  defenders?: readonly Player[];
+  cross?: boolean;
   exposed?: boolean;
   /** Penalty / spot-kick: stay on the line until the ball is struck. */
   holdLine?: boolean;
@@ -266,7 +269,7 @@ export function goalkeeperTarget(gk: Player, ball: Ball, reactionMul = 1, opts?:
 
   // On a corner, test the descending flight against reachable glove
   // positions. Never chase a cross sideways to the corner of the box.
-  if (opts?.corner && loose && !opts.incomingShot && !immediate) {
+  if ((opts?.corner || opts?.cross) && loose && !opts.incomingShot && !immediate) {
     const flight = motionCopy(ball);
     const crowd = Math.min(3,opts.traffic ?? 0);
     const limit = 3.95+positioning*1.25-crowd*.47;
@@ -288,6 +291,46 @@ export function goalkeeperTarget(gk: Player, ball: Ball, reactionMul = 1, opts?:
   if (loose && !inSix && speed>5 && ball.vx*gk.attackSign>1 && ballDepth<38) {
     const cover = keeperAngleStand(readX,readZ,goalX,gk.attackSign,1.35);
     return {...cover,rush:false};
+  }
+
+  // Race a loose pass to the top of the box only with a clear head start.
+  // Never cross the handling boundary or abandon goal for a controlled touch.
+  if (loose && !opts?.incomingShot && !opts?.setPieceHold && !teammateTouch &&
+      ball.lastTouchSide && ball.lastTouchSide!==gk.side && opts?.opponents &&
+      liveDepth>9 && liveDepth<24 && Math.abs(ball.z)<12 && ball.y<1.25 &&
+      ball.vy<2 && speed<18 && ball.vx*gk.attackSign<1 && !gk.keeperGrounded) {
+    const flight=motionCopy(ball);
+    const pace=(4.6+.028*gk.attrs.pace+positioning)*(.77+.23*gk.energy.value);
+    for(let frame=1;frame<=24;frame++) {
+      stepBall(flight,.1);
+      const depth=(flight.x-gk.ownGoalX())*gk.attackSign;
+      if (depth<4 || Math.abs(flight.z)>12) break;
+      if (depth>16 || flight.y>1.2) continue;
+      const t=frame*.1;
+      const eta=Math.max(0,gk.distTo(flight.x,flight.z)-1.1)/pace+.24-.14*reflexes;
+      if (eta>t) continue;
+      const arrives=(p:Player)=>{
+        if (p.isGK || p.sentOff || p.prone) return false;
+        const gap=Math.hypot(p.x+.22*p.vx-flight.x,p.z+.22*p.vz-flight.z);
+        return gap<1+(4+.042*p.attrs.pace)*(t+.18-.15*positioning);
+      };
+      if (!opts.opponents.some(arrives) && !opts.defenders?.some(arrives))
+        return {x:flight.x,z:flight.z,rush:true,intercept:true};
+      break;
+    }
+    const stand=keeperAngleStand(readX,readZ,goalX,gk.attackSign,2.2+positioning);
+    return {...stand,rush:false};
+  }
+
+  // A distant pass between midfielders is not a breakaway. Stay available
+  // to sweep without sprinting to the edge for every change of possession.
+  if (loose && !opts?.incomingShot && liveDepth>=24 && ballDepth>18 &&
+      ball.lastTouchSide!==gk.side && opts?.opponents) {
+    const central=clamp(1-Math.abs(readZ)/18,0,1);
+    const threat=clamp((44-liveDepth)/20,0,1);
+    const stand=keeperAngleStand(readX,readZ,goalX,gk.attackSign,
+      1.45+threat*(1.5+central*(2+1.8*positioning)));
+    return {...stand,rush:false};
   }
 
   // Shot: stay near the line and track the flight path laterally — still cut a little depth.
@@ -782,8 +825,8 @@ export function parryBall(gk: Player, ball: Ball, reach = 1.5, punch = false, op
     : Math.abs(ball.vz) > .6 ? Math.sign(ball.vz) : Math.random() > .5 ? 1 : -1;
   // Only a square, controllable save gives the keeper a choice of palm.
   // Compare the likely follow-up lanes, including runners already moving in.
-  if (!punch && Math.abs(ball.z-gk.z) < .45 && Math.abs(ball.z) < 1.2 &&
-      Math.abs(ball.vz) < 3 && speed < 19 + 12*reflexes) {
+  if (punch || (Math.abs(ball.z-gk.z) < .45 && Math.abs(ball.z) < 1.2 &&
+      Math.abs(ball.vz) < 3 && speed < 19 + 12*reflexes)) {
     const laneRisk = (direction: number) => {
       let risk = 0;
       for (const p of opponents) {
@@ -824,13 +867,26 @@ export function parryBall(gk: Player, ball: Ball, reach = 1.5, punch = false, op
   ball.ownerId = null;
   ball.lastTouchId = gk.id;
   ball.lastTouchSide = gk.side;
+  gk.saveAction="palm";
+  gk.kickDuration=0;
+  if (punch) {
+    const offset=ball.z-gk.z;
+    const both=Math.abs(offset)<.62 && ball.y<2.45;
+    gk.saveAction=both ? "doublePunch" : "punch";
+    gk.saveSide=-away*Math.sign(offset || side);
+    const force=(8+6*gk.attrs.strength/100+2*reflexes)*(both ? 1 : .82);
+    ball.vx=away*force;
+    ball.vz=side*force*(both ? .52 : .84);
+    ball.vy=3.5+1.65*reflexes;
+    ball.spinX=.38;
+  }
   ball.parriedBy = punch ? null : gk.id;
   gk.keeperReset = 1.55;
   ball.spinY *= .23;
   // Better reflexes recover faster for a second save on the rebound.
   gk.kickTimer = clamp(0.48 - reflexes * 0.28, 0.14, 0.48);
   gk.handRelease = false;
-  if (!gk.keeperGrounded && (Math.abs(ball.z-gk.z) > .5 || ball.y > 1.85)) startDive(gk, side, DIVE_DURATION_FULL * (0.78 + (1 - reflexes) * 0.2));
+  if (!punch && !gk.keeperGrounded && (Math.abs(ball.z-gk.z) > .5 || ball.y > 1.85)) startDive(gk, side, DIVE_DURATION_FULL * (0.78 + (1 - reflexes) * 0.2));
 }
 
 export function updateGoalkeeper(
@@ -935,7 +991,7 @@ export function updateGoalkeeper(
       grip, accelMul: 1.2, speedMul: Math.min(1, Math.hypot(x, z)) * (sprint ? 1.35 : 1),
       facingHints: [{ dirX: ball.x - gk.x, dirZ: ball.z - gk.z, priority: 65 }],
     });
-  } else if (aim.rush && loose && inBoxEarly && !holdPlant && !opts?.corner) {
+  } else if (aim.rush && !aim.intercept && loose && inBoxEarly && !holdPlant && !opts?.corner && !opts?.cross) {
     // Commit onto the ball itself when claiming, not only the cover spot.
     const bx = ball.x + ball.vx * 0.1;
     const bz = ball.z + ball.vz * 0.1;
@@ -965,7 +1021,7 @@ export function updateGoalkeeper(
   const claimDist = gk.distTo(ball.x, ball.z);
   const inSix = inSixYardArea(ball.x, ball.z, gk.side, endsFlipped);
   const shotThreat =
-    !!opts?.incomingShot || (!opts?.corner && speed > 8 && Math.sign(ball.vx) === -gk.attackSign);
+    !!opts?.incomingShot || (!opts?.corner && !opts?.cross && speed > 8 && Math.sign(ball.vx) === -gk.attackSign);
   const teammateTouch = !!ball.lastTouchId && ball.lastTouchId !== gk.id && ball.lastTouchSide === gk.side;
   // Back-passes / teammate releases outside the six: leave them for the feet.
   // Inside the six the keeper may smother a bobble.
@@ -1006,6 +1062,8 @@ export function updateGoalkeeper(
     ? 1.55 + diving * 0.28
     : 2.85 + diving * 0.35 + handling * 0.2 + reflexes * 0.12;
   if (claimDist > catchRange || ball.y > maxY) return null;
+  if ((opts?.cross || opts?.corner) && !opts.incomingShot && ball.y>1.55 &&
+      Math.hypot(claimDist,ball.y-1.55*span)>1.24+.32*diving) return null;
 
   const canSmother = loose || ball.lastTouchSide !== gk.side || speed > 3.5;
   if (!canSmother && ball.ownerId && ball.ownerId !== gk.id) return null;
@@ -1014,20 +1072,42 @@ export function updateGoalkeeper(
   const lateral = ball.z - gk.z;
   const absLat = Math.abs(lateral);
   const liveShot = !!opts?.incomingShot;
+  // A fast low strike within a single lateral step can beat the hands.
+  // Deflect with the near boot while the other leg carries the weight.
+  if (liveShot && tracking && !gk.keeperGrounded && ball.y<.24+.18*reflexes &&
+      speed>14 && forward>-.07 && forward<.78 && absLat>.27 &&
+      absLat<(.55+.34*reflexes+.16*feet.agility)*feet.push && feet.turn<.5) {
+    const side=Math.sign(lateral);
+    gk.saveAction="foot";
+    gk.saveSide=-side*gk.attackSign;
+    gk.saveHeight=ball.y;
+    gk.keeperReset=1.25;
+    gk.kickDuration=0;
+    gk.kickTimer=.46-.15*reflexes;
+    gk.handRelease=false;
+    ball.vx=gk.attackSign*(3+speed*.21);
+    ball.vz=side*(5+speed*.25);
+    ball.vy=.65+speed*.046;
+    ball.spinX=ball.spinY=0;
+    ball.ownerId=null;
+    ball.lastTouchId=ball.parriedBy=gk.id;
+    ball.lastTouchSide=gk.side;
+    return "parry";
+  }
   const hotDrive = shotThreat && speed > 13.5 && absLat > 0.7;
-  const wantDive = !smother && !gk.keeperGrounded && absLat > 0.5 && (liveShot || hotDrive) && !softClaim;
+  const wantDive = (liveShot || !(opts?.cross || opts?.corner)) && !smother && !gk.keeperGrounded && absLat > 0.5 && (liveShot || hotDrive) && !softClaim;
   if (wantDive) {
     gk.vz = Math.sign(lateral) * Math.min(5.4, absLat * 3.6) * feet.push;
     startDive(gk, Math.sign(lateral) || 1, DIVE_DURATION_FULL * (0.82 + diving * 0.18 + reflexes * 0.1));
   }
 
-  const punch = preferKeeperPunch({
+  const punch = !liveShot && !gk.keeperGrounded && (preferKeeperPunch({
     ballY: ball.y,
     ballSpeed: speed,
     handling,
     inSix,
     traffic: opts?.traffic ?? 0,
-  });
+  }) || (ball.y>1.8 && (opts?.traffic ?? 0)>=2 && (speed>8 || ball.y>2.1)));
   // Prefer holding soft loose balls / six-yard claims over punching them away.
   const forceHold = softClaim && ball.y < 1.45 && (opts?.traffic ?? 0) < 2;
   const kind = forceHold
@@ -1042,11 +1122,6 @@ export function updateGoalkeeper(
   const fingertips = liveShot && !softClaim && extension > .35 && claimDist > catchRange*.86;
   if (!forceHold && (punch || fingertips || wrongFoot || kind !== "hold")) {
     parryBall(gk, ball, catchRange, punch && !liveShot, opts?.opponents);
-    // Crowded high crosses: punch further upfield.
-    if (punch && !liveShot && ball.y > 1.7) {
-      ball.vx += gk.attackSign * (2.5 + (1 - handling) * 2);
-      ball.vy = Math.max(ball.vy, 2.4 + (1 - handling) * 1.2);
-    }
     return "parry";
   }
   gk.keeperReset = 0;

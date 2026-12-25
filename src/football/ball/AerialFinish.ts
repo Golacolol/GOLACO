@@ -62,25 +62,27 @@ export function finishContact(p:Player,b:BallMotion,lead=0):FinishKind | undefin
 /** Follow the same flight as the match, including drag and the first bounce.
  * Plan against the plant point rather than chasing a ball after committing. */
 export function planFinish(p:Player, ball:BallMotion, players:Player[], manual:boolean,
-  allowOverhead:boolean, friction=1, wind=0) {
+  allowOverhead:boolean, friction=1, wind=0, special=false) {
   const dist=p.distTo(p.oppGoalX(),0);
   if (dist>(manual?31:21) || p.isGK || p.sentOff || p.sliding || p.prone ||
       p.kickTimer>0 || p.slideRecoverTimer>0 || p.ballControlLockout>0 ||
       p.jumpTimer>0 || p.jumpRecovery>0 || p.stumble>.15 || p.aerialFinish) return;
   const reversed=stance(p,ball).alignment<-.55;
-  if (reversed && (dist>13 || p.speed>5.4 || p.energy.value<.27 ||
+  const prepare=special && (!manual || allowOverhead);
+  const aerial=technique(p,true);
+  if (reversed && (dist>(prepare ? 12+4*aerial : 13) || p.speed>5.4 || p.energy.value<.27 ||
       (manual ? !allowOverhead : technique(p,true)<.74) || !overheadSpace(p,players))) return;
   const forecast=motionCopy(ball);
   const read=stat01(p.attrs.reactions??p.attrs.composure);
   let best: {kind:FinishKind; height:number; right:boolean; lead:number; cost:number}|undefined;
-  const frames=reversed ? 20 : Math.floor(6+4.8*read);
+  const frames=reversed ? (prepare ? Math.round(22+6*read) : 20) : Math.floor(6+4.8*read);
   for(let i=0;i<=frames;i++) {
     const lead=i/60;
     if (i) stepBall(forecast,1/60,friction,wind);
     const kind=finishContact(p,forecast,lead);
     if (!kind) continue;
     const overhead=kind==="overhead";
-    if (overhead && (lead<.22 || !overheadSpace(p,players,lead))) continue;
+    if (overhead && (lead<(prepare ? .235-.06*aerial : .22) || !overheadSpace(p,players,lead))) continue;
     const {forward,across}=stance(p,forecast,lead);
     const right=Math.abs(across)<.14 ? p.preferredFoot!=="L" : across>0;
     const cost=Math.hypot(forward-(overhead?.22:.53),across-(right?.16:-.16));
@@ -102,10 +104,14 @@ export function finishImpulse(p:Player,b:BallMotion,pose:FinishPose,charge:numbe
   const bounce=pose.kind==="half-volley" ? clamp(Math.abs((b.bounceAge??0)-.075)*3,0,.4) : 0;
   const early=clamp((age-.62)/.85,0,1);
   const late=clamp(1-pose.preparation/(overhead?.25:.115),0,1);
+  const special=overhead && pose.command?.creativeShot;
   const timing=.18*early+.17*late+.15*clamp(pose.time/.05,0,1);
+  // Reward a deliberate, well-timed bicycle kick at the player's natural reach.
+  const sweet=special ? clamp(1-Math.abs(charge-.42)*5,0,1)*
+    clamp(1-Math.abs(b.y/p.appearance.heightScale-1.55)*2,0,1)*skill : 0;
   const difficulty=weak+.3*stretch+.21*(1-shape)+.16*pressure+timing+bounce+
     (overhead?.19:.05)+.16*clamp(Math.abs(b.vy)/9,0,1);
-  const quality=clamp(.25+.64*skill+.16*balance+.1*p.energy.value-difficulty,.08,1);
+  const quality=clamp(.25+.64*skill+.16*balance+.1*p.energy.value+.14*sweet-difficulty,.08,1);
   const strike=timedStrike({charge,strength:p.attrs.shotPower,technique:skill*100,
     alignment:shape,energy:p.energy.value,pressure,keeperZ,aimZ,aimHeight:aimY},roll);
   const speed=strike.speed*(.72+.34*quality)*(overhead?.87:1);

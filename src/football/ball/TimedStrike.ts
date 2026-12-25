@@ -1,5 +1,7 @@
 import { clamp, stat01 } from "../../core/math";
 import { SHOT_LIMIT } from "../controls/ShotCharge";
+import type { Player } from "../players/Player";
+import type { PlayerAttributes } from "../../data/schema";
 import { GOAL_WIDTH } from "../constants";
 
 /** Lateral spread in metres for AI penalties, using normalised ratings. */
@@ -70,4 +72,30 @@ export function firstTimeContact(side: number, preferred: "L" | "R" | undefined,
   const control = 1-difficulty*(1-.55*stat01(technique));
   const redirect = clamp((Math.abs(across)-3)/11,0,1)*(1-volley);
   return { right, control, redirect, volley };
+}
+
+/** Inside-foot placement trades pace for bend. An awkward plant or a
+ * rushed weak-foot release loses accuracy before the 50% cutoff. */
+export function finesseProfile(a:PlayerAttributes, alignment:number,
+  strain:number, pressure:number, energy:number, charge:number, preferred:"L"|"R"|undefined, right:boolean) {
+  const touch=stat01(.45*a.finishing+.25*a.control+.2*a.composure+.1*a.shooting);
+  const weak=preferred && (preferred==="R")!==right ? .15 : 0;
+  const timing=clamp(1-5*Math.abs(charge-.44),0,1);
+  const quality=clamp(.5*touch+.25*alignment+.15*timing+.1*energy-.23*strain-.16*pressure-weak,0,1);
+  return {curl:.32+.93*quality,spread:1.24-.72*quality,pace:.81+.15*quality};
+}
+
+/** Pick a Special release only when it improves the angle or beats a rush. */
+export function chooseSpecialFinish(p:Player, keeper:Player, pressure:number, alignment:number) {
+  const distance=p.distTo(p.oppGoalX(),0);
+  if (distance<7 || distance>23 || pressure>.68 || alignment<.58 ||
+      keeper.keeperGrounded || p.energy.value<.2) return null;
+  const a=p.attrs;
+  const skill=stat01(.4*a.finishing+.25*a.control+.2*a.composure+.15*a.vision);
+  const depth=(p.oppGoalX()-keeper.x)*p.attackSign;
+  if (depth>5.4 && depth<distance-2 && distance<18 && skill>.63 && Math.abs(p.z)<8)
+    return {charge:.2+.045*skill,aim:-Math.sign(keeper.z || p.z || 1)*.36};
+  const angle=Math.abs(p.z)/distance;
+  if (angle<.19 || angle>.82 || skill+.16*alignment-.19*pressure<.78) return null;
+  return {charge:.38+.095*skill,aim:-Math.sign(Math.abs(keeper.z)>.85 ? keeper.z : p.z)*.88};
 }

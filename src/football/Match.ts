@@ -8,7 +8,7 @@ import { kickingRight, strikeSetup } from "./players/KickTechnique";
 import { OpeningCrests } from "./pitch/OpeningCrests";
 import { SIMULATION_IDLE_SECONDS } from "./SimulationControl";
 import { UserReceive, firstTimeAccuracy } from "./controls/UserReceive";
-import { creativeFinish, penaltyScatter, timedStrike, strikeHeight, firstTimeContact } from "./ball/TimedStrike";
+import { chooseSpecialFinish, finesseProfile, creativeFinish, penaltyScatter, timedStrike, strikeHeight, firstTimeContact } from "./ball/TimedStrike";
 import { SHOT_PEAK, SHOT_CANCEL, shotPower } from "./controls/ShotCharge";
 import { stepEndLine } from "./stadium/EndLine";
 import { planBallReturn, stepBallReturn, type BallReturn } from "./stadium/CrowdReturn";
@@ -1577,8 +1577,12 @@ export class Match {
     const steering = manualKeeper && !charge
       ? { x: intent.moveX, z: intent.moveZ, sprint: intent.sprint, grip: this.env.playerGripMultiplier }
       : undefined;
+    const liveCross=!!this.longPassLanding?.cross && this.incomingAerial &&
+      !this.incomingShot && this.ball.bounceAge===Infinity && (this.ball.vy>0 || this.ball.y>.65);
     const homeSave = receivingKeeper === this.home.gk() ? null : updateGoalkeeper(this.home.gk(), this.ball, dt, this.tuning.keeperReactionMultiplier, {
       ...gkOpts.home,
+      defenders:this.home.players,
+      cross:liveCross && this.ball.lastTouchSide==="away",
       manualCharge: charge && this.userSide === "home",
       steering: this.userSide === "home" ? steering : undefined,
       opponents: this.away.players,
@@ -1591,6 +1595,8 @@ export class Match {
     });
     const awaySave = receivingKeeper === this.away.gk() ? null : updateGoalkeeper(this.away.gk(), this.ball, dt, this.tuning.keeperReactionMultiplier, {
       ...gkOpts.away,
+      defenders:this.away.players,
+      cross:liveCross && this.ball.lastTouchSide==="home",
       manualCharge: charge && this.userSide === "away",
       steering: this.userSide === "away" ? steering : undefined,
       opponents: this.home.players,
@@ -1919,15 +1925,19 @@ export class Match {
         if (manual && !(command?.shoot || command?.shootHeld || command?.shootPressed)) continue;
         // A deliberate Shoot hold works on keyboard and gamepad as well as touch.
         const allowOverhead=!!command && (command.creativeShot || command.shootHold>=.16);
+        const aiSpecial=!manual && p.distTo(p.oppGoalX(),0)<16 && p.attrs.finishing>=72;
         const plan=planFinish(p,ball,this.allPlayers(),manual,allowOverhead,
-          this.tuning.ballFrictionMultiplier,this.env.windZ);
+          this.tuning.ballFrictionMultiplier,this.env.windZ,aiSpecial || !!command?.creativeShot);
         if (!plan) continue;
         const overhead=plan.kind==="overhead";
         const recovery=overhead ? 1.12-.26*stat01(p.attrs.agility??p.attrs.pace)
           : .47-.12*stat01(p.attrs.balance??p.attrs.strength);
         p.aerialFinish={kind:plan.kind,right:plan.right,height:plan.height,time:-plan.lead,
           preparation:plan.lead,recovery,source:ball.lastTouchId,resolved:false,
-          runX:p.vx,runZ:p.vz,command:command ? Object.assign(new InputIntent(),command) : undefined};
+          runX:p.vx,runZ:p.vz,command:command ? Object.assign(new InputIntent(),command) :
+            overhead && aiSpecial ? Object.assign(new InputIntent(),{shoot:true,creativeShot:true,
+              shootHold:SHOT_PEAK*(.33+.13*stat01(p.attrs.finishing)),aimX:-Math.sign(this.opponentsOf(p).find(q=>q.isGK)?.z || p.z || 1)*.7,
+              independentAim:true}) : undefined};
         p.kickTimer=plan.lead+recovery;
         p.kickDuration=0;
         p.kickSwingRight=plan.right;
@@ -3395,7 +3405,14 @@ export class Match {
         }
       } else {
         fakeBase.shootHold = action === "LONG_SHOT" ? 1.05 : isStriker(passer) ? 0.85 : 0.7;
-        this.executeShot(passer, fakeBase, action === "LONG_SHOT", false, aiAim.bodyAlignment);
+        const special = action==="SHOT" && gk && this.ball.y<.9
+          ? chooseSpecialFinish(passer,gk,this.pressure,aiAim.bodyAlignment) : null;
+        if (special) {
+          fakeBase.creativeShot=true;
+          fakeBase.shootHold=special.charge*SHOT_PEAK;
+          fakeBase.aimX=special.aim;
+        }
+        this.executeShot(passer, fakeBase, action === "LONG_SHOT", !!special, aiAim.bodyAlignment);
         return;
       }
     }
@@ -4051,7 +4068,15 @@ export class Match {
     const creative = intent.creativeShot && release?.kind === "clean"
       ? creativeFinish(hold01, distGoal, aim.x, this.opponentsOf(passer).find(p=>p.isGK)?.z ?? 0, passer.z)
       : null;
+    const finesse = creative && creative.lift===null && setup
+      ? finesseProfile(passer.attrs,alignment,setup.strain,this.pressure,passer.energy.value,
+          hold01,passer.preferredFoot,right) : null;
     if (creative) result.power = Math.min(result.power, creative.speed);
+    if (finesse) {
+      result.dx *= finesse.spread;
+      result.dy *= finesse.spread;
+      result.power *= finesse.pace;
+    }
     const targetZ = late ? release.z : (creative?.z ?? aim.x) + result.dx;
     const targetY = late ? release.height : release
       ? (creative?.height ?? release.height) + result.dy * (.08 + .55*release.effort)
@@ -4079,7 +4104,8 @@ export class Match {
     this.recordOffsidePhase(passer);
     passer.kickSwingRight = right;
     const effort=release?.effort ?? clamp(power/30,.3,1);
-    passer.strike(setup ? (.29+.105*effort)*setup.recovery : .36, "shot", effort,setup);
+    passer.strike(setup ? (.29+.105*effort)*setup.recovery : .36, "shot", effort,
+      finesse && setup ? {...setup, finesse:true} : setup);
     passer.firstTouchTimer = Math.max(passer.firstTouchTimer, 0.1);
     this.shotTarget = null;
     this.stats.shots += 1;
@@ -4097,7 +4123,8 @@ export class Match {
     this.pendingPassFrom = null;
     if (!isHeader) {
       const technique = stat01(placed ? passer.attrs.finishing : passer.attrs.longShots);
-      const spin = (creative ? creative.lift ? .12 : 1.1 : placed ? .86 : .62)*technique*clamp((dist-6)/13,0,1);
+      const spin = finesse ? finesse.curl*clamp((dist-4)/8,0,1)
+        : (creative ? .12 : placed ? .86 : .62)*technique*clamp((dist-6)/13,0,1);
       shapeFlight(this.ball,(right ? 1 : -1)*spin,dist);
     }
     this.shotKind = isHeader ? "header" : "open";

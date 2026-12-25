@@ -7,7 +7,7 @@ export class KeyboardControls {
 
   /** Keep a presentation skip from becoming a kick or skipping the celebration. */
   consumePresentationKeys() {
-    for (const key of ["Enter",this.bindings.pass,this.bindings.shoot]) {
+    for (const key of ["Enter",this.bindings.pass,this.bindings.shoot,this.bindings.special]) {
       if (this.keys.delete(key)) this.consumed.add(key);
     }
     this.passLatch = this.shootLatch = false;
@@ -15,6 +15,7 @@ export class KeyboardControls {
   private quickLatch = 0;
   private passLatch = false;
   private shootLatch = false;
+  private specialLatch = false;
   private throughLatch = false;
   private chipLatch = false;
   private switchLatch = false;
@@ -115,7 +116,10 @@ export class KeyboardControls {
     intent.keeperCharge = this.held(b.keeperCharge);
     intent.secondaryPressHeld = this.held(b.secondaryPress);
 
-    const shootKey = this.held(b.shoot);
+    const special = this.held(b.special);
+    const shootKey = this.held(b.shoot) || special;
+    if (special || (!shootKey && this.shootLatch && this.specialLatch)) intent.creativeShot = true;
+    this.specialLatch = special;
     if (shootKey && !this.shootLatch) intent.shootPressed = true;
     if (shootKey) {
       intent.shootHeld = true;

@@ -273,10 +273,10 @@ function strikePose(p,r,kind,effort,progress,loading){
   const strain=setup?.strain??0
   const turn=setup?.turn??0
   const placed=setup?.placed
-  const sweep=setup?.service==='cross' ? 1-strain*.45 : 0
+  const sweep=setup?.finesse ? .78 : setup?.service==='cross' ? 1-strain*.45 : 0
   const square=setup?.service==='cutback'
   const arc=(1+.18*style-.13*weak)*(placed?.76:1)*(1-.16*strain)
-  const open=square ? .98 : placed?.62:kind==='shot'?.09+.055*placement:kind==='loft'?.39-.09*delivery:.88-.11*delivery
+  const open=setup?.finesse ? .82 : square ? .98 : placed?.62:kind==='shot'?.09+.055*placement:kind==='loft'?.39-.09*delivery:.88-.11*delivery
   const pass=kind==='pass', loft=kind==='loft', side=right?1:-1
   const t=progress
   const weight=loading ? fr.smoothstep(effort,0,.38) : 1-fr.smoothstep(t,.48,1)
@@ -640,6 +640,34 @@ export function applyStudioMotion(p,r,dt){
   // hands, leaving the legs free to take recovery steps.
   if(p.isGK && p.keeperReset>0 && p.kickTimer>0 && !p.kickDuration && !p.handRelease){
     const push=easePhase(p.kickTimer,0,.16)
+    if(p.saveAction==='foot'){
+      const side=p.saveSide, spread=easePhase(p.kickTimer,0,.25)
+      r.bodyRoot.position.y=-.155*spread
+      r.bodyRoot.position.x=-side*.07*spread
+      r.torso.rotation.set(.19+.2*spread,0,side*.16*spread)
+      for(const s of [-1,1]){
+        const name=s<0?'left':'right', block=s===side
+        r[name+'Leg'].rotation.set(-(block?.57:.48)*spread,0,s*(block?.66:.17)*spread)
+        r[name+'Calf'].rotation.x=(block?.14:1.04)*spread
+        r[name+'Arm'].rotation.set(-.46,0,s*(.38+.55*spread))
+        ankle(r[name+'Calf']).rotation.y=s*(block?.92:.21)*spread
+      }
+      return
+    }
+    if(p.saveAction==='punch' || p.saveAction==='doublePunch'){
+      const both=p.saveAction==='doublePunch', extend=easePhase(p.kickTimer,0,.2)
+      const lift=easePhase(p.saveHeight,1.55,2.65)
+      r.bodyRoot.position.y=.22*lift*extend
+      r.torso.rotation.set(.18-.31*lift*extend,both?0:-.32*p.saveSide*extend,0)
+      for(const s of [-1,1]){
+        const name=s<0?'left':'right', strike=both || s===p.saveSide
+        r[name+'Arm'].rotation.set(-.46-(strike?1.16+.96*lift:.21)*extend,0,s*(both?.08:.49))
+        r[name+'Fore'].rotation.x=-.85+(strike?.8:.12)*extend
+        r[name+'Leg'].rotation.x=-.26*extend
+        r[name+'Calf'].rotation.x=.48*extend
+      }
+      return
+    }
     const high=easePhase(p.saveHeight,.2,2.15)
     for(const s of [-1,1]){
       const arm=s<0?r.leftArm:r.rightArm, fore=s<0?r.leftFore:r.rightFore

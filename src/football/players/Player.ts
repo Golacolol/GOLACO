@@ -133,6 +133,8 @@ export class Player {
   shieldTime = 0;
   shieldCooldown = 0;
   keeperReset = 0;
+  saveAction: "palm" | "punch" | "doublePunch" | "foot" = "palm";
+  saveSide = 1;
   cornerRally?: { elapsed: number; target: Player | undefined; flank: number };
   slideStartDistance = 0;
   slideFoot = 1;

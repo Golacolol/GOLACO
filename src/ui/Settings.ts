@@ -25,6 +25,7 @@ const BIND_ORDER: BindAction[] = [
   "quickBack",
   "quickForward",
   "shoot",
+  "special",
   "through",
   "chip",
   "cross",

@@ -348,3 +348,24 @@ it.each([-1,1])("widens the planted stance and braces the near arm on side %i",s
   expect(side*r.head.rotation.y).toBeGreaterThan(.1);
   expect(r.bodyRoot.position.y).toBeGreaterThan(-.2);
 });
+
+it("extends the blocking boot or punching gloves while staying upright",()=>{
+  const keeper=kitPlayer(true,"#123456");
+  const rig=keeper.mesh!.userData.rig;
+  keeper.keeperReset=1.2;
+  keeper.kickTimer=.3;
+  keeper.saveSide=1;
+  keeper.saveAction="foot";
+  updatePlayerAnimation(keeper,1/60,0);
+  expect(rig.rightLeg.rotation.z).toBeGreaterThan(.5);
+  expect(rig.leftCalf.rotation.x).toBeGreaterThan(rig.rightCalf.rotation.x);
+  keeper.saveAction="punch";
+  keeper.saveHeight=2.3;
+  updatePlayerAnimation(keeper,1/60,1);
+  expect(rig.rightArm.rotation.x).toBeLessThan(-2);
+  expect(rig.leftArm.rotation.x).toBeGreaterThan(-1);
+  keeper.saveAction="doublePunch";
+  updatePlayerAnimation(keeper,1/60,2);
+  expect(rig.leftArm.rotation.x).toBeCloseTo(rig.rightArm.rotation.x);
+  expect(rig.leftArm.rotation.x).toBeLessThan(-2);
+});

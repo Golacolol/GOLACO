@@ -1047,3 +1047,47 @@ it.each(["home","away"] as const)("resets the %s keeper when a striker cuts acro
   expect(Math.abs(k.z)).toBeLessThan(1.6);
   expect(goalkeeperTarget(k,b,1,{...opts,manualCharge:true}).rush).toBe(true);
 });
+
+it.each(["home","away"] as const)("sweeps a winnable %s loose ball but respects a closer runner",side=>{
+  const k=gk(side), dir=k.attackSign, goal=k.ownGoalX();
+  k.x=goal+5*dir;
+  const other=side==="home"?"away":"home";
+  const b=Object.assign(new Ball(),{x:goal+17*dir,z:2,y:.11,vx:-3*dir,lastTouchSide:other,lastTouchId:"9"});
+  const runner=outfield("9",other,goal+32*dir,3,"ST");
+  const aim=goalkeeperTarget(k,b,1,{opponents:[runner]});
+  expect(aim.rush).toBe(true);
+  expect((aim.x-goal)*dir).toBeGreaterThan(10);
+  expect((aim.x-goal)*dir).toBeLessThanOrEqual(16);
+  runner.x=b.x;
+  expect(goalkeeperTarget(k,b,1,{opponents:[runner]}).rush).toBe(false);
+  expect(goalkeeperTarget(k,b,1,{opponents:[],defenders:[runner]}).rush).toBe(false);
+});
+
+it.each([-.53,.53])("uses the near boot on a hard low shot at offset %s",z=>{
+  const k=gk();
+  const b=Object.assign(new Ball(),{x:k.x+.36,z,y:.19,vx:-23,lastTouchSide:"away" as const});
+  expect(updateGoalkeeper(k,b,1/60,1,{incomingShot:true})).toBe("parry");
+  expect(k.saveAction).toBe("foot");
+  expect(k.diveTimer).toBe(0);
+  expect(b.vx).toBeGreaterThan(0);
+  expect(b.vz*z).toBeGreaterThan(0);
+  expect(b.ownerId).toBeNull();
+});
+
+it.each([.18,.83])("punches a contested high cross at offset %s without diving",z=>{
+  const k=gk();
+  const b=Object.assign(new Ball(),{x:k.x+.24,z,y:2.18,vx:-2,vy:-2,vz:9,lastTouchSide:"away" as const});
+  expect(updateGoalkeeper(k,b,1/60,1,{traffic:3,corner:true})).toBe("parry");
+  expect(k.saveAction).toBe(z<.6?"doublePunch":"punch");
+  expect(k.diveTimer).toBe(0);
+  expect(b.vx).toBeGreaterThan(9);
+  expect(b.vy).toBeGreaterThan(3);
+});
+
+it("holds a covering position for a distant midfield pass",()=>{
+  const k=gk();
+  const b=Object.assign(new Ball(),{x:k.ownGoalX()+36,z:4,vx:-6,lastTouchSide:"away" as const});
+  const aim=goalkeeperTarget(k,b,1,{opponents:[]});
+  expect(aim.rush).toBe(false);
+  expect(aim.x-k.ownGoalX()).toBeLessThan(6);
+});

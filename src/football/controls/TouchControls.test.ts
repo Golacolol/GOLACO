@@ -211,7 +211,8 @@ describe("mobile match controls", () => {
     touch.sync(true, false, true);
     const swap = key("switch"), cross = key("creative");
     expect(swap.textContent).toBe("Swap");
-    expect(cross.textContent).toContain("Back");
+    expect(cross.textContent).toContain("Special");
+    expect(cross.getAttribute("aria-label")).toContain("pass back");
     pointer(swap, "pointerdown", 1);
     expect(frame().switchPlayer).toBe(true);
     expect(frame().switchPlayer).toBe(false);

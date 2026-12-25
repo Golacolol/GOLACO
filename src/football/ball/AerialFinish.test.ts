@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { chooseSpecialFinish, finesseProfile } from "./TimedStrike";
 import { Player } from "../players/Player";
 import { Ball } from "./Ball";
 import { kickBall, motionCopy, stepBall } from "./BallPhysics";
@@ -66,4 +67,30 @@ describe("aerial finishing",()=>{
     p.facing+=1;
     expect(contact(p).quality).toBeLessThan(clean.quality);
   });
+});
+
+it("uses the Special preparation window for a difficult descending delivery",()=>{
+  const p=forward(), b=new Ball();
+  p.facing=-Math.PI/2;
+  Object.assign(b,{x:p.x-.18,z:4.1,y:3.5,vy:-1,vz:-9});
+  expect(planFinish(p,b,[p],true,true)).toBeUndefined();
+  expect(planFinish(p,b,[p],true,true,1,0,true)?.kind).toBe("overhead");
+  expect(planFinish(p,b,[p],false,false,1,0,true)?.kind).toBe("overhead");
+  expect(planFinish(p,b,[p,forward()],true,true,1,0,true)).toBeUndefined();
+});
+
+it("chooses finesse across goal, a chip over a rush and an ordinary shot under pressure",()=>{
+  const p=forward(), k=forward();
+  k.x=p.oppGoalX()-1;
+  p.z=5;
+  const finesse=chooseSpecialFinish(p,k,.15,.92);
+  expect(finesse?.aim).toBeLessThan(0);
+  expect(finesse?.charge).toBeGreaterThan(.25);
+  k.x=p.oppGoalX()-6;
+  expect(chooseSpecialFinish(p,k,.15,.92)?.charge).toBeLessThan(.25);
+  expect(chooseSpecialFinish(p,k,.85,.92)).toBeNull();
+  const good=finesseProfile(p.attrs,.95,.05,.1,.95,.44,"R",true);
+  const forced=finesseProfile(p.attrs,.55,.5,.6,.6,.29,"R",false);
+  expect(good.curl).toBeGreaterThan(forced.curl);
+  expect(good.spread).toBeLessThan(forced.spread);
 });

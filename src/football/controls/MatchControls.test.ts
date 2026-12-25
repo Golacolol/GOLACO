@@ -23,6 +23,16 @@ describe("live match input", () => {
     expect(manager.update(1/60).skip).toBe(true);
   });
 
+  it("retains Special on release and clears it before the next shot",()=>{
+    manager=new InputManager();
+    window.dispatchEvent(new KeyboardEvent("keydown",{code:"KeyL"}));
+    expect(manager.update(.2)).toMatchObject({shootHeld:true,creativeShot:true});
+    window.dispatchEvent(new KeyboardEvent("keyup",{code:"KeyL"}));
+    expect(manager.update(.01)).toMatchObject({shoot:true,creativeShot:true});
+    window.dispatchEvent(new KeyboardEvent("keydown",{code:"KeyX"}));
+    expect(manager.update(.01)).toMatchObject({shootHeld:true,creativeShot:false});
+  });
+
   it("consumes Space through release when skipping a collection", () => {
     manager = new InputManager();
     window.dispatchEvent(new KeyboardEvent("keydown", {code:"Space"}));

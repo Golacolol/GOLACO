@@ -7,6 +7,7 @@ export type BindAction =
   | "quickForward"
   | "pass"
   | "shoot"
+  | "special"
   | "through"
   | "chip"
   | "cross"
@@ -36,6 +37,7 @@ export const BIND_LABELS: Record<BindAction, string> = {
   quickForward: "Quick pass forward",
   pass: "Pass / Press (hold)",
   shoot: "Shoot",
+  special: "Special finish",
   through: "Through ball",
   chip: "Chip / lofted pass",
   cross: "Cross",
@@ -64,6 +66,7 @@ export const DEFAULT_KEY_BINDINGS: KeyBindings = {
   quickBack: "KeyJ",
   quickForward: "KeyK",
   shoot: "KeyX",
+  special: "KeyL",
   through: "ShiftLeft",
   chip: "KeyN",
   cross: "KeyC",
@@ -85,6 +88,9 @@ export const DEFAULT_KEY_BINDINGS: KeyBindings = {
 
 export function mergeKeyBindings(partial?: Partial<KeyBindings> | null): KeyBindings {
   const bindings = { ...DEFAULT_KEY_BINDINGS, ...(partial ?? {}) };
+  if (!partial?.special && Object.values(partial ?? {}).includes(bindings.special)) {
+    bindings.special=["KeyL","KeyM","BracketLeft","BracketRight"].find(k=>!Object.values(bindings).includes(k)) ?? "Semicolon";
+  }
   // Migrate saved F bindings without displacing a user's existing N binding.
   for (const action of Object.keys(bindings) as BindAction[]) {
     if (bindings[action] !== "KeyF") continue;
@@ -114,6 +120,7 @@ export function controlsLegend(bindings: KeyBindings): string {
     `${codeLabel(b.pass)} pass/press`,
     `${codeLabel(b.quickBack)}/${codeLabel(b.quickForward)} pass back/forward`,
     `${codeLabel(b.shoot)} shoot`,
+    `${codeLabel(b.special)} special`,
     `${codeLabel(b.cross)} cross`,
     `${codeLabel(b.through)} through`,
     `${codeLabel(b.chip)} chip`,
