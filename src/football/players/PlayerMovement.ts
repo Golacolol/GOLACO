@@ -2,7 +2,7 @@ import { skillPhase, skillContact } from "./SkillMove";
 import { jockeyStep } from "./DefensiveFootwork";
 import { plantStep } from "./Footwork";
 import { shoulderImpact } from "./Duel";
-import { braceStrength, shielding } from "./Shield";
+import { braceStrength, shielding, shoulderBase } from "./Shield";
 import { clamp, normalize2, stat01 } from "../../core/math";
 import { HALF_LENGTH, HALF_WIDTH, SPEED_BURST_DRAIN, SPEED_BURST_SPEED_MUL } from "../constants";
 import { applyFacingHints, moveFacingHint, type FacingHint } from "./FacingControl";
@@ -118,7 +118,7 @@ export function movePlayer(
   let max = hasIntent
     ? topSpeedFromPace(pace, player.sprinting, player.jockeying, extras?.hasBall && player.jockeying)
     : 3.8 + stat01(pace) * 1.8;
-  const unsteady = player.stumbleWeight * player.stumble / player.stumbleDuration;
+  const unsteady = player.stumbleWeight;
   max *= player.energy.speedMultiplier * (1-.32*unsteady);
   if (player.isGK) max *= 0.92;
   max *= extras?.speedMul ?? 1;
@@ -203,6 +203,11 @@ export function movePlayer(
   if (player.jumpRecovery>0 && !player.isGK) {
     const load=clamp(player.jumpRecovery/.18,0,1);
     response*=1-load*(.18+.27*(1-stat01(balance))+.19*Math.max(0,-dot));
+  }
+  if(unsteady && hasIntent) {
+    // Fighting back into the hit is slower until the recovery step lands.
+    const against=(intent.x*Math.cos(player.facing)-intent.z*Math.sin(player.facing))*player.stumbleSide;
+    response*=1-.48*unsteady*Math.max(0,against);
   }
   const blend = 1 - Math.exp(-response * dt);
   const drive = skill ? 1 : plantStep(player, dt, intent.x, intent.z, dot, extras?.grip ?? 1,closeCarry && hasIntent);
@@ -332,8 +337,9 @@ export function contactResistance(p: Player, nx: number, nz: number, duel=true):
   if (!duel) return base*size*(.89+.11*p.energy.value);
   const lateral=Math.abs(nx*Math.cos(p.facing)-nz*Math.sin(p.facing));
   const committed=p.kickTimer>0 || p.jumpTimer>0 || !!p.skillMove;
-  const grounded=committed ? .81 : 1+.1*lateral*balance*clamp(1-p.speed/8,0,1);
-  const recovery=1-.32*p.stumbleWeight*p.stumble/p.stumbleDuration;
+  const stance=shoulderBase(p,nx*Math.cos(p.facing)-nz*Math.sin(p.facing));
+  const grounded=committed ? .81 : 1+.1*lateral*balance*clamp(1-p.speed/8,0,1)+.14*stance;
+  const recovery=1-.32*p.stumbleWeight;
   return base*size*(.84+.16*p.energy.value)*grounded*recovery*(1+.48*braceStrength(p,nx,nz));
 }
 
@@ -352,7 +358,7 @@ export function separatePlayers(players: Player[], live = false): void {
         const nz = d > 0.001 ? dz / d : 0;
         // Keep loose-ball and teammate separation independent of shielding technique.
         const duel=live && a.side!==b.side && (a.hasBall || b.hasBall) && !a.isGK && !b.isGK &&
-          !a.sliding && !b.sliding && !a.slideRecoverTimer && !b.slideRecoverTimer && a.y<.12 && b.y<.12;
+          !a.sliding && !b.sliding && !a.prone && !b.prone && !a.getUpTimer && !b.getUpTimer && !a.slideRecoverTimer && !b.slideRecoverTimer && a.y<.12 && b.y<.12;
         const aMass = contactResistance(a,nx,nz,duel);
         const bMass = contactResistance(b,-nx,-nz,duel);
         const total = aMass + bMass;
@@ -371,8 +377,9 @@ export function separatePlayers(players: Player[], live = false): void {
           if (duel && closing>1.2) {
             // Resolve both impacts from the same pre-contact velocities.
             const incomingA=a.vx*nx+a.vz*nz, incomingB=-b.vx*nx-b.vz*nz;
-            shoulderImpact(a,b,nx,nz,closing,bMass/aMass,incomingB);
-            shoulderImpact(b,a,-nx,-nz,closing,aMass/bMass,incomingA);
+            const speed=Math.max(a.speed,b.speed);
+            shoulderImpact(a,b,nx,nz,closing,bMass/aMass,incomingB,speed);
+            shoulderImpact(b,a,-nx,-nz,closing,aMass/bMass,incomingA,speed);
           }
           a.vx -= nx * impulse * bMass;
           a.vz -= nz * impulse * bMass;

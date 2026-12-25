@@ -1,6 +1,7 @@
+import { shieldSet } from "./Shield";
 import { defensiveStance } from "./DefensiveFootwork";
 import { shirtFonts, type ShirtPrint } from "./ShirtPrint";
-import { applyStudioMotion, fitStudioRig } from "./StudioMotion";
+import { applyStudioMotion, fitStudioRig, plantBalanceStep } from "./StudioMotion";
 import { contrastingKitText } from "../../ui/kitContrast";
 import { paintFabric } from "./ShirtFabric";
 import { kitGeometry as geo } from "./FootballerGeometry";
@@ -1099,14 +1100,20 @@ export function updatePlayerAnimation(player: Player, dt: number, time: number, 
     if(player.hasBall && player.jockeying && !player.skillMove && !player.stumble) {
       const side=player.shieldSide;
       const nearLeg=side>0 ? rig.rightLeg : rig.leftLeg;
-      nearLeg.rotation.z+=side*.17*Math.min(1,player.shieldTime/.18);
+      const brace=shieldSet(player);
+      nearLeg.rotation.z+=side*.17*brace;
+      rig.bodyRoot.position.x+=side*.036*brace;
+      rig.torso.rotation.z-=side*.105*brace;
+      rig[side>0?"leftArm":"rightArm"].rotation.x-=.27*brace;
       rig.head.rotation.y+=side*.24;
     }
     if (player.stumble > 0) {
-      const t = 1-player.stumble/player.stumbleDuration;
+      const phase=1-player.stumble/player.stumbleDuration;
+      const catchAt=player.catchPhase;
+      const t=phase<catchAt ? .36*phase/catchAt : .36+.64*(phase-catchAt)/(1-catchAt);
       // Catch the weight with a short step, then counter-rotate back over the hips.
-      const load = Math.sin(Math.PI*t)*player.stumbleWeight;
-      const sway = Math.sin(2*Math.PI*t)*player.stumbleWeight;
+      const load = Math.sin(Math.PI*t)*player.stumblePeak;
+      const sway = Math.sin(2*Math.PI*t)*player.stumblePeak;
       const side = player.stumbleSide;
       rig.torso.rotation.x += .53*load;
       rig.torso.rotation.z += side*.31*sway;
@@ -1118,13 +1125,16 @@ export function updatePlayerAnimation(player: Player, dt: number, time: number, 
       leg.rotation.x -= .32*load;
       knee.rotation.x += .46*load;
       // Step wide on the first beat, then bring the opposite foot under the hips.
-      const catchStep=Math.sin(Math.PI*Math.min(1,t*1.85))*player.stumbleWeight;
+      const catchStep=Math.sin(Math.PI*Math.min(1,t*1.85))*player.stumblePeak;
       leg.rotation.z-=side*.36*catchStep;
       const trailing=side>0 ? rig.rightLeg : rig.leftLeg;
       trailing.rotation.x-=.32*Math.max(0,-sway);
       rig.bodyRoot.position.x-=side*.085*catchStep;
       rig.head.rotation.z-=.18*sway*side;
-      rig.bodyRoot.position.y -= .04*load;
+      rig.bodyRoot.position.y -= .064*load;
+      rig.torso.rotation.y+=side*.24*sway;
+      rig[side>0?"leftArm":"rightArm"].rotation.x-=.53*catchStep;
+      plantBalanceStep(player,rig);
     }
     if (player.pressPose && player.pressPose.carrying===player.hasBall && !player.stumble &&
         !player.reachTime && !player.getUpTimer && !player.bodyTouch && !player.windUp &&
@@ -1746,9 +1756,9 @@ function animateTarget(player: Player, dt: number, _time: number): void {
     });
   }
 
-  if (player.hasBall && Math.abs(player.shieldSide) > .02) {
+  if (player.hasBall && !player.stumble && !player.skillMove && Math.abs(player.shieldSide) > .02) {
     const shoulder = player.shieldSide;
-    const set=Math.min(1,player.shieldTime/.18)*Math.abs(shoulder);
+    const set=shieldSet(player);
     const arm=shoulder>0 ? rig.rightArm : rig.leftArm;
     const fore=shoulder>0 ? rig.rightFore : rig.leftFore;
     const nearLeg=shoulder>0 ? rig.rightLeg : rig.leftLeg;

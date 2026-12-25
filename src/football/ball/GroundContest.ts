@@ -1,6 +1,6 @@
 import { looseBallRead } from "../players/LooseBallRead";
 import { challengeStep, pokeTiming } from "../players/DefensiveFootwork";
-import { braceStrength } from "../players/Shield";
+import { ballProtection } from "../players/Shield";
 import { clamp, normalize2, stat01 } from "../../core/math";
 import type { Ball } from "./Ball";
 import type { Player } from "../players/Player";
@@ -173,8 +173,7 @@ export function tryDefenderDisturbance(
     // A heavy touch exposes the ball, but cannot lengthen a defender's leg.
     if (step.forward < -.22 || dist > .73+.37*step.ready+.27*dash) continue;
     const toCarrier = def.distTo(carrier.x, carrier.z);
-    const gap=Math.max(.001,toCarrier);
-    const brace=braceStrength(carrier,(def.x-carrier.x)/gap,(def.z-carrier.z)/gap);
+    const brace=ballProtection(carrier,def,ball);
     // The defender cannot reach through the carrier's planted body.
     const bx = ball.x - def.x, bz = ball.z - def.z;
     const along = ((carrier.x - def.x) * bx + (carrier.z - def.z) * bz) / Math.max(.001, dist * dist);

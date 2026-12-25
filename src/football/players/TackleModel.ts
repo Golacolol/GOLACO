@@ -1,3 +1,4 @@
+import { ballProtection } from "./Shield";
 import { clamp, boundedNoise, normalize2, stat01 } from "../../core/math";
 import { HALF_LENGTH } from "../constants";
 import type { Player } from "../players/Player";
@@ -170,7 +171,7 @@ export function buildTackleContext(
     attackerComposure: attacker.attrs.composure,
     attackerSpeed: attacker.speed,
     pressure,
-    ballExposure: exposure,
+    ballExposure: clamp(exposure*(1-.8*ballProtection(attacker,defender,ball))+.28*attacker.stumbleWeight,0,1),
     timed,
     slideSpeed,
     timingQuality: slideTimingQuality(Math.min(dist, ballDistance)),

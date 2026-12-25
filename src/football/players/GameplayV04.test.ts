@@ -1,5 +1,6 @@
 import { watchBall, challengeStep, pokeTiming, slideLine } from "./DefensiveFootwork";
-import { chasePull, tickDuel, updatePressPoses } from "./Duel";
+import { ballProtection, shieldSet } from "./Shield";
+import { stagger, chasePull, tickDuel, updatePressPoses } from "./Duel";
 import { kickingRight, prepareKick, strikeSetup, weakFootCost } from "./KickTechnique";
 import { Ball } from "../ball/Ball";
 import { stepDribble } from "../ball/DribbleModel";
@@ -678,5 +679,72 @@ describe("defensive weight transfer and timing",()=>{
     expect(clean).toBeGreaterThan(slideContactQuality(.9,.84,.12,.9,0));
     expect(clean).toBeGreaterThan(slideContactQuality(.9,.84,1,.9,.62));
     expect(clean).toBeGreaterThan(slideContactQuality(.9,.84,1,0,0));
+  });
+});
+
+describe("shielding and recovery steps",()=>{
+  it.each([-1,1])("protects the far boot against a challenge from side %i",side=>{
+    const p=make("p",0,0,"home"),d=make("d",.82*side,0,"away");
+    Object.assign(p,{hasBall:true,jockeying:true,facing:0,shieldSide:side,shieldTime:.25});
+    const safe={x:-.3*side,z:.35}, exposed={x:.3*side,z:.35};
+    expect(ballProtection(p,d,safe)).toBeGreaterThan(.4);
+    expect(ballProtection(p,d,exposed)).toBe(0);
+    expect(buildTackleContext(d,p,safe,0,true).ballExposure)
+      .toBeLessThan(buildTackleContext(d,p,exposed,0,true).ballExposure);
+    const b=new Ball();
+    b.reset(0,.42);
+    stepDribble(b,p,{dt:1/60,pressure:.2,opponents:[d],rng:()=>.5});
+    expect(p.stride.contactFoot).toBe(-side);
+    expect(b.vx*side).toBeLessThan(0);
+  });
+
+  it("weights the actual support position and gives the same result in either collision order",()=>{
+    function duel(foot:number,reverse=false) {
+      const p=make("p",0,0,"home"), d=make("d",.7,0,"away");
+      Object.assign(p,{hasBall:true,vz:6,facing:0});
+      Object.assign(d,{vx:-5,vz:6,facing:0});
+      p.stride.support={foot,x:foot*.14,z:0,load:1,cut:0};
+      separatePlayers(reverse?[d,p]:[p,d],true);
+      return [p.stumble,p.stumbleWeight,Math.abs(p.vx),p.catchPhase];
+    }
+    const supported=duel(-1);
+    expect(supported).toEqual(duel(-1,true));
+    const crossed=duel(1);
+    supported.forEach((n,i)=>expect(n).toBeLessThan(crossed[i]));
+  });
+
+  it.each([30,60,120])("sets the opposite boot then restores touch and movement at %i Hz",hz=>{
+    const p=make("p",0,0,"home");
+    stagger(p,5,1);
+    const peak=p.stumbleWeight;
+    tickDuel(p,.1*p.stumbleDuration,true);
+    expect(p.stumbleWeight).toBe(peak);
+    let caught=false;
+    for(let i=0;i<hz;i++){
+      const last=p.stumbleWeight;
+      tickDuel(p,1/hz,true);
+      expect(p.stumbleWeight).toBeLessThanOrEqual(last);
+      if(p.balanceStep?.load){
+        expect(p.balanceStep.foot).toBe(-1);
+        caught=true;
+      }
+    }
+    expect(caught).toBe(true);
+    expect(p.balanceStep).toBeUndefined();
+    expect(p.stumbleWeight).toBe(0);
+  });
+
+  it("takes longer to regain a stance against pressure from the other shoulder",()=>{
+    const p=make("p",0,0,"home"),d=make("d",-.85,0,"away");
+    const b=new Ball();
+    b.reset(0,.4);
+    Object.assign(p,{hasBall:true,jockeying:true,shieldTime:.25,shieldSide:1,facing:0});
+    const ready=shieldSet(p);
+    const touch=()=>stepDribble(b,p,{dt:1/60,pressure:.2,opponents:[d],rng:()=>.5});
+    for(let i=0;i<4;i++) touch();
+    expect(shieldSet(p)).toBeLessThan(ready*.5);
+    for(let i=0;i<16;i++) touch();
+    expect(p.shieldSide).toBeLessThan(-.9);
+    expect(shieldSet(p)).toBeGreaterThan(.85);
   });
 });

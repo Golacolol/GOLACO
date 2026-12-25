@@ -1286,6 +1286,25 @@ describe("watching a live fixture", () => {
     });
   });
 
+  it.each([-1,1])("uses neutral Close to shield against side %i without starting a feint",async side=>{
+    const m=await watchFixture();
+    try {
+      const {receiver:p}=userDelivery(m);
+      const d=m.away.players.find(q=>!q.isGK)!;
+      Object.assign(p,{facing:0,vx:0,vz:0});
+      Object.assign(d,{x:p.x+.91*side,z:p.z-.22,facing:-side*Math.PI/2});
+      m.ball.reset(p.x,p.z+.4);
+      m["takePossession"](p);
+      p.firstTouchTimer=0;
+      m.controlled=p;
+      const close=Object.assign(new InputIntent(),{jockey:true});
+      for(let i=0;i<8;i++) m.update(1/60,close);
+      expect(p.skillMove).toBeUndefined();
+      expect(p.shieldSide*side).toBeGreaterThan(.45);
+      expect((m.ball.x-p.x)*side).toBeLessThan(-.04);
+    } finally {m.dispose();}
+  });
+
   it("starts a central stepover in simulation and carries it through the AI decision",async()=>{
     const m=await watchFixture();
     try {

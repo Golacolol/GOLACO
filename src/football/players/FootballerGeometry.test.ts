@@ -4,7 +4,7 @@ import { stepDribble } from "../ball/DribbleModel";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as THREE from "three";
 import { createPlayerVisual, poseGroundMarkers, sampleSleeveColor, setControlledMarker, setMarkerMeter, setHudMarker, setPortraitDecal, updatePlayerAnimation } from "./PlayerVisual";
-import { updatePressPoses } from "./Duel";
+import { stagger, tickDuel, updatePressPoses } from "./Duel";
 import { Player } from "./Player";
 import type { PlayerAttributes } from "../../data/schema";
 
@@ -338,6 +338,24 @@ it.each(["stepover","drag","feint","cut","fakeShot","hook"] as const)("animates 
   expect(foot("left").y).toBeLessThan(.21);
   if(kind==="stepover") expect(foot("right").y).toBeGreaterThan(.28);
   if(kind==="fakeShot") expect(foot("right").z).toBeLessThan(-.1);
+});
+
+it.each([-1,1])("catches a shoulder impact on the opposite boot on side %i",side=>{
+  const p=kitPlayer(false,"#123456",.55,{strength:70,balance:70,agility:75,reactions:80});
+  const rig=p.mesh!.userData.rig;
+  p.facing=0;
+  stagger(p,6,side);
+  tickDuel(p,p.stumbleDuration*(p.catchPhase+.09),true);
+  updatePlayerAnimation(p,1/60,0);
+  const boot=rig[side>0?"leftCalf":"rightCalf"].getObjectByName("ankle").getWorldPosition(new THREE.Vector3());
+  expect(boot.y).toBeGreaterThan(0);
+  expect(boot.y).toBeLessThan(.16);
+  expect(boot.x*side).toBeLessThan(-.1);
+  expect(rig.bodyRoot.position.x*side).toBeLessThan(0);
+  tickDuel(p,1,false);
+  updatePlayerAnimation(p,1/60,.5);
+  expect(p.balanceStep).toBeUndefined();
+  expect(rig.bodyRoot.position.x).toBeCloseTo(0);
 });
 
 it.each([-1,1])("widens the planted stance and braces the near arm on side %i",side=>{

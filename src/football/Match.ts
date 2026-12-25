@@ -5,6 +5,7 @@ import { pressExit } from "./ai/BuildUp";
 import { breakAim, counterOutlet, distributionBall, distributionRead, releaseQuality, releaseTime, throwRange, type ReleaseKind } from "./ai/KeeperDistribution";
 import { claimBallHeight } from "./ai/KeeperCross";
 import { boxMeeting, boxTargetScore } from "./ai/BoxMovement";
+import { wantsShield, shieldSet } from "./players/Shield";
 import { advanceSkill, startSkill } from "./players/SkillMove";
 import { bodyReadSince, bodyTurn, cushionPass, dropToFeet, readBodyPass, receiveBodyDrop, type BodyTouch } from "./ball/BodyControl";
 import { meetsSwing, finishImpulse, overheadSpace, planFinish, plantTravel } from "./ball/AerialFinish";
@@ -1271,6 +1272,11 @@ export class Match {
         p.skillMove=undefined;
         p.touchTimer=0;
       }
+      // A neutral Close press under shoulder pressure sets the stance.
+      // Keep the stick history so holding the button never repeats a trick.
+      const protect=manual && intent.jockey && Math.hypot(intent.moveX,intent.moveZ)<.25 &&
+        wantsShield(p,this.opponentsOf(p));
+      if(protect) p.skillStick={x:0,z:0};
       advanceSkill(p,this.ball,dt,this.pressure,manual?intent:undefined,marker,marker ? this.opponentsOf(p) : undefined);
     }
     this.switchLock = Math.max(0, this.switchLock - dt);
@@ -1780,7 +1786,7 @@ export class Match {
           ? clamp((this.possessing.speed - 5.5) / 4.5, 0, 1)
           : 0;
       const braced = this.possessing.jockeying && this.possessing.shieldCooldown<=0 &&
-        Math.abs(this.possessing.shieldSide)>.15;
+        shieldSet(this.possessing)>.35;
       const challenger = intent.standingTackle && primaryPresser ? primaryPresser : idlePress;
       const challenge = challenger && challenger.side !== this.possessing.side &&
         challenger.distTo(this.ball.x, this.ball.z) < 1.85 ? challenger : null;

@@ -56,11 +56,11 @@ export function touchInterval(speed: number): number {
 /** Shield against a nearby shoulder or rear challenge. A head-on
  * defender still has a clear route to the ball. */
 export function shieldPressure(p: Player, opponents: Player[]): number {
-  if (!p.jockeying || p.sprinting || p.boosting || p.shieldCooldown>0 || p.speed > shielding(p).mobility+1.2) return 0;
+  if (!p.jockeying || p.sprinting || p.boosting || p.skillMove || p.stumble || p.shieldCooldown>0 || p.speed > shielding(p).mobility+1.2) return 0;
   const fx = Math.sin(p.facing), fz = Math.cos(p.facing);
   let strongest = 0;
   for (const d of opponents) {
-    if (d.sentOff || d.sliding || d.slideRecoverTimer > 0 || d.isGK) continue;
+    if (d.sentOff || d.sliding || d.slideRecoverTimer > 0 || d.isGK || d.prone || d.getUpTimer || d.jumpTimer) continue;
     const dx = d.x-p.x, dz = d.z-p.z;
     const gap = Math.hypot(dx,dz);
     if (gap > 1.38 || gap < .01) continue;
@@ -100,11 +100,11 @@ function closeCarry(ball:Ball,p:Player,dt:number,pressure:number,rng:()=>number,
   if (p.touchTimer<=0 && gap<=reach) {
     const preferred=p.preferredFoot==="L" ? -1 : 1;
     const foot=p.plant?.close ? -p.plant.foot : Math.abs(across)>.17 ? Math.sign(across)
-      : turning ? Math.sign(cut) : p.dribbleFoot;
+      : Math.abs(protectedSide)>.25 ? -Math.sign(protectedSide) : turning ? Math.sign(cut) : p.dribbleFoot;
     const awkward=clamp(Math.abs(across-foot*.11)+Math.max(0,.24-forward),0,1);
     const weak=p.preferredFoot && preferred!==foot ? .16*(1-control) : 0;
     const composure=stat01(p.attrs.composure);
-    const unsteady=p.stumbleWeight*p.stumble/p.stumbleDuration;
+    const unsteady=p.stumbleWeight;
     const quality=clamp(.57*technique+.43*control-weak-.19*awkward-.3*unsteady-
       .2*(1-p.energy.value)-pressure*(1-composure)*.27,0,1);
     const duration=(.216-.102*quality)*(turning ? .89 : 1);
@@ -182,7 +182,10 @@ export function stepDribble(ball: Ball, player: Player, pressureOrOpts: number |
   const stride = normalize2(fx * (1-motion) + motion * player.vx / Math.max(1,player.speed),
     fz * (1-motion) + motion * player.vz / Math.max(1,player.speed));
   const side = shieldPressure(player, opts.opponents ?? []);
-  const transfer=7+7*agility+4*balance;
+  // Unload the old shoulder before setting the new one. Keep shieldTime
+  // running so alternating sides cannot bypass the exertion limit.
+  const switching=side*player.shieldSide<0;
+  const transfer=(7+7*agility+4*balance)*(switching ? .48+.31*balance : 1);
   player.shieldSide=lerp(player.shieldSide,side,1-Math.exp(-dt*transfer));
   const skill=player.skillMove;
   if(skill && !opts.receive && player.firstTouchTimer<=0 && player.ballControlLockout<=0){
@@ -227,7 +230,7 @@ export function stepDribble(ball: Ball, player: Player, pressureOrOpts: number |
   }
   const nextBoot=player.touchTimer<=0 ? -player.dribbleFoot : player.dribbleFoot;
   const tap=clamp((player.speed-.75)/2,0,1)*(close ? .052 : .1)*nextBoot;
-  const unsteady=player.stumbleWeight*player.stumble/player.stumbleDuration;
+  const unsteady=player.stumbleWeight;
   const prep=player.kickPreparation;
   // Offset uses the opposite sign to the local boot axis. A sprint touch
   // remains out in front until the runner reaches it.

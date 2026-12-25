@@ -1,3 +1,4 @@
+import { shoulderBase } from "./Shield";
 import { clamp, stat01 } from "../../core/math";
 import type { Player } from "./Player";
 
@@ -12,7 +13,24 @@ export interface Challenge {
 export function tickDuel(p: Player, dt: number, live: boolean) {
   p.stumble = live ? Math.max(0,p.stumble-dt) : 0;
   // Kick, reception and defensive models also read the weight directly.
-  if (!p.stumble) p.stumbleWeight=0;
+  if (!p.stumble) {
+    p.stumbleWeight=p.stumblePeak=0;
+    p.balanceStep=undefined;
+  } else {
+    const phase=1-p.stumble/p.stumbleDuration;
+    const settled=clamp((phase-p.catchPhase)/(1-p.catchPhase),0,1);
+    p.stumbleWeight=p.stumblePeak*(1-settled*settled*(3-2*settled));
+    // Plant once in pitch coordinates. The renderer never determines recovery.
+    if (!p.balanceStep && phase>=p.catchPhase && !p.prone && !p.sliding) {
+      const foot=-p.stumbleSide;
+      const width=foot*(.15+.12*p.stumblePeak);
+      const lead=Math.min(.055,.21/Math.max(1,p.speed));
+      p.balanceStep={foot,load:0,
+        x:p.x+Math.cos(p.facing)*width+p.vx*lead,
+        z:p.z-Math.sin(p.facing)*width+p.vz*lead};
+    }
+    if(p.balanceStep) p.balanceStep.load=clamp(Math.min(settled*9,(.63-settled)*5),0,1);
+  }
   p.reachTime = live ? Math.max(0,p.reachTime-dt) : 0;
   p.duelCooldown = Math.max(0,p.duelCooldown-dt);
   if (p.challenge && (!live || !p.hasBall || (p.challenge.remaining -= dt) <= 0 ||
@@ -30,12 +48,16 @@ export function stagger(p: Player, load: number, side: number) {
   const a=p.attrs;
   const recovery=.42*balance+.31*stat01(a.agility??a.pace)+.27*stat01(a.reactions??a.composure);
   const severity=clamp((load-2)/5,0,1);
-  p.stumbleDuration=.29+.22*(1-recovery)+.13*severity+.11*(1-p.energy.value);
+  const support=shoulderBase(p,side);
+  p.catchPhase=clamp(.5-.19*recovery-.07*support+.09*(1-p.energy.value),.22,.61);
+  p.balanceStep=undefined;
+  p.stumbleDuration=.29+.22*(1-recovery)+.13*severity+.11*(1-p.energy.value)-.055*support;
   p.stumble=p.stumbleDuration;
   p.stumbleSide = Math.sign(side) || 1;
-  p.stumbleWeight = clamp((load-2)/5,.2,1)*(1-.45*balance*p.energy.value);
+  p.stumblePeak=p.stumbleWeight = clamp((load-2)/5,.2,1)*(1-.45*balance*p.energy.value);
   p.duelCooldown = p.stumbleDuration+.34;
   p.shieldCooldown=Math.max(p.shieldCooldown,p.stumbleDuration);
+  p.shieldTime=0;
   p.skillMove=undefined;
   p.plant=undefined;
   const retain = 1-.28*p.stumbleWeight;
@@ -44,7 +66,7 @@ export function stagger(p: Player, load: number, side: number) {
 }
 
 /** nx,z points from the player towards the challenger. Running abreast is legal. */
-export function shoulderImpact(p: Player, d: Player, nx: number, nz: number, closing: number, leverage: number, incoming=-(d.vx*nx+d.vz*nz)) {
+export function shoulderImpact(p: Player, d: Player, nx: number, nz: number, closing: number, leverage: number, incoming=-(d.vx*nx+d.vz*nz), speed=Math.max(p.speed,d.speed)) {
   const side = nx*Math.cos(p.facing)-nz*Math.sin(p.facing);
   const front = nx*Math.sin(p.facing)+nz*Math.cos(p.facing);
   const charge = incoming > 3.6 && closing > 4.2 && (front < -.45 || (Math.abs(side) > .65 && closing > 6));
@@ -52,7 +74,7 @@ export function shoulderImpact(p: Player, d: Player, nx: number, nz: number, clo
   // Brushing shoulders at walking pace shouldn't break up midfield play.
   // The challenger who initiates contact generally stays upright. The
   // receiving player can ride a glancing blow without losing forward speed.
-  if (charge || (Math.abs(side)>.55 && incoming>1.8 && Math.max(p.speed,d.speed)>4))
+  if (charge || (Math.abs(side)>.55 && incoming>1.8 && speed>4))
     stagger(p,Math.min(closing,incoming+1)*leverage,side);
   // A poorly balanced challenger can also overcommit against a stronger, set carrier.
   else if (!p.hasBall && d.hasBall && Math.abs(side)>.55 && closing>3 &&

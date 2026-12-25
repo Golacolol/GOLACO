@@ -338,6 +338,9 @@ function gaitScratch(r){
 }
 // Meet the simulated touch with the boot, then release the leg back into
 // the gait. Never reposition the ball or stretch the shin to reach it.
+export function plantBalanceStep(p,r){
+  if(p.balanceStep?.load>0) plantPose(p,r,p.balanceStep,true)
+}
 function plantPose(p,r,step=p.plant,stance=false){
   if(!step) return
   const side=step.foot<0?'left':'right'

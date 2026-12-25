@@ -133,6 +133,9 @@ export class Player {
   stumble = 0;
   stumbleDuration = .48;
   stumbleWeight = 0;
+  stumblePeak = 0;
+  catchPhase = .36;
+  balanceStep?: {foot:number;x:number;z:number;load:number};
   stumbleSide = 1;
   pressPose?: import("./Duel").PressPose;
   reachTime = 0;
