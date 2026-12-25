@@ -1272,6 +1272,37 @@ describe("watching a live fixture", () => {
     } finally {m.dispose();}
   });
 
+  it.each([-1,1])("carries around the keeper in simulation and releases a finish after the cut (%i)",async side=>withSeededMathRandom(42,async()=>{
+    const m=await watchFixture();
+    try {
+      m.startPlay();
+      m.autoplay=true;
+      m.state=FootballState.AUTOPLAY;
+      m["clearOwner"]();
+      const p=m.home.players.find(p=>p.position==="ST" || p.slot.includes("ST"))!;
+      const k=m.away.gk(), goal=p.oppGoalX(),dir=p.attackSign;
+      for(const q of m.allPlayers()) Object.assign(q,{x:goal-32*dir,z:22,vx:0,vz:0});
+      Object.assign(k,{x:goal-5*dir,z:.4*side,vx:-2*dir,vz:1.2*side});
+      Object.assign(p,{x:goal-9*dir,z:0,facing:dir*Math.PI/2,
+        attrs:{...p.attrs,control:94,dribbling:94,agility:94,acceleration:94,finishing:94,composure:94,vision:94}});
+      m.ball.reset(p.x+.43*dir,p.z);
+      m["takePossession"](p);
+      Object.assign(p,{vx:3.4*dir,firstTouchTimer:0,touchTimer:.02});
+      m.possessionTime=2;
+      m["thinkAttack"](p,.35);
+      expect(p.skillMove?.roundSide).toBe(-side);
+      expect(m.stats.shots).toBe(0);
+      let widest=0;
+      for(let i=0;i<100 && !m.stats.shots && p.hasBall;i++){
+        m.update(1/60,new InputIntent());
+        widest=Math.max(widest,-side*p.z);
+      }
+      expect(widest).toBeGreaterThan(2.4);
+      expect((p.x-(goal-5*dir))*dir).toBeGreaterThan(0);
+      expect(m.stats.shots).toBe(1);
+    } finally {m.dispose();}
+  }));
+
   it("uses Special in simulation to curl past a set keeper",async()=>{
     const m=await watchFixture();
     try {

@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as THREE from "three";
 import { createPlayerVisual, poseGroundMarkers, sampleSleeveColor, setControlledMarker, setHudMarker, setPortraitDecal, updatePlayerAnimation } from "./PlayerVisual";
+import { updatePressPoses } from "./Duel";
 import { Player } from "./Player";
 import type { PlayerAttributes } from "../../data/schema";
 
@@ -368,4 +369,23 @@ it("extends the blocking boot or punching gloves while staying upright",()=>{
   updatePlayerAnimation(keeper,1/60,2);
   expect(rig.leftArm.rotation.x).toBeCloseTo(rig.rightArm.rotation.x);
   expect(rig.leftArm.rotation.x).toBeLessThan(-2);
+});
+
+it.each([-1,1])("bends the near arm in a running press without stopping the legs (%i)",side=>{
+  const p=kitPlayer(false,"#112233",.55,{strength:80});
+  const d=kitPlayer(false,"#334455",.55,{defending:80});
+  Object.assign(p,{hasBall:true,x:0,z:0,vz:5,facing:0});
+  Object.assign(d,{side:"away",x:side*.9,z:0,vz:4,facing:Math.PI});
+  const rig=p.mesh!.userData.rig;
+  const near=side>0 ? rig.rightArm : rig.leftArm;
+  const far=side>0 ? rig.leftArm : rig.rightArm;
+  const leg:number[]=[];
+  for(let i=0;i<40;i++){
+    updatePressPoses([p,d],p,1/60);
+    updatePlayerAnimation(p,1/60,i/60);
+    leg.push(rig.leftLeg.rotation.x);
+  }
+  expect(Math.abs(near.rotation.z)).toBeGreaterThan(Math.abs(far.rotation.z)+.25);
+  expect(Math.max(...leg)-Math.min(...leg)).toBeGreaterThan(.35);
+  expect(Math.abs(rig.head.rotation.y)).toBeLessThan(.5);
 });

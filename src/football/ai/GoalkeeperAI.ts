@@ -17,6 +17,7 @@ export interface KeeperTarget {
   z: number;
   rush: boolean;
   intercept?: boolean;
+  setStep?: number;
 }
 
 /** Prefer full-backs / wing-backs as primary restart outlets. */
@@ -192,6 +193,22 @@ export function goalkeeperTarget(gk: Player, ball: Ball, reactionMul = 1, opts?:
   // Read a carrier's current position, since the ball can still have the
   // velocity of the preceding pass immediately after a change of possession.
   if (opponentBall && liveDepth < 30) {
+    const move=opts?.opponents?.find(p=>p.id===ball.ownerId)?.skillMove;
+    if (move?.roundSide && liveDepth<17 && distBall<6 && liveDepth>keeperDepth+.45) {
+      // Read the shoulder before the ball moves. Better keepers stay balanced
+      // longer and recover sooner once the exit becomes clear.
+      const phase=clamp(move.age/(move.cutTime ?? move.duration),0,1);
+      const read=.55*positioning+.45*reflexes;
+      const sell=clamp(move.quality-.62*read,0,1);
+      const weight=Math.sin(Math.PI*clamp(phase/(.62-.25*read),0,1));
+      const shift=-move.roundSide*weight*sell*1.6;
+      const depth=clamp(keeperDepth+.2-.7*phase,.85,Math.max(.85,liveDepth-.55));
+      const stand=keeperAngleStand(ball.x,ball.z,goalX,gk.attackSign,depth);
+      // Stay square on bent knees. A lateral recovery step is slower
+      // than an all-out sprint, particularly after loading the wrong foot.
+      const setStep=.39+.25*read-.19*sell;
+      return {x:stand.x,z:clamp(stand.z+shift,-3.45,3.45),rush:false,setStep};
+    }
     const lateral = ball.z + clamp(ball.vz * .1, -.55, .55);
     const lane = keeperAngleStand(ball.x, lateral, gk.ownGoalX(), gk.attackSign,
       Math.min(keeperDepth + .55, Math.max(.55, liveDepth)));
@@ -969,7 +986,7 @@ export function updateGoalkeeper(
   // Sprint onto claims and when the angle stand has moved — keepers must shuffle fast.
   const lateralGap = Math.abs(aim.z - gk.z);
   const allowSprint =
-    !holdPlant &&
+    !holdPlant && !aim.setStep &&
     (aim.rush || distTarget > 2.4 || lateralGap > 1.15 || (loose && inBoxEarly && distTarget > 1.4));
   const reactBoost = 1 + reflexesPre * 0.18;
   // After a parry run back across the goal before taking short adjustment steps.
@@ -977,7 +994,7 @@ export function updateGoalkeeper(
   const shuffle = !aim.rush && !recoveringAcrossGoal && lateralGap > Math.abs(aim.x-gk.x)
     ? feet.shuffle : 1;
   const moveEx = {
-    speedMul: (allowSprint ? 1.14 : 1.06) * reactBoost * shuffle,
+    speedMul: (allowSprint ? 1.14 : 1.06) * reactBoost * shuffle * (aim.setStep ?? 1),
     accelMul: (allowSprint ? 1.28 : 1.12) * (1 + reflexesPre * 0.22) * shuffle,
   };
   if (gk.diveTimer > 0) {
@@ -1031,9 +1048,21 @@ export function updateGoalkeeper(
   // Soft box gather only for truly slow bobbles — mid-pace rolls need a real close / dive.
   const softClaim = loose && speed < 6.6;
   const forward = (ball.x - gk.x) * gk.attackSign;
+  // A dribble across the keeper is not a loose rebound. The gloves can
+  // smother an exposed touch in front but cannot reach back through the body.
+  const carrier=ball.ownerId && ball.lastTouchSide!==gk.side
+    ? opts?.opponents?.find(p=>p.id===ball.ownerId) : undefined;
+  const rounding=!!carrier?.skillMove?.roundSide;
+  if (carrier && forward<-.18 && !opts?.incomingShot) return null;
+  if (rounding) {
+    const away=(ball.z-gk.z)*(ball.vz-gk.vz);
+    const reach=.84+.32*reflexes+.26*diving+.18*feet.positioning
+      -.24*feet.strain-.25*clamp(away/5,0,1);
+    if (claimDist>reach || gk.keeperGrounded) return null;
+  }
   // Follow a blocked shot with a forward gather once the hands are free.
   const rebound = ball.parriedBy===gk.id && ball.lastTouchId===gk.id && gk.keeperReset>0;
-  const smother = loose && !teammateTouch && !gk.keeperGrounded && ball.y < (rebound ? .72 : .58) &&
+  const smother = rounding || loose && !teammateTouch && !gk.keeperGrounded && ball.y < (rebound ? .72 : .58) &&
     speed < (rebound ? 6 : 10) && forward > (rebound ? .28 : .48) &&
     Math.abs(ball.z - gk.z) < (rebound ? .85+.32*diving : .72) &&
     (rebound || forward > .88 || speed > 2 || (opts?.traffic ?? 0) > 0);
@@ -1109,7 +1138,7 @@ export function updateGoalkeeper(
     traffic: opts?.traffic ?? 0,
   }) || (ball.y>1.8 && (opts?.traffic ?? 0)>=2 && (speed>8 || ball.y>2.1)));
   // Prefer holding soft loose balls / six-yard claims over punching them away.
-  const forceHold = softClaim && ball.y < 1.45 && (opts?.traffic ?? 0) < 2;
+  const forceHold = (rounding && speed<7+handling*4) || softClaim && ball.y < 1.45 && (opts?.traffic ?? 0) < 2;
   const kind = forceHold
     ? "hold"
     : keeperSaveKind(speed + (shotThreat ? 5.6*strain : 0), handling, inSix, claimDist, {

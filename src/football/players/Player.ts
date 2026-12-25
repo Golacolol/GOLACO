@@ -120,6 +120,7 @@ export class Player {
   stumbleDuration = .48;
   stumbleWeight = 0;
   stumbleSide = 1;
+  pressPose?: import("./Duel").PressPose;
   reachTime = 0;
   reachSide = 1;
   duelCooldown = 0;

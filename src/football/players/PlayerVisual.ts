@@ -1100,6 +1100,11 @@ export function updatePlayerAnimation(player: Player, dt: number, time: number):
       rig.head.rotation.z-=.18*sway*side;
       rig.bodyRoot.position.y -= .04*load;
     }
+    if (player.pressPose && player.pressPose.carrying===player.hasBall && !player.stumble &&
+        !player.reachTime && !player.getUpTimer && !player.bodyTouch && !player.windUp &&
+        !player.passWindUp && !player.pokeTimer && !player.kickTimer) {
+      pressArms(player.pressPose,rig);
+    }
     if (player.reachTime > 0) {
       const side = player.reachSide;
       const arm = side>0 ? rig.rightArm : rig.leftArm;
@@ -1131,6 +1136,46 @@ export function updatePlayerAnimation(player: Player, dt: number, time: number):
   }
   if (player.cornerRally && !player.keeperGrounded && !player.hasBall)
     directCornerDefence(player, rig, player.cornerRally);
+}
+
+function pressArms(pose:NonNullable<Player["pressPose"]>,r:InternalRig) {
+  const {weight,front,side,carrying}=pose;
+  const flank=Math.abs(side);
+  const phase=pose.recovering ? 1-pose.recovering/pose.duration : 0;
+  const turn=Math.sin(Math.PI*phase);
+  const check=turn*pose.wrongFoot;
+  for(const sign of [-1,1]){
+    const arm=sign>0 ? r.rightArm : r.leftArm;
+    const elbow=sign>0 ? r.rightFore : r.leftFore;
+    // The near elbow stays bent. Preserve the opposite running swing as
+    // counterbalance, with both forearms low for a head-on approach.
+    const near=Math.max(0,side*sign);
+    const brace=weight*(near+.42*(1-flank));
+    const counter=weight*Math.max(0,-side*sign);
+    const forward=carrying ? -.49-.68*front : -.92-.31*front;
+    const spread=carrying ? .52+.63*flank : .38+.45*flank;
+    arm.rotation.x=lerp(arm.rotation.x,forward,brace);
+    arm.rotation.z=lerp(arm.rotation.z,sign*spread,brace)+sign*.2*counter;
+    elbow.rotation.x=lerp(elbow.rotation.x,carrying ? -1.12 : -.72,brace);
+    if(turn>0){
+      const trailing=pose.turnSide===sign;
+      arm.rotation.z+=sign*(trailing ? .48 : .25)*check;
+      arm.rotation.x+=(trailing ? .55 : -.44)*check;
+      elbow.rotation.x-=.17*turn;
+    }
+  }
+  r.torso.rotation.y+=weight*side*(carrying ? -.19 : .14)+pose.turnSide*.29*turn;
+  r.torso.rotation.z+=weight*side*.11-pose.turnSide*.19*check;
+  r.head.rotation.y+=side*weight*.15+pose.turnSide*.39*turn;
+  if(turn>0){
+    // Drop over the planting leg, then drive the opposite arm into pursuit.
+    r.bodyRoot.position.y-=.055*check;
+    r.torso.rotation.x+=.17*check;
+    const leg=pose.turnSide>0 ? r.leftLeg : r.rightLeg;
+    const calf=pose.turnSide>0 ? r.leftCalf : r.rightCalf;
+    leg.rotation.x-=.17*check;
+    calf.rotation.x+=.34*check;
+  }
 }
 
 /** Keep the keeper's footwork intact while the upper body organises the box. */

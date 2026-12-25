@@ -17,18 +17,20 @@ export interface SkillMove {
   exitZ: number;
   automatic: boolean;
   exitTimed?: boolean;
+  roundSide?: number;
+  cutTime?: number;
 }
 
 export function startSkill(p:Player, ball:Ball, x:number, z:number, pressure:number,
-    automatic=false, fakeShot=false) {
+    automatic=false, fakeShot=false, rounding=false) {
   if (!p.hasBall || p.isGK || p.skillMove || p.skillCooldown>0 || p.firstTouchTimer>0 ||
       p.ballControlLockout>0 || p.kickTimer>0 || p.jumpTimer>0 || p.sliding || p.prone ||
       p.slideRecoverTimer>0 || p.stumble>0 || p.aerialFinish || p.bodyTouch ||
-      Math.abs(p.shieldSide)>.16 || ball.y>.28 || p.speed>5.3) return;
+      Math.abs(p.shieldSide)>.16 || ball.y>.28 || p.speed>(rounding ? 7.6 : 5.3)) return;
   const fx=Math.sin(p.facing), fz=Math.cos(p.facing);
   const dx=ball.x-p.x, dz=ball.z-p.z;
   const forward=dx*fx+dz*fz, across=dx*fz-dz*fx;
-  if(forward<-.05 || forward>.92 || Math.abs(across)>.52) return;
+  if(forward<-.05 || forward>(rounding ? 1.15 : .92) || Math.abs(across)>.52) return;
   const still=Math.hypot(x,z)<.25;
   const dir=still ? {x:fx,z:fz} : normalize2(x,z);
   const side=dir.x*fz-dir.z*fx;
@@ -64,6 +66,12 @@ export function advanceSkill(p:Player,ball:Ball,dt:number,pressure:number,input?
         p.windUp>0 || input?.attemptDive || Math.abs(p.shieldSide)>.25) {
       p.skillMove=undefined;
       p.touchTimer=0;
+    } else if(move.roundSide && move.automatic) {
+      const t=clamp((move.age/(move.cutTime ?? move.duration)-.52)/.48,0,1);
+      const drive=clamp((move.age-(move.cutTime ?? move.duration))/.24,0,1);
+      const angle=1.31-.94*t*t*(3-2*t)-.42*drive;
+      move.exitX=p.attackSign*Math.cos(angle);
+      move.exitZ=move.roundSide*Math.sin(angle);
     } else if(input && move.age<move.duration*.6 && Math.hypot(input.moveX,input.moveZ)>.28){
       const exit=normalize2(input.moveX,input.moveZ);
       // Judge the first decisive change only. Analogue jitter cannot farm a bonus.

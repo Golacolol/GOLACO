@@ -1,5 +1,5 @@
 import { watchBall, challengeStep, slideLine } from "./DefensiveFootwork";
-import { chasePull, tickDuel } from "./Duel";
+import { chasePull, tickDuel, updatePressPoses } from "./Duel";
 import { kickingRight, strikeSetup, weakFootCost } from "./KickTechnique";
 import { Ball } from "../ball/Ball";
 import { stepDribble } from "../ball/DribbleModel";
@@ -545,5 +545,47 @@ describe("defensive footwork",()=>{
     const line=slideLine(p,target,moving);
     expect(line.x*side).toBeGreaterThan(0);
     expect(line.z).toBeGreaterThan(settled.z);
+  });
+});
+
+describe("arm use under pressure",()=>{
+  it.each([-1,1])("braces on the pressing side and releases without a foul (%i)",side=>{
+    const p=make("runner",0,0,"home"),d=make("defender",side*.93,0,"away");
+    Object.assign(p,{hasBall:true,facing:0,vz:4});
+    Object.assign(d,{facing:Math.PI,vz:3});
+    for(let i=0;i<18;i++) updatePressPoses([p,d],p,1/60);
+    expect(p.pressPose!.side*side).toBeGreaterThan(.9);
+    expect(p.pressPose!.weight).toBeGreaterThan(.5);
+    expect(d.pressPose!.weight).toBeGreaterThan(.35);
+    expect(p.challenge).toBeNull();
+    expect(d.reachTime).toBe(0);
+    expect(p.vz).toBe(4);
+    d.x=6;
+    for(let i=0;i<35;i++) updatePressPoses([p,d],p,1/60);
+    expect(p.pressPose).toBeUndefined();
+    expect(d.pressPose).toBeUndefined();
+  });
+
+  it("only checks the stride when overtaken and lets an alert defender turn sooner",()=>{
+    function turn(rating:number){
+      const p=make("runner",-.1,.8,"home");
+      const d=make("back",0,0,"away",{agility:rating,balance:rating,reactions:rating,defensiveAwareness:rating});
+      Object.assign(p,{hasBall:true,vx:6,facing:Math.PI/2});
+      Object.assign(d,{vx:-3,facing:-Math.PI/2});
+      updatePressPoses([p,d],p,1/60);
+      expect(d.pressPose!.recovering).toBe(0);
+      p.x=.08;
+      updatePressPoses([p,d],p,1/60);
+      const time=d.pressPose!.recovering;
+      expect(time).toBeGreaterThan(0);
+      updatePressPoses([p,d],p,1/60);
+      expect(d.pressPose!.recovering).toBeLessThan(time);
+      updatePressPoses([p,d],null,1/60);
+      expect(d.pressPose).toBeUndefined();
+      updatePressPoses([p,d],p,1/60);
+      expect(d.pressPose!.recovering).toBe(0);
+      return time;
+    }
+    expect(turn(92)).toBeLessThan(turn(42));
   });
 });

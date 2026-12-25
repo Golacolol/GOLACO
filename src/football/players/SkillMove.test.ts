@@ -1,3 +1,4 @@
+import { roundKeeper, finishPressure } from "../ai/KeeperDuel";
 import { expect, it } from "vitest";
 import { Ball } from "../ball/Ball";
 import { stepDribble } from "../ball/DribbleModel";
@@ -111,4 +112,67 @@ it("allows a pressured off-balance cut to spill without granting an instant recl
   expect(stepDribble(b,p,{dt:1/60,pressure:.95,rng:()=>0})).toBe("loose");
   expect(b.vx).toBeLessThan(0);
   expect(p.ballControlLockout).toBeGreaterThan(0);
+});
+
+it.each([-1,1])("respects the chosen rounding side at either end (%i)",dir=>{
+  const {p,b}=setup(90), k=setup().p;
+  p.attackSign=dir;
+  p.x=p.oppGoalX()-9*dir;
+  p.facing=dir*Math.PI/2;
+  p.vx=3*dir;
+  b.x=p.x+.43*dir;
+  b.z=0;
+  k.x=p.x+4*dir;
+  k.vz=2;
+  expect(roundKeeper(p,b,k,[k],.1,stick(dir,1))?.roundSide).toBe(1);
+  for(let i=0;i<20;i++) {
+    advanceSkill(p,b,1/60,.1,stick(dir,1));
+    movePlayer(p,1/60,dir,1,false,true,{hasBall:true});
+    stepDribble(b,p,{dt:1/60,pressure:.1,opponents:[],rng:()=>1});
+  }
+  expect(b.z).toBeGreaterThan(.6);
+  expect(p.distTo(b.x,b.z)).toBeLessThan(1.5);
+});
+
+it("rewards composure and a settled finish and removes pressure after rounding",()=>{
+  const {p,b}=setup(94), k=setup().p;
+  p.x=p.oppGoalX()-8;
+  b.x=p.x+.42;
+  k.x=p.x+3;
+  k.vx=-4;
+  const calm=finishPressure(p,k,b,1);
+  expect(calm).toBeGreaterThan(0);
+  p.attrs.composure=32;
+  expect(finishPressure(p,k,b,1)).toBeGreaterThan(calm);
+  const balanced=finishPressure(p,k,b,1);
+  b.x+=.84;
+  expect(finishPressure(p,k,b,.4)).toBeGreaterThan(balanced);
+  k.x=p.x-.12;
+  expect(finishPressure(p,k,b,.4)).toBe(0);
+});
+
+it("favours a timed, controlled touch and refuses a blocked AI exit",()=>{
+  const attempt=(rating:number,gap:number,blocked=false)=>{
+    const {p,b}=setup(rating);
+    const k=setup().p;
+    p.x=p.oppGoalX()-10;
+    p.vx=3;
+    p.facing=Math.PI/2;
+    p.touchTimer=.01;
+    b.x=p.x+.43;
+    b.z=0;
+    k.x=p.x+gap;
+    const defenders=[-1,1].map(side=>{
+      const d=setup().p;
+      d.x=p.x+2.35;
+      d.z=side*2.8;
+      return d;
+    });
+    return roundKeeper(p,b,k,blocked?defenders:[],.1,blocked?undefined:stick(1,-1));
+  };
+  const best=attempt(94,3.75)!.quality;
+  expect(best).toBeGreaterThan(attempt(94,2.3)!.quality);
+  expect(best).toBeGreaterThan(attempt(48,3.75)!.quality);
+  expect(attempt(94,3.75,true)).toBeUndefined();
+  expect(attempt(94,1.5)).toBeUndefined();
 });

@@ -105,3 +105,87 @@ export function manualPull(d: Player, p: Player) {
   d.duelCooldown=1.65;
   return true;
 }
+
+/** Local shoulder space during a press, separate from a deliberate pull. */
+export interface PressPose {
+  opponent: string;
+  carrying: boolean;
+  side: number;
+  front: number;
+  weight: number;
+  lead: number;
+  recovering: number;
+  duration: number;
+  wrongFoot: number;
+  turnSide: number;
+}
+
+function available(p:Player) {
+  return !p.isGK && !p.sentOff && !p.sliding && !p.slideRecoverTimer && !p.prone &&
+    !p.getUpTimer && !p.jumpTimer && !p.celebrating && !p.aerialFinish && p.y<.15;
+}
+
+function approach(p:Player,q:Player,gap:number,closing:number,dt:number) {
+  const dx=q.x-p.x,dz=q.z-p.z;
+  const sin=Math.sin(p.facing),cos=Math.cos(p.facing);
+  const across=(dx*cos-dz*sin)/gap;
+  const front=(dx*sin+dz*cos)/gap;
+  const lead=dx*q.attackSign;
+  const prev=p.pressPose;
+  const pose=prev?.opponent===q.id && prev.carrying===p.hasBall ? prev : {
+    opponent:q.id,carrying:p.hasBall,side:0,front,weight:0,lead,
+    recovering:0,duration:0,wrongFoot:0,turnSide:0,
+  };
+  // Require a real crossing of the defender's shoulder, not just a runner
+  // already in front, a change of possession or a player backing away.
+  if(!p.hasBall && pose.lead<=0 && lead>0 && lead-pose.lead<1.2 && gap<1.95 &&
+      q.vx*q.attackSign>1.55 && (q.vx-p.vx)*q.attackSign>1 && !pose.recovering){
+    const a=p.attrs;
+    const read=stat01(.34*(a.reactions??a.composure)+.28*(a.defensiveAwareness??a.defending)
+      +.22*(a.agility??a.pace)+.16*(a.balance??a.strength));
+    const commitment=clamp((-p.vx*q.attackSign+Math.abs(p.vz-q.vz)*.36)/5,0,1);
+    pose.wrongFoot=clamp(.32+.42*commitment+.23*(q.skillMove?.quality??0)
+      +.16*(1-p.energy.value)-.39*read,.08,.95);
+    pose.duration=.29+.26*(1-read)+.22*pose.wrongFoot;
+    pose.recovering=pose.duration;
+    pose.turnSide=Math.sign(across || pose.side || 1);
+  }
+  pose.lead=lead;
+  const reach=clamp((1.85+.11*clamp(closing,0,5)-gap)/1.06,0,1);
+  const load=p.hasBall ? .65+.18*stat01(p.attrs.strength)+.17*Number(p.jockeying)
+    : (.65+.25*stat01(p.attrs.aggression??p.attrs.defending))*clamp(front+.86,0,1);
+  const blend=1-Math.exp(-dt*14);
+  pose.weight+=(reach*load-pose.weight)*blend;
+  pose.side+=(clamp(across*2,-1,1)-pose.side)*blend;
+  pose.front+=(front-pose.front)*blend;
+  p.pressPose=pose;
+}
+
+/** Track both sides of a duel in match time, even between render frames. */
+export function updatePressPoses(players:Player[],carrier:Player|null,dt:number) {
+  let nearest:Player|undefined, best=Infinity, speed=0;
+  const live=carrier?.hasBall && available(carrier) ? carrier : null;
+  for(const p of players){
+    const pose=p.pressPose;
+    if(pose){
+      if(!live || !available(p) || pose.carrying!==(live===p) ||
+          (p!==live && pose.opponent!==live.id)) p.pressPose=undefined;
+      else pose.recovering=Math.max(0,pose.recovering-dt);
+    }
+    if(!live || p.side===live.side || !available(p)) continue;
+    const dx=p.x-live.x, dz=p.z-live.z;
+    const gap=Math.max(.01,Math.hypot(dx,dz));
+    if(gap>2.5) continue;
+    const closing=((live.vx-p.vx)*dx+(live.vz-p.vz)*dz)/gap;
+    approach(p,live,gap,closing,dt);
+    const score=gap-(live.pressPose?.opponent===p.id ? .2 : 0)-.06*clamp(closing,0,4);
+    if(score<best){nearest=p; best=score; speed=closing;}
+  }
+  if(live && nearest) approach(live,nearest,Math.max(.01,live.distTo(nearest.x,nearest.z)),speed,dt);
+  for(const p of players){
+    const pose=p.pressPose;
+    if(!pose || (p===live ? nearest : live && p.distTo(live.x,live.z)<=2.5)) continue;
+    pose.weight*=Math.exp(-dt*10);
+    if(pose.weight<.01 && !pose.recovering) p.pressPose=undefined;
+  }
+}

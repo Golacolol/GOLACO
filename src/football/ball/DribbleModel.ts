@@ -115,14 +115,14 @@ export function stepDribble(ball: Ball, player: Player, pressureOrOpts: number |
   player.shieldSide=lerp(player.shieldSide,side,1-Math.exp(-dt*transfer));
   const skill=player.skillMove;
   if(skill && !opts.receive && player.firstTouchTimer<=0 && player.ballControlLockout<=0){
-    const t=clamp(skill.age/skill.duration,0,1);
+    const t=clamp(skill.age/(skill.cutTime ?? skill.duration),0,1);
     const drag=skill.kind==="drag";
-    const start=drag?.16:skill.kind==="cut"?.26:.43;
-    const u=clamp((t-start)/(.92-start),0,1);
+    const start=skill.roundSide ? .09 : drag?.16:skill.kind==="cut"?.26:.43;
+    const u=clamp((t-start)/((skill.roundSide ? .6 : .92)-start),0,1);
     const exit=u*u*(3-2*u);
     const arc=Math.sin(Math.PI*exit);
     const error=1-skill.quality;
-    const lead=.46+.62*error+.08*player.speed;
+    const lead=.46+.62*error+.08*player.speed+(skill.roundSide ? .3*Math.sin(Math.PI*t) : 0);
     // Pull round the planted boot on reversals, rather than through the legs.
     const reverse=skill.exitX*skill.fx+skill.exitZ*skill.fz<-.6;
     const across=skill.foot*((reverse?.4:-.09)*arc+.09*(1-exit));

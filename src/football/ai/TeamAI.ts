@@ -597,6 +597,17 @@ export function updateTeamAI(
             target={x:target.x+move.fz*bias,z:target.z-move.fx*bias};
           }
         }
+        // Turn towards the runner's inside shoulder once beaten. Intercept
+        // the next stride instead of jockeying towards the previous touch.
+        const turn=p.pressPose;
+        const recovering=turn?.recovering && liveCarrier && turn.opponent===liveCarrier.id &&
+          isPrimary && !forced.length;
+        if(recovering) {
+          const progress=1-turn.recovering/turn.duration;
+          const lead=.18+.23*progress;
+          target=pitchClamp(liveCarrier.x+liveCarrier.vx*lead,
+            liveCarrier.z+liveCarrier.vz*lead-clamp(liveCarrier.z*.1,-.6,.6),1);
+        }
         // Pinch from opposite sides instead of running both teammates
         // into the same point behind the carrier.
         if (forced.length === 2 && !loose) {
@@ -611,7 +622,7 @@ export function updateTeamAI(
           dz = ball.z - p.z;
         }
         const dist = Math.hypot(dx, dz);
-        const sprint = pressRead ? pressRead.drive>.42 && ballDist>1.65 && p.energy.value>.17 :
+        const sprint = recovering ? p.energy.value>.16 : pressRead ? pressRead.drive>.42 && ballDist>1.65 && p.energy.value>.17 :
           p===closeReceiver ? dist>3.2 :
           (loose && isPrimary) || counterPress || (loose && isSupport && intentionalDouble)
             ? ballDist > 1.4
@@ -628,7 +639,7 @@ export function updateTeamAI(
               : loose && containSupport
                 ? 0.7 + aw * 0.25
                 : 0.76 + aw * 0.42;
-        const contain = pressRead ? ballDist<1.65 : p===closeReceiver ? !sprint : !loose && !aggressive && !counterPress && dist < 4.2;
+        const contain = recovering ? false : pressRead ? ballDist<1.65 : p===closeReceiver ? !sprint : !loose && !aggressive && !counterPress && dist < 4.2;
         const settle = contain && (standOff || p===closeReceiver) ? clamp(dist/.82,0,1) : 1;
         movePlayer(p, dt, dx, dz, sprint, contain, {
           facingHints: contain ? [watchBall(p,ball)] : undefined,
@@ -636,7 +647,7 @@ export function updateTeamAI(
           pressure: 0,
           ...moveEx,
           speedMul: (moveEx.speedMul ?? 1) * settle * huntMul * p.energy.pressMultiplier * (loose && isPrimary ? clamp(ballDist / 3, 0.32, 1) : 1),
-          accelMul: (moveEx.accelMul ?? 1) * (pressRead ? .34+.66*pressRead.drive : counterPress ? 1 + 0.18 * pressAggro : 1),
+          accelMul: (moveEx.accelMul ?? 1) * (recovering ? 1.12-.55*turn.wrongFoot*turn.recovering/turn.duration : pressRead ? .34+.66*pressRead.drive : counterPress ? 1 + 0.18 * pressAggro : 1),
         });
         continue;
       }

@@ -1091,3 +1091,18 @@ it("holds a covering position for a distant midfield pass",()=>{
   expect(aim.rush).toBe(false);
   expect(aim.x-k.ownGoalX()).toBeLessThan(6);
 });
+
+it("smothers a heavy rounding touch but cannot catch it behind the keeper",()=>{
+  const k=gk();
+  k.x=k.ownGoalX()+5;
+  const runner=outfield("nine","away",k.x+1.65,0,"ST");
+  runner.skillMove={kind:"cut",roundSide:1,quality:.7,foot:-1,age:.35,duration:.72,
+    fx:-1,fz:0,exitX:-.4,exitZ:.9,automatic:true};
+  const b=Object.assign(new Ball(),{x:k.x-.5,z:.55,y:.11,ownerId:runner.id,
+    lastTouchId:runner.id,lastTouchSide:runner.side,vz:3});
+  expect(updateGoalkeeper(k,b,1/60,1,{opponents:[runner]})).toBeNull();
+  b.x=k.x+.74;
+  b.z=.25;
+  expect(updateGoalkeeper(k,b,1/60,1,{opponents:[runner]})).toBe("hold");
+  expect(k.smothering).toBe(true);
+});

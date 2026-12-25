@@ -96,7 +96,7 @@ export function movePlayer(
   const arrived = travel < 0.08;
   let intent = arrived ? { x: 0, z: 0 } : normalize2(dirX, dirZ);
   const skill=player.hasBall ? player.skillMove : undefined;
-  const phase=skill ? skill.age/skill.duration : 0;
+  const phase=skill ? clamp(skill.age/(skill.cutTime ?? skill.duration),0,1) : 0;
   if(skill?.automatic && !arrived) intent={x:skill.exitX,z:skill.exitZ};
   intent = deflectFromBoundary(player, intent);
   const hasIntent = !arrived && Math.hypot(intent.x, intent.z) > 0.05;
@@ -145,7 +145,8 @@ export function movePlayer(
   if(skill){
     // Load the supporting boot before pushing out of the turn.
     const exit=clamp((phase-.28)/.42,0,1);
-    max*=.32+exit*(.4+.42*skill.quality);
+    max*=skill.roundSide ? .54+clamp(phase/.4,0,1)*(.24+.48*skill.quality)
+      : .32+exit*(.4+.42*skill.quality);
   }
   const accel =
     accelFromAttrs(pace, acceleration, player.jockeying) *

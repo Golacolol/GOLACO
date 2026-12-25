@@ -3,7 +3,7 @@ import { advanceSkill, startSkill } from "./players/SkillMove";
 import { cushionPass, dropToFeet, readBodyPass, type BodyTouch } from "./ball/BodyControl";
 import { finishContact, finishImpulse, overheadSpace, planFinish, plantTravel } from "./ball/AerialFinish";
 import { receivingStep } from "./players/Footwork";
-import { chasePull, manualPull, tickDuel } from "./players/Duel";
+import { chasePull, manualPull, tickDuel, updatePressPoses } from "./players/Duel";
 import { kickingRight, strikeSetup } from "./players/KickTechnique";
 import { OpeningCrests } from "./pitch/OpeningCrests";
 import { SIMULATION_IDLE_SECONDS } from "./SimulationControl";
@@ -14,6 +14,7 @@ import { stepEndLine } from "./stadium/EndLine";
 import { planBallReturn, stepBallReturn, type BallReturn } from "./stadium/CrowdReturn";
 import { updateAttention } from "./players/OffBallMotion";
 import { ContactShadows } from "./players/ContactShadows";
+import { finishPressure, roundKeeper } from "./ai/KeeperDuel";
 import { boxCarry } from "./ai/BoxCarry";
 import { reactionDelay, scanReception } from "./ai/PlayerPerception";
 import * as THREE from "three";
@@ -1056,6 +1057,7 @@ export class Match {
       p.energy.beginStep(this.clock.duration,urgent);
       tickDuel(p,dt,live);
     }
+    if(active) updatePressPoses(players,live ? this.possessing : null,dt);
     this.stepMatch(dt,intent);
     for (const p of players) p.energy.endStep(dt);
   }
@@ -1204,7 +1206,8 @@ export class Match {
         : { pass: false, passHeld: false, passHold: 0, quickPass: 0, loftedPass: false, through: false, throughHeld: false });
     }
     this.pressure = this.possessing ? computePressure(this.possessing, this.opponentsOf(this.possessing)).value : 0;
-    if(this.possessing && !this.possessing.isGK && this.state===FootballState.PLAYING){
+    if(this.possessing && !this.possessing.isGK && (this.state===FootballState.PLAYING ||
+        (this.state===FootballState.AUTOPLAY && this.possessing.skillCooldown>0))){
       const p=this.possessing;
       const manual=!this.autoplay && p===this.controlled;
       let marker:Player|undefined;
@@ -1217,6 +1220,20 @@ export class Match {
             gap=distance;
           }
         }
+      }
+      if (manual && intent.jockey && !intent.attemptDive && !intent.shootHeld && !intent.passHeld &&
+          (!p.skillStick || Math.abs(p.skillStick.z)<.45 || p.skillStick.z*intent.moveZ<0)) {
+        const keeper=p.side==="home"?this.away.gk():this.home.gk();
+        // Holding Close on the approach should leave the next lateral input
+        // free, rather than spending the skill cooldown on a straight stepover.
+        if (Math.abs(intent.moveZ)<.45 && intent.moveX*p.attackSign>.3 &&
+            (keeper.x-p.x)*p.attackSign>0 && p.distTo(keeper.x,keeper.z)<8)
+          p.skillStick={x:intent.moveX,z:intent.moveZ};
+        else roundKeeper(p,this.ball,keeper,this.opponentsOf(p),this.pressure,intent);
+      }
+      if (manual && p.skillMove?.roundSide && p.skillMove.automatic) {
+        p.skillMove=undefined;
+        p.touchTimer=0;
       }
       advanceSkill(p,this.ball,dt,this.pressure,manual?intent:undefined,marker);
     }
@@ -2951,6 +2968,14 @@ export class Match {
   }
 
   private thinkAttack(passer: Player, dt: number): void {
+    // Keep the lateral touch intact across AI decision ticks. A loose ball,
+    // tackle or manual takeover still interrupts it through normal play.
+    const cut=passer.skillMove;
+    if (cut?.automatic && cut.roundSide) {
+      passer.runTargetX=passer.x+cut.exitX*4;
+      passer.runTargetZ=passer.z+cut.exitZ*4;
+      return;
+    }
     const decision = decideAttack({
       carrier: passer,
       teammates: this.teamOf(passer).players,
@@ -3347,6 +3372,12 @@ export class Match {
         passTarget = free;
         boxPass = true;
       }
+    }
+    if (!boxPass && oppGkEarly && (shooting || action==="RUN") && inBox &&
+        this.possessionTime>.18 && roundKeeper(passer,this.ball,oppGkEarly,this.opponentsOf(passer),this.pressure)) {
+      action="RUN";
+      passer.runTargetX=passer.x+attackDir*2;
+      passer.runTargetZ=passer.z+passer.skillMove!.exitZ*4;
     }
     if (shooting && !boxPass && openRun) action = "RUN";
     this.lastDecision = { ...decision, action, passTarget };
@@ -3998,8 +4029,11 @@ export class Match {
     const isHeader = this.ball.y > 1.45;
     // Real hips vs goal — human and AI both gated by facing, not a flat 0.75.
     const hips = bodyAlignment(passer.facing, goalX - passer.x, aim.x - passer.z);
+    const keeper=passer.side==="home" ? this.away.gk() : this.home.gk();
+    const threat=isHeader ? 0 : finishPressure(passer,keeper,this.ball,hips);
+    const shotPressure=this.pressure+(1-this.pressure)*threat;
     const setup=isHeader ? undefined : strikeSetup(passer,this.ball,goalX-passer.x,aim.x-passer.z,
-      "shot",this.pressure,intent.firstTimeAge!==undefined,placed);
+      "shot",shotPressure,intent.firstTimeAge!==undefined,placed);
     const contact = intent.firstTimeAge !== undefined && setup ? firstTimeContact(
       setup.across, passer.preferredFoot, this.ball.y, this.ball.vy,
       (this.ball.vz*(goalX-passer.x)-this.ball.vx*(aim.x-passer.z))/Math.max(1,Math.hypot(goalX-passer.x,aim.x-passer.z)),
@@ -4009,7 +4043,7 @@ export class Match {
     const alignment = clamp(Math.min(hips, alignmentHint) * touchScale, 0.12, 1);
     const result = computeShot({
       distance: distGoal,
-      pressure: this.pressure,
+      pressure: shotPressure,
       bodyAlignment: alignment,
       energy: passer.energy.value,
       attrs: passer.attrs,
@@ -4022,7 +4056,7 @@ export class Match {
     const release = charged && !isHeader ? timedStrike({
       charge:hold01, strength:passer.attrs.shotPower,
       technique:distGoal > 20 ? passer.attrs.longShots : passer.attrs.finishing,
-      energy:passer.energy.value, alignment, pressure:this.pressure,
+      energy:passer.energy.value, alignment, pressure:shotPressure,
       keeperZ:this.opponentsOf(passer).find(p=>p.isGK)?.z ?? 0,
       aimZ:aim.x, aimHeight:driven ? (placed ? .48 : 1.32) : aim.y,
     }) : null;
@@ -4032,7 +4066,7 @@ export class Match {
       const demand = clamp(distGoal/26,0,1);
       const strength = stat01(passer.attrs.shotPower);
       result.power = (15 + 6*strength + demand*(5 + strength*4) + 1.4*intent.aimY)
-        * (.86 + .14*passer.energy.value) * (1-.08*this.pressure);
+        * (.86 + .14*passer.energy.value) * (1-.08*shotPressure);
     }
     result.dx *= this.tuningForSide(passer.side).shotErrorMultiplier / Math.max(0.55, touchScale);
     result.dy *= this.tuningForSide(passer.side).shotErrorMultiplier / Math.max(0.55, touchScale);
@@ -4069,7 +4103,7 @@ export class Match {
       ? creativeFinish(hold01, distGoal, aim.x, this.opponentsOf(passer).find(p=>p.isGK)?.z ?? 0, passer.z)
       : null;
     const finesse = creative && creative.lift===null && setup
-      ? finesseProfile(passer.attrs,alignment,setup.strain,this.pressure,passer.energy.value,
+      ? finesseProfile(passer.attrs,alignment,setup.strain,shotPressure,passer.energy.value,
           hold01,passer.preferredFoot,right) : null;
     if (creative) result.power = Math.min(result.power, creative.speed);
     if (finesse) {

@@ -126,7 +126,8 @@ html, body, #app { margin: 0; height: 100%; overflow: hidden; background: #04110
 }
 
 .hud-bottom {
-  --hud-detail-w: clamp(162px, 24vw, 258px);
+  --hud-sheet-width: 280px;
+  --hud-sheet-scale: 1;
   position: absolute;
   left: 10px;
   right: 10px;
@@ -142,7 +143,8 @@ html, body, #app { margin: 0; height: 100%; overflow: hidden; background: #04110
 .hud-opp-slot {
   position: relative;
   /* Equal fixed band for home/away — name length must not resize either side. */
-  width: var(--hud-detail-w);
+  container-type: inline-size;
+  width: calc(var(--hud-sheet-width) * var(--hud-sheet-scale));
   max-width: 100%;
   min-width: 0;
   z-index: 12;
@@ -229,7 +231,12 @@ html, body, #app { margin: 0; height: 100%; overflow: hidden; background: #04110
 .hud-player-sheet {
   position: absolute;
   bottom: calc(100% + 8px);
-  width: 280px;
+  width: var(--hud-sheet-width);
+  scale: var(--hud-sheet-scale);
+  /* Convert the actual slot width to a scale when the radar limits space. */
+  @supports (scale: tan(atan2(100cqw, 280px))) {
+    scale: tan(atan2(100cqw, var(--hud-sheet-width)));
+  }
   z-index: 13;
   pointer-events: auto;
   color: var(--paper);
@@ -256,13 +263,13 @@ html, body, #app { margin: 0; height: 100%; overflow: hidden; background: #04110
   .hud-player-sheet .player-card-inner { animation: none; transition: none; }
 }
 @media (max-height: 510px), (max-width: 600px) {
-  .hud-player-sheet { scale: .78; }
+  .hud-bottom { --hud-sheet-scale: .78; }
 }
 @media (max-height: 400px), (max-width: 460px) {
-  .hud-player-sheet { scale: .63; }
+  .hud-bottom { --hud-sheet-scale: .63; }
 }
 @media (max-height: 340px), (max-width: 370px) {
-  .hud-player-sheet { scale: .53; }
+  .hud-bottom { --hud-sheet-scale: .53; }
 }
 .hud-player-sheet[hidden] { display: none !important; }
 .hud-player-sheet.fade-out {
@@ -430,7 +437,6 @@ html, body, #app { margin: 0; height: 100%; overflow: hidden; background: #04110
 }
 @media (max-width: 900px) {
   .hud-bottom {
-    --hud-detail-w: clamp(142px, 28vw, 204px);
     left: 6px;
     right: 6px;
     bottom: 8px;
@@ -446,7 +452,6 @@ html, body, #app { margin: 0; height: 100%; overflow: hidden; background: #04110
 }
 @media (max-width: 640px) {
   .hud-bottom {
-    --hud-detail-w: clamp(116px, 30vw, 156px);
     left: 4px;
     right: 4px;
     bottom: 6px;

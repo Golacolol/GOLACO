@@ -502,12 +502,18 @@ function aerialStrike(p,r,pose){
 }
 function skillPose(p,r,dt,m){
   locomotion(p,r,dt)
-  const t=m.age/m.duration, side=m.foot
+  const t=Math.min(1,m.age/(m.cutTime ?? m.duration)), side=m.foot
   const load=easePhase(t,0,.24)*(1-easePhase(t,.35,.72))
   const push=easePhase(t,.33,.65)*(1-easePhase(t,.66,1))
   const weight=easePhase(t,0,.16)*(1-easePhase(t,.74,1))
   const fake=m.kind==='fakeShot', circle=m.kind==='stepover', drag=m.kind==='drag'
   const lean=side*(load-.58*push)*(.13+.14*m.quality)
+  if(m.roundSide){
+    r.head.rotation.y+=side*.38*push
+    r.torso.rotation.x+=.16*push
+    r.torso.rotation.z-=.12*side*(load-push)
+    r.bodyRoot.position.y-=.045*load
+  }
   r.bodyRoot.position.y-=.048*load+.028*push
   r.bodyRoot.position.x+=lean*.24
   r.torso.rotation.z-=lean
