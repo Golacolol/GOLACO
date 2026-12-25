@@ -613,3 +613,32 @@ it.each([-1,1])("prepares for a header and drives the free knee on side %i",lead
   updatePlayerAnimation(p,1/60,.21);
   expect(rig.head.rotation.x).toBeGreaterThan(miss+.35);
 });
+
+describe("aerial boot contact",()=>{
+  for(const kind of ["volley","half-volley","overhead"] as const){
+    it.each([-1,1])("meets a "+kind+" on the planned side %i without sliding the support foot",side=>{
+      const p=kitPlayer(false,"#125839");
+      p.x=p.z=p.facing=0;
+      const r=p.mesh!.userData.rig;
+      const overhead=kind==="overhead";
+      const height=overhead?1.62:kind==="volley"?.84:.28;
+      const forward=overhead?.22:.52;
+      const across=side*(overhead?.23:.36);
+      const setup={forward,across,strain:.2,plantX:-side*.18,plantZ:0};
+      p.aerialFinish={kind,height,right:side>0,preparation:.25,time:0,recovery:.9,resolved:true,source:"10",setup};
+      updatePlayerAnimation(p,1/60,0);
+      const foot=(s:number)=>r[s>0?"rightCalf":"leftCalf"].getObjectByName("ankle").getWorldPosition(new THREE.Vector3());
+      const boot=foot(side);
+      expect(boot.distanceTo(new THREE.Vector3(across,height,forward))).toBeLessThan(.2);
+      if(!overhead){
+        const support=foot(-side);
+        expect(support.x).toBeCloseTo(setup.plantX,2);
+        expect(support.y).toBeCloseTo(.082*p.mesh!.scale.y,2);
+        p.aerialFinish.time=.04;
+        p.z+=.045;
+        updatePlayerAnimation(p,1/60,.04);
+        expect(foot(-side).distanceTo(support)).toBeLessThan(.015);
+      }
+    });
+  }
+});

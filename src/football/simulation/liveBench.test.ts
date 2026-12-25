@@ -1489,7 +1489,9 @@ describe("watching a live fixture", () => {
     } finally {m.dispose();}
   });
 
-  it.each(["volley","half-volley","overhead","deflected","crowded"] as const)("meets a live %s delivery once",async kind=>{
+  const deliveries=["volley","half-volley","overhead","deflected","crowded"] as const;
+  it.each(deliveries.flatMap(kind=>[30,60,120].map(hz=>[kind,hz] as const)))(
+    "meets a live %s delivery once at %i Hz",async (kind,hz)=>{
     const m=await watchFixture();
     try {
       const {receiver,passer}=userDelivery(m);
@@ -1504,10 +1506,10 @@ describe("watching a live fixture", () => {
       m["incomingAerial"]=true;
       const input=Object.assign(new InputIntent(),{shootHeld:true,shootHold:.5,creativeShot:kind==="deflected"});
       m["userReceive"]!.sample(input,m.time);
-      for(let frame=0;frame<28;frame++){
-        if(frame===4 && kind==="deflected") b.vz=8;
-        if(frame===14 && kind==="crowded") Object.assign(m.away.players.find(q=>!q.isGK)!,{x:x+1.4,z:0});
-        m.update(1/60,input);
+      for(let frame=0;frame<hz*.48;frame++){
+        if(frame===Math.round(hz*4/60) && kind==="deflected") b.vz=8;
+        if(frame===Math.round(hz*14/60) && kind==="crowded") Object.assign(m.away.players.find(q=>!q.isGK)!,{x:x+1.4,z:0});
+        m.update(1/hz,input);
         if(m.stats.shots>0) break;
       }
       if(kind==="deflected" || kind==="crowded"){
@@ -1521,7 +1523,7 @@ describe("watching a live fixture", () => {
       expect(m["assistCandidate"]).toBe(passer.id);
       expect(receiver.hasBall).toBe(false);
       expect(b.vx).toBeGreaterThan(5);
-      for(let f=0;f<4;f++) m.update(1/60,input);
+      for(let f=0;f<4;f++) m.update(1/hz,input);
       expect(m.stats.shots).toBe(1);
     } finally {m.dispose();}
   });

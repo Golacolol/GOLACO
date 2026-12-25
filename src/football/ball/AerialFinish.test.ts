@@ -3,7 +3,7 @@ import { chooseSpecialFinish, finesseProfile } from "./TimedStrike";
 import { Player } from "../players/Player";
 import { Ball } from "./Ball";
 import { kickBall, motionCopy, stepBall } from "./BallPhysics";
-import { finishContact, finishImpulse, planFinish, type FinishPose } from "./AerialFinish";
+import { finishContact, finishImpulse, meetsSwing, planFinish, type FinishPose } from "./AerialFinish";
 
 function forward(foot:"R"|"L"="R", skill=85) {
   const p=new Player({id:"9",name:"Forward",displayName:"Forward",shirtNumber:9,
@@ -102,4 +102,76 @@ it("chooses finesse across goal, a chip over a rush and an ordinary shot under p
   const forced=finesseProfile(p.attrs,.55,.5,.6,.6,.29,"R",false);
   expect(good.curl).toBeGreaterThan(forced.curl);
   expect(good.spread).toBeLessThan(forced.spread);
+});
+
+describe("committed aerial swings",()=>{
+  it.each(["L","R"] as const)("selects the %s foot centrally but uses the reachable boot out wide",foot=>{
+    const p=forward(foot);
+    const b=Object.assign(new Ball(),{x:p.x+.53,y:.78,vy:-1});
+    const plan=()=>planFinish(p,b,[p],true,false)!;
+    expect(plan().right).toBe(foot==="R");
+    b.z=foot==="R"?.38:-.38;
+    expect(plan().right).toBe(foot!=="R");
+    expect(plan().setup.across).toBeCloseTo(-b.z);
+  });
+
+  it("misses a deflection across the planted leg even at the same volley height",()=>{
+    const p=forward(), b=Object.assign(new Ball(),{x:p.x+.53,y:.78,vy:-1,z:-.3});
+    const plan=planFinish(p,b,[p],true,false)!;
+    const pose={...plan,time:0,preparation:plan.lead,recovery:.4,source:"10",resolved:true};
+    b.y=plan.height;
+    expect(meetsSwing(p,b,pose)).toBe(true);
+    b.z=.29;
+    expect(finishContact(p,b)).toBe("volley");
+    expect(meetsSwing(p,b,pose)).toBe(false);
+  });
+
+  it("penalises reversing across the swing and recovers some control with agility",()=>{
+    const attempt=(speed:number,agility:number)=>{
+      const p=forward();
+      p.attrs.agility=agility;
+      p.vz=speed;
+      const b=Object.assign(new Ball(),{x:p.x+.53,y:.37,vy:-6,z:-.31});
+      return planFinish(p,b,[p],true,false)!.setup.strain;
+    };
+    expect(attempt(4,40)).toBeGreaterThan(attempt(4,90));
+    expect(attempt(4,90)).toBeGreaterThan(attempt(-4,90));
+  });
+
+  it("sends late half-volleys higher and rewards meeting the bounce",()=>{
+    const p=forward();
+    const b=Object.assign(new Ball(),{x:p.x+.53,y:.32,vy:2,z:-.16,bounceAge:.075});
+    const pose:FinishPose={kind:"half-volley",right:true,time:0,preparation:.15,recovery:.4,
+      source:"10",resolved:true,height:.32};
+    const strike=()=>finishImpulse(p,b,pose,.45,1,.7,0,0,.2,.5);
+    const clean=strike();
+    b.bounceAge=.158;
+    expect(strike().quality).toBeLessThan(clean.quality);
+    expect(strike().vy).toBeGreaterThan(clean.vy);
+  });
+});
+
+it("declines a diagonal stretch outside the leg's reach",()=>{
+  const p=forward();
+  const b=Object.assign(new Ball(),{x:p.x+.91,y:.36,z:-.56,vy:-1,vx:4});
+  expect(finishContact(p,b)).toBe("volley");
+  expect(planFinish(p,b,[p],true,false)).toBeUndefined();
+});
+
+it("rewards a clean overhead and reduces quality after a small change of flight",()=>{
+  const p=forward("R",90);
+  p.facing=-Math.PI/2;
+  const b=Object.assign(new Ball(),{x:p.x-.22,z:2.65,y:2.44,vy:-1,vz:-9});
+  const plan=planFinish(p,b,[p],true,true,1,0,true)!;
+  const pose={...plan,time:0,preparation:plan.lead,recovery:.9,source:"10",resolved:true};
+  expect(pose.kind).toBe("overhead");
+  for(let i=0;i<Math.round(plan.lead*60);i++) stepBall(b,1/60);
+  const hit=()=>finishImpulse(p,b,pose,.42,1,.8,0,0,.2,.5);
+  const clean=hit();
+  b.x-=.13;
+  expect(meetsSwing(p,b,pose)).toBe(true);
+  expect(hit().quality).toBeLessThan(clean.quality);
+  b.x+=.13;
+  p.attrs.agility=p.attrs.balance=p.attrs.jumping=40;
+  expect(hit().quality).toBeLessThan(clean.quality);
 });

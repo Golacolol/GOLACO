@@ -7,7 +7,7 @@ import { claimBallHeight } from "./ai/KeeperCross";
 import { boxMeeting, boxTargetScore } from "./ai/BoxMovement";
 import { advanceSkill, startSkill } from "./players/SkillMove";
 import { cushionPass, dropToFeet, readBodyPass, type BodyTouch } from "./ball/BodyControl";
-import { finishContact, finishImpulse, overheadSpace, planFinish, plantTravel } from "./ball/AerialFinish";
+import { meetsSwing, finishImpulse, overheadSpace, planFinish, plantTravel } from "./ball/AerialFinish";
 import { guideFirstTouch, receivingStep } from "./players/Footwork";
 import { chasePull, manualPull, stagger, tickDuel, updatePressPoses } from "./players/Duel";
 import { kickingRight, prepareKick, strikeSetup } from "./players/KickTechnique";
@@ -2006,9 +2006,10 @@ export class Match {
           this.tuning.ballFrictionMultiplier,this.env.windZ,aiSpecial || !!command?.creativeShot);
         if (!plan) continue;
         const overhead=plan.kind==="overhead";
-        const recovery=overhead ? 1.12-.26*stat01(p.attrs.agility??p.attrs.pace)
-          : .47-.12*stat01(p.attrs.balance??p.attrs.strength);
-        p.aerialFinish={kind:plan.kind,right:plan.right,height:plan.height,time:-plan.lead,
+        const recovery=(overhead ? 1.12-.26*stat01(p.attrs.agility??p.attrs.pace)
+          : .47-.12*stat01(p.attrs.balance??p.attrs.strength))+
+          plan.setup.strain*(overhead?.26:.16);
+        p.aerialFinish={kind:plan.kind,setup:plan.setup,right:plan.right,height:plan.height,time:-plan.lead,
           preparation:plan.lead,recovery,source:ball.lastTouchId,resolved:false,
           runX:p.vx,runZ:p.vz,command:command ? Object.assign(new InputIntent(),command) :
             overhead && aiSpecial ? Object.assign(new InputIntent(),{shoot:true,creativeShot:true,
@@ -2029,7 +2030,7 @@ export class Match {
     pose.resolved=true;
     if (pose.time>.065 || pose.source!==ball.lastTouchId || this.offsidePassIds.has(striker.id) ||
         striker.sentOff || striker.sliding || striker.slideRecoverTimer>0 ||
-        finishContact(striker,ball)!==pose.kind ||
+        !meetsSwing(striker,ball,pose) ||
         (pose.kind==="overhead" && !overheadSpace(striker,this.allPlayers()))) return false;
     const live=commandFor(striker);
     const command=live ?? pose.command;

@@ -485,6 +485,29 @@ export function fitStudioRig(r){
   }
 }
 // Work around the waist joint. The game root and selection ring stay level.
+// Aim the instep at the forecast contact point. Blend through the arc so
+// a deflection cannot tow the leg, and never lengthen the thigh or shin.
+function volleyBoot(p,r,leg,calf,pose,hip,overhead){
+  const setup=pose.setup
+  const t=pose.time
+  const blend=easePhase(t,-.1,0)*(1-easePhase(t,.008,overhead?.105:.14))
+  if(!blend) return
+  const x=setup.across/p.mesh.scale.x-leg.position.x-r.bodyRoot.position.x
+  const down=hip-Math.max(.09,pose.height/p.mesh.scale.y-(overhead?.07:.025))
+  const z=Math.max(.055,setup.forward/p.mesh.scale.z-(overhead?0:.145))
+  const knee=Math.acos(fr.clamp((x*x+down*down+z*z-.43**2-.38**2)/(2*.43*.38),-1,.995))
+  const a=.43+.38*Math.cos(knee), b=.38*Math.sin(knee)
+  const sy=Math.sin(leg.rotation.y), cy=Math.cos(leg.rotation.y)
+  const roll=Math.asin(fr.clamp((x+b*sy)/(a*cy),-.9,.9))
+  const thigh=-Math.atan2(z,down)-Math.atan2(b*cy+a*sy*Math.sin(roll),a*Math.cos(roll))
+  leg.rotation.x=fr.lerp(leg.rotation.x,thigh,blend)
+  leg.rotation.z=fr.lerp(leg.rotation.z,roll,blend)
+  calf.rotation.x=fr.lerp(calf.rotation.x,knee,blend)
+  const boot=ankle(calf)
+  boot.rotation.z=-roll*blend
+  boot.rotation.x=fr.lerp(boot.rotation.x,overhead?-.17:fr.clamp(-thigh-knee+.12,-.42,.61),blend)
+}
+
 function aerialStrike(p,r,pose){
   const side=pose.right?1:-1
   const t=pose.time, end=pose.recovery
@@ -497,19 +520,21 @@ function aerialStrike(p,r,pose){
   const rise=easePhase(t,end*.5,end)
   const brace=land*(1-rise)
   const coil=Math.sin(Math.PI*load)
+  const strain=pose.setup?.strain??0
+  const open=pose.setup ? fr.clamp(side*pose.setup.across-.16,-.28,.38)*weight : 0
   const hip=overhead ? .89-.14*coil+fr.clamp(height-.89-.72,-.1,.3)*weight*(1-land)-.68*brace
-    : .89-(half?.14:.062)*weight-.055*coil
+    : .89-((half?.14:.062)+.045*strain)*weight-.055*coil
   r.bodyRoot.position.y=hip-.89
-  r.bodyRoot.position.x=overhead ? side*.09*brace : -side*.074*weight
+  r.bodyRoot.position.x=side*((overhead?.09*brace:-.074*weight)+.24*open)
   r.torso.rotation.set(overhead ? .24*coil-1.23*load*(1-rise)+.66*Math.sin(Math.PI*rise)
-    : (half?.4:.08-.34*height)*weight+.14*coil,side*(.32*coil-.37*weight),
-    side*(overhead?.64*brace:.32*weight))
+    : (half?.4:.08-.34*height)*weight+.14*coil,side*(.32*coil-.37*weight-.52*open),
+    side*(overhead?.64*brace:(.32+.16*strain)*weight+.42*open))
   r.head.rotation.set(overhead ? .52*load*(1-rise) : .18*weight,-r.torso.rotation.y*.6,0)
   for(const s of [-1,1]){
     const limb=s<0?'left':'right', swing=s===side
     const leg=r[limb+'Leg'],calf=r[limb+'Calf']
     r[limb+'Arm'].rotation.set(-.23+(swing?.72:-.82)*weight+.66*brace,0,
-      s*(.16+.76*weight+.42*coil+.62*brace))
+      s*(.16+(.76+.25*strain)*weight+.42*coil+.62*brace))
     r[limb+'Fore'].rotation.x=-.29-.49*weight-.45*brace
     leg.rotation.z=s*(.05+.14*weight+.24*brace)
     if(overhead){
@@ -529,7 +554,10 @@ function aerialStrike(p,r,pose){
       ankle(calf).rotation.x=.21*weight
     }else{
       solveLeg(leg,calf,0,hip-.084,0)
+      if(pose.setup) plantPose(p,r,{foot:s,x:pose.setup.plantX,z:pose.setup.plantZ,
+        load:easePhase(t,-.085,0)*(1-easePhase(t,.045,.21))},true)
     }
+    if(swing && pose.setup) volleyBoot(p,r,leg,calf,pose,hip,overhead)
   }
 }
 function skillPose(p,r,dt,m){
