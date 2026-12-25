@@ -1272,6 +1272,33 @@ describe("watching a live fixture", () => {
     } finally {m.dispose();}
   });
 
+  it.each(["home","away"] as const)("releases the %s full-back before the press arrives",async side=>withSeededMathRandom(42,async()=>{
+    const m=await watchFixture();
+    try {
+      m.startPlay();
+      m.autoplay=true;
+      m.state=FootballState.AUTOPLAY;
+      m["clearOwner"]();
+      const team=m[side].players;
+      const p=team.find(q=>q.slot.includes("CB"))!;
+      const free=team.find(q=>q.slot==="RB" || q.slot==="RWB")!;
+      const op=m.allPlayers().find(q=>q.side!==side && !q.isGK)!;
+      const dir=p.attackSign;
+      for (const q of m.allPlayers()) Object.assign(q,{x:-10*dir,z:-22,vx:0,vz:0});
+      Object.assign(p,{x:-35*dir,z:6,facing:Math.atan2(dir*9,11)});
+      Object.assign(free,{x:-26*dir,z:17});
+      Object.assign(op,{x:-32*dir,z:4,vx:-3*dir});
+      m.ball.reset(p.x+.35*dir,p.z+.3);
+      m["takePossession"](p);
+      p.firstTouchTimer=0;
+      m.possessionTime=.58;
+      m["thinkAttack"](p,.55);
+      expect(m["passTargetId"]).toBe(free.id);
+      expect(m.ball.lastTouchId).toBe(p.id);
+      expect(p.hasBall).toBe(false);
+    } finally {m.dispose();}
+  }));
+
   it.each([-1,1])("carries around the keeper in simulation and releases a finish after the cut (%i)",async side=>withSeededMathRandom(42,async()=>{
     const m=await watchFixture();
     try {

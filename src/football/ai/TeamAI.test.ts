@@ -1,3 +1,4 @@
+import { buildUpShape, pressExit } from "./BuildUp";
 import { organiseLine } from "./BackLine";
 import { transitionRead, turnoverPress, recoveryLane } from "./Transition";
 import { describe, expect, it } from "vitest";
@@ -646,5 +647,73 @@ describe("holding the line and turning after release",()=>{
     updateTeamAI([...us,carrier,runner],"away",ball,null,1/60,new Set(),{
       activeDelivery:true,receiverId:runner.id,offsideAtRelease:new Set([runner.id])});
     expect(backs.every(p=>!p.lineCall)).toBe(true);
+  });
+});
+
+describe("playing out under pressure", () => {
+  it.each(["home","away"] as const)("stages a back five and a pivot for %s", side => {
+    const dir=side==="home"?1:-1;
+    const keeper=make("k",-49*dir,0,"GK",side);
+    const group=["LB","LCB","CB","RCB","RB","DM"].map((slot,i)=>{
+      const p=make(slot,-34*dir,(i-2)*6,slot,side);
+      p.anchorZ=p.z;
+      return p;
+    });
+    const ball=new Ball();
+    keeper.hasBall=true;
+    ball.ownerId=keeper.id;
+    ball.x=keeper.x;
+    updateTeamAI([keeper,...group],side,ball,side,.05,new Set(),{keeperHold:true});
+    const [lb,l,c,r,rb,dm]=group;
+    expect(lb!.desiredZ).toBeLessThan(l!.desiredZ);
+    expect(l!.desiredZ).toBeLessThan(c!.desiredZ);
+    expect(c!.desiredZ).toBeLessThan(r!.desiredZ);
+    expect(r!.desiredZ).toBeLessThan(rb!.desiredZ);
+    expect(c!.desiredX*dir).toBeLessThan(l!.desiredX*dir);
+    expect(dm!.desiredX*dir).toBeGreaterThan(rb!.desiredX*dir);
+  });
+
+  it("splits two centre backs and adjusts a screened outlet",()=>{
+    const k=make("k",-49,0,"GK"), l=make("l",-38,-11,"LCB"), r=make("r",-38,11,"RCB");
+    const us=[k,l,r];
+    const clear=buildUpShape(k,us,[])!;
+    expect(clear.get(l)!.z).toBe(-11);
+    expect(clear.get(r)!.z).toBe(11);
+    const marked=buildUpShape(k,us,[make("op",-40,9,"ST","away")])!;
+    expect(marked.get(r)!.z).not.toBe(11);
+    expect(marked.get(l)!.z).toBe(-11);
+    k.x=-10;
+    expect(buildUpShape(k,us,[])).toBeUndefined();
+  });
+
+  it("reads an approaching press sooner with vision, composure and an open stance",()=>{
+    const cb=make("cb",-36,0,"CB"), dm=make("dm",-23,0,"DM");
+    const op=make("op",-36,7,"ST","away");
+    const release=()=>pressExit(cb,[cb,dm],[op],[],.26);
+    cb.facing=Math.PI/2;
+    Object.assign(cb,{attrs:{...attrs,vision:95,composure:95,reactions:95,passing:95}});
+    expect(release()).toBeUndefined();
+    op.vz=-6;
+    expect(release()?.target).toBe(dm);
+    cb.facing=-Math.PI/2;
+    expect(release()).toBeUndefined();
+    cb.facing=Math.PI/2;
+    Object.assign(cb.attrs,{vision:35,composure:35,reactions:35,passing:35});
+    expect(release()).toBeUndefined();
+  });
+
+  it("bypasses a screened pivot only with room to lift and a free receiver",()=>{
+    const cb=make("cb",-38,0,"CB"), dm=make("dm",-22,0,"DM"), wing=make("wing",-9,5,"RW");
+    cb.facing=Math.PI/2;
+    const us=[cb,dm,wing], press=[make("a",-38,3,"ST","away"),make("b",-30,0,"ST","away")];
+    const exit=()=>pressExit(cb,us,press,[],1);
+    expect(exit()?.target).toBe(wing);
+    expect(exit()?.long).toBe(true);
+    expect(pressExit(cb,us,press,[wing.id],1)).toBeUndefined();
+    press.push(make("c",-10,5,"LB","away"));
+    expect(exit()).toBeUndefined();
+    press.pop();
+    press.push(make("d",-36,0,"ST","away"));
+    expect(exit()).toBeUndefined();
   });
 });

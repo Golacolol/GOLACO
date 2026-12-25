@@ -1,3 +1,4 @@
+import { buildUpShape, openBody } from "./BuildUp";
 import { organiseLine } from "./BackLine";
 import { boxApproach } from "./BoxMovement";
 import { pressingArc, recoveryLane, transitionRead, turnoverPress } from "./Transition";
@@ -317,6 +318,10 @@ export function updateTeamAI(
   const openPlay = !extras?.kickOff && !extras?.keeperHold && !extras?.setPiece && !defending;
   const legalDepth = Math.max(0,line,ball.x*attackSign);
   coordinateRuns(us,them,openPlay && !(extras?.combination && extras.combination.runner.giveAndGoTimer>0) ? onBall : null,skipIds,legalDepth,dt);
+  const source = extras?.setPiece?.kind==="GOAL_KICK" && extras.setPiece.takingSide===side &&
+    extras.setPiece.phase!=="delivery" ? us.find(q=>q.isGK && !q.sentOff)
+    : (openPlay || extras?.keeperHold) && !defending ? onBall : undefined;
+  const outlets = source ? buildUpShape(source,us,them) : undefined;
   const stepped = tracking && closers.find(p => p.slot.includes("CB"));
   const coverBack = stepped && available.filter(p => !marks?.has(p))
     .sort((a,b) => a.distTo(stepped.x,stepped.z) - b.distTo(stepped.x,stepped.z))[0];
@@ -350,10 +355,12 @@ export function updateTeamAI(
       movePlayer(p, dt, 0, 0, false, false, { hasBall: p.hasBall, pressure: 0, ...moveEx });
       continue;
     }
+    const offer = outlets?.get(p);
+    const stance = offer && source ? [openBody(p,source,offer.read)] : undefined;
     if (extras?.keeperHold) {
       // Own team recycles to outlets; opposition must NOT hunt the keeper.
-      let holdX = p.anchorX;
-      let holdZ = p.anchorZ;
+      let holdX = offer?.x ?? p.anchorX;
+      let holdZ = offer?.z ?? p.anchorZ;
       if (onBall?.isGK && onBall.counterRunnerId===p.id && !p.prone) {
         const read=stat01(p.attrs.attackingAwareness ?? p.attrs.reactions ?? p.attrs.composure);
         const sign=p.attackSign;
@@ -391,7 +398,8 @@ export function updateTeamAI(
           hasBall: p.hasBall,
           pressure: 0,
           ...moveEx,
-          speedMul: (moveEx.speedMul ?? 1) * (defending ? 0.62 : 0.78),
+          facingHints: dsk<4 ? stance : undefined,
+          speedMul: (moveEx.speedMul ?? 1) * (defending ? 0.62 : offer ? .72+.35*offer.read : .78),
           drainMul: (moveEx.drainMul ?? 1) * 0.55,
         });
       } else {
@@ -399,6 +407,7 @@ export function updateTeamAI(
           hasBall: p.hasBall,
           pressure: 0,
           ...moveEx,
+          facingHints: stance,
           drainMul: (moveEx.drainMul ?? 1) * 0.35,
         });
       }
@@ -438,6 +447,7 @@ export function updateTeamAI(
       }
       const mobile = !delivery && ctx.kind==="FREE_KICK" && ctx.setupTime!=null &&
         ctx.marks?.has(p.id) && !ctx.marks.get(p.id)?.wall;
+      if (goalKick && offer) spot=offer;
       if (mobile) spot = freeKickMovement(p,ctx,players,spot);
       p.desiredX = spot.x;
       p.desiredZ = spot.z;
@@ -461,7 +471,7 @@ export function updateTeamAI(
         });
       } else if (!delivery && ctx.marks?.has(p.id) && ds < .12) {
         p.vx = p.vz = 0;
-        p.facing = Math.atan2(ctx.ballX-p.x,ctx.ballZ-p.z);
+        p.facing = stance ? Math.atan2(stance[0]!.dirX,stance[0]!.dirZ) : Math.atan2(ctx.ballX-p.x,ctx.ballZ-p.z);
       } else if (ds > 0.6) {
         movePlayer(p, dt, dxs, dzs, sprint, false, {
           hasBall: p.hasBall,
@@ -965,6 +975,13 @@ export function updateTeamAI(
       target.x += (lineMove.x-target.x)*lineMove.weight;
       if (lineMove.z!=null) target.z += (lineMove.z-target.z)*lineMove.weight;
     }
+    const showing = offer && !breakForward && !thirdRun && !joining;
+    if (showing && source) {
+      // Hand back to normal attacking shape as the build-up reaches midfield.
+      const weight = clamp((-source.x*attackSign-17)/7,0,1);
+      target.x += (offer.x-target.x)*weight;
+      target.z += (offer.z-target.z)*weight;
+    }
     const urgent = defending && (target.x-p.x)*towardsGoal > 2.4 &&
       (!!flight || transition > .25 || p === coverBack || (mark && mark.vx*towardsGoal > 2));
     // Apply after every support/shape blend. Once the pass leaves the
@@ -1010,7 +1027,7 @@ export function updateTeamAI(
         // away from the ball after a recovery run.
         const watch = p.distTo(ball.x,ball.z) > 1 && p.speed < 2.4;
         movePlayer(p, dt, 0, 0, false, !!mark, { hasBall:false, pressure:0, ...moveEx,
-          facingHints: mark ? [markingStance(p,mark,ball)] : watch ? [{dirX:ball.x-p.x,dirZ:ball.z-p.z,priority:55}] : undefined,
+          facingHints: showing ? stance : mark ? [markingStance(p,mark,ball)] : watch ? [{dirX:ball.x-p.x,dirZ:ball.z-p.z,priority:55}] : undefined,
         });
       }
       continue;
@@ -1040,7 +1057,7 @@ export function updateTeamAI(
     const wantSprint =
       (energyOk &&
         (((run || boxRun || breakForward || thirdRun || joining) && dist > 4 && (target.x - p.x) * attackSign > 0) ||
-          urgent || (recovering && dist > 3) || (mark && dist > 4.5) ||
+          (showing && dist>9-4*offer.read) || urgent || (recovering && dist > 3) || (mark && dist > 4.5) ||
           (far && defending) ||
           wideDrop ||
           (p.hasBall && dist > 14) ||
@@ -1062,7 +1079,7 @@ export function updateTeamAI(
     const preparing = timedRun?.checking || (boxLane && !boxRun) || (run && (p.supportRun?.delay ?? 0)>0) || launch<.35;
     movePlayer(p, dt, dx, dz, !preparing && (wantSprint || fbLag > 10), shield || jockey, {
       // Open the hips towards the channel while the head watches the ball.
-      facingHints: timedRun?.checking && onBall
+      facingHints: showing && dist<4 ? stance : timedRun?.checking && onBall
         ? [{dirX:attackSign*.65,dirZ:clamp((onBall.z-p.z)/6,-1,1),priority:55}]
         : boxLane && !boxRun && dist<3 ? [watchBall(p,ball)] : preparing
         ? [{dirX:dx,dirZ:dz,priority:55}]

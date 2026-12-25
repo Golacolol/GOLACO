@@ -1,3 +1,4 @@
+import { pressExit } from "./ai/BuildUp";
 import { breakAim, counterOutlet, distributionBall, distributionRead, releaseQuality, releaseTime, throwRange, type ReleaseKind } from "./ai/KeeperDistribution";
 import { claimBallHeight } from "./ai/KeeperCross";
 import { boxMeeting, boxTargetScore } from "./ai/BoxMovement";
@@ -3451,7 +3452,15 @@ export class Match {
       passer.runTargetZ=passer.z+passer.skillMove!.exitZ*4;
     }
     if (shooting && !boxPass && openRun) action = "RUN";
-    this.lastDecision = { ...decision, action, passTarget };
+    // Bypass normal receive patience only once the first touch is planted.
+    const exit = progress < .35 && kickCommitReady(passer.firstTouchTimer,passer.kickTimer,.1)
+      ? pressExit(passer,this.teamOf(passer).players,this.opponentsOf(passer),forbid,this.possessionTime)
+      : undefined;
+    if (exit) {
+      passTarget = exit.target;
+      action = exit.long ? "LONG_PASS" : "PASS";
+    }
+    this.lastDecision = { ...decision, action, passTarget, passType: exit ? (exit.long ? "long" : "short") : decision.passType };
     const gk = this.opponentsOf(passer).find((p) => p.isGK);
     const aiAim = aiShotAimIntent({
       shooterX: passer.x,
@@ -3546,9 +3555,10 @@ export class Match {
       return;
     }
     if (quickReturn && this.combination?.runner === passTarget && passType === "short") fakeBase.quickPass = 1;
+    if (exit && dir.x*attackDir<0) fakeBase.quickPass = -1;
     if (boxPass) fakeBase.quickPass = wideDelivery || (passTarget && (passTarget.x-passer.x)*attackDir<0) ? -1 : 1;
     this.executePass(passer, passTarget, fakeBase, passType, dir);
-    if (passTarget && isBackwardPass(passer, passTarget.x, passTarget.z)) {
+    if (!exit && passTarget && isBackwardPass(passer, passTarget.x, passTarget.z)) {
       passer.giveAndGoTimer = Math.max(passer.giveAndGoTimer, isStriker(passer) ? 2.45 : 2.1);
       passer.runTargetX = passer.x + attackDir * (isStriker(passer) ? 12.5 : 10);
       passer.runTargetZ = clamp(passer.z * 0.6 + passTarget.z * 0.2, -16, 16);
@@ -5113,6 +5123,14 @@ export class Match {
     const passer = this.playerById(this.ball.lastTouchId ?? "");
     if (!passer) return;
     if (this.userReceive?.manual && !this.userReceive.handedOff) return;
+    // Read a deep keeper kick with drag and wind. The ballistic estimate can
+    // send a wide receiver beyond the first bounce, facing the touchline.
+    if (passer.isGK && this.passTargetId && this.incomingAerial && this.ball.y>3) {
+      const flight=motionCopy(this.ball);
+      for (let i=0;i<120 && flight.y>BALL_RADIUS;i++)
+        stepBall(flight,1/40,this.tuning.ballFrictionMultiplier,this.env.windZ);
+      landing={x:flight.x,z:flight.z};
+    }
     const cornerDelivery = this.setPieceDelivery?.kind === "CORNER";
     // Only the designated target (or a single nearest support) chases the flight —
     // stops two teammates swarming the same bounce. Corners allow a few more contestants.
@@ -5138,13 +5156,14 @@ export class Match {
       skip.add(primary.p.id);
       const moveEx = this.moveExtras();
       const designated = !!this.passTargetId && primary.p.id === this.passTargetId;
+      const checkingIn = this.ball.y>3 && designated && passer.isGK && this.incomingAerial && Math.abs(primary.p.z)>23 && primary.d>3 && primary.p.z*(landing.z-primary.p.z)<0;
       const sprint = designated || primary.d > 6 || settled || ballSpd < 3.5;
       movePlayer(primary.p, dt, landing.x - primary.p.x, landing.z - primary.p.z, sprint, false, {
         ...moveEx,
         facingHints:crossing && primary.d<2.4 ? [watchBall(primary.p,this.ball)] : undefined,
         speedMul: (moveEx.speedMul ?? 1) * (designated || settled ? 1.02 : 0.94) *
           (crossing ? clamp(primary.d/1.65,.15,1) : 1),
-        accelMul: (moveEx.accelMul ?? 1) * (designated || settled ? 1.12 : 0.88),
+        accelMul: (moveEx.accelMul ?? 1) * (checkingIn ? 1.65 + .35*stat01(primary.p.attrs.agility ?? primary.p.attrs.pace) : designated || settled ? 1.12 : 0.88),
       });
     }
     // Second runner holds a far-post / secondary pocket — not the same spot.

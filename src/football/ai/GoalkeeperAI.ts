@@ -747,7 +747,7 @@ export function longGoalKick(fromX:number, fromZ:number, toX:number, toZ:number,
     speed=clamp(speed+(distance-Math.hypot(x,z))*.8,10,42);
     angle+=Math.atan2(x*dz-z*dx,x*dx+z*dz);
   }
-  return { vx:ball.vx, vy, vz:ball.vz };
+  return { vx:ball.vx, vy, vz:ball.vz, spinX:ball.spinX, spinY:ball.spinY };
 }
 
 /** Prefer an available aerial outlet with support for the second ball. */
