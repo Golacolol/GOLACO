@@ -585,3 +585,14 @@ it.each([-1,1])("shifts the hips over the braking boot on jockey side %i",side=>
   expect(rig.bodyRoot.position.y).toBeLessThan(-.08);
   expect(rig[side>0?"rightCalf":"leftCalf"].rotation.x).toBeGreaterThan(.55);
 });
+
+it.each([-1,1])("bends the push-off knee and shifts over the keeper's loaded boot %i",side=>{
+  const keeper=kitPlayer(true,"#ffa900");
+  keeper.keeperLoad=side;
+  keeper.keeperReadTime=.24;
+  updatePlayerAnimation(keeper,1/60,0);
+  const rig=keeper.mesh!.userData.rig;
+  expect(rig.bodyRoot.position.x*side).toBeGreaterThan(.06);
+  expect((rig.rightCalf.rotation.x-rig.leftCalf.rotation.x)*side).toBeGreaterThan(.3);
+  expect(rig.bodyRoot.position.y).toBeLessThan(-.12);
+});

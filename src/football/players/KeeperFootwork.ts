@@ -27,3 +27,26 @@ export function keeperFootwork(p:Player, ball:Ball, tracking:boolean) {
     push:clamp(.81+.16*agility+.12*balance-.31*strain,.53,1.08),
     shuffle:.77+.23*agility+.13*positioning};
 }
+
+type Feet=ReturnType<typeof keeperFootwork>;
+
+/** Shorten the last shuffle as momentum carries the keeper into the angle.
+ * Leave the target itself alone so recovery and manual steering stay independent. */
+export function keeperBrake(p:Player, x:number, z:number, feet:Feet) {
+  const gap=Math.hypot(x,z);
+  if (gap<.01 || gap>2 || feet.alert<=0) return 1;
+  const closing=(p.vx*x+p.vz*z)/gap;
+  if (closing<=0) return 1;
+  const stopping=clamp(closing,0,6)*(.11+.06*feet.positioning);
+  return 1-clamp((stopping+.24-gap)/.45,0,1)*feet.alert*(.4+.5*feet.balance);
+}
+
+/** Both the save volume and the reaching arm follow this launch clock. */
+export function gloveExtension(p:Player) {
+  if (p.diveTimer<=0 || p.diveDuration<=0) return 0;
+  const diving=stat01(p.attrs.gkDiving??p.attrs.jumping??62);
+  const duration=.234-.064*diving+.07*(1-p.divePush);
+  const t=clamp((p.diveDuration-p.diveTimer)/duration,0,1);
+  const landing=clamp(p.diveTimer/(.36*p.diveDuration),0,1);
+  return t*t*(3-2*t)*landing*landing*(3-2*landing);
+}

@@ -1,3 +1,4 @@
+import { gloveExtension, keeperBrake, keeperFootwork } from "../players/KeeperFootwork";
 import { breakAim, counterOutlet, distributionRead, releaseTime, throwRange } from "./KeeperDistribution";
 import { advanceKeeperPose, keeperUpright, startDive } from "../players/PoseMotion";
 import { describe, expect, it } from "vitest";
@@ -1332,5 +1333,105 @@ describe.each(["home","away"] as const)("recovery blocks at the %s end",side=>{
     const {keeper,ball}=followup(.18,.1,-.5);
     expect(updateGoalkeeper(keeper,ball,.04,1,{incomingShot:true})).toBeNull();
     expect(keeper.reflexBlock).toBeUndefined();
+  });
+});
+
+describe("keeper set, push-off and glove contact",()=>{
+  it.each(["home","away"] as const)("sets square to the angle and releases on a new shot at the %s end",side=>{
+    const keeper=gk(side);
+    const ball=Object.assign(new Ball(),{ownerId:"forward",lastTouchSide:side==="home"?"away":"home",
+      x:keeper.ownGoalX()+keeper.attackSign*14,z:0});
+    const aim=goalkeeperTarget(keeper,ball);
+    Object.assign(keeper,{x:aim.x,z:aim.z});
+    for(let i=0;i<25;i++) updateGoalkeeper(keeper,ball,1/60);
+    expect(keeper.keeperSet).toBeGreaterThan(.5);
+    Object.assign(ball,{ownerId:null,lastTouchId:"forward",vx:-24*keeper.attackSign,z:2});
+    updateGoalkeeper(keeper,ball,1/60,1,{incomingShot:true});
+    expect(keeper.shotStance!.set).toBeGreaterThan(.5);
+    ball.lastTouchId="deflection";
+    updateGoalkeeper(keeper,ball,1/60,1,{incomingShot:true});
+    expect(keeper.keeperReadTime).toBeCloseTo(1/60);
+    updateGoalkeeper(keeper,ball,1/60);
+    expect(keeper.shotStance).toBeUndefined();
+    expect(keeper.keeperLoad).toBe(0);
+  });
+
+  it.each([30,60,120])("preserves the cost of reversing after slowing down at %i Hz",hz=>{
+    function launch(vz:number, rating:number){
+      const keeper=gk("home",{agility:rating,gkReflexes:rating,reactions:rating,balance:rating});
+      keeper.vz=vz;
+      const ball=Object.assign(new Ball(),{x:keeper.x+5,z:2.8,y:1.3,vx:-24});
+      for(let i=1;i<=hz;i++){
+        updateGoalkeeper(keeper,ball,1/hz,1,{incomingShot:true});
+        if(keeper.diveTimer>0) return i/hz;
+      }
+      throw new Error("keeper did not launch");
+    }
+    expect(launch(-4,75)).toBeGreaterThan(launch(0,75));
+    expect(launch(-4,95)).toBeLessThan(launch(-4,40));
+  });
+
+  it("shortens a closing shuffle without braking a keeper moving away from cover",()=>{
+    const keeper=gk();
+    const ball=Object.assign(new Ball(),{x:keeper.x+9,z:0});
+    keeper.vz=3;
+    const feet=keeperFootwork(keeper,ball,false);
+    expect(keeperBrake(keeper,0,.3,feet)).toBeLessThan(.6);
+    expect(keeperBrake(keeper,0,-.3,feet)).toBe(1);
+    expect(keeperBrake(keeper,0,3,feet)).toBe(1);
+  });
+
+  it("extends sooner with good diving technique and less when caught late",()=>{
+    const attempt=(time:number,diving:number)=>{
+      const keeper=gk("home",{gkDiving:diving});
+      keeper.keeperReadTime=.3;
+      const ball=Object.assign(new Ball(),{x:keeper.x+24*time,z:2.3,y:1.4,vx:-24});
+      updateGoalkeeper(keeper,ball,1/60,1,{incomingShot:true});
+      expect(gloveExtension(keeper)).toBe(0);
+      advanceKeeperPose(keeper,.12);
+      return gloveExtension(keeper);
+    };
+    expect(attempt(.2,95)).toBeGreaterThan(attempt(.2,45));
+    expect(attempt(.2,95)).toBeGreaterThan(attempt(.075,95));
+  });
+
+  it("travels the same distance through the dive across frame rates",()=>{
+    const travel=(hz:number)=>{
+      const keeper=gk();
+      startDive(keeper,-1,.65);
+      keeper.vz=-4;
+      const ball=Object.assign(new Ball(),{x:0,z:0});
+      for(let i=0;i<hz*.3;i++){
+        advanceKeeperPose(keeper,1/hz);
+        updateGoalkeeper(keeper,ball,1/hz);
+      }
+      return keeper.z;
+    };
+    expect(travel(30)).toBeCloseTo(travel(120),6);
+    expect(travel(60)).toBeCloseTo(travel(120),6);
+  });
+
+  it("loads the leading knee only after reading the direction of a wide drive",()=>{
+    const keeper=gk();
+    const ball=Object.assign(new Ball(),{x:keeper.x+7.2,z:2.2,y:1.2,vx:-24});
+    updateGoalkeeper(keeper,ball,1/60,1,{incomingShot:true});
+    expect(keeper.keeperLoad).toBe(0);
+    keeper.keeperReadTime=.32;
+    updateGoalkeeper(keeper,ball,1/60,1,{incomingShot:true});
+    expect(keeper.keeperLoad).toBeLessThan(-.4);
+    expect(keeper.diveTimer).toBe(0);
+  });
+
+  it("turns a high fingertip contact aside and cannot catch it after landing",()=>{
+    const contact=(height:number,remaining:number)=>{
+      const keeper=gk("home",{gkDiving:92,gkHandling:95,gkReflexes:90});
+      startDive(keeper,1,.6);
+      keeper.diveTimer=remaining;
+      const ball=Object.assign(new Ball(),{x:keeper.x+.2,z:1.62,y:height,vx:-10});
+      return updateGoalkeeper(keeper,ball,1/60,1,{incomingShot:true});
+    };
+    expect(contact(1,.36)).toBe("hold");
+    expect(contact(2.39,.36)).toBe("parry");
+    expect(contact(2.39,.04)).toBeNull();
   });
 });

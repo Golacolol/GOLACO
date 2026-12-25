@@ -1,3 +1,4 @@
+import {gloveExtension} from './KeeperFootwork'
 import {Group as Ce, MathUtils as fr, CylinderGeometry as En, Float32BufferAttribute as ae,
   CatmullRomCurve3 as hs, Vector3 as z} from 'three'
 const ze=(parent,name)=>parent.getObjectByName(name)
@@ -206,7 +207,7 @@ function runPose(r,clock,travel,lower){
 // Normalised action phases are shared by the match timers and the Studio.
 const actionLengths={Header:1.65,'Throw-in':2.05,Save:2.65,Catch:2.2}
 const easePhase=(t,a,b)=>fr.smoothstep(t,a,b)
-function footballAction(r,name,t,side=1,gather=0,height=1.05,upperOnly=false){
+function footballAction(r,name,t,side=1,gather=0,height=1.05,upperOnly=false,gloves){
   const header=name==='Header', throwing=name==='Throw-in', save=name==='Save'
   const load=1-easePhase(t,.02,.24)
   const snap=easePhase(t,.29,.49)*(1-easePhase(t,.53,.89))
@@ -243,7 +244,7 @@ function footballAction(r,name,t,side=1,gather=0,height=1.05,upperOnly=false){
       // Lower glove sweeps the grass. The upper arm reaches over on high shots.
       const lower=s*side<0
       const lead=lower?1-high:high
-      const reach=extend*(1-gather)
+      const reach=(gloves??extend)*(1-gather)
       upper=-.48-(1.2+.68*high+.55*lead)*reach-.31*land+.55*gather
       elbow=-.87+(.28+.47*lead)*reach-.88*gather
       spread=.29-(.24+.22*lead)*reach-.45*gather
@@ -691,7 +692,7 @@ export function applyStudioMotion(p,r,dt){
   if(p.diveTimer>0){
     const gather=easePhase(catches.get(p)??0,0,.72)
     const t=1-p.diveTimer/(p.diveDuration||.65)
-    footballAction(r,'Save',t,p.smothering?0:p.diveDirZ*p.attackSign,gather,p.saveHeight)
+    footballAction(r,'Save',t,p.smothering?0:p.diveDirZ*p.attackSign,gather,p.saveHeight,false,gloveExtension(p))
     if(p.smothering){
       // Reach around the ball with both gloves before drawing it to the chest.
       const tuck=easePhase(t,.19,.68)
@@ -794,27 +795,29 @@ export function applyStudioMotion(p,r,dt){
   const across=p.isGK ? p.vx*Math.cos(p.facing)-p.vz*Math.sin(p.facing) : 0
   const forward=p.isGK ? p.vx*Math.sin(p.facing)+p.vz*Math.cos(p.facing) : 0
   const shuffle=p.keeperAlert>.05 && !p.hasBall && p.speed<4.8 && Math.abs(across)>forward
-  if(p.isGK && (holding||shuffle||p.gait==='IDLE')){
+  if(p.isGK && (holding||shuffle||p.gait==='IDLE'||p.keeperLoad)){
     const progress=holding ? .34+.66*catches.get(p) : 0
     // The catch owns the arms while the legs finish the walk back.
     const walking=holding && p.speed>.18
     if(walking) locomotion(p,r,dt)
     footballAction(r,'Catch',progress,1,0,p.saveHeight,walking)
     if(holding) return
-    const set=Math.max(easePhase(p.keeperReadTime,0,.14),.72*(p.keeperAlert??0))
+    const load=p.keeperLoad
+    const set=Math.max(easePhase(p.keeperReadTime,0,.14),.72*(p.keeperAlert??0),p.keeperSet)
     const side=shuffle ? fr.clamp(across/3,-1,1) : 0
     const back=shuffle ? fr.clamp(-forward/3,0,1) : 0
-    const transfer=Math.cos(p.stridePhase)*side
-    r.bodyRoot.position.x=.045*transfer
-    r.bodyRoot.position.y=-.036-.047*set-.018*Math.abs(transfer)
+    const transfer=Math.cos(p.stridePhase)*side*(1-Math.abs(load))
+    r.bodyRoot.position.x=.045*transfer+.078*load
+    r.bodyRoot.position.y=-.036-.047*set-.018*Math.abs(transfer)-.05*Math.abs(load)
     r.torso.rotation.x+=.015*Math.sin(p.stridePhase)+.13*set
-    r.torso.rotation.z=-.07*transfer
+    r.torso.rotation.z=-.07*transfer-.13*load
     for(const s of [-1,1]){
       const limb=s<0?'left':'right'
       r[limb+'Arm'].rotation.z+=s*.24*set
       // Lift the unloaded foot, keeping the supporting boot flat.
       const lift=Math.max(0,s*Math.sin(p.stridePhase))*(Math.abs(side)+back)
-      const knee=.26*set+.26*lift
+      const knee=.26*set+.26*lift+.37*Math.max(0,s*load)
+      r[limb+'Arm'].rotation.x-=.31*Math.abs(load)
       const stride=s*.22*back*Math.cos(p.stridePhase)
       r[limb+'Leg'].rotation.z=s*(.09+.07*set)+.11*transfer
       r[limb+'Leg'].rotation.x+=stride-.5*knee

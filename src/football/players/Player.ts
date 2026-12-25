@@ -185,6 +185,10 @@ export class Player {
   /** Goalkeeper dive / stretch save pose. */
   diveTimer = 0;
   keeperReadTime = 0;
+  // Snapshot before steering can erase a wrong-footed start.
+  shotStance?: {vz:number; turn:number; strain:number; set:number; shooter:string|null};
+  keeperSet = 0;
+  keeperLoad = 0; // signed local push-off foot
   crossReadAge = 0;
   claimJump?: import("../ai/KeeperCross").ClaimJump;
   sweepRead?: { runnerId:string; age:number; committed:boolean };
