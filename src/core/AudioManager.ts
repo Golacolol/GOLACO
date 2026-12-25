@@ -6,7 +6,7 @@ const WHISTLES = {
 const EFFECTS = {
   ...WHISTLES,
   chant:["chant",.28], swell:["swell",.34], gasp:["gasp",.47], applause:["applause",.51],
-  goal:["goal-reaction",.84],
+  goal:["goal-reaction",.42],
 } as const;
 type Effect = keyof typeof EFFECTS;
 
@@ -23,6 +23,9 @@ export class AudioManager {
   private stadium: HTMLAudioElement | null = null;
   private stadiumReady: Promise<void> | null = null;
   private fadeToken = 0;
+  private opened = false;
+  private overlap: HTMLAudioElement | null = null;
+  private blend = 0;
   /** True while a match session wants a stadium bed (even if currently paused/silent). */
   private matchAmbienceActive = false;
   /** True when gameplay has suspended the bed (pause menu / leaving play). */
@@ -32,7 +35,7 @@ export class AudioManager {
    * Idle Simulator auto-start is gated on this, and we keep a silent bed warm.
    */
   private gestureUnlocked = false;
-  private targetStadiumVol = 0.48;
+  private targetStadiumVol = 0.48 * 0.7;
   volume = 0.7;
   /** When false, SFX and stadium bed stay silent. */
   enabled = true;
@@ -98,7 +101,8 @@ export class AudioManager {
       !this.stadiumSuspended &&
       !this.stadium.paused
     ) {
-      this.stadium.volume = this.targetStadiumVol;
+      this.fadeToken++;
+      this.mixStadium();
     }
   }
 
@@ -114,6 +118,7 @@ export class AudioManager {
     if (!this.enabled) return;
     const el = this.ensureStadium();
     if (this.goalReactionAudio) this.preloadGoal();
+    if (this.opened) return;
     // Already warmed from a menu gesture — stay live at volume 0 until fade-up.
     if (!el.paused && !el.muted) {
       el.volume = 0;
@@ -143,6 +148,10 @@ export class AudioManager {
     }
 
     if (this.goalReactionAudio) this.preloadGoal();
+    if (this.opened) {
+      await this.retryStadiumIfNeeded();
+      return;
+    }
     if (el.paused || el.muted) {
       el.volume = 0;
       el.muted = false;
@@ -150,6 +159,8 @@ export class AudioManager {
       if (!started || this.stadiumSuspended || !this.matchAmbienceActive) return;
     }
 
+    if (this.opened || !this.enabled) return;
+    this.opened = true;
     // Seek without blocking kick-off audio if metadata is not ready yet.
     void this.seekStadiumRandom(el).then(() => {
       if (!this.matchAmbienceActive || this.stadiumSuspended || !this.enabled) return;
@@ -173,16 +184,19 @@ export class AudioManager {
 
   async retryStadiumIfNeeded(): Promise<void> {
     if (!this.matchAmbienceActive || !this.enabled || this.stadiumSuspended || !this.stadium) return;
-    if (!this.stadium.paused && !this.stadium.muted && this.stadium.volume > 0.01) return;
+    if (!this.stadium.paused && !this.stadium.muted) return;
     const el = this.stadium;
     el.muted = false;
-    el.volume = Math.max(el.volume, 0);
+
     const started = await this.tryPlayUnmuted(el);
     if (!started || this.stadiumSuspended || !this.matchAmbienceActive) return;
-    if (el.volume < this.targetStadiumVol * 0.5) this.fadeStadiumVolume(this.targetStadiumVol, 0.85);
+    if (!this.enabled) return;
+    if (this.opened) this.mixStadium();
+    else await this.startStadiumAmbience();
   }
 
   stopStadiumAmbience(): void {
+    this.opened = false;
     this.chantIn=16;
     this.swellCooldown=this.reactionCooldown=0;
     this.matchAmbienceActive = false;
@@ -300,6 +314,14 @@ export class AudioManager {
   private haltStadiumElement(): void {
     for (const el of this.effects.values()) if (!el.paused) el.pause();
     this.fadeToken += 1;
+    if (this.overlap) {
+      if (this.blend >= .5) this.finishOverlap(this.overlap);
+      else {
+        this.overlap.pause();
+        this.overlap = null;
+        this.blend = 0;
+      }
+    }
     if (this.stadium) {
       this.stadium.volume = 0;
       if (!this.stadium.paused) this.stadium.pause();
@@ -330,15 +352,73 @@ export class AudioManager {
     el.muted = false;
     const started = await this.tryPlayUnmuted(el);
     if (!started || !this.enabled || this.stadiumSuspended || !this.matchAmbienceActive) return;
-    el.volume = this.targetStadiumVol;
+    this.mixStadium();
+  }
+
+  private createStadium(): HTMLAudioElement {
+    const el = new Audio(STADIUM_SRC);
+    el.loop = true; // Fallback if a browser refuses the second stream.
+    el.preload = "auto";
+    el.volume = 0;
+    let tried = false;
+    el.addEventListener("pause", () => { tried = false; });
+    el.addEventListener("timeupdate", () => {
+      if (el !== this.stadium || el.paused || !this.opened || !this.enabled ||
+          this.stadiumSuspended || this.overlap || !(el.duration > 20)) return;
+      if (el.duration - el.currentTime > 8) tried = false;
+      else if (!tried) {
+        tried = true;
+        void this.overlapStadium(el);
+      }
+    });
+    return el;
+  }
+
+  private mixStadium(): void {
+    // Equal power keeps two independent stretches of crowd noise level.
+    const angle = this.blend * Math.PI / 2;
+    if (this.stadium) this.stadium.volume = this.targetStadiumVol * Math.cos(angle);
+    if (this.overlap) this.overlap.volume = this.targetStadiumVol * Math.sin(angle);
+  }
+
+  private finishOverlap(next: HTMLAudioElement): void {
+    this.stadium?.pause();
+    this.stadium = next;
+    this.overlap = null;
+    this.blend = 0;
+    this.mixStadium();
+  }
+
+  private async overlapStadium(current: HTMLAudioElement): Promise<void> {
+    // The recording has its own fades. Cross between steady sections instead.
+    const next = this.createStadium();
+    this.overlap = next;
+    next.currentTime = 5;
+    const playing = await this.tryPlayUnmuted(next);
+    if (this.overlap !== next || !playing) {
+      next.pause();
+      if (this.overlap === next) this.overlap = null;
+      return;
+    }
+    const start = current.currentTime;
+    const duration = Math.min(4, Math.max(.1, current.duration - start - 3));
+    const step = () => {
+      if (this.overlap !== next) return;
+      const elapsed = current.currentTime - start;
+      if (elapsed < 0 || elapsed >= duration || current.paused) {
+        this.finishOverlap(next);
+        return;
+      }
+      this.blend = elapsed / duration;
+      this.mixStadium();
+      requestAnimationFrame(step);
+    };
+    step();
   }
 
   private ensureStadium(): HTMLAudioElement {
     if (this.stadium) return this.stadium;
-    const el = new Audio(STADIUM_SRC);
-    el.loop = true;
-    el.preload = "auto";
-    el.volume = 0;
+    const el = this.createStadium();
     this.stadium = el;
     this.stadiumReady = new Promise((resolve) => {
       if (el.readyState >= 1) {
@@ -362,7 +442,7 @@ export class AudioManager {
     if (this.stadiumSuspended || !this.matchAmbienceActive) return;
     const dur = Number.isFinite(el.duration) && el.duration > 2 ? el.duration : 0;
     if (!(dur > 0)) return;
-    const target = Math.random() * (dur - 1);
+    const target = dur > 20 ? 5 + Math.random() * (dur - 15) : Math.random() * (dur - 1);
     if (Math.abs(el.currentTime - target) < 0.05) return;
     await new Promise<void>((resolve) => {
       let settled = false;

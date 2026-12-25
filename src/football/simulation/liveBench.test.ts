@@ -1290,6 +1290,44 @@ describe("watching a live fixture", () => {
     } finally {m.dispose();}
   });
 
+  it.each([false,true])("tracks a long loft to its real bounce and cushions it in space, simulation %s", async autoplay=>{
+    await withSeededMathRandom(85,async()=>{
+      const m=await watchFixture();
+      try {
+        const {receiver}=userDelivery(m);
+        m.autoplay=autoplay;
+        if (autoplay) m.state=FootballState.AUTOPLAY;
+        Object.assign(m.ball,{x:-15,y:2,z:-12,vx:21,vy:10,vz:10,spinX:0,spinY:0});
+        const flight=motionCopy(m.ball);
+        for(let f=0;f<240 && flight.y>.11;f++) stepBall(flight,1/60,m["tuning"].ballFrictionMultiplier,m["env"].windZ);
+        Object.assign(receiver,{x:flight.x+3,z:flight.z+2,facing:-Math.PI/2});
+        m["incomingAerial"]=true;
+        m.longPassLanding={x:flight.x+8,z:flight.z+4};
+        m["guideReceivers"](1/60,new Set(),new Set());
+        expect(Math.hypot(receiver.desiredX-flight.x,receiver.desiredZ-flight.z)).toBeLessThan(1);
+        for(let f=0;f<175 && !receiver.hasBall;f++) m.update(1/60,new InputIntent());
+        expect(receiver.hasBall).toBe(true);
+        expect(receiver.jumpTimer).toBe(0);
+        expect(m.ball.ownerId).toBe(receiver.id);
+      } finally {m.dispose();}
+    });
+  });
+
+  it.each([true,false])("requires a set stance to trap a fast bouncing diagonal, facing pass %s",async facing=>{
+    const m=await watchFixture();
+    try {
+      const {receiver}=userDelivery(m);
+      Object.assign(receiver.attrs,{control:90,balance:90});
+      receiver.facing=facing?-Math.PI/2:Math.PI/2;
+      Object.assign(m.ball,{x:receiver.x-.56,y:.31,z:0,vx:17,vy:-2,vz:0});
+      m["incomingAerial"]=true;
+      m["ballActor"].beginFrame();
+      m["updatePossession"]();
+      expect(receiver.hasBall).toBe(facing);
+      if(facing) expect(receiver.receiveStep).toBeDefined();
+    } finally {m.dispose();}
+  });
+
   it("abandons a prepared chest touch when a defender closes down",async()=>{
     const m=await watchFixture();
     try {

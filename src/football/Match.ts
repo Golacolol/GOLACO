@@ -2089,6 +2089,11 @@ export class Match {
     // A receiver who has already set their feet can cushion a driven pass.
     // Keep the ordinary loose-ball speed limit for everyone else.
     const receiver = this.passTargetId ? this.playerById(this.passTargetId) : null;
+    // Leave attacking headers inside the scoring area and contested duels intact.
+    const openLoft = receiver && receiver.distTo(receiver.oppGoalX(),0)>=14 && this.incomingAerial && !this.incomingShot &&
+      !this.longPassLanding?.cross && !this.setPieceDelivery && !this.userReceive?.kick &&
+      receiver.side === this.ball.lastTouchSide && receiver.id !== this.ball.lastTouchId &&
+      !this.opponentsOf(receiver).some(q => !q.sentOff && q.distTo(receiver.x,receiver.z)<2);
     const contactSpeed = receiver && receiver === this.throughRunner
       ? Math.hypot(this.ball.vx - receiver.vx, this.ball.vz - receiver.vz) : speed;
     // Leave contested deliveries and explicit first-time commands to the duel/strike paths.
@@ -2110,13 +2115,22 @@ export class Match {
         }
       }
     }
+    // A set receiver can take pace off a driven diagonal, but not a blind
+    // ball through the back of the legs or a pass outside the boot's reach.
+    const cushion = openLoft && receiver && this.ball.y <= .72 && receiver.jumpTimer<=0 &&
+      !receiver.prone && receiver.getUpTimer<=0 && receiver.slideRecoverTimer<=0 &&
+      receiver.distTo(this.ball.x,this.ball.z)<.94 &&
+      receiveApproachAlignment(receiver.facing,this.ball.vx,this.ball.vz)>.72 &&
+      Math.hypot(this.ball.vx-receiver.vx,this.ball.vz-receiver.vz) <
+        13 + 5*stat01(receiver.attrs.control) + 2*stat01(receiver.attrs.balance??receiver.attrs.strength);
     const prepared = receiver && !receiver.isGK && !receiver.sentOff && !receiver.sliding &&
       !this.incomingShot && receiver.kickTimer<=0 && receiver.ballControlLockout<=0 &&
       this.ball.y<1.05 && receiver.distTo(this.ball.x,this.ball.z)<1.1 &&
-      contactSpeed < (this.userReceive?.kick && this.ball.y <= .85 ? 18 : 10.2 + 5*stat01(receiver.attrs.control));
+      (cushion || contactSpeed < (this.userReceive?.kick && this.ball.y <= .85 ? 18 : 10.2 + 5*stat01(receiver.attrs.control)));
     const tooFastToTrap = this.ballActor.ballBusy(this.ball, this.ball.ownerId) && !prepared;
     if (aerial && !this.incomingShot && this.ball.y>1.55) {
       for (const p of this.allPlayers()) {
+        if (openLoft && p === receiver) continue;
         if (!p.bodyRead && !this.offsidePassIds.has(p.id) && !(this.throwInOpen && this.throwInTakerId===p.id))
           anticipateHeader(p,this.ball);
       }
@@ -2124,7 +2138,8 @@ export class Match {
     const headerWindow = aerial && this.incomingAerial && !this.incomingShot &&
       this.ball.vy < 0 && this.ball.y >= 1.35 && this.ball.y <= 2.65;
     if (tooFastToTrap && !headerWindow) return;
-    const challengers = this.aerialChallengers();
+    const holdForControl = openLoft && this.ball.y >= 1.35 && receiver.jumpTimer <= 0;
+    const challengers = this.aerialChallengers(holdForControl ? receiver : null);
     if (tooFastToTrap && !challengers.length) return;
     const duel =
       aerial && challengers.length
@@ -2167,7 +2182,8 @@ export class Match {
       if (!this.ballActor.tryClaim(contest.isGK ? "gk_claim" : "collect", contest.id)) return;
       const looseStep = !wasAerial && !receiver && !this.longPassLanding && !this.incomingShot &&
         !!this.ball.lastTouchId && this.ball.y<=.72 && speed>.85;
-      this.takePossession(contest, wasAerial,false,undefined,looseStep);
+      const atFeet = contest === receiver && this.ball.y <= .72 && !this.incomingShot;
+      this.takePossession(contest, wasAerial && !atFeet,false,undefined,looseStep);
       this.incomingAerial = false;
     }
   }
@@ -2217,12 +2233,12 @@ export class Match {
   }
 
   /** Players currently able to challenge an aerial ball. */
-  private aerialChallengers(): Player[] {
+  private aerialChallengers(waiting: Player | null = null): Player[] {
     if (!isAerialBall(this.ball, this.incomingAerial)) return [];
     const ballSpeed = Math.hypot(this.ball.vx, this.ball.vz);
     const near: Player[] = [];
     for (const p of this.allPlayers()) {
-      if (p.kickTimer > 0 || p.sentOff || p.isGK) continue;
+      if (p === waiting || p.kickTimer > 0 || p.sentOff || p.isGK) continue;
       if (this.offsidePassIds.has(p.id)) continue;
       if (this.throwInOpen && this.throwInTakerId && p.id === this.throwInTakerId) continue;
       if (!p.bodyRead && canMeetAerial(p,this.ball,ballSpeed)) near.push(p);
@@ -2583,6 +2599,7 @@ export class Match {
       this.state === FootballState.PLAYING ? run.contact(this.time) : undefined;
     const pressure = computePressure(player, this.opponentsOf(player)).value;
     const step = looseStep || (groundPass && !firstTime && (this.state === FootballState.PLAYING ||
+      (this.state === FootballState.AUTOPLAY && this.incomingAerial && player.id === this.passTargetId) ||
       (this.state === FootballState.AUTOPLAY && prepared?.halfTurn !== undefined)))
       ? receivingStep(player, this.ball, pressure) : undefined;
     const play = this.combination;
@@ -5234,13 +5251,17 @@ export class Match {
     const passer = this.playerById(this.ball.lastTouchId ?? "");
     if (!passer) return;
     if (this.userReceive?.manual && !this.userReceive.handedOff) return;
-    // Read a deep keeper kick with drag and wind. The ballistic estimate can
-    // send a wide receiver beyond the first bounce, facing the touchline.
-    if (passer.isGK && this.passTargetId && this.incomingAerial && this.ball.y>3) {
+    // Follow the same drag, spin and wind as the live ball. Aim just ahead
+    // of the bounce so a pass can meet the receiving boot before it skips on.
+    const loft = !!this.passTargetId && this.incomingAerial && !marker?.cross &&
+      !this.setPieceDelivery && !this.throughRunner;
+    if ((loft && this.ball.y>.7) || (passer.isGK && this.passTargetId && this.incomingAerial && this.ball.y>3)) {
       const flight=motionCopy(this.ball);
       for (let i=0;i<120 && flight.y>BALL_RADIUS;i++)
         stepBall(flight,1/40,this.tuning.ballFrictionMultiplier,this.env.windZ);
-      landing={x:flight.x,z:flight.z};
+      const speed=Math.hypot(flight.vx,flight.vz);
+      const offset=loft && speed>1 ? .45/speed : 0;
+      landing={x:flight.x-flight.vx*offset,z:flight.z-flight.vz*offset};
     }
     const cornerDelivery = this.setPieceDelivery?.kind === "CORNER";
     // Only the designated target (or a single nearest support) chases the flight —
@@ -5268,12 +5289,13 @@ export class Match {
       const moveEx = this.moveExtras();
       const designated = !!this.passTargetId && primary.p.id === this.passTargetId;
       const checkingIn = this.ball.y>3 && designated && passer.isGK && this.incomingAerial && Math.abs(primary.p.z)>23 && primary.d>3 && primary.p.z*(landing.z-primary.p.z)<0;
-      const sprint = designated || primary.d > 6 || settled || ballSpd < 3.5;
+      const braking = loft && designated && primary.d < 3 && this.ball.y > .85;
+      const sprint = !braking && (designated || primary.d > 6 || settled || ballSpd < 3.5);
       movePlayer(primary.p, dt, landing.x - primary.p.x, landing.z - primary.p.z, sprint, false, {
         ...moveEx,
-        facingHints:crossing && primary.d<2.4 ? [watchBall(primary.p,this.ball)] : undefined,
+        facingHints:braking || (crossing && primary.d<2.4) ? [watchBall(primary.p,this.ball)] : undefined,
         speedMul: (moveEx.speedMul ?? 1) * (designated || settled ? 1.02 : 0.94) *
-          (crossing ? clamp(primary.d/1.65,.15,1) : 1),
+          (braking ? clamp(primary.d/2.3,.06,1) : crossing ? clamp(primary.d/1.65,.15,1) : 1),
         accelMul: (moveEx.accelMul ?? 1) * (checkingIn ? 1.65 + .35*stat01(primary.p.attrs.agility ?? primary.p.attrs.pace) : designated || settled ? 1.12 : 0.88),
       });
     }

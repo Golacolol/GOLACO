@@ -52,6 +52,60 @@ describe("AudioManager stadium bed", () => {
     );
   });
 
+  it("overlaps steady crowd sections at equal power without repeating the opening fade", async () => {
+    const frames: FrameRequestCallback[] = [];
+    const raf = vi.spyOn(window, "requestAnimationFrame").mockImplementation(cb => frames.push(cb));
+    try {
+      const audio = new AudioManager();
+      audio.setVolume(1);
+      await audio.startStadiumAmbience();
+      const first = audio["stadium"]!;
+      frames.shift()!(performance.now()+1000);
+      expect(first.volume).toBeCloseTo(.48);
+      first.currentTime = 112;
+      const tick = vi.mocked(first.addEventListener).mock.calls.find(([key]) => key === "timeupdate")![1] as () => void;
+      tick();
+      await vi.waitFor(() => expect(frames.length).toBe(1));
+      const second = audio["overlap"]!;
+      expect(second.currentTime).toBe(5);
+      first.currentTime += 2;
+      frames.shift()!(performance.now());
+      expect(second.volume).toBeCloseTo(first.volume);
+      audio.setVolume(.5);
+      expect(Math.hypot(first.volume, second.volume)).toBeCloseTo(.24);
+      first.currentTime += 2;
+      frames.shift()!(performance.now());
+      expect(first.paused).toBe(true);
+      expect(audio["stadium"]).toBe(second);
+      expect(second.volume).toBeCloseTo(.24);
+      second.currentTime = 77;
+      await audio.startStadiumAmbience();
+      expect(second.currentTime).toBe(77);
+      audio.pauseStadiumAmbience();
+      await audio.resumeStadiumAmbience();
+      expect(second.volume).toBeCloseTo(.24);
+      expect(frames).toHaveLength(0);
+    } finally {
+      raf.mockRestore();
+    }
+  });
+
+  it("silences both streams when paused during a handover", async () => {
+    const audio = new AudioManager();
+    await audio.startStadiumAmbience();
+    const first = audio["stadium"]!;
+    first.currentTime = 112;
+    const pending = audio["overlapStadium"](first);
+    const next = audio["overlap"]!;
+    audio.pauseStadiumAmbience();
+    await pending;
+    expect(next.paused).toBe(true);
+    expect(first.paused).toBe(true);
+    await audio.resumeStadiumAmbience();
+    expect(first.volume).toBeCloseTo(.48 * audio.volume);
+    expect(next.paused).toBe(true);
+  });
+
   it("plays goal reactions by default independently of extra sounds",async()=>{
     const audio=new AudioManager();
     await audio.startStadiumAmbience();
@@ -75,7 +129,7 @@ describe("AudioManager stadium bed", () => {
     audio.goal("AWAY");
     expect(goal.play).toHaveBeenCalledTimes(2);
     audio.setVolume(.5);
-    expect(goal.volume).toBeCloseTo(.84*.5*.64);
+    expect(goal.volume).toBeCloseTo(.42*.5*.64);
     expect(audio["stadium"]?.paused).toBe(false);
   });
 
@@ -116,6 +170,7 @@ describe("AudioManager stadium bed", () => {
     audio.goal("HOME");
     const roar=audio["effects"].get("goal")!;
     const home=roar.volume;
+    expect(home).toBeCloseTo(.42 * audio.volume);
     expect(roar.paused).toBe(false);
     expect(audio["effects"].get("kickoff")!.paused).toBe(false);
     audio.goal("AWAY");
