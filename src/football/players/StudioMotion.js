@@ -166,14 +166,14 @@ const runningPath=[
   [.9,.298,.139,-.13,0,-.72,0],
   [1,.176,.082,-.025,-1.94,0,1]
 ]
-function placeLeg(path,t,leg,calf,hipHeight){
+function placeLeg(path,t,leg,calf,hipHeight,reach=0,lift=0){
   let i=1
   while(path[i][0]<t) i++
   const a=path[i-1],b=path[i],span=b[0]-a[0],u=(t-a[0])/span
   function sample(k){
     return a[k]+(b[k]-a[k])*u*u*(3-2*u)+span*u*(1-u)*((1-u)*a[k+3]-u*b[k+3])
   }
-  solveLeg(leg,calf,sample(1),hipHeight-sample(2),sample(3))
+  solveLeg(leg,calf,sample(1)+reach,hipHeight-sample(2)-lift,sample(3))
 }
 function solveLeg(leg,calf,forward,down,pitch){
   const knee=Math.acos(fr.clamp((down*down+forward*forward-.43**2-.38**2)/(2*.43*.38),-1,1))
@@ -182,12 +182,12 @@ function solveLeg(leg,calf,forward,down,pitch){
   calf.rotation.x=knee
   ankle(calf).rotation.x=pitch-thigh-knee
 }
-function runPose(r,clock,travel,lower){
+function runPose(r,clock,travel,lower,style){
   const cycle=clock/runPeriod%1, phase=2*Math.PI*cycle
   const load=Math.cos(2*(phase-.85)), shift=Math.cos(phase-.85)
   r.bodyRoot.position.y=-.052-.031*load-lower
   r.bodyRoot.position.x=.019*shift
-  r.torso.rotation.set(.201+.024*load,-.178*Math.cos(phase+.65),.038*shift)
+  r.torso.rotation.set(.201+.024*load,-.178*style.shoulderTurn*Math.cos(phase+.65),.038*shift)
   r.head.rotation.set(-.168-.018*load,-.83*r.torso.rotation.y,-.032*shift)
   for(const side of ['left','right']){
     const sign=side==='left'?-1:1
@@ -198,7 +198,12 @@ function runPose(r,clock,travel,lower){
     const offset=(t+1.405)%1-.5
     const gain=fr.clamp(travel/1.94-1,0,1.85)
     const support=(t+gain*offset*Math.exp(-((offset/.086)**2))+1)%1
-    placeLeg(runningPath,support,leg,calf,.89+r.bodyRoot.position.y)
+    // Shape only the airborne arc. Fade out before the boot approaches
+    // ball contact at .91, preserving the authored landing and ankle pitch.
+    const recovery=fr.smoothstep(support,.29,.54)*(1-fr.smoothstep(support,.54,.78))
+    const reach=fr.smoothstep(support,.54,.74)*(1-fr.smoothstep(support,.74,.9))
+    placeLeg(runningPath,support,leg,calf,.89+r.bodyRoot.position.y,
+      style.swingReach*(reach-.45*recovery),style.recoveryLift*recovery)
     const swing=sign*Math.cos(phase+.65)
     r[side+'Arm'].rotation.set(.135+.849*swing,-sign*.16*Math.max(0,-swing),.19*sign)
     r[side+'Fore'].rotation.x=-1.43+.26*sign*Math.cos(phase+.32)
@@ -369,7 +374,10 @@ function plantPose(p,r,step=p.plant,stance=false){
   boot.rotation.z=fr.lerp(boot.rotation.z,-roll,weight)
   if(stance) return
   r.torso.rotation.x-=.09*weight
-  r.torso.rotation.y+=step.cut*.24*weight
+  const turn=step.close||step.defensive ? 0 : p.style.corner*step.cut*weight
+  r.torso.rotation.y+=step.cut*.24*weight+.105*turn
+  r.head.rotation.y-=.075*turn
+  r.torso.rotation.z-=.085*turn
   r[side+'Arm'].rotation.z+=step.foot*.32*weight
 }
 function carryPose(p,r){
@@ -424,7 +432,7 @@ function locomotion(p,r,dt){
   const drive=p.driveLean, brake=p.brakeLoad
   const lower=.037*brake+.016*drive
   if(blend===0) walkPose(r,phase*walkPeriod,lower)
-  else if(blend===1) runPose(r,phase*runPeriod,p.speed/rate,lower)
+  else if(blend===1) runPose(r,phase*runPeriod,p.speed/rate,lower,style)
   else {
     // Both feet stay on the same cycle as the player changes gait.
     const {nodes,walk,shift}=gaitScratch(r)
@@ -435,7 +443,7 @@ function locomotion(p,r,dt){
       r[side+'Leg'].rotation.z=0
       ankle(r[side+'Calf']).rotation.z=0
     }
-    runPose(r,phase*runPeriod,p.speed/rate,lower)
+    runPose(r,phase*runPeriod,p.speed/rate,lower,style)
     nodes.forEach((n,i)=>n.quaternion.slerp(walk[i],1-blend))
     r.bodyRoot.position.lerp(shift,1-blend)
   }
@@ -444,7 +452,7 @@ function locomotion(p,r,dt){
   r.head.rotation.x-=burst*.07
   // Drive from the hips on acceleration. Sit back over bent knees while
   // braking, with the head steadier than the upper body.
-  const posture=blend*style.forwardLean+.145*drive-.16*brake
+  const posture=blend*style.forwardLean+(.145+style.startLean)*drive-.16*brake
   for(const side of ['left','right']){
     const sign=side==='left'?-1:1
     const arm=r[side+'Arm'].rotation

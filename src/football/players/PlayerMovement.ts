@@ -185,6 +185,11 @@ export function movePlayer(
   let response = accel * (player.jockeying || !hasIntent ? 1 : braking ? pivot : launch) *
     (braking ? 0.19 + 0.08 * stat01(balance) : 0.105);
   if (freeRun) {
+    // An agile runner can bend a run with the hips open. A runner
+    // crossing closed hips still has to brake and plant before driving.
+    const open = intent.x*Math.sin(player.facing) + intent.z*Math.cos(player.facing);
+    const bend = speedLoad * Math.max(0,open) * Math.abs(intent.x*player.vz-intent.z*player.vx) / Math.max(.01,prevSpeed);
+    response *= 1 + .15*player.style.corner*bend;
     if (!hasIntent || braking) {
       // On poor ground the old momentum takes longer to arrest.
       response *= grip * (1 + leverage - .09*player.inertia);

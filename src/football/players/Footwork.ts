@@ -42,10 +42,13 @@ export function plantStep(p: Player, dt: number, x: number, z: number, dot: numb
   } else if (!p.plant && (close ? speed>1.25 && dot<.65 : speed>3.6 && dot<.42)) {
     const agility = stat01(p.attrs.agility ?? p.attrs.pace);
     const balance = stat01(p.attrs.balance ?? p.attrs.strength);
-    const duration = (close ? .19 : .21) - .055*agility - .035*balance +
-      .035*(1-p.energy.value) + .08*clamp(1-grip,0,.5);
+    // A balanced runner can load the outside leg and release earlier.
+    // Straight stops and close-control touches retain their own timing.
     const ux = p.vx/speed, uz = p.vz/speed;
     const cut = x*uz-z*ux;
+    const timing = close ? 0 : .024*p.style.corner*Math.abs(cut);
+    const duration = (close ? .19 : .21) - timing - .055*agility - .035*balance +
+      .035*(1-p.energy.value) + .08*clamp(1-grip,0,.5);
     const foot = Math.abs(cut) > .12 ? -Math.sign(cut) : p.preferredFoot === "L" ? 1 : -1;
     const lead = Math.min(close ? .18 : .32, speed*duration*.36);
     // Time the redirect to the weight transfer, without cancelling a fresh touch.

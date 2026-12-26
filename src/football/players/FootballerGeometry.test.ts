@@ -504,6 +504,24 @@ it("loads the throwing arm, bends low to roll and swings the preferred leg on a 
   expect(rig.leftCalf.rotation.x).toBeGreaterThan(rig.rightCalf.rotation.x+.55);
 });
 
+it("varies heel recovery and shoulder rotation without shifting the opposite boot",()=>{
+  const pose=(strength:number)=>{
+    const p=kitPlayer(false,"#223399",.55,{pace:75,agility:75,acceleration:75,strength});
+    p.vz=6;
+    p.facing=p.prevFacing=0;
+    p.stride.phase=.54;
+    p.stride.rate=2;
+    updatePlayerAnimation(p,1/60,0,true);
+    const rig=p.mesh!.userData.rig;
+    const ankle=(leg:THREE.Object3D)=>leg.getObjectByName("ankle")!.getWorldPosition(new THREE.Vector3());
+    return {heel:ankle(rig.rightCalf).y, support:ankle(rig.leftCalf), twist:Math.abs(rig.torso.rotation.y)};
+  };
+  const long=pose(98), compact=pose(45);
+  expect(long.heel).toBeGreaterThan(compact.heel+.02);
+  expect(long.twist).toBeGreaterThan(compact.twist);
+  expect(long.support.distanceTo(compact.support)).toBeLessThan(.001);
+});
+
 it.each([30,60,120])("keeps loaded ankles planted and uses the swinging boot on sprint touches at %i Hz",hz=>{
   const p=kitPlayer(false,"#223399",.55,{pace:88,control:83,dribbling:86,strength:75,agility:82,balance:80});
   const rig=p.mesh!.userData.rig;

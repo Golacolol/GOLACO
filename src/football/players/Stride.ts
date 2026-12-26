@@ -22,7 +22,13 @@ export class Stride {
     }
     const t = clamp((speed-1.8)/1.35,0,1);
     const blend = t*t*(3-2*t);
-    const natural = lerp(1,p.style.cadence,blend) *
+    // Shorter steps as the hips turn across the line of travel. Leave
+    // specialist footwork and the existing touch synchronisation in charge.
+    const running = !p.isGK && !p.jockeying && !p.skillMove && !p.kickTimer && !p.stumble;
+    const across = running ? Math.abs(p.vx*Math.cos(p.facing)-p.vz*Math.sin(p.facing))/speed : 0;
+    const pickup = running ? p.style.pickup * clamp((6-speed)/3,0,1) : 0;
+    const corner = across * (.065 + .045*p.style.corner);
+    const natural = lerp(1,p.style.cadence + pickup + corner,blend) *
       lerp(clamp(speed/1.30,.55,1.55),clamp(speed/1.94,1.26,2.02),blend);
     this.rate = natural;
     // Approach the nearest available swing gradually. Long pushes may span

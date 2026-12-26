@@ -386,6 +386,43 @@ describe("individual movement at equal pace", () => {
     expect(quick.vx).toBeGreaterThan(strong.vx);
   });
 
+  it.each([30,60,120])("shortens the first steps of an explosive starter at %i Hz", hz => {
+    // Match cadence at cruise by holding the agility/acceleration average constant.
+    const starter = make("starter",0,0,"home",{pace:78,acceleration:94,agility:62});
+    const runner = make("runner",0,0,"home",{pace:78,acceleration:62,agility:94});
+    for (const p of [starter,runner]) {
+      p.facing = 0;
+      p.vz = 3.2;
+      p.stride.advance(p,1/hz);
+    }
+    expect(starter.stride.rate).toBeGreaterThan(runner.stride.rate);
+    for (const p of [starter,runner]) {
+      p.vz = 8;
+      p.stride.advance(p,1/hz);
+    }
+    expect(starter.stride.rate).toBeCloseTo(runner.stride.rate,6);
+  });
+
+  it.each([-1,1])("quickens the feet across a bend and releases the outside boot on side %i", side => {
+    const cut = (rating:number) => {
+      const p = make("wing",0,0,"home",{agility:rating,balance:rating,pace:80});
+      p.vz = 7;
+      p.facing = 0;
+      p.stride.advance(p,1/60);
+      const straight = p.stride.rate;
+      p.facing = side*Math.PI/4;
+      p.stride.advance(p,1/60);
+      const extra = p.stride.rate-straight;
+      movePlayer(p,1/60,side,0,true,false);
+      expect(p.plant?.foot).toBe(-side);
+      return {extra,duration:p.plant!.duration};
+    };
+    const agile = cut(95), heavy = cut(52);
+    expect(heavy.extra).toBeGreaterThan(0);
+    expect(agile.extra).toBeGreaterThan(heavy.extra);
+    expect(agile.duration).toBeLessThan(heavy.duration);
+  });
+
   it("keeps a composed dribbler more upright with shorter intervals between running touches", () => {
     const composed = make("mid",0,0,"home",{control:93,dribbling:90,composure:95,vision:92});
     const direct = make("direct",0,0,"home");

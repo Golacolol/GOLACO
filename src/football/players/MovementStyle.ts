@@ -11,16 +11,27 @@ export function movementStyle(a: PlayerAttributes, height: number, keeper: boole
   const precise = trait((a.control + a.dribbling + a.composure) / 3 - a.pace);
   const poised = trait((a.vision + a.composure) / 2 - a.pace);
   const cut = trait((agility + balance) / 2 - a.strength);
+  // Compare the burst out of a standing start with sustained pace.
+  // A fast long-strider can still be explosive over the first few metres.
+  const burst = trait((a.acceleration ?? a.pace) - a.pace);
+  const elastic = trait((a.pace + a.strength) / 2 - agility);
+  const turn = trait(.55*agility + .45*balance - a.pace);
   const stature = keeper ? 0 : clamp(height - 1, -.08, .08);
   return {
     // Time to settle after a change of action, independent of ball timing.
     settle: .14 - .022 * quick - .014 * cut + .14 * stature,
     cadence: 1 + .065 * quick - .7 * stature,
+    pickup: .085*burst + .04*quick,
+    recoveryLift: .044*elastic + .025*burst,
+    swingReach: .046*elastic - .025*precise,
+    shoulderTurn: 1 + .22*elastic - .15*poised,
+    startLean: .055*burst + .026*quick,
+    corner: .65*turn + .35*cut,
     forwardLean: -.055 * poised + .025 * quick,
     armDrive: 1 - .12 * poised - .06 * quick,
     armSpread: -.065 * quick,
     bank: 1 + .18 * quick,
-    launch: 1 + .07 * quick,
+    launch: 1 + .07 * quick + .055 * burst,
     pivot: 1 + .08 * cut,
     touchTime: 1 - .045 * quick - .055 * precise,
     touchReach: 1 - .065 * precise - .035 * quick,
