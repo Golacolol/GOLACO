@@ -294,3 +294,47 @@ describe("weight transfer between actions", () => {
     expect(push(.3,0,1)).toBeCloseTo(push(.08,0,1),6);
   });
 });
+
+describe("individual receiving signatures",()=>{
+  it.each(["L","R"] as const)("respects the %s boot, support leg and contact side",preferredFoot=>{
+    const p=new Player({id:"mid",name:"Mid",displayName:"Mid",side:"home",position:"CM",slot:"CM",
+      attrs:attrs({control:74}),overall:74,shirtNumber:8,preferredFoot});
+    p.x=p.z=p.facing=0;
+    const sign=preferredFoot==="L" ? -1 : 1;
+    const b={x:0,z:.36,vx:0,vz:-14};
+    const central=receivingStep(p,b);
+    expect(central.foot).toBe(sign);
+    expect(receivingStep(p,{...b,x:-sign*.25}).skill).toBeLessThan(central.skill);
+    p.stride.support={foot:sign,x:0,z:0,cut:0,load:.95};
+    expect(receivingStep(p,b).foot).toBe(-sign);
+    const stretch=receivingStep(p,{...b,x:sign*.25});
+    expect(stretch.foot).toBe(sign);
+    expect(stretch.durationScale).toBeGreaterThan(central.durationScale);
+  });
+
+  it("checks a blind pass and rewards an open body on the half-turn",()=>{
+    const p=player(attrs({vision:95,passing:90,agility:92,strength:58}));
+    p.x=p.z=p.facing=0;
+    const ball={x:0,z:.3,vx:0,vz:-13};
+    const lane={x:1,z:0};
+    const open=receivingStep(p,ball,0,lane);
+    const closed=receivingStep(p,{...ball,z:-.25,vz:13},0,lane);
+    expect(open.opening).toBeGreaterThan(closed.opening);
+    expect(open.durationScale).toBeLessThan(closed.durationScale);
+    expect(open.skill).toBeGreaterThan(closed.skill);
+  });
+
+  it("distinguishes cushioning from running onto the ball at the same control rating",()=>{
+    const receive=(pace:number,pressure:number,running:boolean)=>{
+      const p=player(attrs({control:78,composure:78,balance:76,agility:76,pace,acceleration:pace}));
+      p.x=p.z=p.facing=0;
+      p.vz=running ? 6 : 0;
+      return receivingStep(p,{x:0,z:.3,vx:0,vz:running ? 10 : -14},pressure);
+    };
+    expect(receive(50,0,false).lead).toBeLessThan(receive(96,0,false).lead);
+    const run=receive(96,0,true);
+    expect(run.lead).toBeGreaterThan(receive(50,0,true).lead+.1);
+    expect(run.push).toBeGreaterThan(receive(96,.9,true).push);
+    expect(receive(96,.9,false).brace).toBeGreaterThan(0);
+  });
+});

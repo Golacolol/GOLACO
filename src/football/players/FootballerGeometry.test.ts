@@ -1,4 +1,5 @@
 /** @vitest-environment jsdom */
+import { receivingStep } from "./Footwork";
 import { Ball } from "../ball/Ball";
 import { stepDribble } from "../ball/DribbleModel";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -860,4 +861,20 @@ it("sets a reflex keeper lower and wider than a handling specialist",()=>{
   const reflex=pose(65,95),gather=pose(95,65);
   expect(reflex.height).toBeLessThan(gather.height);
   expect(reflex.arm).toBeGreaterThan(gather.arm);
+});
+
+it.each([-1,1])("opens the torso and balances with the opposite arm on receiving side %i",side=>{
+  const pose=(vision:number,pressure:number)=>{
+    const p=kitPlayer(false,"#112233",.55,{control:81,agility:80,dribbling:78,passing:80,
+      strength:80,balance:80,pace:75,composure:80,vision});
+    Object.assign(p,{x:0,z:0,facing:0,hasBall:true,firstTouchTimer:.12});
+    const step=receivingStep(p,{x:0,z:.34,vx:0,vz:-13},pressure,{x:side,z:0});
+    p.receiveStep={...step,duration:.15,exit:{x:side,z:0,lead:.5,side}};
+    updatePlayerAnimation(p,1/60,0);
+    const rig=p.mesh!.userData.rig;
+    return {twist:side*rig.torso.rotation.y,arm:side*(side>0?rig.rightArm:rig.leftArm).rotation.z};
+  };
+  const open=pose(95,0);
+  expect(open.twist).toBeGreaterThan(pose(45,0).twist);
+  expect(pose(95,.9).arm).toBeGreaterThan(open.arm);
 });

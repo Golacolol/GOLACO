@@ -2716,9 +2716,8 @@ export class Match {
     const pressure = computePressure(player, this.opponentsOf(player)).value;
     const lane = !this.autoplay && player===this.controlled && intent
       ? {x:intent.moveX,z:intent.moveZ} : prepared;
-    const step = looseStep || (groundPass && !firstTime && (this.state === FootballState.PLAYING ||
-      (this.state === FootballState.AUTOPLAY && this.incomingAerial && player.id === this.passTargetId) ||
-      (this.state === FootballState.AUTOPLAY && prepared?.halfTurn !== undefined)))
+    const live = this.state === FootballState.PLAYING || this.state === FootballState.AUTOPLAY;
+    const step = !firstTime && !body && (looseStep || (groundPass && live))
       ? receivingStep(player, this.ball, pressure, lane) : undefined;
     const play = this.combination;
     this.idleHoldT = 0;

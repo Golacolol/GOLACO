@@ -123,10 +123,10 @@ export function receiveBodyDrop(p:Player,b:BallMotion,t:BodyTouch,pressure:numbe
   const forward=dx*fx+dz*fz,across=dx*fz-dz*fx;
   const gap=Math.hypot(dx,dz);
   if (t.quality<.27 || gap>1+.36*t.quality || forward<-.38) return;
-  const step=receivingStep(p,b,pressure);
   const foot=Math.abs(across)>.075 ? Math.sign(across) : t.right?1:-1;
+  const step=receivingStep(p,b,pressure,null,foot);
   const skill=step.skill*(.65+.35*t.quality);
-  return {...step,foot,skill,duration:p.firstTouchTimer,
+  return {...step,skill,duration:p.firstTouchTimer,
     exit:{x:gap>.05?dx/gap:fx,z:gap>.05?dz/gap:fz,lead:clamp(gap,.29,1.2),side:across/Math.max(.05,gap)}};
 }
 

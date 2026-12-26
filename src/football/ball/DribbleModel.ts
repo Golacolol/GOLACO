@@ -271,14 +271,17 @@ export function stepDribble(ball: Ball, player: Player, pressureOrOpts: number |
     // Cushion with the receiving foot, then guide the ball into the chosen
     // lane. Keep residual pass velocity on the first frame, even on a miscue.
     const first=player.touchTimer<=0;
-    const steer=.42+.56*contact.skill;
+    const steer=clamp(.42+.56*contact.skill+.085*contact.opening-.1*contact.strain,0,1);
     const aimX=lerp(stride.x,receive.x,steer)*receive.lead;
     const aimZ=lerp(stride.z,receive.z,steer)*receive.lead;
     // Player movement has already advanced this frame.
     const dx=player.x-player.vx*dt+aimX-ball.x, dz=player.z-player.vz*dt+aimZ-ball.z;
-    const gain=Math.min(8+6*contact.skill,(3.6+2*contact.skill)/Math.max(.01,Math.hypot(dx,dz)));
+    // On long arrivals both targets can exceed the reach of one touch.
+    // Keep the impulse itself sensitive to space and the receiving technique.
+    const impulse=3.6+2*contact.skill+1.35*contact.push-.55*contact.brace;
+    const gain=Math.min(8+6*contact.skill,impulse/Math.max(.01,Math.hypot(dx,dz)));
     const response=first ? 1 : 1-Math.exp(-dt*(9+12*contact.skill));
-    const residual=first ? .85 : 1-response;
+    const residual=first ? .85-.28*contact.cushion-.12*contact.brace : 1-response;
     ball.vx=ball.vx*residual+(player.vx+dx*gain)*response;
     ball.vz=ball.vz*residual+(player.vz+dz*gain)*response;
     ball.x+=ball.vx*dt;

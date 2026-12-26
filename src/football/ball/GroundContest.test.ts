@@ -10,7 +10,7 @@ import {
   resolveGroundDuel,
   tryDefenderDisturbance,
 } from "./GroundContest";
-import { receivingStep } from "../players/Footwork";
+import { receivingStep, guideFirstTouch } from "../players/Footwork";
 import { settleFirstTouch } from "./PossessionActor";
 import { stepDribble } from "./DribbleModel";
 
@@ -442,4 +442,28 @@ it.each([-1,1])("matches the ball deflection to the defender's contact on side %
   expect([hook.style,jab.style,brace.style]).toEqual(["hook","jab","brace"]);
   expect(hook.angle).toBeGreaterThan(jab.angle);
   expect(brace.speed).toBeGreaterThan(jab.speed);
+});
+
+it.each([30,60,120])("carries a following pass farther in space than under pressure at %i Hz",hz=>{
+  const travel=(pressure:number,dir:number)=>{
+    const p=make("receiver","home",0,0,{pace:95,acceleration:95,control:76});
+    Object.assign(p,{facing:dir*Math.PI/2,vx:dir*6,hasBall:true,touchTimer:0});
+    const b=Object.assign(new Ball(),{x:dir*.32,z:0,vx:dir*10,y:.11});
+    const step=receivingStep(p,b,pressure);
+    settleFirstTouch(b,{control:76,strength:70,energy:1,pressure,aerial:false,
+      groundStep:step,approachAlignment:step.stride,rng:()=>.5});
+    p.firstTouchTimer=.1;
+    p.receiveStep={...step,duration:.1};
+    for(let i=0;i<hz/10;i++){
+      p.x+=p.vx/hz;
+      const receive=guideFirstTouch(p,p.receiveStep,1/hz);
+      expect(stepDribble(b,p,{pressure,receive,dt:1/hz})).toBe("keep");
+      p.firstTouchTimer-=1/hz;
+    }
+    return (b.x-p.x)*dir;
+  };
+  const open=travel(0,1);
+  expect(open).toBeCloseTo(travel(0,-1));
+  expect(open).toBeGreaterThan(travel(.95,1));
+  expect(open).toBeLessThan(1.5);
 });

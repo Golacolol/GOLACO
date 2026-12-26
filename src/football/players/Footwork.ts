@@ -1,3 +1,4 @@
+import { weakFootCost } from "./KickTechnique";
 import type { InputIntent } from "../controls/InputIntent";
 import { clamp, stat01 } from "../../core/math";
 import type { Player } from "./Player";
@@ -71,28 +72,45 @@ export function plantStep(p: Player, dt: number, x: number, z: number, dot: numb
 
 /** Rate the contact relative to the runner. A following pass can be taken
  * in stride, while a driven ball across the body needs a cushioning step. */
-export function receivingStep(p: Player, ball: {x:number; z:number; vx:number; vz:number}, pressure=0, lane?: {x:number;z:number} | null) {
+export function receivingStep(p: Player, ball: {x:number; z:number; vx:number; vz:number}, pressure=0, lane?: {x:number;z:number} | null, dropFoot?:number) {
   const fx=Math.sin(p.facing), fz=Math.cos(p.facing);
   const across=(ball.x-p.x)*fz-(ball.z-p.z)*fx;
   const preferred=p.preferredFoot==="L" ? -1 : 1;
   // For a central pass use the inside of the opposite boot to open out.
-  const side=lane ? lane.x*fz-lane.z*fx : 0;
-  const foot=Math.abs(across)>.12 ? Math.sign(across) : Math.abs(side)>.35 ? -Math.sign(side) : preferred;
+  const length=lane ? Math.hypot(lane.x,lane.z) : 0;
+  const side=lane && length>.2 ? (lane.x*fz-lane.z*fx)/length : 0;
+  const support=p.plant ?? p.stride.support;
+  const loaded=support && support.load>.45 ? support.foot : 0;
+  const choice=Math.abs(side)>.35 ? -Math.sign(side) : preferred;
+  // A wide ball fixes the contact boot. Only change feet within the stance.
+  const foot=dropFoot ?? (Math.abs(across)>.12 ? Math.sign(across) : loaded ? -loaded : choice);
   const a=p.attrs;
   const control=stat01(a.control), balance=stat01(a.balance??a.strength);
   const composure=stat01(a.composure), agility=stat01(a.agility??a.dribbling);
-  const weak=p.preferredFoot && foot!==preferred ? (1-control)*.19 : 0;
+  const weak=weakFootCost(p,foot>0,false,pressure,a.control);
   const relative=Math.hypot(ball.vx-p.vx,ball.vz-p.vz);
   const impact=clamp(relative/18,0,1);
   const pace=clamp(p.speed/7,0,1);
   const alignment=(p.vx*ball.vx+p.vz*ball.vz)/Math.max(.01,p.speed*Math.hypot(ball.vx,ball.vz));
   const stride=pace*clamp((alignment-.4)/.6,0,1)*(1-.58*impact);
+  const speed=Math.hypot(ball.vx,ball.vz);
+  const facing=-(ball.vx*fx+ball.vz*fz)/Math.max(.01,speed);
+  const blind=clamp(-facing,0,1)*(1-stride)*impact;
+  const behind=clamp(-((ball.x-p.x)*fx+(ball.z-p.z)*fz)/.55,0,1);
+  const strain=clamp(.36*blind+.38*behind+.36*(support?.foot===foot ? support.load : 0)
+    +.3*p.stumbleWeight,0,1);
   const skill=clamp(.68*control+.2*balance+.12*agility-weak-
-    pressure*(1-composure)*.32-(1-p.energy.value)*.16,0,1);
+    pressure*(1-composure)*.32-(1-p.energy.value)*.16-strain*(.42-.24*balance),0,1);
   const difficulty=impact*(1-skill);
-  return {foot,across:clamp(across,-.32,.32),stride,impact,skill,
-    lead:.42+.37*pace+.24*stride+.42*difficulty,
-    durationScale:1+.38*difficulty-.2*stride*skill+.12*(1-agility)};
+  const space=1-clamp(pressure,0,1);
+  const guide=clamp(.5+.45*p.style.openOut,0,1)*skill*(1-strain);
+  const opening=guide*Math.abs(side)*(side*foot<0 ? 1 : .4);
+  const push=stride*space*(.5+.45*p.style.runOn)*(1-strain);
+  const cushion=clamp(.46+.35*p.style.cushion+.32*pressure,0,1)*skill*(1-stride);
+  const brace=pressure*stat01(a.strength)*balance*(1-stride);
+  return {foot,across:clamp(across,-.32,.32),stride,impact,skill,opening,push,cushion,brace,strain,
+    lead:.42+.37*pace+.24*stride+.42*difficulty+.28*push-.14*cushion-.09*brace,
+    durationScale:1+.38*difficulty-.2*stride*skill+.12*(1-agility)+.21*strain-.1*opening-.06*push};
 }
 
 /** Commit progressively to the exit lane as the boot gives with the ball. */
@@ -110,7 +128,7 @@ export function guideFirstTouch(p:Player, step:NonNullable<Player["receiveStep"]
   const forward=(lane.x*fx+lane.z*fz)/length;
   // A turn back must roll around a boot, never straight through the legs.
   const angle=Math.atan2(Math.abs(across)<.04 && forward<0 ? .04*step.foot : across,forward);
-  const limit=1.48+.55*step.skill;
+  const limit=1.48+.55*step.skill+.16*step.opening-.18*step.strain;
   const turn=clamp(angle,-limit,limit);
   const direction=p.facing+turn;
   const x=Math.sin(direction), z=Math.cos(direction);
@@ -121,7 +139,7 @@ export function guideFirstTouch(p:Player, step:NonNullable<Player["receiveStep"]
   const distance=clamp(lead*(1-.22*Math.max(0,-forward)),.29,1.5);
   const exit=step.exit ??= {x,z,lead:distance,side:Math.sin(turn)};
   const remaining=clamp(p.firstTouchTimer/Math.max(.001,step.duration),0,1);
-  const response=1-Math.exp(-dt*(7+19*step.skill)*remaining);
+  const response=1-Math.exp(-dt*(7+19*step.skill+5*step.opening)*remaining);
   exit.x+=(x-exit.x)*response;
   exit.z+=(z-exit.z)*response;
   exit.lead+=(distance-exit.lead)*response;

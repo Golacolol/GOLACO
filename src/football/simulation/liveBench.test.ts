@@ -1248,6 +1248,28 @@ describe("watching a live fixture", () => {
     } finally {m.dispose();}
   }));
 
+  it.each(["home","away"] as const)("uses the receiving boot for an unscanned %s pass in simulation",async side=>{
+    const m=await watchFixture();
+    try {
+      m.startPlay();
+      m.state=FootballState.AUTOPLAY;
+      m["clearOwner"]();
+      const receiver=m[side].players[6],passer=m[side].players[4];
+      const dir=receiver.attackSign;
+      for(const p of m.allPlayers()) Object.assign(p,{x:-dir*20,z:15,vx:0,vz:0});
+      Object.assign(receiver,{x:0,z:0,facing:dir*Math.PI/2,reception:null});
+      m.ball.reset(dir*.35,-dir*.25);
+      Object.assign(m.ball,{vx:-dir*11,lastTouchSide:side,lastTouchId:passer.id});
+      m.passTargetId=receiver.id;
+      m["pendingPassFrom"]=passer.id;
+      m["takePossession"](receiver);
+      expect(receiver.receiveStep?.foot).toBe(1);
+      expect(receiver.firstTouchTimer).toBeGreaterThan(0);
+      expect(receiver.hasBall).toBe(true);
+      expect(m.ball.z).toBeCloseTo(-dir*.25);
+    } finally {m.dispose();}
+  });
+
   it("cushions a ground pass on a light stick and pushes it on with sprint",async()=>{
     const travel=(strength:number,sprint=false)=>withSeededMathRandom(82,async()=>{
       const m=await watchFixture();
