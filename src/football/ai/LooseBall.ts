@@ -9,7 +9,7 @@ import { topSpeedFromPace } from "../players/PlayerMovement";
 /** Race to the first playable point. Sample the same flight once for the whole side. */
 export function recoveryRun(team: Player[], ball: Ball, skip: Set<string>,
   previous?: string | null, friction = 1, wind = 0, speedMul = 1,
-  pass?: {receiver:Player; through:boolean}, age=Infinity) {
+  pass?: {receiver:Player; through:boolean}, age=Infinity, corner=false) {
   const runners = team.filter(p => !p.isGK && !p.sentOff && !p.celebrating && !p.sliding &&
     !skip.has(p.id) && !p.prone && !p.getUpTimer && p.slideRecoverTimer <= 0 && p.kickTimer <= 0 && p.ballControlLockout <= 0)
     .map(p => {
@@ -26,12 +26,13 @@ export function recoveryRun(team: Player[], ball: Ball, skip: Set<string>,
   const {x,y,z,vx,vy,vz,spinX,spinY} = ball;
   const path = {x,y,z,vx,vy,vz,spinX,spinY};
   let best: {player: Player; x: number; z: number; score: number; delay:number} | null = null;
-  const steps=pass && !pass.through ? 12 : 24;
+  const steps=corner ? 40 : pass && !pass.through ? 12 : 24;
   for (let i=0; i<=steps; i++) {
     if (i) stepBall(path,.06,friction,wind);
     if (outOfPitch(path)) break;
     const t = i*.06;
-    const airborne = path.y > 1.45 || (path.y > .7 && path.vy > 2);
+    // A descending corner can be met with the head well before it bounces.
+    const airborne = path.y > (corner && path.vy<0 ? 2.12 : 1.45) || (path.y > .7 && path.vy > 2);
     if (pass) {
       // Stop at the receiver's projected touch, including sideways passes.
       const r=pass.receiver;
@@ -49,11 +50,19 @@ export function recoveryRun(team: Player[], ball: Ball, skip: Set<string>,
       if (pass && (gap>0 || (!pass.through && d>(p.slot.includes("CB") ? 2.1 : 3.7)))) continue;
       // A reachable interception always beats a speculative chase. If nobody
       // can arrive in time, minimise the remaining gap along the projected path.
-      const score = (gap <= 0 ? t : 2 + Math.max(0,gap)/Math.max(1,speed) + (1.44-t)*.45)
+      const score = (gap <= 0 ? t : (corner ? 3 : 2) + Math.max(0,gap)/Math.max(1,speed) + (steps*.06-t)*.45)
         + d*.009 + (pass ? 0 : .35*delay+.075*(1.2-reach)) + (airborne ? 4 : 0) - (p.id===previous && t>0 ? .065 : 0);
       if (!best || score < best.score) best = {player:p,x:path.x,z:path.z,score,delay};
     }
     if ((best && best.score < t) || (path.y<.2 && Math.hypot(path.vx,path.vy,path.vz)<.1)) break;
+  }
+  // If the reachable point is underfoot and the ball is already rolling
+  // away, follow it through the next stride instead of braking in place.
+  if (best && !pass && ball.y<.65 && best.player.distTo(best.x,best.z)<.35 &&
+      (ball.x-best.player.x)*vx+(ball.z-best.player.z)*vz>=0) {
+    const lead=Math.min(.16,.85/Math.max(.1,Math.hypot(vx,vz)));
+    best.x+=vx*lead;
+    best.z+=vz*lead;
   }
   return best;
 }

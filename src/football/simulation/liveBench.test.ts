@@ -1853,6 +1853,56 @@ describe("watching a live fixture", () => {
     } finally {m.dispose();}
   });
 
+  it.each(["home","away"] as const)("assigns both sides to contest a live %s corner until contact",async side=>withSeededMathRandom(48,async()=>{
+    const m=await watchFixture();
+    try {
+      m.startPlay();
+      m.autoplay=true;
+      const sign=side==="home"?1:-1;
+      const x=sign*(HALF_LENGTH-.45),z=-sign*(HALF_WIDTH-.42);
+      m.state=FootballState.CORNER;
+      m["placeRestartReady"]({type:"CORNER",takingSide:side,ballX:x,ballZ:z});
+      const taker=m.possessing!;
+      m.arrangeSetPiece("CORNER",side,x,z,taker.id,false,"centre");
+      m["executeRestart"](new InputIntent());
+      let frames=0;
+      for(let i=0;i<180 && !m.possessing && m.ball.lastTouchId===taker.id;i++){
+        m.update(1/60,new InputIntent());
+        if(m.possessing || m.ball.lastTouchId!==taker.id || !m["setPieceDelivery"]) break;
+        expect(m.homePressingId).toBeTruthy();
+        expect(m.awayPressingId).toBeTruthy();
+        expect([m.homePressingId,m.awayPressingId]).not.toContain(taker.id);
+        frames++;
+      }
+      expect(frames).toBeGreaterThan(20);
+      expect(m.ball.lastTouchId).not.toBe(taker.id);
+    } finally {m.dispose();}
+  }));
+
+  it("releases a missed rolling pass to both sides but preserves a deliberate through run",async()=>{
+    const m=await watchFixture();
+    try {
+      m.startPlay();
+      m["clearOwner"]();
+      const runner=m.home.players[8];
+      Object.assign(runner,{x:5,z:0});
+      Object.assign(m.ball,{x:8,z:0,y:.12,vx:4,vy:0,vz:0,lastTouchSide:"home",lastTouchId:m.home.players[5].id});
+      m.passTargetId=runner.id;
+      m.longPassLanding={x:5,z:0};
+      m["throughRunner"]=runner;
+      expect(m["hasLiveDelivery"]()).toBe(true);
+      m["throughRunner"]=null;
+      expect(m["hasLiveDelivery"]()).toBe(false);
+      expect(m.passTargetId).toBeNull();
+      expect(m.longPassLanding).toBeNull();
+      runner.x=18;
+      m.passTargetId=runner.id;
+      m.longPassLanding={x:18,z:0};
+      Object.assign(m.home.players[6],{x:9,z:1,kickTimer:0});
+      expect(m["hasLiveDelivery"]()).toBe(false);
+    } finally {m.dispose();}
+  });
+
   it("varies AI corners while keeping most deliveries in the box",async()=>{
     const m=await watchFixture();
     try {

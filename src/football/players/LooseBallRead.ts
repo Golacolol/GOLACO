@@ -11,7 +11,7 @@ export function looseBallRead(p:Player,b:Ball,age:number) {
   const yaw=p.facing+p.lookYaw;
   const sight=(dx*Math.sin(yaw)+dz*Math.cos(yaw))/d;
   const scan=stat01(.45*(a.reactions??a.composure)+.3*(a.concentration??a.composure)+
-    .25*(b.x*p.attackSign>0 ? a.vision : a.defensiveAwareness??a.defending));
+    .25*(b.x*p.attackSign>0 ? a.attackingAwareness??a.vision : a.defensiveAwareness??a.defending));
   const agility=stat01(a.agility??a.pace);
   const balance=stat01(a.balance??a.strength);
   const crossing=clamp(Math.abs(dx*p.vz-dz*p.vx)/(7*d),0,1);
@@ -19,7 +19,11 @@ export function looseBallRead(p:Player,b:Ball,age:number) {
   const turn=(1-ahead)*.5;
   const strain=clamp(turn*(.69-.29*agility)+(.32*crossing+.2*loaded)*(1-.5*balance)
     +.2*(1-p.energy.value)+.35*p.stumbleWeight,0,1);
-  const delay=Math.max(0,.04+.19*(1-scan)+.15*Math.max(0,-sight)+.1*strain-age);
+  // A ball entering the visible stride can prompt a reflex step. Keep
+  // the turn cost when it arrives behind the player or on a loaded leg.
+  const approaching=clamp((dx*b.vx+dz*b.vz)/(d*4),0,1);
+  const reflex=clamp((3.2-d)/1.8,0,1)*clamp(sight+.2,0,1)*approaching;
+  const delay=Math.max(0,(.04+.19*(1-scan))*(1-.8*reflex)+.15*Math.max(0,-sight)+.1*strain-age);
   const ready=clamp(.27+.48*scan+.16*balance+.09*stat01(a.control)-strain-1.5*delay,0,1);
   return {delay,ready,reach:.63+.57*ready,tau:.49-.23*stat01(a.acceleration??a.pace)+.16*strain};
 }

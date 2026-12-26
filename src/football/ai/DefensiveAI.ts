@@ -545,9 +545,13 @@ export function pickUpRuns(marks:Map<Player,Player>, defenders:Player[], opponen
   // sprint speed. Only act early if this defender can see the movement.
   const cuttingIn=(p:Player)=>p.x*dir>14 && p.vx*dir>1 && Math.abs(p.z)>8 &&
     Math.abs(p.z)<24 && p.vz*Math.sign(p.z)<-2.4;
+  // Pick up a lateral run across the box even before the runner turns
+  // towards goal. Only use observed motion and the position of the ball.
+  const acrossBox=(p:Player)=>p.x*dir>32 && Math.abs(p.z)<16 && Math.abs(p.vz)>2.2 &&
+    (ball.z-p.z)*p.vz>0 && p.vx*dir>-.75;
   const runners=opponents.filter(p=>!p.hasBall && !p.isGK && canTrack(p) &&
     !assigned.has(p) && p.x*dir>2 && (p.x-ball.x)*dir > -4 &&
-    (p.vx*dir>2.6 || cuttingIn(p) || flight?.receiverId===p.id || defenders.some(d=>retained(d,p))) &&
+    (p.vx*dir>2.6 || cuttingIn(p) || acrossBox(p) || flight?.receiverId===p.id || defenders.some(d=>retained(d,p))) &&
     (flight ? !flight.offside?.has(p.id) : p.x*dir<=Math.max(lineX*dir,ball.x*dir)+.4));
   runners.sort((a,b)=>(b.x-a.x)*dir + (b.vx-a.vx)*dir*.55);
   for (const runner of runners) {
@@ -560,7 +564,7 @@ export function pickUpRuns(marks:Map<Player,Player>, defenders:Player[], opponen
       if (wide && (Math.abs(runner.z)<(staying ? 5 : 9) || p.z*runner.z<0)) continue;
       const read=runnerRead(p,runner);
       if (!staying && runner.vx*dir<=2.6 && flight?.receiverId!==runner.id &&
-          (!cuttingIn(runner) || read.confidence<.6 || read.blind>.25)) continue;
+          (!(cuttingIn(runner) || acrossBox(runner)) || read.confidence<.6 || read.blind>.25)) continue;
       const gap=p.distTo(runner.x+runner.vx*read.lead,runner.z+runner.vz*read.lead);
       const cost=gap + (wide && Math.abs(runner.z)>16 ? -1 : 0) + read.cost;
       if (cost<best) { best=cost; marker=p; }

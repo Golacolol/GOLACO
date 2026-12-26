@@ -1548,9 +1548,13 @@ export class Match {
       this.looseTouch=this.ball.lastTouchId;
       this.looseAge=0;
     }
-    if (activeDelivery && !(this.passTargetId && this.playerById(this.passTargetId)?.isGK)) this.guideReceivers(dt, homeSkip, awaySkip);
-    this.steerPassReceiver(dt, homeSkip, awaySkip, intent);
-    this.collectReceiverSkip(homeSkip, awaySkip);
+    // Both sides race the live corner in TeamAI. Steering the named
+    // receiver here as well would move them twice and bypass a nearer runner.
+    if (this.setPieceDelivery?.kind!=="CORNER") {
+      if (activeDelivery && !(this.passTargetId && this.playerById(this.passTargetId)?.isGK)) this.guideReceivers(dt, homeSkip, awaySkip);
+      this.steerPassReceiver(dt, homeSkip, awaySkip, intent);
+      this.collectReceiverSkip(homeSkip, awaySkip);
+    }
     this.collectOffsideSkip(homeSkip, awaySkip);
     this.collectThrowInTakerSkip(homeSkip, awaySkip);
     this.steerThrowInTaker(dt);
@@ -5391,9 +5395,26 @@ export class Match {
     if (this.incomingShot) return true;
     if (!this.passTargetId && !this.longPassLanding && !this.incomingAerial) return false;
     // A stranded pass is open to either team. Preserve the original offside snapshot.
-    if (this.ball.y < .55 && this.ball.vy < .35 && Math.hypot(this.ball.vx,this.ball.vz) < 3) {
-      const receiver = this.passTargetId && this.playerById(this.passTargetId);
-      if (!receiver || receiver.distTo(this.ball.x,this.ball.z) > 3) {
+    if (this.ball.y < .55 && this.ball.vy < .35 && !this.setPieceDelivery) {
+      const b=this.ball;
+      const speed=Math.hypot(b.vx,b.vz);
+      const receiver=this.passTargetId ? this.playerById(this.passTargetId) : null;
+      const gap=receiver ? receiver.distTo(b.x,b.z) : Infinity;
+      const past=receiver && (b.x-receiver.x)*b.vx+(b.z-receiver.z)*b.vz>1.6*speed;
+      // A through runner is meant to chase a lead. A missed square ball
+      // or a cross past its landing point is open for the next player.
+      const mark=this.longPassLanding;
+      const missed=mark && (b.x-mark.x)*b.vx+(b.z-mark.z)*b.vz>1.4*speed;
+      // A teammate within a stride of a dying pass can take responsibility
+      // before the original target gets there. Respect deliberate lead balls.
+      const stranded=receiver && !receiver.isGK && gap>4 && speed<5.5 && !this.throughRunner &&
+        !this.userReceive?.kick && this.teamOf(receiver).players.some(q=>q!==receiver && !q.isGK &&
+          q.id!==b.lastTouchId && !q.sentOff && !q.prone && !q.sliding && !q.getUpTimer &&
+          !q.slideRecoverTimer && !q.kickTimer && !q.ballControlLockout && !this.offsidePassIds.has(q.id) &&
+          q.distTo(b.x,b.z)<2.4);
+      if (stranded || (speed<3 && gap>3) || (receiver && (receiver.sentOff || receiver.prone || receiver.sliding)) ||
+          (!this.throughRunner && !this.userReceive?.kick && gap>1.8 &&
+            (missed || (!mark && past) || (!receiver && speed<6)))) {
         this.releaseDelivery();
         return false;
       }
@@ -7504,6 +7525,10 @@ export class Match {
   private tickSetPieceDelivery(dt: number): void {
     if (!this.setPieceDelivery) return;
     this.setPieceDelivery.t -= dt;
+    if (this.setPieceDelivery.kind==="CORNER" && this.ball.y<.55 && this.ball.vy<=.35) {
+      // Once the cross is down, let players trap or intercept with their feet.
+      this.incomingAerial=false;
+    }
     if (this.setPieceDelivery.landing && this.longPassLanding) {
       this.setPieceDelivery.landing = { ...this.longPassLanding };
     }

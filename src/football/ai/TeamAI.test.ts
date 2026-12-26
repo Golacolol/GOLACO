@@ -809,3 +809,70 @@ it("meets a routine drive ahead of a set keeper before dropping to cover a parry
   tick();
   expect(p.desiredX).toBeLessThan(k.x);
 });
+
+describe("off-ball anticipation",()=>{
+  it.each([30,60,120])("contests a drifting corner from both flanks at %i Hz",hz=>{
+    for(const sign of [-1,1]){
+      const runner=make("runner",43*sign,0,"ST");
+      const far=make("far",42*sign,5*sign,"CM");
+      const back=make("back",45*sign,0,"CB","away");
+      const marker=make("marker",44*sign,5*sign,"CB","away");
+      const manual=make("manual",44*sign,0,"ST");
+      const all=[runner,far,back,marker,manual];
+      for(const p of all) p.attackSign=p.side==="home"?sign:-sign;
+      const ball=Object.assign(new Ball(),{x:44*sign,z:-3*sign,y:2.8,vy:-3,vz:10*sign,lastTouchSide:"home"});
+      const tick=(side:"home"|"away")=>updateTeamAI(all,side,ball,null,1/hz,new Set([manual.id]),{
+        autoClosers:false,activeDelivery:true,receiverId:far.id,
+        setPiece:{kind:"CORNER",phase:"delivery",takingSide:"home",ballX:52*sign,ballZ:-34*sign,
+          landing:{x:38*sign,z:-9*sign}}});
+      expect(tick("home").primaryPursuerId).toBe(runner.id);
+      expect(tick("away").primaryPursuerId).toBe(back.id);
+      expect(runner.vx*sign).toBeGreaterThan(0);
+      expect(back.vx*sign).toBeLessThan(0);
+      expect(Math.abs(runner.desiredZ)).toBeLessThan(3);
+      expect((far.desiredZ-runner.desiredZ)*sign).toBeGreaterThan(3);
+      expect(marker.trackedRunnerId).toBe(far.id);
+      expect((marker.desiredX-far.x)*sign).toBeGreaterThan(0);
+      expect(manual.speed).toBe(0);
+      runner.fallTime=.5;
+      expect(tick("home").primaryPursuerId).toBe(far.id);
+    }
+  });
+
+  it("steps after a rolling ball instead of waiting on the old contact point",()=>{
+    const p=make("mid",0,0,"CM");
+    const b=Object.assign(new Ball(),{x:.1,y:.12,z:0,vx:3});
+    const result=updateTeamAI([p],"home",b,null,1/60,new Set(),{autoClosers:false});
+    expect(result.primaryPursuerId).toBe(p.id);
+    expect(p.desiredX).toBeGreaterThan(b.x);
+    expect(p.vx).toBeGreaterThan(0);
+  });
+
+  it("bends a run around a blocker even when the destination is open",()=>{
+    const p=make("runner",10,0,"ST"),carrier=make("carrier",5,-12,"CM");
+    const blocker=make("blocker",15,0,"CB","away");
+    p.facing=Math.PI/2;
+    Object.assign(p.attrs,{attackingAwareness:94,reactions:94,vision:94,concentration:94});
+    p.supportRun={kind:"channel",carrierId:carrier.id,x:20,z:0,remaining:1};
+    coordinateRuns([p,carrier],[blocker],carrier,new Set(),30,1/60);
+    expect(p.supportRun?.adjusted).toBe(true);
+    expect(Math.abs(p.supportRun!.z)).toBeGreaterThan(3);
+    expect(p.supportRun!.remaining).toBeLessThan(1);
+  });
+});
+
+it("anticipates a lateral run across the box when the marker can see it",async()=>{
+  const {pickUpRuns}=await import("./DefensiveAI");
+  const back=make("mid",40,3,"DM","away"),runner=make("nine",39,3,"ST");
+  Object.assign(back.attrs,{defensiveAwareness:92,reactions:95,concentration:94});
+  back.attackSign=-1;
+  runner.vz=-3;
+  const ball=Object.assign(new Ball(),{x:37,z:-12});
+  const marks=new Map<Player,Player>();
+  back.facing=Math.PI/2;
+  pickUpRuns(marks,[back],[runner],43,ball);
+  expect(marks.size).toBe(0);
+  back.facing=-Math.PI/2;
+  pickUpRuns(marks,[back],[runner],43,ball);
+  expect(marks.get(back)).toBe(runner);
+});

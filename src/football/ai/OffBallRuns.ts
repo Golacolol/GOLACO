@@ -68,8 +68,11 @@ function rescan(p:Player,run:SupportRun,carrier:Player,us:Player[],them:Player[]
   const horizon=Math.min(run.remaining,.23+.69*read);
   const crowded=(o:Player)=>!o.sentOff &&
     Math.hypot(run.x-o.x-horizon*o.vx,run.z-o.z-horizon*o.vz)<2.3+read;
-  if(!them.some(crowded) && !us.some(o=>o!==p && o!==carrier && crowded(o))) return;
-  let best=space(carrier,p,run.x,run.z,us,them,horizon)+1;
+  // A defender can cut across the run without occupying its endpoint.
+  // A good scan catches that movement while there is time to bend the run.
+  const screened=read>.6 && blocked(p,run.x,run.z,them,horizon);
+  if(!screened && !them.some(crowded) && !us.some(o=>o!==p && o!==carrier && crowded(o))) return;
+  let best=space(carrier,p,run.x,run.z,us,them,horizon)+(screened ? -3*read : 1);
   let lane=run.z;
   for(const side of [-1,1]){
     const z=run.z+side*(2.6+2*read);
@@ -132,11 +135,13 @@ export function coordinateRuns(us:Player[], them:Player[], carrier:Player|null, 
     run.remaining-=dt-wait;
     if (!carrier || run.carrierId!==carrier.id || p.sentOff || p.sliding || p.prone || p.getUpTimer || skipped.has(p.id) ||
         p.slideRecoverTimer>0 || p.stumble>0 || run.remaining<=0 ||
-        (run.kind==="channel" && blocked(p,run.x,run.z,them,Math.min(.8,run.remaining))) || them.some(o=>!o.sentOff && o.distTo(run.x,run.z)<1.5)) {
+        them.some(o=>!o.sentOff && o.distTo(run.x,run.z)<1.5)) {
       p.supportRun=null;
     } else {
       rescan(p,run,carrier,us,them,dt);
-      active=true;
+      if (run.kind==="channel" && blocked(p,run.x,run.z,them,Math.min(.8,run.remaining))) {
+        p.supportRun=null;
+      } else active=true;
     }
   }
   if (!carrier || carrier.isGK || active || (carrier.runScan-=dt)>0) return;

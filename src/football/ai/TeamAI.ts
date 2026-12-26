@@ -21,6 +21,7 @@ import {
   assignCentreBacks,
   pickUpRuns,
   observeRunner,
+  runnerRead,
   trackForward,
   markingStance,
   blockLineDepth,
@@ -168,10 +169,12 @@ export function updateTeamAI(
   }
   if (hunter) closers=[hunter];
   // Recovery is independent of the user's press command. Never steer a skipped player.
-  const free = looseBall && !extras?.activeDelivery && !extras?.kickOff &&
-    !extras?.keeperHold && !extras?.setPiece;
+  const cornerFlight=looseBall && extras?.setPiece?.phase==="delivery" &&
+    extras.setPiece.kind==="CORNER" && !extras.incomingShot;
+  const free = looseBall && !extras?.kickOff && !extras?.keeperHold &&
+    (cornerFlight || (!extras?.activeDelivery && !extras?.setPiece));
   const recovery = free ? recoveryRun(us, ball, skipIds, extras?.previousPressingId,
-    extras?.tuning?.ballFrictionMultiplier, extras?.windZ, extras?.tuning?.maxSpeedMultiplier,undefined,extras?.looseAge) : null;
+    extras?.tuning?.ballFrictionMultiplier, extras?.windZ, extras?.tuning?.maxSpeedMultiplier,undefined,extras?.looseAge,cornerFlight) : null;
   if (free) closers = recovery ? [recovery.player] : [];
   const openDefence = defending && !extras?.setPiece && !extras?.keeperHold && !extras?.kickOff;
   const flight = openDefence && looseBall && extras?.activeDelivery && extras.receiverId
@@ -185,7 +188,7 @@ export function updateTeamAI(
     !flight.offside?.has(flight.receiverId) && !forced.length;
   // Only break formation if someone can actually meet the pass before the receiver.
   const readable = flight && receiver && !forced.length && !flight.offside?.has(receiver.id) &&
-    ball.y<1.3 && Math.hypot(ball.vx,ball.vz)>5;
+    ball.y<1.3 && Math.hypot(ball.vx,ball.vz)>.5;
   const intercept = readable ? recoveryRun(us,ball,skipIds,extras?.previousPressingId,
     extras?.tuning?.ballFrictionMultiplier, extras?.windZ, extras?.tuning?.maxSpeedMultiplier,
     {receiver,through:!!through}) : null;
@@ -270,7 +273,35 @@ export function updateTeamAI(
   // On a spill or dropping clearance, keep one outlet off the first
   // challenger's shoulder. Preserve goal cover and the cut-back marker.
   let second: {player:Player;x:number;z:number} | undefined;
-  if (recovery && (ball.parriedBy || ball.y>.75 || Math.abs(ball.vy)>1.8 ||
+  let cornerMark:Player|undefined;
+  if (cornerFlight && recovery) {
+    // The first player attacks the live flight. A second attacks space
+    // beyond contact or follows the runner on the goal side.
+    const attacking=extras.setPiece!.takingSide===side;
+    const dir=attacking ? attackSign : -attackSign;
+    const flank=-Math.sign(extras.setPiece!.ballZ || 1);
+    const far=pitchClamp(recovery.x-dir*1.6,recovery.z+flank*4.2,1);
+    let best=16;
+    if (attacking) {
+      for (const p of us) {
+        if (!canCover(p) || p===recovery.player || p.kickTimer || p.ballControlLockout) continue;
+        const read=looseBallRead(p,ball,Infinity).ready;
+        const cost=p.distTo(far.x,far.z)-2*read;
+        if (cost<best) { best=cost; second={player:p,...far}; }
+      }
+    } else {
+      for (const q of them) {
+        if (!canCover(q) || q.kickTimer || q.distTo(far.x,far.z)>8 || q.distTo(recovery.x,recovery.z)<2) continue;
+        for (const p of us) {
+          if (!canCover(p) || p===recovery.player || p.kickTimer || p.ballControlLockout) continue;
+          const read=runnerRead(p,q);
+          const target=pitchClamp(q.x+q.vx*read.lead+dir*.75,q.z+q.vz*read.lead, .6);
+          const cost=p.distTo(target.x,target.z)+read.cost+q.distTo(far.x,far.z);
+          if (cost<best) {best=cost; second={player:p,...target}; cornerMark=q;}
+        }
+      }
+    }
+  } else if (recovery && (ball.parriedBy || ball.y>.75 || Math.abs(ball.vy)>1.8 ||
       (ball.bounceAge<.35 && Math.hypot(ball.vx,ball.vz)>3))) {
     let best=9;
     for (const q of us) {
@@ -335,7 +366,7 @@ export function updateTeamAI(
     skipIds,closerIds,dt);
   const marks = tracking ? assignCentreBacks(available, them, liveLine, ball, flight) : null;
   if (marks) pickUpRuns(marks,us.filter(p=>!skipIds.has(p.id) && !closerIds.has(p.id)),them,liveLine,ball,flight);
-  for (const p of us) observeRunner(p,marks?.get(p),dt);
+  for (const p of us) observeRunner(p,p===second?.player && cornerMark ? cornerMark : marks?.get(p),dt);
   marks?.forEach(p => markedIds.add(p.id));
   const openPlay = !extras?.kickOff && !extras?.keeperHold && !extras?.setPiece && !defending;
   const legalDepth = Math.max(0,line,ball.x*attackSign);
@@ -436,10 +467,10 @@ export function updateTeamAI(
       }
       continue;
     }
-    if (extras?.setPiece) {
+    if (extras?.setPiece && !(cornerFlight && (p===recovery?.player || p===second?.player))) {
       const ctx = extras.setPiece;
       const delivery = ctx.phase === "delivery";
-      const land = ctx.landing ?? { x: ball.x, z: ball.z };
+      const land = cornerFlight && recovery ? recovery : ctx.landing ?? { x: ball.x, z: ball.z };
       let spot = ctx.marks?.get(p.id) ?? setPieceTarget(p, ctx);
       const goalKick = ctx.kind === "GOAL_KICK";
       const corner = ctx.kind === "CORNER";
@@ -564,11 +595,14 @@ export function updateTeamAI(
         });
         continue;
       }
-      const wait = distance < (chasing ? .12 : .35);
+      const contest=!!recovery && (cornerFlight || Math.hypot(ball.vx,ball.vz)>.85);
+      const wait = distance < (chasing || contest ? .12 : .35);
+      const readiness=contest ? looseBallRead(p,ball,extras?.looseAge??Infinity).ready : 0;
       movePlayer(p, dt, wait ? 0 : pursuit.x-p.x, wait ? 0 : pursuit.z-p.z,
-        distance > (chasing ? 1.2 : 2.5), false, {
+        distance > (chasing || contest ? 1.2 : 2.5), false, {
           ...moveEx, hasBall: false, pressure: 0,
-          speedMul: (moveEx.speedMul ?? 1)*clamp(distance/1.6,chasing ? .85 : .3,1),
+          speedMul: (moveEx.speedMul ?? 1)*clamp(distance/1.6,chasing ? .85 : contest ? .52 : .3,1),
+          accelMul:contest ? 1+.42*readiness : 1,
           facingHints: wait || (p===recovery?.player && distance<1.3 && p.distTo(ball.x,ball.z)>distance) || (p===intercept?.player && distance<1.55) ? [watchBall(p,ball)] : undefined,
         });
       continue;
