@@ -16,8 +16,18 @@ export function movementStyle(a: PlayerAttributes, height: number, keeper: boole
   const burst = trait((a.acceleration ?? a.pace) - a.pace);
   const elastic = trait((a.pace + a.strength) / 2 - agility);
   const turn = trait(.55*agility + .45*balance - a.pace);
+  // Keeper tendencies compare skills within a player. A balanced keeper
+  // stays neutral regardless of overall rating or missing specialist data.
+  const tendency = (delta:number) => keeper && Number.isFinite(delta) ? clamp(delta/26,-1,1) : 0;
+  const reflex = a.gkReflexes ?? a.composure;
+  const position = a.gkPositioning ?? reflex;
+  const hands = a.gkHandling ?? reflex;
+  const dive = a.gkDiving ?? reflex;
   const stature = keeper ? 0 : clamp(height - 1, -.08, .08);
   return {
+    keeperAdvance: tendency(.55*((a.acceleration ?? position)-position)+.45*(reflex-position)),
+    keeperSpring: tendency(.6*(dive-hands)+.4*(reflex-position)),
+    keeperGather: tendency(hands-.55*reflex-.45*dive),
     // Relative strengths distinguish a mobile marker from a physical stopper.
     shuffle: trait(.55*agility + .45*(a.reactions ?? a.defending) - a.strength),
     patience: trait(.6*(a.defensiveAwareness ?? a.defending) + .4*a.composure - (a.aggression ?? a.defending)),

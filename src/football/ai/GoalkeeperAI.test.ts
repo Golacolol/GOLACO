@@ -1,3 +1,4 @@
+import { shotFlight } from "./KeeperRead";
 import { gloveExtension, keeperBrake, keeperFootwork } from "../players/KeeperFootwork";
 import { breakAim, counterOutlet, distributionRead, releaseTime, throwRange } from "./KeeperDistribution";
 import { advanceKeeperPose, keeperUpright, startDive } from "../players/PoseMotion";
@@ -5,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { Player } from "../players/Player";
 import { Ball } from "../ball/Ball";
 import type { PlayerAttributes } from "../../data/schema";
-import { GOAL_WIDTH, HALF_LENGTH, HALF_WIDTH } from "../constants";
+import { BALL_GRAVITY, GOAL_WIDTH, HALF_LENGTH, HALF_WIDTH } from "../constants";
 import {
   chooseGoalKickLongTarget,
   chooseKeeperOutlet,
@@ -1646,4 +1647,96 @@ it.each(["home","away"] as const)("reads a fake shot without predicting its exit
   expect(shade(45,1,.12)).toBeGreaterThan(shade(95,1,.12));
   expect(shade(45,-1,.12)).toBeCloseTo(shade(45,1,.12));
   expect(shade(95,1,.36)).toBeCloseTo(0);
+});
+
+describe("individual goalkeeping signatures",()=>{
+  for(const side of ["home","away"] as const){
+    it(`varies the ${side} starting position only when the striker is exposed`,()=>{
+      const depth=(acceleration:number,exposed:boolean)=>{
+        const k=gk(side,{acceleration,gkPositioning:77,gkReflexes:77});
+        const b=Object.assign(new Ball(),{x:k.ownGoalX()+15*k.attackSign,z:0,
+          ownerId:"nine",lastTouchSide:side==="home"?"away" as const:"home" as const});
+        return (goalkeeperTarget(k,b,1,{exposed}).x-k.ownGoalX())*k.attackSign;
+      };
+      expect(depth(98,true)).toBeGreaterThan(depth(48,true)+.3);
+      expect(depth(98,false)).toBeCloseTo(depth(48,false));
+    });
+
+    it(`does not reclaim a slow shot beyond the ${side} keeper's hips`,()=>{
+      const k=gk(side);
+      const b=Object.assign(new Ball(),{x:k.x-.58*k.attackSign,y:.12,vx:-3*k.attackSign});
+      expect(updateGoalkeeper(k,b,1/60,1,{incomingShot:true})).toBeNull();
+      expect(b.ownerId).toBeNull();
+    });
+
+    it(`reads the curl past the ${side} gloves without moving the live ball`,()=>{
+      const k=gk(side),d=k.attackSign;
+      k.x=k.ownGoalX()+5*d;
+      const b=Object.assign(new Ball(),{x:k.x+6*d,y:1.4,z:4.4,vx:-22*d,vy:1,spinY:d});
+      const {contact,goal}=shotFlight(k,b);
+      expect(contact!.z).toBeGreaterThan(GOAL_WIDTH/2);
+      expect(goal!.z).toBeLessThan(GOAL_WIDTH/2);
+      expect(goal!.t).toBeGreaterThan(contact!.t);
+      expect(b.z).toBe(4.4);
+      expect(b.spinY).toBe(d);
+    });
+
+    it.each([30,60,120])(`recovers under a dropping chip at the ${side} end at %i Hz`,hz=>{
+      const k=gk(side),d=k.attackSign;
+      k.x=k.ownGoalX()+7*d;
+      const b=Object.assign(new Ball(),{x:k.x+4*d,y:3.7,z:2,vx:-14*d,vy:0});
+      k.keeperReadTime=.4;
+      const x=k.x;
+      for(let i=0;i<hz*.12;i++){
+        updateGoalkeeper(k,b,1/hz,1,{incomingShot:true});
+        stepBall(b,1/hz);
+      }
+      expect(k.diveTimer).toBe(0);
+      expect((k.x-x)*d).toBeLessThan(0);
+    });
+  }
+});
+
+describe("mirrored keeper shot trials",()=>{
+  const profiles=[
+    {gkDiving:80,gkHandling:80,gkPositioning:80,gkReflexes:80},
+    {gkDiving:92,gkHandling:68,gkPositioning:67,gkReflexes:93},
+    {gkDiving:68,gkHandling:92,gkPositioning:93,gkReflexes:67},
+  ];
+  it.each([30,60,120])("reacts to central drives and respects reach on both sides at %i Hz",hz=>{
+    const totals=profiles.map(()=>({hold:0,parry:0,miss:0,watched:0}));
+    for(const [index,ratings] of profiles.entries()){
+      for(const speed of [14,21,29]) for(const depth of [5,11])
+      for(const offset of [-3,-1.5,0,1.5,3]) for(const height of [.12,1,4.5]){
+        const trial=(side:"home"|"away")=>{
+          const k=gk(side,ratings),dir=k.attackSign;
+          const b=Object.assign(new Ball(),{x:k.x+depth*dir,z:offset*dir,y:height,
+            vx:-speed*dir,vy:height>.5 ? depth/speed*BALL_GRAVITY*.5 : 0,
+            lastTouchSide:side==="home"?"away" as const:"home" as const,lastTouchId:"nine"});
+          let reacted=false;
+          for(let i=0;i<hz*2 && (b.x-k.x)*dir>-.37;i++){
+            advanceKeeperPose(k,1/hz,b);
+            const result=updateGoalkeeper(k,b,1/hz,1,{incomingShot:true});
+            reacted ||= k.diveTimer>0 || !!k.reflexBlock || Math.abs(k.vz)>.2;
+            if(result==="hold" || result==="parry") return result;
+            stepBall(b,1/hz);
+          }
+          if(height>4) expect(k.diveTimer).toBe(0);
+          return reacted || height>4 ? "miss" : "watched";
+        };
+        const home=trial("home"),away=trial("away");
+        totals[index][home]++;
+        expect(away).toBe(home);
+        if(height>4) expect(home).toBe("miss");
+        if(offset===0 && height<2) expect(["hold","parry"]).toContain(home);
+      }
+    }
+    for (const profile of totals) {
+      expect(profile.watched).toBe(0);
+      expect(profile.hold).toBeGreaterThan(0);
+      expect(profile.parry).toBeGreaterThan(0);
+    }
+    expect(totals[2].hold).toBeGreaterThan(totals[1].hold);
+    expect(totals[1].parry).toBeGreaterThan(totals[2].parry);
+  });
 });

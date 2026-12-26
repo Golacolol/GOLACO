@@ -52,7 +52,7 @@ export function keeperBrake(p:Player, x:number, z:number, feet:Feet) {
 export function gloveExtension(p:Player) {
   if (p.diveTimer<=0 || p.diveDuration<=0) return 0;
   const diving=stat01(p.attrs.gkDiving??p.attrs.jumping??62);
-  const duration=.234-.064*diving+.07*(1-p.divePush);
+  const duration=.234-.064*diving+.07*(1-p.divePush)-.018*p.style.keeperSpring;
   const t=clamp((p.diveDuration-p.diveTimer)/duration,0,1);
   const landing=clamp(p.diveTimer/(.36*p.diveDuration),0,1);
   return t*t*(3-2*t)*landing*landing*(3-2*landing);

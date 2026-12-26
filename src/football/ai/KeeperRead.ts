@@ -1,4 +1,5 @@
 import { clamp, stat01 } from "../../core/math";
+import { motionCopy, stepBall } from "../ball/BallPhysics";
 import type { Ball } from "../ball/Ball";
 import type { Player } from "../players/Player";
 
@@ -57,4 +58,26 @@ export function reboundRace(k:Player,x:number,z:number,opponents?:readonly Playe
     const burst=stat01(p.attrs.acceleration??p.attrs.pace);
     return room<.84+(.9+2*burst)*t*t;
   });
+}
+
+/** Sample both planes on one flight, interpolating within each physics step.
+ * Limit work on distant shots. Each fresh read starts at the live ball. */
+export function shotFlight(k:Player,b:Ball,friction=1,wind=0) {
+  const path=motionCopy(b);
+  const sign=k.attackSign;
+  const line=k.ownGoalX();
+  const dt=1/60;
+  let contact, goal;
+  for(let i=0;i<72 && (path.x-line)*sign>0 && path.vx*sign<0;i++){
+    const {x,y,z}=path;
+    stepBall(path,dt,friction,wind);
+    if (path.x===x) break;
+    const at=(plane:number)=>{
+      const u=clamp((plane-x)/(path.x-x),0,1);
+      return {t:(i+u)*dt, z:z+(path.z-z)*u, y:y+(path.y-y)*u};
+    };
+    if (!contact && (x-k.x)*sign>0 && (path.x-k.x)*sign<=0) contact=at(k.x);
+    if ((path.x-line)*sign<=0) goal=at(line);
+  }
+  return {contact,goal};
 }

@@ -116,5 +116,7 @@ export function crossContact(k:Player,b:Ball,opts:KeeperTargetOpts) {
   const stretch=clamp((gap-.4)/.7,0,1)+clamp((high+.4)/.44,0,1);
   const quality=.58*handling+.22*calm+.2*feet.balance;
   const risk=.23*pressure+.24*stretch+.19*feet.strain+.035*Math.max(0,speed-8);
-  return risk>quality-.14 || gap>.62+.4*handling ? "punch" : "catch";
+  // A secure two-handed gather is only a choice on marginal contacts.
+  const margin=.055*k.style.keeperGather*(1-feet.strain);
+  return risk>quality-.14+margin || gap>.62+.4*handling ? "punch" : "catch";
 }

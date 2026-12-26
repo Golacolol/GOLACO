@@ -848,3 +848,16 @@ it.each([-1,1])("distinguishes a low stopper from a mobile marker shuffling to s
   expect(stopper.depth).toBeLessThan(marker.depth);
   expect(marker.twist).toBeGreaterThan(stopper.twist);
 });
+
+it("sets a reflex keeper lower and wider than a handling specialist",()=>{
+  const pose=(gkHandling:number,gkReflexes:number)=>{
+    const k=kitPlayer(true,"#123456",.55,{gkHandling,gkReflexes,gkPositioning:78,gkDiving:78});
+    k.keeperAlert=1;
+    updatePlayerAnimation(k,1/60,0);
+    const r=k.mesh!.userData.rig;
+    return {height:r.bodyRoot.position.y,arm:r.rightArm.rotation.z};
+  };
+  const reflex=pose(65,95),gather=pose(95,65);
+  expect(reflex.height).toBeLessThan(gather.height);
+  expect(reflex.arm).toBeGreaterThan(gather.arm);
+});
