@@ -22,7 +22,7 @@ const attrs: PlayerAttributes = {
   setPieces: 78,
 };
 
-function make(id: string, x: number, z: number, side: "home" | "away" = "home"): Player {
+function make(id: string, x: number, z: number, side: "home" | "away" = "home", ratings:Partial<PlayerAttributes>={}): Player {
   const p = new Player({
     id,
     name: id,
@@ -31,7 +31,7 @@ function make(id: string, x: number, z: number, side: "home" | "away" = "home"):
     position: "CM",
     slot: "CM",
     side,
-    attrs,
+    attrs:{...attrs,...ratings},
     overall: 74,
   });
   p.x = x;
@@ -80,4 +80,17 @@ describe("decideFreeKick", () => {
     expect(d.action).toBe("PASS");
     expect(d.shotScore).toBe(0);
   });
+});
+
+it.each(["home","away"] as const)("reserves a close %s layoff for an open specialist around the wall",side=>{
+  const dir=side==="home"?1:-1;
+  const x=dir*(HALF_LENGTH-21);
+  const taker=make("t",x,12,side);
+  const mate=make("m",x-dir*2,3,side,{longShots:92});
+  const opponents=[6,7,8].map(z=>make("d"+z,x+dir*9,z,side==="home"?"away":"home"));
+  const decide=()=>decideFreeKick({taker,ballX:x,ballZ:12,teammates:[taker,mate],opponents});
+  expect(decide().action).toBe("PASS");
+  expect(decide().layoff).toBe(mate);
+  opponents.push(make("marker",mate.x,4,side==="home"?"away":"home"));
+  expect(decide().action).toBe("SHOT");
 });

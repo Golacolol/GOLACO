@@ -1165,7 +1165,7 @@ export function updatePlayerAnimation(player: Player, dt: number, time: number, 
   mesh.rotation.x = mesh.rotation.z = 0;
   if (player.fallTime > 0) return;
   applyStudioMotion(player,rig,dt);
-  if (player.aerialFinish || player.throwTimer>0 || player.claimJump) return;
+  if (player.aerialFinish || player.throwTimer>0 || player.throwCollection || player.claimJump) return;
   if (player.getUpTimer && player.recoveryLean && !player.hasBall) {
     const shift=-player.attackSign*player.recoveryLean*Math.sin(Math.PI*player.getUpTimer/player.getUpDuration);
     rig.head.rotation.y+=shift*.46;

@@ -341,6 +341,7 @@ describe("60 Hz match regression", () => {
           match.update(1 / 60, input);
         }
         expect(match.stats.passes).toBe(0);
+        expect(match.figures.home.seconds).toBe(0);
         expect(match.passMeterFor(match.controlled)).toBeGreaterThan(0);
         expect(match.passMeterFor(match.away.gk())).toBe(0);
         const kicker = match.controlled.id;
@@ -351,6 +352,7 @@ describe("60 Hz match regression", () => {
         input.passHold = 0;
         match.update(1 / 60, input);
         expect(match.stats.passes).toBe(1);
+        expect(match.figures.home.passes).toBe(1);
         expect(match.state).toBe(FootballState.PLAYING);
         expect(match.controlled.id).not.toBe(kicker);
         expect(match.controlled.side).toBe("home");
@@ -509,7 +511,9 @@ describe("watching a live fixture", () => {
       Object.assign(defender,{x:8.35,z:side*.35,facing:-Math.PI/2});
       Object.assign(m.ball,{x:8,z:0,y:.12,vx:12,vy:0,vz:0,lastTouchSide:"home",lastTouchId:passer.id,ownerId:null});
       m.passTargetId=receiver.id;
+      m["pendingPassFrom"]=passer.id;
       m["handleInterceptions"]();
+      expect(m.figures.away.interceptions).toBe(1);
       expect(m.ball.lastTouchId).toBe(defender.id);
       expect(defender.pokeTimer).toBeGreaterThan(0);
       expect(defender.kickSwingRight).toBe(side<0);
@@ -2004,7 +2008,7 @@ describe("watching a live fixture", () => {
       const fire=(height:number,age:number)=>{
         Object.assign(m.ball,{prevX:p.x+.3*sign,x:p.x-.1*sign,prevZ:0,z:0,y:height,prevY:height,
           vx:-24*sign,vz:0,ownerId:null,lastTouchId:shooter.id,lastTouchSide:shooter.side});
-        m["startShot"]();
+        m["startShot"](shooter);
         m["shotStartedAt"]=m.time-age;
         m["handleInterceptions"]();
         return m.ball.lastTouchId;
@@ -2098,7 +2102,7 @@ describe("watching a live fixture", () => {
       const fire=(age:number)=>{
         Object.assign(m.ball,{prevX:p.x+.3*s,x:p.x-.15*s,prevZ:1,z:1,y:.28,prevY:.28,
           vx:-12*s,vz:0,ownerId:null,lastTouchId:shooter.id,lastTouchSide:shooter.side});
-        m["startShot"]();
+        m["startShot"](shooter);
         m["shotStartedAt"]=m.time-age;
         m["handleInterceptions"]();
         expect(m.ball.lastTouchId).toBe(p.id);
@@ -2568,6 +2572,27 @@ describe("watching a live fixture", () => {
       expect(m.state).not.toBe(FootballState.FREE_KICK);
       expect(m.stats.shots).toBe(0);
     } finally { m.dispose(); }
+  });
+
+  it.each(["home","away"] as const)("waits for a close direct restart and shoots for %s",async side=>{
+    const m=await watchFixture();
+    try {
+      m.startPlay();
+      m.autoplay=true;
+      const dir=m[side].gk().attackSign;
+      const x=dir*(HALF_LENGTH-21);
+      m.ball.reset(x,2);
+      m["beginRestart"]({type:"FREE_KICK",takingSide:side,ballX:x,ballZ:2});
+      const idle=new InputIntent();
+      for(let i=0;i<900 && m["restartPrep"];i++) m.update(1/60,idle);
+      expect(m["restartPrep"]).toBeNull();
+      for(let i=0;i<180;i++) m.update(1/60,idle);
+      expect(m.state).toBe(FootballState.FREE_KICK);
+      expect(m.stats.shots).toBe(0);
+      for(let i=0;i<105 && m.state===FootballState.FREE_KICK;i++) m.update(1/60,idle);
+      expect(m.stats.shots).toBe(1);
+      expect(m.ball.vx*dir).toBeGreaterThan(10);
+    } finally {m.dispose();}
   });
 
   it.each([true,false])("takes a quick free kick without snapping defenders into position, watch %s", async auto => {
@@ -3791,6 +3816,38 @@ describe("watching a live fixture", () => {
     } finally {m.dispose();}
   });
 
+  it.each([-1,1])("collects a slow roll locally and requests a crowd return only above the boards on flank %i",async flank=>{
+    const m=await watchFixture();
+    try {
+      m.startPlay();
+      for(const high of [false,true]) {
+        m["clearOwner"]();
+        m.ball.reset(8,flank*(HALF_WIDTH+.13));
+        Object.assign(m.ball,{vx:high?2:.35,vz:flank*(high?14:.55),y:high?2:.11,vy:high?2:0,lastTouchSide:"away"});
+        m["checkRestarts"]();
+        expect(m.state).toBe(FootballState.THROW_IN);
+        const input=new InputIntent();
+        let fan=false, picked=false;
+        for(let i=0;i<1000 && m.collectingEndBall;i++){
+          m.update(1/60,input);
+          const prep=m["restartPrep"];
+          if (prep?.retrieval) fan=true;
+          if (prep?.phase==="collect") picked=true;
+          if (!high && prep?.phase==="return") {
+            expect(m.ball.y).toBeLessThan(.15);
+            expect(Math.abs(m.ball.z)).toBeLessThan(HALF_WIDTH+.6);
+          }
+        }
+        expect(fan).toBe(high);
+        expect(picked).toBe(!high);
+        expect(m.collectingEndBall).toBe(false);
+        expect(m.possessing?.side).toBe("home");
+        expect(m.possessing?.x).toBeCloseTo(8);
+        expect(m.possessing?.throwCollection).toBeUndefined();
+      }
+    } finally { m.dispose(); }
+  });
+
   it.each([-1,1])("returns a routine throw-in to the taker on flank %i",async flank=>{
     const m = await watchFixture();
     try {
@@ -3804,20 +3861,23 @@ describe("watching a live fixture", () => {
       start();
       expect(m.collectingEndBall).toBe(true);
       const taker = m.controlled;
-      let caught = false, peak = 0;
+      let caught = false, peak = 0, bent = false;
       for (let i=0;i<900 && m.collectingEndBall;i++) {
         const {x,z} = taker;
         m.update(1/60,new InputIntent());
         expect(taker.distTo(x,z)).toBeLessThan(.2);
         peak = Math.max(peak,m.ball.y);
-        if (m["restartPrep"]?.phase==="place") {
-          expect(taker.throwPreparing).toBe(true);
-          expect(m.ball.y).toBeGreaterThan(taker.height);
-          caught = true;
+        expect(m["restartPrep"]?.retrieval).toBeUndefined();
+        if ((taker.throwCollection?.bend??0)>.9) {
+          expect(taker.distTo(m.ball.x,m.ball.z)).toBeLessThan(.6);
+          expect(taker.mesh!.userData.rig.torso.rotation.x).toBeGreaterThan(.8);
+          bent=true;
         }
+        if (m["restartPrep"]?.phase==="place" && m.ball.y>taker.height) caught=true;
       }
+      expect(bent).toBe(true);
       expect(caught).toBe(true);
-      expect(peak).toBeGreaterThan(2);
+      expect(peak).toBeCloseTo(taker.height+.13);
       expect(m.possessing).toBe(taker);
       expect(taker.z*flank).toBeGreaterThan(HALF_WIDTH);
       expect(Math.cos(taker.facing)*flank).toBeLessThan(-.95);
@@ -3865,7 +3925,7 @@ describe("watching a live fixture", () => {
     } finally { match.dispose(); }
   });
 
-  it.each([true,false])("releases the runner on clean contact (simulation %s)",async auto=>{
+  it.each([true,false])("releases the runner on clean contact (simulation %s)",async auto=>withSeededMathRandom(42,async()=>{
     const m=await watchFixture();
     try {
       m.startPlay();
@@ -3898,7 +3958,7 @@ describe("watching a live fixture", () => {
       expect(m.ball.vz).toBeLessThan(0);
       expect(m["combination"]).toBeNull();
     } finally {m.dispose();}
-  });
+  }));
 
   it("allows the previous passer back into play only after a clear forward run", async () => {
     const match = await watchFixture();
@@ -3954,6 +4014,7 @@ describe("watching a live fixture", () => {
       gk.x = p.x + 3 * p.attackSign;
       match["thinkAttack"](p, .25);
       expect(match.stats.shots).toBe(1);
+      expect(match.figures.home.shots).toBe(1);
       match.ball.y = 1.05;
       match["takePossession"](gk, false, true);
       expect(match.ball.ownerId).toBe(gk.id);

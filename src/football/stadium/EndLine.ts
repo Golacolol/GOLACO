@@ -21,8 +21,12 @@ export function stepEndLine(ball: BallMotion, dt:number, friction=1, wind=0) {
       if (after < plane || after <= before || before > plane+.85) continue;
       const u = Math.max(0,(plane-before)/(after-before));
       const across = end ? lerp(z,ball.z,u) : lerp(x,ball.x,u);
-      if (Math.abs(across)>(end ? HALF_WIDTH : HALF_LENGTH)-BOARD.gap+BALL_RADIUS ||
-          lerp(y,ball.y,u)>top) return "cleared";
+      if (lerp(y,ball.y,u)>top) return "cleared";
+      if (Math.abs(across)>(end ? HALF_WIDTH : HALF_LENGTH)-BOARD.gap+BALL_RADIUS) {
+        // A ball trickling through a corner gap can stop on the apron.
+        if (ball.y<=BALL_RADIUS+.04 && Math.hypot(ball.vx,ball.vz)<2) continue;
+        return "cleared";
+      }
       const normal = end ? "vx" : "vz", tangent = end ? "vz" : "vx";
       ball[axis] = sign*(plane-(after-plane)*.36);
       ball[normal] *= -.36;

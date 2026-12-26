@@ -224,7 +224,7 @@ function footballAction(r,name,t,side=1,gather=0,height=1.05,upperOnly=false,glo
   const high=easePhase(height,.2,2.15)
   const catchBall=easePhase(t,.28,.66)
   const lean=header?-.17+.32*load+.45*snap+.24*land:
-    throwing?.055+.15*swing+.31*release-.34*recover:save?.19-.14*extend:.19-.12*catchBall
+    throwing?.055+.24*swing+.37*release-.4*recover:save?.19-.14*extend:.19-.12*catchBall
   r.torso.rotation.set(lean,0,0)
   r.head.rotation.set(header?-.15+.4*snap:-.73*lean,0,0)
   for(const limb of ['left','right']){
@@ -242,11 +242,14 @@ function footballAction(r,name,t,side=1,gather=0,height=1.05,upperOnly=false,glo
     }else if(throwing){
       // Both elbows unfold over the crown, then the shoulders follow
       // through as the weight rolls onto the front foot.
-      upper=-2.38+.31*swing+1.04*release+1.22*recover
-      elbow=-.36+.49*swing+.23*release-.2*recover
-      spread=-.146+.19*release+.11*recover
-      knee=.2-.12*swing+(.19-.08*s)*release-.29*recover
+      const drive=release-recover
+      upper=-2.38+.36*swing+1.12*release+1.14*recover
+      elbow=-.36+.62*swing+.23*release-.2*recover
+      spread=-.146+.20*drive+.28*recover
+      knee=.2-(.22+.09*s)*swing+(.2-.13*s)*drive-.1*recover
       hip=-knee*.47+s*.12*(1-recover)
+      r.bodyRoot.position.y=.055*swing-.043*drive
+      r.bodyRoot.position.z=.064*swing+.085*drive
     }else if(save){
       // Lower glove sweeps the grass. The upper arm reaches over on high shots.
       const lower=s*side<0
@@ -653,7 +656,7 @@ function skillPose(p,r,dt,m){
 }
 const catches=new WeakMap()
 export function applyStudioMotion(p,r,dt){
-  r.bodyRoot.position.x=r.head.rotation.z=0
+  r.bodyRoot.position.x=r.bodyRoot.position.z=r.head.rotation.z=0
   r.leftArm.rotation.y=r.rightArm.rotation.y=0
   for(const calf of [r.leftCalf,r.rightCalf]) ankle(calf).rotation.set(0,0,0)
   const holding=p.isGK&&p.hasBall&&!p.keeperAtFeet
@@ -723,6 +726,25 @@ export function applyStudioMotion(p,r,dt){
       r[limb+'Fore'].rotation.set(-.96+(punch?.94:.74)*extension-.29*gather,0,0)
       r[limb+'Leg'].rotation.set(-(lead?1.03:.18)*knee-.29*bend,0,s*.1*knee)
       r[limb+'Calf'].rotation.x=(lead?1.16:.55)*knee+.58*bend
+    }
+    return
+  }
+  if(p.throwCollection){
+    const {bend,raise}=p.throwCollection
+    if(p.speed>.1) locomotion(p,r,dt)
+    r.torso.rotation.set(.08+1.03*bend-.1*raise,0,0)
+    r.head.rotation.set(.18*bend-.12*raise,0,0)
+    r.bodyRoot.position.y-=.29*bend
+    for(const s of [-1,1]){
+      const limb=s<0?'left':'right'
+      r[limb+'Arm'].rotation.set(-.46+1.38*bend-2.075*raise,0,-s*(.18-.034*raise))
+      r[limb+'Fore'].rotation.set(-1.22+1.04*bend+.615*raise,0,0)
+      if(p.speed>.1) continue
+      const knee=.22+1.41*bend+.04*raise
+      const hip=-.49*knee+s*.12*raise
+      r[limb+'Leg'].rotation.x=hip
+      r[limb+'Calf'].rotation.x=knee
+      ankle(r[limb+'Calf']).rotation.x=-hip-knee
     }
     return
   }

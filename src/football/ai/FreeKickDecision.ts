@@ -40,6 +40,7 @@ export interface FreeKickContext {
 
 export interface FreeKickDecision {
   action: FreeKickAction;
+  layoff?: Player;
   shotScore: number;
   crossScore: number;
   passScore: number;
@@ -74,10 +75,10 @@ export function decideFreeKick(ctx: FreeKickContext): FreeKickDecision {
 
   // Wall softens the strike but near-box still prefers a shot over a recycle.
   const laneBlockers = opponents.filter((o) => {
-    if (o.isGK) return false;
+    if (o.isGK || o.sentOff) return false;
     const along = (o.x - ballX) * Math.sign(goalX - ballX || 1);
     if (along < 2 || along > distGoal - 2) return false;
-    const t = along / Math.max(distGoal, 1);
+    const t = along / Math.max(Math.abs(goalX-ballX), 1);
     const laneZ = ballZ + (0 - ballZ) * t;
     return Math.abs(o.z - laneZ) < 2.4;
   }).length;
@@ -113,6 +114,28 @@ export function decideFreeKick(ctx: FreeKickContext): FreeKickDecision {
     crossScore = Math.min(crossScore, shotScore - 0.35);
   }
 
+  // Only give up a close direct strike for a clear, more central shooting
+  // lane around a packed wall. A square or backwards layoff stays onside.
+  let layoff:Player|undefined;
+  if (nearBox && absZ>8 && laneBlockers>=3) {
+    for (const mate of teammates) {
+      const depth=(ballX-mate.x)*taker.attackSign;
+      const length=mate.distTo(ballX,ballZ);
+      if (mate===taker || mate.isGK || mate.sentOff || mate.prone || depth<0 || depth>5.5 ||
+          length>11 || Math.abs(mate.z)>absZ-5 || mate.attrs.longShots<Math.max(74,100*setTech+7)) continue;
+      const blocked=opponents.some(o=>{
+        if(o.sentOff || o.isGK) return false;
+        const dx=mate.x-ballX,dz=mate.z-ballZ;
+        const u=clamp(((o.x-ballX)*dx+(o.z-ballZ)*dz)/(length*length),0,1);
+        const line=clamp((o.x-mate.x)/(goalX-mate.x),0,1);
+        return o.distTo(ballX+u*dx,ballZ+u*dz)<1.7 || o.distTo(mate.x,mate.z)<3 ||
+          (line>0 && Math.abs(o.z-mate.z*(1-line))<1.5);
+      });
+      if (!blocked && (!layoff || mate.attrs.longShots>layoff.attrs.longShots)) layoff=mate;
+    }
+    if (layoff) passScore=shotScore+.05;
+  }
+
   // Extreme angle: prefer whipped delivery / short pass over a hopeful shot.
   if (absZ > 24 && distGoal < 30) {
     shotScore *= 0.45;
@@ -136,6 +159,7 @@ export function decideFreeKick(ctx: FreeKickContext): FreeKickDecision {
 
   return {
     action: ranked[0].action,
+    layoff,
     shotScore,
     crossScore,
     passScore,

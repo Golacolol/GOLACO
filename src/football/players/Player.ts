@@ -192,6 +192,7 @@ export class Player {
   sentOff = false;
   /** Overhead throw-in release pose. */
   throwTimer = 0;
+  throwCollection?: {bend:number; raise:number};
   throwPreparing = false;
   throwSwing = 0; // -1 behind the head, +1 at release
   /** Goalkeeper dive / stretch save pose. */

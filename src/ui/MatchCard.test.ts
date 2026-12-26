@@ -1,5 +1,6 @@
 /** @vitest-environment jsdom */
 import { describe, expect, it, vi } from "vitest";
+import { MatchFigures } from "../football/MatchFigures";
 import { MATCH_CARD_FADE_LEAD } from "../football/constants";
 import { MatchCard, matchCardLabel, matchCardShowsScorers, shouldFadeMatchCard } from "./MatchCard";
 
@@ -88,4 +89,50 @@ it("keeps classic dates on names and leaves the codes alone",()=>{
   card.compact(match);
   expect(Array.from(card.root.querySelectorAll(".match-card-club strong"),el=>el.textContent))
     .toEqual(["ITA","ARS"]);
+});
+
+it("switches live reports, updates values and renews the five second timer", () => {
+  vi.useFakeTimers();
+  const card = new MatchCard(document.createElement("div"));
+  try {
+    const team = (name:string) => ({record:{id:name,name,abbreviation:name},kit:{shirt:"#008800"}});
+    let time = "01:00";
+    const figures = new MatchFigures();
+    figures.sample({side:"home",attackSign:1},35,-20,2);
+    figures.sample({side:"home",attackSign:-1},-35,20,1);
+    figures.sample({side:"away",attackSign:1},0,0,1);
+    figures.shot("home");
+    figures.resolve("home","away");
+    figures.resolve("home");
+    expect(figures.home.onTarget).toBe(1);
+    expect(figures.away.saves).toBe(1);
+    const match = {
+      home:team("ARG"),away:team("EXE"),homeScore:0,awayScore:0,figures,
+      goals:[],stadium:{record:{name:"Home Park"}},clock:{duration:90,display:()=>time},
+    } as unknown as import("../football/Match").Match;
+    card.compact(match);
+    card.root.click();
+    const tabs = card.root.querySelectorAll("button");
+    const page = card.root.querySelector(".match-page")!;
+    expect(page.textContent).toContain("No goals yet");
+    vi.advanceTimersByTime(4500);
+    tabs[1].click();
+    expect(page.textContent).toContain("75%");
+    figures.home.passes = 123;
+    time = "01:01";
+    card.compact(match);
+    expect(page.textContent).toContain("123");
+    vi.advanceTimersByTime(1000);
+    tabs[2].click();
+    expect(page.textContent).toContain("Attack100%");
+    expect(page.textContent).toContain("Left100%");
+    expect(card.root.dataset.phase).toBe("live");
+    tabs[0].click();
+    expect(page.textContent).toContain("No goals yet");
+    vi.advanceTimersByTime(5000);
+    expect(card.root.dataset.phase).toBe("compact");
+  } finally {
+    card.dispose();
+    vi.useRealTimers();
+  }
 });
