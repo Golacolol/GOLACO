@@ -199,6 +199,12 @@ export function buildClassicTeamArtifacts(def: ClassicTeamDefinition): {
     formation: def.formation,
     starters: def.xi.map((row) => ({ playerId: row.id, slot: row.slot })),
   };
+  const club = def.teamId.split("_")[1];
+  const pattern = def.teamId === "classic_barcelona_2008_09" || club === "blackburn" ? "Half-and-half"
+    : ["milan","inter","juventus","barcelona","argentina","newcastle","porto",
+       "atletico","deportivo","psv","redstar"].includes(club) ? "Stripes"
+    : ["celtic","flamengo"].includes(club) ? "Hoops"
+    : undefined;
   const team: TeamRecord = {
     id: def.teamId,
     name: def.displayName,
@@ -208,6 +214,7 @@ export function buildClassicTeamArtifacts(def: ClassicTeamDefinition): {
     secondaryColor: def.secondaryColor,
     defaultKit: {
       shirt: def.kitShirt,
+      ...(pattern ? {pattern, trim:def.secondaryColor} : {}),
       shorts: def.kitShorts,
       socks: def.kitSocks,
     },

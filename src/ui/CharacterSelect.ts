@@ -1392,9 +1392,15 @@ export class CharacterSelect {
   private kitCardHtml(id: KitChoice, label: string, kit: TeamKit, detail: string): string {
     const on = this.kitChoice === id;
     const shirt = escapeHtml(kit.shirt), trim = escapeHtml(kit.trim || kit.numberColor || kit.shorts);
+    const design = kit.pattern === "Stripes" || kit.pattern === "Pinstripes"
+      ? `<path stroke="${trim}" stroke-width="${kit.pattern==="Stripes"?4:1}" d="M22 10V49M30 13V49M38 13V49M46 10V49"/>`
+      : kit.pattern === "Hoops" ? `<path stroke="${trim}" stroke-width="5" d="M18 17H50M18 28H50M18 39H50"/>`
+      : kit.pattern === "Half-and-half" ? `<path fill="${trim}" d="M34 12L50 9V49H34Z"/>`
+      : kit.pattern === "Single stripe" ? `<path fill="${trim}" d="M30 12H38V49H30Z"/>` : "";
     return `<button type="button" class="kit-card ${on?"on":""}" data-char="kit" data-kit="${id}" aria-pressed="${on}">
       <svg viewBox="0 0 68 72" aria-hidden="true" stroke-linejoin="round">
         <path fill="${shirt}" stroke="#ffffff55" d="M24 5Q34 13 44 5L55 9 66 25 54 32 50 26V49H18V26L14 32 2 25 13 9Z"/>
+        ${design}
         <path fill="none" stroke="${trim}" stroke-width="3" d="M24 6Q34 20 44 6M4 23l11 6m38 0 11-6"/>
         <path fill="${escapeHtml(kit.shorts)}" stroke="#ffffff55" d="M18 50H50L53 66 36 68 34 61 32 68 15 66Z"/>
       </svg>

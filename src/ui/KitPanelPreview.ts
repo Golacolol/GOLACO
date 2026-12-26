@@ -160,6 +160,7 @@ export class KitPanelPreview {
         position: sp.player.primaryPosition,
         slot: sp.player.primaryPosition,
         side,
+        preferredFoot: sp.player.preferredFoot,
         attrs: sp.attrs,
         overall: sp.overall,
         appearance,

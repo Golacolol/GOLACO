@@ -76,6 +76,24 @@ export function shieldPressure(p: Player, opponents: Player[]): number {
   return strongest;
 }
 
+// Local +X is the right boot. Let the ball move towards the favoured
+// side when the hips are open, easing off for a cut across the body.
+export function carrySignature(p:Player) {
+  const fx=Math.sin(p.facing), fz=Math.cos(p.facing);
+  const speed=Math.max(1,p.speed);
+  const forward=(p.vx*fx+p.vz*fz)/speed;
+  const cross=(p.vx*fz-p.vz*fx)/speed;
+  const foot=p.preferredFoot==="L" ? -1 : p.preferredFoot==="R" ? 1 : 0;
+  const skill=stat01(.55*p.attrs.dribbling+.45*p.attrs.control);
+  const open=clamp(forward,0,1);
+  const turn=clamp(Math.abs(cross)+Math.max(0,-forward),0,1);
+  const bias=foot*open*(.092-.04*skill)*(1-.65*turn);
+  // Take an earlier, shorter touch when the feet are still travelling
+  // across the hips. Keep the full stride for a direct run into space.
+  const compact=p.style.carry*(.035+.035*open)+turn*(.08+.07*skill);
+  return {foot,bias,compact,skill};
+}
+
 // Close carries have discrete boot contacts. Between them the ball rolls on
 // its own heading, even when the player has already started the next turn.
 function closeCarry(ball:Ball,p:Player,dt:number,pressure:number,rng:()=>number,
@@ -98,19 +116,21 @@ function closeCarry(ball:Ball,p:Player,dt:number,pressure:number,rng:()=>number,
   if (Math.abs(protectedSide)>.16 && across*protectedSide>-.04 && p.touchAge>.09)
     p.touchTimer=Math.min(p.touchTimer,0);
   if (p.touchTimer<=0 && gap<=reach) {
-    const preferred=p.preferredFoot==="L" ? -1 : 1;
+    const {foot:preferred,bias,compact}=carrySignature(p);
     const foot=p.plant?.close ? -p.plant.foot : Math.abs(across)>.17 ? Math.sign(across)
-      : Math.abs(protectedSide)>.25 ? -Math.sign(protectedSide) : turning ? Math.sign(cut) : p.dribbleFoot;
+      : Math.abs(protectedSide)>.25 ? -Math.sign(protectedSide) : turning ? Math.sign(cut)
+      : preferred && Math.abs(across)<.13 && (p.touchAge===Infinity || across*preferred>.025)
+        ? preferred : p.dribbleFoot;
     const awkward=clamp(Math.abs(across-foot*.11)+Math.max(0,.24-forward),0,1);
     const weak=p.preferredFoot && preferred!==foot ? .16*(1-control) : 0;
     const composure=stat01(p.attrs.composure);
     const unsteady=p.stumbleWeight;
     const quality=clamp(.57*technique+.43*control-weak-.19*awkward-.3*unsteady-
       .2*(1-p.energy.value)-pressure*(1-composure)*.27,0,1);
-    const duration=(.216-.102*quality)*(turning ? .89 : 1);
+    const duration=(.216-.102*quality)*(turning ? .89 : 1)*(1-.55*compact);
     const motion=clamp(p.speed/3,0,1);
-    const lead=.32+.21*(1-quality)+.092*motion-.07*Math.abs(cut)+.19*unsteady;
-    const tap=turning ? cut*(.16+.12*quality) : foot*.065*motion;
+    const lead=.32+.21*(1-quality)+.092*motion-.07*Math.abs(cut)+.19*unsteady-.22*compact;
+    const tap=turning ? cut*(.16+.12*quality) : (foot*.065+bias)*motion;
     const prep=p.kickPreparation;
     const aim=prep ? lerp(tap,prep.across,prep.load*quality) : tap;
     const lateral=aim*(1-Math.abs(protectedSide))-protectedSide*(.25+.12*control)-.23*p.stumbleSide*unsteady;
@@ -228,8 +248,13 @@ export function stepDribble(ball: Ball, player: Player, pressureOrOpts: number |
     }
     return "keep";
   }
-  const nextBoot=player.touchTimer<=0 ? -player.dribbleFoot : player.dribbleFoot;
-  const tap=clamp((player.speed-.75)/2,0,1)*(close ? .052 : .1)*nextBoot;
+  const signature=carrySignature(player);
+  const freeCarry=!opts.receive && !player.firstTouchTimer && !player.kickPreparation && !close;
+  const bias=freeCarry ? signature.bias : 0;
+  const compact=freeCarry ? signature.compact : 0;
+  const nextBoot=freeCarry && player.touchAge===Infinity && signature.foot
+    ? -signature.foot : player.touchTimer<=0 ? -player.dribbleFoot : player.dribbleFoot;
+  const tap=clamp((player.speed-.75)/2,0,1)*((close ? .052 : .1)*nextBoot-bias);
   const unsteady=player.stumbleWeight;
   const prep=player.kickPreparation;
   // Offset uses the opposite sign to the local boot axis. A sprint touch
@@ -264,8 +289,9 @@ export function stepDribble(ball: Ball, player: Player, pressureOrOpts: number |
     return player.distTo(ball.x,ball.z)>2.75 ? "loose" : "keep";
   }
   const blend = receive ? (.45+.55*control)*(1-.35*pressure) : 0;
-  const tx = player.x + lerp(stride.x*(ahead+.38*unsteady)-fz*offset,receive ? receive.x*receive.lead : 0,blend);
-  const tz = player.z + lerp(stride.z*(ahead+.38*unsteady)+fx*offset,receive ? receive.z*receive.lead : 0,blend);
+  const leadTarget=ahead*(1-compact)+.38*unsteady;
+  const tx = player.x + lerp(stride.x*leadTarget-fz*offset,receive ? receive.x*receive.lead : 0,blend);
+  const tz = player.z + lerp(stride.z*leadTarget+fx*offset,receive ? receive.z*receive.lead : 0,blend);
   // Collect reach; retain hysteresis is larger so a carry does not drop mid-stride.
   // Dash pushes the ball further out — easier for a defender to nick.
   const reach = 1.65 + (1 - control) * 0.22 + (close ? 0.12 : 0) - dash * 0.28;
@@ -309,7 +335,7 @@ export function stepDribble(ball: Ball, player: Player, pressureOrOpts: number |
     const rx = ball.x-player.x, rz = ball.z-player.z;
     const cross = -rx*stride.z + rz*stride.x;
     const lateralSpeed = -ball.vx*stride.z + ball.vz*stride.x;
-    const correction = (-cross*(5+2.8*balance)-lateralSpeed)*(1-Math.exp(-dt*(12+8*agility)));
+    const correction = ((-bias-cross)*(5+2.8*balance)-lateralSpeed)*(1-Math.exp(-dt*(12+8*agility)));
     ball.vx -= stride.z*correction;
     ball.vz += stride.x*correction;
     const maxLead = lerp(1.12,1.83,clamp((player.speed-5.3)/3.7,0,1)) +
@@ -351,7 +377,7 @@ export function stepDribble(ball: Ball, player: Player, pressureOrOpts: number |
       // Integrate exponential turf drag backwards so the next foot meets
       // the rolling ball about 70 cm in front at the end of the stride.
       const burst = clamp((player.speed-5.3)/3.7,0,1);
-      const duration = (.39 + burst*.25 + dash*.055) * (1-.18*pressure) * player.style.touchTime * rhythm;
+      const duration = (.39 + burst*.25 + dash*.055) * (1-.18*pressure) * player.style.touchTime * rhythm * (1-.65*compact);
       const impulse = dragRate / (1-Math.exp(-dragRate*duration));
       const forward = (player.speed*duration + .72+(.76-technique)*.23-lead)*impulse;
       const lateral = -dx*stride.z + dz*stride.x;
@@ -362,7 +388,9 @@ export function stepDribble(ball: Ball, player: Player, pressureOrOpts: number |
       player.touchAge = 0;
       player.dribbleFoot = -player.stride.contactFoot;
       const scatter = (rng()-.5) * (.1 + (1-drib)*.28 + pressure*.32);
-      const across = (.14*player.dribbleFoot + scatter-lateral)*impulse;
+      const weak=signature.foot && player.stride.contactFoot!==signature.foot;
+      const error=weak ? 1+.65*(1-signature.skill) : 1;
+      const across = (.14*player.dribbleFoot - bias + scatter*error-lateral)*impulse;
       ball.vx = stride.x*forward - stride.z*across;
       ball.vz = stride.z*forward + stride.x*across;
       player.stride.pushDuration = duration;
@@ -386,7 +414,7 @@ export function stepDribble(ball: Ball, player: Player, pressureOrOpts: number |
   if (player.touchTimer <= 0) {
     // Short steps for close control, longer unprotected strides on a burst.
     player.touchTimer = rhythm * (close ? .16 + (1 - drib) * .06 - .045*finesse
-      : touchInterval(player.speed) * player.style.touchTime * .92 * (1 + dash * .19));
+      : touchInterval(player.speed) * player.style.touchTime * (1-compact) * .92 * (1 + dash * .19));
     const aheadDistance = (ball.x-player.x)*stride.x + (ball.z-player.z)*stride.z;
     const nextReach = aheadDistance > 0 ? Math.max(reach + .35, ahead + .34) : reach + .35;
     if (player.distTo(ball.x, ball.z) > nextReach) return "loose";

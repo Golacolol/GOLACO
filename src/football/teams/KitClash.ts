@@ -38,8 +38,10 @@ export function kitsClash(homeKit: TeamKit, awayHomeKit: TeamKit, threshold = 95
 
 /** Attach conventional kit PNG path for wrap textures (loader falls back if missing). */
 export function withKitShirtAsset(team: TeamRecord, kit: TeamKit, variant: "home" | "away"): TeamKit {
-  if (kit.pattern || kit.shirtAsset?.trim()) return kit;
-  const url = resolveTeamKitUrl(team.id, variant, null);
+  if (kit.shirtAsset?.trim()) return kit;
+  // Patterned strips can use a reviewed product photo, but never replace
+  // the season design with an older generated placeholder.
+  const url = resolveTeamKitUrl(team.id, variant, null, !!kit.pattern);
   return url ? { ...kit, shirtAsset: url } : kit;
 }
 

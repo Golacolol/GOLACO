@@ -135,8 +135,10 @@ export function resolveTeamKitUrl(
   teamId: string,
   variant: "home" | "away",
   explicit?: string | null,
+  mappedOnly = false,
 ): string | null {
   if (explicit && explicit.trim()) return assetUrl(explicit.trim());
+  if (mappedOnly && !manifest?.kits?.[teamId+"_"+variant]) return null;
   const path = teamKitCandidates(teamId, variant)[0];
   return path ? assetUrl(path) : null;
 }

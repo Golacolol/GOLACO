@@ -78,6 +78,10 @@ export class Stride {
     // If a deflection comes straight back, the last boot is still following through.
     if (p.touchAge<.12 && Math.abs(across)<.16) return -this.contactFoot;
     if (Math.abs(across)>.22) return Math.sign(across);
-    return Math.cos((this.phase-.91)*Math.PI*2)>=0 ? 1 : -1;
+    const swing = Math.cos((this.phase-.91)*Math.PI*2);
+    // Only break a near tie. A clear swing, loaded boot or wide ball wins.
+    if (p.preferredFoot && Math.abs(swing)<.2 && Math.abs(across)<.12)
+      return p.preferredFoot==="L" ? -1 : 1;
+    return swing>=0 ? 1 : -1;
   }
 }

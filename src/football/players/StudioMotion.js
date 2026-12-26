@@ -408,6 +408,16 @@ function carryPose(p,r){
   leg.rotation.z=fr.lerp(leg.rotation.z,fr.clamp(((receive ? receive.across : prepare ? sign*.07 : p.touchAcross)-sign*.105)/down,-.28,.28),weight)
   const inside=receive || (p.jockeying && sign*p.touchAcross<.05)
   foot.rotation.y=sign*(receive ? .56-.35*receive.stride : inside ? .54 : .22)*weight
+  if(!receive && !prepare && !p.kickPreparation && !p.jockeying){
+    // Roll the ankle towards a central touch, opening the opposite arm
+    // for balance. Wide contacts stay on the outside edge of the boot.
+    const instep=1-fr.smoothstep(sign*p.touchAcross,.025,.17)
+    const guide=weight*(.5+.5*p.style.carry)
+    foot.rotation.y+=sign*(.29*instep-.11)*guide
+    r.torso.rotation.y+=sign*.085*guide
+    r.head.rotation.y-=sign*.055*guide
+    r[sign>0?'leftArm':'rightArm'].rotation.z-=sign*.14*guide
+  }
   if(!receive && p.jockeying){
     const steer=p.closeExit*(1-Math.abs(p.shieldSide))*weight
     leg.rotation.z+=.13*steer

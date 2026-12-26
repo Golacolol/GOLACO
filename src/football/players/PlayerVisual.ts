@@ -46,7 +46,7 @@ const portraitTextures = new Map<string, THREE.Texture>();
 const kitShirtTextures = new Map<string, THREE.CanvasTexture>();
 /**
  * Front torso panel as a fraction of cylinder circumference (~160°).
- * Sides/back stay solid kit colour.
+ * Sides/back retain the authored fabric.
  */
 const KIT_FRONT_COVER = 0.44;
 /** Vertical fill of the cylinder for the jersey face. */
@@ -285,7 +285,7 @@ function notifyKitBaseColor(tex: THREE.CanvasTexture, hex: string): void {
   if (waiters) for (const wait of waiters) wait(hex);
 }
 
-/** Side strips (solid kit colour + back number) when using a centered front PNG + tex.offset.x=0.5. */
+/** Side strips (fabric + back number) when using a centered front PNG + tex.offset.x=0.5. */
 export function kitSidePanelWidth(canvasW = 512): number {
   return Math.floor((canvasW * (1 - KIT_FRONT_COVER)) / 2);
 }
@@ -300,10 +300,20 @@ export function kitFrontPanelBounds(canvasW = 512): { left: number; right: numbe
  * Paint a front jersey torso panel once (sleeves cropped out), aspect-correct.
  * Pair with texture.offset.x = 0.5 so canvas centre → cylinder +Z front.
  */
-export function paintKitWrapImage(ctx: CanvasRenderingContext2D, img: CanvasImageSource, shirt: string): "front" | "atlas" {
+export function paintKitWrapImage(ctx: CanvasRenderingContext2D, img: CanvasImageSource, shirt: string, trim?:string, pattern?:string): "front" | "atlas" {
   const { w, h } = imageSourceSize(img);
   ctx.fillStyle = shirt;
   ctx.fillRect(0, 0, 512, 512);
+  // The PNG is centred at U=.5. Rotate the repeating cloth by half
+  // a wrap so the number panel remains on the back, across the seam.
+  if (trim && pattern && ["Stripes","Pinstripes","Hoops","Half-and-half","Quarters"].includes(pattern)) {
+    for (const shift of [-256,256]) {
+      ctx.save();
+      ctx.translate(shift,0);
+      paintFabric(ctx,shirt,trim,pattern);
+      ctx.restore();
+    }
+  }
   const aspect = w / Math.max(1, h);
 
   if (aspect > 1.45) {
@@ -330,23 +340,16 @@ export function paintKitWrapImage(ctx: CanvasRenderingContext2D, img: CanvasImag
   const sh = Math.max(1, crop.h - insetTop - insetBot);
 
   const maxW = kitFrontPanelBounds(512).width;
-  const maxH = Math.floor(512 * KIT_FRONT_HEIGHT);
-  const panelAspect = sw / sh;
-  let destW = maxW;
-  let destH = Math.floor(destW / panelAspect);
-  if (destH > maxH) {
-    destH = maxH;
-    destW = Math.floor(destH * panelAspect);
+  // Project the flat product shot onto the cylinder. Equal arcs cover
+  // more chest width near the centre than at the side seams. Use whole
+  // pixels at the joins to avoid bleeding the underlying pattern through.
+  const angle = Math.PI*maxW/512;
+  const column = (x:number) => sx + sw*.5*(1+Math.sin((2*x/maxW-1)*angle)/Math.sin(angle));
+  for (let x=0; x<maxW; x+=3) {
+    const end = Math.min(x+3,maxW);
+    const left = column(x);
+    ctx.drawImage(img,left,sy,column(end)-left,sh,Math.floor((512-maxW)/2)+x,0,end-x,512);
   }
-  const dx = Math.floor((512 - destW) / 2);
-  const dy = Math.floor((512 - destH) / 2);
-  ctx.drawImage(img, sx, sy, sw, sh, dx, dy, destW, destH);
-
-  // Keep side strips pure kit colour (back + under-arms).
-  const side = kitSidePanelWidth(512);
-  ctx.fillStyle = shirt;
-  ctx.fillRect(0, 0, side, 512);
-  ctx.fillRect(512 - side, 0, side, 512);
   return "front";
 }
 
@@ -415,7 +418,32 @@ function paintKitNumberOnBackCentered(ctx: CanvasRenderingContext2D, num: number
   ctx.restore();
 }
 
-/** Torso wrap map: one front PNG + back number. Chest/arms use solid kit colour instead. */
+// Read, crop and sample the product shot once per strip. Each squad
+// member gets a separate number over the shared, unprinted artwork.
+type ShirtArt = {canvas:HTMLCanvasElement; base:string; sleeves:string};
+const shirtArt = new Map<string,Promise<ShirtArt>>();
+function loadShirtArt(asset:string,shirt:string,trim?:string,pattern?:string) {
+  const key = [asset,shirt,trim,pattern].join("|");
+  const hit = shirtArt.get(key);
+  if (hit) return hit;
+  const pending = new THREE.ImageLoader().loadAsync(asset).then(img => {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 512;
+    const ctx = canvas.getContext("2d")!;
+    const probe = readKitImageData(img);
+    const base = pattern || !probe ? shirt : sampleKitBaseColor(probe.data,probe.w,probe.h,shirt);
+    paintKitWrapImage(ctx,img,base,trim,pattern);
+    const sleeves = probe ? sampleSleeveColor(probe.data,probe.w,probe.h,base) : base;
+    return {canvas,base,sleeves};
+  });
+  // Match textures keep their own copies. Bound preview memory while
+  // scrolling through clubs, and allow failed downloads to retry.
+  if (shirtArt.size >= 6) shirtArt.delete(shirtArt.keys().next().value!);
+  shirtArt.set(key,pending);
+  pending.catch(()=>{ if (shirtArt.get(key)===pending) shirtArt.delete(key); });
+  return pending;
+}
+
 function kitShirtTexture(
   num: number,
   numberColor: string,
@@ -462,30 +490,16 @@ function kitShirtTexture(
 
   if (asset) {
     if (onBaseColor) (tex.userData as KitTexUserData).kitBaseWaiters = [onBaseColor];
-    new THREE.TextureLoader().load(
-      asset,
-      (loaded) => {
-        const img = loaded.image as CanvasImageSource | undefined;
-        if (!img) {
-          notifyKitBaseColor(tex, shirt);
-          return;
-        }
-        let base = shirt;
-        const probed = readKitImageData(img);
-        if (probed) base = sampleKitBaseColor(probed.data, probed.w, probed.h, shirt);
-        paintKitWrapImage(ctx, img, base);
-        // Both image formats put the chest at canvas centre (+Z after rotation).
-        tex.offset.x = 0.5;
-        paintKitNumberOnBack(ctx, num, numberInk(base, numberColor),print);
-        tex.needsUpdate = true;
-        notifyKitBaseColor(tex, probed ? sampleSleeveColor(probed.data, probed.w, probed.h, base) : base);
-      },
-      undefined,
-      () => {
-        /* Missing kit PNG — keep procedural stripes + number. */
-        notifyKitBaseColor(tex, shirt);
-      },
-    );
+    loadShirtArt(asset,shirt,trim,pattern).then(({canvas,base,sleeves}) => {
+      ctx.drawImage(canvas,0,0);
+      tex.offset.x = .5;
+      paintKitNumberOnBack(ctx,num,numberInk(base,numberColor),print);
+      tex.needsUpdate = true;
+      notifyKitBaseColor(tex,sleeves);
+    }, () => {
+      // Leave the procedural fabric and centred number intact.
+      notifyKitBaseColor(tex,pattern==="Contrasting sleeves" && trim ? trim : shirt);
+    });
   } else if (onBaseColor) {
     onBaseColor(shirt);
   }

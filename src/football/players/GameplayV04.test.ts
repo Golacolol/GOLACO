@@ -3,7 +3,7 @@ import { ballProtection, shieldSet } from "./Shield";
 import { stagger, chasePull, tickDuel, updatePressPoses } from "./Duel";
 import { kickingRight, prepareKick, strikeSetup, weakFootCost } from "./KickTechnique";
 import { Ball } from "../ball/Ball";
-import { stepDribble } from "../ball/DribbleModel";
+import { carrySignature, stepDribble } from "../ball/DribbleModel";
 import { describe, expect, it } from "vitest";
 import { computePressure } from "./PressureModel";
 import { Player } from "./Player";
@@ -783,5 +783,45 @@ describe("shielding and recovery steps",()=>{
     for(let i=0;i<16;i++) touch();
     expect(p.shieldSide).toBeLessThan(-.9);
     expect(shieldSet(p)).toBeGreaterThan(.85);
+  });
+});
+
+describe("individual carrying technique",()=>{
+  it.each([30,60,120])("mirrors the first close touch for either preferred foot at %i Hz",hz=>{
+    const touch=(foot:"L"|"R",x=0)=>{
+      const p=make("wing",0,0,"home",{},foot);
+      Object.assign(p,{facing:0,hasBall:true,jockeying:true,vz:2,touchTimer:0});
+      const ball=new Ball();
+      ball.reset(x,.42);
+      expect(stepDribble(ball,p,{dt:1/hz,pressure:0,rng:()=>.5})).toBe("keep");
+      return {foot:p.stride.contactFoot,x:ball.x};
+    };
+    const l=touch("L"),r=touch("R");
+    expect(l.foot).toBe(-1);
+    expect(r.foot).toBe(1);
+    expect(l.x).toBeLessThan(0);
+    expect(l.x).toBeCloseTo(-r.x,6);
+    expect(touch("L",.24).foot).toBe(1);
+  });
+
+  it("shortens touches across the hips, with less foot bias on a cut",()=>{
+    const p=make("wing",0,0,"home",{dribbling:90,control:91},"R");
+    p.facing=0;
+    p.vz=7;
+    const straight=carrySignature(p);
+    p.vz=0;
+    p.vx=7;
+    const cut=carrySignature(p);
+    expect(cut.compact).toBeGreaterThan(straight.compact);
+    expect(cut.bias).toBe(0);
+    expect(straight.bias).toBeGreaterThan(0);
+  });
+
+  it("breaks a swing tie without kicking with a loaded foot",()=>{
+    const p=make("wing",0,0,"home",{},"L");
+    p.stride.phase=.16;
+    expect(p.stride.boot(p,0)).toBe(-1);
+    p.stride.support={foot:-1,x:0,z:0,load:.8,cut:0};
+    expect(p.stride.boot(p,0)).toBe(1);
   });
 });

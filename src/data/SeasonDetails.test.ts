@@ -1,4 +1,8 @@
 /** @vitest-environment jsdom */
+import pack from "../../public/data/assetPack.json";
+import { setAssetPackManifestForTests } from "./AssetPack";
+import { CLASSIC_TEAM_DEFINITIONS } from "./classicTeams";
+import { buildClassicTeamArtifacts } from "./classicTeams/types";
 import { it, expect } from "vitest";
 import { seasonPlayer, seasonTeam, mergeSavedPlayer, mergeSavedTeam, portraits } from "./SeasonDetails";
 import teams from "../../public/data/teams.json";
@@ -62,4 +66,23 @@ it("preserves roster tones, repairs legacy presets and honours custom looks", ()
   expect(mergeSavedPlayer(old,current,saved).appearance?.skinTone).toBe(.28);
   const custom = {...saved,appearance:{...saved.appearance,customLook:true}};
   expect(mergeSavedPlayer(old,current,custom).appearance?.skinTone).toBe(.94);
+});
+
+it("pairs reviewed shirt photos with the right strip and keeps AC Milan striped across eras",()=>{
+  setAssetPackManifestForTests(pack);
+  try {
+    const current=(id:string)=>seasonTeam((teams as TeamRecord[]).find(t=>t.id===id+"_current")!);
+    const newcastle=current("newcastle_united");
+    expect(teamHomeKit(newcastle)).toMatchObject({pattern:"Stripes",shirtAsset:"/assets/kits/newcastle_united_current_home.png"});
+    expect(teamResolvedAwayKit(newcastle).shirtAsset).toContain("newcastle_united_current_away");
+    expect(teamResolvedAwayKit(current("arsenal")).shirtAsset).toBeFalsy();
+    expect(teamHomeKit(current("milan"))).toMatchObject({pattern:"Stripes",shirt:"#141418",trim:"#D71C30"});
+    const classic=CLASSIC_TEAM_DEFINITIONS.filter(d=>/^classic_(milan|juventus|inter|argentina|newcastle)_/.test(d.teamId));
+    expect(classic.length).toBeGreaterThan(10);
+    for(const def of classic) {
+      const {team}=buildClassicTeamArtifacts(def);
+      expect(teamHomeKit(team)).toMatchObject({pattern:"Stripes",trim:def.secondaryColor});
+      expect(teamResolvedAwayKit(team).pattern).not.toBe("Stripes");
+    }
+  } finally { setAssetPackManifestForTests(null); }
 });

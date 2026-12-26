@@ -279,7 +279,14 @@ export class GameDatabase {
       if (!t?.id) continue;
       const old = clubs.get(t.id);
       const current = this.teams.get(t.id);
-      this.teams.set(t.id, old && current ? mergeSavedTeam(old, current, t) : { ...current, ...t });
+      const merged = old && current ? mergeSavedTeam(old, current, t) : { ...current, ...t };
+      // Older classic saves stored plain shirts. Preserve edited kits.
+      const kit = t.defaultKit, original = current?.defaultKit;
+      if (!old && t.id.startsWith("classic_") && original?.pattern && kit &&
+          !kit.pattern && !kit.shirtAsset && !kit.trim && kit.shirt===original.shirt) {
+        merged.defaultKit = {...kit,pattern:original.pattern,trim:original.trim};
+      }
+      this.teams.set(t.id, merged);
     }
     if (save.data.memberships.length) {
       // Overlay saved memberships onto authored squads so shirt/role edits persist.
