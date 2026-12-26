@@ -832,3 +832,19 @@ it("widens the kit and thighs without stretching the head, boots or pitch marker
   for(const name of ["jersey","thigh","shorts","sleeve"]) expect(heavy(name)).toBeGreaterThan(base(name));
   for(const name of ["face","boot","controlMarker"]) expect(heavy(name)).toBeCloseTo(base(name),6);
 });
+
+it.each([-1,1])("distinguishes a low stopper from a mobile marker shuffling to side %i",side=>{
+  const pose=(strength:number)=>{
+    const p=kitPlayer(false,"#112233",.55,{strength,agility:78,reactions:78,balance:75,defending:78});
+    Object.assign(p,{jockeying:true,vx:side*2.2,facing:0});
+    updatePlayerAnimation(p,1/60,0);
+    const rig=p.mesh!.userData.rig;
+    expect(p.stridePhase).toBeCloseTo(p.stride.phase*2*Math.PI);
+    return {width:rig.rightLeg.rotation.z-rig.leftLeg.rotation.z,
+      depth:rig.bodyRoot.position.y, twist:-side*rig.torso.rotation.y};
+  };
+  const stopper=pose(98),marker=pose(50);
+  expect(stopper.width).toBeGreaterThan(marker.width);
+  expect(stopper.depth).toBeLessThan(marker.depth);
+  expect(marker.twist).toBeGreaterThan(stopper.twist);
+});

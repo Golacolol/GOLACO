@@ -1,4 +1,4 @@
-import { watchBall, challengeStep, pokeTiming, slideLine } from "./DefensiveFootwork";
+import { watchBall, challengeStep, pokeTiming, slideLine, standingTackle } from "./DefensiveFootwork";
 import { ballProtection, shieldSet } from "./Shield";
 import { stagger, chasePull, tickDuel, updatePressPoses } from "./Duel";
 import { kickingRight, prepareKick, strikeSetup, weakFootCost } from "./KickTechnique";
@@ -859,5 +859,56 @@ describe("passing and striking signatures",()=>{
     expect(quick.pass.recovery).toBeLessThan(power.pass.recovery);
     expect(quick.shot.backlift).toBeLessThan(power.shot.backlift);
     expect(snap.shot.backlift).toBeLessThan(power.shot.backlift);
+  });
+});
+
+describe("individual defensive signatures",()=>{
+  it("changes routine slide frequency without suppressing emergency challenges",()=>{
+    const attempts=(commitment:number, throughOnGoal:boolean)=>{
+      let count=0;
+      for(let i=0;i<100;i++) {
+        const decision=shouldAiSlideTackle({
+          distance:1.6,ballDistance:1.3,pressure:.8,possessionTime:1.2,cooldown:0,
+          recoverTimer:0,energy:.9,fromBehind:0,throughOnGoal,ballLoose:false,
+          tackling:80,aggression:75,commitment,rng:()=>(i+.5)/100,
+        });
+        if(decision.attempt) count++;
+      }
+      return count;
+    };
+    expect(attempts(.5,false)).toBeLessThan(attempts(1.2,false));
+    expect(attempts(.5,true)).toBeGreaterThan(0);
+    expect(attempts(.5,true)).toEqual(attempts(1.2,true));
+  });
+
+  it.each([30,60,120])("uses shorter, quicker shuffle steps at %i Hz",hz=>{
+    const shuffle=(strength:number)=>{
+      const p=make("cb",0,0,"home",{strength,agility:78,reactions:78});
+      Object.assign(p,{jockeying:true,vx:2,facing:0});
+      for(let i=0;i<hz/2;i++) p.stride.advance(p,1/hz);
+      return p.stride.rate;
+    };
+    expect(shuffle(50)).toBeGreaterThan(shuffle(98));
+  });
+
+  it.each([-1,1])("uses the free boot and loses reach when caught leaning away on side %i",side=>{
+    const p=make("cb",0,0,"home");
+    p.facing=0;
+    Object.assign(p,{jockeying:true,vx:side*3});
+    p.stride.phase=0;
+    expect(challengeStep(p,{x:0,z:.6}).side).toBe(side);
+    p.stride.phase=.5;
+    expect(challengeStep(p,{x:0,z:.6}).side).toBe(-side);
+    Object.assign(p,{jockeying:false,vx:0});
+    p.stride.support={foot:side,load:.9,x:0,z:0,cut:0};
+    expect(challengeStep(p,{x:0,z:.6}).side).toBe(-side);
+    const target={x:-side*.42,z:.65};
+    const balanced=challengeStep(p,target);
+    expect(standingTackle(p,balanced,.25)).toBe("hook");
+    expect(standingTackle(p,balanced,-.3)).toBe("jab");
+    p.carryX=side;
+    const leaning=challengeStep(p,target);
+    expect(leaning.ready).toBeLessThan(balanced.ready);
+    expect(leaning.recovery).toBeGreaterThan(balanced.recovery);
   });
 });

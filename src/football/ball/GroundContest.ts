@@ -1,5 +1,5 @@
 import { looseBallRead } from "../players/LooseBallRead";
-import { challengeStep, pokeTiming } from "../players/DefensiveFootwork";
+import { challengeStep, pokeTiming, standingTackle } from "../players/DefensiveFootwork";
 import { ballProtection } from "../players/Shield";
 import { clamp, normalize2, stat01 } from "../../core/math";
 import type { Ball } from "./Ball";
@@ -212,13 +212,18 @@ export function tryDefenderDisturbance(
   const pokeChance = 1 - Math.exp(-pokeRate * (1+timing) * dt);
   if (rng() > pokeChance) return "none";
 
-  // Direction: away from defender through the ball (partial redirect).
+  const step=best.step;
+  const style=standingTackle(def,step,timing);
+  // A hook takes the ball sideways, a brace knocks it clear, a jab keeps it close.
+  const control=clamp(step.ready+timing,0,1);
+  const sweep=style==="hook" ? step.side*(.14+.24*control) : 0;
+  const force=style==="brace" ? 1.12 : style==="jab" ? 1-.13*control : .94;
   const away = normalize2(ball.x - def.x, ball.z - def.z);
   const along = normalize2(carrier.vx + Math.sin(carrier.facing) * 0.3, carrier.vz + Math.cos(carrier.facing) * 0.3);
-  const mixX = away.x * 0.72 + along.x * 0.28;
-  const mixZ = away.z * 0.72 + along.z * 0.28;
+  const mixX = away.x * 0.72 + along.x * 0.28 + sweep*Math.cos(def.facing);
+  const mixZ = away.z * 0.72 + along.z * 0.28 - sweep*Math.sin(def.facing);
   const dir = normalize2(mixX, mixZ);
-  const impulse = (3.2 + best.weight * 3.4 + clamp(def.speed * 0.4, 0, 2.6)) * clamp(disturbMul, 0.65, 1.35);
+  const impulse = force * (3.2 + best.weight * 3.4 + clamp(def.speed * 0.4, 0, 2.6)) * clamp(disturbMul, 0.65, 1.35);
   // Preserve some existing motion — defender changes pattern, does not reset it.
   const keep = clamp(0.28 + ballSpeed * 0.03, 0.22, 0.48);
   ball.vx = ball.vx * keep + dir.x * impulse;
@@ -226,8 +231,8 @@ export function tryDefenderDisturbance(
   ball.vy = Math.max(ball.vy, 0.35 + rng() * 0.55);
   ball.y = Math.max(ball.y, 0.18);
   // Cooldown so the same defender cannot re-poke every frame.
-  const step=best.step;
-  const recovery=step.recovery*(1-.32*timing);
+  def.pokeStyle=style;
+  const recovery=step.recovery*(1-.32*timing)*(style==="jab" ? .93 : style==="hook" ? 1.09 : 1);
   def.plant=undefined;
   def.kickTimer = .55*recovery;
   def.blockRecoil = false;

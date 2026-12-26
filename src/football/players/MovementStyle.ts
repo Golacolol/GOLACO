@@ -18,6 +18,10 @@ export function movementStyle(a: PlayerAttributes, height: number, keeper: boole
   const turn = trait(.55*agility + .45*balance - a.pace);
   const stature = keeper ? 0 : clamp(height - 1, -.08, .08);
   return {
+    // Relative strengths distinguish a mobile marker from a physical stopper.
+    shuffle: trait(.55*agility + .45*(a.reactions ?? a.defending) - a.strength),
+    patience: trait(.6*(a.defensiveAwareness ?? a.defending) + .4*a.composure - (a.aggression ?? a.defending)),
+    hook: trait(.6*(a.tackling ?? a.defending) + .4*agility - a.strength),
     // Time to settle after a change of action, independent of ball timing.
     settle: .14 - .022 * quick - .014 * cut + .14 * stature,
     cadence: 1 + .065 * quick - .7 * stature,

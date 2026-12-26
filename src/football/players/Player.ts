@@ -129,6 +129,7 @@ export class Player {
   pokeDuration = .32;
   pokeAcross = 0;
   pokeForward = 0;
+  pokeStyle?: ReturnType<typeof import("./DefensiveFootwork").standingTackle>;
   slideReadiness = .7;
   slideRecoveryScale = 1;
   contactLean = 0;

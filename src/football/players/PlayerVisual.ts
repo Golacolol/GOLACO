@@ -1153,7 +1153,8 @@ export function updatePlayerAnimation(player: Player, dt: number, time: number, 
   const reach = ready ? clamp(lateral*.055,-.17,.17) : 0;
   const beat = Math.sin(player.stridePhase);
   const stance = ready && !player.hasBall && !player.isGK ? defensiveStance(player) : 0;
-  const spread = ready ? .095 + .055*stance + Math.abs(reach)*.56 : 0;
+  const width = ready && !player.hasBall && !player.isGK ? -.035*player.style.shuffle : 0;
+  const spread = ready ? .095 + width + .055*stance + Math.abs(reach)*.56 : 0;
   const poke = player.pokeTimer>0 ? clamp(player.pokeAcross*.85,-.74,.74) *
     THREE.MathUtils.smoothstep(player.pokeTimer/player.pokeDuration,0,1) : 0;
   // Open the leading hip on entry and draw the boot back under the knee.
@@ -1574,7 +1575,8 @@ function animateTarget(player: Player, dt: number, _time: number): void {
     }
     // Use the same local contact point as the ground contest. A lateral
     // challenge hooks back, a close frontal challenge braces on both knees.
-    if (Math.abs(player.pokeAcross)>.42) {
+    const style=player.pokeStyle ?? (Math.abs(player.pokeAcross)>.42 ? "hook" : player.pokeForward<.58 ? "brace" : "jab");
+    if (style==="hook") {
       const fold = .17*reach+.82*plant;
       const leg = -.73*reach-.35*plant;
       rig.bodyRoot.position.y=-.145*reach-.04*plant;
@@ -1587,7 +1589,7 @@ function animateTarget(player: Player, dt: number, _time: number): void {
         lc:right ? 1.06*reach : fold,rc:right ? fold : 1.06*reach,lean:.29*reach});
       return;
     }
-    if (player.pokeForward<.58) {
+    if (style==="brace") {
       rig.bodyRoot.position.y=-.16*reach;
       rig.torso.rotation.y=(right ? -1 : 1)*.19*reach;
       rig.leftArm.rotation.z-=.44*reach;
@@ -1750,7 +1752,8 @@ function animateTarget(player: Player, dt: number, _time: number): void {
   mesh.rotation.x = 0;
 
   mesh.rotation.z = 0;
-  if (gait !== "IDLE" && !player.jockeying && !player.isGK) {
+  const defensiveShuffle = player.jockeying && !player.hasBall && player.speed>=.45;
+  if (!player.isGK && (defensiveShuffle || (gait !== "IDLE" && !player.jockeying))) {
     player.stridePhase = player.stride.phase * Math.PI * 2;
   } else {
     player.stridePhase += dt * cadence * (player.boosting ? 1.12 : 1);
@@ -1800,18 +1803,20 @@ function animateTarget(player: Player, dt: number, _time: number): void {
     const fx=Math.sin(player.facing), fz=Math.cos(player.facing);
     const lateral=clamp((player.vx*fz-player.vz*fx)/3.5,-1,1);
     const forward=clamp((player.vx*fx+player.vz*fz)/3.5,-1,1);
-    const bend=.46+.23*defensiveStance(player);
+    const {shuffle,patience}=player.style;
+    const bend=.46+.23*defensiveStance(player)-.095*shuffle;
+    const guard=.22-.09*shuffle;
     const transfer=Math.cos(player.stridePhase)*lateral;
     const stride=.24*Math.sin(player.stridePhase)*forward;
     const left=bend+.22*Math.max(0,transfer), right=bend+.22*Math.max(0,-transfer);
     player.y=mesh.position.y=0;
     rig.bodyRoot.position.y=-.11*bend-.018*Math.abs(transfer);
-    rig.leftArm.rotation.z-=.22+.16*Math.max(0,lateral);
-    rig.rightArm.rotation.z+=.22+.16*Math.max(0,-lateral);
-    rig.torso.rotation.y=-.19*lateral+.09*stride;
+    rig.leftArm.rotation.z-=guard+.16*Math.max(0,lateral);
+    rig.rightArm.rotation.z+=guard+.16*Math.max(0,-lateral);
+    rig.torso.rotation.y=-(.19+.095*shuffle)*lateral+.09*stride;
     poseLimbs({la:-.22+stride,ra:-.22-stride,lf:.79,rf:.79,
       ll:-.48*left+stride,rl:-.48*right-stride,lc:left,rc:right,
-      lean:.18+.055*forward,headPitch:-.14});
+      lean:.18+.055*forward-.055*patience,headPitch:-.14+.055*patience});
   } else if (player.jockeying) {
     poseLimbs({
       la: -.1 + swing * .28,

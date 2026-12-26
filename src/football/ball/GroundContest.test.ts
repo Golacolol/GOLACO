@@ -429,3 +429,17 @@ it("recovers sooner after meeting the ball than reaching after it",()=>{
   };
   expect(poke(-4)).toBeLessThan(poke(4));
 });
+
+it.each([-1,1])("matches the ball deflection to the defender's contact on side %i",side=>{
+  const tackle=(strength:number, x:number)=>{
+    const p=make("d","home",0,0,{strength,agility:80,reactions:80,tackling:80});
+    p.facing=0;
+    const ball=Object.assign(new Ball(),{x:side*x,z:.61,y:.11});
+    expect(tryDefenderDisturbance(ball,make("c","away",0,1.3),[p],1,()=>0)).not.toBe("none");
+    return {style:p.pokeStyle,angle:side*ball.vx/ball.vz,speed:Math.hypot(ball.vx,ball.vz)};
+  };
+  const hook=tackle(48,.38),jab=tackle(80,.38),brace=tackle(98,.38);
+  expect([hook.style,jab.style,brace.style]).toEqual(["hook","jab","brace"]);
+  expect(hook.angle).toBeGreaterThan(jab.angle);
+  expect(brace.speed).toBeGreaterThan(jab.speed);
+});

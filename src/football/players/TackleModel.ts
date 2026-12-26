@@ -339,6 +339,7 @@ export function shouldAiSlideTackle(opts: {
   tackling: number;
   /** Press/contest willingness — raises attempt rate, not success. */
   aggression?: number;
+  commitment?: number;
   /** True for CB/FB/WB/DM — primary slide users. */
   defensiveRole?: boolean;
   /** Team is defending (not in possession / opponent last touch). */
@@ -392,6 +393,7 @@ export function shouldAiSlideTackle(opts: {
   // Tackling = technical willingness to complete; aggression = propensity to dive in.
   urge *= 0.48 + stat01(opts.tackling) * 0.22 + aggression * 0.18;
   urge *= 0.65 + timingQ * 0.4;
+  if (!opts.throughOnGoal) urge *= opts.commitment ?? 1;
   if (opts.fromBehind > 0.45) urge *= 0.4;
   if (rng() > clamp(urge, 0, 0.62)) return no;
   return { attempt: true, forBall: false };

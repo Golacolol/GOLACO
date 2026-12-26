@@ -30,7 +30,9 @@ export class Stride {
     const corner = across * (.065 + .045*p.style.corner);
     const natural = lerp(1,p.style.cadence + pickup + corner,blend) *
       lerp(clamp(speed/1.30,.55,1.55),clamp(speed/1.94,1.26,2.02),blend);
-    this.rate = natural;
+    const shuffle = p.jockeying && !p.hasBall && !p.isGK
+      ? Math.abs(p.vx*Math.cos(p.facing)-p.vz*Math.sin(p.facing))/speed : 0;
+    this.rate = natural * (1+.12*p.style.shuffle*shuffle);
     // Approach the nearest available swing gradually. Long pushes may span
     // several steps, including consecutive touches with the same boot.
     if (p.hasBall && !p.skillMove && !p.jockeying && (p.runningTouch || p.touchTimer>0) && !p.firstTouchTimer) {

@@ -65,7 +65,7 @@ import { updateTeamAI } from "./ai/TeamAI";
 import { goalThreat } from "./ai/GoalCover";
 import { looseBallRead } from "./players/LooseBallRead";
 import { clearanceContact, rescueWindow, shotBlock } from "./players/EmergencyDefence";
-import { watchBall, challengeStep, slideLine } from "./players/DefensiveFootwork";
+import { watchBall, challengeStep, pokeTiming, slideLine } from "./players/DefensiveFootwork";
 import { containTarget, nearestPressTargets, pressTarget, jockeyTarget } from "./ai/DefensiveAI";
 import {
   boxFinishDeadline,
@@ -4582,6 +4582,9 @@ export class Match {
             energy: presser.energy.value,
             fromBehind: approachFromBehind(presser, this.possessing),
             throughOnGoal: through,
+            commitment: through ? 1 : clamp(1-.21*presser.style.patience
+              +pokeTiming(presser,this.possessing,this.ball)
+              -.55*challengeStep(presser,this.ball).strain,.35,1.3),
             ballLoose: false,
             tackling: tacklingStat(presser),
             aggression: presser.attrs.aggression ?? presser.attrs.defending,
@@ -4681,7 +4684,7 @@ export class Match {
     defender.slideStartDistance = dist;
     defender.slideFoot = stance.side;
     defender.slideStyle = rescue || dist>SLIDE_COMMIT_RANGE*.85 ? "stretch"
-      : Math.abs(stance.across)>.55 && stance.ready>.42 ? "sweep" : "straight";
+      : Math.abs(stance.across)>.55-.14*defender.style.hook && stance.ready>.42 ? "sweep" : "straight";
     defender.slideRecoverMax = 0;
     defender.sliding = true;
     defender.slideDuration = SLIDE_DURATION * (0.88 + stat01(tacklingStat(defender)) * 0.22);
@@ -5058,6 +5061,7 @@ export class Match {
         }
         if (contact.extend || contact.recoil) {
           const step = contact.step;
+          blocker.pokeStyle=undefined;
           blocker.pokeDuration=blocker.pokeTimer=.26*step.recovery;
           blocker.blockRecoil=contact.recoil;
           blocker.pokeAcross=contact.recoil ? 0 : step.across;
@@ -5081,6 +5085,7 @@ export class Match {
     if (this.ball.y<.75) {
       const step=challengeStep(thief,this.ball);
       thief.blockRecoil=false;
+      thief.pokeStyle=undefined;
       thief.pokeDuration=thief.pokeTimer=.21*step.recovery;
       thief.pokeAcross=step.across;
       thief.pokeForward=step.forward;

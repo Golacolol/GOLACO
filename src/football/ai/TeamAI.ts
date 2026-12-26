@@ -586,7 +586,8 @@ export function updateTeamAI(
         // Non-intentional support: contain only, held out of the collect ring.
         const containSupport = isSupport && !intentionalDouble;
         const arch = positionArchetype(p);
-        const styleStand = playStyle.standOffBias;
+        const styleStand = !loose && isPrimary && !counterPress && !aggressive && !intentionalDouble
+          ? clamp(playStyle.standOffBias+.18*p.style.patience,0,1) : playStyle.standOffBias;
         // Settled midfield possession: jockey / contain instead of crashing the collect ring.
         const settledCarry =
           !loose &&

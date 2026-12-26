@@ -21,8 +21,10 @@ export function jockeyStep(p: Player, x:number, z:number) {
   const forward=x*Math.sin(p.facing)+z*Math.cos(p.facing);
   const lateral=Math.abs(x*Math.cos(p.facing)-z*Math.sin(p.facing));
   // Backpedalling is slower than advancing. Agility matters most on a shuffle.
-  const mobility=.94+.1*read-.19*Math.max(0,-forward)-lateral*(.18-.19*agility);
-  return {mobility, response:.58+.36*reactions+.24*balance,
+  const {shuffle,patience}=p.style;
+  const adjustment=.085*shuffle*lateral-.055*patience*forward;
+  const mobility=adjustment+.94+.1*read-.19*Math.max(0,-forward)-lateral*(.18-.19*agility);
+  return {mobility, response:.58+.36*reactions+.24*balance+.12*shuffle*lateral,
     pivot:.67+.3*agility+.21*read};
 }
 
@@ -33,8 +35,13 @@ export function challengeStep(p:Player, target:{x:number;z:number}) {
   const fx=Math.sin(p.facing), fz=Math.cos(p.facing);
   const across=dx*fz-dz*fx;
   const forward=dx*fx+dz*fz;
-  const side=Math.abs(across)>.08 ? Math.sign(across) :
-    p.plant ? -p.plant.foot : p.preferredFoot==="L" ? -1 : 1;
+  const support=p.plant ?? (p.stride.support && p.stride.support.load>.35 ? p.stride.support : undefined);
+  // The shuffle loads the outside knee, matching the lateral pose on the rig.
+  const transfer = p.jockeying && p.speed>=.45
+    ? Math.cos(p.stride.phase*2*Math.PI)*clamp((p.vx*fz-p.vz*fx)/3.5,-1,1) : 0;
+  const freeFoot = support ? -support.foot : Math.abs(transfer)>.35 ? Math.sign(transfer)
+    : p.preferredFoot==="L" ? -1 : 1;
+  const side=Math.abs(across)>.08 ? Math.sign(across) : freeFoot;
   const a=p.attrs;
   const technique=stat01(a.tackling ?? a.defending);
   const balance=stat01(a.balance ?? a.strength);
@@ -44,9 +51,11 @@ export function challengeStep(p:Player, target:{x:number;z:number}) {
   const length=Math.max(.15,distance);
   const crossing=clamp(Math.abs(p.vx*dz-p.vz*dx)/(length*7),0,1);
   const retreat=clamp(-(p.vx*dx+p.vz*dz)/(length*5),0,1);
-  const loaded=p.plant?.foot===side ? p.plant.load : 0;
+  const loaded=support ? (support.foot===side ? support.load : 0) : Math.max(0,-side*transfer);
+  // Weight can still be travelling the wrong way after the feet have stopped.
+  const wrongWay=clamp(-(p.carryX*dx+p.carryZ*dz)/length,0,1);
   const turn=clamp(1-forward/length,0,2);
-  const strain=clamp((.37*turn+.39*crossing+.39*retreat+.29*loaded)*(1-.43*skill)
+  const strain=clamp((.37*turn+.39*crossing+.39*retreat+.29*loaded+.23*wrongWay)*(1-.43*skill)
     +.22*(1-p.energy.value)+.32*p.stumbleWeight,0,1);
   const ready=clamp(.34+.56*skill+(p.jockeying ? .08 : 0)-strain,0,1);
   return {side,across,forward,ready,skill,strain,
@@ -65,6 +74,15 @@ export function pokeTiming(p:Player, carrier:Player, ball:{x:number;z:number;vx:
   const a=p.attrs;
   const read=stat01(.55*(a.reactions??a.defending)+.45*(a.defensiveAwareness??a.defending));
   return clamp(.2*exposed-.13*escaping-.32*crossing*(1-.76*read),-.42,.33);
+}
+
+/** Choose once at contact. Even a technical defender needs room to hook. */
+export function standingTackle(p:Player, step:ReturnType<typeof challengeStep>, timing:number) {
+  const control=clamp(step.ready+timing,0,1);
+  const width=Math.abs(step.across);
+  if (width>.42-.11*p.style.hook+.12*(.7-control)) return "hook";
+  if (step.forward<.58-.14*p.style.shuffle+.08*(.7-control)) return "brace";
+  return "jab";
 }
 
 /** Commit along a fixed line. A sprinting defender cannot reverse the slide
