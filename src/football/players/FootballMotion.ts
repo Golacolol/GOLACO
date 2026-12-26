@@ -46,6 +46,15 @@ function exertion(p: Player, r: InternalRig, m: Motion, dt: number) {
   const load = .6 * fatigue + .4 * m.effort;
   m.breath += dt * (2.1 + 2.8 * load) * p.style.cadence;
   if (m.mode === "contact" || m.mode === "reset") return;
+  // Counterbalance across the hips as the old direction falls away.
+  // Contact poses own the arms and legs throughout the actual strike.
+  const drift = p.carryX*Math.cos(p.facing) - p.carryZ*Math.sin(p.facing);
+  r.torso.rotation.z -= .13*drift;
+  r.head.rotation.z += .09*drift;
+  if (!p.pressPose && Math.abs(p.signal) < .01) {
+    r.leftArm.rotation.z -= .32*Math.max(0,drift);
+    r.rightArm.rotation.z += .32*Math.max(0,-drift);
+  }
   const rest = clamp(1 - p.speed / 3, 0, 1);
   const rise = Math.sin(m.breath + p.shirtNumber * 1.46) * load * rest;
   // The running pose already leans forward under fatigue. Keep some of that

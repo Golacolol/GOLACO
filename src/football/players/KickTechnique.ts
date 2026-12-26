@@ -109,7 +109,10 @@ export function strikeSetup(p: Player, ball: {x:number;z:number;vx?:number;vz?:n
   const rush=clamp((p.speed-4)/5,0,1)*(1-set);
   const transfer=prep && !firstTime && prep.right!==right ? prep.load : 0;
   const contact=clamp(.26*closed+.23*stretch+.24*incoming+.18*rush+.3*transfer,0,1);
-  const load=clamp(.46*lateral+.32*braking+.35*wrongPlant+
+  // A shot across a recently planted step still needs a weight transfer
+  // even when the feet have stopped. Preparing the strike buys time.
+  const residual = Math.abs(p.carryX*nz-p.carryZ*nx) + Math.max(0,-p.carryX*nx-p.carryZ*nz);
+  const load=clamp(.24*residual*(1-.6*set)+.46*lateral+.32*braking+.35*wrongPlant+
     .22*Math.max(0,turn*side)+.28*p.stumbleWeight+contact,0,1);
   const strain=clamp(load*(1-.43*balance-.22*agility)*(1-.25*set)+reach*(1-.5*stat01(a.control??p.overall))+
     .13*(1-p.energy.value)+pressure*(1-stat01(a.composure??p.overall))*.18,0,1);

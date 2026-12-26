@@ -5734,6 +5734,7 @@ export class Match {
       p.claimJump=undefined;
       p.crossReadAge=0;
       p.slideTimer = p.slideRecoverTimer = p.throwTimer = p.jumpTimer = p.y = 0;
+      p.carryX = p.carryZ = 0;
       p.kickTimer = p.kickDuration = p.pokeTimer = 0;
     }
     if (plan.type === "GOAL_KICK" || plan.type === "CORNER" || plan.type === "THROW_IN") {
@@ -7006,6 +7007,7 @@ export class Match {
     for (const p of this.allPlayers()) {
       p.sliding = false;
       p.aerialFinish = undefined;
+      p.carryX = p.carryZ = 0;
       p.slideRecoverTimer = p.getUpTimer = p.diveTimer = p.jumpTimer = p.kickTimer = p.kickDuration = p.pokeTimer = 0;
       p.vx *= .72;
       p.vz *= .72;

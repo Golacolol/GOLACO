@@ -1,3 +1,4 @@
+import { strikeSetup } from "./KickTechnique";
 import { describe, expect, it } from "vitest";
 import type { PlayerAttributes } from "../../data/schema";
 import { computePassError } from "../ball/PassModel";
@@ -236,5 +237,60 @@ describe("directional first touch",()=>{
     }
     expect(adjust(90,.22)).toBeGreaterThan(adjust(40,.22));
     expect(adjust(90,.22)).toBeGreaterThan(adjust(90,.02));
+  });
+});
+
+describe("weight transfer between actions", () => {
+  function stop(hz: number) {
+    const p = player(attrs({}));
+    p.vz = 8;
+    p.facing = 0;
+    for (let i=0; i<hz/10; i++) movePlayer(p,1/hz,0,0,false,false);
+    return p;
+  }
+
+  it("retains the approach direction through a stop at different frame rates", () => {
+    const p = stop(60);
+    expect(p.carryZ).toBeGreaterThan(.15);
+    expect(p.carryX).toBe(0);
+    for (const hz of [30,120]) expect(Math.abs(stop(hz).carryZ-p.carryZ)).toBeLessThan(.06);
+    for (let i=0; i<60; i++) movePlayer(p,1/60,0,0,false,false);
+    expect(p.carryZ).toBeLessThan(.002);
+  });
+
+  it("recovers faster with better balance and firm footing", () => {
+    function recover(balance: number, grip=1) {
+      const p = player(attrs({balance}));
+      p.carryX = .8;
+      for (let i=0; i<12; i++) movePlayer(p,1/60,0,0,false,false,{grip});
+      return p.carryX;
+    }
+    expect(recover(92)).toBeLessThan(recover(45));
+    expect(recover(92)).toBeLessThan(recover(92,.75));
+  });
+
+  it("makes an immediate cross-body strike harder but leaves an aligned strike alone", () => {
+    const p = player(attrs({}));
+    p.facing = 0;
+    const shot = () => strikeSetup(p,{x:p.x+.16,z:p.z+.45},0,10,"shot",0).cost;
+    const settled = shot();
+    p.carryZ = .65;
+    expect(shot()).toBe(settled);
+    p.carryZ = 0;
+    p.carryX = .65;
+    expect(shot()).toBeGreaterThan(settled);
+  });
+
+  it.each([-1,1])("allows a run through a pass but delays pushing off the swinging foot (%i)", side => {
+    function push(remaining: number, x: number, z: number) {
+      const p = player(attrs({}));
+      p.facing = 0;
+      p.strike(.3,"pass",.8,strikeSetup(p,{x:p.x+side*.45,z:p.z+.4},0,10,"short",0));
+      p.kickTimer = remaining;
+      movePlayer(p,1/60,x,z,false,false);
+      return p.speed;
+    }
+    expect(push(.3,-side,0)).toBeLessThan(push(.08,-side,0));
+    expect(push(.3,0,1)).toBeCloseTo(push(.08,0,1),6);
   });
 });

@@ -62,6 +62,9 @@ export function movePlayer(
   },
 ): void {
   if (player.sentOff) return;
+  if (player.aerialFinish || player.sliding || player.slideRecoverTimer || player.jumpTimer ||
+      player.prone || player.getUpTimer || player.celebrating || player.stumble || player.isGK)
+    player.carryX = player.carryZ = 0;
   if (player.aerialFinish) {
     player.vx=player.vz=0;
     player.sprinting=player.boosting=false;
@@ -162,6 +165,7 @@ export function movePlayer(
     (wantBoost && hasIntent ? 1.18 : 1);
   const targetVx = intent.x * max;
   const targetVz = intent.z * max;
+  const oldX = player.vx, oldZ = player.vz;
   const prevSpeed = player.speed;
   // Brake harder into a cut. Inertia still matters at full sprint.
   const dot = (player.vx * intent.x + player.vz * intent.z) / Math.max(0.01, prevSpeed);
@@ -216,8 +220,25 @@ export function movePlayer(
   const unloaded = player.plant ? clamp(player.plant.age / player.plant.duration,0,1) : 0;
   const redirect = closeCarry ? 1-closed*(.87-.45*poise+.2*(1-grip))
     : freeRun ? 1-cut*(1-unloaded)*(.16+.27*(1-agility)+.08*player.inertia+.4*(1-grip)) : 1;
-  player.vx += (targetVx * drive * redirect - player.vx) * blend;
-  player.vz += (targetVz * drive * redirect - player.vz) * blend;
+  // Braking is immediate. Only the push into a new direction waits for
+  // weight to come back over the feet. A run straight through stays free.
+  const stability = .48*stat01(balance) + .32*agility + .2*stat01(player.attrs.strength);
+  const across = Math.abs(player.carryX*intent.z - player.carryZ*intent.x);
+  const against = Math.max(0, -player.carryX*intent.x - player.carryZ*intent.z);
+  const transfer = (across*.65 + against) * (.34 - .21*stability);
+  // A player can follow a pass immediately, but pushing back off the
+  // swinging boot is harder early in a powerful follow-through.
+  let swing = 0;
+  if (player.kickDuration > 0 && player.kickTimer > 0 && player.strikeSetup) {
+    const lateral = intent.x*Math.cos(player.facing) - intent.z*Math.sin(player.facing);
+    const side = lateral*(player.kickSwingRight ? 1 : -1);
+    const remaining = clamp(player.kickTimer/player.kickDuration,0,1);
+    swing = remaining**2 * (.2 + .3*player.strikeEffort) * (1-.55*stability) *
+      Math.max(0, -side, -dot);
+  }
+  const release = player.isGK || skill || bracing || unsteady ? 1 : 1-clamp(transfer+swing,0,.52);
+  player.vx += (targetVx * drive * redirect * release - player.vx) * blend;
+  player.vz += (targetVz * drive * redirect * release - player.vz) * blend;
   if (freeRun && !hasIntent && player.speed < .12) player.vx = player.vz = 0;
 
   {
@@ -258,6 +279,22 @@ export function movePlayer(
       player.vx *= Math.max(0.72, 1 - shed);
       player.vz *= Math.max(0.72, 1 - shed);
     }
+  }
+
+  // Remember the velocity shed in a hard stop or cut, even if the hips
+  // have already turned. Integrate the impulse over the step, then let
+  // balance recover faster on firm ground and with fresh legs.
+  const rate = (4 + 6*stability) * grip * (.7 + .3*player.energy.value);
+  const decay = Math.exp(-rate*dt);
+  const absorb = !player.isGK && !player.celebrating && !player.getUpTimer && !player.prone &&
+    !unsteady && braking && prevSpeed > player.speed
+    ? speedLoad * Math.sqrt(decay) / 5 : 0;
+  player.carryX = player.carryX*decay + (oldX-player.vx)*absorb;
+  player.carryZ = player.carryZ*decay + (oldZ-player.vz)*absorb;
+  const magnitude = Math.hypot(player.carryX,player.carryZ);
+  if (magnitude > 1) {
+    player.carryX /= magnitude;
+    player.carryZ /= magnitude;
   }
 
   // Filter measured acceleration so a tap, a hard stop and a sustained

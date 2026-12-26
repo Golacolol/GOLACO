@@ -32,6 +32,9 @@ export class Player {
   readonly inertia: number;
   driveLean = 0;
   brakeLoad = 0;
+  /** Residual weight over the support foot in pitch coordinates, magnitude ≤ 1. */
+  carryX = 0;
+  carryZ = 0;
   readonly appearance: {
     skinTone: number;
     hairStyle: string;

@@ -757,6 +757,20 @@ describe("Football movement transitions", () => {
     expect(p.energy.value).toBe(.35);
   });
 
+  it("mirrors the upper-body correction while leaving the planted legs alone", () => {
+    const left = figure(), right = figure();
+    left.carryX = -.6;
+    right.carryX = .6;
+    for (const p of [left,right]) {
+      p.facing = 0;
+      updateFootballAnimation(p,1/60,0);
+    }
+    expect(rig(left).torso.rotation.z - rig(right).torso.rotation.z).toBeCloseTo(.156,4);
+    expect(gap(arms(left),arms(right))).toBeGreaterThan(.1);
+    for (const leg of ["leftLeg","rightLeg"] as const)
+      expect(rig(left)[leg].quaternion.angleTo(rig(right)[leg].quaternion)).toBeLessThan(.00001);
+  });
+
   it("hands a live shot the full pose even mid-transition and discards momentum on repositioning", () => {
     const smooth = figure(), raw = figure();
     const step = () => {
