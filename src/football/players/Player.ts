@@ -151,6 +151,8 @@ export class Player {
   shieldTime = 0;
   shieldCooldown = 0;
   reflexBlock?: { remaining:number; side:number; height:number };
+  /** Weight transferred towards a second ball, signed along pitch Z. */
+  recoveryLean = 0;
   keeperReset = 0;
   saveAction: "palm" | "punch" | "doublePunch" | "foot" = "palm";
   saveSide = 1;

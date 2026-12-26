@@ -1,7 +1,7 @@
 import { reboundRace, sightDelay, strikerTouch } from "./KeeperRead";
 import { advanceClaimJump, claimBallHeight, crossContact, readCross, startClaimJump } from "./KeeperCross";
 import { sweepPoint, type SweepPass } from "./KeeperSweep";
-import { gloveExtension, keeperBrake, keeperFootwork } from "../players/KeeperFootwork";
+import { gloveExtension, keeperBrake, keeperFootwork, recoverySkill } from "../players/KeeperFootwork";
 import { kickBall, motionCopy, stepBall } from "../ball/BallPhysics";
 import { clamp } from "../../core/math";
 import { BALL_GRAVITY, BALL_RADIUS, GOAL_HEIGHT, GOAL_WIDTH, HALF_LENGTH, HALF_WIDTH } from "../constants";
@@ -945,6 +945,9 @@ export function parryBall(gk: Player, ball: Ball, reach = 1.5, punch = false, op
     ball.spinX=.38;
   }
   ball.parriedBy = punch ? null : gk.id;
+  // A second strike by the same attacker still needs a fresh read.
+  gk.shotStance=undefined;
+  gk.keeperReadTime=0;
   gk.keeperReset = 1.55;
   ball.spinY *= .23;
   // Better reflexes recover faster for a second save on the rebound.
@@ -967,7 +970,16 @@ function reflexBlock(gk:Player, ball:Ball, dt:number, reflexes:number, opponents
   const height=Math.max(BALL_RADIUS,ball.y+time*(ball.vy-.5*BALL_GRAVITY*time));
   const upright=keeperUpright(gk);
   const reach=.44+1.29*upright+.28*reflexes;
-  const width=.45+.32*(1-upright)+.24*reflexes;
+  // The extended glove has a head start. The other hand must come off
+  // the turf and cross the body before it can cover the opposite side.
+  let width=.45+.32*(1-upright)+.24*reflexes;
+  if (gk.getUpTimer>0) {
+    const skill=recoverySkill(gk);
+    const side=Math.sign(offset);
+    const support=side*gk.diveDirZ*(1-upright);
+    const read=clamp((gk.keeperReadTime-.12+.09*skill)/.13,0,1);
+    width+=.19*support+.23*side*gk.recoveryLean+.34*skill*read;
+  }
   const gap=Math.hypot(offset,Math.max(0,height-reach));
   if (gap>width+.65 || height>reach+1.05) return false;
   gk.reflexBlock={remaining:.27,side:-sign*Math.sign(offset || ball.vz || gk.diveDirZ || 1),height};
@@ -1024,8 +1036,14 @@ export function updateGoalkeeper(
   // the turf. A low rebound within arm's reach can still be smothered.
   if (gk.getUpTimer > 0) {
     const up = 1-gk.getUpTimer/gk.getUpDuration;
-    if (up < .35 || ball.ownerId || gk.kickTimer > 0 || ball.y > .62 ||
-        gk.distTo(ball.x,ball.z) > .66 || Math.hypot(ball.vx,ball.vz) > 6 ||
+    const skill=recoverySkill(gk);
+    const handling=(gk.attrs.gkHandling??gk.attrs.composure)/100;
+    const side=Math.sign(ball.z-gk.z);
+    const support=side*(gk.diveDirZ*(1-up)+gk.recoveryLean);
+    const reach=.51+.23*handling+.17*skill+.19*support;
+    if (up < .49-.32*skill || ball.ownerId || gk.kickTimer > 0 || ball.y > .38+.34*up ||
+        (ball.x-gk.x)*gk.attackSign<-.12 || gk.distTo(ball.x,ball.z)>reach ||
+        Math.hypot(ball.vx,ball.vy,ball.vz) > 3.2+3.4*handling ||
         !inPenaltyArea(ball.x,ball.z,gk.side,gk.attackSign !== (gk.side === "home" ? 1 : -1))) return null;
     ball.ownerId = ball.lastTouchId = gk.id;
     ball.lastTouchSide = gk.side;
@@ -1291,6 +1309,8 @@ export function updateGoalkeeper(
     gk.saveAction="foot";
     gk.saveSide=-side*gk.attackSign;
     gk.saveHeight=ball.y;
+    gk.shotStance=undefined;
+    gk.keeperReadTime=0;
     gk.keeperReset=1.25;
     gk.kickDuration=0;
     gk.kickTimer=.46-.15*reflexes;

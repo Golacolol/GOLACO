@@ -1545,3 +1545,91 @@ describe("covering a change of shooting angle",()=>{
     });
   }
 });
+
+describe("second saves from the turf",()=>{
+  function landed(side:"home"|"away",rating=80) {
+    const k=gk(side,{agility:rating,balance:rating,reactions:rating,gkReflexes:rating,gkHandling:rating});
+    const b=Object.assign(new Ball(),{x:k.x+.2*k.attackSign,z:.8*k.attackSign,y:.45,vx:-24*k.attackSign,
+      lastTouchSide:side==="home"?"away" as const:"home" as const,lastTouchId:"nine"});
+    k.keeperReadTime=.45;
+    expect(updateGoalkeeper(k,b,1/60,1,{incomingShot:true})).toBe("parry");
+    expect(k.keeperReadTime).toBe(0);
+    expect(k.diveTimer).toBeGreaterThan(0);
+    advanceKeeperPose(k,k.diveTimer);
+    k.kickTimer=0;
+    return {k,b};
+  }
+  for(const side of ["home","away"] as const){
+    function second(offset:number,seconds:number,rating=80){
+      const {k,b}=landed(side,rating);
+      const velocity=18;
+      Object.assign(b,{x:k.x+k.attackSign*(seconds*velocity+.12),z:k.z+offset*k.diveDirZ,
+        y:.25,vx:-velocity*k.attackSign,vy:0,vz:0,lastTouchId:"nine",parriedBy:null,
+        lastTouchSide:side==="home"?"away":"home"});
+      for(let i=0;i<30 && (b.x-k.x)*k.attackSign>=0;i++){
+        advanceKeeperPose(k,1/60,b);
+        const result=updateGoalkeeper(k,b,1/60,1,{incomingShot:true});
+        expect(k.diveTimer).toBe(0);
+        if(result) return result;
+        stepBall(b,1/60);
+      }
+      expect(k.reflexBlock).toBeDefined();
+      return null;
+    }
+    it(`uses the extended glove first and needs time to reverse at the ${side} end`,()=>{
+      expect(second(1,0)).toBe("parry");
+      expect(second(-1,0)).toBeNull();
+      expect(second(-1,.2,94)).toBe("parry");
+      expect(second(-1,.2,38)).toBeNull();
+      expect(second(-1.55,.2,94)).toBeNull();
+    });
+    it(`plants again for a full second dive after rising at the ${side} end`,()=>{
+      const {k,b}=landed(side);
+      const direction=-k.diveDirZ;
+      Object.assign(b,{x:k.x+k.attackSign*8,z:k.z+direction*1.8,y:.5,
+        vx:-20*k.attackSign,vy:1,vz:0,lastTouchId:"nine",parriedBy:null,
+        lastTouchSide:side==="home"?"away":"home"});
+      advanceKeeperPose(k,k.getUpTimer+.1,b);
+      expect(k.keeperGrounded).toBe(false);
+      for(let i=0;i<24 && !k.diveTimer;i++){
+        updateGoalkeeper(k,b,1/60,1,{incomingShot:true});
+        if(!i) expect(k.diveTimer).toBe(0);
+        stepBall(b,1/60);
+      }
+      expect(k.diveTimer).toBeGreaterThan(0);
+      expect(k.diveDirZ).toBe(direction);
+    });
+    it(`secures a reachable spill on the ${side} keeper's landing side`,()=>{
+      const {k,b}=landed(side);
+      Object.assign(b,{x:k.x+.2*k.attackSign,z:k.z+.93*k.diveDirZ,y:.2,vx:0,vy:0,vz:0});
+      expect(updateGoalkeeper(k,b,1/60)).toBeNull();
+      advanceKeeperPose(k,.16,b);
+      expect(k.recoveryLean*k.diveDirZ).toBeGreaterThan(.4);
+      b.x=k.x-.4*k.attackSign;
+      expect(updateGoalkeeper(k,b,1/60)).toBeNull();
+      b.x=k.x+.2*k.attackSign;
+      expect(updateGoalkeeper(k,b,1/60)).toBe("hold");
+      expect(b.ownerId).toBe(k.id);
+      expect(b.parriedBy).toBeNull();
+      expect(k.getUpTimer).toBeGreaterThan(0);
+    });
+  }
+  it("rises sooner for a nearby rebound and clears the lean after recovery",()=>{
+    function rise(hz:number,distance:number,tired=false){
+      const {k,b}=landed("home");
+      k.energy.value=tired ? .15 : 1;
+      Object.assign(b,{x:k.x+distance,z:k.z+2,vz:0});
+      let steps=0;
+      while(k.getUpTimer && steps<hz){
+        advanceKeeperPose(k,1/hz,b);
+        steps++;
+      }
+      expect(k.recoveryLean).toBe(0);
+      return steps/hz;
+    }
+    const ready=rise(120,3);
+    expect(ready).toBeLessThan(rise(120,15));
+    expect(ready).toBeLessThan(rise(120,3,true));
+    expect(Math.abs(ready-rise(30,3))).toBeLessThanOrEqual(1/30);
+  });
+});

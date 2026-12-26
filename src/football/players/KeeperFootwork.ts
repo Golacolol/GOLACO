@@ -2,6 +2,13 @@ import { clamp, stat01 } from "../../core/math";
 import type { Player } from "./Player";
 import type { Ball } from "../ball/Ball";
 
+/** Ability to organise the body for another contact after landing. */
+export function recoverySkill(p:Player) {
+  const a=p.attrs;
+  return stat01(.32*(a.gkReflexes??a.composure)+.26*(a.reactions??a.composure)+
+    .24*(a.agility??a.pace)+.18*(a.balance??a.strength))*(.65+.35*p.energy.value);
+}
+
 /** Measure the keeper's stance before this step's steering. On a drive the
  * shooter is behind the incoming velocity, even as the ball passes a glove. */
 export function keeperFootwork(p:Player, ball:Ball, tracking:boolean) {

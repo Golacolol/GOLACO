@@ -1075,6 +1075,14 @@ export function updatePlayerAnimation(player: Player, dt: number, time: number, 
   if (player.fallTime > 0) return;
   applyStudioMotion(player,rig,dt);
   if (player.aerialFinish || player.throwTimer>0 || player.claimJump) return;
+  if (player.getUpTimer && player.recoveryLean && !player.hasBall) {
+    const shift=-player.attackSign*player.recoveryLean*Math.sin(Math.PI*player.getUpTimer/player.getUpDuration);
+    rig.head.rotation.y+=shift*.46;
+    rig.torso.rotation.z-=shift*.21;
+    rig.torso.rotation.y+=shift*.38;
+    const glove=shift>0 ? rig.rightArm : rig.leftArm;
+    glove.rotation.z+=shift*.54;
+  }
   const block=player.reflexBlock;
   if (block && !player.hasBall && !player.celebrating) {
     // Layer a short reflex reach over the existing dive or push off the turf.

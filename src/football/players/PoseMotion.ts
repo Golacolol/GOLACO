@@ -3,6 +3,8 @@
  * and physically readable (no long floaty hang).
  */
 import { clamp, lerp } from "../../core/math";
+import type { Ball } from "../ball/Ball";
+import { recoverySkill } from "./KeeperFootwork";
 import type { Player } from "./Player";
 
 /** Jump height envelope: quick spring → brief peak → fast land. */
@@ -154,7 +156,7 @@ export function headerLean01(progress01: number): number {
 
 /** One clock for reach, landing, plant and rise. Carry fractional time
  * across the boundary even when a simulation uses longer frames. */
-export function advanceKeeperPose(p: Player, dt: number) {
+export function advanceKeeperPose(p: Player, dt: number, ball?: Ball) {
   if (p.reflexBlock && (p.hasBall || (p.reflexBlock.remaining-=dt)<=0)) p.reflexBlock=undefined;
   if (p.diveTimer > 0) {
     const airborne = Math.min(dt, p.diveTimer);
@@ -168,8 +170,25 @@ export function advanceKeeperPose(p: Player, dt: number) {
       + .13*(1-p.energy.value) + (p.hasBall ? .10 : 0), .34, .85);
     p.vx = p.vz = 0;
   }
+  // Plant a knee and transfer weight only after landing. A nearby live
+  // rebound quickens the rise, while a reversal first needs a change of support.
+  if (dt>0 && p.getUpTimer>0 && ball && !p.hasBall && p.keeperReset>0 &&
+      (ball.x-p.x)*p.attackSign>-.3 && p.distTo(ball.x,ball.z)<10 &&
+      (!ball.ownerId || ball.lastTouchSide!==p.side)) {
+    const skill=recoverySkill(p);
+    const elapsed=p.getUpDuration-p.getUpTimer;
+    const active=clamp((elapsed+dt-(.115-.085*skill))/dt,0,1);
+    const lead=clamp(ball.vz*.1,-.65,.65);
+    const target=clamp((ball.z+lead-p.z)/1.2,-1,1);
+    const reverse=Math.max(0,-target*p.diveDirZ);
+    p.recoveryLean+=(target-p.recoveryLean)*(1-Math.exp(-dt*active*(5+10*skill)/(1+reverse)));
+    dt*=1+active*(.35*skill-.14*reverse);
+  } else if (p.recoveryLean) p.recoveryLean*=Math.exp(-dt*16);
   p.getUpTimer = Math.max(0,p.getUpTimer-dt);
-  if (!p.getUpTimer) p.smothering = false;
+  if (!p.getUpTimer) {
+    p.recoveryLean=0;
+    p.smothering=false;
+  }
 }
 
 /** Height of the chest above the ground as the keeper rolls onto one knee. */

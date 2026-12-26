@@ -778,3 +778,12 @@ describe("Football movement transitions", () => {
     expect(gap(arms(smooth),arms(raw))).toBeLessThan(.00001);
   });
 });
+
+it.each([-1,1])("tracks a rebound on side %i without drifting during the knee plant",side=>{
+  const k=kitPlayer(true,"#ffa900");
+  Object.assign(k,{getUpTimer:.2,getUpDuration:.4,recoveryLean:side});
+  const rig=k.mesh!.userData.rig;
+  for(let i=0;i<5;i++) updatePlayerAnimation(k,1/60,i/60);
+  expect(rig.head.rotation.y*side*k.attackSign).toBeCloseTo(-.46);
+  expect(rig.torso.rotation.z*side*k.attackSign).toBeCloseTo(.21);
+});

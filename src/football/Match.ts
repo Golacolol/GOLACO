@@ -1100,7 +1100,7 @@ export class Match {
     this.snapshotPoses();
     this.time += dt;
     if (this.state !== FootballState.PAUSED) {
-      for (const keeper of [this.home.gk(),this.away.gk()]) advanceKeeperPose(keeper,dt);
+      for (const keeper of [this.home.gk(),this.away.gk()]) advanceKeeperPose(keeper,dt,this.ball);
     }
     if (this.fall && this.state !== FootballState.PAUSED) {
       const {player,offender,x,z} = this.fall;
