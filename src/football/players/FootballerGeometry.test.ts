@@ -819,3 +819,16 @@ it.each([-1,1])("tracks a rebound on side %i without drifting during the knee pl
   expect(rig.head.rotation.y*side*k.attackSign).toBeCloseTo(-.46);
   expect(rig.torso.rotation.z*side*k.attackSign).toBeCloseTo(.21);
 });
+
+it("widens the kit and thighs without stretching the head, boots or pitch markers",()=>{
+  const figure=(bodyWidth:number)=>{
+    const p=kitPlayer(false,"#003322");
+    p.appearance.bodyWidth=bodyWidth;
+    const {group}=createPlayerVisual(p,{shirt:"#003322",shorts:"#ffffff",socks:"#003322"},false);
+    group.updateMatrixWorld(true);
+    return (name:string)=>group.getObjectByName(name)!.getWorldScale(new THREE.Vector3()).x;
+  };
+  const base=figure(1), heavy=figure(1.22);
+  for(const name of ["jersey","thigh","shorts","sleeve"]) expect(heavy(name)).toBeGreaterThan(base(name));
+  for(const name of ["face","boot","controlMarker"]) expect(heavy(name)).toBeCloseTo(base(name),6);
+});

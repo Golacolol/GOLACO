@@ -44,13 +44,18 @@ export type PositionCode =
   | "LW"
   | "ST";
 
+export const hairStyles = [
+  "short", "fade", "swept", "waves", "curl", "coils", "long", "bun", "buzz", "mohawk",
+  "side part", "curtains", "slick back", "receding", "afro", "cornrows", "locs", "mullet", "bald",
+] as const;
+
 export interface AppearanceData {
   portraitAsset?: string | null;
   fullBodyAsset?: string | null;
   modelId?: string;
   skinTone?: number;
   customLook?: boolean;
-  hairStyle?: "short" | "fade" | "curl" | "long" | "bald" | "swept" | "waves" | "coils" | "buzz" | "mohawk" | "bun";
+  hairStyle?: typeof hairStyles[number];
   hairVolume?: number;
   headScale?: number;
   beard?: "stubble" | "full";

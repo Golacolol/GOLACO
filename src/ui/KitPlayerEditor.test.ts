@@ -27,7 +27,7 @@ it("previews a separate draft, keeps identity and saves the print for this club 
   field("nameFont").value = "square";
   field("nameSize").value = "125";
   field("numberSize").value = "85";
-  field("hairStyle").value = "bun";
+  field("hairStyle").value = "cornrows";
   field("hairVolume").value = "115";
   field("headScale").value = "104";
   field("heightCm").value = "193";
@@ -43,7 +43,7 @@ it("previews a separate draft, keeps identity and saves the print for this club 
   expect(blank.getSquad(member.teamId).find(row=>row.player.id===member.playerId)!.membership.shirtPrint).toBeUndefined();
   const reloaded = await GameDatabase.load(new SaveManager());
   const restored = reloaded.getSquad(member.teamId).find(row=>row.player.id===member.playerId)!;
-  expect(restored.player).toMatchObject({heightCm:193,weightKg:87,appearance:{hairStyle:"bun",hairVolume:1.15,headScale:1.04}});
+  expect(restored.player).toMatchObject({heightCm:193,weightKg:87,appearance:{hairStyle:"cornrows",hairVolume:1.15,headScale:1.04}});
   expect(restored.shirtNumber).toBe(92);
   expect(restored.membership.shirtPrint).toEqual({name:"THE ACE",namePlate:true,nameFont:"square",numberFont:"retro",nameSize:1.25,numberSize:.85});
   expect(save.data.players).toHaveLength(1);

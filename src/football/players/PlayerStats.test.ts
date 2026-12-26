@@ -87,3 +87,12 @@ describe("physical appearance", () => {
     expect(next.bodyWidth).toBeGreaterThan(1);
   });
 });
+
+it("responds to every weight step, including missing height and the old upper plateau",()=>{
+  for(const cm of [undefined,165,180,205]){
+    for(let kg=50;kg<120;kg++)
+      expect(bodyWidthFromPhysical(cm,kg+1)).toBeGreaterThan(bodyWidthFromPhysical(cm,kg));
+  }
+  const look={heightScale:heightScaleFromCm(190),bodyWidth:1};
+  expect(applyPhysicalToAppearance(look,undefined,96).bodyWidth).toBeCloseTo(bodyWidthFromPhysical(190,96));
+});

@@ -825,3 +825,39 @@ describe("individual carrying technique",()=>{
     expect(p.stride.boot(p,0)).toBe(1);
   });
 });
+
+describe("passing and striking signatures",()=>{
+  it.each(["short","shot"] as const)("mirrors the support leg and swing room for a %s",kind=>{
+    const release=(side:number,open:boolean)=>{
+      const p=make("player",0,0,"home",{},side>0?"R":"L");
+      p.facing=0;
+      return strikeSetup(p,{x:side*.04,z:.48},side*(open?-9:9),8,kind,.15);
+    };
+    const left=release(-1,true), right=release(1,true);
+    expect(left.plantX).toBeCloseTo(-right.plantX,6);
+    expect(left.sweep).toBeCloseTo(right.sweep,6);
+    expect(left.sweep).toBeGreaterThan(.5);
+    for (const side of [-1,1]) {
+      const closed=release(side,false);
+      expect(closed.freedom).toBeLessThan(right.freedom);
+      expect(closed.cost).toBeGreaterThan(right.cost);
+      expect(closed.backlift).toBeLessThan(right.backlift);
+    }
+  });
+
+  it("shortens a quick distributor's action and keeps snap shots compact",()=>{
+    const hit=(longPassing:number,shotPower:number,first=false)=>{
+      const p=make("player",0,0,"home",{longPassing,shotPower,longShots:shotPower},"R");
+      p.facing=0;
+      const ball={x:.16,z:.48};
+      prepareKick(p,ball,0,12,false,.08);
+      const pass=strikeSetup(p,ball,0,12,"short",0);
+      return {pass,load:p.kickPreparation!.load,shot:strikeSetup(p,ball,0,12,"shot",0,first)};
+    };
+    const quick=hit(50,55), power=hit(95,95), snap=hit(95,95,true);
+    expect(quick.load).toBeGreaterThan(power.load);
+    expect(quick.pass.recovery).toBeLessThan(power.pass.recovery);
+    expect(quick.shot.backlift).toBeLessThan(power.shot.backlift);
+    expect(snap.shot.backlift).toBeLessThan(power.shot.backlift);
+  });
+});

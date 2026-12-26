@@ -689,7 +689,7 @@ export function createPlayerVisual(player: Player, kit: TeamKit, keeper: boolean
         : player.appearance.bodyType === "lean"
           ? 0.92
           : 1;
-  group.scale.set(scale * wide, scale, scale * wide);
+  group.scale.setScalar(scale);
 
   const shirtHex = kit.shirt;
   const numberCol = kit.numberColor ?? "#ffffff";
@@ -792,9 +792,67 @@ export function createPlayerVisual(player: Player, kit: TeamKit, keeper: boolean
         crest.scale.set(.027,.052,.035);
       }
     }
+    // The low-poly locks share a single geometry and material. Anchor
+    // their roots to the scalp when the volume control changes.
+    const lock = (x:number,y:number,z:number,w:number,h:number,d:number,roll=0,pitch=0)=>{
+      const mesh=part(head,"lock",geo.detail,hairMat,x,y,z);
+      mesh.scale.set(w,h,d);
+      mesh.rotation.set(pitch,0,roll);
+    };
+    switch(style){
+      case "side part":
+        lock(-.026,.109,.029,.075,.044,.076,.24);
+        lock(.062,.088,.018,.029,.035,.069,-.36);
+        break;
+      case "curtains":
+        for(const sign of [-1,1]){
+          lock(sign*.05,.092,.054,.042,.075,.049,sign*.55);
+          lock(sign*.084,.039,.019,.019,.072,.055,sign*.11);
+        }
+        break;
+      case "slick back":
+        cap.rotation.x=-.42;
+        for(let i=-2;i<=2;i++)
+          lock(.028*i,.117-.006*i*i,-.023,.032,.033,.104,0,.28);
+        break;
+      case "receding":
+        cap.position.z=-.021;
+        cap.scale.set(1,.99,.96);
+        cap.rotation.x=-.36;
+        break;
+      case "afro":
+        lock(0,.098,-.012,.13,.097,.131);
+        for(let i=0;i<10;i++){
+          const a=i*Math.PI/5;
+          lock(.088*Math.sin(a),.078+.014*Math.cos(a)+.006*Math.cos(3*a),.088*Math.cos(a)-.016,.045,.057,.045);
+        }
+        break;
+      case "cornrows":
+        cap.scale.y=.93;
+        for(let i=-3;i<=3;i++)
+          lock(.024*i,.129-.0048*i*i,-.006,.011,.015,.098-.003*i*i,i*-.18,.06);
+        break;
+      case "locs":
+        for(let i=-5;i<=5;i++){
+          const a=i*.39;
+          lock(.097*Math.sin(a),-.013+.014*Math.cos(4*a),-.105*Math.cos(a),.017,.112+.018*Math.sin(i*2),.02,.11*Math.sin(a),.13*Math.cos(a));
+        }
+        break;
+      case "mullet":
+        lock(0,.102,.036,.086,.044,.072);
+        for(let i=-2;i<=2;i++)
+          lock(.033*i,-.037+.008*i*i,-.087,.031,.111,.044,.065*i,.25);
+        break;
+    }
     const volume = clamp(player.appearance.hairVolume ?? 1,.85,1.4);
     for (const tuft of head.children) {
       if (tuft === cap) tuft.scale.y *= volume;
+      else if (tuft.name==="lock") {
+        if (tuft.position.y>.05) tuft.position.y *= volume;
+        else tuft.position.y -= tuft.scale.y*(volume-1);
+        tuft.scale.y *= volume;
+        tuft.scale.x *= Math.sqrt(volume);
+      }
       else if (["quiff","ridge","coil","crest","bun"].includes(tuft.name)) {
         tuft.position.y *= volume;
         tuft.scale.multiplyScalar(volume);
@@ -817,7 +875,7 @@ export function createPlayerVisual(player: Player, kit: TeamKit, keeper: boolean
 
   const makeArm = (side: number) => {
     const arm = new THREE.Group();
-    arm.position.set(side * .199, .464, 0);
+    arm.position.set(side * .198, .469, -.006);
     arm.rotation.z = side * .16;
     torso.add(arm);
     part(arm, "sleeve", geo.sleeve, shirtSolidMat);
@@ -948,12 +1006,30 @@ export function createPlayerVisual(player: Player, kit: TeamKit, keeper: boolean
   };
   group.userData.rig = rig;
   fitStudioRig(rig);
+  // Shape the clothing and muscle around unchanged joint pivots. Scaling
+  // the parent would also stretch the face, feet and ground markers.
+  const build = clamp(wide,.82,1.32)-1;
+  const girth: Record<string,number> = {
+    jersey:1, waist:.83, collar:.34, neck:.45, sleeve:.8, cuff:.8, upperArm:.85,
+    elbow:.46, forearm:.55, shorts:.86, hem:.86, shortsNumber:.86,
+    thigh:.92, knee:.47, sock:.56, sockBand:.56,
+  };
+  bodyRoot.traverse(node=>{
+    const amount = girth[node.name];
+    if (!amount) return;
+    node.scale.x *= 1 + build*amount;
+    node.scale.z *= 1 + build*amount*(node.name==="jersey" ? 1.18 : 1);
+  });
+  for (const arm of [rig.leftArm,rig.rightArm]) arm.position.x *= 1+.94*build;
+  for (const leg of [rig.leftLeg,rig.rightLeg]) leg.position.x *= 1+.68*build;
 
   // Only explicitly selected custom meshes override the football rig.
   const modelUrl = resolvePlayerModelUrl(player);
   try {
     const skinned = modelUrl === DEFAULT_PLAYER_MODEL ? null : cloneSkinnedPlayer(modelUrl);
     if (skinned) {
+      skinned.root.scale.x *= wide;
+      skinned.root.scale.z *= wide;
       attachSkinnedBody(group, bodyRoot, skinned, player, kit, shirtMap, bootCol);
     } else {
       bodyRoot.visible = true;

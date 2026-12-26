@@ -1,6 +1,5 @@
-import type { AppearanceData } from "../data/schema";
+import { hairStyles as styles, type AppearanceData } from "../data/schema";
 
-const styles = ["short", "fade", "swept", "waves", "curl", "coils", "long", "bun", "buzz", "mohawk", "bald"] as const;
 const beards = ["none", "stubble", "full"] as const;
 
 export function appearanceFields(a: AppearanceData = {}): string {

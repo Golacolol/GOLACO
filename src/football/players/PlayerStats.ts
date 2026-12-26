@@ -650,18 +650,20 @@ export function bodyTypeFromPhysical(
 
 /**
  * Continuous XZ girth for the procedural mesh.
- * Prefer BMI when both height and weight exist; otherwise body-type buckets.
+ * Use a reference height when only weight is known.
  */
 export function bodyWidthFromPhysical(
   heightCm?: number,
   weightKg?: number,
   bodyType?: "lean" | "standard" | "stocky" | string,
 ): number {
-  if (weightKg != null && Number.isFinite(weightKg) && heightCm != null && heightCm > 0) {
-    const bmi = weightKg / (heightCm / 100) ** 2;
-    // ~20 → lean (0.9), ~23 → standard (1.0), ~27 → stocky (1.12)
-    const t = (bmi - 20) / 7;
-    return clamp(0.9 + t * 0.22, 0.86, 1.14);
+  if (weightKg != null && Number.isFinite(weightKg)) {
+    // Soft limits keep the whole editor range responsive. Allow a little
+    // more breadth above the reference weight than below it.
+    const height = heightCm && Number.isFinite(heightCm) && heightCm > 0 ? heightCm : 180;
+    const delta = weightKg / (height/100)**2 - 23.4;
+    const limit = delta < 0 ? .17 : .31;
+    return 1 + limit*Math.tanh(delta*.026/limit);
   }
   const type = bodyType ?? bodyTypeFromPhysical(heightCm, weightKg);
   if (type === "stocky") return 1.1;
@@ -680,14 +682,15 @@ export function applyPhysicalToAppearance<T extends {
   weightKg?: number | null,
 ): T {
   const next = { ...appearance };
-  const h = heightCm == null || !Number.isFinite(heightCm) ? undefined : heightCm;
+  const h = heightCm == null || !Number.isFinite(heightCm) || heightCm<=0 ? undefined : heightCm;
   const w = weightKg == null || !Number.isFinite(weightKg) ? undefined : weightKg;
   if (h != null) next.heightScale = heightScaleFromCm(h);
   if (w != null || h != null) {
     // Weight drives build when present; height-only only fills a missing bodyType.
-    if (w != null) next.bodyType = bodyTypeFromPhysical(h, w);
+    const reference = h ?? (next.heightScale ? 165+(next.heightScale-.92)*175 : 180);
+    if (w != null) next.bodyType = bodyTypeFromPhysical(reference, w);
     else if (next.bodyType == null) next.bodyType = bodyTypeFromPhysical(h, w);
-    next.bodyWidth = bodyWidthFromPhysical(h, w, next.bodyType as string | undefined);
+    next.bodyWidth = bodyWidthFromPhysical(reference, w, next.bodyType as string | undefined);
   }
   return next;
 }

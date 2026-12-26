@@ -10,6 +10,10 @@ export function kickTechnique(a: PlayerAttributes) {
   return {
     drive: contrast(a.shotPower - a.finishing),
     delivery: contrast(a.longPassing - a.passing),
+    // Quick distributors exchange passes with less hip rotation. A
+    // long-range specialist loads the leg through a wider arc.
+    exchange: contrast((a.passing+a.control+a.vision)/3 - a.longPassing),
+    windup: contrast((a.longShots+a.shotPower)/2 - (a.control+a.finishing)/2),
     placement: contrast((a.control+a.composure)/2 - a.shotPower),
   };
 }
@@ -52,7 +56,8 @@ export function prepareKick(p:Player, ball:{x:number;z:number}, dx:number, dz:nu
   const side=right ? 1 : -1;
   const turn=(dx*Math.cos(p.facing)-dz*Math.sin(p.facing))/Math.max(.001,Math.hypot(dx,dz));
   const a=p.attrs;
-  const time=.32-.1*stat01(a.agility??a.control??p.overall)-.07*stat01(a.balance??a.strength??p.overall)+.06*(1-p.energy.value);
+  const signature=shot ? p.technique.windup : -p.technique.exchange;
+  const time=.32+.032*signature+.035*Math.max(0,turn*side)-.1*stat01(a.agility??a.control??p.overall)-.07*stat01(a.balance??a.strength??p.overall)+.06*(1-p.energy.value);
   const prior=prev && prev.shot===shot && prev.right===right ? prev.load : 0;
   const load=clamp(prior+dt/time,0,1);
   p.kickPreparation={right,shot,turn,load,across:side*(shot?.17:.13)+.05*turn};
@@ -108,7 +113,18 @@ export function strikeSetup(p: Player, ball: {x:number;z:number;vx?:number;vz?:n
   const stretch=clamp((Math.abs(across-side*.16)-.19)/.37,0,1);
   const rush=clamp((p.speed-4)/5,0,1)*(1-set);
   const transfer=prep && !firstTime && prep.right!==right ? prep.load : 0;
-  const contact=clamp(.26*closed+.23*stretch+.24*incoming+.18*rush+.3*transfer,0,1);
+  // Freeze the approach relative to the striking hip. A ball tucked
+  // under that hip leaves less space to swing out towards the same side.
+  const tucked=clamp((.19-side*across)/.42,0,1);
+  const jammed=clamp(side*turn,0,1)*tucked;
+  const opening=clamp(-side*turn,0,1)*(1-closed);
+  const weakSide=!!p.preferredFoot && (p.preferredFoot==="R")!==right;
+  const freedom=clamp(1-.52*jammed-.36*closed-.32*stretch-.25*wrongPlant-
+    (weakSide ? .26*(1-skill*.65) : 0)+.12*set,0,1);
+  const signature=shot ? p.technique.windup : kind==="short" || kind==="through"
+    ? -p.technique.exchange : p.technique.delivery;
+  const sweep=opening*freedom;
+  const contact=clamp(.17*jammed*(1-set)+.26*closed+.23*stretch+.24*incoming+.18*rush+.3*transfer,0,1);
   // A shot across a recently planted step still needs a weight transfer
   // even when the feet have stopped. Preparing the strike buys time.
   const residual = Math.abs(p.carryX*nz-p.carryZ*nx) + Math.max(0,-p.carryX*nx-p.carryZ*nz);
@@ -118,19 +134,20 @@ export function strikeSetup(p: Player, ball: {x:number;z:number;vx?:number;vz?:n
     .13*(1-p.energy.value)+pressure*(1-stat01(a.composure??p.overall))*.18,0,1);
   const difficulty=strain*(1-.45*skill);
   const weak=weakFootCost(p,right,shot,pressure,execution);
-  const plantSide=-side*.15;
+  const plantSide=-side*(.15+.024*sweep+.016*jammed);
   const lead=clamp(forward*.26+.045*set,.025,.22);
   const planted=support?.foot===-side && support.load>.5 && p.distTo(support.x,support.z)<.34;
   // Compact side-foot releases and full instep swings have different
   // follow-throughs. The same contact quality controls delivered spin.
   const quality=clamp(.54*skill+.26*stat01(a.control??p.overall)+.2*balance-.55*strain-weak,0,1);
-  const backlift=clamp(1-.3*closed-.23*incoming-.18*rush+.09*set,.48,1.09);
-  return {right,turn,forward,across,skill,strain,placed,quality,backlift,firstTime,
+  const backlift=clamp((1-.3*closed-.23*incoming-.18*rush+.09*set)*
+    (.82+.18*freedom+.12*signature*(firstTime ? .35 : 1)),.46,1.18);
+  return {right,turn,forward,across,skill,strain,placed,quality,backlift,firstTime,freedom,sweep,signature,
     plantX:planted ? support.x : p.x+fz*plantSide+fx*lead,
     plantZ:planted ? support.z : p.z-fx*plantSide+fz*lead,
     // First-time shots already account for weak-foot contact in TimedStrike.
     cost:(firstTime && shot ? 0 : weak)+difficulty*(shot?.16:.13),
-    recovery:clamp(1+.24*strain+.36*weak+.12*(.7-agility)+.09*(.7-skill),.91,1.35)};
+    recovery:clamp(1+.045*signature*(firstTime ? .35 : 1)+.24*strain+.36*weak+.12*(.7-agility)+.09*(.7-skill),.91,1.35)};
 }
 
 export type StrikeSetup = ReturnType<typeof strikeSetup> & { service?: 'cross' | 'cutback', finesse?: boolean };

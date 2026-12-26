@@ -172,7 +172,7 @@ type Part = THREE.Mesh<THREE.BufferGeometry,THREE.MeshStandardMaterial>;
 const part = (root:THREE.Object3D,name:string)=>root.getObjectByName(name) as Part;
 
 function bend(upper:THREE.Object3D, lower:THREE.Object3D, shape:THREE.BufferGeometry,
-              material:THREE.Material, name:string) {
+              material:THREE.Material, name:string, width:number) {
   // Child bones inherit the existing animation pivots, so there is only one
   // source of pose data. Blend continuously through the elbow or kneecap.
   const a = new THREE.Bone(), b = new THREE.Bone();
@@ -183,6 +183,11 @@ function bend(upper:THREE.Object3D, lower:THREE.Object3D, shape:THREE.BufferGeom
   upper.add(skin);
   upper.updateWorldMatrix(true,true);
   skin.bind(new THREE.Skeleton([a,b]),skin.matrixWorld);
+  // The studio replaces the separate muscle meshes with blended skin.
+  // Apply girth to the skin bones only, leaving the animation pivots alone.
+  a.scale.set(width,1,width);
+  const taper = 1+(width-1)*.55;
+  b.scale.set(taper,1,taper);
   skin.frustumCulled=false;
   return skin;
 }
@@ -316,7 +321,6 @@ export function applyStudioFigure(rig:PlayerRig,name:string,kit:TeamKit,athlete=
   for (const arm of [rig.leftArm,rig.rightArm]) {
     const fore=part(arm,"forearm").parent!;
     const upper=part(arm,"upperArm");
-    arm.position.set(Math.sign(arm.position.x)*.198,.469,-.006);
     part(arm,"sleeve").geometry=shapes.sleeve;
     part(arm,"cuff").geometry=shapes.cuff;
     const glove=part(fore,"glove");
@@ -330,7 +334,7 @@ export function applyStudioFigure(rig:PlayerRig,name:string,kit:TeamKit,athlete=
     upper.removeFromParent();
     const anatomicalArm=athlete && !glove && upper.material===faceMesh.material;
     if(anatomicalArm) hand.removeFromParent();
-    const skin = bend(arm,fore,anatomicalArm?shapes.anatomy.arms[Number(arm.position.x>0)]:shapes.arm,upper.material,"armSkin");
+    const skin = bend(arm,fore,anatomicalArm?shapes.anatomy.arms[Number(arm.position.x>0)]:shapes.arm,upper.material,"armSkin",upper.scale.x);
     if (anatomicalArm) parts.push(distantPart(skin,"arm",arm.position.x<0));
   }
   for (const leg of [rig.leftLeg,rig.rightLeg]) {
@@ -340,7 +344,7 @@ export function applyStudioFigure(rig:PlayerRig,name:string,kit:TeamKit,athlete=
     part(calf,"sock").geometry=shapes.sock;
     part(calf,"knee").removeFromParent();
     thigh.removeFromParent();
-    bend(leg,calf,athlete?shapes.anatomy.legs[Number(leg.position.x>0)]:shapes.leg,thigh.material,"legSkin");
+    bend(leg,calf,athlete?shapes.anatomy.legs[Number(leg.position.x>0)]:shapes.leg,thigh.material,"legSkin",thigh.scale.x);
     leg.rotation.y=Math.sign(leg.position.x)*.105;
   }
 }

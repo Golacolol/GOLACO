@@ -161,6 +161,7 @@ export class KitPanelPreview {
         slot: sp.player.primaryPosition,
         side,
         preferredFoot: sp.player.preferredFoot,
+        weightKg: sp.player.weightKg,
         attrs: sp.attrs,
         overall: sp.overall,
         appearance,
