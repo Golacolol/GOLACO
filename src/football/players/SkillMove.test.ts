@@ -1,3 +1,4 @@
+import { finishingPoise, reboundFinish, sellFinish } from "../ai/Finishing";
 import { roundKeeper, finishPressure } from "../ai/KeeperDuel";
 import { expect, it } from "vitest";
 import { Ball } from "../ball/Ball";
@@ -271,4 +272,48 @@ it("leaves the AI free to pass if cover is arriving in the exit lane",()=>{
   cover.vz=-4;
   advanceSkill(p,b,1/60,.2,undefined,marker,[marker,cover]);
   expect(p.skillMove?.kind).toBe("stepover");
+});
+
+it("composure limits finishing error while a rushed turn increases it",()=>{
+  const calm=setup(92).p, nervous=setup(40).p;
+  expect(finishingPoise(calm,1,0,0)).toBe(1);
+  expect(finishingPoise(calm,.8,.8,.3)).toBeLessThan(finishingPoise(nervous,.8,.8,.3));
+  expect(finishingPoise(nervous,.4,.8,.7)).toBeGreaterThan(finishingPoise(nervous,.9,.8,.1));
+});
+
+it.each([-1,1])("reads a rebound on the free foot at end %i",dir=>{
+  const {p,b}=setup(92);
+  p.attackSign=dir;
+  p.x=p.oppGoalX()-6*dir;
+  p.facing=dir*Math.PI/2;
+  Object.assign(b,{x:p.x+.42*dir,z:-.15*dir,vx:-6*dir,y:.15});
+  expect(reboundFinish(p,b,.02,.1)).toBeUndefined();
+  expect(reboundFinish(p,b,.12,.1)).toBeDefined();
+  p.facing*=-1;
+  expect(reboundFinish(p,b,.4,.1)).toBeUndefined();
+  p.facing*=-1;
+  b.z=.95;
+  expect(reboundFinish(p,b,.4,.1)).toBeUndefined();
+  b.z=0;
+  Object.assign(p.attrs,{reactions:30,attackingAwareness:30,finishing:35,composure:30});
+  expect(reboundFinish(p,b,.12,.1)).toBeUndefined();
+});
+
+it.each([-1,1])("sells a covered finish only with space for the exit at end %i",dir=>{
+  const {p,b}=setup(90),k=setup().p,q=setup().p;
+  p.attackSign=dir;
+  p.x=p.oppGoalX()-10*dir;
+  p.facing=dir*Math.PI/2;
+  b.x=p.x+.43*dir; b.z=0;
+  k.x=p.x+dir*5;
+  q.x=p.x+dir; q.z=dir*1.55;
+  expect(sellFinish(p,b,k,[q],.1,.4)).toBeUndefined();
+  k.z=2.4;
+  expect(sellFinish(p,b,k,[],.1,.4)).toBeUndefined();
+  k.z=0;
+  expect(sellFinish(p,b,k,[],.1,.1)).toBeUndefined();
+  const move=sellFinish(p,b,k,[],.1,.4);
+  expect(move?.kind).toBe("fakeShot");
+  expect(move!.exitZ*dir).toBeGreaterThan(.5);
+  expect(p.hasBall).toBe(true);
 });

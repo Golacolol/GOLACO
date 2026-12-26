@@ -1,3 +1,4 @@
+import { finishingPoise, reboundFinish, sellFinish } from "./ai/Finishing";
 import { matchdaySquad } from "../data/MatchdaySquads";
 import { crossingWindow, takeOn, wingExit, wingZone } from "./ai/WingPlay";
 import { diagonalAim, switchOption } from "./ai/SwitchPlay";
@@ -2093,6 +2094,40 @@ export class Match {
     return true;
   }
 
+  /** A parry can be redirected before a trapping touch. Keep the original
+   * contact position, incoming pace and manual shot charge. */
+  private tryReboundFinish(p:Player,intent?:InputIntent):boolean {
+    const b=this.ball;
+    if (!b.parriedBy || b.lastTouchId!==b.parriedBy || b.lastTouchSide===p.side ||
+        this.offsidePassIds.has(p.id) || this.incomingShot || this.passTargetId ||
+        (this.state!==FootballState.PLAYING && this.state!==FootballState.AUTOPLAY)) return false;
+    const manual=!this.autoplay && p.side===this.userSide;
+    if (manual && (p!==this.controlled || !intent?.shoot || intent.tackle || intent.pass ||
+        intent.shootHold>=SHOT_CANCEL || this.cancelledShot)) return false;
+    if (this.autoplay && (intent?.quickPass || intent?.shootHeld)) return false;
+    const opponents=this.opponentsOf(p);
+    const keeper=opponents.find(q=>q.id===b.parriedBy && q.isGK && q.keeperReset>0);
+    if (!keeper) return false;
+    const pressure=computePressure(p,opponents).value;
+    const opening=reboundFinish(p,b,this.looseAge,pressure,manual);
+    if (!opening || !this.ballActor.tryClaim("kick",p.id)) return false;
+    const kick=Object.assign(new InputIntent(),manual ? intent : undefined,{firstTimeAge:0});
+    if (!manual) {
+      const aim=aiShotAimIntent({shooterX:b.x,shooterZ:b.z,goalX:p.oppGoalX(),
+        gkX:keeper.x,gkZ:keeper.z,gkVz:keeper.vz,keeperDown:keeper.keeperGrounded,
+        blockers:opponents,facing:p.facing});
+      kick.aimX=aim.aimX;
+      kick.aimY=aim.aimY;
+      kick.independentAim=true;
+      kick.shootHold=opening.charge*SHOT_PEAK;
+    }
+    b.parriedBy=null;
+    this.pressure=pressure;
+    this.releaseDelivery();
+    this.executeShot(p,kick,false,true,manual ? 1 : opening.alignment);
+    return true;
+  }
+
   private updatePossession(intent?:InputIntent): void {
     // Retain radius > collect radius — prevents take/drop flicker (plan Phase 2).
     const retainRadius = 2.95;
@@ -2188,6 +2223,12 @@ export class Match {
     }
     const headerWindow = aerial && this.incomingAerial && !this.incomingShot &&
       this.ball.vy < 0 && this.ball.y >= 1.35 && this.ball.y <= 2.65;
+    // A fast spill can be struck even when it cannot be trapped. Resolve
+    // the contest once so a failed attempt does not reroll the duel.
+    const spill=!aerial && !!this.ball.parriedBy && this.ball.parriedBy===this.ball.lastTouchId &&
+      !this.incomingShot && !this.passTargetId && this.ball.y<=.68 && speed<15;
+    const winner=spill ? this.contestForBall() : null;
+    if (winner && this.tryReboundFinish(winner,intent)) return;
     if (tooFastToTrap && !headerWindow) return;
     const holdForControl = openLoft && this.ball.y >= 1.35 && receiver.jumpTimer <= 0;
     const challengers = this.aerialChallengers(holdForControl ? receiver : null);
@@ -2202,7 +2243,7 @@ export class Match {
             this.tuning.headerTimingMultiplier,
           )
         : null;
-    const contest = aerial ? duel?.winner : this.contestForBall();
+    const contest = aerial ? duel?.winner : spill ? winner : this.contestForBall();
     if (!contest) return;
     if (!aerial || speed < 22 + (contest.attrs.jumping ?? contest.attrs.heading ?? 50) * .06) {
       const wasAerial = aerial || this.incomingAerial;
@@ -3620,6 +3661,13 @@ export class Match {
       action="SHOT";
       passTarget=null;
     }
+    if (!takeOpening && !boxPass && oppGkEarly && inBox && shooting && !quickReturn &&
+        sellFinish(passer,this.ball,oppGkEarly,this.opponentsOf(passer),this.pressure,this.possessionTime)) {
+      passer.runTargetX=passer.x+passer.skillMove!.exitX*3;
+      passer.runTargetZ=passer.z+passer.skillMove!.exitZ*3;
+      this.lastDecision={...decision,action:"RUN"};
+      return;
+    }
     if (!takeOpening && !boxPass && oppGkEarly && (shooting || action==="RUN") && inBox &&
         this.possessionTime>.18 && roundKeeper(passer,this.ball,oppGkEarly,this.opponentsOf(passer),this.pressure)) {
       action="RUN";
@@ -3704,7 +3752,9 @@ export class Match {
               : isStriker(passer)
                 ? 0.48
                 : 0.72;
-      if (!takeOpening && this.possessionTime < minShotHold && !boxMustFinish && !mustTakeChance) {
+      const settle=inBox && action==="SHOT" ? .18*(1-aiAim.bodyAlignment)+
+        .12*(.7-stat01(passer.attrs.composure))+.08*passer.stumbleWeight : 0;
+      if (!takeOpening && this.possessionTime < minShotHold+settle && !boxMustFinish && !mustTakeChance) {
         if (passTarget && decision.scores.passScore >= 0.28) action = "PASS";
         else {
           action = decision.scores.runScore >= 0.1 ? "RUN" : "HOLD";
@@ -4359,6 +4409,11 @@ export class Match {
     }
     result.dx *= this.tuningForSide(passer.side).shotErrorMultiplier / Math.max(0.55, touchScale);
     result.dy *= this.tuningForSide(passer.side).shotErrorMultiplier / Math.max(0.55, touchScale);
+    if (setup && distGoal<18 && !longShot) {
+      const poise=finishingPoise(passer,alignment,shotPressure,setup.strain);
+      result.dx*=poise;
+      result.dy*=poise;
+    }
     if (alignment < facingKickFloor("shot")) {
       result.dx *= 1.45;
       result.dy += 0.55;

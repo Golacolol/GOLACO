@@ -1633,3 +1633,17 @@ describe("second saves from the turf",()=>{
     expect(Math.abs(ready-rise(30,3))).toBeLessThanOrEqual(1/30);
   });
 });
+
+it.each(["home","away"] as const)("reads a fake shot without predicting its exit at the %s end",side=>{
+  function shade(rating:number,exit:number,age:number){
+    const k=gk(side,{gkPositioning:rating,gkReflexes:rating,composure:rating}),dir=k.attackSign;
+    k.x=k.ownGoalX()+dir*4;
+    const nine=outfield("nine",side==="home"?"away":"home",k.x+5*dir,0,"ST");
+    nine.skillMove={kind:"fakeShot",foot:1,age,duration:.4,fx:-dir,fz:0,exitX:0,exitZ:exit,quality:.86,automatic:true};
+    const b=Object.assign(new Ball(),{ownerId:nine.id,lastTouchSide:nine.side,x:nine.x,z:0});
+    return goalkeeperTarget(k,b,1,{opponents:[nine],exposed:true}).z*dir;
+  }
+  expect(shade(45,1,.12)).toBeGreaterThan(shade(95,1,.12));
+  expect(shade(45,-1,.12)).toBeCloseTo(shade(45,1,.12));
+  expect(shade(95,1,.36)).toBeCloseTo(0);
+});

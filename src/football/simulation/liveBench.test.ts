@@ -2170,6 +2170,86 @@ describe("watching a live fixture", () => {
     } finally { match.dispose(); }
   });
 
+  it.each(["home","away"] as const)("hits a fast %s parry first time only after reading the rebound",async side=>{
+    const m=await watchFixture();
+    try {
+      m.startPlay();
+      m["clearOwner"]();
+      m["releaseDelivery"]();
+      m.autoplay=true;
+      m.state=FootballState.AUTOPLAY;
+      const p=m[side].players[9],k=m[side==="home"?"away":"home"].gk();
+      const s=p.attackSign;
+      for(const q of m.allPlayers()) q.x=0;
+      Object.assign(p,{x:p.oppGoalX()-6*s,z:0,vx:0,vz:0,facing:s*Math.PI/2,
+        attrs:{...p.attrs,finishing:94,control:95,reactions:95,attackingAwareness:92,composure:92}});
+      Object.assign(k,{x:p.oppGoalX()-s,z:2,keeperReset:1,getUpTimer:.3,getUpDuration:.4});
+      Object.assign(m.ball,{x:p.x+.45*s,z:0,y:.18,vx:-11*s,vz:0,vy:0,ownerId:null,
+        lastTouchId:k.id,lastTouchSide:k.side,parriedBy:k.id});
+      m["looseAge"]=.02;
+      m["updatePossession"]();
+      expect(m.stats.shots).toBe(0);
+      m["looseAge"]=.22;
+      m["updatePossession"]();
+      expect(m.stats.shots).toBe(1);
+      expect(m.ball.lastTouchId).toBe(p.id);
+      expect(m.ball.parriedBy).toBeNull();
+      expect(m.ball.vx*s).toBeGreaterThan(0);
+      expect(m.ball.vz).toBeLessThan(0);
+      expect(p.strikeSetup?.firstTime).toBe(true);
+      expect(m.possessing).toBeNull();
+    }finally{m.dispose();}
+  });
+
+  it("leaves manual rebounds to the user and respects the selected shooting side",async()=>{
+    const m=await watchFixture();
+    try{
+      m.startPlay();
+      m["clearOwner"]();
+      m.autoplay=false;
+      m.state=FootballState.PLAYING;
+      const p=m.userTeam().players[9], s=p.attackSign;
+      m.controlled=p;
+      const k=(p.side==="home"?m.away:m.home).gk();
+      for(const q of m.allPlayers()) q.x=0;
+      Object.assign(p,{x:p.oppGoalX()-7*s,z:0,facing:s*Math.PI/2,vx:0,vz:0});
+      Object.assign(k,{x:p.oppGoalX()-s,z:2,keeperReset:1});
+      Object.assign(m.ball,{x:p.x+.4*s,z:0,y:.13,vx:-11*s,vz:0,vy:0,ownerId:null,
+        lastTouchId:k.id,lastTouchSide:k.side,parriedBy:k.id});
+      m["looseAge"]=.25;
+      const intent=new InputIntent();
+      m["updatePossession"](intent);
+      expect(m.stats.shots).toBe(0);
+      Object.assign(intent,{shoot:true,shootHold:.4,independentAim:true,aimX:1,aimY:0});
+      m["updatePossession"](intent);
+      expect(m.stats.shots).toBe(1);
+      expect(m.ball.vz).toBeGreaterThan(0);
+    }finally{m.dispose();}
+  });
+
+  it("sells the shot to a square keeper in simulation and keeps the ball live",async()=>{
+    const m=await watchFixture();
+    try{
+      m.startPlay();
+      m["clearOwner"]();
+      m.state=FootballState.AUTOPLAY;
+      m.autoplay=true;
+      const p=m.home.players.find(q=>q.position==="ST")!,k=m.away.gk(),s=p.attackSign;
+      for(const q of m.allPlayers()) q.x=0;
+      Object.assign(p,{x:p.oppGoalX()-9*s,z:0,vx:0,vz:0,facing:s*Math.PI/2,
+        attrs:{...p.attrs,finishing:92,dribbling:90,composure:94,control:90}});
+      Object.assign(k,{x:p.x+4*s,z:0,vx:0,vz:0});
+      Object.assign(m.ball,{x:p.x+.45*s,z:0,y:.12,vx:0,vz:0,vy:0});
+      m["takePossession"](p);
+      p.firstTouchTimer=0;
+      m.possessionTime=.45;
+      m["thinkAttack"](p,.2);
+      expect(p.skillMove?.kind).toBe("fakeShot");
+      expect(m.stats.shots).toBe(0);
+      expect(m.ball.ownerId).toBe(p.id);
+    }finally{m.dispose();}
+  });
+
   it.each(["home","away"] as const)("recovers a rolling rebound after the %s keeper touched it", async side => {
     const match = await watchFixture();
     try {

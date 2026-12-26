@@ -1,0 +1,63 @@
+import { clamp, stat01 } from "../../core/math";
+import type { Ball } from "../ball/Ball";
+import { bodyAlignment } from "../ball/BodyMechanics";
+import type { Player } from "../players/Player";
+import { kickingRight } from "../players/KickTechnique";
+import { startSkill } from "../players/SkillMove";
+
+/** How well the striker keeps a chosen line under pressure. A planted
+ * support foot helps, but a cross-body strike on the run still costs time. */
+export function finishingPoise(p:Player,alignment:number,pressure:number,strain:number) {
+  const a=p.attrs;
+  const calm=stat01(.48*a.composure+.24*a.finishing+.18*(a.balance??a.strength)+.1*a.control);
+  const stress=clamp(.55*pressure+.45*strain+.32*(1-alignment)+.2*(1-p.energy.value),0,1);
+  return clamp(1+stress*(.57-.84*calm)+.12*strain,.84,1.65);
+}
+
+/** Assess the actual loose contact before trapping the ball changes its speed. */
+export function reboundFinish(p:Player,b:Ball,age:number,pressure:number,manual=false) {
+  const dx=p.oppGoalX()-p.x, depth=dx*p.attackSign;
+  if (depth<.45 || depth>11 || Math.abs(p.z)>Math.min(7,depth+1.5) || b.y>.68 ||
+      p.isGK || p.prone || p.sliding || p.slideRecoverTimer || p.getUpTimer || p.kickTimer ||
+      p.ballControlLockout || p.jumpTimer || p.bodyTouch || p.stumble || p.skillMove) return;
+  const a=p.attrs;
+  const instinct=stat01(.32*(a.reactions??a.composure)+.28*a.finishing+
+    .2*(a.attackingAwareness??a.vision)+.2*a.composure);
+  const alignment=bodyAlignment(p.facing,dx,-p.z);
+  const gap=p.distTo(b.x,b.z);
+  const forward=(b.x-p.x)*Math.sin(p.facing)+(b.z-p.z)*Math.cos(p.facing);
+  if (gap>.65+.33*instinct || forward<-.08 || alignment<.78-.23*instinct) return;
+  const right=kickingRight(p,b,dx,-p.z,true);
+  const weak=p.preferredFoot && (p.preferredFoot==="R")!==right;
+  const support=p.plant??p.stride.support;
+  const loaded=support?.foot===(right?1:-1) ? support.load : 0;
+  const across=Math.abs((b.vz-p.vz)*Math.sin(p.facing)-(b.vx-p.vx)*Math.cos(p.facing));
+  const difficulty=.22*pressure+.16*loaded+.19*clamp(across/12,0,1)+
+    .18*clamp((b.y-.2)/.5,0,1)+(weak ? .12 : 0)+.15*(1-p.energy.value);
+  const delay=.24-.18*instinct+.14*(1-alignment)+.18*difficulty;
+  // A user can force an awkward contact. The AI can opt to settle instead.
+  if (age<delay || (!manual && instinct+.35*alignment-difficulty<.66)) return;
+  return {alignment,charge:clamp(.25+.014*depth+.05*difficulty,.25,.43)};
+}
+
+/** Sell a shot only when the keeper is square and there is a safe exit.
+ * The normal skill animation and touch remain interruptible throughout. */
+export function sellFinish(p:Player,b:Ball,k:Player,opponents:Player[],pressure:number,age:number) {
+  const dir=p.attackSign, depth=(p.oppGoalX()-p.x)*dir, gap=(k.x-p.x)*dir;
+  if (depth<6 || depth>14 || gap<3.2 || gap>6.8 || Math.abs(p.z)>5 ||
+      age<.22 || age>.95 || pressure>.48 || k.keeperGrounded || k.sentOff ||
+      Math.abs(k.vz)>2 || k.vx*dir< -3 || p.windUp || p.passWindUp ||
+      Math.abs(k.z-p.z*(1-gap/depth))>.74 || bodyAlignment(p.facing,dir*depth,-p.z)<.87) return;
+  const a=p.attrs;
+  const disguise=stat01(.33*a.composure+.26*a.control+.23*a.dribbling+.18*a.finishing);
+  if (disguise<.7 || p.energy.value<.35) return;
+  // Mirror the foot used by startSkill so the touch goes opposite the fake.
+  const across=(b.x-p.x)*Math.cos(p.facing)-(b.z-p.z)*Math.sin(p.facing);
+  const side=dir*(Math.abs(across)>.13 ? Math.sign(across) : p.preferredFoot==="L" ? -1 : 1);
+  if (opponents.some(q=>!q.isGK && !q.sentOff && !q.prone &&
+      Math.hypot(q.x+.35*q.vx-p.x-dir,q.z+.35*q.vz-p.z-1.55*side)<2.35)) return;
+  const move=startSkill(p,b,.65*dir,side,pressure,true,"fakeShot");
+  if (!move) return;
+  move.quality=clamp(.65*move.quality+.35*disguise,0,1);
+  return move;
+}

@@ -291,10 +291,12 @@ function strikePose(p,r,kind,effort,progress,loading){
   const follow=loading ? 0 : fr.smoothstep(t,0,setup?.firstTime ? .25 : .34)*(1-fr.smoothstep(t,.44,.96))
   const wind=loading ? effort*(prep ? .64+.36*transfer : 1) : 0
   const mix=(a,b)=>fr.lerp(a,b,weight)
-  const push=(pass ? .19 : loft ? .49 : .68)*(.45+.55*effort)*arc
+  // A reaction finish redirects pace with a short swing and a braced chest.
+  const snap=kind==='shot' && setup?.firstTime ? 1-strain*.55 : 0
+  const push=(pass ? .19 : loft ? .49 : .68)*(.45+.55*effort)*arc*(1-.26*snap)
   const lean=(square ? .19 : loft?-.07:pass?.10:.14+.12*effort)+.035*style-.025*weak+.07*transfer-.09*strain
   const twist=turn*(.18+.25*follow)+side*((pass?.21:.38)*wind*arc-(.08+push*.55+.13*sweep)*follow+.055*weak)
-  r.torso.rotation.x=mix(r.torso.rotation.x,lean)
+  r.torso.rotation.x=mix(r.torso.rotation.x,lean+.12*snap*follow)
   r.torso.rotation.y=mix(r.torso.rotation.y,twist)
   r.torso.rotation.z=mix(r.torso.rotation.z,side*(.09+.06*effort))
   r.head.rotation.x=mix(r.head.rotation.x,.12-lean-.17*follow)
@@ -591,6 +593,12 @@ function skillPose(p,r,dt,m){
   r.torso.rotation.x+=drag?.23*load:.09*push
   r.head.rotation.z+=lean*.65
   r.head.rotation.y-=side*.2*load
+  if(fake){
+    // Show the strike with the eyes and opposite arm, then check the swing.
+    r.head.rotation.y+=side*(.26+.29*m.quality)*load
+    r.torso.rotation.x+=.13*load-.08*push
+    r[side>0?'leftArm':'rightArm'].rotation.z-=side*.45*load*m.quality
+  }
   for(const name of ['left','right']){
     const sign=name==='right'?1:-1
     const leg=r[name+'Leg'],calf=r[name+'Calf'],foot=ankle(calf)

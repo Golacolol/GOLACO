@@ -1,3 +1,4 @@
+import { skillPhase } from "../players/SkillMove";
 import { reboundRace, sightDelay, strikerTouch } from "./KeeperRead";
 import { advanceClaimJump, claimBallHeight, crossContact, readCross, startClaimJump } from "./KeeperCross";
 import { sweepPoint, type SweepPass } from "./KeeperSweep";
@@ -203,6 +204,19 @@ export function goalkeeperTarget(gk: Player, ball: Ball, reactionMul = 1, opts?:
   if (opponentBall && liveDepth < 30) {
     const owner=opts?.opponents?.find(p=>p.id===ball.ownerId);
     const move=owner?.skillMove;
+    // Read the raised boot and shoulder, never the intended exit. A
+    // composed keeper can hold the centre or recover before the real strike.
+    if (move?.kind==="fakeShot" && liveDepth<16 && liveDepth>keeperDepth+.7 && distBall<9) {
+      const phase=skillPhase(move);
+      const read=.45*positioning+.3*reflexes+.25*gk.attrs.composure/100;
+      const load=Math.sin(Math.PI*clamp((phase-.06)/(.8-.29*read),0,1));
+      const bite=load*clamp(1.3*move.quality-.88*read,0,1);
+      if (bite>.025) {
+        const stand=keeperAngleStand(ball.x,ball.z,goalX,gk.attackSign,clamp(keeperDepth,.7,liveDepth-.6));
+        return {x:stand.x,z:clamp(stand.z-move.foot*move.fx*bite*1.45,-3.45,3.45),
+          rush:false,setStep:.78+.16*read};
+      }
+    }
     if (move?.roundSide && liveDepth<17 && distBall<6 && liveDepth>keeperDepth+.45) {
       // Read the shoulder before the ball moves. Better keepers stay balanced
       // longer and recover sooner once the exit becomes clear.
