@@ -61,6 +61,7 @@ import {
 } from "./ai/PassingAI";
 import { tickStillPossession } from "./ai/StillPossession";
 import { updateTeamAI } from "./ai/TeamAI";
+import { goalThreat } from "./ai/GoalCover";
 import { looseBallRead } from "./players/LooseBallRead";
 import { clearanceContact, rescueWindow, shotBlock } from "./players/EmergencyDefence";
 import { watchBall, challengeStep, slideLine } from "./players/DefensiveFootwork";
@@ -2250,25 +2251,43 @@ export class Match {
         (!parry && (last.isGK || this.longPassLanding || this.incomingAerial || this.passTargetId || Math.abs(b.z)>9))) return false;
     const threats = this.opponentsOf(keeper).filter(p => !p.sentOff && !p.isGK &&
       !this.offsidePassIds.has(p.id) && p.distTo(b.x,b.z) < 4.6);
-    if (!threats.length) return false;
+    const emergency=Math.abs(b.x-keeper.ownGoalX())<=5.5 && !!goalThreat(b,keeper.ownGoalX(),keeper.attackSign);
+    if (!threats.length && !emergency) return false;
     const defender = this.allPlayers().filter(p => p.side === keeper.side && !p.isGK && !p.sentOff &&
       !p.prone && !p.getUpTimer && !p.pokeTimer && !p.jumpTimer &&
       !p.sliding && p.slideRecoverTimer <= 0 && p.kickTimer <= 0 && p.ballControlLockout <= 0 &&
       (this.autoplay || p !== this.controlled) &&
-      p.distTo(b.x,b.z) < .72 + .32 * stat01(p.attrs.defending))
-      .sort((a,c) => a.distTo(b.x,b.z) - c.distTo(b.x,b.z))[0];
+      p.distTo(b.x,b.z)<1.1)
+      .map(p=>{
+        const gap=p.distTo(b.x,b.z);
+        const read=looseBallRead(p,b,this.looseAge);
+        const step=challengeStep(p,b);
+        // A planted boot can jab a close spill. Reaching further requires
+        // sight of the ball and time to turn onto the supporting leg.
+        const extension=clamp((this.looseAge-.04)/(.23-.1*step.skill),0,1);
+        const reach=.42+extension*(.03+.24*stat01(p.attrs.defending)+.21*step.ready+.2*read.ready);
+        return {p,gap,reach,delay:read.delay,cost:gap+.25*step.strain+.32*read.delay};
+      })
+      .filter(c=>c.gap<=c.reach && (c.delay<=0 || c.gap<.42))
+      .sort((a,c)=>a.cost-c.cost)[0]?.p;
     if (!defender || threats.some(p => p.distTo(b.x,b.z) + .12 < defender.distTo(b.x,b.z)) ||
         !this.ballActor.tryClaim("kick",defender.id)) return false;
+    const pressure = 1-Math.min(4.6,...threats.map(p=>p.distTo(b.x,b.z)))/4.6;
+    this.clearWide(defender,pressure);
+    return true;
+  }
+
+  private clearWide(defender:Player,pressure:number): void {
+    const b=this.ball;
     const wide = Math.sign(b.z || b.vz || defender.z || 1);
     this.releaseDelivery();
     this.recordOffsidePhase(defender);
     // If the nearest flank is blocked, lift the clearance up the channel.
     // Both paths take the ball away from the goal and never across its face.
     const lane = (forward:number,out:number) => passingLaneQuality(defender,
-      b.x+defender.attackSign*forward,b.z+wide*out,this.opponentsOf(keeper),.4);
+      b.x+defender.attackSign*forward,b.z+wide*out,this.opponentsOf(defender),.4);
     const flank = lane(6,10);
     const channel = flank < .45 && lane(12,4)>flank+.2;
-    const pressure = 1-Math.min(...threats.map(p=>p.distTo(b.x,b.z)))/4.6;
     const {setup,quality} = clearanceContact(defender,b,defender.attackSign*(channel?12:6),
       wide*(channel?4:10),pressure);
     defender.strike(.33*setup.recovery,"loft",.62+.38*quality,setup);
@@ -2277,9 +2296,10 @@ export class Match {
       wide*(channel ? 5+4*quality : 16.2+6*quality), (flank<.45 ? 5 : 3)+5*quality);
     b.lastTouchId = defender.id;
     b.lastTouchSide = defender.side;
+    b.parriedBy=null;
+    b.reboundOwnerId=null;
     this.assistCandidate = this.lastPassFrom = null;
     this.recentPassIds = [];
-    return true;
   }
 
   /** Players currently able to challenge an aerial ball. */
@@ -4969,6 +4989,18 @@ export class Match {
         this.ball.x = this.ball.prevX+dx*at;
         this.ball.z = this.ball.prevZ+dz*at;
         this.ball.y = lerp(this.ball.prevY,this.ball.y,at);
+        // Only a defender who has read a low shot and got a boot behind
+        // it can steer it away. Late contacts still ricochet in open play.
+        const depth=(this.ball.x-blocker.ownGoalX())*blocker.attackSign;
+        if (depth>=0 && depth<2.4 && contact.extend && contact.solidity>.54 &&
+            speed<13+7*contact.step.ready && blocker.ballControlLockout<=0 &&
+            (this.autoplay || blocker!==this.controlled) &&
+            goalThreat(this.ball,blocker.ownGoalX(),blocker.attackSign) &&
+            this.ballActor.tryClaim("kick",blocker.id)) {
+          this.clearWide(blocker,.8);
+          this.stats.turnovers+=1;
+          return;
+        }
         if (contact.extend || contact.recoil) {
           const step = contact.step;
           blocker.pokeDuration=blocker.pokeTimer=.26*step.recovery;

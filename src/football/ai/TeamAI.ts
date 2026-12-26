@@ -1,3 +1,4 @@
+import { coverArrival, coverLane } from "./GoalCover";
 import { farSideOffer } from "./SwitchPlay";
 import { midfieldPocket } from "./Midfield";
 import { buildUpShape, openBody } from "./BuildUp";
@@ -208,13 +209,16 @@ export function updateTeamAI(
   // Follow shots in. Once the keeper parries, one runner contests the
   // projected loose ball while a different player screens the exposed goal.
   const danger = openDefence && Math.abs(ball.x-ownGoal)<19 && Math.abs(ball.z)<18;
-  const recoveringKeeper = danger && us.some(p => p.isGK && !p.sentOff && p.keeperReset>0);
+  const keeper=openDefence ? us.find(p=>p.isGK && !p.sentOff) : undefined;
+  const recoveringKeeper = danger && keeper && keeper.keeperReset>0;
+  const bypassed = danger && keeper && liveCarrier && Math.abs(ball.z)<10 &&
+    (keeper.x-ownGoal)*attackSign>3 && (ball.x-keeper.x)*attackSign<.5;
   // A striker can carry the rebound beyond the keeper's recovery animation.
   // Keep tracking that possession even on the user's side with auto press off.
-  const rebound = recoveringKeeper || (danger && !!ball.reboundOwnerId && ball.reboundOwnerId===ball.ownerId);
+  const rebound = recoveringKeeper || bypassed || (danger && !!ball.reboundOwnerId && ball.reboundOwnerId===ball.ownerId);
   const shot = openDefence && extras?.incomingShot && (ball.vx * attackSign < -4) &&
     Math.abs(ball.x-ownGoal) < 26 && Math.abs(ball.z) < 15;
-  const canCover = (p: Player) => !p.prone && !p.isGK && !p.sentOff && !p.celebrating && !p.sliding &&
+  const canCover = (p: Player) => !p.getUpTimer && !p.prone && !p.isGK && !p.sentOff && !p.celebrating && !p.sliding &&
     p.slideRecoverTimer <= 0 && !skipIds.has(p.id);
   const nearest = (x: number, z: number, exclude?: Player, cover?: Player) => us
     .filter(p => p !== exclude && p !== cover && canCover(p) && p.distTo(x,z) < 22)
@@ -234,9 +238,29 @@ export function updateTeamAI(
     z: chaseZ+lead*(attacker?.vz??0),
   } : null);
   if (challenge) closers = [challenge];
-  const screenX = ownGoal + attackSign * (shot ? 4.2 : 1.65);
-  const screenZ = clamp((recovery?.z ?? ball.z)*.35, -2.7, 2.7);
-  const goalCover = shot || recoveringKeeper ? nearest(screenX,screenZ,pursuit?.player ?? forced[0]) : undefined;
+  // When a dribbler beats the first challenge, a different defender
+  // drops inside the next stride while the beaten player turns to recover.
+  const beaten=danger && liveCarrier && !rebound && us.find(q=>q.pressPose?.recovering &&
+    (q.x-liveCarrier.x)*attackSign>0 &&
+    q.pressPose.opponent===liveCarrier.id && !q.sentOff && q.distTo(ball.x,ball.z)<5);
+  const lane=keeper && (shot || rebound) ? coverLane(keeper,ball,!!shot,recovery?.z??ball.z) :
+    beaten && liveCarrier ? {
+      x:ownGoal+attackSign*Math.max(.85,(ball.x+.24*liveCarrier.vx-ownGoal)*attackSign-2.3),
+      z:clamp((ball.z+.24*liveCarrier.vz)*.74,-9,9),
+    } : undefined;
+  const screenX=lane?.x??ownGoal, screenZ=lane?.z??0;
+  let goalCover:Player|undefined;
+  let arrival:ReturnType<typeof coverArrival>|undefined;
+  if (lane) for (const q of us) {
+    if (!canCover(q) || q===pursuit?.player || forced.includes(q) || q.distTo(screenX,screenZ)>22) continue;
+    if (beaten && (q===beaten || closers.includes(q) ||
+        !["CB","FB","DM"].includes(classifyFootballRole(q)))) continue;
+    const estimate=coverArrival(q,ball,screenX,screenZ,looseBall ? extras?.looseAge??Infinity : Infinity);
+    if (!arrival || estimate.time<arrival.time) {
+      arrival=estimate;
+      goalCover=q;
+    }
+  }
   // The third defender protects the cut-back while the first two chase and cover.
   const runner = rebound && goalCover && pursuit ? them.filter(p=>!p.isGK && !p.sentOff &&
     p.id !== ball.ownerId && Math.abs(p.x-ownGoal)<13 && Math.abs(p.z)<9 &&
@@ -499,14 +523,21 @@ export function updateTeamAI(
       });
       continue;
     }
-    if (goalCover === p) {
+    if (goalCover === p && arrival) {
       p.desiredX = screenX;
       p.desiredZ = screenZ;
       const gap = p.distTo(screenX, screenZ);
-      movePlayer(p, dt, gap < .4 ? 0 : screenX-p.x, gap < .4 ? 0 : screenZ-p.z, gap > 2, false, {
-        ...moveEx, hasBall: false, pressure: 0,
-        facingHints: gap < 1 ? [{dirX:ball.x-p.x,dirZ:ball.z-p.z,priority:65}] : undefined,
-      });
+      const reading=arrival.delay>0;
+      const plant=gap<.18;
+      const cruise=topSpeedFromPace(p.attrs.pace,p.sprinting,false)*p.energy.speedMultiplier;
+      movePlayer(p,dt,reading ? p.vx : plant ? 0 : screenX-p.x,
+        reading ? p.vz : plant ? 0 : screenZ-p.z,reading ? p.sprinting : gap>1.45,false,{
+          ...moveEx,hasBall:false,pressure:0,
+          speedMul:reading ? clamp(p.speed/Math.max(1,cruise),0,1) :
+            (moveEx.speedMul??1)*clamp(gap*1.4,.25,1),
+          accelMul:(moveEx.accelMul??1)*(.85+.35*arrival.ready),
+          facingHints:reading || gap<2.2 ? [watchBall(p,ball)] : undefined,
+        });
       continue;
     }
     if (second?.player===p) {

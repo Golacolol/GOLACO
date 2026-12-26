@@ -2002,6 +2002,97 @@ describe("watching a live fixture", () => {
     } finally {m.dispose();}
   });
 
+  it.each(["home","away"] as const)("clears an unpressured %s parry only while it threatens goal and is within reach",async side=>{
+    const m=await watchFixture();
+    try {
+      m.startPlay();
+      m["clearOwner"]();
+      const k=m[side].gk(), p=m[side].players[3], s=k.attackSign, goal=k.ownGoalX();
+      for(const q of m.allPlayers()) q.x=0;
+      Object.assign(k,{keeperReset:1,x:goal+s*2,z:-3});
+      Object.assign(p,{x:goal+s*.65,z:1,facing:s*Math.PI/2,vx:0,vz:0});
+      Object.assign(m.ball,{x:p.x+.58*s,z:1,y:.22,vx:5*s,vy:0,vz:0,
+        ownerId:null,lastTouchId:k.id,lastTouchSide:side,parriedBy:k.id});
+      m.autoplay=true;
+      expect(m["tryReboundClearance"]()).toBe(false);
+      m.ball.vx=-5*s;
+      m.ball.vz=14;
+      expect(m["tryReboundClearance"]()).toBe(false);
+      m.ball.vz=0;
+      m["looseAge"]=0;
+      expect(m["tryReboundClearance"]()).toBe(false);
+      m["looseAge"]=.06;
+      expect(m["tryReboundClearance"]()).toBe(false);
+      m["looseAge"]=1;
+      m.controlled=p;
+      m.autoplay=false;
+      expect(m["tryReboundClearance"]()).toBe(false);
+      m.autoplay=true;
+      m["updatePossession"]();
+      expect(m.ball.lastTouchId).toBe(p.id);
+      expect(m.ball.parriedBy).toBeNull();
+      expect(m.ball.vx*s).toBeGreaterThan(0);
+      expect(m.ball.vz).toBeGreaterThan(0);
+      expect(p.strikeSetup).toBeDefined();
+    } finally {m.dispose();}
+  });
+
+  it("requires a balanced stance and time to extend for a distant rebound",async()=>{
+    const m=await watchFixture();
+    try {
+      m.startPlay();
+      m["clearOwner"]();
+      m.autoplay=true;
+      for(const q of m.allPlayers()) q.x=0;
+      const p=m.home.players[3],k=m.home.gk(),s=k.attackSign;
+      k.keeperReset=1;
+      Object.assign(p,{x:k.ownGoalX()+s*.65,z:1,vx:0,vz:0,lookYaw:0});
+      Object.assign(m.ball,{x:p.x+.8*s,z:1,y:.2,vx:-5*s,vy:0,vz:0,
+        ownerId:null,lastTouchId:k.id,lastTouchSide:k.side,parriedBy:k.id});
+      const attempt=(rating:number,facing:number,age:number)=>{
+        Object.assign(p,{facing:s*facing*Math.PI/2,attrs:{...p.attrs,defending:rating,
+          defensiveAwareness:rating,concentration:rating,reactions:rating,agility:rating,
+          balance:rating,tackling:rating,control:rating}});
+        m["looseAge"]=age;
+        return m["tryReboundClearance"]();
+      };
+      expect(attempt(95,1,.06)).toBe(false);
+      expect(attempt(45,1,.15)).toBe(false);
+      expect(attempt(95,-1,.15)).toBe(false);
+      expect(attempt(95,1,.15)).toBe(true);
+    } finally {m.dispose();}
+  });
+
+  it.each(["home","away"] as const)("steers a read %s goal-line shot wide but only blocks an unexpected drive",async side=>{
+    const m=await watchFixture();
+    try {
+      m.startPlay();
+      m.autoplay=true;
+      m["clearOwner"]();
+      const p=m[side].players[3], shooter=m[side==="home"?"away":"home"].players[8];
+      const s=p.attackSign;
+      for(const q of m.allPlayers()) q.x=0;
+      Object.assign(p,{x:p.ownGoalX()+s*.68,z:1,facing:s*Math.PI/2,vx:0,vz:0});
+      const fire=(age:number)=>{
+        Object.assign(m.ball,{prevX:p.x+.3*s,x:p.x-.15*s,prevZ:1,z:1,y:.28,prevY:.28,
+          vx:-12*s,vz:0,ownerId:null,lastTouchId:shooter.id,lastTouchSide:shooter.side});
+        m["startShot"]();
+        m["shotStartedAt"]=m.time-age;
+        m["handleInterceptions"]();
+        expect(m.ball.lastTouchId).toBe(p.id);
+      };
+      fire(.01);
+      expect(p.kickTimer).toBe(0);
+      expect(Math.abs(m.ball.vz)).toBeLessThan(10);
+      p.ballControlLockout=0;
+      fire(.36);
+      expect(p.kickTimer).toBeGreaterThan(0);
+      expect(m.ball.vx*s).toBeGreaterThan(0);
+      expect(m.ball.vz).toBeGreaterThan(10);
+      expect(m.ball.ownerId).toBeNull();
+    } finally {m.dispose();}
+  });
+
   it("clears an opposition spill near goal only after the delivery is loose",async()=>{
     const m=await watchFixture();
     try {

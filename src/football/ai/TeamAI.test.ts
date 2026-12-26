@@ -739,3 +739,73 @@ it.each([-1,1])("adjusts once for a teammate arriving in the receiving lane towa
   expect(nine.supportRun!.z).toBe(lane);
   expect(runTarget(nine,18,passer).x*dir).toBeLessThan(18);
 });
+
+describe("emergency goal cover",()=>{
+  it.each(["home","away"] as const)("protects the far side of a grounded %s keeper and follows the next shot",side=>{
+    const s=side==="home"?1:-1;
+    const keeper=make("keeper",-51*s,3,"GK",side);
+    const goal=keeper.ownGoalX();
+    Object.assign(keeper,{keeperReset:1,getUpTimer:.3,getUpDuration:.5});
+    const press=make("press",goal+6*s,3,"RB",side);
+    const back=make("back",goal+s,-1,"CB",side);
+    const b=Object.assign(new Ball(),{x:press.x,z:3.1,lastTouchId:keeper.id,lastTouchSide:side,parriedBy:keeper.id});
+    const players=[keeper,press,back];
+    const tick=()=>updateTeamAI(players,side,b,null,1/60,new Set());
+    expect(tick().pressingId).toBe(press.id);
+    expect(back.desiredZ).toBeLessThan(0);
+    expect((back.desiredX-goal)*s).toBeLessThan(1);
+    Object.assign(b,{vx:-15*s,vz:-14,lastTouchId:"striker",lastTouchSide:side==="home"?"away":"home"});
+    updateTeamAI(players,side,b,null,1/60,new Set([press.id]),{incomingShot:true,activeDelivery:true});
+    expect(back.desiredZ).toBeCloseTo(b.z+b.vz*(back.desiredX-b.x)/b.vx);
+  });
+
+  it("prefers a covering defender already moving into the lane and respects manual control",()=>{
+    const k=make("keeper",-51,0,"GK"), goal=k.ownGoalX();
+    k.keeperReset=1;
+    const close=make("close",goal+3,0,"CB"), moving=make("moving",goal+3.4,0,"LB");
+    close.vx=4; moving.vx=-5;
+    const chase=make("chase",goal+7,0,"RB");
+    const b=Object.assign(new Ball(),{x:chase.x,z:0,lastTouchId:k.id,parriedBy:k.id});
+    const tick=(skip=new Set<string>())=>updateTeamAI([k,chase,close,moving],"home",b,null,1/60,skip);
+    tick();
+    expect(moving.desiredX).toBeCloseTo(goal+1.65);
+    moving.desiredX=10;
+    tick(new Set([moving.id]));
+    expect(moving.desiredX).toBe(10);
+    expect(close.desiredX).toBeCloseTo(goal+1.65);
+  });
+
+  it("drops behind a keeper who has been rounded without a save",()=>{
+    const k=make("keeper",-46,3,"GK"), back=make("cover",-49,-1,"CB");
+    const chase=make("press",-47,2,"RB"), runner=make("nine",-48,2,"ST","away");
+    runner.hasBall=true;
+    const b=Object.assign(new Ball(),{x:runner.x,z:2,ownerId:runner.id});
+    updateTeamAI([k,back,chase,runner],"home",b,"away",1/60,new Set(),{autoClosers:false});
+    expect(back.desiredX-k.ownGoalX()).toBeLessThan(1);
+    expect(back.desiredZ).toBeLessThan(0);
+  });
+});
+
+it.each(["LCB","RB","DM"])("uses a spare %s to cover inside a beaten teammate",slot=>{
+  const k=make("keeper",-51,0,"GK"), back=make("cover",-42,-1,slot);
+  const beaten=make("beaten",-39,6,"LB"), runner=make("nine",-40,6,"ST","away");
+  Object.assign(runner,{hasBall:true,vx:-5,vz:-2});
+  beaten.pressPose={opponent:runner.id,carrying:false,side:1,front:0,weight:1,lead:0,
+    recovering:.3,duration:.4,wrongFoot:.8,turnSide:1};
+  const b=Object.assign(new Ball(),{x:runner.x,z:6,ownerId:runner.id});
+  updateTeamAI([k,back,beaten,runner],"home",b,"away",1/60,new Set(),{forceClosers:[beaten]});
+  expect(back.desiredX).toBeCloseTo(-43.5);
+  expect(back.desiredZ).toBeCloseTo(4.0848);
+  expect(beaten.desiredX).toBeGreaterThan(back.desiredX);
+});
+
+it("meets a routine drive ahead of a set keeper before dropping to cover a parry",()=>{
+  const k=make("keeper",-51,0,"GK"), p=make("cover",-48,1,"CB");
+  const b=Object.assign(new Ball(),{x:-39,z:0,vx:-20,lastTouchSide:"away" as const});
+  const tick=()=>updateTeamAI([k,p],"home",b,null,1/60,new Set(),{activeDelivery:true,incomingShot:true});
+  tick();
+  expect(p.desiredX).toBeGreaterThan(k.x+2);
+  k.keeperReset=1;
+  tick();
+  expect(p.desiredX).toBeLessThan(k.x);
+});
