@@ -342,6 +342,21 @@ it.each(["stepover","drag","feint","cut","fakeShot","hook"] as const)("animates 
   if(kind==="fakeShot") expect(foot("right").z).toBeLessThan(-.1);
 });
 
+it.each([-1,1])("shifts the torso from the dummy into the first stride on side %i",side=>{
+  const p=kitPlayer(false,"#123456");
+  const rig=p.mesh!.userData.rig;
+  p.hasBall=p.jockeying=true;
+  p.skillMove={kind:"feint",age:.31,duration:1,quality:.9,foot:side,fx:0,fz:1,
+    exitX:-side,exitZ:0,automatic:false,turn:{brake:.85,drive:.91,disguise:.9,timing:1}};
+  for(let frame=0;frame<=41;frame++){
+    p.skillMove.age=frame/60;
+    updatePlayerAnimation(p,1/60,frame/60);
+    if(frame===19) expect(rig.bodyRoot.position.x*side).toBeGreaterThan(.03);
+  }
+  expect(rig.bodyRoot.position.x*side).toBeLessThan(-.02);
+  expect(rig.torso.rotation.z*side).toBeGreaterThan(.08);
+});
+
 it.each([-1,1])("catches a shoulder impact on the opposite boot on side %i",side=>{
   const p=kitPlayer(false,"#123456",.55,{strength:70,balance:70,agility:75,reactions:80});
   const rig=p.mesh!.userData.rig;

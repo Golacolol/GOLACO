@@ -605,6 +605,22 @@ describe("arm use under pressure",()=>{
     expect(d.pressPose).toBeUndefined();
   });
 
+  it("takes longer to recover when committed across a timed exit",()=>{
+    function recover(vz:number) {
+      const p=make("runner",-.1,.8,"home");
+      const d=make("back",0,0,"away");
+      Object.assign(p,{hasBall:true,vx:4,facing:Math.PI/2});
+      p.skillMove={kind:"stepover",age:.7,duration:1,quality:.9,foot:1,fx:1,fz:0,
+        exitX:.6,exitZ:.8,automatic:false,turn:{brake:.8,drive:.9,disguise:.9,timing:1}};
+      Object.assign(d,{vx:-1,vz,facing:-Math.PI/2});
+      updatePressPoses([p,d],p,1/60);
+      p.x=.08;
+      updatePressPoses([p,d],p,1/60);
+      return d.pressPose!.recovering;
+    }
+    expect(recover(-3)).toBeGreaterThan(recover(3));
+  });
+
   it("only checks the stride when overtaken and lets an alert defender turn sooner",()=>{
     function turn(rating:number){
       const p=make("runner",-.1,.8,"home");

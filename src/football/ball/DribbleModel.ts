@@ -1,4 +1,4 @@
-import { skillPhase, skillContact } from "../players/SkillMove";
+import { skillPhase, skillContact, exitDrive } from "../players/SkillMove";
 import { shielding } from "../players/Shield";
 import { BALL_RADIUS } from "../constants";
 import { clamp, lerp, normalize2, stat01 } from "../../core/math";
@@ -216,7 +216,10 @@ export function stepDribble(ball: Ball, player: Player, pressureOrOpts: number |
     const exit=u*u*(3-2*u);
     const arc=Math.sin(Math.PI*exit);
     const error=1-skill.quality;
-    const lead=.46+.62*error+.08*player.speed+(skill.roundSide ? .3*Math.sin(Math.PI*t) : 0);
+    // Push into space only once the hip and exit lane agree.
+    const aligned=clamp(Math.sin(player.facing)*skill.exitX+Math.cos(player.facing)*skill.exitZ,0,1);
+    const stride=skill.roundSide ? .3*Math.sin(Math.PI*t) : .21*exitDrive(skill)*aligned*arc;
+    const lead=.46+.62*error+.08*player.speed+stride;
     // Pull round the planted boot on reversals, rather than through the legs.
     const reverse=skill.exitX*skill.fx+skill.exitZ*skill.fz<-.6;
     // The boot circles a stepover without first dragging the ball sideways.

@@ -1,3 +1,4 @@
+import { exitDrive, exitProgress } from "./SkillMove";
 import { shoulderBase } from "./Shield";
 import { clamp, stat01 } from "../../core/math";
 import type { Player } from "./Player";
@@ -166,7 +167,11 @@ function approach(p:Player,q:Player,gap:number,closing:number,dt:number) {
     const read=stat01(.34*(a.reactions??a.composure)+.28*(a.defensiveAwareness??a.defending)
       +.22*(a.agility??a.pace)+.16*(a.balance??a.strength));
     const commitment=clamp((-p.vx*q.attackSign+Math.abs(p.vz-q.vz)*.36)/5,0,1);
-    pose.wrongFoot=clamp(.32+.42*commitment+.23*(q.skillMove?.quality??0)
+    const move=q.skillMove;
+    const lateral=move ? move.exitX*move.fz-move.exitZ*move.fx : 0;
+    const crossing=move ? clamp(-(p.vx*move.fz-p.vz*move.fx)*lateral/3,0,1) : 0;
+    const beaten=move?.turn ? crossing*exitDrive(move)*Math.sin(Math.PI*exitProgress(move)) : 0;
+    pose.wrongFoot=clamp(.32+.42*commitment+.23*(move?.quality??0)+.31*beaten*(1.3-read)
       +.16*(1-p.energy.value)-.39*read,.08,.95);
     pose.duration=.29+.26*(1-read)+.22*pose.wrongFoot;
     pose.recovering=pose.duration;

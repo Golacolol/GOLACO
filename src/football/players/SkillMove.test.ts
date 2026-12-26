@@ -6,7 +6,7 @@ import { stepDribble } from "../ball/DribbleModel";
 import { InputIntent } from "../controls/InputIntent";
 import { Player } from "./Player";
 import { movePlayer } from "./PlayerMovement";
-import { advanceSkill, readDummy, startSkill } from "./SkillMove";
+import { advanceSkill, readDummy, startSkill, exitDrive } from "./SkillMove";
 
 function setup(rating=85){
   const p=new Player({id:"10",name:"Test",displayName:"Test",shirtNumber:10,
@@ -316,4 +316,70 @@ it.each([-1,1])("sells a covered finish only with space for the exit at end %i",
   expect(move?.kind).toBe("fakeShot");
   expect(move!.exitZ*dir).toBeGreaterThan(.5);
   expect(p.hasBall).toBe(true);
+});
+
+it.each([30,60,120])("checks the approach before changing direction at %i Hz",hz=>{
+  for(const sign of [-1,1]){
+    const {p,b}=setup(90);
+    p.vz=3;
+    p.touchAge=0;
+    const m=startSkill(p,b,sign,0,0)!;
+    const input=stick(sign,0);
+    for(let i=0;i<Math.floor(hz*m.duration*.2);i++){
+      advanceSkill(p,b,1/hz,0,input);
+      movePlayer(p,1/hz,sign,0,false,true);
+      stepDribble(b,p,{dt:1/hz,pressure:0});
+    }
+    expect(p.vx).toBeCloseTo(0);
+    expect(p.vz).toBeLessThan(3);
+    expect(b.x).toBeCloseTo(0);
+    while(m.age<m.duration*.8){
+      advanceSkill(p,b,1/hz,0,input);
+      movePlayer(p,1/hz,sign,0,false,true);
+      stepDribble(b,p,{dt:1/hz,pressure:0});
+    }
+    expect(p.vx*sign).toBeGreaterThan(0);
+    expect((b.x-p.x)*sign).toBeGreaterThan(0);
+  }
+});
+
+it("rewards a timed shoulder drop, acceleration and fresh legs on the first step",()=>{
+  function burst(phase:number,acceleration=92,energy=1){
+    const {p,b}=setup(82);
+    p.attrs.acceleration=acceleration;
+    p.energy.value=energy;
+    const m=startSkill(p,b,0,0,.08)!;
+    advanceSkill(p,b,m.duration*phase,0,stick(-1,0));
+    m.age=m.duration*.65;
+    movePlayer(p,1/60,-1,0,false,true);
+    return {drive:exitDrive(m),speed:-p.vx};
+  }
+  const good=burst(.36);
+  for(const weaker of [burst(.09),burst(.36,45),burst(.36,92,.25)]){
+    expect(good.drive).toBeGreaterThan(weaker.drive);
+    expect(good.speed).toBeGreaterThan(weaker.speed);
+  }
+});
+
+it("lets a defender push back sooner off the boot on the dummy side",()=>{
+  const {p,b}=setup(88),d=setup(65).p;
+  const m=startSkill(p,b,0,0,.1)!;
+  advanceSkill(p,b,m.duration*.36,0,stick(-1,0));
+  d.facing=Math.PI;
+  d.stride.support={foot:-1,x:0,z:0,load:1,cut:0};
+  const balanced=readDummy(d,m);
+  d.stride.support.foot=1;
+  expect(readDummy(d,m)).toBeGreaterThan(balanced);
+  m.age=m.duration;
+  expect(Math.abs(readDummy(d,m))).toBeLessThan(.001);
+});
+
+it("checks the AI stride against a marker drifting across the open lane",()=>{
+  const {p,b}=setup(90),d=setup().p;
+  p.vz=2;
+  d.x=.64; d.z=2.25; d.vx=2; d.vz=-1;
+  advanceSkill(p,b,1/60,.15,undefined,d);
+  expect(p.skillMove?.kind).toBe("feint");
+  expect(p.skillMove!.exitX).toBeLessThan(0);
+  expect(p.skillMove!.foot).toBe(1);
 });

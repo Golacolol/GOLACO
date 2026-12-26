@@ -1,4 +1,4 @@
-import {skillPhase} from './SkillMove'
+import {skillPhase,exitProgress,exitDrive} from './SkillMove'
 import {gloveExtension} from './KeeperFootwork'
 import {Group as Ce, MathUtils as fr, CylinderGeometry as En, Float32BufferAttribute as ae,
   CatmullRomCurve3 as hs, Vector3 as z} from 'three'
@@ -600,12 +600,25 @@ function skillPose(p,r,dt,m){
   locomotion(p,r,dt)
   const t=skillPhase(m), side=m.foot
   const load=easePhase(t,0,.24)*(1-easePhase(t,.35,.72))
-  const push=easePhase(t,.33,.65)*(1-easePhase(t,.66,1))
+  const release=exitProgress(m,t)
+  const push=m.turn ? Math.sin(Math.PI*release) : easePhase(t,.33,.65)*(1-easePhase(t,.66,1))
   const weight=easePhase(t,0,.16)*(1-easePhase(t,.74,1))
   const fake=m.kind==='fakeShot', circle=m.kind==='stepover', drag=m.kind==='drag'
   const hook=m.kind==='hook'
   const exitSide=m.exitX*m.fz-m.exitZ*m.fx
-  const lean=((hook?-side:side)*load+.64*exitSide*push)*(.13+.14*m.quality)
+  const sell=m.turn ? .65+.45*m.turn.disguise : 1
+  const lean=((hook?-side:side)*load*sell+.64*exitSide*push)*(.13+.14*m.quality)
+  if(m.turn){
+    // Let the deliberate plant replace the gait's side-to-side sway.
+    r.bodyRoot.position.x*=1-weight
+    r.torso.rotation.z*=1-weight
+    const burst=exitDrive(m)*push
+    r.torso.rotation.x+=.21*burst
+    r.bodyRoot.position.y-=.035*m.turn.brake*load
+    r.head.rotation.y+=exitSide*.24*easePhase(t,.2,.42)*(1-release)
+    r.leftArm.rotation.x+=side*.33*burst
+    r.rightArm.rotation.x-=side*.33*burst
+  }
   const pivot=hook?side:drag?side*.72:exitSide
   r.head.rotation.y+=pivot*.42*push
   r.torso.rotation.y+=pivot*.36*push

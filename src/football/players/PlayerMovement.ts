@@ -1,4 +1,4 @@
-import { skillPhase, skillContact } from "./SkillMove";
+import { skillPhase, skillContact, exitDrive, exitProgress } from "./SkillMove";
 import { jockeyStep } from "./DefensiveFootwork";
 import { plantStep } from "./Footwork";
 import { shoulderImpact } from "./Duel";
@@ -106,7 +106,10 @@ export function movePlayer(
   // Rounding the keeper uses a longer running touch before the hips turn.
   const hipRelease=skill?.roundSide ? .2 : contact;
   const skillTurn=skill ? (phase < hipRelease ? .42 : 1.1+.86*skill.quality) : 1;
-  if(skill && !arrived) intent={x:skill.exitX,z:skill.exitZ};
+  // Keep the hips over the approach foot until contact. The upper body
+  // sells the false direction independently of the actual running line.
+  const loading=skill?.turn && phase<contact;
+  if(skill && !arrived) intent=loading ? {x:skill.fx,z:skill.fz} : {x:skill.exitX,z:skill.exitZ};
   intent = deflectFromBoundary(player, intent);
   const hasIntent = !arrived && Math.hypot(intent.x, intent.z) > 0.05;
   const wantBoost = !!(extras?.boost && hasIntent && player.energy.canBoost && !jockey && !player.isGK);
@@ -206,6 +209,14 @@ export function movePlayer(
   const poise=closeCarry ? .44*agility+.34*stat01(balance)+.22*stat01(player.attrs.dribbling) : 0;
   if (closeCarry && braking) {
     response*=grip*(.71+.63*poise-.1*player.inertia)*(.8+.2*player.energy.value);
+  }
+  if (skill?.turn && hasIntent) {
+    const progress=exitProgress(skill,phase);
+    const pushOff=Math.sin(Math.PI*progress);
+    // Brake into the plant, then accelerate for one step. No velocity
+    // injection or lasting increase to the player's usual top speed.
+    response*=loading ? (.92+.72*skill.turn.brake)*grip :
+      1+pushOff*grip*(1.12*exitDrive(skill)-.18);
   }
   // Absorb the landing without killing the approach run. Turning back
   // immediately costs more than following the header in stride.
