@@ -227,7 +227,11 @@ export function movePlayer(
   if(unsteady && hasIntent) {
     // Fighting back into the hit is slower until the recovery step lands.
     const against=(intent.x*Math.cos(player.facing)-intent.z*Math.sin(player.facing))*player.stumbleSide;
-    response*=1-.48*unsteady*Math.max(0,against);
+    const catchLoad=player.balanceStep?.load??0;
+    const pushBack=clamp(against,0,1);
+    const control=.55*stat01(balance)+.45*agility;
+    // Delay the counter-step until the outside boot actually takes weight.
+    response*=1-unsteady*pushBack*(.62-catchLoad*(.23+.32*control)*grip);
   }
   const blend = 1 - Math.exp(-response * dt);
   const drive = skill ? 1 : plantStep(player, dt, intent.x, intent.z, dot, extras?.grip ?? 1,closeCarry && hasIntent);
@@ -392,8 +396,16 @@ export function contactResistance(p: Player, nx: number, nz: number, duel=true):
   const committed=p.kickTimer>0 || p.jumpTimer>0 || !!p.skillMove;
   const stance=shoulderBase(p,nx*Math.cos(p.facing)-nz*Math.sin(p.facing));
   const grounded=committed ? .81 : 1+.1*lateral*balance*clamp(1-p.speed/8,0,1)+.14*stance;
-  const recovery=1-.32*p.stumbleWeight;
-  return base*size*(.84+.16*p.energy.value)*grounded*recovery*(1+.48*braceStrength(p,nx,nz));
+  // A defender arriving in stride can lean through a shoulder. Diving
+  // across the carrier or reaching mid-kick sacrifices that leverage.
+  const approach=p.vx*nx+p.vz*nz;
+  const timing=clamp(1-Math.abs(approach-2.4)/2.4,0,1);
+  const technique=stat01(.5*(p.attrs.defensiveAwareness??p.attrs.defending)+
+    .3*(p.attrs.reactions??p.attrs.composure)+.2*p.attrs.strength);
+  const challenge=!p.hasBall && !committed && !p.stumble && p.speed>1 ?
+    lateral*timing*(.22*technique+.08*stance-.055) : 0;
+  const recovery=1-(.32-.17*(p.balanceStep?.load??0))*p.stumbleWeight;
+  return base*size*(.84+.16*p.energy.value)*grounded*recovery*(1+challenge)*(1+.48*braceStrength(p,nx,nz));
 }
 
 export function separatePlayers(players: Player[], live = false): void {

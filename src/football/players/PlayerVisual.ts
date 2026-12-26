@@ -1,4 +1,4 @@
-import { shieldSet } from "./Shield";
+import { shieldSet, shoulderBase } from "./Shield";
 import { defensiveStance } from "./DefensiveFootwork";
 import { shirtFonts, type ShirtPrint } from "./ShirtPrint";
 import { applyStudioMotion, fitStudioRig, plantBalanceStep } from "./StudioMotion";
@@ -1200,7 +1200,11 @@ export function updatePlayerAnimation(player: Player, dt: number, time: number, 
       const side=player.shieldSide;
       const nearLeg=side>0 ? rig.rightLeg : rig.leftLeg;
       const brace=shieldSet(player);
+      const base=shoulderBase(player,Math.sign(side));
       nearLeg.rotation.z+=side*.17*brace;
+      rig.bodyRoot.position.y-=.025*brace*(1-.5*base);
+      rig.torso.rotation.y-=side*.13*brace;
+      rig[side>0?"rightFore":"leftFore"].rotation.x-=.28*brace;
       rig.bodyRoot.position.x+=side*.036*brace;
       rig.torso.rotation.z-=side*.105*brace;
       rig[side>0?"leftArm":"rightArm"].rotation.x-=.27*brace;
@@ -1232,6 +1236,10 @@ export function updatePlayerAnimation(player: Player, dt: number, time: number, 
       rig.head.rotation.z-=.18*sway*side;
       rig.bodyRoot.position.y -= .064*load;
       rig.torso.rotation.y+=side*.24*sway;
+      const caught=(player.balanceStep?.load??0)*player.stumblePeak;
+      knee.rotation.x+=.19*caught;
+      rig.bodyRoot.position.y-=.023*caught;
+      rig[side>0?"rightArm":"leftArm"].rotation.x+=.36*caught;
       rig[side>0?"leftArm":"rightArm"].rotation.x-=.53*catchStep;
       plantBalanceStep(player,rig);
     }

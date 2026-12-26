@@ -1,9 +1,9 @@
 import { watchBall, challengeStep, pokeTiming, slideLine, standingTackle } from "./DefensiveFootwork";
-import { ballProtection, shieldSet } from "./Shield";
+import { ballProtection, shieldSet, wantsShield } from "./Shield";
 import { stagger, chasePull, tickDuel, updatePressPoses } from "./Duel";
 import { kickingRight, prepareKick, strikeSetup, weakFootCost } from "./KickTechnique";
 import { Ball } from "../ball/Ball";
-import { carrySignature, stepDribble } from "../ball/DribbleModel";
+import { carrySignature, stepDribble, shieldPressure } from "../ball/DribbleModel";
 import { describe, expect, it } from "vitest";
 import { computePressure } from "./PressureModel";
 import { Player } from "./Player";
@@ -21,7 +21,7 @@ import {
   tacklingStat,
 } from "./TackleModel";
 import { PlayerEnergy } from "./PlayerEnergy";
-import { movePlayer, separatePlayers } from "./PlayerMovement";
+import { movePlayer, separatePlayers, contactResistance } from "./PlayerMovement";
 import { resolveAttributes } from "./PlayerStats";
 import type { PlayerRecord } from "../../data/schema";
 
@@ -736,6 +736,76 @@ describe("defensive weight transfer and timing",()=>{
 });
 
 describe("shielding and recovery steps",()=>{
+  it.each([-1,1])("reads an approaching shoulder on side %i without bracing against a parallel run",side=>{
+    const p=make("p",0,0,"home",{reactions:95,composure:95,control:95});
+    const d=make("d",1.52*side,0,"away");
+    Object.assign(p,{hasBall:true,jockeying:true,facing:0,vz:2});
+    Object.assign(d,{vx:-2.7*side,vz:2});
+    expect(wantsShield(p,[d])).toBe(true);
+    const ready=shieldPressure(p,[d])*side;
+    expect(ready).toBeGreaterThan(.5);
+    Object.assign(p.attrs,{reactions:42,composure:42,control:42});
+    expect(wantsShield(p,[d])).toBe(false);
+    expect(shieldPressure(p,[d])*side).toBeLessThan(ready);
+    d.vx=0;
+    expect(shieldPressure(p,[d])).toBe(0);
+    d.vx=side*3;
+    expect(wantsShield(p,[d])).toBe(false);
+  });
+
+  it("rewards setting the far foot before contact without protecting a near-side touch",()=>{
+    const p=make("p",0,0,"home"),d=make("d",.73,0,"away");
+    Object.assign(p,{hasBall:true,jockeying:true,facing:0,shieldSide:1,shieldTime:.02});
+    p.stride.support={foot:-1,x:-.14,z:0,load:1,cut:0};
+    const safe={x:-.35,z:.32};
+    const late=ballProtection(p,d,safe);
+    p.shieldTime=.25;
+    const early=ballProtection(p,d,safe);
+    expect(early).toBeGreaterThan(late);
+    p.stride.support.x=.14;
+    expect(ballProtection(p,d,safe)).toBeLessThan(early);
+    expect(ballProtection(p,d,{x:.33,z:.35})).toBe(0);
+  });
+
+  it("rewards an in-stride shoulder over lunging past the carrier",()=>{
+    const d=make("d",0,0,"away",{defensiveAwareness:92,reactions:94});
+    Object.assign(d,{vx:2.4,vz:4,facing:0});
+    const timed=contactResistance(d,1,0);
+    d.vx=5;
+    expect(contactResistance(d,1,0)).toBeLessThan(timed);
+    d.vx=2.4;
+    Object.assign(d.attrs,{defensiveAwareness:40,reactions:45});
+    expect(contactResistance(d,1,0)).toBeLessThan(timed);
+  });
+
+  it.each([-1,1])("rides a running impact better than a sideways drift on side %i",side=>{
+    const runner=make("p",0,0,"home"), drifting=make("q",0,0,"home");
+    Object.assign(runner,{facing:0,vz:5});
+    Object.assign(drifting,{facing:0,vx:-4*side,vz:3});
+    for(const p of [runner,drifting]) stagger(p,5,side);
+    expect(runner.speed).toBeGreaterThan(drifting.speed);
+    expect(runner.catchPhase).toBeLessThan(drifting.catchPhase);
+    expect(runner.stumbleDuration).toBeLessThan(drifting.stumbleDuration);
+  });
+
+  it.each([30,60,120])("restores the counter-step as the recovery boot loads at %i Hz",hz=>{
+    const p=make("p",0,0,"home");
+    p.facing=0;
+    stagger(p,6,1);
+    tickDuel(p,p.stumbleDuration*(p.catchPhase+.14),true);
+    expect(p.balanceStep!.load).toBeGreaterThan(.9);
+    const resistance=contactResistance(p,1,0);
+    const q=make("q",0,0,"home");
+    Object.assign(q,{facing:0,stumble:p.stumble,stumbleSide:1,stumbleWeight:p.stumbleWeight});
+    expect(resistance).toBeGreaterThan(contactResistance(q,1,0));
+    for(const player of [p,q]) movePlayer(player,1/hz,1,0,false,false);
+    expect(p.vx).toBeGreaterThan(q.vx);
+    p.fallTime=.4;
+    tickDuel(p,1/hz,true);
+    expect(p.balanceStep).toBeUndefined();
+    expect(p.stumbleWeight).toBe(0);
+  });
+
   it.each([-1,1])("protects the far boot against a challenge from side %i",side=>{
     const p=make("p",0,0,"home"),d=make("d",.82*side,0,"away");
     Object.assign(p,{hasBall:true,jockeying:true,facing:0,shieldSide:side,shieldTime:.25});

@@ -12,7 +12,8 @@ export interface Challenge {
 }
 
 export function tickDuel(p: Player, dt: number, live: boolean) {
-  p.stumble = live ? Math.max(0,p.stumble-dt) : 0;
+  p.stumble = live && !p.sliding && !p.prone && !p.getUpTimer && !p.jumpTimer
+    ? Math.max(0,p.stumble-dt) : 0;
   // Kick, reception and defensive models also read the weight directly.
   if (!p.stumble) {
     p.stumbleWeight=p.stumblePeak=0;
@@ -24,7 +25,8 @@ export function tickDuel(p: Player, dt: number, live: boolean) {
     // Plant once in pitch coordinates. The renderer never determines recovery.
     if (!p.balanceStep && phase>=p.catchPhase && !p.prone && !p.sliding) {
       const foot=-p.stumbleSide;
-      const width=foot*(.15+.12*p.stumblePeak);
+      const drift=clamp(foot*(p.vx*Math.cos(p.facing)-p.vz*Math.sin(p.facing))/4,0,1);
+      const width=foot*(.15+.12*p.stumblePeak+.055*drift);
       const lead=Math.min(.055,.21/Math.max(1,p.speed));
       p.balanceStep={foot,load:0,
         x:p.x+Math.cos(p.facing)*width+p.vx*lead,
@@ -50,9 +52,12 @@ export function stagger(p: Player, load: number, side: number) {
   const recovery=.42*balance+.31*stat01(a.agility??a.pace)+.27*stat01(a.reactions??a.composure);
   const severity=clamp((load-2)/5,0,1);
   const support=shoulderBase(p,side);
-  p.catchPhase=clamp(.5-.19*recovery-.07*support+.09*(1-p.energy.value),.22,.61);
+  const across=(p.vx*Math.cos(p.facing)-p.vz*Math.sin(p.facing))*side;
+  const drift=clamp(-across/4,0,1);
+  const overrun=drift*(1-.6*recovery);
+  p.catchPhase=clamp(.5-.19*recovery-.07*support+.09*(1-p.energy.value)+.09*overrun,.22,.61);
   p.balanceStep=undefined;
-  p.stumbleDuration=.29+.22*(1-recovery)+.13*severity+.11*(1-p.energy.value)-.055*support;
+  p.stumbleDuration=.29+.22*(1-recovery)+.13*severity+.11*(1-p.energy.value)-.055*support+.12*overrun;
   p.stumble=p.stumbleDuration;
   p.stumbleSide = Math.sign(side) || 1;
   p.stumblePeak=p.stumbleWeight = clamp((load-2)/5,.2,1)*(1-.45*balance*p.energy.value);
@@ -61,7 +66,11 @@ export function stagger(p: Player, load: number, side: number) {
   p.shieldTime=0;
   p.skillMove=undefined;
   p.plant=undefined;
-  const retain = 1-.28*p.stumbleWeight;
+  // A runner clipped from the side keeps more of the forward stride
+  // than a player caught crossing their feet or struck from behind.
+  const running=clamp((p.vx*Math.sin(p.facing)+p.vz*Math.cos(p.facing))/6,0,1);
+  const ride=running*Math.min(1,Math.abs(side))*recovery*(1-drift);
+  const retain = 1-(.28-.16*ride+.09*overrun)*p.stumbleWeight;
   p.vx *= retain;
   p.vz *= retain;
 }

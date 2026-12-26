@@ -39,7 +39,11 @@ export function braceStrength(p:Player,nx:number,nz:number) {
   const set=shieldSet(p);
   const wrongSide=clamp(-p.shieldSide*across,0,1);
   const leaningAway=clamp(-(p.vx*nx+p.vz*nz)/4,0,1);
-  return shielding(p).strength*angle*(.55+.45*set)*(1-.62*wrongSide)*(1-.29*leaningAway);
+  const support=shoulderBase(p,across);
+  // During the first step the body is still open. Let a planted far boot
+  // resist the hit only once the shoulder is in place.
+  const leverage=.36+.64*set+.13*support*set;
+  return shielding(p).strength*angle*leverage*(1-.72*wrongSide)*(1-.29*leaningAway);
 }
 
 /** Only award tackle protection when the carrier actually gets between
@@ -51,6 +55,20 @@ export function ballProtection(p:Player,d:Player,b:{x:number;z:number}) {
   return braceStrength(p,nx,nz)*clamp((away+.08)/.32,0,1);
 }
 
+/** Read the closing line over a fraction of a stride. A marker running
+ * parallel or peeling away must not trigger an early brace. */
+export function shieldApproach(p:Player,d:Player,dx:number,dz:number,gap:number) {
+  if (gap<.01 || gap>1.84) return 0;
+  const vx=d.vx-p.vx, vz=d.vz-p.vz;
+  const closing=-(dx*vx+dz*vz)/gap;
+  if (closing<=0) return 0;
+  const a=p.attrs;
+  const read=stat01(.5*(a.reactions??a.composure)+.3*a.composure+.2*a.control);
+  const lead=(.04+.14*read)*(.7+.3*p.energy.value);
+  const t=Math.min(lead,closing*gap/(vx*vx+vz*vz));
+  return clamp(gap-Math.hypot(dx+t*vx,dz+t*vz),0,.46);
+}
+
 export function wantsShield(p: Player, opponents: Player[]) {
   if (!p.hasBall || p.shieldCooldown>0 || p.boosting || p.stumble || p.skillMove) return false;
   const {mobility,skill} = shielding(p);
@@ -60,7 +78,8 @@ export function wantsShield(p: Player, opponents: Player[]) {
     if (d.sentOff || d.isGK || d.sliding || d.prone || d.getUpTimer || d.jumpTimer || d.slideRecoverTimer>0) return false;
     const dx=d.x-p.x, dz=d.z-p.z;
     const distance=Math.hypot(dx,dz);
-    if (distance>1.12+.16*skill || dx*facingX+dz*facingZ>.17*distance) return false;
+    if (distance>1.84 || dx*facingX+dz*facingZ>.17*distance) return false;
+    if (distance-shieldApproach(p,d,dx,dz,distance)>1.12+.16*skill) return false;
     // Let a beaten marker drop away.
     return (d.vx-p.vx)*dx+(d.vz-p.vz)*dz < .55*distance;
   });

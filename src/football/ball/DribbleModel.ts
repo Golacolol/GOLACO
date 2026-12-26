@@ -1,5 +1,5 @@
 import { skillPhase, skillContact, exitDrive } from "../players/SkillMove";
-import { shielding } from "../players/Shield";
+import { shielding, shieldApproach, shieldSet } from "../players/Shield";
 import { BALL_RADIUS } from "../constants";
 import { clamp, lerp, normalize2, stat01 } from "../../core/math";
 import type { Player } from "../players/Player";
@@ -63,14 +63,15 @@ export function shieldPressure(p: Player, opponents: Player[]): number {
     if (d.sentOff || d.sliding || d.slideRecoverTimer > 0 || d.isGK || d.prone || d.getUpTimer || d.jumpTimer) continue;
     const dx = d.x-p.x, dz = d.z-p.z;
     const gap = Math.hypot(dx,dz);
-    if (gap > 1.38 || gap < .01) continue;
+    if (gap > 1.84 || gap < .01) continue;
     const front = (dx*fx + dz*fz)/gap;
     const side = clamp((dx*fz - dz*fx)/gap * 2,-1,1);
     // Directly behind, put the preferred boot on the ball. Keep that side
     // until the marker clears the spine, avoiding left/right flicker.
     const shoulder=front<-.7 && Math.abs(side)<.32
       ? Math.sign(p.shieldSide) || (p.preferredFoot==="L"?1:-1) : side;
-    const weight = shoulder * clamp((1.38-gap)/.48,0,1) * clamp((.55-front)*1.7,0,1);
+    const approach=shieldApproach(p,d,dx,dz,gap);
+    const weight = shoulder * clamp((1.38-gap+approach)/.48,0,1) * clamp((.55-front)*1.7,0,1);
     if (Math.abs(weight)>Math.abs(strongest)) strongest = weight;
   }
   return strongest;
@@ -129,11 +130,12 @@ function closeCarry(ball:Ball,p:Player,dt:number,pressure:number,rng:()=>number,
       .2*(1-p.energy.value)-pressure*(1-composure)*.27,0,1);
     const duration=(.216-.102*quality)*(turning ? .89 : 1)*(1-.55*compact);
     const motion=clamp(p.speed/3,0,1);
-    const lead=.32+.21*(1-quality)+.092*motion-.07*Math.abs(cut)+.19*unsteady-.22*compact;
+    const brace=shieldSet(p);
+    const lead=.32+.21*(1-quality)+.092*motion-.07*Math.abs(cut)+.19*unsteady-.22*compact-.055*brace*quality;
     const tap=turning ? cut*(.16+.12*quality) : (foot*.065+bias)*motion;
     const prep=p.kickPreparation;
     const aim=prep ? lerp(tap,prep.across,prep.load*quality) : tap;
-    const lateral=aim*(1-Math.abs(protectedSide))-protectedSide*(.25+.12*control)-.23*p.stumbleSide*unsteady;
+    const lateral=aim*(1-Math.abs(protectedSide))-protectedSide*(.25+.12*control+.065*brace*quality)-.23*p.stumbleSide*unsteady;
     // Limit the angle per touch so a reversal travels around the support leg.
     const angle=Math.atan2(across,forward);
     const delta=Math.atan2(lateral,lead)-angle;

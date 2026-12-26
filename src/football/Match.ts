@@ -7,7 +7,7 @@ import { pressExit } from "./ai/BuildUp";
 import { breakAim, counterOutlet, distributionBall, distributionRead, releaseQuality, releaseTime, throwRange, type ReleaseKind } from "./ai/KeeperDistribution";
 import { claimBallHeight } from "./ai/KeeperCross";
 import { boxMeeting, boxTargetScore } from "./ai/BoxMovement";
-import { wantsShield, shieldSet } from "./players/Shield";
+import { wantsShield } from "./players/Shield";
 import { advanceSkill, startSkill } from "./players/SkillMove";
 import { bodyReadSince, bodyTurn, cushionPass, dropToFeet, readBodyPass, receiveBodyDrop, type BodyTouch } from "./ball/BodyControl";
 import { meetsSwing, finishImpulse, overheadSpace, planFinish, plantTravel } from "./ball/AerialFinish";
@@ -1801,12 +1801,12 @@ export class Match {
         this.possessing.sprinting && this.possessing.speed > 6.0
           ? clamp((this.possessing.speed - 5.5) / 4.5, 0, 1)
           : 0;
-      const braced = this.possessing.jockeying && this.possessing.shieldCooldown<=0 &&
-        shieldSet(this.possessing)>.35;
+      // GroundContest checks the line to the ball separately for each defender.
+      // The shoulder blocking one marker cannot protect an exposed second side.
       const challenger = intent.standingTackle && primaryPresser ? primaryPresser : idlePress;
       const challenge = challenger && challenger.side !== this.possessing.side &&
         challenger.distTo(this.ball.x, this.ball.z) < 1.85 ? challenger : null;
-      const secureNeed = challenge || this.charging === this.possessing ? .2 : dash > .35 ? .45 : braced ? .92 : .78;
+      const secureNeed = challenge || this.charging === this.possessing ? .2 : dash > .35 ? .45 : .78;
       if (this.possessionTime > secureNeed) {
         const disturb = tryDefenderDisturbance(
           this.ball,
