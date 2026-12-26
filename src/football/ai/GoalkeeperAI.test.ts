@@ -1498,3 +1498,50 @@ describe("reading close chances",()=>{
     expect(target().rush).toBe(true);
   });
 });
+
+describe("covering a change of shooting angle",()=>{
+  for (const side of ["home","away"] as const) {
+    it(`checks the ${side} rush on a diagonal dribble inside ten metres`,()=>{
+      const k=gk(side),dir=k.attackSign,goal=k.ownGoalX();
+      k.x=goal+dir*5;
+      const nine=outfield("nine",side==="home"?"away":"home",goal+dir*9,0,"ST");
+      Object.assign(nine,{vx:-5*dir,vz:4*dir,facing:-dir*Math.PI/2});
+      const b=Object.assign(new Ball(),{ownerId:nine.id,lastTouchId:nine.id,lastTouchSide:nine.side,
+        x:nine.x,z:0,vx:-8*dir,vz:0});
+      const opts={opponents:[nine],exposed:true};
+      expect(goalkeeperTarget(k,b,1,opts).rush).toBe(false);
+      for(let i=0;i<24;i++){
+        b.x=nine.x+=nine.vx/60;
+        b.z=nine.z+=nine.vz/60;
+        updateGoalkeeper(k,b,1/60,1,opts);
+      }
+      expect((k.x-goal)*dir).toBeLessThan(4.8);
+      expect(k.z*dir).toBeGreaterThan(.4);
+      expect(goalkeeperTarget(k,b,1,{...opts,manualCharge:true}).rush).toBe(true);
+    });
+
+    function attempt(hz:number,wide:boolean,miss=false){
+      const k=gk(side),dir=k.attackSign,goal=k.ownGoalX();
+      k.x=goal+dir*(wide?6:4.5);
+      k.z=wide?3*dir:0;
+      k.vz=wide?0:-3*dir;
+      const b=Object.assign(new Ball(),{x:goal+dir*(wide?11:8.5),z:dir*(wide?9:2.1),
+        vx:-dir*(wide?20:24),vz:dir*(miss?12:wide?-12:2.3),y:.55,lastTouchId:"nine",
+        lastTouchSide:side==="home"?"away" as const:"home" as const});
+      for(let i=0;i<hz && (b.x-k.x)*dir>0;i++){
+        advanceKeeperPose(k,1/hz);
+        updateGoalkeeper(k,b,1/hz,1,{incomingShot:true});
+        if(k.diveTimer>0) return k.diveDirZ*dir;
+        stepBall(b,1/hz);
+      }
+      return 0;
+    }
+    it.each([30,60,120])(`makes a late ${side} dive against momentum at %i Hz`,hz=>{
+      expect(attempt(hz,false)).toBeGreaterThan(0);
+    });
+    it(`reads the goal line from a wide ${side} angle`,()=>{
+      expect(attempt(60,true,true)).toBe(0);
+      expect(attempt(60,true)).toBeGreaterThan(0);
+    });
+  }
+});

@@ -4,7 +4,7 @@ import { sweepPoint, type SweepPass } from "./KeeperSweep";
 import { gloveExtension, keeperBrake, keeperFootwork } from "../players/KeeperFootwork";
 import { kickBall, motionCopy, stepBall } from "../ball/BallPhysics";
 import { clamp } from "../../core/math";
-import { BALL_GRAVITY, BALL_RADIUS, GOAL_WIDTH, HALF_LENGTH, HALF_WIDTH } from "../constants";
+import { BALL_GRAVITY, BALL_RADIUS, GOAL_HEIGHT, GOAL_WIDTH, HALF_LENGTH, HALF_WIDTH } from "../constants";
 import { inPenaltyArea, inSixYardArea } from "../pitch/PitchZones";
 import type { Ball } from "../ball/Ball";
 import { preferKeeperPunch } from "../ball/AerialContest";
@@ -235,18 +235,38 @@ export function goalkeeperTarget(gk: Player, ball: Ball, reactionMul = 1, opts?:
 
   // Read the runner rather than the velocity of a touch. At the edge of
   // the box, a turn across goal must release an earlier forward commitment.
-  if (opponentBall && !opts?.incomingShot && liveDepth>=10 && liveDepth<25 && Math.abs(ball.z)<10) {
+  if (opponentBall && !opts?.incomingShot && liveDepth>=2.5 && liveDepth<25 && Math.abs(ball.z)<10) {
     const carrier=opts?.opponents?.find(p=>p.id===ball.ownerId);
     const forward=-(carrier?.vx ?? ball.vx)*gk.attackSign;
     const across=carrier?.vz ?? ball.vz;
     const facing=carrier ? -Math.sin(carrier.facing)*gk.attackSign : 1;
-    const cut=clamp(Math.max((Math.abs(across)-Math.max(0,forward)) / 4,
+    // A diagonal sprint can change the shooting angle even as the striker
+    // closes faster than they move sideways. Ignore small running adjustments.
+    const diagonal=carrier && !carrier.skillMove?.roundSide
+      ? clamp((Math.abs(across)-1.25)/3,0,1)*clamp((22-liveDepth)/9,0,1) : 0;
+    const cut=clamp(Math.max(diagonal,(Math.abs(across)-Math.max(0,forward)) / 4,
       .85-facing, -forward/3),0,1);
     const lateral=ball.z+clamp(across*(.06+.07*positioning),-.65,.65);
     const central=clamp((11-Math.abs(lateral))/7,0,1);
     // Keep ordinary screened approaches on the existing covering line.
     // Blend back towards that line as the forward turns inside.
-    if (opts?.exposed || cut>.3) {
+    if (liveDepth<10 && carrier && diagonal>.25) {
+      const {read,exposed}=strikerTouch(gk,ball,carrier);
+      // Keep attacking an exposed touch within reach. Otherwise brake and
+      // move along the angle bisector, leaving room to push off either foot.
+      if (distBall>2.2 || exposed<.6) {
+        const check=clamp((diagonal-.25)*(1.25+.55*read),0,1);
+        const cover=clamp(liveDepth*(.48+.16*central),.8,4.55);
+        const depth=cover+Math.max(0,Math.min(liveDepth-1.5,keeperDepth+.55)-cover)*(1-check);
+        // Cover the lane during the retreat, while still ahead of the set point.
+        const midDepth=depth+.5*Math.max(0,keeperDepth+.55-depth);
+        // Lead the next stride, with a limit so a reversal can still beat the keeper.
+        const nextTouch=lateral+clamp(across*.14,-.7,.7)*check;
+        const {z}=keeperAngleStand(ball.x,nextTouch,gk.ownGoalX(),gk.attackSign,midDepth);
+        return {x:gk.ownGoalX()+gk.attackSign*depth,z,rush:false};
+      }
+    }
+    if (liveDepth>=10 && (opts?.exposed || cut>.3)) {
       const close=clamp((24-liveDepth)/9,0,1);
       const set=1.65+central*(.95+.55*positioning);
       const advance=opts?.exposed ? central*close*(5+.45*clamp(forward/7,0,1)) : 0;
@@ -1076,14 +1096,23 @@ export function updateGoalkeeper(
     aim.rush = false;
     aim.z = clamp(gk.z + lateral * read, -GOAL_WIDTH / 2, GOAL_WIDTH / 2);
     const launch = .17 + .065*reflexesPre + .03*feet.positioning + .03*clamp(Math.abs(lateral)-1,0,1);
-    const wide=t>0 && Math.abs(lateral)>.95 && Math.abs(projectedZ)<GOAL_WIDTH/2+.65;
+    // Aim at the interception point, but judge a diagonal shot at the goal
+    // line. An advanced keeper can meet it well outside the posts.
+    const toLine=(gk.ownGoalX()-ball.x)/ball.vx;
+    const onTarget=toLine>0 && Math.abs(ball.z+ball.vz*toLine)<GOAL_WIDTH/2+BALL_RADIUS &&
+      ball.y+toLine*(ball.vy-.5*BALL_GRAVITY*toLine)<GOAL_HEIGHT+BALL_RADIUS;
+    const wide=t>0 && Math.abs(lateral)>.95 && (onTarget || Math.abs(projectedZ)<GOAL_WIDTH/2+.65);
     if (wide && read>0) {
       // The near leg steps out and loads before driving into the dive.
       gk.keeperLoad=-Math.sign(lateral)*gk.attackSign*clamp(read/.35,0,1)*clamp((launch+.12-t)/.12,0,1);
     }
-    if (wide && read>.35 && t<launch) {
+    // On close drives there may be no time for a full plant. A reflex
+    // reach has less propulsion and still needs actual glove contact.
+    const reflex=onTarget && t<.095 && gk.keeperReadTime>=.55*delay+.35*Math.max(0,plant);
+    if (wide && (read>.35 || reflex) && t<launch) {
       const late=clamp((.16-t)/.16,0,1);
-      gk.divePush=clamp(feet.push+.045*initial.set-.11*late-.85*reverse,.5,1.1);
+      const unprepared=.2*clamp(1-read/.35,0,1);
+      gk.divePush=clamp(feet.push+.045*initial.set-.11*late-.85*reverse-unprepared,.5,1.1);
       gk.keeperLoad=0;
       startDive(gk,lateral,DIVE_DURATION_FULL*(.89+.11*clamp(projectedHeight/2,0,1)));
       gk.vz = Math.sign(lateral)*(2.1 + reflexesPre + 1.55*diving)*gk.divePush;
