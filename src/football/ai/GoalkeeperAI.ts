@@ -1180,7 +1180,11 @@ export function updateGoalkeeper(
     // A forward stride must brake before a lateral push. A planted
     // keeper already square to the shot retains the usual reaction time.
     const braking=clamp(gk.vx*gk.attackSign/5,0,1)*(.085-.045*feet.agility);
-    const delay = (.27 + braking - .115 * reflexesPre - .045*reactions + .065*(1-gk.energy.value)
+    // A keeper without a release cue must identify the flight first.
+    // Preserve the recovery read when already watching a second shot.
+    const commitment=clamp((Math.abs(gk.x-gk.ownGoalX())-2)/4,0,1);
+    const recognition=secondShot ? 0 : commitment*(.055+.075*(1-feet.positioning)+.04*(1-reactions))*(1-initial.ready);
+    const delay = (.27 + recognition + braking - .115 * reflexesPre - .045*reactions + .065*(1-gk.energy.value)
       + initial.screen - .038*initial.ready)
       / clamp(reactionMul, .7, 1.4);
     const eta=(gk.x-ball.x)/ball.vx;
@@ -1432,10 +1436,21 @@ export function updateGoalkeeper(
     // Once the shoulder lands the gloves can still sweep low, but cannot
     // reach back up to a standing catch height on a delayed strike.
     const landing=gk.diveTimer>0 ? clamp(1-gk.diveTimer/(.36*gk.diveDuration),0,1) : 0;
-    const high = Math.max(0, ball.y - (1.5-1.15*landing)*span);
+    // During take-off the hands cannot simultaneously cover ankle height
+    // and the top corner. The cost applies outside the torso on firm shots.
+    const outside=clamp((Math.abs(ball.z-gk.z)-.35)/.55,0,1);
+    const risingDrive=clamp((speed-15)/6,0,1)*outside;
+    const high = Math.max(0, ball.y - (1.5-1.15*landing-.32*risingDrive)*span);
     // Depth, height and lateral extension share one span.
     const fast=clamp((speed-11)/8,0,1);
-    const adjusted=span*(.98+.15*reaction+extension*reaction*push*(.22+.23*diving));
+    // The dive already moves the shoulders. Beyond a body block the
+    // glove must travel from the loaded hand towards the actual contact.
+    const travel=start ? clamp((gk.keeperReadTime-.16-start.screen+
+      .06*reflexes+.035*start.ready)/.23,0,1) : 1;
+    const lifting=gk.diveTimer>0 ? (1-extension)*outside*clamp((speed-14)/7,0,1)*
+      clamp((.36-gk.keeperReadTime)/.12,0,1) : 0;
+    const adjusted=span*(.98+.15*reaction-.34*lifting+
+      extension*reaction*push*travel*(.22+.23*diving));
     const reach=tracking ? catchRange-fast*Math.max(0,catchRange-adjusted) : catchRange;
     if (Math.hypot(ball.z - gk.z, high, depth) > reach) return null;
   }

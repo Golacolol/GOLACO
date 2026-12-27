@@ -102,3 +102,28 @@ export function shootingWindow(p:Player,opponents:Player[],age:number,pressure:n
   }
   return true;
 }
+
+/** Choose the vertical lane at the ball, before adding execution error.
+ * A keeper off the line narrows both posts but leaves space above a low
+ * spread. A free corner or an empty goal is still a low finish. */
+export function finishHeight(p:Player,b:Ball,k:Player,aim:number,pressure:number,alignment:number) {
+  const dx=p.oppGoalX()-b.x;
+  const depth=dx*p.attackSign;
+  if (depth<6 || depth>19 || k.sentOff || k.keeperGrounded || b.y>.55 ||
+      Math.abs(aim)<.55 || pressure>.58 || alignment<.68) return;
+  const gap=(k.x-b.x)*p.attackSign;
+  const fraction=gap/depth;
+  if (gap<2.4 || fraction>=1 || gap<=0) return;
+  const a=p.attrs;
+  const skill=stat01(.38*a.finishing+.26*a.composure+.2*a.shooting+.16*a.control);
+  const control=skill*alignment*(1-.36*pressure)*(.8+.2*p.energy.value);
+  const keeperZ=k.z+k.vz*Math.min(.22,gap/23);
+  const separation=Math.abs(b.z+fraction*(aim*3.15-b.z)-keeperZ);
+  if (separation>2.25 || control<.44) return;
+  const advanced=depth-gap;
+  // Hit a rising shot with the instep, not a slow lob over a set keeper.
+  if (advanced>4 && fraction<.75 && separation<1.85 && control>.51)
+    return .52+.39*control;
+  if (separation>1.2 && control>.58 && a.shotPower>=a.finishing && depth>10)
+    return .32+.34*control;
+}

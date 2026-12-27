@@ -1,5 +1,5 @@
 import { bylineTarget, flightContact, penetrationTarget, redirectChance } from "./ChanceCreation";
-import { finishChoice, shootingWindow } from "./Finishing";
+import { finishHeight, finishChoice, shootingWindow } from "./Finishing";
 import { exposedFinish } from "./BoxCarry";
 import { runTarget } from "./OffBallRuns";
 import { settleContact } from "../players/PlayerMovement";
@@ -1022,4 +1022,24 @@ it.each(["home","away"] as const)("staggers central support while staying onside
   expect(checked.burst).toBe(false);
   carrier.x=26*dir;
   expect(centralSupport(winger,carrier,-1,true,40).weight).toBeLessThan(late.weight);
+});
+
+it.each(["home","away"] as const)("chooses a rising finish only with a covered angle and a clean plant for %s",side=>{
+  const dir=side==="home"?1:-1;
+  const p=player("nine",37*dir,2,92,"ST",side);
+  Object.assign(p.attrs,{shooting:90,finishing:92,control:87});
+  const k=player("keeper",45*dir,1,85,"GK",side==="home"?"away":"home");
+  const b=Object.assign(new Ball(),{x:37.5*dir,z:2,y:.15});
+  const choose=(pressure=.1,alignment=.96)=>finishHeight(p,b,k,.9,pressure,alignment);
+  expect(choose()).toBeGreaterThan(.5);
+  expect(choose(.7)).toBeUndefined();
+  expect(choose(.1,.55)).toBeUndefined();
+  k.z=-2;
+  expect(choose()).toBeUndefined();
+  k.z=1;
+  k.x=51*dir;
+  expect(choose()).toBeUndefined();
+  k.x=45*dir;
+  Object.assign(p.attrs,{finishing:42,composure:45,control:40,shooting:44});
+  expect(choose()).toBeUndefined();
 });

@@ -2008,3 +2008,35 @@ it.each(["home","away"] as const)("needs reaction time to reach a fast shot outs
   expect(contact(0,1.06)).toBeNull();
   expect(contact(.35,1.06)).not.toBeNull();
 });
+
+// Sweep the same release points across both goals. A reachable drive into
+// the body should be safer than a finish beyond the leading shoulder.
+it.each([30,60,120])("separates body blocks from rising corner shots at %i Hz",hz=>{
+  const totals={body:0,shoulder:0,corner:0,slow:0};
+  for(const side of ["home","away"] as const) for(const flank of [-1,1]) {
+    for(const rating of [66,82,94]) for(const depth of [1.5,4,7])
+    for(const range of [12,13,14,15,16]) for(const kind of ["body","shoulder","corner","slow"] as const) {
+      const k=gk(side,{gkDiving:rating,gkReflexes:rating,gkPositioning:rating});
+      const dir=k.attackSign;
+      const gap=range-depth;
+      k.x=k.ownGoalX()+dir*depth;
+      const speed=kind==="slow"?15:26;
+      const target=kind==="body"?.35:kind==="shoulder"?2.35:3.08;
+      const flight=range/speed;
+      const b=Object.assign(new Ball(),{x:k.x+dir*gap,z:0,y:.15,vx:-dir*speed,
+        vz:flank*target/flight,vy:(kind==="body"?.55:kind==="shoulder"?1.1:1.8)/flight+BALL_GRAVITY*flight*.5,
+        lastTouchId:"nine",lastTouchSide:side==="home"?"away":"home"});
+      for(let i=0;i<2*hz && (b.x-k.x)*dir>-.4;i++) {
+        advanceKeeperPose(k,1/hz,b);
+        const save=updateGoalkeeper(k,b,1/hz,1,{incomingShot:true});
+        if(save==="hold" || save==="parry") { totals[kind]++; break; }
+        stepBall(b,1/hz);
+      }
+    }
+  }
+  console.log("Shot grid",hz,totals);
+  expect(totals.body).toBe(180);
+  expect(totals.shoulder).toBeGreaterThan(totals.corner);
+  expect(totals.corner).toBeLessThan(totals.body);
+  expect(totals.slow).toBeGreaterThan(totals.corner);
+});

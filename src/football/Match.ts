@@ -1,5 +1,5 @@
 import { bylineTarget, penetrationTarget, flightContact, redirectChance, redirectReach } from "./ai/ChanceCreation";
-import { shootingWindow, finishChoice, finishingPoise, reboundFinish, sellFinish } from "./ai/Finishing";
+import { shootingWindow, finishHeight, finishChoice, finishingPoise, reboundFinish, sellFinish } from "./ai/Finishing";
 import { matchdaySquad } from "../data/MatchdaySquads";
 import { flankOutlet, wideCarry, wideRelease, crossingWindow, takeOn, wingExit, wingZone } from "./ai/WingPlay";
 import { diagonalAim, switchOption } from "./ai/SwitchPlay";
@@ -4035,7 +4035,7 @@ export class Match {
           fakeBase.shootHold=special.charge*SHOT_PEAK;
           fakeBase.aimX=special.aim;
         }
-        const finish=action==="SHOT" && !fakeBase.creativeShot && gk && this.ball.y<.65
+        let finish:ReturnType<typeof finishChoice>|undefined=action==="SHOT" && !fakeBase.creativeShot && gk && this.ball.y<.65
           ? finishChoice(passer,this.ball,gk,this.pressure,aiAim.bodyAlignment,fakeBase.aimX) : undefined;
         // For a settled shot against a set keeper use more of the available
         // corner. Preserve an exposed net, blocked lanes and rushed contacts.
@@ -4052,6 +4052,13 @@ export class Match {
         }
         if (finish && finish!=="normal") {
           fakeBase.aimY=finish==="lift" ? .42 : finish==="drive" ? -.45 : finish==="place" ? -.72 : -.6;
+        }
+        if (gk && finish && finish!=="lift" && finish!=="snap" && !takeOpening) {
+          const high=finishHeight(passer,this.ball,gk,fakeBase.aimX,this.pressure,aiAim.bodyAlignment);
+          if (high!==undefined) {
+            fakeBase.aimY=high;
+            finish="drive";
+          }
         }
         this.executeShot(passer, fakeBase, action === "LONG_SHOT", !!fakeBase.creativeShot, aiAim.bodyAlignment,finish);
         return;
@@ -4724,7 +4731,7 @@ export class Match {
     }
     if (finish) this.stats.openPlayFinishes[finish]++;
     if (finish==="lift") result.power*=.86;
-    if (finish==="drive") result.power*=1+.065*stat01(passer.attrs.shotPower);
+    if (finish==="drive") result.power*=1+(.065+.065*alignment*(1-shotPressure))*stat01(passer.attrs.shotPower);
     if (finish==="snap") result.power*=.94;
     if (placed && !isHeader) {
       const accuracy = .86 - .26 * stat01(passer.attrs.finishing) * alignment;
