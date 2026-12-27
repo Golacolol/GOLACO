@@ -2882,7 +2882,9 @@ export class Match {
     this.figures.resolve();
     if (from && from.side === player.side && from.id !== player.id) this.stats.completedPasses += 1;
     this.pendingPassFrom = null;
-    if (!this.autoplay && player.side === this.userSide && !player.isGK && this.state !== FootballState.KICK_OFF) {
+    // A team-mate recovering the ball must not cancel manual keeper steering.
+    if (!this.autoplay && (!this.controllingKeeper || from === this.controlled) &&
+        player.side === this.userSide && !player.isGK && this.state !== FootballState.KICK_OFF) {
       this.controlled = player;
     }
   }
@@ -4096,6 +4098,7 @@ export class Match {
 
   /** Face upfield into open play (respects flipped ends). */
   private faceKeeperToPlay(gk: Player): void {
+    if (gk.claimJump?.caught) return;
     gk.facing = gk.attackSign > 0 ? Math.PI / 2 : -Math.PI / 2;
   }
 
@@ -4441,7 +4444,7 @@ export class Match {
       this.userReceive = new UserReceive(target, this.userOwnRuns);
     } else if (
       target &&
-      target.side === this.userSide &&
+      target.side === this.userSide && (!this.controllingKeeper || passer === this.controlled) &&
       (delivery === "long" || delivery === "through" || delivery === "chip") &&
       !this.offsidePassIds.has(target.id)
     ) {

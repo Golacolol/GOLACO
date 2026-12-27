@@ -487,6 +487,18 @@ it.each([.4,1,2,5])("keeps the energy and power meter between the counter and te
   expect(meter.visible).toBe(false);
 });
 
+it("leans into a cross and keeps the head steadier than the shoulders",()=>{
+  const k=kitPlayer(true,"#117722");
+  const rig=k.mesh!.userData.rig;
+  for(const side of [-1,1]) {
+    k.claimJump={age:.3,duration:.6,lift:.44,side,lean:side*.8};
+    updatePlayerAnimation(k,1/60,.3);
+    expect(rig.torso.rotation.z*side).toBeLessThan(-.1);
+    expect(rig.head.rotation.z*side).toBeGreaterThan(0);
+    expect(Math.abs(rig.head.rotation.z)).toBeLessThan(Math.abs(rig.torso.rotation.z));
+  }
+});
+
 it("lifts a knee and both gloves on a cross, then tucks the ball in on landing",()=>{
   const k=kitPlayer(true,"#117722");
   k.claimJump={age:.3,duration:.6,lift:.44,side:1};

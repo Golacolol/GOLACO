@@ -1,3 +1,6 @@
+import { aerialDeliveryVector } from "../ball/PassModel";
+import { crossDelivery } from "./BoxMovement";
+import { crossContact, startClaimJump } from "./KeeperCross";
 import { shotFlight } from "./KeeperRead";
 import { gloveExtension, keeperBrake, keeperFootwork } from "../players/KeeperFootwork";
 import { breakAim, counterOutlet, distributionRead, releaseTime, throwRange } from "./KeeperDistribution";
@@ -29,7 +32,7 @@ import {
 } from "../ai/GoalkeeperAI";
 
 import { planRestart } from "../Restarts";
-import { hitGoalFrame, inGoal, outOfPitch, kickBall, stepBall } from "../ball/BallPhysics";
+import { hitGoalFrame, inGoal, outOfPitch, kickBall, shapeFlight, stepBall } from "../ball/BallPhysics";
 import { inPenaltyArea, inSixYardArea } from "../pitch/PitchZones";
 import { movePlayer } from "../players/PlayerMovement";
 import { TOUCHLINE_SAFE_MARGIN } from "../ThrowIn";
@@ -1198,6 +1201,85 @@ describe("coming for crosses",()=>{
       vx:0,vz:-flank*10,y:2.4,vy:8,lastTouchSide:side==="home"?"away" as const:"home" as const});
     return {k,b};
   }
+  it.each([30,60])("reads whipped, clipped and floated service at %i Hz",hz=>{
+    for (const side of ["home","away"] as const) for(const flank of [-1,1]) {
+      const other=side==="home"?"away":"home";
+      const wing=outfield("wing",other,41*(side==="home"?-1:1),19*flank,"RW");
+      const runner=outfield("runner",other,49*(side==="home"?-1:1),0,"ST");
+      wing.facing=Math.atan2(runner.x-wing.x,-wing.z);
+      const styles=new Set<string>();
+      for(let i=0;i<100;i++) {
+        const plan=crossDelivery(wing,runner,[],.12,i/100,true);
+        if(styles.has(plan.style)) continue;
+        styles.add(plan.style);
+        const {k,b}=delivery(side,3,flank);
+        Object.assign(b,{x:wing.x,z:wing.z,y:.28});
+        const kick=aerialDeliveryVector(b.x,b.z,b.y,plan.x,plan.z,plan.time,plan.height);
+        kickBall(b,kick.vx,kick.vz,kick.vy);
+        shapeFlight(b,plan.spin,wing.distTo(plan.x,plan.z));
+        let result:ReturnType<typeof updateGoalkeeper>=null;
+        for(let f=0;f<2*hz && b.bounceAge===Infinity && !result;f++){
+          result=updateGoalkeeper(k,b,1/hz,1,{cross:true,opponents:[runner]});
+          if(!result) stepBall(b,1/hz);
+        }
+        if (plan.style==="whipped") {
+          expect(result).toBe("parry");
+          expect(k.saveAction).toMatch(/punch/i);
+          expect(b.vx*k.attackSign).toBeGreaterThan(0);
+        } else {
+          expect(result).toBe("hold");
+          expect(k.claimJump?.caught).toBeDefined();
+        }
+      }
+      expect(styles.size).toBe(3);
+    }
+  });
+  it.each(["home","away"] as const)("checks the %s keeper's route before committing to a short flight",side=>{
+    const {k,b}=delivery(side,5.4,1);
+    Object.assign(b,{y:2.9,vy:.85,z:7});
+    k.facing=0;
+    k.crossReadAge=.5;
+    const blocker=outfield("block",side,k.x+2*k.attackSign,0);
+    const target=()=>goalkeeperTarget(k,b,1,{cross:true,defenders:[blocker]});
+    expect(target().rush).toBe(false);
+    blocker.vz=7;
+    expect(target().rush).toBe(true);
+  });
+  it("plants before jumping when momentum carries the keeper away from the cross",()=>{
+    const k=gk();
+    k.vz=-4;
+    startClaimJump(k,2.4,.23,k.x,1.32);
+    expect(k.claimJump).toBeUndefined();
+    k.vz=4;
+    startClaimJump(k,2.4,.23,k.x,1.32);
+    expect(k.claimJump).toBeDefined();
+  });
+  it.each([30,60])("lets an uncontested cross reach both hands at %i Hz but punches under pressure",hz=>{
+    const {k,b}=delivery("home",1,1);
+    k.facing=0;
+    Object.assign(b,{y:2.1,z:1.07,vy:-1,vz:-9});
+    expect(crossContact(k,b,{cross:true,traffic:2})).toBe("punch");
+    expect(crossContact(k,b,{cross:true})).toBe("wait");
+    expect(updateGoalkeeper(k,b,1/hz,1,{cross:true})).toBeNull();
+    let save:ReturnType<typeof updateGoalkeeper>=null;
+    for(let i=0;i<5 && !save;i++){
+      stepBall(b,1/hz);
+      save=updateGoalkeeper(k,b,1/hz,1,{cross:true});
+    }
+    expect(save).toBe("hold");
+  });
+  it("punches a marginal cross when descending, but gathers at the apex",()=>{
+    const {k,b}=delivery("home",1,1,79);
+    k.facing=0;
+    Object.assign(b,{y:2.38,z:.68,vy:-2,vz:-13});
+    k.claimJump={age:.3,duration:.6,lift:.45,side:1};
+    k.y=.45;
+    const opts={cross:true,traffic:1};
+    expect(crossContact(k,b,opts)).toBe("catch");
+    k.claimJump.age=.5;
+    k.y=.25;
+    expect(crossContact(k,b,opts)).toBe("punch");
+  });
   for (const side of ["home","away"] as const) {
     it.each([-1,1])("jumps to catch a clean "+side+" cross from flank %i and lands",flank=>{
       const {k,b}=delivery(side,4,flank);
@@ -1210,8 +1292,15 @@ describe("coming for crosses",()=>{
       expect(k.y).toBeGreaterThan(.16);
       expect(b.y).toBeGreaterThan(2);
       expect(k.claimJump?.caught).toBeDefined();
+      const angle=()=>Math.abs(Math.atan2(Math.cos(k.facing),Math.sin(k.facing)*k.attackSign));
+      const initial=angle();
+      expect(initial).toBeGreaterThan(.2);
       k.hasBall=true;
+      updateGoalkeeper(k,b,1/60);
+      expect(angle()).toBeLessThan(initial);
+      expect(angle()).toBeGreaterThan(0);
       for(let i=0;i<45;i++) updateGoalkeeper(k,b,1/60);
+      expect(angle()).toBeCloseTo(0);
       expect(k.y).toBe(0);
       expect(k.claimJump).toBeUndefined();
     });

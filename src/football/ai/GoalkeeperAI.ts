@@ -1276,7 +1276,7 @@ export function updateGoalkeeper(
   }
   if (handsBusy || !inBoxEarly) return null;
   const aerial=delivery && ball.y>=1.45 ? crossContact(gk,ball,opts!) : undefined;
-  if (aerial==="miss" || (gk.claimJump && ball.y<gk.y+.55)) return null;
+  if (aerial==="miss" || aerial==="wait" || (gk.claimJump && ball.y<gk.y+.55)) return null;
   const claimDist = gk.distTo(ball.x, ball.z);
   const inSix = inSixYardArea(ball.x, ball.z, gk.side, endsFlipped);
   const shotThreat =
@@ -1452,7 +1452,7 @@ export function updateGoalkeeper(
   ball.reset(gk.x + gk.attackSign * 0.35, gk.z);
   if (gk.claimJump) {
     const jump=gk.claimJump;
-    jump.caught={at:jump.age,lift:gk.y};
+    jump.caught={at:jump.age,lift:gk.y,facing:gk.facing};
     gk.vx=gk.vz=0;
   }
   ball.y = gk.claimJump ? claimBallHeight(gk) : 1.05;
@@ -1460,7 +1460,7 @@ export function updateGoalkeeper(
   ball.lastTouchId = gk.id;
   ball.lastTouchSide = gk.side;
   gk.handRelease = false;
-  gk.facing = gk.attackSign > 0 ? Math.PI / 2 : -Math.PI / 2;
+  if (!gk.claimJump) gk.facing = gk.attackSign > 0 ? Math.PI / 2 : -Math.PI / 2;
   if (shotThreat && !gk.keeperGrounded && absLat > .5) {
     startDive(gk, Math.sign(lateral) || gk.diveDirZ || 1, DIVE_DURATION_CLAIM);
   }

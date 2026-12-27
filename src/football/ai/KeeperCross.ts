@@ -11,7 +11,8 @@ export interface ClaimJump {
   duration:number;
   lift:number;
   side:number;
-  caught?:{at:number; lift:number};
+  caught?:{at:number; lift:number; facing?:number};
+  lean?:number;
   punched?:boolean;
 }
 
@@ -35,6 +36,22 @@ function trafficAt(players:readonly Player[]|undefined,x:number,z:number,t:numbe
     traffic+=clamp((3.1-gap)/1.8,0,1);
   }
   return traffic;
+}
+
+// Estimate where each runner will be when the keeper crosses their path.
+// Endpoint traffic is already charged separately at the catch.
+function blockedPath(k:Player,players:readonly Player[]|undefined,x:number,z:number,t:number) {
+  const dx=x-k.x,dz=z-k.z,d2=dx*dx+dz*dz;
+  if (d2<4) return 0;
+  let cost=0;
+  for (const p of players ?? []) {
+    if (p.isGK || p.sentOff || p.prone || p.sliding) continue;
+    const vx=dx-p.vx*Math.min(.65,t), vz=dz-p.vz*Math.min(.65,t);
+    const u=((p.x-k.x)*vx+(p.z-k.z)*vz)/Math.max(.01,vx*vx+vz*vz);
+    if (u<.08 || u>.85) continue;
+    cost+=clamp(1-Math.hypot(p.x-k.x-u*vx,p.z-k.z-u*vz)/1.12,0,1);
+  }
+  return cost;
 }
 
 export function readCross(k:Player,b:Ball,opts:KeeperTargetOpts,reactionMul:number) {
@@ -65,7 +82,9 @@ export function readCross(k:Player,b:Ball,opts:KeeperTargetOpts,reactionMul:numb
     const d=k.distTo(x,z);
     const along=((x-k.x)*k.vx+(z-k.z)*k.vz)/Math.max(.1,d);
     const plant=(1-clamp(along/speed,-1,1))*(.19-.1*feet.agility);
-    const travel=Math.max(0,t-wait-plant-.055*crowd);
+    const route=Math.min(2,blockedPath(k,opts.opponents,x,z,t)+.7*blockedPath(k,opts.defenders,x,z,t));
+    const detour=route*(.38-.14*feet.agility-.08*stat01(a.strength));
+    const travel=Math.max(0,t-wait-plant-.055*crowd-detour);
     const reach=.78+speed*travel;
     if (d>reach || (y>standingReach(k) && t<.1 && !k.claimJump)) continue;
     // Arrive just goal-side of the ball so the gloves can meet it in front.
@@ -78,11 +97,16 @@ export function startClaimJump(k:Player,height:number,time:number,x:number,z:num
   const duration=Math.sqrt(8*lift/9.81);
   if (height<1.86 || time>duration*.5 || time<.045) return;
   // The plant absorbs the excess approach speed before take-off.
+  // Do not jump on the strength of speed in the wrong direction.
   const drift=(1-Math.exp(-3*time))/3;
   const plant=(v:number,delta:number)=>v*delta<=0 ? 0 : Math.sign(v)*Math.min(Math.abs(v),Math.abs(delta)/drift);
-  k.vx=plant(k.vx,x-k.x);
-  k.vz=plant(k.vz,z-k.z);
-  k.claimJump={age:0,duration,lift,side:Math.sign(z-k.z)||k.attackSign};
+  const dx=x-k.x,dz=z-k.z;
+  const vx=plant(k.vx,dx),vz=plant(k.vz,dz);
+  if (Math.hypot(dx-vx*drift,dz-vz*drift)>.84) return;
+  const lean=clamp(dx*Math.cos(k.facing)-dz*Math.sin(k.facing),-1,1);
+  k.vx=vx;
+  k.vz=vz;
+  k.claimJump={age:0,duration,lift,lean,side:Math.sign(z-k.z)||k.attackSign};
 }
 
 // Keep vertical motion in the simulation so reach and the rendered hands
@@ -93,6 +117,12 @@ export function advanceClaimJump(k:Player,dt:number) {
   jump.age+=dt;
   const u=clamp(jump.age/jump.duration,0,1);
   k.y=4*jump.lift*u*(1-u);
+  const held=jump.caught;
+  if (held?.facing!=null) {
+    const turn=k.attackSign*Math.PI/2-held.facing;
+    const f=clamp((jump.age-held.at)/Math.max(.01,jump.duration-held.at),0,1);
+    k.facing=held.facing+Math.atan2(Math.sin(turn),Math.cos(turn))*f*f*(3-2*f);
+  }
   if (u>=1) k.claimJump=undefined;
 }
 
@@ -114,9 +144,26 @@ export function crossContact(k:Player,b:Ball,opts:KeeperTargetOpts) {
   const pressure=Math.min(3,crowd+.4*trafficAt(opts.defenders,b.x,b.z,0));
   const speed=Math.hypot(b.vx,b.vz,b.vy);
   const stretch=clamp((gap-.4)/.7,0,1)+clamp((high+.4)/.44,0,1);
+  const jump=k.claimJump;
+  const mistimed=jump ? Math.abs(2*jump.age/jump.duration-1) : 0;
   const quality=.58*handling+.22*calm+.2*feet.balance;
-  const risk=.23*pressure+.24*stretch+.19*feet.strain+.035*Math.max(0,speed-8);
+  const risk=.16*mistimed+.23*pressure+.24*stretch+.19*feet.strain+.035*Math.max(0,speed-8);
   // A secure two-handed gather is only a choice on marginal contacts.
   const margin=.055*k.style.keeperGather*(1-feet.strain);
-  return risk>quality-.14+margin || gap>.62+.4*handling ? "punch" : "catch";
+  // Fast service needs two hands behind the ball, not just fingertips.
+  const secureReach=.62+.4*handling-clamp((speed-15)*.055,0,.32);
+  if (risk<=quality-.14+margin && gap<=secureReach) return "catch";
+  // Let a clean cross travel the last few centimetres into both gloves.
+  // Never wait on a contested ball, a retreating ball or a ball heading in.
+  if (pressure<.35 && gap>.65 && handling>.55 && feet.strain<.65 && b.vy<=0 &&
+      b.vx*k.attackSign>=0 && speed<18 && mistimed<.7) {
+    const t=.06+.04*calm;
+    const next=motionCopy(b);
+    stepBall(next,t,opts.friction,opts.windZ);
+    const travel=jump ? (1-Math.exp(-3*t))/3 : t;
+    const dx=next.x-k.x-k.vx*travel,dz=next.z-k.z-k.vz*travel;
+    if (Math.hypot(dx,dz)<gap-.22 && dx*k.attackSign>=-.15 && next.y>=1.45 &&
+        next.y<=standingReach(k)+k.y && trafficAt(opts.opponents,next.x,next.z,t)<.35) return "wait";
+  }
+  return "punch";
 }

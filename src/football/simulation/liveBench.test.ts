@@ -438,6 +438,7 @@ describe("60 Hz match regression", () => {
       );
 
       let parries = 0, saveCorners = 0, offsides = 0;
+      const wide={aerial:0,cutbacks:0,driven:0,jumps:0,catches:0,punches:0,outfield:0,unclaimed:0};
       const runs={check:0,beyond:0,overlap:0,underlap:0,channel:0};
       const startedRuns = new WeakSet();
       const trackedRuns = new Set();
@@ -468,6 +469,7 @@ describe("60 Hz match regression", () => {
         let guard = 0;
         const keepers = new Set([match.home.gk().id, match.away.gk().id]);
         let parriedBy: string | null = null;
+        let claim: {passer:string|null; keeper:Player; jumped:boolean}|undefined;
         let returnTarget: string | null = null;
         while (sim < target && match.state !== FootballState.FULL_TIME && guard < 15000) {
           intent.resetEdges();
@@ -487,6 +489,30 @@ describe("60 Hz match regression", () => {
               if (tracked) trackedRuns.add(tracked);
             }
             const touch = match.ball.lastTouchId;
+            const landing=match.longPassLanding;
+            if (claim) {
+              const k=claim.keeper;
+              if (!claim.jumped && k.claimJump) {
+                claim.jumped=true;
+                wide.jumps++;
+              }
+              if (touch!==claim.passer || !landing?.cross || match.ball.bounceAge!==Infinity) {
+                if (touch===k.id && match.ball.ownerId===k.id) wide.catches++;
+                else if (touch===k.id && /punch/i.test(k.saveAction)) wide.punches++;
+                else if (touch && touch!==claim.passer && !keepers.has(touch)) wide.outfield++;
+                else wide.unclaimed++;
+                claim=undefined;
+              }
+            }
+            if (match.stats.passes>passesBefore && landing?.fromZ!=null) {
+              if (!landing.cross) wide.cutbacks++;
+              else if (!match["incomingAerial"]) wide.driven++;
+              else {
+                wide.aerial++;
+                const keeper=match.ball.lastTouchSide==="home" ? match.away.gk() : match.home.gk();
+                claim={passer:touch,keeper,jumped:false};
+              }
+            }
             if (wasShot && !match["incomingShot"] && !match.possessing && touch && keepers.has(touch)) {
               parries++;
               parriedBy = touch;
@@ -536,7 +562,7 @@ describe("60 Hz match regression", () => {
         expect(match.stats.passes).toBeGreaterThan(0);
         match.dispose();
       });
-      console.log("Live 60 Hz sample", { runs, trackedRuns:trackedRuns.size, attempts, goals, passes, completed, combinations, returns, completedReturns, parries, saveCorners, rebounds, offsides });
+      console.log("Live 60 Hz sample", { wide, runs, trackedRuns:trackedRuns.size, attempts, goals, passes, completed, combinations, returns, completedReturns, parries, saveCorners, rebounds, offsides });
       expect(completedReturns).toBeGreaterThan(0);
       expect(returns).toBeLessThan(combinations);
       expect(attempts).toBeGreaterThan(0);
@@ -829,6 +855,22 @@ describe("watching a live fixture", () => {
       m.update(1/60, Object.assign(new InputIntent(), { keeperCharge: true }));
       expect(m.controlled.id).toBe(outfield.id);
     } finally { m.dispose(); }
+  });
+
+  it("hands control to the receiver of a manually selected keeper's roll",async()=>{
+    const m=await watchFixture();
+    try {
+      m.startPlay();
+      m.autoplay=false;
+      m.state=FootballState.PLAYING;
+      m["clearOwner"]();
+      const k=m.home.gk(), target=m.home.players.find(p=>!p.isGK)!;
+      m.controlled=k;
+      m["takePossession"](k,false,true);
+      m["executeKeeperHandRelease"](k,target,"roll");
+      m["takePossession"](target);
+      expect(m.controlled.id).toBe(target.id);
+    } finally {m.dispose();}
   });
 
   it("hands Player Cam directly from passer to receiver and stays with a shot",async()=>{
@@ -3655,6 +3697,7 @@ describe("watching a live fixture", () => {
       expect(m.possessing?.id).toBe(k.id);
       expect(m.ball.y).toBeGreaterThan(2);
       expect(k.claimJump?.caught).toBeDefined();
+      expect(Math.abs(Math.cos(k.facing))).toBeGreaterThan(.1);
       for(let i=0;i<32;i++){
         const height=m.ball.y;
         m.update(1/60,new InputIntent());
@@ -3662,6 +3705,7 @@ describe("watching a live fixture", () => {
         expect(Math.abs(m.ball.y-height)).toBeLessThan(.25);
       }
       expect(k.claimJump).toBeUndefined();
+      expect(Math.sin(k.facing)).toBeCloseTo(k.attackSign);
       expect(m.ball.y).toBeCloseTo(1.08);
     } finally {m.dispose();}
   });

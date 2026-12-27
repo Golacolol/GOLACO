@@ -730,8 +730,9 @@ export function applyStudioMotion(p,r,dt,runThrough=false){
     const reach=rise*(1-gather)
     const knee=4*t*(1-t), bend=Math.sin(Math.PI*land)
     r.bodyRoot.position.y=-.085*bend
-    r.torso.rotation.set(.14-.23*reach+.18*bend,0,0)
-    r.head.rotation.set(-.22*reach,0,0)
+    const lean=(jump.lean||0)*reach
+    r.torso.rotation.set(.14-.23*reach+.18*bend,.15*lean,-.24*lean)
+    r.head.rotation.set(-.22*reach,-.09*lean,.14*lean)
     for(const s of [-1,1]){
       const limb=s<0?'left':'right'
       const lead=s===jump.side
