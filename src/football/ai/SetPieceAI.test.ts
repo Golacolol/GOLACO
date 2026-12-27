@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { PlayerAttributes } from "../../data/schema";
 import { HALF_LENGTH, HALF_WIDTH } from "../constants";
 import { Player } from "../players/Player";
-import { applySetPieceShape, chooseCorner, setPieceTarget, throwMovement } from "./SetPieceAI";
+import { applySetPieceShape, boxMovement, chooseCorner, deliveryMovement, releaseMarks, setPieceTarget, throwMovement } from "./SetPieceAI";
 import { inPenaltyArea, inSixYardArea } from "../pitch/PitchZones";
 
 const attrs: PlayerAttributes = {
@@ -12,11 +12,11 @@ const attrs: PlayerAttributes = {
   shooting: 50, finishing: 50, shotPower: 55, longShots: 45, defending: 60, strength: 70, stamina: 80, composure: 70,
 };
 
-function make(id: string, slot: string, side: "home" | "away", shirtNumber = 8): Player {
+function make(id: string, slot: string, side: "home" | "away", shirtNumber = 8, ability: Partial<PlayerAttributes> = {}): Player {
   const p = new Player({
     id, name: id, displayName: id, shirtNumber,
     position: slot.includes("ST") ? "ST" : slot === "GK" ? "GK" : "CM",
-    slot, side, attrs, overall: 70,
+    slot, side, attrs: {...attrs,...ability}, overall: 70,
   });
   return p;
 }
@@ -272,4 +272,110 @@ it.each([-1,1])("pairs three throw options with distinct markers who track a cha
     expect(after.x).toBeGreaterThan(q.x);
     expect(Math.hypot(after.x-ctx.ballX,after.z-ctx.ballZ)).toBeGreaterThan(2);
   }
+});
+
+describe("timed restart runs",()=>{
+  const slots=["GK","LB","LCB","RCB","RB","LCM","RCM","LM","RM","LST","RST"];
+  function setup(kind:"CORNER"|"FREE_KICK",dir:number,flank:number) {
+    const players=(["home","away"] as const).flatMap(side=>slots.map((slot,i)=>{
+      const p=make(side+slot,slot,side,i+1);
+      p.attackSign=side==="home"?dir:-dir;
+      return p;
+    }));
+    const ctx={kind,takingSide:"home" as const,takerId:"homeLM",endsFlipped:dir<0,
+      ballX:dir*(HALF_LENGTH-(kind==="CORNER" ? .45 : 21)),ballZ:flank*(kind==="CORNER"?HALF_WIDTH-.45:6)};
+    const marks=applySetPieceShape(players,ctx);
+    return {players,ctx:{...ctx,marks},marks};
+  }
+
+  it.each(["CORNER","FREE_KICK"] as const)("keeps four separate runs, markers and spare cover at %s",kind=>{
+    for(const dir of [-1,1]) for(const flank of [-1,1]){
+      const {players,ctx,marks}=setup(kind,dir,flank);
+      const runs=players.filter(p=>marks.get(p.id)?.lane);
+      const markers=players.filter(p=>marks.get(p.id)?.runnerId);
+      expect(runs).toHaveLength(4);
+      expect(markers.map(p=>marks.get(p.id)!.runnerId).sort()).toEqual(runs.map(p=>p.id).sort());
+      expect(markers.every(p=>p.side==="away" && !p.isGK && !marks.get(p.id)?.wall)).toBe(true);
+      const land={x:dir*(HALF_LENGTH-8),z:0};
+      const delivery={...ctx,phase:"delivery" as const,deliveryAge:.95};
+      const targets=new Map(runs.map(p=>{
+        const m=marks.get(p.id)!;
+        return [m.lane,deliveryMovement(p,delivery,players,m,land)];
+      }));
+      expect(targets.get("near")!.z*flank).toBeGreaterThan(4);
+      expect(targets.get("far")!.z*flank).toBeLessThan(-4);
+      expect(targets.get("edge")!.x*dir).toBeLessThan(HALF_LENGTH-15);
+      const spare=players.find(p=>p.side==="away"&&!p.isGK&&!marks.get(p.id)?.runnerId&&!marks.get(p.id)?.wall)!;
+      expect(deliveryMovement(spare,delivery,players,marks.get(spare.id)!,land)).toEqual({x:spare.x,z:spare.z});
+    }
+  });
+
+  it.each([30,60,120])("tracks runners through the free-kick wind-up and contests the drifting cross at %i Hz",hz=>{
+    const {players,ctx,marks}=setup("FREE_KICK",1,-1);
+    const ball=new Ball();
+    ball.reset(ctx.ballX,ctx.ballZ);
+    const skip=new Set([ctx.takerId]);
+    const markers=players.filter(p=>marks.get(p.id)?.runnerId);
+    for(let i=0;i<hz;i++){
+      for(const side of ["home","away"] as const){
+        updateTeamAI(players,side,ball,"home",1/hz,skip,{
+          setPiece:{...ctx,setupTime:i/hz,releaseIn:1-i/hz},
+        });
+      }
+      for(const p of markers) expect(p.trackedRunnerId).toBe(marks.get(p.id)!.runnerId);
+    }
+    // Give one defender a reachable header before the bounce. The old
+    // landing estimate is ten metres away on the wrong side.
+    const ready=markers[0];
+    Object.assign(ready,{x:44.4,z:0,vx:0,vz:0,facing:Math.PI});
+    const released=releaseMarks(players,marks);
+    Object.assign(ball,{x:44,z:-3,y:2.8,vy:-3,vz:10,lastTouchSide:"home"});
+    const result=updateTeamAI(players,"away",ball,null,1/hz,skip,{
+      activeDelivery:true,setPiece:{...ctx,marks:released,phase:"delivery",deliveryAge:.6,landing:{x:39,z:-10}},
+    });
+    const first=players.find(p=>p.id===result.primaryPursuerId)!;
+    expect(first.id).toBe(ready.id);
+    expect(Math.abs(first.desiredZ)).toBeLessThan(3);
+    const following=markers.map(p=>p.trackedRunnerId).filter(Boolean);
+    expect(new Set(following).size).toBe(following.length);
+  });
+
+  it("checks away before breaking and starts the flight from the actual release position",()=>{
+    const {players,ctx,marks}=setup("CORNER",1,1);
+    const p=players.find(q=>marks.get(q.id)?.lane==="near")!;
+    const base=marks.get(p.id)!;
+    const check=boxMovement(p,{...ctx,setupTime:1,releaseIn:.8},players,base);
+    const burst=boxMovement(p,{...ctx,setupTime:1.8,releaseIn:0},players,base);
+    expect(check.x).toBeLessThan(burst.x-1);
+    expect(burst.x).toBeLessThanOrEqual(base.x);
+    p.x-=4;
+    const start=releaseMarks(players,marks).get(p.id)!;
+    expect(start.x).toBe(p.x);
+    expect(base.x).toBeGreaterThan(start.x);
+    expect(deliveryMovement(p,{...ctx,deliveryAge:0},players,start,{x:42,z:0})).toEqual({x:p.x,z:p.z});
+  });
+
+  it("rewards anticipation and fresh legs when the cross arrives early",()=>{
+    const run=(skill:number,energy:number)=>{
+      const p=make("st","ST","home",9,{attackingAwareness:skill,reactions:skill,agility:skill,acceleration:skill});
+      p.energy.value=energy;
+      return deliveryMovement(p,{kind:"CORNER",takingSide:"home",ballX:52,ballZ:33,deliveryAge:.23},
+        [p],{lane:"near",x:40,z:4},{x:45,z:0}).x;
+    };
+    expect(run(95,1)).toBeGreaterThan(run(40,1)+2);
+    expect(run(95,1)).toBeGreaterThan(run(95,.2));
+  });
+
+  it("reads a visible runner sooner than a blind-side run or an unfocused marker",()=>{
+    const runner=make("st","ST","home");
+    runner.x=39; runner.z=2; runner.vz=3;
+    const follow=(skill:number,facing:number)=>{
+      const p=make("cb","CB","away",4,{defensiveAwareness:skill,concentration:skill,reactions:skill});
+      p.x=39; p.z=0; p.facing=facing;
+      return deliveryMovement(p,{kind:"FREE_KICK",takingSide:"home",ballX:29,ballZ:12,deliveryAge:.22},
+        [p,runner],{x:p.x,z:p.z,runnerId:runner.id},{x:44,z:1}).z;
+    };
+    expect(follow(95,0)).toBeGreaterThan(follow(95,Math.PI));
+    expect(follow(95,0)).toBeGreaterThan(follow(35,0));
+  });
 });

@@ -84,6 +84,7 @@ import { planCombination, canReturn, combinationOutlet, combinationLead, RUN_WIN
 import { receiveStance, planReceiveRun, receiveIsAerialOwned } from "./ai/ReceiveModel";
 import {
   applySetPieceShape,
+  releaseMarks,
   chooseSetPieceScript,
   chooseCorner,
   type CornerRoutine,
@@ -159,6 +160,7 @@ import {
   planFoulRestart,
   planOffsideFreeKick,
   planRestart,
+  AUTO_RESTART_SECONDS,
   restartDue,
   restartLabel,
   type RestartPlan,
@@ -6570,12 +6572,32 @@ export class Match {
         this.steerThrowInReceiver(dt, taker, throwTarget);
       }
     }
+    const auto = this.autoplay || !taker || taker !== this.controlled;
+    const userKick = (watchShot && intent.shoot) ||
+      (!auto && (intent.pass || intent.shoot || intent.cross || intent.through));
+    const close = !taker || taker.distTo(this.ball.x, this.ball.z) < 2.2;
+    const windingUp = ((!auto && intent.passHeld) || ((!auto || watchShot) && intent.shootHeld)) && this.restartElapsed < 7;
+    let scheduled=AUTO_RESTART_SECONDS;
+    let due = (goalKick && this.autoplay && intent.skipCollection) || restartDue(this.restartElapsed, auto) || (auto && this.quickFreeKick && this.restartElapsed >= .55);
+    if (auto && taker && this.state===FootballState.FREE_KICK && !this.indirectRestart && !this.quickFreeKick) {
+      // Let the wall assemble after placement, with a deadline for stuck marks.
+      // Explicit input can still release the kick early.
+      const forming=this.opponentsOf(taker).some(p=>{
+        const mark=this.restartMarks?.get(p.id);
+        return !p.sentOff && mark?.wall && p.distTo(mark.x,mark.z)>1.1;
+      });
+      scheduled=forming ? 4.6 : 3.25;
+      due=this.restartElapsed >= scheduled;
+    }
+    // Manual restarts react to the visible charge, never a guessed input.
+    const releaseIn=auto ? Math.max(0,scheduled-this.restartElapsed) :
+      userKick || this.throwWindup ? 0 : windingUp ? Math.max(.12,.85-Math.max(intent.passHold,intent.shootHold)) : undefined;
     const piece = {
       kind: this.state as SetPieceKind,
       takingSide: taker?.side ?? "home",
       ballX: spot?.x ?? this.ball.x,
       ballZ: spot?.z ?? this.ball.z,
-      marks: this.restartMarks, setupTime: this.time,
+      marks: this.restartMarks, setupTime: this.time, releaseIn,
       takerId: taker?.id ?? null,
       endsFlipped: this.endsFlipped,
     };
@@ -6603,21 +6625,6 @@ export class Match {
       else this.shotTarget = null;
       this.shootCharge = intent.shootHeld || intent.shoot ? clamp(intent.shootHold / SHOT_PEAK, 0, 1) : 0;
       this.updateShotMarker(intent);
-    }
-    const auto = this.autoplay || !taker || taker !== this.controlled;
-    const userKick = (watchShot && intent.shoot) ||
-      (!auto && (intent.pass || intent.shoot || intent.cross || intent.through));
-    const close = !taker || taker.distTo(this.ball.x, this.ball.z) < 2.2;
-    const windingUp = ((!auto && intent.passHeld) || ((!auto || watchShot) && intent.shootHeld)) && this.restartElapsed < 7;
-    let due = (goalKick && this.autoplay && intent.skipCollection) || restartDue(this.restartElapsed, auto) || (auto && this.quickFreeKick && this.restartElapsed >= .55);
-    if (auto && taker && this.state===FootballState.FREE_KICK && !this.indirectRestart && !this.quickFreeKick) {
-      // Let the wall assemble after placement, with a deadline for stuck marks.
-      // Explicit input can still release the kick early.
-      const forming=this.opponentsOf(taker).some(p=>{
-        const mark=this.restartMarks?.get(p.id);
-        return !p.sentOff && mark?.wall && p.distTo(mark.x,mark.z)>1.1;
-      });
-      due=this.restartElapsed >= (forming ? 4.6 : 3.25);
     }
     const release=userKick || (!windingUp && due && (close || this.restartElapsed >= 4.85));
     if (this.state===FootballState.THROW_IN && taker && (release || this.throwWindup)) {
@@ -6755,6 +6762,7 @@ export class Match {
         this.passTargetId = target?.id ?? null;
         this.setPieceDelivery = {
           kind: "CORNER", script:cross,
+          marks:releaseMarks(this.allPlayers(),this.restartMarks), deliveryAge:0,
           takingSide: taker.side,
           ballX: this.ball.x,
           ballZ: this.ball.z,
@@ -6853,6 +6861,7 @@ export class Match {
         this.passTargetId = target?.id ?? null;
         this.setPieceDelivery = {
           kind: "FREE_KICK", takingSide: taker.side, takerId: taker.id, endsFlipped:this.endsFlipped,
+          marks:releaseMarks(this.allPlayers(),this.restartMarks), targetId:target?.id, deliveryAge:0,
           ballX:this.ball.x, ballZ:this.ball.z, phase:"delivery", landing:{x:tx,z:tz}, t:2.4,
         };
         this.longPassLanding = { x: tx, z: tz };
@@ -7539,6 +7548,7 @@ export class Match {
   private tickSetPieceDelivery(dt: number): void {
     if (!this.setPieceDelivery) return;
     this.setPieceDelivery.t -= dt;
+    this.setPieceDelivery.deliveryAge=(this.setPieceDelivery.deliveryAge ?? 0)+dt;
     if (this.setPieceDelivery.kind==="CORNER" && this.ball.y<.55 && this.ball.vy<=.35) {
       // Once the cross is down, let players trap or intercept with their feet.
       this.incomingAerial=false;
@@ -7550,7 +7560,7 @@ export class Match {
       !!this.possessing ||
       this.setPieceDelivery.t <= 0 ||
       (Math.hypot(this.ball.vx, this.ball.vz) < 1.1 && this.ball.y < 0.35) ||
-      Math.abs(this.ball.x) < HALF_LENGTH - 28;
+      (Math.abs(this.ball.x) < HALF_LENGTH - 28 && this.ball.x*this.ball.vx <= 0);
     if (outOfContest) this.setPieceDelivery = null;
   }
 

@@ -49,7 +49,7 @@ import type { Ball } from "../ball/Ball";
 import { movePlayer, topSpeedFromPace } from "../players/PlayerMovement";
 import type { GameplayTuning } from "../gameplay/GameplayTuning";
 import type { SetPieceContext } from "./SetPieceAI";
-import { freeKickMovement, throwMovement, setPieceRole, setPieceTarget } from "./SetPieceAI";
+import { boxMovement, deliveryMovement, throwMovement, setPieceTarget } from "./SetPieceAI";
 import { pitchClamp } from "../pitch/PitchZones";
 import { HALF_LENGTH, PITCH_LENGTH } from "../constants";
 
@@ -169,12 +169,15 @@ export function updateTeamAI(
   }
   if (hunter) closers=[hunter];
   // Recovery is independent of the user's press command. Never steer a skipped player.
-  const cornerFlight=looseBall && extras?.setPiece?.phase==="delivery" &&
-    extras.setPiece.kind==="CORNER" && !extras.incomingShot;
+  // Match already steers the free-kick receivers. Give the defending
+  // side the same live interception and second-ball cover as on corners.
+  const restartFlight=looseBall && extras?.setPiece?.phase==="delivery" && !extras.incomingShot &&
+    (extras.setPiece.kind==="CORNER" ||
+      (extras.setPiece.kind==="FREE_KICK" && extras.setPiece.takingSide!==side));
   const free = looseBall && !extras?.kickOff && !extras?.keeperHold &&
-    (cornerFlight || (!extras?.activeDelivery && !extras?.setPiece));
+    (restartFlight || (!extras?.activeDelivery && !extras?.setPiece));
   const recovery = free ? recoveryRun(us, ball, skipIds, extras?.previousPressingId,
-    extras?.tuning?.ballFrictionMultiplier, extras?.windZ, extras?.tuning?.maxSpeedMultiplier,undefined,extras?.looseAge,cornerFlight) : null;
+    extras?.tuning?.ballFrictionMultiplier, extras?.windZ, extras?.tuning?.maxSpeedMultiplier,undefined,extras?.looseAge,restartFlight) : null;
   if (free) closers = recovery ? [recovery.player] : [];
   const openDefence = defending && !extras?.setPiece && !extras?.keeperHold && !extras?.kickOff;
   const flight = openDefence && looseBall && extras?.activeDelivery && extras.receiverId
@@ -273,8 +276,8 @@ export function updateTeamAI(
   // On a spill or dropping clearance, keep one outlet off the first
   // challenger's shoulder. Preserve goal cover and the cut-back marker.
   let second: {player:Player;x:number;z:number} | undefined;
-  let cornerMark:Player|undefined;
-  if (cornerFlight && recovery) {
+  let deliveryMark:Player|undefined;
+  if (restartFlight && recovery) {
     // The first player attacks the live flight. A second attacks space
     // beyond contact or follows the runner on the goal side.
     const attacking=extras.setPiece!.takingSide===side;
@@ -292,12 +295,17 @@ export function updateTeamAI(
     } else {
       for (const q of them) {
         if (!canCover(q) || q.kickTimer || q.distTo(far.x,far.z)>8 || q.distTo(recovery.x,recovery.z)<2) continue;
+        // Keep the original marker if still in touch. A covering player
+        // takes over if that marker has gone to contest the cross.
+        const assigned=us.find(p=>extras.setPiece?.marks?.get(p.id)?.runnerId===q.id);
+        const stay=assigned && assigned!==recovery.player && canCover(assigned) &&
+          !assigned.kickTimer && !assigned.ballControlLockout && assigned.distTo(q.x,q.z)<5;
         for (const p of us) {
-          if (!canCover(p) || p===recovery.player || p.kickTimer || p.ballControlLockout) continue;
+          if ((stay && p!==assigned) || !canCover(p) || p===recovery.player || p.kickTimer || p.ballControlLockout) continue;
           const read=runnerRead(p,q);
           const target=pitchClamp(q.x+q.vx*read.lead+dir*.75,q.z+q.vz*read.lead, .6);
           const cost=p.distTo(target.x,target.z)+read.cost+q.distTo(far.x,far.z);
-          if (cost<best) {best=cost; second={player:p,...target}; cornerMark=q;}
+          if (cost<best) {best=cost; second={player:p,...target}; deliveryMark=q;}
         }
       }
     }
@@ -366,7 +374,11 @@ export function updateTeamAI(
     skipIds,closerIds,dt);
   const marks = tracking ? assignCentreBacks(available, them, liveLine, ball, flight) : null;
   if (marks) pickUpRuns(marks,us.filter(p=>!skipIds.has(p.id) && !closerIds.has(p.id)),them,liveLine,ball,flight);
-  for (const p of us) observeRunner(p,p===second?.player && cornerMark ? cornerMark : marks?.get(p),dt);
+  for (const p of us) {
+    const id=extras?.setPiece?.marks?.get(p.id)?.runnerId;
+    const assigned=id && id!==deliveryMark?.id ? them.find(q=>q.id===id && !q.sentOff) : marks?.get(p);
+    observeRunner(p,p===second?.player && deliveryMark ? deliveryMark : assigned,dt);
+  }
   marks?.forEach(p => markedIds.add(p.id));
   const openPlay = !extras?.kickOff && !extras?.keeperHold && !extras?.setPiece && !defending;
   const legalDepth = Math.max(0,line,ball.x*attackSign);
@@ -467,42 +479,26 @@ export function updateTeamAI(
       }
       continue;
     }
-    if (extras?.setPiece && !(cornerFlight && (p===recovery?.player || p===second?.player))) {
+    if (extras?.setPiece && !(restartFlight && (p===recovery?.player || p===second?.player))) {
       const ctx = extras.setPiece;
       const delivery = ctx.phase === "delivery";
-      const land = cornerFlight && recovery ? recovery : ctx.landing ?? { x: ball.x, z: ball.z };
+      const land = restartFlight && recovery ? recovery : ctx.landing ?? { x: ball.x, z: ball.z };
       let spot = ctx.marks?.get(p.id) ?? setPieceTarget(p, ctx);
       const goalKick = ctx.kind === "GOAL_KICK";
       const corner = ctx.kind === "CORNER";
       const attacking = p.side === ctx.takingSide;
       if (delivery && (corner || ctx.kind === "FREE_KICK") && !p.isGK) {
-        const role = setPieceRole(p);
-        const distLand = Math.hypot(p.x - land.x, p.z - land.z);
-        // Crash / hold the flight — do not abandon the box for open-play line height.
-        if (attacking) {
-          if (role === "st" || role === "wide" || role === "mid" || distLand < 20) {
-            spot = {
-              x: land.x * 0.72 + spot.x * 0.28,
-              z: land.z * 0.68 + spot.z * 0.32,
-            };
-          }
-        } else if (role === "cb" || role === "fb" || role === "wide" || (role === "mid" && distLand < 18)) {
-          spot = {
-            x: land.x * 0.82 + spot.x * 0.18,
-            z: land.z * 0.78 + spot.z * 0.22,
-          };
-        } else {
-          // Deep outlets stay high enough to clear second balls, not halfway sprint-out.
-          spot = {
-            x: spot.x * 0.78 + land.x * 0.22,
-            z: spot.z * 0.72 + land.z * 0.28,
-          };
+        if (ctx.marks?.has(p.id)) {
+          const handedOff=deliveryMark && ctx.marks.get(p.id)?.runnerId===deliveryMark.id;
+          if (!handedOff) spot=deliveryMovement(p,ctx,players,spot,land);
+        } else if (p.distTo(land.x,land.z)<18) {
+          spot={x:.75*land.x+.25*spot.x,z:.75*land.z+.25*spot.z};
         }
       }
       const mobile = !delivery && (ctx.kind==="FREE_KICK" || corner || ctx.kind==="THROW_IN") && ctx.setupTime!=null &&
         ctx.marks?.has(p.id) && !ctx.marks.get(p.id)?.wall;
       if (goalKick && offer) spot=offer;
-      if (mobile) spot = ctx.kind==="THROW_IN" ? throwMovement(p,ctx,players,spot) : freeKickMovement(p,ctx,players,spot);
+      if (mobile) spot = ctx.kind==="THROW_IN" ? throwMovement(p,ctx,players,spot) : boxMovement(p,ctx,players,spot);
       p.desiredX = spot.x;
       p.desiredZ = spot.z;
       const dxs = spot.x - p.x;
@@ -517,11 +513,12 @@ export function updateTeamAI(
         sprint = ds > 2.8;
         speedMul = attacking ? 1.06 : 1.02;
       }
-      if (!delivery && (ctx.kind === "FREE_KICK" || corner || ctx.kind==="THROW_IN") && ds < 2) {
+      const tracked=p.trackedRunnerId && them.find(q=>q.id===p.trackedRunnerId);
+      if ((!delivery || tracked) && (ctx.kind === "FREE_KICK" || corner || ctx.kind==="THROW_IN") && ds < 2) {
         const step = ds>.09;
         movePlayer(p,dt,step ? dxs : 0,step ? dzs : 0,false,true,{
           ...moveEx, hasBall:false, pressure:0, speedMul:Math.min(.82,ds*1.65),
-          facingHints:[{dirX:ctx.ballX-p.x,dirZ:ctx.ballZ-p.z,priority:65}],
+          facingHints:tracked ? [markingStance(p,tracked,ball)] : [{dirX:ctx.ballX-p.x,dirZ:ctx.ballZ-p.z,priority:65}],
         });
       } else if (!delivery && ctx.marks?.has(p.id) && ds < .12) {
         p.vx = p.vz = 0;
@@ -595,7 +592,7 @@ export function updateTeamAI(
         });
         continue;
       }
-      const contest=!!recovery && (cornerFlight || Math.hypot(ball.vx,ball.vz)>.85);
+      const contest=!!recovery && (restartFlight || Math.hypot(ball.vx,ball.vz)>.85);
       const wait = distance < (chasing || contest ? .12 : .35);
       const readiness=contest ? looseBallRead(p,ball,extras?.looseAge??Infinity).ready : 0;
       movePlayer(p, dt, wait ? 0 : pursuit.x-p.x, wait ? 0 : pursuit.z-p.z,

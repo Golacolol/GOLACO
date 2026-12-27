@@ -1,5 +1,6 @@
 import { routineFreeKick } from "./FreeKickDecision";
-import { clamp } from "../../core/math";
+import { runnerRead } from "./DefensiveAI";
+import { clamp, stat01 } from "../../core/math";
 import { HALF_LENGTH, HALF_WIDTH, PENALTY_AREA_LENGTH, SIX_YARD_LENGTH, SIX_YARD_WIDTH } from "../constants";
 import { defendGoalX } from "../pitch/PitchEnds";
 import { inPenaltyArea, inSixYardArea } from "../pitch/PitchZones";
@@ -37,6 +38,10 @@ export interface SetPieceContext {
   /** Optional delivery script — shapes attacking runs. */
   script?: SetPieceScript;
   setupTime?: number;
+  /** Seconds until the expected kick, or since actual contact. */
+  releaseIn?: number;
+  deliveryAge?: number;
+  targetId?: string;
   marks?: ReadonlyMap<string, Mark>;
   /** After the kick: hold box shape and contest the flight instead of pushing out. */
   phase?: "setup" | "delivery";
@@ -89,7 +94,34 @@ export function setPieceTarget(player: Player, ctx: SetPieceContext): { x: numbe
   return throwInSpot(player, ctx, attacking);
 }
 
-type Mark = {x: number; z: number; wall?: boolean; runnerId?: string};
+type Mark = {x: number; z: number; wall?: boolean; runnerId?: string; lane?: "near" | "far" | "central" | "edge"};
+
+function runRead(p: Player) {
+  const a=p.attrs;
+  return stat01(.44*(a.attackingAwareness ?? a.vision)+.22*(a.reactions ?? a.composure)
+    +.18*(a.acceleration ?? a.pace)+.16*(a.agility ?? a.pace))*(.72+.28*p.energy.value);
+}
+
+function shadow(p: Player, runner: Player) {
+  const { confidence, lead }=runnerRead(p,runner);
+  const motion=p.trackedRunnerId===runner.id && p.runnerMotion || runner;
+  return { x:runner.x+motion.vx*lead*.55, z:runner.z+motion.vz*lead*.55, confidence };
+}
+
+// A check away followed by a burst. Better readers can wait longer to
+// accelerate, arriving as the ball is struck rather than standing at the mark.
+function checkRun(p:Player,ctx:SetPieceContext,base:Mark) {
+  const read=runRead(p);
+  const beat=(ctx.setupTime ?? 0)*(1.7+.55*read)+p.shirtNumber*1.73;
+  const delay=base.lane==="edge" ? .26 : base.lane==="far" ? .12 : 0;
+  const cue=clamp((1.2-(ctx.releaseIn ?? Infinity))/.4,0,1);
+  const start=.76-.18*read-delay;
+  const burst=clamp((start-(ctx.releaseIn ?? Infinity))/(.66-.28*read),0,1);
+  const width=base.lane==="far" ? -1 : 1;
+  const shift=(1-cue)*Math.sin(beat)+cue*width*(1-1.7*burst);
+  const drop=(1-cue)*.46*(1-Math.cos(beat))+cue*(1-burst)*(1.2+read);
+  return {x:base.x-p.attackSign*drop,z:base.z+Math.sign(ctx.ballZ||1)*shift*(.65+.7*read)};
+}
 
 /** Keep the same marker through collection, aiming and the thrower's wind-up. */
 export function throwMovement(p: Player, ctx: SetPieceContext, players: Player[], base: Mark): Mark {
@@ -98,48 +130,87 @@ export function throwMovement(p: Player, ctx: SetPieceContext, players: Player[]
     const runner = players.find(q=>q.id===base.runnerId && !q.sentOff);
     if (!runner) return base;
     // Shade the inside shoulder and anticipate the check towards the ball.
-    const read = clamp((p.attrs.defending ?? 60)/100,0,1);
-    const x = runner.x + runner.vx*.2*read - p.attackSign*1.05;
-    const z = runner.z + runner.vz*.2*read - flank*(1.75-.85*read);
+    const track=shadow(p,runner);
+    const x=track.x-p.attackSign*1.05;
+    const z=track.z-flank*(1.75-.85*track.confidence);
     return {
       x:clamp(x,Math.max(-HALF_LENGTH+.7,base.x-5),Math.min(HALF_LENGTH-.7,base.x+5)),
       z:clamp(z,Math.max(-HALF_WIDTH+2.3,base.z-5),Math.min(HALF_WIDTH-2.3,base.z+5)),
     };
   }
   if (p.side!==ctx.takingSide || p.isGK || Math.hypot(base.x-ctx.ballX,base.z-ctx.ballZ)>16) return base;
-  const beat = (ctx.setupTime ?? 0)*2.1+p.shirtNumber*1.7;
-  return {x:clamp(base.x+1.25*Math.sin(beat),-HALF_LENGTH+1,HALF_LENGTH-1),
-    z:clamp(base.z+flank*.85*Math.cos(beat),-HALF_WIDTH+1,HALF_WIDTH-1)};
+  const run=checkRun(p,ctx,base);
+  return {x:clamp(run.x,-HALF_LENGTH+1,HALF_LENGTH-1),z:clamp(run.z,-HALF_WIDTH+1,HALF_WIDTH-1)};
 }
 
-/** Check away and come back to the line. Markers follow a nearby runner
- * with a short delay. The base marks stay fixed throughout the routine. */
-export function freeKickMovement(p: Player, ctx: SetPieceContext, players: Player[], base: Mark): Mark {
-  if (base.wall || p.isGK || p.id===ctx.takerId || ctx.setupTime == null) return base;
-  const goal = defendGoalX(ctx.takingSide==="home" ? "away" : "home", !!ctx.endsFlipped);
-  if (ctx.kind==="FREE_KICK" && routineFreeKick(goal,ctx.ballX,ctx.ballZ)) return base;
-  const attacking = p.side===ctx.takingSide;
-  let runner = p;
-  if (!attacking) {
-    let nearest = 6;
-    for (const q of players) {
-      if (q.side!==ctx.takingSide || q.sentOff || q.isGK || q.id===ctx.takerId) continue;
-      const target = ctx.marks?.get(q.id);
-      if (!target) continue;
-      const d = Math.hypot(base.x-target.x,base.z-target.z);
-      if (d<nearest) { runner=q; nearest=d; }
-    }
-  }
-  const phase = (ctx.setupTime-(attacking ? 0 : .22))*2.6 + runner.shirtNumber*1.73 + runner.anchorZ*.12;
-  const width = attacking ? 1.04 : runner===p ? .47 : .84;
-  // Check back from the line, never add depth beyond the planned run.
-  const x = clamp(base.x-(attacking ? p.attackSign*.42*(1-Math.cos(phase)) : 0),-HALF_LENGTH+.5,HALF_LENGTH-.5);
-  const z = clamp(base.z+width*Math.sin(phase),-HALF_WIDTH+.5,HALF_WIDTH-.5);
+/** Leave the wall and covering players in shape. Defenders see the
+ * actual runner, never the destination of the scripted run. */
+export function boxMovement(p:Player,ctx:SetPieceContext,players:Player[],base:Mark):Mark {
+  if (base.wall || p.isGK || p.id===ctx.takerId || ctx.setupTime==null) return base;
+  const attacking=p.side===ctx.takingSide;
+  let x=base.x, z=base.z;
+  if (attacking && base.lane) {
+    const run=checkRun(p,ctx,base);
+    x=run.x;
+    z=run.z;
+  } else if (base.runnerId) {
+    const runner=players.find(q=>q.id===base.runnerId && !q.sentOff);
+    if (!runner) return base;
+    const track=shadow(p,runner);
+    const reach=1.25+1.65*track.confidence;
+    const goalSide=track.x-p.attackSign*(1.85-.8*track.confidence);
+    x+=clamp(goalSide-x,-reach,reach);
+    z+=clamp(track.z-z,-reach,reach);
+  } else return base;
+  x=clamp(x,-HALF_LENGTH+.6,HALF_LENGTH-.6);
+  z=clamp(z,-HALF_WIDTH+.6,HALF_WIDTH-.6);
   if (Math.hypot(x-ctx.ballX,z-ctx.ballZ)<(attacking ? 1.6 : ctx.kind==="CORNER" ? 10.22 : 9.24)) return base;
   for (const [id,m] of ctx.marks ?? []) {
     if (id!==p.id && Math.hypot(x-m.x,z-m.z)<(m.wall ? 1.22 : 1.04)) return base;
   }
   return {x,z};
+}
+
+/** Anchor runs to the position actually reached when a quick kick interrupts setup. */
+export function releaseMarks(players:Player[],marks:SetPieceContext["marks"]) {
+  const released=new Map<string,Mark>();
+  for (const p of players) {
+    const m=marks?.get(p.id);
+    if (m && !p.sentOff) released.set(p.id,{...m,x:p.x,z:p.z});
+  }
+  return released;
+}
+
+/** The first and second live challengers are handled in TeamAI. Other
+ * runners split across the goal, with a late option for a partial clearance. */
+export function deliveryMovement(p:Player,ctx:SetPieceContext,players:Player[],base:Mark,
+    land:{x:number;z:number}) {
+  const flank=Math.sign(ctx.ballZ||1);
+  const dir=p.side===ctx.takingSide ? p.attackSign : -p.attackSign;
+  const age=ctx.deliveryAge ?? 1;
+  let x=base.x, z=base.z;
+  if (p.id===ctx.targetId && ctx.kind==="FREE_KICK") return land;
+  if (base.runnerId) {
+    const runner=players.find(q=>q.id===base.runnerId && !q.sentOff);
+    if (!runner) return base;
+    const track=shadow(p,runner);
+    const response=clamp((age-.2*(1-track.confidence))/.24,0,1);
+    x+=response*(track.x+dir*(1.45-.8*track.confidence)-x);
+    z+=response*(track.z+.24*flank-z);
+  } else if (base.lane) {
+    const read=runRead(p);
+    const edge=base.lane==="edge";
+    const delay=(edge ? .31 : base.lane==="far" ? .12 : 0)+.26*(1-read);
+    const go=clamp((age-delay)/.32,0,1);
+    const depth=edge ? 16 : base.lane==="near" ? 5.2 : base.lane==="far" ? 6.8 : 9;
+    const width=edge ? 1.5 : base.lane==="near" ? 4.6 : base.lane==="far" ? -4.8 : 0;
+    x+=go*(dir*(HALF_LENGTH-depth)-x);
+    z+=go*(flank*width+clamp(land.z*.23,-1.6,1.6)-z);
+  } else if (base.wall) {
+    // Break out to guard the edge only after the kick.
+    x+=dir*clamp(age-.15,0,1)*2;
+  }
+  return {x:clamp(x,-HALF_LENGTH+.5,HALF_LENGTH-.5),z:clamp(z,-HALF_WIDTH+.5,HALF_WIDTH-.5)};
 }
 
 /** Plan the two teams together. Slot hashes alone collide in mirrored formations. */
@@ -238,7 +309,9 @@ export function planSetPieceMarks(players: Player[], ctx: SetPieceContext): Map<
     return marks;
   }
   const order: Record<SetPieceRole,number> = {st:0,cb:1,wide:2,mid:3,fb:4,gk:5};
-  attackers.sort((a,b)=>order[setPieceRole(a)]-order[setPieceRole(b)] || b.height-a.height);
+  const aerial=(p:Player)=>.35*(p.attrs.heading ?? p.attrs.finishing)+.3*(p.attrs.jumping ?? p.attrs.strength)
+    +25*runRead(p)+10*(p.height-1.7);
+  attackers.sort((a,b)=>order[setPieceRole(a)]-order[setPieceRole(b)] || aerial(b)-aerial(a));
   const line = clamp(depth-10, 6, 15);
   const lanes = [4.6,-4.6,8.8,-8.8,13,-13,18,-18,22,-22];
   const fromGoal = (d:number,z:number) => ({x:goal-dir*d,z:z*side});
@@ -273,6 +346,21 @@ export function planSetPieceMarks(players: Player[], ctx: SetPieceContext): Map<
     }
     reserve(p,m);
   });
+  if (corner || fk) {
+    const roles = ["near","far","central","edge"] as const;
+    const available=defenders.slice(count);
+    for (const [i,runner] of attackers.slice(0,4).entries()) {
+      const target=marks.get(runner.id)!;
+      target.lane=roles[i];
+      const cost=(p:Player)=>{
+        const m=marks.get(p.id)!;
+        const skill=stat01(p.attrs.defensiveAwareness ?? p.attrs.defending);
+        return Math.hypot(m.x-target.x-dir*1.2,m.z-target.z)-2*skill;
+      };
+      const marker=available.sort((a,b)=>cost(a)-cost(b)).shift();
+      if (marker) marks.get(marker.id)!.runnerId=runner.id;
+    }
+  }
   return marks;
 }
 
