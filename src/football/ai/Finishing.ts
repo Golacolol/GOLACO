@@ -92,6 +92,20 @@ export function finishChoice(p:Player,b:Ball,k:Player,pressure:number,alignment:
     }
   }
   if (gap<4.5 || poise<.32) return "snap";
+  // Use the inside foot across the keeper when the far corner is
+  // clear. A power specialist needs more time to open up for this.
+  if (!weak && !k.keeperGrounded && d<17 && b.z*aimX< -1.5 && Math.abs(aimX)>.6) {
+    const fraction=(k.x-b.x)/(p.oppGoalX()-b.x || 1);
+    const space=Math.abs(b.z+fraction*(aimX*3.15-b.z)-k.z-k.vz*Math.min(.2,gap/22));
+    const threshold=.41+.18*p.technique.drive-.12*p.technique.placement;
+    if (fraction>0 && fraction<1 && space>1.32 && poise>threshold) return "place";
+  }
+  // Players who pass the ball into the corner need less time to
+  // settle on their preferred foot. Power specialists hit it earlier.
+  if (!weak && d<17 && Math.abs(aimX)>.58 && poise>.4 && !k.keeperGrounded) {
+    if (p.technique.placement>.22 && p.technique.drive<0) return "place";
+    if (p.technique.drive>.25 && alignment>.76 && d>6) return "drive";
+  }
   if (d<16 && poise>.52 && (Math.abs(k.vz)>1.4 || p.attrs.finishing>p.attrs.shotPower+5))
     return "place";
   // Against a set keeper, a balanced forward can pick an open corner

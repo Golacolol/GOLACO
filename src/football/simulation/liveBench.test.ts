@@ -426,7 +426,8 @@ describe("60 Hz match regression", () => {
   // Keep the standard 60 Hz regression fixtures and thresholds unchanged.
   const study=import.meta.env.VITE_FINISH_STUDY==="1";
   const groups=["original","reverse","additional"];
-  it.each(study ? [0,1,2].flatMap(i=>groups.map(g=>g+"-"+i)) : groups)(
+  const rounds=import.meta.env.VITE_FINISH_EXTENDED==="1" ? [0,1,2,3,4,5] : [0,1,2];
+  it.each(study ? rounds.flatMap(i=>groups.map(g=>g+"-"+i)) : groups)(
     "records live play across four fixed seeds %s",
     async (batch) => {
       const [group,round="0"]=batch.split("-");
@@ -455,7 +456,7 @@ describe("60 Hz match regression", () => {
       const finishes={drive:0,place:0,snap:0,lift:0,normal:0};
       const corners={delivered:0,jumps:0,catches:0,punches:0,outfield:0,unclaimed:0};
       let headers=0, headerGoals=0;
-      const flightStats={angled:0,lowAngled:0,skimmers:0,distant:0,drives:0,dipping:0,driveHigh:0,driveOnFrame:0,driveGoals:0,driveKeeper:0,driveOutfield:0,driveOver:0,driveOther:0,nearSix:0};
+      const flightStats={nearPost:0,angled:0,lowAngled:0,skimmers:0,distant:0,drives:0,dipping:0,driveHigh:0,driveOnFrame:0,driveGoals:0,driveKeeper:0,driveOutfield:0,driveOver:0,driveOther:0,nearSix:0};
       const styles={driven:0,whipped:0,clipped:0,floated:0};
       const wide={aerial:0,cutbacks:0,driven:0,jumps:0,catches:0,punches:0,outfield:0,unclaimed:0};
       const runs={check:0,beyond:0,overlap:0,underlap:0,channel:0};
@@ -511,6 +512,10 @@ describe("60 Hz match regression", () => {
                 stepBall(b,1/60,match["tuning"].ballFrictionMultiplier,match["env"].windZ);
                 peak=Math.max(peak,b.y);
               }
+              // Project the unblocked trajectory into the near third of goal.
+              if (angled && dir*b.x>=HALF_LENGTH && b.y<=GOAL_HEIGHT &&
+                  b.z*Math.sign(match.ball.z)>GOAL_WIDTH/6 && Math.abs(b.z)<GOAL_WIDTH/2)
+                flightStats.nearPost++;
               if (angled && dir*b.x>=HALF_LENGTH && peak<.7) flightStats.skimmers++;
               if (angled && dir*b.x>=HALF_LENGTH && b.y<.7) flightStats.lowAngled++;
               if (drive) {
@@ -690,7 +695,7 @@ describe("60 Hz match regression", () => {
         } finally { match.dispose(); }
       }
       if (study) {
-        console.log("BATCH",JSON.stringify({batch,heldShots,parries,rebounds,chances,wide,styles,corners,headers,headerGoals,flightStats}));
+        console.log("BATCH",JSON.stringify({batch,finishes,heldShots,parries,rebounds,chances,wide,styles,corners,headers,headerGoals,flightStats}));
         expect(attempts).toBeGreaterThan(0);
         return;
       }

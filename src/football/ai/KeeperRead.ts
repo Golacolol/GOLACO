@@ -50,9 +50,14 @@ export function prepareForFinish(k:Player,b:Ball,p:Player,dt:number) {
   const load=p.kickPreparation;
   const cue=clamp(Math.max(p.windUp*3,load?.shot ? load.load : 0,
     .55*clamp((6-p.speed)/4,0,1)*clamp((14-depth)/6,0,1)),0,1);
-  const shape=clamp((facing-.12)/.75,0,1)*clamp((19-depth)/5,0,1);
+  // A long backswing or a balanced plant outside the box gives
+  // an attentive keeper a cue to set, without revealing the target.
+  const range=Math.max(clamp((19-depth)/5,0,1),.62*clamp((31-depth)/9,0,1));
+  const plant=clamp((4-p.speed)/3,0,1)*clamp((depth-14)/6,0,1)
+    *clamp((facing-.78)/.2,0,1)*(.36+.2*p.technique.windup);
+  const shape=clamp((facing-.12)/.75,0,1)*range;
   const focus=stat01(k.attrs.concentration??k.attrs.composure);
-  const target=cue*shape*(.55+.45*read)*(1-exposed);
+  const target=Math.max(cue,plant)*shape*(.55+.45*read)*(1-exposed);
   const prev=k.keeperPreparation?.attacker===p.id ? k.keeperPreparation.ready : 0;
   const rate=target>prev ? 2+7*read+5*focus : 13+7*read;
   const ready=Math.min(1-exposed,prev+(target-prev)*(1-Math.exp(-dt*rate)));

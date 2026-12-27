@@ -893,6 +893,19 @@ it.each(["home","away"] as const)("reads a moving keeper before a close %s finis
   expect(choose()).toBe("snap");
 });
 
+it("uses individual technique when both a placed finish and a drive are viable",()=>{
+  const p=player("forward",HALF_LENGTH-12,0,94,"ST");
+  const k=player("keeper",HALF_LENGTH-1,0,80,"GK","away");
+  const b=Object.assign(new Ball(),{x:p.x+.4,z:0});
+  p.facing=Math.PI/2;
+  const choose=()=>finishChoice(p,b,k,.12,.9,.8);
+  Object.assign(p.technique,{placement:.5,drive:-.3});
+  expect(choose()).toBe("place");
+  Object.assign(p.technique,{placement:-.2,drive:.5});
+  expect(choose()).toBe("drive");
+  expect(finishChoice(p,b,k,.9,.3,.8)).toBe("snap");
+});
+
 it("varies the finish with keeper movement, balance and technique",()=>{
   const p=player("nine",41,0,94,"ST"), k=player("keeper",49,0,80,"GK","away");
   const b=Object.assign(new Ball(),{x:41.4,z:0});

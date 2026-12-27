@@ -4029,7 +4029,8 @@ export class Match {
       gkZ: gk?.z, gkX: gk?.x, gkVx: gk?.vx, gkVz: gk?.vz,
       keeperDown: gk?.keeperGrounded, blockers: this.opponentsOf(passer),
       longShot: action === "LONG_SHOT",
-      powerBias: action === "LONG_SHOT" ? .68 : .5,
+      directness:clamp(passer.technique.drive-passer.technique.placement,-1,1),
+      powerBias: action === "LONG_SHOT" ? .68+.14*passer.technique.windup : .5,
       facing: passer.facing,
     });
     if (takeOpening) {
@@ -4121,8 +4122,17 @@ export class Match {
         }
         if (finish && finish!=="normal") {
           fakeBase.aimY=finish==="lift" ? .42 : finish==="drive" ? -.45 : finish==="place" ? -.72 : -.6;
+          // Hit through an open near post before the keeper can reset.
+          // Preserve chips and the deliberately exposed goal decision.
+          if (!takeOpening && finish!=="lift" && gk && !gk.keeperGrounded &&
+              fakeBase.aimX*this.ball.z>2 && Math.abs(fakeBase.aimX)>.65 && distGoal<15 &&
+              poise>.43 && this.pressure<.62 && passer.technique.drive>0) {
+            finish="drive";
+            fakeBase.aimY=-.66;
+          }
         }
-        if (gk && finish && finish!=="lift" && finish!=="snap" && !takeOpening) {
+        if (gk && finish && finish!=="lift" && finish!=="snap" && !takeOpening &&
+            !(finish==="place" && this.ball.z*fakeBase.aimX< -1.5 && !gkClose)) {
           const high=finishHeight(passer,this.ball,gk,fakeBase.aimX,this.pressure,aiAim.bodyAlignment);
           if (high!==undefined) {
             fakeBase.aimY=high;
@@ -4925,10 +4935,14 @@ export class Match {
     // Less backspin lets the flight drop in front of the keeper, while
     // very low efforts and leaning-back strikes retain their own arcs.
     const dip=longShot && !manual && !creative && !isHeader && distGoal>=22 &&
-      intent.aimY>=-.25 && intent.aimY<.58 && alignment>.72
-      ? stat01(passer.attrs.longShots)*alignment*(1-.55*shotPressure) : 0;
-    kickBall(this.ball, (dx / dist) * power, (dz / dist) * power, lift,
-      driven ? {backspin: .04} : dip>0 ? {backspin:-.52*dip} : undefined);
+      intent.aimY>=-.32 && intent.aimY<.72 && alignment>.72
+      ? stat01(passer.attrs.longShots)*alignment*(1-.55*shotPressure)
+        *clamp(.9+.45*passer.technique.windup+.2*passer.technique.drive,.45,1.45) : 0;
+    // Start a topspin drive slightly higher so it can drop past the
+    // keeper. Compensate only part of the extra downward acceleration.
+    const strikeLift=lift+(dip>0 && !driven ? .58*dip*Math.min(1,flightT) : 0);
+    kickBall(this.ball, (dx / dist) * power, (dz / dist) * power, strikeLift,
+      driven ? {backspin: .04} : dip>0 ? {backspin:-1.18*dip} : undefined);
     this.pendingPassFrom = null;
     if (!isHeader) {
       const technique = setup?.quality ?? stat01(passer.attrs.shooting);
@@ -4939,7 +4953,7 @@ export class Match {
     this.shotKind = isHeader ? "header" : "open";
     this.startShot(passer);
     // Gate aerial from real loft — flat lasers with lift~1–3 must not use header/air collect.
-    const apexApprox = BALL_RADIUS + (lift * lift) / (2 * BALL_GRAVITY);
+    const apexApprox = BALL_RADIUS + (strikeLift * strikeLift) / (2 * BALL_GRAVITY);
     this.stats.shotApexSamples.push(apexApprox);
     if (this.stats.shotApexSamples.length > 200) {
       this.stats.shotApexSamples.splice(0, this.stats.shotApexSamples.length - 200);

@@ -1931,17 +1931,25 @@ describe("mirrored keeper shot trials",()=>{
 });
 
 describe("preparing for a finish",()=>{
-  function duel(side:"home"|"away",skill:number,windUp:number,hz:number,manualCharge=false) {
+  function duel(side:"home"|"away",skill:number,windUp:number,hz:number,manualCharge=false,range=13) {
     const k=gk(side,{concentration:skill,gkPositioning:skill,reactions:skill});
     const dir=k.attackSign;
     k.x=k.ownGoalX()+dir*4;
-    const nine=outfield("nine",side==="home"?"away":"home",k.ownGoalX()+dir*13,0,"ST");
+    const nine=outfield("nine",side==="home"?"away":"home",k.ownGoalX()+dir*range,0,"ST");
     nine.facing=-dir*Math.PI/2;
     nine.windUp=windUp;
     const b:Ball=Object.assign(new Ball(),{x:nine.x-.4*dir,z:0,ownerId:nine.id,lastTouchSide:nine.side,lastTouchId:nine.id});
     for(let i=0;i<hz*.4;i++) updateGoalkeeper(k,b,1/hz,1,{opponents:[nine],exposed:true,manualCharge});
     return {k,b,depth:(k.x-k.ownGoalX())*dir};
   }
+
+  it.each(["home","away"] as const)("reads a long wind-up without overriding a %s manual rush",side=>{
+    const ready=(wind:number,hz:number,manual=false)=>
+      duel(side,90,wind,hz,manual,25).k.keeperPreparation?.ready??0;
+    expect(ready(.5,60)).toBeGreaterThan(ready(0,60));
+    expect(ready(.5,30)).toBeCloseTo(ready(.5,60),2);
+    expect(ready(.5,60,true)).toBe(0);
+  });
 
   it.each([30,60,120])("checks the run-up and retains the read only for the same striker at %i Hz",hz=>{
     for(const side of ["home","away"] as const) {

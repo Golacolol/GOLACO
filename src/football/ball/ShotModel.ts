@@ -91,6 +91,8 @@ export function aiShotAimIntent(opts: {
   blockers?: ReadonlyArray<{ x:number; z:number; vx:number; vz:number; isGK:boolean; sentOff:boolean }>;
   longShot?: boolean;
   powerBias?: number;
+  /** A positive value favours an early, straight instep finish. */
+  directness?: number;
   /** Shooter facing (rad). When set, alignment uses real hips vs goal, not geometry guess. */
   facing?: number;
 }): { aimX: number; aimY: number; bodyAlignment: number } {
@@ -132,7 +134,16 @@ export function aiShotAimIntent(opts: {
         return Math.abs(opts.shooterZ + (target-opts.shooterZ)*t - predicted);
       };
       if (fraction > 0 && fraction <= 1.03) {
-        quality += Math.min(2.65,gap(meetX,gkZ,opts.gkVz ?? 0));
+        const clearance=gap(meetX,gkZ,opts.gkVz ?? 0);
+        quality += Math.min(2.65,clearance);
+        // A keeper drifting across goal can leave the short side open.
+        // Reward the shorter flight only if there is room past the gloves.
+        if (!opts.keeperDown && dist<15 && Math.abs(opts.shooterZ)>2.5 &&
+            target*opts.shooterZ>0 && Math.abs(target)>2 && clearance>1) {
+          const drift=clamp(-(opts.gkVz??0)*Math.sign(target)/3,0,1);
+          const opening=clamp((clearance-1)/.8,0,1);
+          quality+=opening*(.04+.54*drift+.25*(opts.directness??0));
+        }
       }
       for (const d of opts.blockers ?? []) {
         if (d.isGK || d.sentOff) continue;

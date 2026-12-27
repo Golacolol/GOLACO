@@ -53,6 +53,15 @@ describe("match contacts", () => {
   });
 });
 
+it.each([-1,1])("attacks an exposed near post but respects cover on flank %i",side=>{
+  const from={shooterX:42.5,shooterZ:5*side,goalX:52.5,gkX:50.5,gkZ:2.1*side,
+    directness:.8,gkVz:-2.5*side};
+  expect(aiShotAimIntent(from).aimX*side).toBeGreaterThan(.6);
+  expect(aiShotAimIntent({...from,gkVz:0}).aimX*side).toBeLessThan(0);
+  const blocker={x:47.5,z:3.85*side,vx:0,vz:0,isGK:false,sentOff:false};
+  expect(aiShotAimIntent({...from,blockers:[blocker]}).aimX*side).toBeLessThan(0);
+});
+
 it("can finish back across a moving keeper from close range", () => {
   const from = {shooterX:42.5,shooterZ:0,goalX:52.5,gkX:50,gkZ:0};
   for (const side of [-1,1]) {

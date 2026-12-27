@@ -1119,7 +1119,7 @@ export function updateGoalkeeper(
   const releaseReady=tracking && prep?.attacker===ball.lastTouchId ? prep.ready : 0;
   const canPrepare=carrier && !carrier.skillMove && !gk.keeperGrounded && !gk.claimJump &&
     !opts?.manualCharge && !opts?.steering && !opts?.holdLine && !opts?.setPieceHold &&
-    !opts?.incomingShot && gk.distTo(ball.x,ball.z)<19 && (ball.x-gk.x)*gk.attackSign>.5;
+    !opts?.incomingShot && gk.distTo(ball.x,ball.z)<30 && (ball.x-gk.x)*gk.attackSign>.5;
   if (!canPrepare) gk.keeperPreparation=undefined;
   gk.keeperLoad=0;
   if (!tracking || (gk.shotStance && gk.shotStance.shooter!==ball.lastTouchId)) {
@@ -1221,8 +1221,11 @@ export function updateGoalkeeper(
     // Preserve the recovery read when already watching a second shot.
     const commitment=clamp((Math.abs(gk.x-gk.ownGoalX())-2)/4,0,1);
     const recognition=secondShot ? 0 : commitment*(.055+.075*(1-feet.positioning)+.04*(1-reactions))*(1-initial.ready);
+    // A clear view of the plant helps anticipation, but a screened
+    // keeper still needs to pick up the flight after release.
+    const anticipation=initial.ready*feet.positioning*reactions*clamp(1-9*initial.screen,0,1);
     const delay = (.27 + recognition + braking - .115 * reflexesPre - .045*reactions + .065*(1-gk.energy.value)
-      + initial.screen - .038*initial.ready)
+      + initial.screen - .024*initial.ready - .044*anticipation)
       / clamp(reactionMul, .7, 1.4);
     const eta=(gk.x-ball.x)/ball.vx;
     const flight=eta<.85 ? shotFlight(gk,ball,opts?.friction,opts?.windZ) : undefined;
