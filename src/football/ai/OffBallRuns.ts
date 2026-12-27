@@ -168,7 +168,14 @@ export function coordinateRuns(us:Player[], them:Player[], carrier:Player|null, 
           p.distTo(carrier.x,carrier.z)>17 || (x-p.x)*dir<4) continue;
       for (const z of [carrier.z+side*6,carrier.z-side*8]) {
         if (Math.abs(z)>HALF_WIDTH-2.5) continue;
-        const score=space(carrier,p,x,z,us,them)+runRead(p,carrier)+.45*alignment(p,x,z);
+        // Run outside an inverted winger and inside a winger hugging the
+        // line. A moving marker can shut the route before the pass arrives.
+        const inside=Math.abs(z)<Math.abs(carrier.z);
+        const turn=clamp(-carrier.vz*side/4,-1,1);
+        const preference=clamp((Math.abs(carrier.z)-20)/5-turn,-1,1);
+        if (depth>20 && blocked(p,x,z,them,.65)) continue;
+        const score=space(carrier,p,x,z,us,them)+runRead(p,carrier)+.45*alignment(p,x,z)
+          +(depth>20 ? (inside ? 1 : -1)*preference*1.8 : 0);
         if (score>best) { best=score; runner=p; lane=z; }
       }
     }

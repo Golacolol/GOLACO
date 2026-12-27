@@ -489,13 +489,15 @@ export function updateTeamAI(
     for (const q of runners) if (distance(q)+2<distance(leadingRunner)) leadingRunner=q;
   }
   const shoulder=leadingRunner ? Math.sign(leadingRunner.z || leadingRunner.anchorZ || attackSign) : 1;
-  // A lone striker needs a second wave even in a narrow midfield.
-  // Send one advanced midfielder when the opposite winger is unavailable.
-  const supportRunner=inside ? runners.find(q=>q!==leadingRunner && (q.z || q.anchorZ)*shoulder<=0) ??
-    (ball.x*attackSign>24 ? us.filter(q=>q!==onBall && canCover(q) && !q.giveAndGoTimer &&
-      q.energy.value>.3 && q.x*attackSign>17 && classifyFootballRole(q)==="CM")
-      .sort((a,b)=>a.distTo(39*attackSign,-5*shoulder)-b.distTo(39*attackSign,-5*shoulder))[0] : undefined)
-    : undefined;
+  // Keep the winger as first choice until the carrier approaches the box.
+  // A much closer midfielder can then take the cutback lane in their place.
+  const opposite=inside ? runners.find(q=>q!==leadingRunner && (q.z || q.anchorZ)*shoulder<=0) : undefined;
+  const nearLane=(p:Player)=>p.distTo(39*attackSign,-5*shoulder);
+  const eight=inside && ball.x*attackSign>24 && (!opposite || ball.x*attackSign>29)
+    ? us.filter(q=>q!==onBall && canCover(q) && !q.giveAndGoTimer && q.energy.value>.3 &&
+        q.x*attackSign>17 && classifyFootballRole(q)==="CM")
+      .sort((a,b)=>nearLane(a)-nearLane(b))[0] : undefined;
+  const supportRunner=eight && (!opposite || nearLane(eight)+4<nearLane(opposite)) ? eight : opposite;
   // Allocate each lane once, including when a lone forward is carrying.
   const nearRunner=wideAttack ? runners.find(q=>classifyFootballRole(q)==="CF") ??
     runners.find(q=>q.z*ball.z>=0) ?? runners[0] : undefined;
@@ -1102,16 +1104,21 @@ export function updateTeamAI(
         const approach=boxApproach(p,onBall,lane,legalDepth,them);
         target.x+=(approach.x-target.x)*weight;
         target.z+=(approach.z-target.z)*weight;
-        boxRun=weight>.55 && approach.burst;
+        // Keep the far runner travelling while the winger looks down at
+        // the ball. The near runner still checks for the delivery cue.
+        const trailing=lane!=="near" && (approach.x-p.x)*attackSign>6 &&
+          ball.x*attackSign>26 && p.energy.value>.32;
+        boxRun=weight>.55 && (approach.burst || trailing);
         if(weight>.55) boxLane=true;
       }
     }
     if (onBall && (p===leadingRunner || p===supportRunner) && !breakForward && !thirdRun && !p.giveAndGoTimer) {
       const late=p===supportRunner;
       const support=centralSupport(p,onBall,late ? -shoulder : shoulder,late,legalDepth);
-      // Carry the central run through the half-space until a dedicated
-      // wide lane takes over. Avoid pulling a cutback option out twice.
-      const weight=boxLane ? 0 : (1-width*width)*support.weight;
+      // As the winger moves between the two systems, keep one runner
+      // committed instead of blending back towards the formation anchor.
+      const priority=ball.x*attackSign>26 && support.burst && !late;
+      const weight=boxLane ? 0 : (priority ? 1 : 1-width*width)*support.weight;
       target.x+=(support.x-target.x)*weight;
       target.z+=(support.z-target.z)*weight;
       // Let a committed run start as soon as its channel opens.

@@ -182,7 +182,8 @@ export function driveWindow(p:Player,opponents:Player[],age:number,pressure:numb
     if (p.distTo(q.x,q.z)<7 && (p.x-q.x)*q.vx+(p.z-q.z)*q.vz>0) closing=true;
   }
   // A specialist can strike off a shorter preparation in clear space.
-  return closing || age>1.25-.8*skill;
+  // From further out, allow time for a runner to break before winding up.
+  return closing || age>1.25-.8*skill+clamp((distance-25)/5,0,1)*.7;
 }
 
 /** Choose the vertical lane at the ball, before adding execution error.

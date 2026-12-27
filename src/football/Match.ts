@@ -3576,7 +3576,7 @@ export class Match {
       passer.runTargetX=serviceRun.x;
       passer.runTargetZ=serviceRun.z;
     }
-    const openRun = !outsideRun && !serviceRun && !gkCloseEarly && goalDepth < 25
+    const openRun = !outsideRun && !serviceRun && !gkCloseEarly && goalDepth <= 28
       ? boxCarry(passer, this.opponentsOf(passer), this.possessionTime) : null;
     if (openRun) {
       // Extend the steering vector beyond the next touch to avoid braking.
@@ -3657,7 +3657,7 @@ export class Match {
     const quickReturn = this.combination?.receiver === passer && this.combination.runner === passTarget &&
       action === "PASS" && !forbid.includes(passTarget.id);
     if (!duel && !readyShot && !quickReturn && this.ball.y<.7 &&
-        (action==="RUN" || action==="HOLD" || action==="PASS") &&
+        (action==="RUN" || action==="HOLD" || action==="PASS" || action==="LONG_SHOT") &&
         (this.state===FootballState.AUTOPLAY || this.state===FootballState.PLAYING)) {
       const runner=penetrationTarget(passer,this.teamOf(passer).players,this.opponentsOf(passer),
         this.ball.x,this.possessionTime,this.pressure);
@@ -3816,7 +3816,10 @@ export class Match {
       const openGrass = this.pressure < 0.34 && decision.space.score > 1.3 && decision.space.kind !== "back";
       const opening = action==="THROUGH" && passTarget
         ? throughWindow(passer,passTarget,this.opponentsOf(passer),this.ball.x) : 0;
-      const dwell = opening>.35 ? .16+.46*(1-opening)+.16*this.pressure : quickReturn ? releaseDelay(passer,passTarget ?? undefined,this.pressure) : openGrass
+      // Play into a sprint before the runner crosses the offside line.
+      // Waiting for the normal receive dwell can close this window entirely.
+      const moving=passTarget ? clamp((passTarget.vx*attackDir-2)/4,0,1) : 0;
+      const dwell = opening>.35 ? .16+.46*(1-opening)+.16*this.pressure-.18*moving*vision : quickReturn ? releaseDelay(passer,passTarget ?? undefined,this.pressure) : openGrass
         ? clamp(1.85 + (1 - composure) * 0.3 + stat01(passer.attrs.pace) * 0.25 + patience * 0.4, 1.55, 2.65)
         : this.pressure > 0.55
           ? clamp(0.85 + (1 - composure) * 0.22 - patience * 0.02, 0.65, 1.2)
@@ -4028,7 +4031,9 @@ export class Match {
     }
     // A clean corridor at the edge of the area is worth one more touch.
     // Keep urgent finishes when the keeper commits or a defender closes.
-    if (!distantDrive && !duel && !takeOpening && shooting && !boxPass && openRun &&
+    const canAdvance=openRun && distGoal>=22 && this.pressure<.32 &&
+      this.possessionTime<2.4 && this.clock.elapsed<this.clock.duration*.96;
+    if ((!distantDrive || canAdvance) && !duel && !takeOpening && shooting && !boxPass && openRun &&
         (!readyShot || (distGoal>15 && !gkClose && !boxMustFinish && this.pressure<.3 &&
           !clearChance.gkExposed && this.possessionTime<1.65))) action = "RUN";
     // Bypass normal receive patience only once the first touch is planted.

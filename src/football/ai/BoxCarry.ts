@@ -6,7 +6,10 @@ import type { Player } from "../players/Player";
 export function boxCarry(p: Player, opponents: Player[], age: number) {
   const sign = p.attackSign;
   const depth = (p.oppGoalX() - p.x) * sign;
-  if (depth < 7.4 || depth > 24 || Math.abs(p.z) > 15 || age > 4.4) return null;
+  // Give a forward driving at a retreating line one more touch from
+  // shooting range. Check a longer path for the extra stride.
+  const driving=p.vx*sign>2 && Math.abs(p.z)<10 && !p.stumble && age<2.4;
+  if (depth < 7.4 || depth > (driving ? 28 : 24) || Math.abs(p.z) > 15 || age > 4.4) return null;
   const skill = stat01(p.attrs.dribbling);
   const stride = Math.min(depth>19 ? 4.8+skill : 4.8, depth - 4);
   const inside = clamp(-p.z * stride / (depth - 2), -3.8, 3.8);
@@ -101,10 +104,14 @@ export function breakaway(p: Player, opponents: Player[], age: number) {
   const closing = clamp((p.vx - keeper.vx) * dir, 0, 12);
   const patience = stat01(.55 * p.attrs.composure + .45 * p.attrs.dribbling);
   const range = 12 - 4 * patience + (chased ? 5 : 0);
-  const carry = depth > range && gap > 5.8 + closing * .22 &&
+  // Read the keeper's momentum through the next touch. A keeper charging
+  // out can take away the angle before the nominal shooting distance.
+  const rush=clamp(-keeper.vx*dir,0,7);
+  const cushion=5.8+closing*.22+rush*.25;
+  const carry = depth > range && gap > cushion &&
     (!exposed || depth > 20) && (depth > 18 || age < 4.4);
   // Only invite a square pass once the keeper has actually closed this angle.
-  const committed = !exposed && depth - gap > 2.5 && gap < 5.5 &&
+  const committed = !exposed && depth - gap > 2.5 && gap-rush*.25 < 5.5 &&
     depth < 14 && age > .78 - .4 * stat01(p.attrs.vision);
   return { carry, committed, keeper };
 }

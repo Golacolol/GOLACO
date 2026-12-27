@@ -66,6 +66,7 @@ describe("penalty frequency probe", () => {
     const teams = [...db.teams.values()].filter((t) => t.teamType === "CURRENT_TEAM");
     for (let m = 0; m < matchCount; m++) {
       const events = new EventBus();
+      const before = {...counts, penalties, goals};
       const seed = 137 + m * 4099;
       const home = teams[m % teams.length]!;
       const away = teams[(m * 3 + 7) % teams.length]!;
@@ -167,6 +168,12 @@ describe("penalty frequency probe", () => {
           }
           expect(match.state).toBe(FootballState.FULL_TIME);
           goals += match.homeScore + match.awayScore;
+          if (import.meta.env.VITE_PROBE_MATCHES) {
+            const totals = {...counts, penalties, goals};
+            const metrics = Object.fromEntries((Object.keys(totals) as (keyof typeof totals)[])
+              .map(key=>[key, totals[key]-before[key]]));
+            console.log("CHANCE_FIXTURE",JSON.stringify({seed,home:home.id,away:away.id,...metrics}));
+          }
         });
       } finally { match.dispose(); }
     }

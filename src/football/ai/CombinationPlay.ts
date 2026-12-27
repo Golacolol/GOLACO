@@ -182,12 +182,17 @@ export function combinationOutlet(play: Combination, opponents: Player[], ballX:
 export function extraPass(p:Player,team:Player[],opponents:Player[],forbidden:string[],
     minute01:number,lead:number) {
   const goal=p.oppGoalX(), distance=p.distTo(goal,0);
-  if (distance<19 || (minute01>.94 && lead<=0) ||
-      passingLaneQuality(p,goal,0,opponents,.22)>.42) return;
+  if (distance<19 || (minute01>.94 && lead<=0)) return;
+  const clearDrive=passingLaneQuality(p,goal,0,opponents,.22)>.42;
+  if (clearDrive && distance<22) return;
   const vision=stat01(p.attrs.vision);
   let best=0, outlet:Player|undefined;
   for (const q of team) {
     const gain=distance-q.distTo(goal,0), range=p.distTo(q.x,q.z);
+    // Even with a clear drive, favour a runner breaking into a central
+    // shooting lane. Preserve the shot ahead of a static or screened outlet.
+    if (clearDrive && (q.vx*p.attackSign<2 || Math.abs(q.z)>8 || distance-gain>17 ||
+        passingLaneQuality(q,goal,0,opponents,.35)<.6)) continue;
     if (q===p || q.isGK || q.sentOff || q.prone || q.sliding || q.getUpTimer ||
         q.slideRecoverTimer || forbidden.includes(q.id) || gain<3 || range<5 || range>10+10*vision ||
         offsideDepthM(q,p.x,opponents)>0 || bodyAlignment(p.facing,q.x-p.x,q.z-p.z)<.5 ||

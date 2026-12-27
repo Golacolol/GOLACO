@@ -196,11 +196,15 @@ export function centralSupport(p:Player,carrier:Player,side:number,late:boolean,
   // keeping depth behind the leading run and respecting the offside line.
   const arrive=clamp((depth-34)/5,0,1)*read;
   const aim=late ? Math.min(41+3*arrive,depth+3+4*read+2*drive+arrive) : Math.min(46,depth+7+3*read+3*drive);
-  const x=dir*Math.min(line-buffer,aim);
+  // Once the carrier has broken the line, match their stride for a square
+  // pass. Braking as if the ball were a static defender leaves the run behind.
+  const trackingBall=line<=depth+1 && carrier.vx*dir>2 && depth>28;
+  const margin=trackingBall ? .45+(1-read)*.6+Math.max(0,(p.vx-carrier.vx)*dir)*.22 : buffer;
+  const x=dir*Math.min(line-margin,aim);
   // Check inside the cutback lane, staying clear of the dribbler.
   const narrow=clamp((depth-27)/10,0,1)*read;
   const lane=side*((late?7-arrive:5)-1.65*narrow)+.32*carrier.z;
   const z=side*Math.max(side*lane,side*carrier.z+3.2);
   return {x,z,weight:ready,burst:ready>.48-.16*drive && p.energy.value>.3 &&
-    (x-p.x)*dir>3 && (carrier.vx*dir>1 || depth>31 || (depth>23 && catchUp>.45))};
+    (x-p.x)*dir>(trackingBall ? 1 : 3) && (carrier.vx*dir>1 || depth>31 || (depth>23 && catchUp>.45))};
 }
