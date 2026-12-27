@@ -22,13 +22,13 @@ export function boxApproach(p:Player,wing:Player,lane:BoxLane,line:number,marker
     -.16*(1-p.energy.value)-.12*(p.plant?.load??0),0,1);
   const advance=wing.x*dir;
   const late=lane==="late";
-  const release=late ? clamp((advance-37+3*timing)/10,0,1) : clamp((advance-26)/12+cue*.24,0,1);
+  const release=late ? clamp((advance-32+3*timing)/10,0,1) : clamp((advance-26)/12+cue*.24,0,1);
   // Check away from the near post until the winger is ready. The far
   // runner holds width a beat longer and the trailer arrives behind them.
   const byline=clamp((advance-40)/9,0,1);
   const facing=dir*Math.sin(p.facing);
   const commit=clamp((cue-.22)*1.4+.18*timing-.2*Math.max(0,-facing),0,1);
-  const depth=late ? 32+release*(5+3*timing)-byline*1.3 :
+  const depth=late ? 33+release*(5+3*timing)-byline*.8 :
     lane==="near" ? 44.5+2.5*commit : lane==="far" ? 43+2.6*commit*release : 42-2.6*byline;
   const buffer=.42+clamp(p.vx*dir,0,8)*(.29-.2*timing)+(1-read)*.8;
   const x=dir*Math.min(line-buffer,depth-(1-release)*(late?0:4)-(1-cue)*1.65);

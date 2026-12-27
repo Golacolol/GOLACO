@@ -426,8 +426,8 @@ export function updateTeamAI(
   // Keep one late option behind the forwards, even in a flat midfield.
   const trailer = wideAttack ? us.filter(p => p !== onBall && !p.sentOff &&
     ["CM","AM"].includes(classifyFootballRole(p)) && p.energy.value > .22)
-    .sort((a,b) => b.anchorX*attackSign - a.anchorX*attackSign ||
-      Math.abs(a.anchorZ)-Math.abs(b.anchorZ))[0] : undefined;
+    .sort((a,b) => a.distTo(38*attackSign,0)-b.distTo(38*attackSign,0) ||
+      b.attrs.vision-a.attrs.vision)[0] : undefined;
   const central = wideAttack ? us.filter(p => p !== onBall && !p.sentOff && classifyFootballRole(p) === "CF")
     .sort((a, b) => (b.anchorZ - a.anchorZ) * Math.sign(ball.z)) : [];
 

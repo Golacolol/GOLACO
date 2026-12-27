@@ -1,0 +1,90 @@
+import { clamp, stat01 } from "../../core/math";
+import type { Player } from "../players/Player";
+import type { Ball } from "../ball/Ball";
+import { motionCopy, stepBall } from "../ball/BallPhysics";
+import { bodyAlignment } from "../ball/BodyMechanics";
+import { passingLaneQuality, throughBallAim, throughWindow } from "./PassingAI";
+
+
+/** Reassess a moving runner at the actual release rather than committing
+ * to the passing choice from the previous scan. */
+export function penetrationTarget(p:Player,team:Player[],them:Player[],ballX:number,age:number,pressure:number) {
+  const depth=p.x*p.attackSign;
+  const vision=stat01(p.attrs.vision);
+  if (depth<5 || depth>32 || Math.abs(p.z)>17 || p.isGK || pressure>.7 ||
+      age<.48-.32*vision || p.firstTouchTimer>.09 || p.kickTimer || p.stumble || p.skillMove) return;
+  let best=.56-.18*vision, target:Player|undefined;
+  for(const q of team) {
+    if (q===p || q.sentOff || q.isGK || q.getUpTimer || q.slideRecoverTimer ||
+        Math.abs(q.z)>14 || q.x*p.attackSign<23 || p.distTo(q.x,q.z)>25) continue;
+    const aim=throughBallAim(p,q,them);
+    const score=throughWindow(p,q,them,ballX,aim);
+    if (score<=best || Math.abs(aim.z)>13 || (aim.x-q.x)*p.attackSign<2 ||
+        them.some(k=>k.isGK && !k.sentOff && k.distTo(aim.x,aim.z)<4.5)) continue;
+    target=q;
+    best=score;
+  }
+  return target;
+}
+
+/** Follow the real curl and pace to forehead height. If it is too flat,
+ * meet the descending ball at the upper body instead of chasing the bounce. */
+export function flightContact(ball:Ball,runner:Player,friction:number,wind:number) {
+  const b=motionCopy(ball);
+  const height=(runner.height||1.82)+.15*stat01(runner.attrs.jumping??runner.attrs.strength);
+  for(let i=0;i<48;i++) {
+    const {x,y,z}=b;
+    stepBall(b,1/24,friction,wind);
+    if (b.vy>=0) continue;
+    if (b.y<=height) {
+      if (y<height && b.y>1.25) continue;
+      const contact=y>=height ? height : 1.25;
+      const f=clamp((y-contact)/Math.max(.001,y-b.y),0,1);
+      return {x:x+(b.x-x)*f,z:z+(b.z-z)*f};
+    }
+  }
+}
+
+export function redirectReach(p:Player) {
+  return .69+.35*stat01(.45*p.attrs.finishing+.3*p.attrs.control+.25*p.attrs.composure);
+}
+
+/** The runner must already be close enough to strike the live ball.
+ * Compare shot lanes on either side of the keeper before opening the hips. */
+export function redirectChance(p:Player,b:Ball,them:Player[]) {
+  const dx=p.oppGoalX()-b.x;
+  const skill=stat01(.45*p.attrs.finishing+.3*p.attrs.control+.25*p.attrs.composure);
+  if (p.isGK || p.stumble || p.prone || p.jumpTimer || p.getUpTimer || p.sliding ||
+      p.kickTimer || p.ballControlLockout || p.bodyTouch || p.aerialFinish || p.sentOff ||
+      b.y>.67 || Math.hypot(b.vx,b.vz)>13+8*skill || p.distTo(b.x,b.z)>redirectReach(p) ||
+      dx*p.attackSign<1 || Math.hypot(dx,b.z)>10+7*skill || Math.abs(b.z)>9 ||
+      (b.x-p.x)*p.attackSign<-.38) return;
+  const k=them.find(q=>q.isGK && !q.sentOff);
+  const t=k ? (k.x-b.x)/dx : -1;
+  let best=-Infinity, aim:number|undefined;
+  for (const z of [-2.65,0,2.65]) {
+    const turn=bodyAlignment(p.facing,dx,z-b.z);
+    if (turn<.76-.32*skill || passingLaneQuality(p,p.oppGoalX(),z,them,.24)<.2) continue;
+    const gap=k && t>0 && t<1 ? Math.abs(b.z+t*(z-b.z)-k.z-k.vz*Math.min(.2,t*Math.abs(dx)/20)) : 4;
+    const score=Math.min(3,gap)+turn-.16*Math.abs(z);
+    if (score>best) {best=score; aim=z;}
+  }
+  return aim;
+}
+
+/** Carry past the first line only with room outside and a teammate arriving
+ * inside. Stop short of the goal line and look back on the next touch. */
+export function bylineTarget(p:Player,team:Player[],them:Player[],age:number,pressure:number) {
+  const dir=p.attackSign, depth=p.x*dir, width=Math.abs(p.z);
+  if (depth<30 || depth>=45 || width<10 || width>24 || p.isGK || p.prone ||
+      p.stumble || p.skillMove || p.bodyTouch || p.energy.value<.24 || pressure>.45 ||
+      age>2.6+.9*stat01(p.attrs.dribbling)) return;
+  const arriving=team.some(q=>q!==p && !q.isGK && !q.sentOff && !q.prone && !q.sliding &&
+    Math.abs(q.z)<10 && q.x*dir>29 && q.x*dir<44 && (q.vx*dir>1 || q.x*dir>36));
+  if (!arriving) return;
+  const x=dir*Math.min(depth+8,47), z=Math.sign(p.z)*Math.max(9,width-3.5);
+  if (passingLaneQuality(p,x,z,them,.6)<.75 ||
+      them.some(d=>!d.sentOff && !d.prone && (d.x-p.x)*dir>0 && (d.x-p.x)*dir<6 &&
+        Math.abs(d.z+.32*d.vz-p.z)<3.4)) return;
+  return {x,z};
+}

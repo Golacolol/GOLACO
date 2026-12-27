@@ -120,7 +120,7 @@ export function wideRelease(p:Player, us:Player[], them:Player[], forbidden:stri
     age:number, pressure:number, direct:number) {
   const depth=p.x*p.attackSign;
   const acute=depth>40 && Math.abs(p.z)>Math.abs(p.oppGoalX()-p.x);
-  if (depth<25 || Math.abs(p.z)<(acute?8:10) || p.firstTouchTimer>.1 || p.kickTimer>0 ||
+  if (depth<25 || Math.abs(p.z)<(acute?6:10) || p.firstTouchTimer>.1 || p.kickTimer>0 ||
       p.stumble>0 || p.bodyTouch || pressure>.88) return;
   const read=stat01(.4*p.attrs.vision+.35*(p.attrs.crossing??p.attrs.passing)+.25*p.attrs.composure);
   const turn=1-bodyAlignment(p.facing,p.attackSign*Math.max(0,43-depth),-p.z);
@@ -130,12 +130,16 @@ export function wideRelease(p:Player, us:Player[], them:Player[], forbidden:stri
     let best=1.87-.58*read, target:Player|undefined;
     for (const q of us) {
       if (q===p || q.isGK || q.sentOff || q.prone || q.sliding || q.getUpTimer || q.slideRecoverTimer ||
-          forbidden.includes(q.id) || Math.abs(q.z)>=7 || q.x*p.attackSign<32 ||
+          Math.abs(q.z)>=7 || q.x*p.attackSign<32 ||
+          (forbidden.includes(q.id) && (q.vx*p.attackSign<1.5 || depth<40)) ||
           (p.x-q.x)*p.attackSign<1 || p.distTo(q.x,q.z)>=22) continue;
       const {meet,space,score}=boxTargetScore(p,q,them,false);
       // A moving trailer can meet a pass behind the first rank of defenders.
-      const value=score+(acute ? .32*read : 0);
-      if (value>best && space>1.45 && passingLaneQuality(p,meet.x,meet.z,them,.32)>.72) {
+      const retreat=(p.x-meet.x)*p.attackSign;
+      if (retreat<0 || Math.abs(meet.z)>=Math.abs(p.z)-1) continue;
+      const central=clamp((meet.x*p.attackSign-34)/6,0,1)*(1-Math.abs(meet.z)/9);
+      const value=score+(acute ? .32*read : 0)+.65*central*read;
+      if (value>best && space>1.35 && passingLaneQuality(p,meet.x,meet.z,them,meet.time)>.66) {
         target=q;
         best=value;
       }

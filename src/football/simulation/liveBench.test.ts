@@ -421,21 +421,30 @@ describe("60 Hz match regression", () => {
     });
   }, 30000);
 
-  it(
-    "records live play across four fixed seeds",
-    async () => {
+  it.each(["original","reverse","additional"])(
+    "records live play across four fixed seeds %s",
+    async (group) => {
       const save = new SaveManager();
       const db = await GameDatabase.load(save);
       const scene = new THREE.Scene();
       const camera = new MatchCamera(1);
       const events = new EventBus();
-      const cases = [
+      const original = [
         [42,"classic_arsenal_2003_04","classic_chelsea_2004_05"],
         [7,"plymouth_argyle_current","oxford_united_current"],
         [2026,"classic_manutd_1998_99","classic_juventus_1997_98"],
         [81,"classic_italy_1994","classic_france_1998"],
       ] as const;
 
+      const cases=group==="original" ? original : group==="reverse"
+        ? original.map(([seed,h,a])=>[seed+109,a,h] as const)
+        : [
+          [311,"classic_arsenal_2003_04","classic_manutd_1998_99"],
+          [419,"classic_france_1998","classic_chelsea_2004_05"],
+          [176,"classic_juventus_1997_98","classic_italy_1994"],
+          [912,"plymouth_argyle_current","oxford_united_current"],
+        ] as const;
+      const chances={close:0,fromCross:0,fromCutback:0};
       let parries = 0, saveCorners = 0, offsides = 0, heldShots = 0, familiarRuns = 0;
       const finishes={drive:0,place:0,snap:0,lift:0,normal:0};
       const wide={aerial:0,cutbacks:0,driven:0,jumps:0,catches:0,punches:0,outfield:0,unclaimed:0};
@@ -472,6 +481,7 @@ describe("60 Hz match regression", () => {
             let sim = 0;
             let guard = 0;
             const keepers = new Set([match.home.gk().id, match.away.gk().id]);
+            let service:{side:Player["side"],time:number,cross:boolean}|undefined;
             let parriedBy: string | null = null;
             let claim: {passer:string|null; keeper:Player; jumped:boolean}|undefined;
             let returnTarget: string | null = null;
@@ -482,6 +492,7 @@ describe("60 Hz match regression", () => {
                 const previousState = match.state;
                 const wasShot = match["incomingShot"];
                 const before = match["combination"];
+                const shotsBefore=match.stats.shots;
                 const passesBefore = match.stats.passes;
                 match.update(step, intent);
                 for (const p of match.allPlayers()) {
@@ -494,6 +505,14 @@ describe("60 Hz match regression", () => {
                 }
                 const touch = match.ball.lastTouchId;
                 const landing=match.longPassLanding;
+                if (match.stats.shots>shotsBefore) {
+                  if (Math.hypot(HALF_LENGTH-Math.abs(match.ball.x),match.ball.z)<14) chances.close++;
+                  if (service && sim-service.time<3 && service.side===match.ball.lastTouchSide)
+                    chances[service.cross?"fromCross":"fromCutback"]++;
+                  service=undefined;
+                }
+                if (previousState!==match.state || (touch && match.ball.lastTouchSide!==service?.side) ||
+                    match.stats.passes>passesBefore) service=undefined;
                 if (claim) {
                   const k=claim.keeper;
                   if (!claim.jumped && k.claimJump) {
@@ -509,6 +528,7 @@ describe("60 Hz match regression", () => {
                   }
                 }
                 if (match.stats.passes>passesBefore && landing?.fromZ!=null) {
+                  if (match.ball.lastTouchSide) service={side:match.ball.lastTouchSide,time:sim,cross:!!landing.cross};
                   if (!landing.cross) wide.cutbacks++;
                   else if (!match["incomingAerial"]) wide.driven++;
                   else {
@@ -572,7 +592,7 @@ describe("60 Hz match regression", () => {
           });
         } finally { match.dispose(); }
       }
-      console.log("Live 60 Hz sample", { finishes, familiarRuns, heldShots, wide, runs, trackedRuns:trackedRuns.size, attempts, goals, passes, completed, combinations, returns, completedReturns, parries, saveCorners, rebounds, offsides });
+      console.log("Live 60 Hz sample", { chances, finishes, familiarRuns, heldShots, wide, runs, trackedRuns:trackedRuns.size, attempts, goals, passes, completed, combinations, returns, completedReturns, parries, saveCorners, rebounds, offsides });
       expect(completedReturns).toBeGreaterThan(0);
       expect(returns).toBeLessThan(combinations);
       expect(attempts).toBeGreaterThan(0);
@@ -3409,6 +3429,38 @@ describe("watching a live fixture", () => {
       expect(m.passTargetId).toBe(runner.id);
     } finally { m.dispose(); }
   });
+
+  it.each([["home",1,60],["away",-1,30]] as const)(
+    "redirects a low cutback from the %s byline at %i flank and %i Hz",async(side,flank,hz)=>withSeededMathRandom(37,async()=>{
+      const m=await watchFixture();
+      try {
+        m.startPlay();
+        m.autoplay=true;
+        m.state=FootballState.AUTOPLAY;
+        m["clearOwner"]();
+        m["releaseDelivery"]();
+        const wing=m[side].players[7], nine=m[side].players[9], dir=nine.attackSign;
+        for(const p of m.allPlayers()) if (!p.isGK) Object.assign(p,{x:0,z:0,vx:0,vz:0});
+        Object.assign(wing,{x:47*dir,z:11*flank,facing:Math.atan2(-4*dir,-11*flank),
+          attrs:{...wing.attrs,vision:94,crossing:92,passing:94,composure:90}});
+        Object.assign(nine,{x:43*dir,z:0,facing:dir*Math.PI/2,desiredX:43*dir,desiredZ:0});
+        m.ball.reset(wing.x,wing.z);
+        m["takePossession"](wing);
+        wing.firstTouchTimer=0;
+        m.possessionTime=.85;
+        m["thinkAttack"](wing,.4);
+        expect(m.passTargetId).toBe(nine.id);
+        expect(m.longPassLanding?.fromZ).toBe(wing.z);
+        expect(m.longPassLanding?.cross).toBeFalsy();
+        for(let i=0;i<hz*1.5 && !m.stats.shots && !m.possessing;i++) m.update(1/hz,new InputIntent());
+        expect(m.stats.shots).toBe(1);
+        expect(m.ball.lastTouchId).toBe(nine.id);
+        expect(m.ball.vx*dir).toBeGreaterThan(0);
+        expect(m.stats.completedPasses).toBe(1);
+        expect(m.passTargetId).toBeNull();
+        expect(m["assistCandidate"]).toBe(wing.id);
+      } finally { m.dispose(); }
+    }));
 
   it("varies the actual flight and boot action over 100 repeated open-play crosses",async()=>{
     const m=await watchFixture();

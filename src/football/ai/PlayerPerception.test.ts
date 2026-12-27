@@ -1,3 +1,4 @@
+import { bylineTarget, flightContact, penetrationTarget, redirectChance } from "./ChanceCreation";
 import { finishChoice, shootingWindow } from "./Finishing";
 import { exposedFinish } from "./BoxCarry";
 import { runTarget } from "./OffBallRuns";
@@ -940,4 +941,65 @@ it.each(["home","away"] as const)("takes a clear shooting window before recyclin
   p.facing=dir*Math.PI/2;
   p.attrs.longShots=30;
   expect(choose()).toBe(false);
+});
+
+it.each(["home","away"] as const)("releases an onside runner before the gap closes for %s",side=>{
+  const dir=side==="home"?1:-1, other=side==="home"?"away":"home";
+  const mid=player("mid",16*dir,0,92,"CM",side), nine=player("nine",28*dir,0,90,"ST",side);
+  const back=player("cb",30*dir,3,83,"CB",other), keeper=player("gk",48*dir,0,85,"GK",other);
+  mid.facing=nine.facing=dir*Math.PI/2;
+  nine.vx=5*dir;
+  const target=()=>penetrationTarget(mid,[mid,nine],[back,keeper],mid.x,.5,.2);
+  expect(target()).toBe(nine);
+  back.vz=-6;
+  expect(target()).toBeUndefined();
+  back.vz=0;
+  back.x=27*dir;
+  expect(target()).toBeUndefined();
+});
+
+it("tracks the curl to heading height without moving the live ball",()=>{
+  const b=Object.assign(new Ball(),{x:38,z:13,y:3.6,vx:6,vz:-14,vy:1,spinY:.8});
+  const runner=player("nine",42,2,86,"ST");
+  const meet=flightContact(b,runner,1,.35)!;
+  expect(b.x).toBe(38);
+  const y=runner.height+.15*(runner.attrs.jumping??runner.attrs.strength)/100;
+  for(let i=0;i<120 && b.y>y;i++) stepBall(b,1/120,1,.35);
+  expect(Math.hypot(meet.x-b.x,meet.z-b.z)).toBeLessThan(.4);
+});
+
+it("refuses a blind or unreachable first-time finish",()=>{
+  const nine=player("nine",43,0,85,"ST");
+  const b=Object.assign(new Ball(),{x:43.3,z:.42,y:.2,vz:-12});
+  nine.facing=Math.PI/2;
+  expect(redirectChance(nine,b,[])).toBeDefined();
+  b.z=1.38;
+  expect(redirectChance(nine,b,[])).toBeUndefined();
+  b.z=.42;
+  nine.facing=-Math.PI/2;
+  expect(redirectChance(nine,b,[])).toBeUndefined();
+});
+
+it.each(["home","away"] as const)("carries towards the byline only with support and room for %s",side=>{
+  const dir=side==="home"?1:-1, other=side==="home"?"away":"home";
+  const wing=player("wing",36*dir,16*dir,84,"RW",side);
+  const nine=player("nine",33*dir,0,85,"ST",side), back=player("back",40*dir,8*dir,85,"LB",other);
+  const carry=()=>bylineTarget(wing,[wing,nine],[back],.8,.2);
+  expect(carry()).toBeUndefined();
+  nine.vx=4*dir;
+  expect(carry()).toEqual({x:44*dir,z:12.5*dir});
+  back.z=15*dir;
+  expect(carry()).toBeUndefined();
+});
+
+it("directs a cutback away from the keeper and holds off when cover closes every lane",()=>{
+  const nine=player("nine",43,0,85,"ST");
+  nine.facing=Math.PI/2;
+  const b=Object.assign(new Ball(),{x:43.3,z:0,y:.2,vz:-12});
+  const keeper=player("keeper",50,1.6,85,"GK","away");
+  expect(redirectChance(nine,b,[keeper])).toBeLessThan(0);
+  keeper.z=-1.6;
+  expect(redirectChance(nine,b,[keeper])).toBeGreaterThan(0);
+  const cover=player("cover",45,0,80,"CB","away");
+  expect(redirectChance(nine,b,[keeper,cover])).toBeUndefined();
 });
