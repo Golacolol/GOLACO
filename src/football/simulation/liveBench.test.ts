@@ -5152,6 +5152,34 @@ describe("watching a live fixture", () => {
     } finally {m.dispose();}
   });
 
+  it.each([
+    ["pull",false,36,true], ["charge",true,36,true],
+    ["shoulder",false,38,false], ["pull",true,35.99,false],
+  ] as const)("judges %s at contact with ends flipped %s at %s without a dive",async(kind,flipped,x,penalty)=>{
+    const m=await watchFixture();
+    try {
+      m.startPlay();
+      m.state=FootballState.AUTOPLAY;
+      m.endsFlipped=flipped;
+      const dir=flipped?-1:1;
+      for (const q of m.allPlayers()) q.attackSign=q.side==="home"?dir:-dir;
+      const p=m.home.players.find(q=>!q.isGK)!;
+      const defender=m.away.players.find(q=>!q.isGK)!;
+      m["takePossession"](p);
+      p.x=dir*36.3;
+      p.z=4;
+      m.ball.reset(p.x+.25*dir,p.z);
+      p.challenge={kind,defender,x:x*dir,z:p.z,remaining:.25};
+      m.update(1/60,new InputIntent());
+      expect(m.state).toBe(penalty?FootballState.PENALTY:FootballState.AUTOPLAY);
+      if (penalty) {
+        expect(m.restartSide).toBe("home");
+        expect(m.ball.x).toBeCloseTo(dir*(HALF_LENGTH-11));
+        expect(m["advantage"]).toBeNull();
+      }
+    } finally { m.dispose(); }
+  });
+
   it.each(["pull","charge","shoulder","none","second"] as const)("judges a dive after %s",async kind=>{
     const m = await watchFixture();
     try {

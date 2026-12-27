@@ -202,6 +202,16 @@ describe("slide tackling", () => {
     expect(outcomes.some((o) => o === "YELLOW_CARD")).toBe(true);
   });
 
+  it("penalises a fast body-first trip but allows a ball-first slide",()=>{
+    const d=make("def",0,0,"away"), a=make("att",0,.75,"home");
+    d.facing=0;
+    d.vz=8;
+    a.facing=Math.PI/2;
+    const impact=buildTackleContext(d,a,{x:1.2,z:.75},.3,false);
+    expect(resolveTackle(impact)).toBe("FOUL");
+    expect(["FOUL","YELLOW_CARD","RED_CARD"]).not.toContain(resolveTackle({...impact,ballFirst:true}));
+  });
+
   it("misses when still out of contact range", () => {
     const def = make("def", 0, 0, "away", { tackling: 40 });
     const att = make("att", 2.5, 0, "home");

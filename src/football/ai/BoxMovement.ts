@@ -186,7 +186,10 @@ export function centralSupport(p:Player,carrier:Player,side:number,late:boolean,
   const drive=clamp(carrier.vx*dir/6,0,1)*read;
   // Anticipate a carrier driving through midfield while the second
   // runner holds back for a cutback rather than racing the first.
-  const lead=late ? 0 : 3*drive;
+  // A runner starting behind the play needs to accelerate before the
+  // final pass. Keep the same offside limit and staggered destinations.
+  const catchUp=clamp((depth-p.x*dir+2)/8,0,1)*read*clamp((depth-21)/4,0,1);
+  const lead=(late ? 0 : 3*drive)+4*catchUp;
   const ready=clamp((depth-21+7*read+5*drive+lead)/12,0,1);
   const buffer=.6+(1-read)*.85+Math.max(0,p.vx*dir)*(.25-.15*read);
   // A late runner attacks the cutback as the carrier enters the box,
@@ -199,5 +202,5 @@ export function centralSupport(p:Player,carrier:Player,side:number,late:boolean,
   const lane=side*((late?7-arrive:5)-1.65*narrow)+.32*carrier.z;
   const z=side*Math.max(side*lane,side*carrier.z+3.2);
   return {x,z,weight:ready,burst:ready>.48-.16*drive && p.energy.value>.3 &&
-    (x-p.x)*dir>3 && (carrier.vx*dir>1 || depth>31)};
+    (x-p.x)*dir>3 && (carrier.vx*dir>1 || depth>31 || (depth>23 && catchUp>.45))};
 }

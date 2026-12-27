@@ -226,6 +226,13 @@ export function resolveTackle(ctx: TackleContext): TackleOutcome {
     }
   }
 
+  // A committed slide through the standing leg with the ball out of reach
+  // is a trip even from the side. Glancing and parallel runs stay playable.
+  if (!ctx.ballFirst && ctx.distance <= .8 && ctx.ballDistance > 1.05 &&
+      ctx.slideSpeed > 5 && ctx.closingSpeed > 4 && ctx.angleAlignment > .55) {
+    return ctx.fromBehind > .6 || ctx.slideSpeed > 11 ? "YELLOW_CARD" : "FOUL";
+  }
+
   // Sideways clip without ball contact → softer foul chance.
   if (!ctx.ballFirst && ctx.distance < 0.78) {
     const clipChance = clamp(

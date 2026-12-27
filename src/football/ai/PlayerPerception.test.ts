@@ -1236,3 +1236,25 @@ it.each([1,-1])("keeps the attacking midfielder ahead of a deep final-third carr
   const checked=midfieldPocket(ten,owner,ten,[owner,ten],[],36,.016)!;
   expect(checked.x*dir).toBeLessThan(36);
 });
+
+it.each([1,-1])("accelerates a trailing runner before a stationary carrier releases, direction %i",dir=>{
+  const p=player("runner",18*dir,7,90,"ST");
+  const carrier=player("carrier",25*dir,0,90);
+  p.attackSign=carrier.attackSign=dir;
+  const run=centralSupport(p,carrier,1,false,32);
+  expect(run.burst).toBe(true);
+  expect(run.x*dir).toBeLessThan(32);
+  p.x=27*dir;
+  expect(centralSupport(p,carrier,1,false,32).burst).toBe(false);
+});
+
+it.each([1,-1])("offers a ground cutback from the inside channel on flank %i",sign=>{
+  const wing=player("wing",41,8.5*sign,90,"RW");
+  const runner=player("runner",38,0,90,"AM");
+  wing.facing=Math.atan2(-3,-wing.z);
+  const screen=player("marker",39.5,14*sign,80,"CB","away");
+  const choose=()=>wideRelease(wing,[wing,runner],[screen],[],1,.2,.5);
+  expect(choose()).toEqual({target:runner,type:"short"});
+  screen.z=wing.z/2;
+  expect(choose()).toBeUndefined();
+});

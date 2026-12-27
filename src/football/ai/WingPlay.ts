@@ -120,7 +120,10 @@ export function wideRelease(p:Player, us:Player[], them:Player[], forbidden:stri
     age:number, pressure:number, direct:number) {
   const depth=p.x*p.attackSign;
   const acute=depth>40 && Math.abs(p.z)>Math.abs(p.oppGoalX()-p.x);
-  if (depth<25 || Math.abs(p.z)<(acute?6:10) || p.firstTouchTimer>.1 || p.kickTimer>0 ||
+  // A forward cutting inside can still look back for a late runner
+  // before the shooting angle becomes acute. Only allow a ground pass here.
+  const insideChannel=depth>39 && Math.abs(p.z)>=8;
+  if (depth<25 || Math.abs(p.z)<(acute?6:insideChannel?8:10) || p.firstTouchTimer>.1 || p.kickTimer>0 ||
       p.stumble>0 || p.bodyTouch || pressure>.88) return;
   const read=stat01(.4*p.attrs.vision+.35*(p.attrs.crossing??p.attrs.passing)+.25*p.attrs.composure);
   const turn=1-bodyAlignment(p.facing,p.attackSign*Math.max(0,43-depth),-p.z);
@@ -136,7 +139,7 @@ export function wideRelease(p:Player, us:Player[], them:Player[], forbidden:stri
       const {meet,space,score}=boxTargetScore(p,q,them,false);
       // A moving trailer can meet a pass behind the first rank of defenders.
       const retreat=(p.x-meet.x)*p.attackSign;
-      if (retreat<0 || Math.abs(meet.z)>=Math.abs(p.z)-1) continue;
+      if (retreat<(insideChannel && !acute && Math.abs(p.z)<10 ? 2 : 0) || Math.abs(meet.z)>=Math.abs(p.z)-1) continue;
       const central=clamp((meet.x*p.attackSign-34)/6,0,1)*(1-Math.abs(meet.z)/9);
       const value=score+(acute ? .32*read : 0)+.65*central*read;
       // An arriving midfielder can meet a pull-back before the marker

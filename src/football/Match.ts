@@ -1827,10 +1827,18 @@ export class Match {
     }
     separatePlayers(bodies,liveDuel);
     const challenge = this.possessing?.challenge;
-    if (liveDuel && this.possessing && challenge && challenge.kind !== "shoulder" && !this.advantage) {
-      // A runner can stay on their feet. Recall the original foul if the marker wins it back.
-      this.advantage = {side:this.possessing.side,x:challenge.x,z:challenge.z,until:this.time+1.25};
-      this.toast("ADVANTAGE");
+    if (liveDuel && this.possessing && challenge && challenge.kind !== "shoulder") {
+      // Judge the spot at contact, before separation or recovery moves the carrier.
+      // As for slides, a live ball alone is not an advantage over a penalty.
+      if (inPenaltyArea(challenge.x,challenge.z,challenge.defender.side,this.endsFlipped)) {
+        this.awardTackleFoul(challenge.defender,this.possessing,"none",challenge);
+        return;
+      }
+      // Outside the box recall the first offence if the marker wins it back.
+      if (!this.advantage) {
+        this.advantage = {side:this.possessing.side,x:challenge.x,z:challenge.z,until:this.time+1.25};
+        this.toast("ADVANTAGE");
+      }
     }
     for (const p of this.allPlayers()) applyPitchBounds(p);
     if (follow) {
@@ -3692,11 +3700,13 @@ export class Match {
         return;
       }
     }
+    const clearChance = clearChanceOpportunity(passer, this.opponentsOf(passer));
     const byline=goalDepth<10 && Math.abs(passer.z)>6 && Math.abs(passer.z)>goalDepth;
     const option=(!duel && !quickReturn && !gkCloseEarly && (byline || Math.abs(passer.z)>=8) &&
         (this.state===FootballState.AUTOPLAY || this.state===FootballState.PLAYING) &&
         this.ball.y<.85 && action!=="THROUGH" &&
-        (byline || Math.abs(passer.z)>13 || clearChanceOpportunity(passer,this.opponentsOf(passer)).quality<.4))
+        (byline || Math.abs(passer.z)>13 || clearChance.quality<.4 ||
+         (goalDepth<13 && Math.abs(passer.z)<10 && !clearChance.laneClear)))
       ? wideRelease(passer,this.teamOf(passer).players,this.opponentsOf(passer),forbid,
         this.possessionTime,this.pressure,stallStyle?.longBias??.4) : undefined;
     if (!quickReturn && wide && (action==="RUN" || action==="HOLD" || action==="PASS" || action==="CROSS") &&
@@ -3722,7 +3732,7 @@ export class Match {
     // the open flank to draw out cover instead of lofting from too deep.
     if (outsideRun && !quickReturn && action!=="THROUGH" && option?.type!=="short" &&
         (!option || option.target.x*attackDir<38) &&
-        (Math.abs(passer.z)>13 || clearChanceOpportunity(passer,this.opponentsOf(passer)).quality<.4)) {
+        (Math.abs(passer.z)>13 || clearChance.quality<.4)) {
       this.lastDecision={...decision,action:"RUN",passTarget:null};
       return;
     }
@@ -3771,7 +3781,6 @@ export class Match {
     const gkClose = gkCloseEarly;
     const boxDeadline = boxDeadlineEarly;
     const boxMustFinish = inBox && this.possessionTime >= boxDeadline;
-    const clearChance = clearChanceOpportunity(passer, this.opponentsOf(passer));
     const mustTakeChance = !!duel || readyShot || clearChance.quality >= 0.4 || (inBox && clearChance.close);
     // Do not force the normal dribble dwell when the player just beaten
     // can immediately challenge again. Preserve finishes and manual control.
@@ -3952,7 +3961,8 @@ export class Match {
       (!clearChance.laneClear || distGoal > 18);
     // A striker can still square the ball after the box shot deadline.
     // Compare actual shooting lanes, including when the keeper commits.
-    const square = duel ? duel.committed && visible === undefined : isStriker(passer) && !wideDelivery && distGoal<23 && distGoal>4 &&
+    const square = duel ? duel.committed && visible === undefined :
+      (isStriker(passer) || (shooting && inBox && !clearChance.laneClear && visible===undefined)) && !wideDelivery && distGoal<23 && distGoal>4 &&
       this.possessionTime > .38-.22*stat01(passer.attrs.vision) &&
       (!clearChance.laneClear || gkClose || Math.abs(passer.z)>3 || this.pressure>.48);
     if ((wideDelivery || split || square) && passer.firstTouchTimer < .1) {
@@ -3960,7 +3970,7 @@ export class Match {
       const line = offsideLineX(opponents.filter(o => !o.sentOff), attackDir) * attackDir;
       const limit = Math.max(this.ball.x * attackDir, line);
       const free = this.teamOf(passer).players.filter(p =>
-        p !== passer && !p.isGK && !p.sentOff && !p.sliding && !p.prone && !p.getUpTimer &&
+        p !== passer && !forbid.includes(p.id) && !p.isGK && !p.sentOff && !p.sliding && !p.prone && !p.getUpTimer &&
         !p.slideRecoverTimer && Math.abs(p.z)<7 && p.x*attackDir<=limit &&
         p.distTo(goalX,0)<(wideDelivery ? Math.min(17,distGoal+1) : square ? Math.min(16,distGoal+3) : Math.min(14,distGoal-4)) &&
         p.distTo(passer.x,passer.z)<21 && !opponents.some(o=>!o.sentOff && o.distTo(p.x,p.z)<1.9))
