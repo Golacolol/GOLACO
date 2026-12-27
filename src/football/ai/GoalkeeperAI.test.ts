@@ -1268,6 +1268,17 @@ describe("coming for crosses",()=>{
     }
     expect(save).toBe("hold");
   });
+  it("cushions a fast overhead ball only with a timed jump and space for both hands",()=>{
+    const {k,b}=delivery("home",1,1,90);
+    k.facing=0;
+    k.claimJump={age:.3,duration:.6,lift:.45,side:1};
+    k.y=.45;
+    Object.assign(b,{x:k.x+.12,z:k.z+.12,y:2.68,vy:-7,vz:-19});
+    expect(crossContact(k,b,{cross:true,traffic:.6})).toBe("catch");
+    expect(crossContact(k,b,{cross:true,traffic:2})).toBe("punch");
+    k.claimJump.age=.48;
+    expect(crossContact(k,b,{cross:true,traffic:.6})).toBe("punch");
+  });
   it("punches a marginal cross when descending, but gathers at the apex",()=>{
     const {k,b}=delivery("home",1,1,79);
     k.facing=0;

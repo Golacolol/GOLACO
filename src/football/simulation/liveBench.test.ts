@@ -454,7 +454,7 @@ describe("60 Hz match regression", () => {
       let parries = 0, saveCorners = 0, offsides = 0, heldShots = 0, familiarRuns = 0;
       const finishes={drive:0,place:0,snap:0,lift:0,normal:0};
       const corners={delivered:0,jumps:0,catches:0,punches:0,outfield:0,unclaimed:0};
-      let headers=0;
+      let headers=0, headerGoals=0;
       const styles={driven:0,whipped:0,clipped:0,floated:0};
       const wide={aerial:0,cutbacks:0,driven:0,jumps:0,catches:0,punches:0,outfield:0,unclaimed:0};
       const runs={check:0,beyond:0,overlap:0,underlap:0,channel:0};
@@ -581,6 +581,7 @@ describe("60 Hz match regression", () => {
                   }
                 }
                 if (match.homeScore+match.awayScore>score) {
+                  if (match["shotKind"]==="header" && wasShot) headerGoals++;
                   if (first) outcomes.firstGoals++;
                   if (follow) outcomes.followGoals++;
                 }
@@ -645,7 +646,7 @@ describe("60 Hz match regression", () => {
         } finally { match.dispose(); }
       }
       if (study) {
-        console.log("BATCH",JSON.stringify({batch,heldShots,parries,rebounds,chances,wide,styles,corners,headers}));
+        console.log("BATCH",JSON.stringify({batch,heldShots,parries,rebounds,chances,wide,styles,corners,headers,headerGoals}));
         expect(attempts).toBeGreaterThan(0);
         return;
       }
@@ -2178,7 +2179,7 @@ describe("watching a live fixture", () => {
   // Compare identical crowded boxes with the organising pose enabled
   // and disabled. Include both flanks, both goals and all aerial routines.
   it.runIf(import.meta.env.VITE_CORNER_STUDY==="1")("compares live corners with and without keeper instructions",async()=>{
-    const counts={corners:0,six:0,keeper:0,headerShots:0,defence:0,attack:0,untouched:0};
+    const counts={corners:0,six:0,keeper:0,catches:0,punches:0,parries:0,other:0,headerShots:0,defence:0,attack:0,untouched:0};
     for(const routine of ["near_post","centre","far_post"] as const)
       for(const dir of [1,-1]) for(const flank of [1,-1]) for(const seed of [42,137]){
         const sample=async(rally:boolean)=>{
@@ -2202,7 +2203,9 @@ describe("watching a live fixture", () => {
                 m.update(1/60,input);
                 frames++;
               }
-              return {six,frames,x:k.x,z:k.z,header:m.stats.shots>0 && m["shotKind"]==="header",
+              return {six,frames,x:k.x,z:k.z,caught:m.ball.ownerId===k.id,
+                punched:/punch/i.test(k.saveAction),parried:m.ball.parriedBy===k.id,
+                header:m.stats.shots>0 && m["shotKind"]==="header",
                 contact:m.ball.lastTouchId===k.id?"keeper" as const:
                   !m.ball.lastTouchId || m.ball.lastTouchId===taker.id?"untouched" as const:
                   m.ball.lastTouchSide===side?"attack" as const:"defence" as const};
@@ -2214,6 +2217,12 @@ describe("watching a live fixture", () => {
         counts.corners++;
         if(plain.six) counts.six++;
         if(plain.header) counts.headerShots++;
+        if (plain.contact==="keeper") {
+          if (plain.caught) counts.catches++;
+          else if (plain.punched) counts.punches++;
+          else if (plain.parried) counts.parries++;
+          else counts.other++;
+        }
         counts[plain.contact]++;
       }
     console.log("CORNERS",JSON.stringify(counts));
@@ -2763,7 +2772,8 @@ describe("watching a live fixture", () => {
     } finally { m.dispose(); }
   });
 
-  it.each(["home","away"] as const)("redirects a square %s pass only at boot contact",async side=>{
+  it.each([["home",9],["away",9],["home",19],["away",19]] as const)(
+    "redirects a square %s pass only at boot contact at %i m/s",async (side,speed)=>{
     const m=await watchFixture();
     try {
       m.startPlay();
@@ -2774,7 +2784,8 @@ describe("watching a live fixture", () => {
       const p=m[side].players[9], passer=m[side].players[8], dir=p.attackSign;
       for (const q of m.allPlayers()) if (!q.isGK) q.x=0;
       Object.assign(p,{x:p.oppGoalX()-8*dir,z:0,vx:0,vz:0,facing:dir*Math.PI/2});
-      Object.assign(m.ball,{x:p.x+.25*dir,z:1.35,y:.15,vx:0,vz:-9,vy:0,
+      if(speed>18) Object.assign(p,{attrs:{...p.attrs,control:80,finishing:96,composure:95}});
+      Object.assign(m.ball,{x:p.x+.25*dir,z:1.35,y:.15,vx:0,vz:-speed,vy:0,
         ownerId:null,lastTouchId:passer.id,lastTouchSide:side});
       m.passTargetId=p.id;
       m["updatePossession"]();
@@ -4963,6 +4974,28 @@ describe("watching a live fixture", () => {
       expect(p.kickSwingRight).toBe(prep.right);
       expect(p.kickPreparation).toBeUndefined();
       expect(p.hasBall).toBe(false);
+    } finally {m.dispose();}
+  });
+
+  it("keeps the same horizontal pace on low and rising AI drives",async()=>{
+    const m=await watchFixture();
+    try {
+      m.startPlay();
+      m.autoplay=true;
+      m.state=FootballState.PLAYING;
+      const p=m.home.players.find(q=>!q.isGK)!;
+      const drive=(aimY:number)=>{
+        m["ballActor"].beginFrame();
+        m["takePossession"](p);
+        Object.assign(p,{x:40,z:0,facing:Math.PI/2,firstTouchTimer:0,kickTimer:0});
+        m.ball.reset(40.4,-.3);
+        const input=Object.assign(new InputIntent(),{shootHold:.38,aimY});
+        m["executeShot"](p,input,false,false,1,"drive");
+        return Math.hypot(m.ball.vx,m.ball.vz);
+      };
+      const low=drive(-.65);
+      expect(low).toBeGreaterThan(10);
+      expect(drive(.55)).toBeCloseTo(low,4);
     } finally {m.dispose();}
   });
 

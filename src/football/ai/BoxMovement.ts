@@ -161,7 +161,9 @@ export function crossDelivery(wing:Player, runner:Player, opponents:Player[], pr
   const forward=clamp((runner.desiredX-runner.x)*dir/4,0,1);
   const room=Math.max(0,(wing.oppGoalX()-meet.x)*dir-4.3-2*advance);
   const stride=Math.max(0,time*(4.5+2*awareness(runner))-runner.distTo(meet.x,meet.z));
-  const attack=Math.max(running,forward)*(.55+.45*set);
+  // The projected meeting point already includes the current stride.
+  // Add only the acceleration the runner can still produce.
+  const attack=Math.max(running,forward)*(.55+.45*set)*(1-.65*running);
   meet.x+=dir*Math.min(room,stride,attack*(far?2.8:3.6));
   return {...meet,style,
     height:style==="whipped" ? (blocked ? height-.14 : .72+.48*aerial) :

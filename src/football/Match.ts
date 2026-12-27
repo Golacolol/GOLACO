@@ -1,4 +1,4 @@
-import { bylineTarget, penetrationTarget, flightContact, redirectChance, redirectReach } from "./ai/ChanceCreation";
+import { bylineTarget, penetrationTarget, flightContact, redirectChance, redirectPace, redirectReach } from "./ai/ChanceCreation";
 import { shootingWindow, finishHeight, finishChoice, finishingPoise, reboundFinish, sellFinish } from "./ai/Finishing";
 import { matchdaySquad } from "../data/MatchdaySquads";
 import { flankOutlet, wideCarry, wideRelease, crossingWindow, takeOn, wingExit, wingZone } from "./ai/WingPlay";
@@ -2223,7 +2223,7 @@ export class Match {
     // A square ground pass or a through ball arriving in stride. Do not
     // override manual inputs or take an aerial touch away from the runner.
     return !this.incomingAerial && !this.setPieceDelivery && p.side===this.ball.lastTouchSide &&
-      p.id!==this.ball.lastTouchId && p.distTo(p.oppGoalX(),0)<12 &&
+      p.id!==this.ball.lastTouchId && p.distTo(p.oppGoalX(),0)<16 &&
       (p===this.throughRunner || Math.abs(this.ball.vz)>3.5);
   }
 
@@ -2283,7 +2283,13 @@ export class Match {
     if (receiver) {
       const prior=receiver.bodyRead;
       receiver.bodyRead=undefined;
-      const read=!this.incomingShot && !this.userReceive?.kick && !this.offsidePassIds.has(receiver.id) &&
+      // Keep the forehead available on a reachable scoring cross. Once
+      // the ball drops below the heading window a cushion is still legal.
+      const attackHeader=(this.autoplay || receiver.side!==this.userSide) &&
+        (this.longPassLanding?.cross || this.setPieceDelivery?.kind==="CORNER") &&
+        this.incomingAerial && this.ball.y>=1.55 && receiver.headerCooldown<=.05 &&
+        receiver.distTo(receiver.oppGoalX(),0)<14;
+      const read=!attackHeader && !this.incomingShot && !this.userReceive?.kick && !this.offsidePassIds.has(receiver.id) &&
         this.ball.lastTouchSide===receiver.side && this.ball.lastTouchId!==receiver.id &&
         readBodyPass(receiver,this.ball,this.tuning.ballFrictionMultiplier,this.env.windZ);
       if (read && !this.opponentsOf(receiver).some(q=>!q.sentOff &&
@@ -2522,8 +2528,13 @@ export class Match {
           : designated && this.userReceive?.kick && this.ball.y <= .85
           ? 1.08 : (ballSpeed < .85 ? 1.55 : 1.42) *
           (designated ? 1.28 : .94 + Math.min(.14, (height - 1.7) * .35));
+        const trapPace=(designated ? 13.5 : 10) + p.attrs.control*.06;
+        // A prepared redirect only needs a deflection. The normal trap
+        // limit still applies if there is no shot or the lane is blocked.
+        const pace=meetService && ballSpeed>=trapPace && ballSpeed<=redirectPace(p) &&
+          redirectChance(p,this.ball,this.opponentsOf(p))!==undefined ? redirectPace(p) : trapPace;
         if (p.distTo(this.ball.x, this.ball.z) < reach &&
-            (runningOn ? Math.hypot(this.ball.vx - p.vx, this.ball.vz - p.vz) : ballSpeed) < (designated ? 13.5 : 10) + p.attrs.control * .06 &&
+            (runningOn ? Math.hypot(this.ball.vx - p.vx, this.ball.vz - p.vz) : ballSpeed) <= pace &&
             this.ball.y < Math.min(1.72, .55 + height * .55)) near.push(p);
       }
     }
@@ -2632,7 +2643,7 @@ export class Match {
       headerKick(this.ball, kick.vx, kick.vz, {
         power: kick.power * (0.9 + head * 0.2),
         lift: kick.lift,
-        scatter: (1 - head) * 2.2 + kick.error,
+        scatter: (1 - head) * 2.2 + kick.error*(service && !command && !contested ? 1-.28*read : 1),
       });
       this.clearOwner();
       winner.headerCooldown = Math.max(winner.headerCooldown, 1.65);
@@ -3682,7 +3693,8 @@ export class Match {
       const {target,type}=option;
       const aim=normalize2(target.x-passer.x,target.z-passer.z);
       const kick=new InputIntent();
-      kick.passHold=type==="short" ? .42 : .68;
+      kick.passHold=idealPassHold01(type,passer.distTo(target.x,target.z),
+        {pressure:this.pressure,composure:passer.attrs.composure});
       this.lastDecision={...decision,action:type==="short"?"PASS":"CROSS",passTarget:target,passType:type};
       this.executePass(passer,target,kick,type,aim);
       return;
@@ -3991,8 +4003,8 @@ export class Match {
     this.lastDecision = { ...decision, action, passTarget, passType: diagonal ? "long" : exit ? (exit.long ? "long" : "short") : decision.passType };
     const gk = this.opponentsOf(passer).find((p) => p.isGK);
     const aiAim = aiShotAimIntent({
-      shooterX: passer.x,
-      shooterZ: passer.z,
+      shooterX: this.ball.x,
+      shooterZ: this.ball.z,
       goalX,
       gkZ: gk?.z, gkX: gk?.x, gkVx: gk?.vx, gkVz: gk?.vz,
       keeperDown: gk?.keeperGrounded, blockers: this.opponentsOf(passer),
@@ -4529,6 +4541,14 @@ export class Match {
     const cost=setup?.cost ?? 0;
     result.angleError *= 1 + 2*cost;
     result.powerError *= 1 + cost;
+    // A set crosser can pick a running target. Preserve the penalty for
+    // pressure, fatigue, poor alignment and stretching onto the weak side.
+    if (meeting) {
+      const accuracy=stat01(cross ? passer.attrs.crossing??passer.attrs.longPassing : passer.attrs.passing);
+      const clean=accuracy*align*passer.energy.value*clamp(1-press-cost,0,1);
+      result.angleError*=1-.42*clean;
+      result.powerError*=1-.35*clean;
+    }
     const offset = rotate2(dx, dz,
       result.angleError * (1 + 1.8 * range));
     destX = passer.x + offset.x;
@@ -4741,7 +4761,12 @@ export class Match {
       // Give a close finish less pace than a drive from distance.
       const demand = clamp(distGoal/26,0,1);
       const strength = stat01(passer.attrs.shotPower);
-      result.power = (15 + 6*strength + demand*(5 + strength*4) + 1.4*intent.aimY)
+      // A low instep drive uses the same swing as a rising one. Let a
+      // balanced striker follow through when there is room beyond the keeper.
+      const swing = finish==="drive" || finish==="normal"
+        ? 4*clamp((distGoal-5)/5,0,1)*alignment*(1-shotPressure)*strength
+        : 1.4*intent.aimY;
+      result.power = (15 + 6*strength + demand*(5 + strength*4) + swing)
         * (.86 + .14*passer.energy.value) * (1-.08*shotPressure);
     }
     result.dx *= this.tuningForSide(passer.side).shotErrorMultiplier / Math.max(0.55, touchScale);
@@ -4764,9 +4789,9 @@ export class Match {
       const accuracy = .86 - .26 * stat01(passer.attrs.finishing) * alignment;
       // Keep pace on an inside-foot shot across goal from outside the
       // six-yard box. Tap-ins and manual placement retain their soft touch.
-      const range=clamp((distGoal-6)/6,0,1);
+      const range=clamp((distGoal-6)/4,0,1);
       result.power *= .81 + (finish==="place" && !manual ?
-        .17*range*alignment*stat01(passer.attrs.finishing) : 0);
+        .24*range*alignment*stat01(passer.attrs.finishing) : 0);
       result.dx *= accuracy;
       result.dy *= accuracy;
     }
@@ -7058,7 +7083,7 @@ export class Match {
         // Reuse the depth roll so set-piece choices consume one random draw.
         const roll=Math.random();
         const keeperDepth=defendingKeeper.distTo(taker.oppGoalX(),0);
-        const attackSix=!manual && keeperDepth<3.5 && roll<(lane===1 ? .62 : .42);
+        const attackSix=!manual && keeperDepth<3.5 && roll<(lane===1 ? .43 : .28);
         const depth=attackSix ? [4.4,3.85,5.1][lane]+roll*2.5 : [6.5,9,8][lane]+roll*1.5;
         const tx = taker.oppGoalX() - forward * depth;
         const tz = flank * ([4,0,-4][lane] + Math.random()*2-1);

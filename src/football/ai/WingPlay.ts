@@ -125,7 +125,7 @@ export function wideRelease(p:Player, us:Player[], them:Player[], forbidden:stri
   const read=stat01(.4*p.attrs.vision+.35*(p.attrs.crossing??p.attrs.passing)+.25*p.attrs.composure);
   const turn=1-bodyAlignment(p.facing,p.attackSign*Math.max(0,43-depth),-p.z);
   const early=depth<40 && Math.abs(p.z)>13 && turn<.43;
-  if (age<.21+.6*(1-read)+turn*.46+.22*(1-p.energy.value)-.13*direct-(early?.22*read:0)) return;
+  if (age<.21+.6*(1-read)+turn*(acute?.28:.46)+.22*(1-p.energy.value)-.13*direct-(early?.22*read:0)) return;
   if (depth>36) {
     let best=1.87-.58*read, target:Player|undefined;
     for (const q of us) {
@@ -139,7 +139,11 @@ export function wideRelease(p:Player, us:Player[], them:Player[], forbidden:stri
       if (retreat<0 || Math.abs(meet.z)>=Math.abs(p.z)-1) continue;
       const central=clamp((meet.x*p.attackSign-34)/6,0,1)*(1-Math.abs(meet.z)/9);
       const value=score+(acute ? .32*read : 0)+.65*central*read;
-      if (value>best && space>1.35 && passingLaneQuality(p,meet.x,meet.z,them,meet.time)>.66) {
+      // An arriving midfielder can meet a pull-back before the marker
+      // recovers. Keep the passing lane check at the projected contact.
+      const arriving=clamp(q.vx*p.attackSign/5,0,1)*read*central;
+      if (value>best && space>1.35-.3*arriving &&
+          passingLaneQuality(p,meet.x,meet.z,them,meet.time)>.66-.17*arriving) {
         target=q;
         best=value;
       }

@@ -156,10 +156,20 @@ export function clampWeatherForTime(timeOfDay: LightingChoice, weather: WeatherC
   return allowed.includes(weather) ? weather : "MILD";
 }
 
+/** One forecast draw per fixture. The adverse share stays at 10%
+ * regardless of lighting, with sunshine reassigned to mild at night. */
+function forecast(time:TimeOfDay):Weather {
+  const roll=Math.random();
+  if (roll<.01) return "SNOWY";
+  if (roll<.03) return "FOGGY";
+  if (roll<.06) return "DRIZZLE";
+  if (roll<.10) return "RAINY";
+  return time!=="NIGHT" && roll<.55 ? "SUNNY" : "MILD";
+}
+
 export function resolveEnvironment(timeOfDay: TimeOfDay = "EVENING", choice: WeatherChoice = "MILD"): EnvironmentPreset {
   const selected = clampWeatherForTime(timeOfDay, choice);
-  const allowed = weatherAllowedAt(timeOfDay);
-  const weather = selected === "FORECAST" ? allowed[Math.floor(Math.random() * allowed.length)] : selected;
+  const weather = selected === "FORECAST" ? forecast(timeOfDay) : selected;
   const t = TIME[timeOfDay];
   const w = WEATHER[weather];
   const mist = weather==="FOGGY";

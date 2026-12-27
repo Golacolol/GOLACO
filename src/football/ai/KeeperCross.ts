@@ -156,7 +156,12 @@ export function crossContact(k:Player,b:Ball,opts:KeeperTargetOpts) {
   const margin=.055*k.style.keeperGather*(1-feet.strain);
   // Fast service needs two hands behind the ball, not just fingertips.
   const secureReach=.62+.4*handling-clamp((speed-15)*.055,0,.32);
-  if (risk<=quality-.14+margin && gap<=secureReach) return "catch";
+  // Two hands above the shoulders can cushion a descending delivery at
+  // the apex. A lateral stretch, traffic or a mistimed leap removes this.
+  const cushion=jump && b.vy<0 && pressure<.85 && speed<22 && gap<=secureReach
+    ? clamp((handling-.65)/.22,0,1)*clamp(1-2.4*mistimed,0,1)*
+      clamp(1.25-pressure,0,1)*(1-feet.strain)*clamp((.85-gap)/.45,0,1) : 0;
+  if (risk<=quality-.14+margin+.38*cushion && gap<=secureReach) return "catch";
   // Let a clean cross travel the last few centimetres into both gloves.
   // Never wait on a contested ball, a retreating ball or a ball heading in.
   if (pressure<.35 && gap>.65 && handling>.55 && feet.strain<.65 && b.vy<=0 &&

@@ -9,12 +9,18 @@ it.each(["DAY","EVENING","NIGHT"] as const)("rolls only valid conditions for %s"
   expect(pool.includes("SUNNY")).toBe(time!=="NIGHT");
   const random=vi.spyOn(Math,"random");
   try {
-    pool.forEach((weather,i)=>{
-      random.mockReturnValue((i+.5)/pool.length);
-      expect(resolveEnvironment(time,"FORECAST").weather).toBe(weather);
-      expect(resolveEnvironment(time,weather).weather).toBe(weather);
-    });
-    expect(random).toHaveBeenCalledTimes(pool.length);
+    const counts:Record<string,number>={};
+    for (let i=0;i<1000;i++){
+      random.mockReturnValue((i+.5)/1000);
+      const weather=resolveEnvironment(time,"FORECAST").weather;
+      counts[weather]=(counts[weather]??0)+1;
+    }
+    expect(counts).toEqual({SNOWY:10,FOGGY:20,DRIZZLE:30,RAINY:40,
+      ...(time==="NIGHT"?{MILD:900}:{SUNNY:450,MILD:450})});
+    random.mockReturnValue(.10);
+    expect(["MILD","SUNNY"]).toContain(resolveEnvironment(time,"FORECAST").weather);
+    for (const weather of pool) expect(resolveEnvironment(time,weather).weather).toBe(weather);
+    expect(random).toHaveBeenCalledTimes(1001);
   } finally {random.mockRestore();}
 });
 

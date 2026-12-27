@@ -11,9 +11,9 @@ import { passingLaneQuality, throughBallAim, throughWindow } from "./PassingAI";
 export function penetrationTarget(p:Player,team:Player[],them:Player[],ballX:number,age:number,pressure:number) {
   const depth=p.x*p.attackSign;
   const vision=stat01(p.attrs.vision);
-  if (depth<5 || depth>32 || Math.abs(p.z)>17 || p.isGK || pressure>.7 ||
-      age<.48-.32*vision || p.firstTouchTimer>.09 || p.kickTimer || p.stumble || p.skillMove) return;
-  let best=.56-.18*vision, target:Player|undefined;
+  if (depth<5 || depth>35 || Math.abs(p.z)>17 || p.isGK || pressure>.7 ||
+      age<.45-.33*vision || p.firstTouchTimer>.09 || p.kickTimer || p.stumble || p.skillMove) return;
+  let best=.54-.22*vision, target:Player|undefined;
   for(const q of team) {
     if (q===p || q.sentOff || q.isGK || q.getUpTimer || q.slideRecoverTimer ||
         Math.abs(q.z)>14 || q.x*p.attackSign<23 || p.distTo(q.x,q.z)>25) continue;
@@ -45,6 +45,10 @@ export function flightContact(ball:Ball,runner:Player,friction:number,wind:numbe
   }
 }
 
+export function redirectPace(p:Player) {
+  return 13+8*stat01(.45*p.attrs.finishing+.3*p.attrs.control+.25*p.attrs.composure);
+}
+
 export function redirectReach(p:Player) {
   return .69+.35*stat01(.45*p.attrs.finishing+.3*p.attrs.control+.25*p.attrs.composure);
 }
@@ -56,7 +60,7 @@ export function redirectChance(p:Player,b:Ball,them:Player[]) {
   const skill=stat01(.45*p.attrs.finishing+.3*p.attrs.control+.25*p.attrs.composure);
   if (p.isGK || p.stumble || p.prone || p.jumpTimer || p.getUpTimer || p.sliding ||
       p.kickTimer || p.ballControlLockout || p.bodyTouch || p.aerialFinish || p.sentOff ||
-      b.y>.67 || Math.hypot(b.vx,b.vz)>13+8*skill || p.distTo(b.x,b.z)>redirectReach(p) ||
+      b.y>.67 || Math.hypot(b.vx,b.vz)>redirectPace(p) || p.distTo(b.x,b.z)>redirectReach(p) ||
       dx*p.attackSign<1 || Math.hypot(dx,b.z)>10+7*skill || Math.abs(b.z)>9 ||
       (b.x-p.x)*p.attackSign<-.38) return;
   const k=them.find(q=>q.isGK && !q.sentOff);
