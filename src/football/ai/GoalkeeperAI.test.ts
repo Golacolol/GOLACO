@@ -1919,3 +1919,22 @@ it("cushions a firm chest-height drive only with support behind both hands",()=>
   expect(attempt(0,.35)).toBe("parry");
   expect(attempt(1,1.25)).toBe("parry");
 });
+
+it.each(["home","away"] as const)("reads the incoming drop before cushioning a shot at the %s end",side=>{
+  const k=gk(side);
+  const b=Object.assign(new Ball(),{x:k.x+.4*k.attackSign,y:.65,vx:-16*k.attackSign,vy:-7});
+  parryBall(k,b);
+  expect(Math.abs(b.vz)).toBeGreaterThan(5);
+});
+
+it("does not chase a rolling spill beyond reach or past a runner who gets there first",()=>{
+  const k=gk();
+  k.keeperReset=1;
+  const b=Object.assign(new Ball(),{x:k.x+2.8,y:.12,vx:5,lastTouchId:k.id,parriedBy:k.id});
+  expect(goalkeeperTarget(k,b).rush).toBe(false);
+  b.vx=-1;
+  expect(goalkeeperTarget(k,b).intercept).toBe(true);
+  const runner=outfield("runner","away",b.x+.1,0,"ST");
+  runner.vx=-7;
+  expect(goalkeeperTarget(k,b,1,{opponents:[runner]}).rush).toBe(false);
+});

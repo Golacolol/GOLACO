@@ -32,8 +32,25 @@ export function boxApproach(p:Player,wing:Player,lane:BoxLane,line:number,marker
     lane==="near" ? 44.5+2.5*commit : lane==="far" ? 43+2.6*commit*release : 42-2.6*byline;
   const buffer=.42+clamp(p.vx*dir,0,8)*(.29-.2*timing)+(1-read)*.8;
   const x=dir*Math.min(line-buffer,depth-(1-release)*(late?0:4)-(1-cue)*1.65);
-  const z=side*(late ? -1.1 : lane==="near" ? 1.7+2.4*commit :
+  let z=side*(late ? -1.1 : lane==="near" ? 1.7+2.4*commit :
     lane==="far" ? -7.3+2*commit*release : -.6+1.6*byline);
+  // The trailer can check towards the ball or drift behind a screening midfielder.
+  if (late && release>.25 && markers.length) {
+    const base=z;
+    let best=-Infinity;
+    for (const offset of [0, 3*side, -3*side]) {
+      const laneZ=base+offset;
+      let space=5;
+      for(const q of markers) if (!q.sentOff && !q.isGK) {
+        space=Math.min(space,Math.hypot(x-q.x-.4*q.vx,laneZ-q.z-.4*q.vz));
+      }
+      const value=space-.35*Math.abs(offset)-.1*Math.abs(laneZ-p.z);
+      if (value>best) {
+        best=value;
+        z=base+offset*timing*release;
+      }
+    }
+  }
   // Peel away from a marker's projected shoulder within the assigned lane.
   let nearest=2.8, bend=0;
   for (const q of markers) {

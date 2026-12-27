@@ -61,3 +61,19 @@ export function sellFinish(p:Player,b:Ball,k:Player,opponents:Player[],pressure:
   move.quality=clamp(.65*move.quality+.35*disguise,0,1);
   return move;
 }
+
+/** Preserve the chosen post. Change the contact to suit the keeper and the stance. */
+export function finishChoice(p:Player,b:Ball,k:Player,pressure:number,alignment:number,aimX:number) {
+  const d=p.distTo(p.oppGoalX(),0);
+  const right=kickingRight(p,b,p.oppGoalX()-p.x,aimX*3.15-p.z,false);
+  const weak=p.preferredFoot && (p.preferredFoot==="R")!==right;
+  const poise=stat01(.45*p.attrs.finishing+.35*p.attrs.composure+.2*p.attrs.control)
+    *alignment*(1-.55*pressure)*(weak?.73:1)*(.8+.2*p.energy.value);
+  const gap=p.distTo(k.x,k.z);
+  if (k.keeperGrounded && gap<9 && gap>1.5 && poise>.38) return "lift";
+  if (gap<4.5 || poise<.32) return "snap";
+  if (d<16 && poise>.52 && (Math.abs(k.vz)>1.4 || p.attrs.finishing>p.attrs.shotPower+5))
+    return "place";
+  if (d>=9 && p.attrs.shotPower>=p.attrs.finishing && alignment>.68) return "drive";
+  return "normal";
+}

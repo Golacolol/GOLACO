@@ -1,4 +1,4 @@
-import { finishingPoise, reboundFinish, sellFinish } from "./ai/Finishing";
+import { finishChoice, finishingPoise, reboundFinish, sellFinish } from "./ai/Finishing";
 import { matchdaySquad } from "../data/MatchdaySquads";
 import { flankOutlet, wideRelease, crossingWindow, takeOn, wingExit, wingZone } from "./ai/WingPlay";
 import { diagonalAim, switchOption } from "./ai/SwitchPlay";
@@ -81,7 +81,7 @@ import { matchPlan, isPlayStyleId, resolvePlayStyle, type PlayStyleId, type Play
 import { decisionTelemetry } from "./ai/DecisionTelemetry";
 import { decideFreeKick, routineFreeKick } from "./ai/FreeKickDecision";
 import { kickOffPositions, AI_CELEBRATION_SECONDS, chooseKickOffReceiver, KICK_OFF_PASS_DELAY, USER_CELEBRATION_MAX } from "./ai/KickOff";
-import { planCombination, canReturn, combinationOutlet, combinationLead, RUN_WINDOW, releaseDelay, type Combination } from "./ai/CombinationPlay";
+import { extraPass, Partnerships, planCombination, canReturn, combinationOutlet, combinationLead, RUN_WINDOW, releaseDelay, type Combination } from "./ai/CombinationPlay";
 import { receiveStance, planReceiveRun, receiveIsAerialOwned } from "./ai/ReceiveModel";
 import {
   applySetPieceShape,
@@ -393,6 +393,8 @@ export class Match {
     crosses: 0,
     shots: 0,
     longShots: 0,
+    openPlayFinishes: { drive:0, place:0, snap:0, lift:0, normal:0 },
+    familiarRuns: 0,
     offsides: 0,
     possessionDurations: [] as number[],
     /** Team-side possession spells (survives teammate-to-teammate passes; ends on turnover / long loose). */
@@ -467,6 +469,7 @@ export class Match {
   private aiAct = 0;
   private throughRunner: Player | null = null;
   private pendingPassFrom: string | null = null;
+  private readonly partnerships = new Partnerships();
   private combination: Combination | null = null;
   private lastPassFrom: string | null = null;
   private recentPassIds: string[] = [];
@@ -2752,6 +2755,7 @@ export class Match {
     player.runningTouch = false;
     this.incomingShot = false;
     const fromThrow = this.throwInOpen;
+    const intendedReceiver = this.passTargetId===player.id;
     const fromId = this.pendingPassFrom;
     const from = fromId ? this.playerById(fromId) : null;
     if (this.throwInOpen && this.throwInTakerId && player.id === this.throwInTakerId) {
@@ -2880,7 +2884,10 @@ export class Match {
     if (player.isGK) this.faceKeeperToPlay(player);
     if (from && from.side !== player.side && !player.isGK && !fromThrow) this.figures[player.side].interceptions++;
     this.figures.resolve();
-    if (from && from.side === player.side && from.id !== player.id) this.stats.completedPasses += 1;
+    if (from && from.side === player.side && from.id !== player.id) {
+      this.stats.completedPasses += 1;
+      if (!fromThrow && !saveBy && intendedReceiver) this.partnerships.complete(from,player);
+    }
     this.pendingPassFrom = null;
     // A team-mate recovering the ball must not cancel manual keeper steering.
     if (!this.autoplay && (!this.controllingKeeper || from === this.controlled) &&
@@ -3545,7 +3552,7 @@ export class Match {
         }
       }
     }
-    if (!duel && !quickReturn && !gkCloseEarly && Math.abs(passer.z)>=11 &&
+    if (!duel && !quickReturn && !gkCloseEarly && Math.abs(passer.z)>=8 &&
         (this.state===FootballState.AUTOPLAY || this.state===FootballState.PLAYING) &&
         this.ball.y<.85 && action!=="THROUGH" &&
         (Math.abs(passer.z)>13 || clearChanceOpportunity(passer,this.opponentsOf(passer)).quality<.4)) {
@@ -3742,6 +3749,16 @@ export class Match {
     let boxPass = false;
     const visible = (duel || isStriker(passer)) && this.ball.y<.85 && !quickReturn
       ? exposedFinish(passer,this.opponentsOf(passer),this.possessionTime) : undefined;
+    if (action==="LONG_SHOT" && !mustTakeChance && visible===undefined && !quickReturn &&
+        this.ball.y<.65 && (this.state===FootballState.PLAYING || this.state===FootballState.AUTOPLAY)) {
+      const outlet=extraPass(passer,this.teamOf(passer).players,this.opponentsOf(passer),forbid,
+        this.clock.elapsed/Math.max(1,this.clock.duration),(this.homeScore-this.awayScore)*(passer.side==="home"?1:-1));
+      if (outlet) {
+        action="PASS";
+        passTarget=outlet;
+        boxPass=true;
+      }
+    }
     const shooting = action === "SHOT" || action === "LONG_SHOT";
     const wideDelivery = !duel && (shooting || action === "CROSS" || boxMustFinish) &&
       goalDepth < 17 && Math.abs(passer.z) > 7 && Math.abs(passer.z) < 23;
@@ -3908,7 +3925,12 @@ export class Match {
           fakeBase.shootHold=special.charge*SHOT_PEAK;
           fakeBase.aimX=special.aim;
         }
-        this.executeShot(passer, fakeBase, action === "LONG_SHOT", !!special, aiAim.bodyAlignment);
+        const finish=action==="SHOT" && !fakeBase.creativeShot && gk && this.ball.y<.65
+          ? finishChoice(passer,this.ball,gk,this.pressure,aiAim.bodyAlignment,fakeBase.aimX) : undefined;
+        if (finish && finish!=="normal") {
+          fakeBase.aimY=finish==="lift" ? .42 : finish==="drive" ? -.45 : finish==="place" ? -.72 : -.6;
+        }
+        this.executeShot(passer, fakeBase, action === "LONG_SHOT", !!fakeBase.creativeShot, aiAim.bodyAlignment,finish);
         return;
       }
     }
@@ -4463,7 +4485,9 @@ export class Match {
     const returnDist = target ? passer.distTo(target.x, target.z) : 99;
     // Avoid one-two loops between two close players — only invite a return if they spread.
     this.combination = !openingKick && !relay && delivery === "short" && target
-      ? planCombination(passer, target, this.opponentsOf(passer), this.teamOf(passer).players) : null;
+      ? planCombination(passer, target, this.opponentsOf(passer), this.teamOf(passer).players,
+          this.partnerships.anticipation(passer,target)) : null;
+    if (this.combination?.anticipation) this.stats.familiarRuns++;
     passer.followPass = !openingKick && target && !target.isGK && !passer.isGK &&
       (target.x-passer.x)*passer.attackSign > 1 && delivery !== "cross"
       ? {x:passer.x, z:passer.z, remaining:2.25} : null;
@@ -4508,6 +4532,7 @@ export class Match {
     longShot = false,
     charged = false,
     alignmentHint = 1,
+    finish?: ReturnType<typeof finishChoice>,
   ): void {
     const hold01 = clamp(intent.shootHold / SHOT_PEAK, 0, 1);
     const goalX = passer.oppGoalX();
@@ -4515,7 +4540,7 @@ export class Match {
     // A free finish inside the six-yard box needs less force. Keep the
     // manual shot modifier and independent aim under the player's control.
     const placed = (manual ? intent.jockey :
-      !longShot && passer.distTo(goalX,0) < 7 && this.pressure < .5 && intent.aimY < 0);
+      finish==="place" || (!finish || finish==="normal") && !longShot && passer.distTo(goalX,0) < 7 && this.pressure < .5 && intent.aimY < 0);
     const aim = manual ? finishAim(intent, this.invertShotY) : aimOnGoal(intent.aimX, intent.aimY, false);
     const distGoal = passer.distTo(goalX, 0);
     const isHeader = this.ball.y > 1.45;
@@ -4572,6 +4597,10 @@ export class Match {
       result.dy += 0.55;
       result.power *= 0.82;
     }
+    if (finish) this.stats.openPlayFinishes[finish]++;
+    if (finish==="lift") result.power*=.86;
+    if (finish==="drive") result.power*=1+.065*stat01(passer.attrs.shotPower);
+    if (finish==="snap") result.power*=.94;
     if (placed && !isHeader) {
       const accuracy = .86 - .26 * stat01(passer.attrs.finishing) * alignment;
       result.power *= .81;

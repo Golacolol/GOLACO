@@ -62,7 +62,7 @@ export function prepareForFinish(k:Player,b:Ball,p:Player,dt:number) {
 
 /** Assess a second ball at the point of collection, with time to free
  * the hands and change direction. Do not abandon goal for a lost race. */
-export function reboundRace(k:Player,x:number,z:number,opponents?:readonly Player[]) {
+export function reboundReadyTime(k:Player,x:number,z:number) {
   const dx=x-k.x,dz=z-k.z;
   const gap=Math.max(.01,Math.hypot(dx,dz));
   const a=k.attrs;
@@ -70,10 +70,13 @@ export function reboundRace(k:Player,x:number,z:number,opponents?:readonly Playe
     .3*(a.agility??a.pace))*(.75+.25*k.energy.value);
   const moving=(k.vx*dx+k.vz*dz)/gap;
   const travel=Math.max(0,gap-1.15)/(3.6+2.4*read)+clamp(-moving/5,0,1)*.21;
-  const ready=Math.max(k.kickTimer,travel+.16*(1-read));
+  return Math.max(k.kickTimer,travel+.16*(1-read));
+}
+
+export function reboundRace(k:Player,x:number,z:number,opponents?:readonly Player[],arrival=reboundReadyTime(k,x,z)) {
   return !opponents?.some(p=>{
     if(p.sentOff || p.isGK || p.prone || p.sliding || p.getUpTimer) return false;
-    const t=Math.min(.55,ready);
+    const t=Math.min(.55,arrival);
     const room=Math.hypot(p.x+t*p.vx-x,p.z+t*p.vz-z);
     const burst=stat01(p.attrs.acceleration??p.attrs.pace);
     return room<.84+(.9+2*burst)*t*t;

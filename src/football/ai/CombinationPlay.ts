@@ -7,7 +7,29 @@ import { passFlightTime } from "../ball/PassModel";
 import { bodyAlignment } from "../ball/BodyMechanics";
 import { HALF_WIDTH } from "../constants";
 
+/** Shared experience belongs to the two players in this fixture, never a shirt slot. */
+export class Partnerships {
+  private links = new WeakMap<Player, WeakMap<Player, number>>();
+
+  complete(a:Player,b:Player) {
+    if (a===b || a.side!==b.side || a.isGK || b.isGK) return;
+    const count=Math.min(5,(this.links.get(a)?.get(b)??0)+1);
+    for (const [from,to] of [[a,b],[b,a]]) {
+      const row=this.links.get(from)??new WeakMap<Player,number>();
+      row.set(to,count);
+      this.links.set(from,row);
+    }
+  }
+
+  anticipation(a:Player,b:Player) {
+    const count=this.links.get(a)?.get(b)??0;
+    const read=(p:Player)=>stat01(.45*p.attrs.vision+.3*p.attrs.control+.25*p.attrs.passing);
+    return (1-Math.pow(.62,count))*Math.sqrt(read(a)*read(b)*a.energy.value*b.energy.value);
+  }
+}
+
 export interface Combination {
+  anticipation?: number;
   runner: Player;
   receiver: Player;
   startX: number;
@@ -32,7 +54,7 @@ function outsideLane(p: Player, receiver: Player, opponents: Player[]) {
 }
 
 /** Choose a shoulder once at release so moving markers don't flip the run each frame. */
-export function planCombination(runner: Player, receiver: Player, opponents: Player[], teammates: Player[] = []): Combination | null {
+export function planCombination(runner: Player, receiver: Player, opponents: Player[], teammates: Player[] = [], anticipation=0): Combination | null {
   const dir = runner.attackSign;
   const depth = runner.x * dir;
   const distance = runner.distTo(receiver.x, receiver.z);
@@ -58,9 +80,9 @@ export function planCombination(runner: Player, receiver: Player, opponents: Pla
   const a = runner.attrs;
   const read = stat01(.5*(a.attackingAwareness ?? a.vision)+.3*(a.acceleration ?? a.pace)+.2*a.control);
   const turn = 1-bodyAlignment(runner.facing,dir*6,(laneZ ?? channel)-runner.z);
-  const launchDelay = .04+.28*(1-read)+.22*turn+.14*(1-runner.energy.value);
+  const launchDelay = .04+.28*(1-read)*(1-.5*anticipation)+.22*turn+.14*(1-runner.energy.value);
   channel = laneZ ?? channel;
-  const play: Combination = { runner, receiver, startX: runner.x, channel, overlap: laneZ !== undefined, launchDelay };
+  const play: Combination = { runner, receiver, anticipation, startX: runner.x, channel, overlap: laneZ !== undefined, launchDelay };
   let bestThird = 0;
   for (const p of teammates) {
     if (p === runner || p === receiver || p.isGK || p.sentOff || p.sliding || p.slideRecoverTimer > 0 ||
@@ -146,11 +168,34 @@ export function combinationOutlet(play: Combination, opponents: Player[], ballX:
   for (const target of [play.runner,play.third?.player]) {
     if (!target || !available(play,target,opponents,ballX)) continue;
     const alignment=bodyAlignment(p.facing,target.x-p.x,target.z-p.z);
-    const delay=releaseDelay(p,target,pressure);
+    const shared=target===play.runner ? play.anticipation??0 : 0;
+    const delay=releaseDelay(p,target,pressure)-.115*shared*alignment;
     // A prepared player can cushion a low pass straight on. Otherwise plant and turn.
     const instant=age===0 && play.cleanArrival && delay<.29 && alignment>.78 && pressure<.66;
     if (automatic && !instant && (age<delay || p.firstTouchTimer>.1 || alignment<.54)) continue;
     if (!automatic && alignment<.4) continue;
     return target;
   }
+}
+
+/** Recycle a screened long effort only if a teammate can receive facing space. */
+export function extraPass(p:Player,team:Player[],opponents:Player[],forbidden:string[],
+    minute01:number,lead:number) {
+  const goal=p.oppGoalX(), distance=p.distTo(goal,0);
+  if (distance<19 || (minute01>.94 && lead<=0) ||
+      passingLaneQuality(p,goal,0,opponents,.22)>.42) return;
+  const vision=stat01(p.attrs.vision);
+  let best=0, outlet:Player|undefined;
+  for (const q of team) {
+    const gain=distance-q.distTo(goal,0), range=p.distTo(q.x,q.z);
+    if (q===p || q.isGK || q.sentOff || q.prone || q.sliding || q.getUpTimer ||
+        q.slideRecoverTimer || forbidden.includes(q.id) || gain<3 || range<5 || range>10+10*vision ||
+        offsideDepthM(q,p.x,opponents)>0 || bodyAlignment(p.facing,q.x-p.x,q.z-p.z)<.5 ||
+        passingLaneQuality(p,q.x,q.z,opponents,.5)<.8) continue;
+    const t=Math.min(.65,range/15);
+    if (opponents.some(o=>!o.sentOff && Math.hypot(o.x+t*o.vx-q.x,o.z+t*o.vz-q.z)<2.6)) continue;
+    const score=gain+2*bodyAlignment(q.facing,goal-q.x,-q.z)-.12*range;
+    if (score>best) { best=score; outlet=q; }
+  }
+  return outlet;
 }

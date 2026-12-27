@@ -98,7 +98,8 @@ export function crossingWindow(p:Player, us:Player[], them:Player[], forbidden:s
 export function wideRelease(p:Player, us:Player[], them:Player[], forbidden:string[],
     age:number, pressure:number, direct:number) {
   const depth=p.x*p.attackSign;
-  if (depth<27 || Math.abs(p.z)<11 || p.firstTouchTimer>.1 || p.kickTimer>0 ||
+  const acute=depth>40 && Math.abs(p.z)>Math.abs(p.oppGoalX()-p.x);
+  if (depth<27 || Math.abs(p.z)<(acute?8:11) || p.firstTouchTimer>.1 || p.kickTimer>0 ||
       p.stumble>0 || p.bodyTouch || pressure>.88) return;
   const read=stat01(.4*p.attrs.vision+.35*(p.attrs.crossing??p.attrs.passing)+.25*p.attrs.composure);
   const turn=1-bodyAlignment(p.facing,p.attackSign*Math.max(0,43-depth),-p.z);
@@ -110,13 +111,16 @@ export function wideRelease(p:Player, us:Player[], them:Player[], forbidden:stri
           forbidden.includes(q.id) || Math.abs(q.z)>=7 || q.x*p.attackSign<32 ||
           (p.x-q.x)*p.attackSign<1 || p.distTo(q.x,q.z)>=22) continue;
       const {meet,space,score}=boxTargetScore(p,q,them,false);
-      if (score>best && space>1.45 && passingLaneQuality(p,meet.x,meet.z,them,.32)>.72) {
+      // A moving trailer can meet a pass behind the first rank of defenders.
+      const value=score+(acute ? .32*read : 0);
+      if (value>best && space>1.45 && passingLaneQuality(p,meet.x,meet.z,them,.32)>.72) {
         target=q;
-        best=score;
+        best=value;
       }
     }
     if (target) return {target,type:"short" as const};
   }
+  if (Math.abs(p.z)<11) return;
   const target=crossingWindow(p,us,them,forbidden);
   if (target && target.x*p.attackSign>33 && !target.getUpTimer && !target.slideRecoverTimer &&
       (depth>33 || direct+read>1.18 || pressure>.45)) return {target,type:"cross" as const};

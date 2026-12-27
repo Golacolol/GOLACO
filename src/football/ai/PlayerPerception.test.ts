@@ -1,3 +1,4 @@
+import { finishChoice } from "./Finishing";
 import { exposedFinish } from "./BoxCarry";
 import { runTarget } from "./OffBallRuns";
 import { settleContact } from "../players/PlayerMovement";
@@ -17,7 +18,7 @@ import { Ball } from "../ball/Ball";
 import { BALL_RADIUS, HALF_LENGTH, HALF_WIDTH } from "../constants";
 import { updateAttention } from "../players/OffBallMotion";
 import { stepDribble } from "../ball/DribbleModel";
-import { combinationOutlet, combinationTarget, planCombination, RUN_WINDOW } from "./CombinationPlay";
+import { Partnerships, extraPass, combinationOutlet, combinationTarget, planCombination, RUN_WINDOW } from "./CombinationPlay";
 import { reactionDelay, readPlay, scanReception, tendencies } from "./PlayerPerception";
 import { updateTeamAI } from "./TeamAI";
 import { interceptCandidate } from "./PassingAI";
@@ -811,4 +812,84 @@ it("finds an overlapping full-back against a narrow block and checks the moving 
   rivals.push(player("screen",25,25));
   rivals[3].vz=-7;
   expect(outlet()).toBeUndefined();
+});
+
+it("learns a reciprocal run cue without transferring it to substitutes or the next fixture",()=>{
+  const a=player("a",0,0), b=player("b",0,10), c=player("c",0,10);
+  const rivals=[player("cb",24,0,80,"CB","away"),player("gk",50,0,80,"GK","away")];
+  const links=new Partnerships();
+  const initial=planCombination(a,b,rivals)!;
+  links.complete(a,b);
+  const cue=links.anticipation(b,a);
+  expect(cue).toBeGreaterThan(0);
+  expect(planCombination(a,b,rivals,[],cue)!.launchDelay).toBeLessThan(initial.launchDelay);
+  links.complete(b,a);
+  expect(links.anticipation(a,b)).toBeGreaterThan(cue);
+  links.complete(a,rivals[0]);
+  expect(links.anticipation(a,rivals[0])).toBe(0);
+  expect(links.anticipation(a,c)).toBe(0);
+  expect(new Partnerships().anticipation(a,b)).toBe(0);
+});
+
+it.each([-1,1])("checks for a late arrival from an acute angle on flank %i",side=>{
+  const wing=player("wide",47,9*side,92,"RW"), runner=player("ten",40,0,95);
+  wing.facing=Math.atan2(-7,-wing.z);
+  const choose=()=>wideRelease(wing,[wing,runner],[],[],1,.2,.4);
+  expect(choose()).toEqual({target:runner,type:"short"});
+  wing.x=41;
+  expect(choose()).toBeUndefined();
+});
+
+it("keeps a last attack alive with a shot but passes around a screen earlier",()=>{
+  const p=player("eight",28,0,90), q=player("ten",36,7);
+  p.facing=q.facing=Math.PI/2;
+  const cover=player("cb",34,0,80,"CB","away");
+  const rivals=[cover,player("back",42,-8,80,"CB","away"),player("gk",51,0,80,"GK","away")];
+  const choose=(time:number)=>extraPass(p,[p,q],rivals,[],time,0);
+  expect(choose(.65)).toBe(q);
+  expect(choose(.98)).toBeUndefined();
+  cover.z=-6;
+  expect(choose(.65)).toBeUndefined();
+  cover.z=0;
+  q.x=44;
+  expect(choose(.65)).toBeUndefined();
+});
+
+it("varies the finish with keeper movement, balance and technique",()=>{
+  const p=player("nine",41,0,94,"ST"), k=player("keeper",49,0,80,"GK","away");
+  const b=Object.assign(new Ball(),{x:41.4,z:0});
+  Object.assign(p.attrs,{finishing:92,shotPower:75});
+  const choose=(alignment=1)=>finishChoice(p,b,k,.1,alignment,.8);
+  expect(choose()).toBe("place");
+  expect(choose(.25)).toBe("snap");
+  p.attrs.shotPower=95;
+  expect(choose()).toBe("drive");
+  k.vz=2;
+  expect(choose()).toBe("place");
+  k.diveTimer=.4;
+  expect(choose()).toBe("lift");
+});
+
+it.each([-1,1])("checks the trailer into the free pocket on flank %i",side=>{
+  const wing=player("wide",47,13*side), runner=player("ten",35,0,92);
+  wing.facing=side>0 ? Math.PI : 0;
+  runner.facing=side>0 ? 0 : Math.PI;
+  const base=boxApproach(runner,wing,"late",44,[]);
+  const screen=player("six",base.x,base.z,80,"DM","away");
+  const cover=player("four",base.x,base.z+3*side,80,"CB","away");
+  const checked=boxApproach(runner,wing,"late",44,[screen,cover]);
+  expect((checked.z-base.z)*side).toBeLessThan(-2);
+  expect(checked.x).toBeCloseTo(base.x);
+});
+
+it("needs more time to place a shot across the weaker foot",()=>{
+  const p=player("nine",41,0,88,"ST"), k=player("keeper",49,0,80,"GK","away");
+  Object.assign(p,{preferredFoot:"R",facing:Math.PI/2});
+  Object.assign(p.attrs,{finishing:88,shotPower:75});
+  const b=Object.assign(new Ball(),{x:41.4,z:-.46});
+  const choose=(alignment:number)=>finishChoice(p,b,k,.1,alignment,.8);
+  expect(choose(.75)).toBe("place");
+  b.z=.46;
+  expect(choose(.75)).toBe("normal");
+  expect(choose(1)).toBe("place");
 });

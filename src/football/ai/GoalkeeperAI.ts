@@ -1,5 +1,5 @@
 import { skillPhase } from "../players/SkillMove";
-import { prepareForFinish, reboundRace, sightDelay, strikerTouch, shotFlight } from "./KeeperRead";
+import { prepareForFinish, reboundReadyTime, reboundRace, sightDelay, strikerTouch, shotFlight } from "./KeeperRead";
 import { advanceClaimJump, claimBallHeight, crossContact, readCross, startClaimJump } from "./KeeperCross";
 import { sweepPoint, type SweepPass } from "./KeeperSweep";
 import { gloveExtension, keeperBrake, keeperFootwork, recoverySkill } from "../players/KeeperFootwork";
@@ -320,6 +320,23 @@ export function goalkeeperTarget(gk: Player, ball: Ball, reactionMul = 1, opts?:
   // can reach it before the next attacker and stay inside the goalmouth.
   if (loose && gk.keeperReset > 0 && ball.lastTouchId === gk.id && !gk.keeperGrounded &&
       !opts?.incomingShot && inSix && speed < 5 + reflexes && ball.y < 1.15 && ball.vy < 1.5) {
+    if (ball.parriedBy===gk.id) {
+      // Follow the actual bounce, including rolling friction. If beaten to it,
+      // set against the next shot from the projected contact point.
+      const flight=motionCopy(ball);
+      for (let i=1;i<=12;i++) {
+        stepBall(flight,.05);
+        const {x,z,y}=flight;
+        const depth=(x-gk.ownGoalX())*gk.attackSign;
+        if (depth<=0 || depth>=5.2 || Math.abs(z)>=4.4) break;
+        if (y>=1.15) continue;
+        const arrival=i*.05;
+        if (!reboundRace(gk,x,z,opts?.opponents,arrival)) break;
+        if (reboundReadyTime(gk,x,z)<=arrival)
+          return {x,z,rush:true,intercept:true};
+      }
+      return {...keeperAngleStand(ball.x+ball.vx*.15,ball.z+ball.vz*.15,gk.ownGoalX(),gk.attackSign,1.25),rush:false};
+    }
     const t = clamp((distBall-1.2)/4.5,.08,.48);
     const x = ball.x+ball.vx*t, z = ball.z+ball.vz*t;
     const depth = (x-gk.ownGoalX())*gk.attackSign;
@@ -895,6 +912,8 @@ export function decideKeeperDistribution(opts: {
 }
 
 export function parryBall(gk: Player, ball: Ball, reach = 1.5, punch = false, opponents: readonly Player[] = []): void {
+  const incomingVy=ball.vy;
+  const incomingVz=ball.vz;
   gk.saveHeight = ball.y;
   const speed = Math.max(8, Math.hypot(ball.vx, ball.vz));
   const away = gk.attackSign;
@@ -941,8 +960,11 @@ export function parryBall(gk: Player, ball: Ball, reach = 1.5, punch = false, op
   // A planted keeper can absorb a low, square drive when nobody is
   // following in. Hard, stretched or pressured saves still go wide.
   const handling = (gk.attrs.gkHandling ?? gk.attrs.composure)/100;
-  if (!punch && !gk.keeperGrounded && ball.y < 1.1 && Math.abs(ball.z-gk.z)<.35 &&
-      inward>0 && Math.abs(ball.vy)<5 && ball.bounceAge>.09 && speed < 13+handling*7 && gk.distTo(ball.x,ball.z)<.9 &&
+  const square=Math.abs((ball.x-gk.x)*incomingVz+(ball.z-gk.z)*away*inward)/speed;
+  const secure=handling*reflexes*clamp(1-Math.abs(gk.vz)/4,0,1);
+  if (!punch && !gk.keeperGrounded && ball.y < 1.1+.32*secure && Math.abs(ball.z-gk.z)<.5 &&
+      square<.35+.18*secure && inward>0 && Math.abs(incomingVy)<5 && ball.bounceAge>.09 &&
+      speed < 13+handling*7+2.5*secure && gk.distTo(ball.x,ball.z)<.9+.35*secure &&
       !opponents.some(p=>!p.sentOff && !p.isGK &&
         Math.hypot(p.x+.3*p.vx-ball.x,p.z+.3*p.vz-ball.z)<5)) {
     ball.vx = away*speed*(.2-.1*handling);

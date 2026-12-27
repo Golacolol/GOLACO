@@ -436,7 +436,8 @@ describe("60 Hz match regression", () => {
         [81,"classic_italy_1994","classic_france_1998"],
       ] as const;
 
-      let parries = 0, saveCorners = 0, offsides = 0;
+      let parries = 0, saveCorners = 0, offsides = 0, heldShots = 0, familiarRuns = 0;
+      const finishes={drive:0,place:0,snap:0,lift:0,normal:0};
       const wide={aerial:0,cutbacks:0,driven:0,jumps:0,catches:0,punches:0,outfield:0,unclaimed:0};
       const runs={check:0,beyond:0,overlap:0,underlap:0,channel:0};
       const startedRuns = new WeakSet();
@@ -516,6 +517,7 @@ describe("60 Hz match regression", () => {
                     claim={passer:touch,keeper,jumped:false};
                   }
                 }
+                if (wasShot && !match["incomingShot"] && match.possessing?.isGK) heldShots++;
                 if (wasShot && !match["incomingShot"] && !match.possessing && touch && keepers.has(touch)) {
                   parries++;
                   parriedBy = touch;
@@ -556,6 +558,9 @@ describe("60 Hz match regression", () => {
               }
               guard += 1;
             }
+            familiarRuns+=match.stats.familiarRuns;
+            for (const key of Object.keys(finishes) as (keyof typeof finishes)[])
+              finishes[key]+=match.stats.openPlayFinishes[key];
             offsides += match.stats.offsides;
             attempts += match.stats.shots;
             goals += match.homeScore + match.awayScore;
@@ -567,7 +572,7 @@ describe("60 Hz match regression", () => {
           });
         } finally { match.dispose(); }
       }
-      console.log("Live 60 Hz sample", { wide, runs, trackedRuns:trackedRuns.size, attempts, goals, passes, completed, combinations, returns, completedReturns, parries, saveCorners, rebounds, offsides });
+      console.log("Live 60 Hz sample", { finishes, familiarRuns, heldShots, wide, runs, trackedRuns:trackedRuns.size, attempts, goals, passes, completed, combinations, returns, completedReturns, parries, saveCorners, rebounds, offsides });
       expect(completedReturns).toBeGreaterThan(0);
       expect(returns).toBeLessThan(combinations);
       expect(attempts).toBeGreaterThan(0);
