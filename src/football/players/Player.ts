@@ -172,6 +172,7 @@ export class Player {
   headerFollow = 0;
   headerLoad = 0;
   headerLeap?: {lead:number; spring:number; peak:number};
+  spillStep?: {side:number; load:number};
   boxContact?: import("./BoxDuel").BoxContact;
   headerBrace = 0; // signed shoulder pressure in local coordinates
   aerialFinish?: import("../ball/AerialFinish").FinishPose;

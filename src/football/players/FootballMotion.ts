@@ -48,6 +48,8 @@ class Motion {
   // Track the upper body's residual forward movement after the hips brake.
   // The simulation owns carryX/Z and the stride solver owns foot placement.
   surge = 0;
+  spill = 0;
+  lateral = 0;
 }
 
 const history = new WeakMap<InternalRig, Motion>();
@@ -156,6 +158,20 @@ export function updateFootballAnimation(p: Player, dt: number, time: number, str
   m.mode = mode;
   jostle(p,r);
   exertion(p, r, m, dt);
+  // Dip into the last stride and counterbalance a reach across the body.
+  // Release the pose to the contact animation as soon as a boot takes over.
+  if (!reset && (mode==="stride" || mode==="idle") && !p.hasBall && !p.pressPose) {
+    const blend=1-Math.exp(-dt*(p.spillStep ? 22 : 14));
+    m.spill+=((p.spillStep?.load??0)-m.spill)*blend;
+    m.lateral+=((p.spillStep?.side??0)-m.lateral)*blend;
+    const lean=m.lateral*m.spill;
+    r.torso.rotation.x+=.18*m.spill;
+    r.torso.rotation.z-=.15*lean;
+    r.head.rotation.x-=.09*m.spill;
+    r.head.rotation.y+=.24*lean;
+    r.leftArm.rotation.z-=.24*m.spill+.16*lean;
+    r.rightArm.rotation.z+=.24*m.spill-.16*lean;
+  } else m.spill=m.lateral=0;
   if (reset || mode === "contact") m.duration = 0;
   if (change) {
     m.age = 0;

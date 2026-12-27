@@ -443,6 +443,7 @@ export class Match {
   private teamPossessionSpellT = 0;
   private teamPossessionLooseT = 0;
   private looseAge = Infinity;
+  private blockedShot?: {id:string; time:number};
   private looseTouch?: string | null;
   private lastPossessingSide: "home" | "away" | null = null;
   /** Post-kick curve window — stick bends flight without resetting the kick. */
@@ -1488,6 +1489,7 @@ export class Match {
         pose.time+=dt;
         if (pose.time>=pose.recovery) p.aerialFinish=undefined;
       }
+      p.spillStep=undefined;
       p.headerLoad=0;
       p.headerBrace*=Math.exp(-dt*9);
       p.jumpTimer = Math.max(0, p.jumpTimer - dt);
@@ -2146,11 +2148,17 @@ export class Match {
     return true;
   }
 
-  /** A parry can be redirected before a trapping touch. Keep the original
+  private liveRebound() {
+    const b=this.ball;
+    return !!b.lastTouchId && (b.parriedBy===b.lastTouchId ||
+      (this.blockedShot?.id===b.lastTouchId && this.time-this.blockedShot.time<1.2));
+  }
+
+  /** A parry or block can be redirected before a trapping touch. Keep the original
    * contact position, incoming pace and manual shot charge. */
   private tryReboundFinish(p:Player,intent?:InputIntent):boolean {
     const b=this.ball;
-    if (!b.parriedBy || b.lastTouchId!==b.parriedBy || b.lastTouchSide===p.side ||
+    if (!this.liveRebound() || b.lastTouchSide===p.side ||
         this.offsidePassIds.has(p.id) || this.incomingShot || this.passTargetId ||
         (this.state!==FootballState.PLAYING && this.state!==FootballState.AUTOPLAY)) return false;
     const manual=!this.autoplay && p.side===this.userSide;
@@ -2158,7 +2166,8 @@ export class Match {
         intent.shootHold>=SHOT_CANCEL || this.cancelledShot)) return false;
     if (this.autoplay && (intent?.quickPass || intent?.shootHeld)) return false;
     const opponents=this.opponentsOf(p);
-    const keeper=opponents.find(q=>q.id===b.parriedBy && q.isGK && q.keeperReset>0);
+    const keeper=opponents.find(q=>q.isGK && !q.sentOff &&
+      (!b.parriedBy || (q.id===b.parriedBy && q.keeperReset>0)));
     if (!keeper) return false;
     const pressure=computePressure(p,opponents).value;
     const opening=reboundFinish(p,b,this.looseAge,pressure,manual);
@@ -2277,7 +2286,7 @@ export class Match {
       this.ball.vy < 0 && this.ball.y >= 1.35 && this.ball.y <= 2.65;
     // A fast spill can be struck even when it cannot be trapped. Resolve
     // the contest once so a failed attempt does not reroll the duel.
-    const spill=!aerial && !!this.ball.parriedBy && this.ball.parriedBy===this.ball.lastTouchId &&
+    const spill=!aerial && this.liveRebound() &&
       !this.incomingShot && !this.passTargetId && this.ball.y<=.68 && speed<15;
     const winner=spill ? this.contestForBall() : null;
     if (winner && this.tryReboundFinish(winner,intent)) return;
@@ -2339,8 +2348,9 @@ export class Match {
     // Also clear loose opposition touches inside the six-yard area. Never
     // override a planned delivery or an uncontested keeper distribution.
     const parry = last.isGK && last.keeperReset > 0;
-    const keeper = parry ? last : (last.side==="home" ? this.away : this.home).gk();
-    if (Math.abs(b.x-keeper.ownGoalX()) > (parry ? 16 : 5.5) ||
+    const blocked = !last.isGK && this.liveRebound();
+    const keeper = parry || blocked ? this.teamOf(last).gk() : (last.side==="home" ? this.away : this.home).gk();
+    if (Math.abs(b.x-keeper.ownGoalX()) > (parry || blocked ? 16 : 5.5) ||
         (!parry && (last.isGK || this.longPassLanding || this.incomingAerial || this.passTargetId || Math.abs(b.z)>9))) return false;
     const threats = this.opponentsOf(keeper).filter(p => !p.sentOff && !p.isGK &&
       !this.offsidePassIds.has(p.id) && p.distTo(b.x,b.z) < 4.6);
@@ -2414,6 +2424,7 @@ export class Match {
     const spill = !aerial && !this.passTargetId && !this.longPassLanding && !this.incomingShot &&
       !this.incomingAerial && !!this.ball.lastTouchId;
     const ballSpeed = Math.hypot(this.ball.vx, this.ball.vz);
+    const freshSpill = spill && this.looseAge<.45 && this.liveRebound();
     const near: Player[] = [];
     for (const p of this.allPlayers()) {
       if (p.bodyRead || p.sentOff || p.kickTimer > 0 || p.sliding || p.slideRecoverTimer > .18 || p.isGK) continue;
@@ -2429,7 +2440,7 @@ export class Match {
       } else {
         // Filter before ranking so an unreachable winner cannot veto a valid pickup.
         if (p.ballControlLockout > 0 || p.prone || p.getUpTimer>0) continue;
-        if (spill && ballSpeed>.85) {
+        if (spill && (ballSpeed>.85 || freshSpill)) {
           const d=p.distTo(this.ball.x,this.ball.z);
           if (d>=1.2 || d>=looseBallRead(p,this.ball,this.looseAge).reach) continue;
         }
@@ -2732,6 +2743,7 @@ export class Match {
   }
 
   private takePossession(player: Player, aerial = false, caught = false, body?: BodyTouch, looseStep=false, intent?: InputIntent): void {
+    this.blockedShot=undefined;
     const saveBy=this.ball.parriedBy && this.playerById(this.ball.parriedBy);
     const wonRebound=saveBy && saveBy.side!==player.side && !player.isGK && !caught;
     this.ball.parriedBy = null;
@@ -5148,6 +5160,7 @@ export class Match {
         this.ball.lastTouchId = blocker.id;
         this.ball.lastTouchSide = blocker.side;
         this.releaseDelivery();
+        this.blockedShot={id:blocker.id,time:this.time};
         this.stats.turnovers += 1;
       }
       return;
@@ -5427,6 +5440,7 @@ export class Match {
   }
 
   private releaseDelivery(): void {
+    this.blockedShot=undefined;
     this.throughRunner = null;
     this.userReceive = undefined;
     this.clearAftertouch();

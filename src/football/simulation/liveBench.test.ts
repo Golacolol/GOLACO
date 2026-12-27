@@ -2382,6 +2382,51 @@ describe("watching a live fixture", () => {
     } finally { match.dispose(); }
   });
 
+  it.each([["home","strike"],["away","strike"],["home","clear"],["away","clear"]] as const)(
+    "reacts to a blocked %s shot while the keeper is still set (%s)",async (side,action)=>{
+    const m=await watchFixture();
+    try {
+      m.startPlay();
+      m["clearOwner"]();
+      m["releaseDelivery"]();
+      m.autoplay=true;
+      m.state=FootballState.AUTOPLAY;
+      const defence=m[side==="home"?"away":"home"];
+      const p=m[side].players[9],shooter=m[side].players[8],blocker=defence.players[3];
+      const dir=p.attackSign,goal=p.oppGoalX();
+      for(const q of m.allPlayers()) q.x=0;
+      Object.assign(defence.gk(),{x:goal-dir,z:1,keeperReset:0});
+      Object.assign(blocker,{x:goal-5*dir,z:.58,facing:-dir*Math.PI/2,vx:0,vz:0});
+      Object.assign(m.ball,{prevX:blocker.x-.3*dir,x:blocker.x+.1*dir,prevZ:0,z:0,y:.3,prevY:.3,
+        vx:24*dir,vz:0,ownerId:null,lastTouchId:shooter.id,lastTouchSide:side});
+      m["startShot"](shooter);
+      m["shotStartedAt"]=m.time-.32;
+      m["handleInterceptions"]();
+      expect(m.ball.lastTouchId).toBe(blocker.id);
+      expect(m.ball.parriedBy).toBeNull();
+      Object.assign(p,{x:goal-8*dir,z:0,vx:0,vz:0,facing:dir*Math.PI/2,
+        attrs:{...p.attrs,finishing:94,control:95,reactions:95,attackingAwareness:92,composure:92}});
+      Object.assign(m.ball,{x:p.x+.45*dir,z:0,y:.18,vx:-11*dir,vz:0,vy:0});
+      m["looseAge"]=.24;
+      m.time+=.24;
+      if (action==="clear") {
+        const cover=defence.players[4];
+        Object.assign(cover,{x:m.ball.x,z:.3,facing:-dir*Math.PI/2});
+        p.z=2;
+        m["updatePossession"]();
+        expect(m.ball.lastTouchId).toBe(cover.id);
+        expect(m.ball.vx*dir).toBeLessThan(0);
+        expect(m.ball.ownerId).toBeNull();
+      } else {
+        m["updatePossession"]();
+        expect(m.ball.lastTouchId).toBe(p.id);
+        expect(p.strikeSetup?.firstTime).toBe(true);
+        expect(m.ball.vx*dir).toBeGreaterThan(0);
+      }
+      expect(m["liveRebound"]()).toBe(false);
+    } finally { m.dispose(); }
+  });
+
   it.each(["home","away"] as const)("hits a fast %s parry first time only after reading the rebound",async side=>{
     const m=await watchFixture();
     try {

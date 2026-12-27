@@ -876,3 +876,18 @@ it("anticipates a lateral run across the box when the marker can see it",async()
   pickUpRuns(marks,[back],[runner],43,ball);
   expect(marks.get(back)).toBe(runner);
 });
+
+it.each([-1,1])("follows a spill across the box and covers goal-side on flank %i",flank=>{
+  const first=make("first",43,0,"ST"), second=make("next",41,-flank,"CM");
+  const back=make("firstBack",43.5,0,"CB","away"), cover=make("nextBack",46,0,"CB","away");
+  const b=Object.assign(new Ball(),{x:43,z:0,y:.14,vz:6*flank});
+  for (const side of ["home","away"] as const) {
+    const run=updateTeamAI([first,second,back,cover],side,b,null,1/60,new Set(),{looseAge:.6});
+    expect(run.primaryPursuerId).toBe(side==="home" ? first.id : back.id);
+  }
+  expect(second.desiredZ*flank).toBeGreaterThan(3);
+  expect(cover.desiredZ*flank).toBeGreaterThan(2);
+  expect(cover.desiredX).toBeGreaterThan(back.desiredX+2);
+  expect(first.spillStep?.load).toBeGreaterThan(0);
+  expect(second.spillStep).toBeUndefined();
+});

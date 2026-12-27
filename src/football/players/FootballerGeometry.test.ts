@@ -1107,3 +1107,17 @@ it("braces with the near forearm and leaves the planted feet alone",()=>{
   expect(rig.rightLeg.rotation.x).toBeCloseTo(foot,1);
   expect(p.x).toBe(44);
 });
+
+it("balances into either side of a spill without shifting the planted leg",()=>{
+  function pose(side:number) {
+    const p=kitPlayer(false,"#006144",.55,{balance:85,composure:80});
+    const rig=p.mesh!.userData.rig;
+    updateFootballAnimation(p,1/60,0);
+    const foot=rig.rightLeg.rotation.x;
+    p.spillStep={load:1,side};
+    for(let i=1;i<=15;i++) updateFootballAnimation(p,1/60,i/60);
+    expect(rig.rightLeg.rotation.x).toBeCloseTo(foot,1);
+    return rig.torso.rotation.z;
+  }
+  expect(pose(-1)-pose(1)).toBeGreaterThan(.2);
+});

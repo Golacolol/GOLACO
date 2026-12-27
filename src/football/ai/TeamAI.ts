@@ -309,7 +309,7 @@ export function updateTeamAI(
         }
       }
     }
-  } else if (recovery && (ball.parriedBy || ball.y>.75 || Math.abs(ball.vy)>1.8 ||
+  } else if (recovery && (recovery.box || ball.parriedBy || ball.y>.75 || Math.abs(ball.vy)>1.8 ||
       (ball.bounceAge<.35 && Math.hypot(ball.vx,ball.vz)>3))) {
     let best=9;
     for (const q of us) {
@@ -318,9 +318,23 @@ export function updateTeamAI(
       const read=looseBallRead(q,ball,extras?.looseAge??Infinity);
       if (read.delay>.05) continue;
       const flank=Math.sign(q.z-recovery.z || -ball.vz || attackSign);
-      const spot=pitchClamp(recovery.x-attackSign*2.8,recovery.z+flank*3.1);
+      // Follow the likely miss beyond the first boot. On a dead ball the
+      // attacker checks into a shooting lane and the defender stays goal-side.
+      let spot=pitchClamp(recovery.x-attackSign*2.8,recovery.z+flank*3.1);
+      if (recovery.box && Math.hypot(recovery.vx,recovery.vz)>.85) {
+        const attacking=recovery.x*attackSign>0;
+        const across=recovery.vz*.55;
+        const lateral=Math.abs(across)>1.5 ? Math.sign(across) :
+          attacking && Math.abs(recovery.z)>4 ? -Math.sign(recovery.z) : flank;
+        const depth=attacking ? clamp(recovery.vx*attackSign*.5-1.6,-4,2) : -2.6;
+        spot=pitchClamp(recovery.x+attackSign*depth,
+          recovery.z+lateral*(attacking ? 3.35 : 2.5),.65);
+        if (goalCover && Math.hypot(spot.x-screenX,spot.z-screenZ)<1.8) continue;
+      }
       if (Math.hypot(spot.x-recovery.x,spot.z-recovery.z)<3) continue;
-      const cost=q.distTo(spot.x,spot.z)+3*(1-read.ready);
+      const distance=q.distTo(spot.x,spot.z);
+      const momentum=((spot.x-q.x)*q.vx+(spot.z-q.z)*q.vz)/Math.max(.1,distance);
+      const cost=distance+3*(1-read.ready)-(recovery.box ? .22*momentum : 0);
       if (cost<best) { best=cost; second={player:q,...spot}; }
     }
   }
@@ -592,9 +606,14 @@ export function updateTeamAI(
         });
         continue;
       }
-      const contest=!!recovery && (restartFlight || Math.hypot(ball.vx,ball.vz)>.85);
+      const contest=!!recovery && (recovery.box || restartFlight || Math.hypot(ball.vx,ball.vz)>.85);
       const wait = distance < (chasing || contest ? .12 : .35);
       const readiness=contest ? looseBallRead(p,ball,extras?.looseAge??Infinity).ready : 0;
+      if (recovery?.box && distance<4.5) {
+        const dx=ball.x-p.x,dz=ball.z-p.z;
+        const side=(dx*Math.cos(p.facing)-dz*Math.sin(p.facing))/Math.max(.25,Math.hypot(dx,dz));
+        p.spillStep={side,load:clamp((4.5-distance)/3,0,1)*(.45+.55*readiness)};
+      }
       movePlayer(p, dt, wait ? 0 : pursuit.x-p.x, wait ? 0 : pursuit.z-p.z,
         distance > (chasing || contest ? 1.2 : 2.5), false, {
           ...moveEx, hasBall: false, pressure: 0,

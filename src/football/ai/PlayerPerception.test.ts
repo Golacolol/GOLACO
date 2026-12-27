@@ -605,3 +605,28 @@ it("chases a loose ball until the whole ball crosses either touchline or end lin
     }
   }
 });
+
+it("reacts faster to a rebound coming into view than one running away",()=>{
+  const p=player("forward",42,0,85,"ST");
+  p.facing=0;
+  const b=Object.assign(new Ball(),{x:42,z:1.5,vz:-5});
+  const race=()=>recoveryRun([p],b,new Set(),null,1,0,1,undefined,0)!;
+  const incoming=race();
+  b.vz=5;
+  expect(incoming.delay).toBeLessThan(race().delay);
+  b.vz=-5;
+  p.facing=Math.PI;
+  expect(race().delay).toBeGreaterThan(incoming.delay+.1);
+});
+
+it("lets a moving runner beat a closer wrong-footed player to a stationary second ball",()=>{
+  const late=player("late",43,0,36), moving=player("moving",40,0,94);
+  late.facing=-Math.PI/2;
+  late.vx=-4;
+  moving.facing=Math.PI/2;
+  moving.vx=6;
+  const b=Object.assign(new Ball(),{x:45,z:0});
+  const run=recoveryRun([late,moving],b,new Set(),null,1,0,1,undefined,0)!;
+  expect(run.player).toBe(moving);
+  expect(run.score).toBeLessThan(1);
+});

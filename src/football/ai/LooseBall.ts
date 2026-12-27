@@ -1,3 +1,4 @@
+import { HALF_LENGTH, PENALTY_AREA_LENGTH, PENALTY_AREA_WIDTH } from "../constants";
 import { looseBallRead } from "../players/LooseBallRead";
 import { clamp, stat01 } from "../../core/math";
 import { awareness01, reactions01 } from "./DefensiveAI";
@@ -10,22 +11,29 @@ import { topSpeedFromPace } from "../players/PlayerMovement";
 export function recoveryRun(team: Player[], ball: Ball, skip: Set<string>,
   previous?: string | null, friction = 1, wind = 0, speedMul = 1,
   pass?: {receiver:Player; through:boolean}, age=Infinity, corner=false) {
+  const box = !pass && !corner && HALF_LENGTH-Math.abs(ball.x)<=PENALTY_AREA_LENGTH &&
+    Math.abs(ball.z)<=PENALTY_AREA_WIDTH/2;
   const runners = team.filter(p => !p.isGK && !p.sentOff && !p.celebrating && !p.sliding &&
     !skip.has(p.id) && !p.prone && !p.getUpTimer && p.slideRecoverTimer <= 0 && p.kickTimer <= 0 && p.ballControlLockout <= 0)
     .map(p => {
       const speed=topSpeedFromPace(p.attrs.pace,p.energy.canSprint,false)*p.energy.speedMultiplier*speedMul;
-      if (!pass) return {p,speed,...looseBallRead(p,ball,age)};
+      if (!pass) {
+        const read=looseBallRead(p,ball,age);
+        // A player can get set during the flight, but cannot turn instantly.
+        const settled=box && read.delay>0 ? looseBallRead(p,ball,Infinity).reach : read.reach;
+        return {p,speed,...read,settled};
+      }
       const yaw=p.facing+p.lookYaw;
       const sight=((ball.x-p.x)*Math.sin(yaw)+(ball.z-p.z)*Math.cos(yaw))/Math.max(.1,p.distTo(ball.x,ball.z));
       const read=.48*awareness01(p)+.32*reactions01(p)+.2*stat01(p.attrs.concentration ?? p.attrs.composure);
       const blind=clamp(-sight,0,1);
       const delay=.035+.24*(1-read)+blind*(.28-.15*read)+.1*(1-p.energy.value);
-      return {p,speed,delay:p.id===previous ? delay*.55 : delay,reach:.48+.42*read,
+      return {p,speed,settled:0,delay:p.id===previous ? delay*.55 : delay,reach:.48+.42*read,
         tau:.5-.22*stat01(p.attrs.acceleration ?? p.attrs.pace)};
     });
   const {x,y,z,vx,vy,vz,spinX,spinY} = ball;
   const path = {x,y,z,vx,vy,vz,spinX,spinY};
-  let best: {player: Player; x: number; z: number; score: number; delay:number} | null = null;
+  let best: {player: Player; x: number; z: number; score: number; delay:number; vx:number; vz:number; box:boolean} | null = null;
   const steps=corner ? 40 : pass && !pass.through ? 12 : 24;
   for (let i=0; i<=steps; i++) {
     if (i) stepBall(path,.06,friction,wind);
@@ -40,21 +48,22 @@ export function recoveryRun(team: Player[], ball: Ball, skip: Set<string>,
       if (remaining < .65*Math.hypot(path.vx,path.vz)) break;
       if (airborne || path.y>.85) continue;
     }
-    for (const {p,speed,delay,reach,tau} of runners) {
+    for (const {p,speed,delay,reach,tau,settled} of runners) {
       const d = p.distTo(path.x,path.z);
       const along = ((path.x-p.x)*p.vx + (path.z-p.z)*p.vz)/Math.max(.1,d);
       // Accelerate from current momentum, including time to reverse direction.
       const run = Math.max(0,t-delay);
       const inertia = tau*(1-Math.exp(-run/tau));
-      const gap = d - reach - along*(inertia+(pass ? 0 : Math.min(delay,t))) - speed*(run-inertia);
+      const extension = box && delay>0 ? (settled-reach)*Math.min(1,t/delay) : 0;
+      const gap = d - reach - extension - along*(inertia+(pass ? 0 : Math.min(delay,t))) - speed*(run-inertia);
       if (pass && (gap>0 || (!pass.through && d>(p.slot.includes("CB") ? 2.1 : 3.7)))) continue;
       // A reachable interception always beats a speculative chase. If nobody
       // can arrive in time, minimise the remaining gap along the projected path.
       const score = (gap <= 0 ? t : (corner ? 3 : 2) + Math.max(0,gap)/Math.max(1,speed) + (steps*.06-t)*.45)
         + d*.009 + (pass ? 0 : .35*delay+.075*(1.2-reach)) + (airborne ? 4 : 0) - (p.id===previous && t>0 ? .065 : 0);
-      if (!best || score < best.score) best = {player:p,x:path.x,z:path.z,score,delay};
+      if (!best || score < best.score) best = {player:p,x:path.x,z:path.z,score,delay,vx:path.vx,vz:path.vz,box};
     }
-    if ((best && best.score < t) || (path.y<.2 && Math.hypot(path.vx,path.vy,path.vz)<.1)) break;
+    if ((best && best.score < t) || (!box && path.y<.2 && Math.hypot(path.vx,path.vy,path.vz)<.1)) break;
   }
   // If the reachable point is underfoot and the ball is already rolling
   // away, follow it through the next stride instead of braking in place.

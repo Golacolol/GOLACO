@@ -21,7 +21,7 @@ export function looseBallRead(p:Player,b:Ball,age:number) {
     +.2*(1-p.energy.value)+.35*p.stumbleWeight,0,1);
   // A ball entering the visible stride can prompt a reflex step. Keep
   // the turn cost when it arrives behind the player or on a loaded leg.
-  const approaching=clamp((dx*b.vx+dz*b.vz)/(d*4),0,1);
+  const approaching=clamp(-(dx*b.vx+dz*b.vz)/(d*4),0,1);
   const reflex=clamp((3.2-d)/1.8,0,1)*clamp(sight+.2,0,1)*approaching;
   const delay=Math.max(0,(.04+.19*(1-scan))*(1-.8*reflex)+.15*Math.max(0,-sight)+.1*strain-age);
   const ready=clamp(.27+.48*scan+.16*balance+.09*stat01(a.control)-strain-1.5*delay,0,1);
