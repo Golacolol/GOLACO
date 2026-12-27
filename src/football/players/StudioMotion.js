@@ -288,7 +288,9 @@ function strikePose(p,r,kind,effort,progress,loading){
   const prep=loading ? p.kickPreparation : null
   const turn=setup?.turn??prep?.turn??0
   const placed=setup?.placed
-  const sweep=setup?.finesse ? .78 : setup?.service==='cross' ? 1-strain*.45 : 0
+  const cross=setup?.crossStyle
+  const wrapAcross=cross==='whipped' ? 1.35 : cross==='driven' ? .4 : cross==='clipped' ? .55 : 1
+  const sweep=setup?.finesse ? .78 : setup?.service==='cross' ? wrapAcross*(1-strain*.45) : 0
   const square=setup?.service==='cutback'
   const signature=setup?.signature??(kind==='shot'?p.technique.windup:kind==='pass'?-p.technique.exchange:delivery)
   const freedom=setup?.freedom??1
@@ -306,8 +308,8 @@ function strikePose(p,r,kind,effort,progress,loading){
   const mix=(a,b)=>fr.lerp(a,b,weight)
   // A reaction finish redirects pace with a short swing and a braced chest.
   const snap=kind==='shot' && setup?.firstTime ? 1-strain*.55 : 0
-  const push=(pass ? .19 : loft ? .49 : .68)*(.45+.55*effort)*arc*(1-.26*snap)
-  const lean=(square ? .19 : loft?-.07:pass?.10:.14+.12*effort)+.035*style+.045*signature*effort-.025*weak+.07*transfer-.09*strain
+  const push=(cross==='driven' ? .37 : cross==='clipped' ? .29 : pass ? .19 : loft ? .49 : .68)*(.45+.55*effort)*arc*(1-.26*snap)
+  const lean=(cross==='driven' ? .24 : cross==='whipped' ? .11 : cross==='floated' ? -.15 : square ? .19 : loft?-.07:pass?.10:.14+.12*effort)+.035*style+.045*signature*effort-.025*weak+.07*transfer-.09*strain
   const twist=turn*(.18+.25*follow)+side*((pass?.21:.38)*wind*arc-(.08+push*.55+.13*sweep+.16*wrap)*follow+.055*weak)
   r.torso.rotation.x=mix(r.torso.rotation.x,lean+.12*snap*follow)
   r.torso.rotation.y=mix(r.torso.rotation.y,twist)

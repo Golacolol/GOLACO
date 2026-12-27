@@ -6,7 +6,7 @@ import { centralMidfielder, midfieldDwell } from "./ai/Midfield";
 import { pressExit } from "./ai/BuildUp";
 import { breakAim, counterOutlet, distributionBall, distributionRead, releaseQuality, releaseTime, throwRange, type ReleaseKind } from "./ai/KeeperDistribution";
 import { claimBallHeight } from "./ai/KeeperCross";
-import { boxMeeting, boxTargetScore } from "./ai/BoxMovement";
+import { boxMeeting, boxTargetScore, crossDelivery } from "./ai/BoxMovement";
 import { wantsShield } from "./players/Shield";
 import { advanceSkill, startSkill } from "./players/SkillMove";
 import { bodyReadSince, bodyTurn, cushionPass, dropToFeet, readBodyPass, receiveBodyDrop, type BodyTouch } from "./ball/BodyControl";
@@ -3732,8 +3732,17 @@ export class Match {
         .filter(row=>row.lane>.61 && row.space>1.55)
         .sort((a,b)=>b.score-a.score)[0]?.p;
       if (free) {
-        action = "PASS";
-        passTarget = free;
+        // Keep an intended cross unless a runner has checked back into
+        // a clear cutback lane. Never turn an aerial delivery into a long
+        // ground pass simply because a forward has found central space.
+        const behind=(passer.x-free.x)*attackDir;
+        const pullBack=wideDelivery && behind>=0 && goalDepth<11 &&
+          behind<10+3*stat01(passer.attrs.vision);
+        const keepCross=wideDelivery && action==="CROSS" && passTarget && !pullBack;
+        if (!keepCross) {
+          action=wideDelivery && !pullBack && passer.distTo(free.x,free.z)>14 ? "CROSS" : "PASS";
+          passTarget=free;
+        }
         boxPass = true;
       }
     }
@@ -3883,7 +3892,7 @@ export class Match {
     }
     if (quickReturn && this.combination?.runner === passTarget && passType === "short") fakeBase.quickPass = 1;
     if (exit && dir.x*attackDir<0) fakeBase.quickPass = -1;
-    if (boxPass) fakeBase.quickPass = wideDelivery || (passTarget && (passTarget.x-passer.x)*attackDir<0) ? -1 : 1;
+    if (boxPass && action==="PASS") fakeBase.quickPass = wideDelivery || (passTarget && (passTarget.x-passer.x)*attackDir<0) ? -1 : 1;
     this.executePass(passer, passTarget, fakeBase, passType, dir);
     if (!exit && passTarget && isBackwardPass(passer, passTarget.x, passTarget.z)) {
       passer.giveAndGoTimer = Math.max(passer.giveAndGoTimer, isStriker(passer) ? 2.45 : 2.1);
@@ -4190,7 +4199,10 @@ export class Match {
     const cross=wideService && delivery==="cross";
     const cutback=target!==null && wideService && delivery==="short" && passer.x*passer.attackSign>35 &&
       (passer.x-target.x)*passer.attackSign>=0 && Math.abs(target.z)<7 && distance<22;
-    const meeting=target && (cross || cutback) ? boxMeeting(passer,target,cross) : undefined;
+    const service=cross && target ? crossDelivery(passer,target,this.opponentsOf(passer),press,
+      Math.random(),!this.autoplay && passer===this.controlled) : undefined;
+    const driven=service?.style==="driven";
+    const meeting=service ?? (cutback && target ? boxMeeting(passer,target,false) : undefined);
     // Distance-based long: ground "shorts" beyond ~22m should loft and count as long outlets.
     if (delivery === "short" && distance >= 22) delivery = "long";
     else if (delivery === "through" && distance >= 28 && !intent.through) delivery = "long";
@@ -4313,10 +4325,10 @@ export class Match {
     // bounce at the receiver left almost all the pace on the ball at contact.
     const wideOutlet = passer.isGK && target && isFullBackOutlet(target) &&
       delivery === "long" && distance < 46;
-    const kick = cross && meeting && target
+    const kick = service && !driven
       ? aerialDeliveryVector(this.ball.x,this.ball.z,this.ball.y<.25 ? .28 : this.ball.y,
-          destX,destZ,meeting.time,(target.height||1.82)+.08)
-      : passKickVector(this.ball.x, this.ball.z, destX, destZ, delivery, !!wideOutlet, cutback);
+          destX,destZ,service.time,service.height)
+      : passKickVector(this.ball.x, this.ball.z, destX, destZ, driven ? "short" : delivery, !!wideOutlet, cutback || driven);
     const strengthScale = strengthKickScale(passer.attrs.strength);
     // Kick is already calibrated to stepBall — only apply small error/strength, not mode speed mul
     // (mode mul was undershooting catchable arrivals after the solver).
@@ -4331,7 +4343,7 @@ export class Match {
       power: intent.quickPass && !intent.loftedPass ? clamp(Math.hypot(this.ball.vx, this.ball.vz) / 30, 0, 1) : hold01 };
     if (delivery==="cross" || delivery==="long") {
       const quality = stat01(delivery==="long" ? passer.attrs.longPassing : passer.attrs.crossing ?? passer.attrs.longPassing);
-      const spin = delivery==="cross" ? .48+.55*quality : .16+.24*quality;
+      const spin = service?.spin ?? (delivery==="cross" ? .48+.55*quality : .16+.24*quality);
       shapeFlight(this.ball,(right ? 1 : -1)*spin*(setup ? .68+.38*setup.quality : 1),Math.hypot(destX-this.ball.x,destZ-this.ball.z));
     }
     this.stats.passApexSamples.push(BALL_RADIUS + (loftVy * loftVy) / (2 * BALL_GRAVITY));
@@ -4344,7 +4356,7 @@ export class Match {
     const effort=clamp(Math.hypot(this.ball.vx,this.ball.vz)/27,.16,1);
     const duration=setup ? (loftVy>3 ? .45 : .3+.11*effort)*setup.recovery : .48;
     passer.strike(duration, loftVy > 3 ? "loft" : "pass", effort,
-      setup && meeting ? {...setup,service:cross ? "cross" : "cutback"} : setup);
+      setup && meeting ? {...setup,service:cross ? "cross" : "cutback",crossStyle:service?.style} : setup);
     passer.firstTouchTimer = Math.max(passer.firstTouchTimer, 0.12);
     // Release window: the ball is leaving the boot, so a marker standing on the passer cannot
     // vacuum it up in the very first frames (a lane-block still happens once it travels on).
@@ -4358,7 +4370,7 @@ export class Match {
     {
       const kickDir = normalize2(kick.vx, kick.vz);
       const human = !this.autoplay && passer === this.controlled;
-      const lofted = delivery === "long" || delivery === "cross" || delivery === "chip";
+      const lofted = delivery === "long" || (delivery === "cross" && !driven) || delivery === "chip";
       // Routine ground passes: no AI banana — curve was missing the 1.45 m collect radius.
       this.aftertouch = openAftertouch({
         kind: "pass",
@@ -4385,7 +4397,7 @@ export class Match {
       }
       if (delivery !== "cross" && width > 16 && ahead < 10) this.stats.crossFieldPasses += 1;
     }
-    if (delivery === "long" || delivery === "cross" || delivery === "chip") this.incomingAerial = true;
+    this.incomingAerial = delivery === "long" || (delivery === "cross" && !driven) || delivery === "chip";
     this.figures[passer.side].passes++;
     this.pendingPassFrom = passer.id;
     this.lastPassFrom = passer.id;

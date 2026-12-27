@@ -3358,6 +3358,49 @@ describe("watching a live fixture", () => {
     } finally { m.dispose(); }
   });
 
+  it("varies the actual flight and boot action over 100 repeated open-play crosses",async()=>{
+    const m=await watchFixture();
+    try {
+      m.startPlay();
+      m.autoplay=true;
+      m.state=FootballState.AUTOPLAY;
+      const [wing,runner]=m.home.players.filter(q=>!q.isGK);
+      const dir=wing.attackSign;
+      for(const q of m.allPlayers()) Object.assign(q,{x:0,z:22,vx:0,vz:0});
+      Object.assign(wing,{x:40*dir,z:18*dir,facing:dir>0 ? Math.PI : 0,preferredFoot:"R",
+        attrs:{...wing.attrs,crossing:88,composure:84,control:85}});
+      Object.assign(runner,{x:42*dir,z:3*dir,desiredX:47*dir,desiredZ:3*dir,vx:4*dir});
+      const heights={driven:[] as number[],whipped:[] as number[],clipped:[] as number[],floated:[] as number[]};
+      await withSeededMathRandom(37,()=>{
+        for(let i=0;i<100;i++) {
+          m["clearOwner"]();
+          m["releaseDelivery"]();
+          m["ballActor"].beginFrame();
+          m.ball.reset(wing.x,wing.z-.38*dir);
+          Object.assign(wing,{firstTouchTimer:0,kickTimer:0,ballControlLockout:0});
+          m["executePass"](wing,runner,new InputIntent(),"cross",{x:0,z:-dir});
+          const style=wing.strikeSetup!.crossStyle!;
+          expect(m["incomingAerial"]).toBe(style!=="driven");
+          expect(m.passTargetId).toBe(runner.id);
+          const flight=motionCopy(m.ball);
+          let peak=0;
+          for(let j=0;j<140 && flight.y>.11;j++) {
+            stepBall(flight,1/60);
+            peak=Math.max(peak,flight.y);
+          }
+          heights[style].push(peak);
+        }
+      });
+      const mean=(samples:number[])=>samples.reduce((a,b)=>a+b,0)/samples.length;
+      console.log("Repeated cross sample",Object.entries(heights).map(([style,h])=>[style,h.length,mean(h).toFixed(2)]));
+      expect(m.stats.crosses).toBe(100);
+      expect(mean(heights.driven)).toBeLessThan(.55);
+      expect(mean(heights.whipped)).toBeGreaterThan(1);
+      expect(mean(heights.whipped)).toBeLessThan(mean(heights.clipped));
+      expect(mean(heights.clipped)).toBeLessThan(mean(heights.floated));
+    } finally {m.dispose();}
+  });
+
   it.each(["square","cross"])("finds the spare attacker with a %s ball",async kind=>{
     const m=await watchFixture();
     try {

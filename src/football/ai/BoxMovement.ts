@@ -23,10 +23,17 @@ export function boxApproach(p:Player,wing:Player,lane:BoxLane,line:number,marker
   const advance=wing.x*dir;
   const late=lane==="late";
   const release=late ? clamp((advance-37+3*timing)/10,0,1) : clamp((advance-26)/12+cue*.24,0,1);
-  const depth=late ? 32+release*(5+3*timing) : lane==="near" ? 46.5 : lane==="far" ? 45 : 42;
+  // Check away from the near post until the winger is ready. The far
+  // runner holds width a beat longer and the trailer arrives behind them.
+  const byline=clamp((advance-40)/9,0,1);
+  const facing=dir*Math.sin(p.facing);
+  const commit=clamp((cue-.22)*1.4+.18*timing-.2*Math.max(0,-facing),0,1);
+  const depth=late ? 32+release*(5+3*timing)-byline*1.3 :
+    lane==="near" ? 44.5+2.5*commit : lane==="far" ? 43+2.6*commit*release : 42-2.6*byline;
   const buffer=.42+clamp(p.vx*dir,0,8)*(.29-.2*timing)+(1-read)*.8;
   const x=dir*Math.min(line-buffer,depth-(1-release)*(late?0:4)-(1-cue)*1.65);
-  const z=side*(late ? -1.1 : lane==="near" ? 3.5 : lane==="far" ? -5.6 : -.6);
+  const z=side*(late ? -1.1 : lane==="near" ? 1.7+2.4*commit :
+    lane==="far" ? -7.3+2*commit*release : -.6+1.6*byline);
   // Peel away from a marker's projected shoulder within the assigned lane.
   let nearest=2.8, bend=0;
   for (const q of markers) {
@@ -38,15 +45,16 @@ export function boxApproach(p:Player,wing:Player,lane:BoxLane,line:number,marker
       bend=Math.sign(dz || (lane==="near"?side:-side))*(1-gap/2.8)*1.55*timing;
     }
   }
-  return {x,z:z+bend, burst:release>.36 && cue+timing>.94 && p.energy.value>.18};
+  const trigger=late ? .58 : lane==="far" ? .48 : .32;
+  return {x,z:z+bend, burst:release>trigger && cue+timing>.94 && commit>.35 && p.energy.value>.18};
 }
 
 /** Project only the distance the runner can cover during this delivery.
  * A stationary or checking player should not be led into a keeper's hands. */
-export function boxMeeting(wing:Player,p:Player,cross:boolean) {
+export function boxMeeting(wing:Player,p:Player,cross:boolean,flight?:number) {
   const distance=wing.distTo(p.x,p.z);
   const far=wing.z*p.z<0;
-  const time=cross ? clamp(.58+distance/37+(far ? .19 : 0),.87,1.62) : clamp(distance/16,.2,1.12);
+  const time=flight ?? (cross ? clamp(.58+distance/37+(far ? .19 : 0),.87,1.62) : clamp(distance/16,.2,1.12));
   const view=stat01(wing.attrs.vision);
   const lead=time*(.48+.28*view+.24*awareness(p));
   const dir=wing.attackSign;
@@ -55,14 +63,22 @@ export function boxMeeting(wing:Player,p:Player,cross:boolean) {
     return travel*remaining>0 ? Math.sign(v)*Math.min(Math.abs(travel),Math.abs(remaining)+.45)
       : travel*.38;
   };
-  const x=p.x+shift(p.vx,p.desiredX-p.x);
-  const z=p.z+shift(p.vz,p.desiredZ-p.z);
+  // A late runner facing the byline can meet a pull-back in stride.
+  // If they are blind to the winger, give it to feet rather than leading.
+  const cutback=!cross && (wing.x-p.x)*dir>1 && Math.abs(wing.z)>7;
+  const sight=clamp(((wing.x-p.x)*Math.sin(p.facing+p.lookYaw)+
+    (wing.z-p.z)*Math.cos(p.facing+p.lookYaw))/Math.max(1,distance),0,1);
+  const check=cutback ? .6+.4*sight : 1;
+  const x=p.x+check*shift(p.vx,p.desiredX-p.x);
+  const z=p.z+check*shift(p.vz,p.desiredZ-p.z);
   return {x:dir*Math.min(x*dir,HALF_LENGTH-(cross?3.2:4.2)),z,time};
 }
 
 export function boxTargetScore(wing:Player,p:Player,opponents:Player[],cross:boolean) {
   const meet=boxMeeting(wing,p,cross);
   const a=p.attrs;
+  const late=!cross && (wing.x-p.x)*wing.attackSign>2 && Math.abs(wing.z)>8;
+  const arrival=late ? clamp(p.vx*wing.attackSign/5,0,1)*awareness(p) : 0;
   const technique=cross ? .6*(a.heading??a.finishing)+.4*(a.jumping??a.strength)
     : .6*a.finishing+.4*a.control;
   const sight=clamp(((wing.x-p.x)*Math.sin(p.facing)+(wing.z-p.z)*Math.cos(p.facing))/
@@ -72,6 +88,52 @@ export function boxTargetScore(wing:Player,p:Player,opponents:Player[],cross:boo
     const t=Math.min(meet.time,.65);
     space=Math.min(space,Math.hypot(meet.x-q.x-q.vx*t,meet.z-q.z-q.vz*t));
   }
-  return {meet,space,score:.34*space+.76*awareness(p)+.8*stat01(technique)+.28*sight
+  return {meet,space,score:.34*space+.76*awareness(p)+arrival*.64+.8*stat01(technique)+.28*sight
     -.08*Math.abs(wing.oppGoalX()-meet.x)-.05*Math.abs(meet.z)};
+}
+
+export type CrossStyle = "driven" | "whipped" | "clipped" | "floated";
+
+/** Choose once at release. A clear corridor allows a skidding ball, while
+ * a defender across the path calls for lift. The target's run and strengths
+ * change the odds even for two crosses from the same patch of grass. */
+export function crossDelivery(wing:Player, runner:Player, opponents:Player[], pressure:number,
+    roll:number, loftOnly=false) {
+  const d=wing.distTo(runner.x,runner.z);
+  const far=wing.z*runner.z<0 && Math.abs(runner.z)>2;
+  const a=wing.attrs, r=runner.attrs;
+  const preferred=wing.preferredFoot;
+  const natural=!preferred || (preferred==="R")===(wing.z*wing.attackSign>0);
+  const dx=runner.x-wing.x, dz=runner.z-wing.z;
+  const open=clamp((dx*Math.sin(wing.facing)+dz*Math.cos(wing.facing))/Math.max(1,d),0,1);
+  const skill=stat01(.55*(a.crossing??a.longPassing)+.25*a.control+.2*a.composure);
+  const set=clamp(.4*open+.4*skill+.2*wing.energy.value-.35*pressure-.2*wing.stumbleWeight,0,1);
+  const aerial=stat01(.65*(r.heading??r.finishing)+.35*(r.jumping??r.strength));
+  const burst=clamp(runner.vx*wing.attackSign/6,0,1)*awareness(runner);
+  const ground=boxMeeting(wing,runner,false);
+  const gx=ground.x-wing.x, gz=ground.z-wing.z;
+  const blocked=opponents.some(q=>{
+    if (q.sentOff || q.prone) return false;
+    const t=((q.x-wing.x)*gx+(q.z-wing.z)*gz)/Math.max(1,gx*gx+gz*gz);
+    if (t<=0 || t>=.97) return false;
+    return Math.hypot(wing.x+gx*t-q.x-q.vx*t*ground.time,
+      wing.z+gz*t-q.z-q.vz*t*ground.time)<(q.isGK ? 2.1 : 1.35);
+  });
+  const driven=loftOnly || blocked || far || d>21 ? 0 :
+    (.45+burst+stat01(r.finishing))*(natural ? 1.3 : .75)*(.55+set);
+  const whipped=(.25+skill+burst)*(.35+set)*(natural ? .9 : 1.35)*(blocked ? .42 : 1);
+  const clipped=d<24 ? .55+pressure+(blocked ? 1.2 : 0)+(1-set)*.55 : 0;
+  const floated=.2+aerial*(far ? 2.8 : .6)+(blocked ? .85 : 0)+Math.max(0,d-20)*.07;
+  const pick=roll*(driven+whipped+clipped+floated);
+  const style:CrossStyle=pick<driven ? "driven" : pick<driven+whipped ? "whipped" :
+    pick<driven+whipped+clipped ? "clipped" : "floated";
+  if (style==="driven") return {...ground,style,height:.18,spin:.14};
+  const height=runner.height || 1.82;
+  const time=style==="whipped" ? clamp(.36+d/(31+4*set),.69,1.6) :
+    style==="clipped" ? clamp(.82+d/39,1.02,1.5) : clamp(1.02+d/32,1.35,2.08);
+  const meet=boxMeeting(wing,runner,true,time);
+  return {...meet,style,
+    height:style==="whipped" ? (blocked ? height-.14 : .72+.48*aerial) :
+      height+(style==="floated" ? .08+.15*aerial : .03),
+    spin:style==="whipped" ? .8+.45*set : style==="clipped" ? .28 : .48+.25*skill};
 }

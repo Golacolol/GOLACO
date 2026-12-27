@@ -3,7 +3,7 @@ import { crossingWindow, takeOn } from "./WingPlay";
 import { diagonalAim, farSideOffer, switchOption } from "./SwitchPlay";
 import { midfieldPocket, midfieldDwell, playmaker } from "./Midfield";
 import { receiveStance } from "./ReceiveModel";
-import { boxApproach, boxTargetScore } from "./BoxMovement";
+import { boxApproach, boxTargetScore, crossDelivery } from "./BoxMovement";
 import { passingLaneQuality } from "./PassingAI";
 import { aerialDeliveryVector, passKickVector } from "../ball/PassModel";
 import { kickBall, shapeFlight, stepBall } from "../ball/BallPhysics";
@@ -629,4 +629,71 @@ it("lets a moving runner beat a closer wrong-footed player to a stationary secon
   const run=recoveryRun([late,moving],b,new Set(),null,1,0,1,undefined,0)!;
   expect(run.player).toBe(moving);
   expect(run.score).toBeLessThan(1);
+});
+
+it.each([-1,1])("chooses different flights for the same run and avoids driving through a defender on flank %i",side=>{
+  const wing=player("wing",40,18*side,91,"RW"), runner=player("nine",42,3*side,90,"ST");
+  wing.facing=side>0 ? Math.PI : 0;
+  runner.vx=4;
+  runner.desiredX=48;
+  const back=player("back",42,11*side,85,"CB","away");
+  const styles=(opponents:Player[],loft=false)=>Array.from({length:100},(_,i)=>
+    crossDelivery(wing,runner,opponents,.15,i/100,loft).style);
+  expect(new Set(styles([]))).toEqual(new Set(["driven","whipped","clipped","floated"]));
+  expect(styles([back])).not.toContain("driven");
+  expect(styles([],true)).not.toContain("driven");
+  runner.z=-5*side;
+  expect(styles([])).not.toContain("driven");
+  const far=styles([]).filter(k=>k==="floated").length;
+  runner.z=3*side;
+  expect(styles([]).filter(k=>k==="floated").length).toBeLessThan(far);
+});
+
+it("changes the cross mix with hip angle, preferred foot and crossing ability",()=>{
+  const wing=player("wing",39,18,85),runner=player("runner",42,3,88);
+  const whipped=()=>Array.from({length:100},(_,i)=>crossDelivery(wing,runner,[],.2,i/100).style)
+    .filter(k=>k==="whipped").length;
+  Object.assign(wing,{preferredFoot:"L",facing:Math.PI});
+  wing.attrs.crossing=96;
+  const best=whipped();
+  Object.assign(wing,{preferredFoot:"R"});
+  expect(whipped()).toBeLessThan(best);
+  Object.assign(wing,{preferredFoot:"L",facing:0});
+  expect(whipped()).toBeLessThan(best);
+  wing.facing=Math.PI;
+  wing.attrs.crossing=35;
+  expect(whipped()).toBeLessThan(best);
+});
+
+it("leads an alert late runner but checks the pass to a blind receiver",()=>{
+  const wing=player("wing",48,14,88), late=player("late",38,0,92);
+  late.vx=5;
+  late.desiredX=44;
+  late.facing=0;
+  const open=boxTargetScore(wing,late,[],false);
+  late.facing=Math.PI;
+  const blind=boxTargetScore(wing,late,[],false);
+  expect(open.meet.x).toBeGreaterThan(blind.meet.x+1);
+  expect(open.score).toBeGreaterThan(blind.score);
+});
+
+it.each([30,60])("lands the three aerial styles at distinct heights and times at %i Hz",hz=>{
+  const wing=player("wing",37,19,92), runner=player("runner",43,3,91);
+  wing.facing=Math.PI;
+  const flights=new Map<string,number>();
+  for(let i=0;i<=99;i++) {
+    const plan=crossDelivery(wing,runner,[],.12,i/100,true);
+    if(flights.has(plan.style)) continue;
+    const kick=aerialDeliveryVector(wing.x,wing.z,.28,plan.x,plan.z,plan.time,plan.height);
+    const b=Object.assign(new Ball(),{x:wing.x,y:.28,z:wing.z});
+    kickBall(b,kick.vx,kick.vz,kick.vy);
+    shapeFlight(b,plan.spin,wing.distTo(plan.x,plan.z));
+    for(let j=0;j<Math.round(plan.time*hz);j++) stepBall(b,1/hz);
+    expect(b.vy).toBeLessThan(0);
+    expect(Math.abs(b.y-plan.height)).toBeLessThan(.32);
+    expect(Math.hypot(b.x-plan.x,b.z-plan.z)).toBeLessThan(.55);
+    flights.set(plan.style,plan.time);
+  }
+  expect(flights.get("whipped")!).toBeLessThan(flights.get("clipped")!);
+  expect(flights.get("clipped")!).toBeLessThan(flights.get("floated")!);
 });

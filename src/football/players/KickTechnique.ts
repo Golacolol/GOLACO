@@ -150,4 +150,4 @@ export function strikeSetup(p: Player, ball: {x:number;z:number;vx?:number;vz?:n
     recovery:clamp(1+.045*signature*(firstTime ? .35 : 1)+.24*strain+.36*weak+.12*(.7-agility)+.09*(.7-skill),.91,1.35)};
 }
 
-export type StrikeSetup = ReturnType<typeof strikeSetup> & { service?: 'cross' | 'cutback', finesse?: boolean };
+export type StrikeSetup = ReturnType<typeof strikeSetup> & { service?: 'cross' | 'cutback', crossStyle?: import('../ai/BoxMovement').CrossStyle, finesse?: boolean };
