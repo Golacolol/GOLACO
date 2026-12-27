@@ -994,6 +994,19 @@ export function parryBall(gk: Player, ball: Ball, reach = 1.5, punch = false, op
   // following in. Hard, stretched or pressured saves still go wide.
   const square=Math.abs((ball.x-gk.x)*incomingVz+(ball.z-gk.z)*away*inward)/speed;
   const secure=handling*reflexes*clamp(1-Math.abs(gk.vz)/4,0,1);
+  // On a firm palm with a runner arriving, steer outside the post
+  // and keep the rebound down. Preserve fingertip and high tips.
+  if (!punch && inward>8 && glance<.45 && ball.y<1.6 && side*ball.z>=0 &&
+      opponents.some(p=>!p.sentOff && !p.isGK &&
+        Math.hypot(p.x+.35*p.vx-ball.x,p.z+.35*p.vz-ball.z)<6)) {
+    const steer=handling*reflexes*(1-glance)*(1-.65*awkward);
+    const angle=Math.atan2(Math.abs(ball.vz),Math.abs(ball.vx));
+    const wide=angle+steer*(Math.PI/2-angle)*.65;
+    const pace=Math.hypot(ball.vx,ball.vz);
+    ball.vx=Math.sign(ball.vx)*pace*Math.cos(wide);
+    ball.vz=side*pace*Math.sin(wide);
+    ball.vy*=1-.55*steer;
+  }
   if (!punch && !gk.keeperGrounded && ball.y < 1.1+.32*secure && Math.abs(ball.z-gk.z)<.5 &&
       square<.35+.18*secure && inward>0 && Math.abs(incomingVy)<5 && ball.bounceAge>.09 &&
       speed < 13+handling*7+2.5*secure && gk.distTo(ball.x,ball.z)<.9+.35*secure &&
@@ -1573,10 +1586,17 @@ export function updateGoalkeeper(
     ? clamp((handling-.44)/.36,0,1)*clamp((.8-acrossFlight)/.4,0,1)
       *clamp(1-2*strain-bounce-late-vertical*.35-(stance?.screen??0)*3,0,1)
       *(1-extension*.42) : 0;
+  // On a low dive the lower hand and turf form a cradle. Measure
+  // support from the diving shoulder, keeping fingertip saves live.
+  const cradle=tracking && !wrongFoot && lateral*gk.diveDirZ>0 && !gk.getUpTimer &&
+    ball.y<.48 && Math.abs(ball.vy)<2 && speed<12+9*handling
+    ? extension*clamp((handling-.5)/.3,0,1)*clamp((1.24-acrossFlight)/.48,0,1)
+      *clamp((1.45-absLat)/.4,0,1)*clamp(1-3*strain-bounce-late-(stance?.screen??0)*4,0,1)
+    : 0;
   const kind = forceHold
     ? "hold"
-    : keeperSaveKind(speed+difficulty-2.7*absorption-5*basket, handling, inSix,
-        Math.max(0,handleDist-Math.max(.42*shoulder*handling,.45*absorption,.3*basket)), {
+    : keeperSaveKind(speed+difficulty-2.7*absorption-Math.max(5*basket,4*cradle), handling, inSix,
+        Math.max(0,handleDist-Math.max(.42*shoulder*handling,.45*absorption,.3*basket,.53*cradle)), {
         reflexes,
         diving,
         ballY: ball.y,

@@ -80,6 +80,17 @@ export function finishChoice(p:Player,b:Ball,k:Player,pressure:number,alignment:
     *alignment*(1-.55*pressure)*(weak?.73:1)*(.8+.2*p.energy.value);
   const gap=p.distTo(k.x,k.z);
   if (k.keeperGrounded && gap<9 && gap>1.5 && poise>.38) return "lift";
+  // Within a stride of the keeper there is no time to shape a finish.
+  // With room, read the keeper's momentum at the point of interception.
+  if (d<10 && gap>2.2 && !k.keeperGrounded && poise>.42 && Math.abs(aimX)>.55) {
+    const fraction=(k.x-b.x)/(p.oppGoalX()-b.x || 1);
+    if (fraction>0 && fraction<1) {
+      const line=b.z+(aimX*3.15-b.z)*fraction;
+      const space=Math.abs(line-k.z-k.vz*Math.min(.21,gap/21));
+      if (space>1.15 && Math.abs(k.vz)>.8) return "place";
+      if (space>.65 && !weak && p.attrs.shotPower>=p.attrs.finishing && alignment>.8) return "drive";
+    }
+  }
   if (gap<4.5 || poise<.32) return "snap";
   if (d<16 && poise>.52 && (Math.abs(k.vz)>1.4 || p.attrs.finishing>p.attrs.shotPower+5))
     return "place";
@@ -116,7 +127,7 @@ export function driveWindow(p:Player,opponents:Player[],age:number,pressure:numb
   if (distance<22 || distance>30 || Math.abs(p.z)>12 || p.firstTouchTimer>.06 ||
       p.kickTimer>0 || p.stumble || p.skillMove || p.prone || p.sliding || p.bodyTouch || p.isGK) return false;
   const skill=stat01(.5*p.attrs.longShots+.3*p.attrs.shotPower+.2*p.attrs.composure);
-  if (p.attrs.longShots<55 || skill<.6 || distance>21+12*skill || age<.75-.45*skill || pressure>.64 ||
+  if (p.attrs.longShots<55 || skill<.56 || distance>22+11*skill || age<.67-.39*skill || pressure>.64 ||
       bodyAlignment(p.facing,dx,-p.z)<.93-.14*skill || p.energy.value<.25) return false;
   let closing=false;
   for (const q of opponents) {
@@ -125,7 +136,8 @@ export function driveWindow(p:Player,opponents:Player[],age:number,pressure:numb
     if (t>0 && t<.34 && Math.abs(q.z+q.vz*Math.min(.26,t*distance/26)-p.z*(1-t))<.85) return false;
     if (p.distTo(q.x,q.z)<7 && (p.x-q.x)*q.vx+(p.z-q.z)*q.vz>0) closing=true;
   }
-  return closing || age>.95;
+  // A specialist can strike off a shorter preparation in clear space.
+  return closing || age>1.25-.8*skill;
 }
 
 /** Choose the vertical lane at the ball, before adding execution error.

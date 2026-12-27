@@ -42,6 +42,8 @@ it.each(["home","away"] as const)("drives through a clear lane before a %s midfi
   Object.assign(p.attrs,{longShots:90,shotPower:86});
   p.facing=dir*Math.PI/2;
   const marker=player("marker",p.x+dir*2,4,70,"CB",side==="home"?"away":"home");
+  expect(driveWindow(p,[],.65,.2)).toBe(true);
+  expect(driveWindow(p,[],.2,.2)).toBe(false);
   marker.vz=-3;
   const choose=()=>driveWindow(p,[marker],.95,.23);
   expect(choose()).toBe(true);
@@ -873,6 +875,22 @@ it("keeps a last attack alive with a shot but passes around a screen earlier",()
   cover.z=0;
   q.x=44;
   expect(choose(.65)).toBeUndefined();
+});
+
+it.each(["home","away"] as const)("reads a moving keeper before a close %s finish",side=>{
+  const sign=side==="home"?1:-1;
+  const p=player("nine",sign*(HALF_LENGTH-7),0,95,"ST",side);
+  const k=player("keeper",p.x+sign*4,0,80,"GK",side==="home"?"away":"home");
+  Object.assign(p.attrs,{finishing:92,shotPower:94});
+  p.facing=sign*Math.PI/2;
+  const b=Object.assign(new Ball(),{x:p.x+.4*sign,z:0});
+  const choose=()=>finishChoice(p,b,k,.1,1,.88);
+  k.vz=-3;
+  expect(choose()).toBe("place");
+  k.vz=0;
+  expect(choose()).toBe("drive");
+  k.x=p.x+sign*1.7;
+  expect(choose()).toBe("snap");
 });
 
 it("varies the finish with keeper movement, balance and technique",()=>{

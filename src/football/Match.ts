@@ -3651,7 +3651,7 @@ export class Match {
     // before automatically recycling the ball to the flank.
     const distantDrive=!duel && !quickReturn && this.ball.y<.55 &&
       (action==="RUN" || action==="HOLD" || action==="SHOT" || action==="LONG_SHOT" ||
-       (action==="PASS" && passTarget && (passTarget.x-passer.x)*attackDir<4)) &&
+       (action==="PASS" && passTarget && (passTarget.x-passer.x)*attackDir<6)) &&
       driveWindow(passer,this.opponentsOf(passer),this.possessionTime,this.pressure);
     if (distantDrive) {
       passLike=false;
@@ -4029,7 +4029,7 @@ export class Match {
       gkZ: gk?.z, gkX: gk?.x, gkVx: gk?.vx, gkVz: gk?.vz,
       keeperDown: gk?.keeperGrounded, blockers: this.opponentsOf(passer),
       longShot: action === "LONG_SHOT",
-      powerBias: action === "LONG_SHOT" ? 0.9 : 0.5,
+      powerBias: action === "LONG_SHOT" ? .68 : .5,
       facing: passer.facing,
     });
     if (takeOpening) {
@@ -4111,7 +4111,7 @@ export class Match {
         }
         // A prepared forward can slide the ball low beyond a moving
         // keeper instead of lifting a rushed finish into the body.
-        if (finish==="snap" && gk && !gk.keeperGrounded && distGoal<12 &&
+        if ((finish==="snap" || finish==="normal") && gk && !gk.keeperGrounded && distGoal<12 &&
             Math.abs(fakeBase.aimX)>.52 && poise>.48 && this.pressure<.65 &&
             (Math.abs(gk.vz)>1 || gkClose)) {
           const gap=(gk.x-this.ball.x)/(goalX-this.ball.x || 1);
@@ -4140,7 +4140,9 @@ export class Match {
           // Reuse the original lift draw. A good connection can stay
           // down, while hurried contact still climbs over the bar.
           const control=stat01(passer.attrs.longShots)*aiAim.bodyAlignment*(1-this.pressure);
-          fakeBase.aimY-=1.25*control*clamp((.98-fakeBase.aimY)/.12,0,1);
+          fakeBase.aimY-=1.55*control*clamp((.96-fakeBase.aimY)/.18,0,1);
+          // Leave a margin inside the upright for distance and spin.
+          if (!takeOpening) fakeBase.aimX*=1-.28*control;
         }
         this.executeShot(passer, fakeBase, action === "LONG_SHOT", !!fakeBase.creativeShot, aiAim.bodyAlignment,finish);
         return;

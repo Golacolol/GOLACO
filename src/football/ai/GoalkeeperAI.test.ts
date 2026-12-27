@@ -798,6 +798,7 @@ it("keeps a low save wide under pressure and holds the line if beaten to the loo
   const b=Object.assign(new Ball(),{x:k.x+.5,z:0,y:.6,vx:-16});
   parryBall(k,b,1.5,false,[forward]);
   expect(Math.abs(b.vz)).toBeGreaterThan(6);
+  expect(b.vy).toBeLessThan(1.35+16*.07);
   Object.assign(b,{x:k.x+3,vx:0,vz:0,vy:0});
   k.kickTimer=0;
   expect(goalkeeperTarget(k,b,1,{opponents:[forward]}).rush).toBe(false);
@@ -2038,6 +2039,21 @@ it("deflects a diving save clear when a striker is following in",()=>{
   const b=Object.assign(new Ball(),{x:k.x+.38,z:.5,y:1.1,vx:-19});
   parryBall(k,b,1.5,false,[outfield("nine","away",k.x+2,0,"ST")]);
   expect(Math.abs(b.vz)).toBeGreaterThan(6);
+});
+
+it.each(["home","away"] as const)("supports a low diving catch on the %s side",side=>{
+  const contact=(handling:number,bounceAge=Infinity)=>{
+    const k=gk(side,{gkHandling:handling,gkDiving:88});
+    startDive(k,1,.6);
+    k.diveTimer=.34;
+    k.keeperReadTime=.38;
+    const b=Object.assign(new Ball(),{x:k.x+.32*k.attackSign,z:.84,y:.14,
+      vx:-16*k.attackSign,bounceAge,lastTouchId:"forward"});
+    return updateGoalkeeper(k,b,1/60,1,{incomingShot:true,holdBiasMul:.94});
+  };
+  expect(contact(91)).toBe("hold");
+  expect(contact(61)).toBe("parry");
+  expect(contact(91,.01)).toBe("parry");
 });
 
 it.each(["home","away"] as const)("scoops a clean low shot but spills a late bounce for %s",side=>{
