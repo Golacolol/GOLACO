@@ -2059,6 +2059,22 @@ it("deflects a diving save clear when a striker is following in",()=>{
   expect(Math.abs(b.vz)).toBeGreaterThan(6);
 });
 
+it.each(["home","away"] as const)("wraps a clean waist-high dive but cannot hold a skid at the %s end",side=>{
+  const contact=(handling:number,bounceAge=Infinity,offset=.93)=>{
+    const k=gk(side,{gkHandling:handling,gkDiving:86});
+    startDive(k,1,.6);
+    k.diveTimer=.32;
+    k.keeperReadTime=.38;
+    const b=Object.assign(new Ball(),{x:k.x+.34*k.attackSign,z:offset,y:.78,
+      vx:-18*k.attackSign,bounceAge,lastTouchId:"forward"});
+    return updateGoalkeeper(k,b,1/60,1,{incomingShot:true,holdBiasMul:.94});
+  };
+  expect(contact(90)).toBe("hold");
+  expect(contact(60)).toBe("parry");
+  expect(contact(90,.01)).toBe("parry");
+  expect(contact(90,Infinity,1.4)).toBe("parry");
+});
+
 it.each(["home","away"] as const)("supports a low diving catch on the %s side",side=>{
   const contact=(handling:number,bounceAge=Infinity)=>{
     const k=gk(side,{gkHandling:handling,gkDiving:88});

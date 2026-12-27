@@ -23,6 +23,7 @@ import { Partnerships, extraPass, combinationOutlet, combinationTarget, planComb
 import { reactionDelay, readPlay, scanReception, tendencies } from "./PlayerPerception";
 import { updateTeamAI } from "./TeamAI";
 import { interceptCandidate } from "./PassingAI";
+import { looseBallRead } from "../players/LooseBallRead";
 import { recoveryRun } from "./LooseBall";
 import { assignCentreBacks, boxMarkTarget, markingStance, trackForward, observeRunner, pickUpRuns } from "./DefensiveAI";
 
@@ -253,6 +254,22 @@ it("rejects a late lunge through the runner and rewards a clear side approach",(
   expect(rescueWindow(p,carrier,b)).toBeGreaterThan(.5);
   p.x=-.4;
   expect(rescueWindow(p,carrier,b)).toBe(0);
+});
+
+it.each(["home","away"] as const)("anticipates a visible parry without extra reach for %s",side=>{
+  const dir=side==="home"?1:-1;
+  const p=player("runner",39*dir,0,90,"ST",side);
+  p.facing=dir*Math.PI/2;
+  const b=Object.assign(new Ball(),{x:46*dir,z:0,vx:-8*dir,lastTouchSide:side==="home"?"away":"home"});
+  const base=looseBallRead(p,b,0);
+  const reach=looseBallRead(p,b,1).reach;
+  b.parriedBy="keeper";
+  expect(looseBallRead(p,b,0).delay).toBeLessThan(base.delay);
+  expect(looseBallRead(p,b,1).reach).toBe(reach);
+  p.facing*=-1;
+  const blind=looseBallRead(p,b,0);
+  b.parriedBy=null;
+  expect(looseBallRead(p,b,0)).toEqual(blind);
 });
 
 it("reads the spill sooner when scanning and accelerates towards a reachable bounce",()=>{

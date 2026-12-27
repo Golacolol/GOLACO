@@ -1594,15 +1594,28 @@ export function updateGoalkeeper(
       *(1-extension*.42) : 0;
   // On a low dive the lower hand and turf form a cradle. Measure
   // support from the diving shoulder, keeping fingertip saves live.
+  const softHands=clamp((handling-.68)/.18,0,1);
   const cradle=tracking && !wrongFoot && lateral*gk.diveDirZ>0 && !gk.getUpTimer &&
-    ball.y<.48 && Math.abs(ball.vy)<2 && speed<12+9*handling
-    ? extension*clamp((handling-.5)/.3,0,1)*clamp((1.24-acrossFlight)/.48,0,1)
-      *clamp((1.45-absLat)/.4,0,1)*clamp(1-3*strain-bounce-late-(stance?.screen??0)*4,0,1)
+    ball.y<.48 && Math.abs(ball.vy)<2 && speed<12+9*handling+1.8*softHands
+    ? extension*clamp((handling-.5)/.3,0,1)*clamp((1.24+.18*softHands-acrossFlight)/.48,0,1)
+      *clamp((1.45+.1*softHands-absLat)/.4,0,1)*clamp(1-3*strain-bounce-late-(stance?.screen??0)*4,0,1)
     : 0;
+  // A balanced dive can wrap both hands around a clean shot between
+  // knee and chest height. Fade this support at the end of the reach.
+  const wrap=tracking && !wrongFoot && !gk.getUpTimer && forward>0 &&
+    lateral*gk.diveDirZ>=0 && speed<13+10*handling && Math.abs(ball.vy)<3.6
+    ? extension*clamp((handling-.68)/.14,0,1)*clamp((1.38-acrossFlight)/.48,0,1)
+      *clamp((1.46-absLat)/.45,0,1)*clamp(1-Math.abs(ball.y-.82)/.88,0,1)
+      *clamp(1-2.4*strain-bounce-late-.35*vertical-(stance?.screen??0)*4,0,1)
+    : 0;
+  // Support from the body and from the diving arm overlap. Apply
+  // the strongest one once, with extra control for handling specialists.
+  const cushion=Math.max((2.7+1.5*softHands)*absorption,5*basket,
+    (4+3*softHands)*cradle,6*wrap);
   const kind = forceHold
     ? "hold"
-    : keeperSaveKind(speed+difficulty-2.7*absorption-Math.max(5*basket,4*cradle), handling, inSix,
-        Math.max(0,handleDist-Math.max(.42*shoulder*handling,.45*absorption,.3*basket,.53*cradle)), {
+    : keeperSaveKind(speed+difficulty-cushion, handling, inSix,
+        Math.max(0,handleDist-Math.max(.42*shoulder*handling,.45*absorption,.3*basket,(.53+.18*softHands)*cradle,.62*wrap)), {
         reflexes,
         diving,
         ballY: ball.y,

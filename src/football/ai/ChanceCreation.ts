@@ -13,12 +13,16 @@ export function penetrationTarget(p:Player,team:Player[],them:Player[],ballX:num
   const vision=stat01(p.attrs.vision);
   if (depth<5 || depth>35 || Math.abs(p.z)>17 || p.isGK || pressure>.7 ||
       age<.45-.33*vision || p.firstTouchTimer>.09 || p.kickTimer || p.stumble || p.skillMove) return;
+  // A passer facing a sprint through the inside channel can play
+  // earlier, subject to the same lane, offside and keeper checks.
   let best=.54-.22*vision, target:Player|undefined;
   for(const q of team) {
     if (q===p || q.sentOff || q.isGK || q.getUpTimer || q.slideRecoverTimer ||
         Math.abs(q.z)>14 || q.x*p.attackSign<23 || p.distTo(q.x,q.z)>25) continue;
     const aim=throughBallAim(p,q,them);
-    const score=throughWindow(p,q,them,ballX,aim);
+    const run=clamp((q.vx*p.attackSign-2)/4,0,1);
+    const facing=clamp(bodyAlignment(p.facing,aim.x-p.x,aim.z-p.z),0,1);
+    const score=throughWindow(p,q,them,ballX,aim)*(1+.24*run*vision*facing);
     if (score<=best || Math.abs(aim.z)>13 || (aim.x-q.x)*p.attackSign<2 ||
         them.some(k=>k.isGK && !k.sentOff && k.distTo(aim.x,aim.z)<4.5)) continue;
     target=q;

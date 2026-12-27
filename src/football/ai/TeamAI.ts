@@ -313,7 +313,7 @@ export function updateTeamAI(
     }
     // Before the parry there is no loose-ball pursuit yet. Send an
     // onside trailer to the opposite glove, leaving the shooter clear.
-    if (second && Math.abs(projected)<2.1 && Math.abs(ball.vz)<5) {
+    if (second && Math.abs(projected)<3.3 && Math.abs(ball.vz)<8) {
       const x=spot.x-attackSign*1.2, z=-flank*2.65;
       let cost=15;
       for (const q of us) {
@@ -822,6 +822,10 @@ export function updateTeamAI(
           dz = ball.z - p.z;
         }
         const dist = Math.hypot(dx, dz);
+        // Close the first few metres after a high turnover before
+        // settling back into the usual jockey at tackling distance.
+        const chase=highLoss && pressRead && ballDist>3 && p.energy.value>.35
+          ? .18*pressRead.read*pressRead.drive*clamp(1-age/2,0,1) : 0;
         const sprint = recovering ? p.energy.value>.16 : pressRead ? pressRead.drive>.42 && ballDist>1.65 && p.energy.value>.17 :
           p===closeReceiver ? dist>3.2 :
           (loose && isPrimary) || counterPress || (loose && isSupport && intentionalDouble)
@@ -849,7 +853,7 @@ export function updateTeamAI(
           pressure: 0,
           ...moveEx,
           speedMul: (moveEx.speedMul ?? 1) * settle * huntMul * p.energy.pressMultiplier * (loose && isPrimary ? clamp(ballDist / 3, 0.32, 1) : 1),
-          accelMul: (moveEx.accelMul ?? 1) * (recovering ? 1.12-.55*turn.wrongFoot*turn.recovering/turn.duration : pressRead ? .34+.66*pressRead.drive : counterPress ? 1 + 0.18 * pressAggro : 1),
+          accelMul: (moveEx.accelMul ?? 1) * (recovering ? 1.12-.55*turn.wrongFoot*turn.recovering/turn.duration : pressRead ? .34+.66*pressRead.drive+chase : counterPress ? 1 + 0.18 * pressAggro : 1),
         });
         continue;
       }
@@ -1104,7 +1108,9 @@ export function updateTeamAI(
       const weight=boxLane ? 0 : (1-width*width)*support.weight;
       target.x+=(support.x-target.x)*weight;
       target.z+=(support.z-target.z)*weight;
-      if (weight>.5) {
+      // Let a committed run start as soon as its channel opens.
+      // Waiting for half weight discarded the early burst on a driving carry.
+      if (weight>.5 || (!late && support.burst && weight>.32)) {
         boxLane=true;
         boxRun=support.burst;
       }
@@ -1164,9 +1170,13 @@ export function updateTeamAI(
       target.z += (clamp(stepped.z*.4,-7,7)-target.z)*.65;
     }
     if (!boxMark && p === screen) {
-      const depth = Math.min(ball.x*towardsGoal+7, HALF_LENGTH-12);
+      // On a high regain attempt, screen the first pass inside while
+      // the forward presses. Stay behind the ball for a clearance.
+      const squeeze=highLoss && hunter && p.energy.value>.35
+        ? stat01(.6*(p.attrs.reactions??p.attrs.composure)+.4*(p.attrs.defensiveAwareness??p.attrs.defending)) : 0;
+      const depth = Math.min(ball.x*towardsGoal+7-2*squeeze, HALF_LENGTH-12);
       target.x += (towardsGoal*depth-target.x)*transition;
-      target.z += (ball.z*.55-target.z)*transition;
+      target.z += (ball.z*(.55+.25*squeeze)-target.z)*transition;
     }
     // Continue unmarked recovery runs during the first counter pass.
     // Assigned markers and the interceptor already have a specific target.

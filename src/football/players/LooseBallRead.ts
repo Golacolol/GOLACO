@@ -23,7 +23,11 @@ export function looseBallRead(p:Player,b:Ball,age:number) {
   // the turn cost when it arrives behind the player or on a loaded leg.
   const approaching=clamp(-(dx*b.vx+dz*b.vz)/(d*4),0,1);
   const reflex=clamp((3.2-d)/1.8,0,1)*clamp(sight+.2,0,1)*approaching;
-  const delay=Math.max(0,(.04+.19*(1-scan))*(1-.8*reflex)+.15*Math.max(0,-sight)+.1*strain-age);
+  // A runner already watching the keeper can read a parry before it
+  // reaches the boot. Do not widen the contact radius or skip a turn.
+  const following=b.parriedBy && b.lastTouchSide!==p.side && b.x*p.attackSign>33
+    ? scan*clamp(sight,0,1)*clamp(ahead,0,1)*(1-strain)*clamp((14-d)/8,0,1) : 0;
+  const delay=Math.max(0,(.04+.19*(1-scan))*(1-.8*reflex)+.15*Math.max(0,-sight)+.1*strain-age-.09*following);
   const ready=clamp(.27+.48*scan+.16*balance+.09*stat01(a.control)-strain-1.5*delay,0,1);
-  return {delay,ready,reach:.63+.57*ready,tau:.49-.23*stat01(a.acceleration??a.pace)+.16*strain};
+  return {delay,ready,reach:.63+.57*ready,tau:.49-.23*stat01(a.acceleration??a.pace)+.16*strain-.06*following};
 }

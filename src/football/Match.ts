@@ -3416,9 +3416,13 @@ export class Match {
       decision.action = duel.carry ? "RUN" : "SHOT";
       decision.passTarget = null;
     }
+    // Once a spill has been controlled, reassess before the keeper resets.
+    // Keep the normal alignment, first-touch and shooting-lane checks.
+    const secondChance=this.ball.reboundOwnerId===passer.id && this.possessionTime<.8;
+    const readAhead=secondChance ? .22*stat01(passer.attrs.reactions??passer.attrs.composure) : 0;
     const readyShot=!duel && this.ball.y<.65 &&
       (this.state===FootballState.AUTOPLAY || this.state===FootballState.PLAYING) &&
-      shootingWindow(passer,this.opponentsOf(passer),this.possessionTime,this.pressure);
+      shootingWindow(passer,this.opponentsOf(passer),this.possessionTime+readAhead,this.pressure);
     if (readyShot && decision.action!=="THROUGH" && decision.action!=="CROSS") {
       decision.action="SHOT";
       decision.passTarget=null;
@@ -3532,7 +3536,14 @@ export class Match {
     const inBoxEarly =
       inOpponentPenaltyArea(passer) || (distGoal < PENALTY_AREA_LENGTH + 1.5 && Math.abs(passer.z) < 20);
     const gkCloseEarly = !!oppGkEarly && passer.distTo(oppGkEarly.x, oppGkEarly.z) < 4.6;
-    const boxDeadlineEarly = boxFinishDeadline(this.pressure, gkCloseEarly);
+    // A forward receiving centrally can get a shot away before the
+    // defence resets. Wide carriers retain time to find a cutback.
+    const instinct=stat01(.45*passer.attrs.finishing+.35*(passer.attrs.reactions??passer.attrs.composure)
+      +.2*(passer.attrs.attackingAwareness??passer.attrs.vision));
+    const urgency=inBoxEarly && Math.abs(passer.z)<7 && !passer.stumble &&
+      bodyAlignment(passer.facing,goalX-passer.x,-passer.z)>.75
+      ? instinct*(secondChance ? .46 : .24) : 0;
+    const boxDeadlineEarly = boxFinishDeadline(this.pressure, gkCloseEarly)*(1-urgency);
     // Closed-down in the box: stop lateral shuffle vs the keeper — plant / go goalward.
     if (inBoxEarly && (gkCloseEarly || this.possessionTime >= boxDeadlineEarly * 0.6)) {
       passer.runTargetX = passer.x + attackDir * (gkCloseEarly ? 1.2 : 2.4);
