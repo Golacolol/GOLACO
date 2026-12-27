@@ -12,6 +12,16 @@ export function boxCarry(p: Player, opponents: Player[], age: number) {
   if (depth < 7.4 || depth > (driving ? 28 : 24) || Math.abs(p.z) > 15 || age > 4.4) return null;
   const skill = stat01(p.attrs.dribbling);
   const stride = Math.min(depth>19 ? 4.8+skill : 4.8, depth - 4);
+  const full=carryLane(p,opponents,depth,stride,skill);
+  if (full || !driving || depth<=16.5 || depth>19 || p.firstTouchTimer>.1) return full;
+  // Cover can shut the second stride while leaving a short touch across
+  // the area line. Recheck the entire shorter path, including the keeper.
+  return carryLane(p,opponents,depth,2.9,skill);
+}
+
+function carryLane(p:Player, opponents:Player[], depth:number, stride:number, skill:number) {
+  const sign=p.attackSign;
+  const horizon=Math.min(.48,stride/10);
   const inside = clamp(-p.z * stride / (depth - 2), -3.8, 3.8);
   let best = -Infinity;
   let target = null;
@@ -23,9 +33,9 @@ export function boxCarry(p: Player, opponents: Player[], age: number) {
       const ahead = (o.x - p.x) * sign;
       if (ahead < -1 || ahead > stride + 4) continue;
       // Closest approach of the two players along their projected paths.
-      const dx = stride - o.vx * sign * .48;
+      const dx = stride - o.vx * sign * horizon;
       const offset = o.z - p.z;
-      const lateral = dz - o.vz * .48;
+      const lateral = dz - o.vz * horizon;
       const u = clamp((ahead * dx + offset * lateral) / (dx * dx + lateral * lateral || 1), 0, 1);
       const gap = Math.hypot(ahead - u * dx, offset - u * lateral);
       clearance = Math.min(clearance, gap - (o.isGK ? 1.45 : .35 * u));

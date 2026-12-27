@@ -1,5 +1,6 @@
+import { risksTrip } from "../players/TackleModel";
 import { redirectReach, bylineTarget, flightContact, penetrationTarget, redirectChance } from "./ChanceCreation";
-import { placedCurl, driveWindow, reboundFinish, finishHeight, finishChoice, shootingWindow } from "./Finishing";
+import { finishFollowThrough, placedCurl, driveWindow, reboundFinish, finishHeight, finishChoice, shootingWindow } from "./Finishing";
 import { boxCarry, breakaway, exposedFinish } from "./BoxCarry";
 import { coordinateRuns, runTarget } from "./OffBallRuns";
 import { settleContact } from "../players/PlayerMovement";
@@ -8,8 +9,8 @@ import { flankOutlet, wideCarry, wideRelease, crossingWindow, takeOn } from "./W
 import { diagonalAim, farSideOffer, switchOption } from "./SwitchPlay";
 import { buildUpDelay, midfieldPocket, midfieldDwell, playmaker } from "./Midfield";
 import { receiveStance } from "./ReceiveModel";
-import { centralSupport, boxApproach, boxTargetScore, crossDelivery } from "./BoxMovement";
-import { passingLaneQuality } from "./PassingAI";
+import { followThroughBall, cutbackRunner, secondWave, centralSupport, boxApproach, boxTargetScore, crossDelivery } from "./BoxMovement";
+import { throughBallAim, passingLaneQuality } from "./PassingAI";
 import { aerialDeliveryVector, passKickVector } from "../ball/PassModel";
 import { kickBall, shapeFlight, stepBall } from "../ball/BallPhysics";
 import { clearanceContact, rescueWindow, shotBlock } from "../players/EmergencyDefence";
@@ -1354,4 +1355,255 @@ it("continues a forward drive only when the next touch stays clear",()=>{
   expect(boxCarry(p,[],1)?.x).toBeGreaterThan(p.x+4);
   const marker=player("marker",p.x+1,0,85,"CB","away");
   expect(boxCarry(p,[marker],1)).toBeNull();
+});
+
+it.each(["home","away"] as const)("stages a %s second wave behind the forwards and checks the line",side=>{
+  const dir=side==="home"?1:-1;
+  const eight=player("eight",26*dir,0,90,"CM",side);
+  const wing=player("wing",30*dir,10,85,"RW",side);
+  const near=player("near",43*dir,5,85,"ST",side);
+  const far=player("far",42*dir,-5,85,"LW",side);
+  const read=(line:number,markers:Player[]=[])=>secondWave(eight,wing,near,far,line,markers);
+  expect(read(45).x*dir).toBeLessThan(36);
+  wing.x=39*dir;
+  const late=read(45);
+  expect(late.x*dir).toBeGreaterThan(36);
+  expect(late.x*dir).toBeLessThan(far.x*dir);
+  expect(late.burst).toBe(true);
+  expect(read(35).x*dir).toBeLessThan(35);
+  const marker=player("screen",late.x,0,85,"CB",side==="home"?"away":"home");
+  expect(Math.abs(read(45,[marker]).z)).toBeGreaterThan(3);
+  eight.energy.value=.18;
+  expect(read(45).burst).toBe(false);
+});
+
+it.each(["home","away"] as const)("brakes relative to a %s winger beyond the line",side=>{
+  const dir=side==="home"?1:-1;
+  const runner=player("runner",33*dir,0,90,"ST",side);
+  const wing=player("wide",37*dir,14,85,"RW",side);
+  runner.vx=6*dir;
+  const target=()=>boxApproach(runner,wing,"near",37.5,[]).x*dir;
+  const stationary=target();
+  wing.vx=6*dir;
+  expect(target()).toBeGreaterThan(stationary);
+  expect(target()).toBeLessThan(37.5);
+});
+
+it.each([-1,1])("plays an early cutback only to a runner who can reach the box on flank %i",sign=>{
+  const wing=player("wing",43,14*sign,92,"RW"), runner=player("eight",31,0,90,"CM");
+  wing.facing=Math.atan2(-12,-wing.z);
+  runner.facing=Math.atan2(12,wing.z);
+  runner.desiredX=39;
+  const release=()=>wideRelease(wing,[wing,runner],[],[],1,.15,.4);
+  expect(release()?.type).not.toBe("short");
+  runner.vx=7;
+  expect(release()).toEqual({target:runner,type:"short"});
+  runner.desiredX=32;
+  expect(release()?.type).not.toBe("short");
+});
+
+it("sends one midfielder beyond the edge while preserving the pivot",()=>{
+  const p=player("carrier",38,0,90,"ST");
+  p.hasBall=true;
+  const near=player("nine",43,5,85,"ST"), far=player("wing",42,-6,85,"LW");
+  const mid=player("eight",29,1,92,"CM"), pivot=player("pivot",25,-1,90,"DM");
+  const back=player("back",45,10,90,"CB","away"), keeper=player("keeper",51,1,90,"GK","away");
+  const ball=Object.assign(new Ball(),{x:38,z:0,ownerId:p.id});
+  updateTeamAI([p,near,far,mid,pivot,back,keeper],"home",ball,"home",1/60,new Set([p.id]));
+  expect(mid.desiredX).toBeGreaterThan(36);
+  expect(mid.desiredX).toBeLessThan(near.desiredX);
+  expect(pivot.desiredX).toBeLessThan(36);
+});
+
+it.each(["home","away"] as const)("prepares a %s shot in stride only with a settled touch and open lane",side=>{
+  const dir=side==="home"?1:-1;
+  const p=player("eight",40*dir,0,90,"CM",side);
+  Object.assign(p.attrs,{finishing:90,shooting:90});
+  p.facing=dir*Math.PI/2;
+  const cover=player("cover",46*dir,3,80,"CB",side==="home"?"away":"home");
+  const ready=()=>shootingWindow(p,[cover],.22,.2);
+  expect(ready()).toBe(false);
+  p.vx=4*dir;
+  expect(ready()).toBe(true);
+  p.firstTouchTimer=.15;
+  expect(ready()).toBe(false);
+  p.firstTouchTimer=0;
+  cover.z=0;
+  expect(ready()).toBe(false);
+});
+
+it.each(["home","away"] as const)("uses a shorter %s entry touch only when the path is safe",side=>{
+  const dir=side==="home"?1:-1, other=side==="home"?"away":"home";
+  const p=player("runner",34*dir,0,85,"ST",side);
+  p.vx=5*dir;
+  const cover=[-2.7,0,2.7].map((z,i)=>player("cover"+i,39*dir,z,80,"CB",other));
+  const touch=()=>boxCarry(p,cover,1);
+  expect(touch()!.x*dir).toBeGreaterThan(36);
+  expect(touch()!.x*dir).toBeLessThan(37);
+  p.firstTouchTimer=.2;
+  expect(touch()).toBeNull();
+  p.firstTouchTimer=0;
+  cover[1].x=35*dir;
+  expect(touch()).toBeNull();
+});
+
+it.each(["home","away"] as const)("holds the %s lead run onside as the carrier accelerates",side=>{
+  const dir=side==="home"?1:-1;
+  const p=player("forward",33*dir,4,88,"ST",side);
+  const mid=player("carrier",31*dir,0,88,"CM",side);
+  p.vx=5*dir;
+  const depth=(late:boolean)=>centralSupport(p,mid,1,late,38).x*dir;
+  const held=depth(false), trailer=depth(true);
+  mid.vx=6*dir;
+  expect(depth(false)).toBeGreaterThan(held);
+  expect(depth(false)).toBeLessThan(38);
+  expect(depth(true)).toBeCloseTo(trailer);
+});
+
+it.each(["home","away"] as const)("keeps pace on a clear %s finish but respects keeper coverage",side=>{
+  const dir=side==="home"?1:-1;
+  const p=player("nine",41*dir,0,90,"ST",side);
+  const k=player("keeper",50*dir,0,80,"GK",side==="home"?"away":"home");
+  const b=Object.assign(new Ball(),{x:41.5*dir,z:0});
+  const pace=()=>finishFollowThrough(p,b,k,2.8,.95,.15);
+  expect(pace()).toBeGreaterThan(0);
+  k.z=2;
+  expect(pace()).toBe(0);
+  k.z=0;
+  k.vx=-4*dir;
+  expect(pace()).toBe(0);
+  k.vx=0;
+  expect(finishFollowThrough(p,b,k,2.8,.95,.6)).toBe(0);
+});
+
+it.each(["home","away"] as const)("leads a %s diagonal rather than the abandoned wide run",side=>{
+  const dir=side==="home"?1:-1;
+  const mid=player("passer",21*dir,0,92,"CM",side);
+  const nine=player("forward",32*dir,8*dir,92,"ST",side);
+  const other=side==="home"?"away":"home";
+  const back=player("back",34*dir,12*dir,80,"CB",other);
+  const keeper=player("keeper",49*dir,0,80,"GK",other);
+  nine.supportRun={carrierId:mid.id,kind:"channel",x:39*dir,z:13*dir,remaining:1};
+  nine.desiredZ=0;
+  nine.vx=6*dir;
+  nine.vz=-4*dir;
+  mid.facing=nine.facing=dir*Math.PI/2;
+  const aim=throughBallAim(mid,nine,[back,keeper]);
+  expect(aim.x*dir).toBeGreaterThan(36);
+  expect(aim.z*dir).toBeGreaterThan(0);
+  expect(aim.z*dir).toBeLessThan(7);
+  const pick=()=>penetrationTarget(mid,[mid,nine],[back,keeper],mid.x,.6,.1);
+  expect(pick()).toBe(nine);
+  back.x=31*dir;
+  expect(pick()).toBeUndefined();
+});
+
+it.each([-1,1])("accepts a cutback on flank %i only when the runner reaches the central lane",sign=>{
+  const wing=player("wing",46,12*sign,94,"RW");
+  const nine=player("nine",40,-8*sign,94,"ST");
+  wing.facing=Math.atan2(-6,-20*sign);
+  nine.facing=Math.PI/2;
+  nine.desiredZ=0;
+  nine.vz=4*sign;
+  const pass=()=>wideRelease(wing,[wing,nine],[],[],1,.1,.4);
+  expect(cutbackRunner(wing,nine)).toBe(true);
+  expect(pass()).toEqual({target:nine,type:"short"});
+  nine.vz=-4*sign;
+  expect(cutbackRunner(wing,nine)).toBe(false);
+  expect(pass()?.type).not.toBe("short");
+});
+
+it.each(["home","away"] as const)("threads a short %s diagonal only through a clear gap",side=>{
+  const dir=side==="home"?1:-1, other=side==="home"?"away":"home";
+  const p=player("mid",30*dir,6,94,"CM",side);
+  const q=player("nine",33*dir,0,90,"ST",side);
+  q.vx=6*dir;
+  q.facing=dir*Math.PI/2;
+  p.facing=Math.atan2(8*dir,-6);
+  const back=player("cover",35*dir,-4,82,"CB",other);
+  const keeper=player("keeper",50*dir,0,85,"GK",other);
+  const choose=()=>penetrationTarget(p,[p,q],[back,keeper],p.x,.25,.15,true);
+  expect(choose()).toBe(q);
+  back.z=2.5;
+  expect(choose()).toBeUndefined();
+  back.z=-4;
+  q.vx=0;
+  expect(choose()).toBeUndefined();
+});
+
+it.each(["home","away"] as const)("finds a %s central pocket when the deepest defender is on the far flank",side=>{
+  const dir=side==="home"?1:-1, other=side==="home"?"away":"home";
+  const p=player("wing",33*dir,12,90,"RW",side);
+  const q=player("nine",34*dir,1,90,"ST",side);
+  q.vx=5*dir;
+  q.facing=dir*Math.PI/2;
+  p.facing=Math.atan2(6*dir,-11);
+  const back=player("cover",44*dir,-14,82,"CB",other);
+  const keeper=player("keeper",50*dir,0,85,"GK",other);
+  const choose=()=>penetrationTarget(p,[p,q],[back,keeper],p.x,.5,.15,true);
+  expect(choose()).toBe(q);
+  back.x=37*dir;
+  back.z=6;
+  expect(choose()).toBeUndefined();
+  back.x=32*dir;
+  expect(choose()).toBeUndefined();
+});
+
+it.each(["home","away"] as const)("follows a %s through ball without crowding the return lane",side=>{
+  const dir=side==="home"?1:-1;
+  const p=player("eight",32*dir,6,90,"CM",side);
+  const nine=player("nine",40*dir,0,90,"ST",side);
+  const run=()=>followThroughBall(p,nine,40,[p,nine]);
+  expect(run()).toBeUndefined();
+  p.followPass={x:29*dir,z:7,remaining:1,through:true};
+  const target=run()!;
+  expect(target.x*dir).toBeGreaterThan(36);
+  expect(target.x*dir).toBeLessThan(40);
+  expect(target.burst).toBe(true);
+  const wing=player("wing",target.x,target.z,80,"RW",side);
+  expect(followThroughBall(p,nine,40,[p,nine,wing])).toBeUndefined();
+  p.energy.value=.2;
+  expect(run()).toBeUndefined();
+});
+
+it.each(["home","away"] as const)("lets a %s carrier lead the second wave past trailing forwards",side=>{
+  const dir=side==="home"?1:-1;
+  const mid=player("eight",31*dir,0,90,"CM",side);
+  const carrier=player("nine",40*dir,0,90,"ST",side);
+  const a=player("a",36*dir,6,80,"RW",side), b=player("b",35*dir,-6,80,"LW",side);
+  mid.vx=carrier.vx=6*dir;
+  const run=secondWave(mid,carrier,a,b,40,[]);
+  expect(run.x*dir).toBeGreaterThan(36);
+  expect(run.x*dir).toBeLessThan(40);
+  expect(run.burst).toBe(true);
+});
+
+it.each([-1,1])("anticipates a shielding leg but allows the exposed ball in direction %i",dir=>{
+  const cover=player("defender",40*dir,0,80,"CB");
+  const p=player("runner",41.6*dir,0,85,"ST");
+  p.vx=4*dir;
+  const aim={x:dir,z:0};
+  expect(risksTrip(cover,p,{x:42.2*dir,z:0},aim)).toBe(true);
+  expect(risksTrip(cover,p,{x:41*dir,z:0},aim)).toBe(false);
+  p.z=1.2;
+  expect(risksTrip(cover,p,{x:42.2*dir,z:0},aim)).toBe(false);
+});
+
+it("distinguishes an alert defender reading a marginal touch from a late read",()=>{
+  const p=player("carrier",41.5,0), b={x:41.85,z:0};
+  expect(risksTrip(player("alert",40,0,95),p,b,{x:1,z:0})).toBe(true);
+  expect(risksTrip(player("late",40,0,40),p,b,{x:1,z:0})).toBe(false);
+});
+
+it.each([-1,1])("continues the late run when the carrier checks inside the area in direction %i",dir=>{
+  const side=dir===1?"home":"away";
+  const p=player("eight",35.5*dir,6,92,"CM",side);
+  const carrier=player("nine",38.5*dir,0,90,"ST",side);
+  p.vx=3*dir;
+  const run=centralSupport(p,carrier,1,true,38.5);
+  expect(run.x*dir).toBeGreaterThan(36.5);
+  expect(run.x*dir).toBeLessThan(38.5);
+  expect(run.burst).toBe(true);
+  p.energy.value=.2;
+  expect(centralSupport(p,carrier,1,true,38.5).burst).toBe(false);
 });

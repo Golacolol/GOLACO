@@ -3,7 +3,7 @@ import { bodyAlignment } from "../ball/BodyMechanics";
 import { HALF_LENGTH, HALF_WIDTH } from "../constants";
 import type { Player } from "../players/Player";
 import { offsideDepthM } from "../rules/Offside";
-import { boxMeeting, boxTargetScore } from "./BoxMovement";
+import { cutbackRunner, boxMeeting, boxTargetScore } from "./BoxMovement";
 import { classifyFootballRole } from "./MatchBrain";
 import { passingLaneQuality } from "./PassingAI";
 
@@ -133,10 +133,14 @@ export function wideRelease(p:Player, us:Player[], them:Player[], forbidden:stri
     let best=1.87-.58*read, target:Player|undefined;
     for (const q of us) {
       if (q===p || q.isGK || q.sentOff || q.prone || q.sliding || q.getUpTimer || q.slideRecoverTimer ||
-          Math.abs(q.z)>=7 || q.x*p.attackSign<32 ||
+          Math.abs(q.z)>=10 || q.x*p.attackSign<30 ||
           (forbidden.includes(q.id) && (q.vx*p.attackSign<1.5 || depth<40)) ||
           (p.x-q.x)*p.attackSign<1 || p.distTo(q.x,q.z)>=22) continue;
       const {meet,space,score}=boxTargetScore(p,q,them,false);
+      if (!cutbackRunner(p,q,meet)) continue;
+      // Accept an earlier release only if the runner will reach the
+      // scoring area by contact and still has room to meet the ball.
+      if (q.x*p.attackSign<32 && (meet.x*p.attackSign<36 || q.vx*p.attackSign<4 || space<2)) continue;
       // A moving trailer can meet a pass behind the first rank of defenders.
       const retreat=(p.x-meet.x)*p.attackSign;
       if (retreat<(insideChannel && !acute && Math.abs(p.z)<10 ? 2 : 0) || Math.abs(meet.z)>=Math.abs(p.z)-1) continue;

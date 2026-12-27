@@ -235,7 +235,7 @@ export class Player {
   distribution?: import("../ai/KeeperDistribution").KeeperRelease;
   counterRunnerId?: string;
   handRelease = false;
-  followPass: {x:number; z:number; remaining:number} | null = null;
+  followPass: {x:number; z:number; remaining:number; through?:boolean} | null = null;
   giveAndGoTimer = 0;
   supportRun: import("../ai/OffBallRuns").SupportRun | null = null;
   runScan = 0;

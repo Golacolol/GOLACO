@@ -3,30 +3,52 @@ import type { Player } from "../players/Player";
 import type { Ball } from "../ball/Ball";
 import { motionCopy, stepBall } from "../ball/BallPhysics";
 import { bodyAlignment } from "../ball/BodyMechanics";
+import { offsideDepthM } from "../rules/Offside";
 import { passingLaneQuality, throughBallAim, throughWindow } from "./PassingAI";
 
 
 /** Reassess a moving runner at the actual release rather than committing
  * to the passing choice from the previous scan. */
-export function penetrationTarget(p:Player,team:Player[],them:Player[],ballX:number,age:number,pressure:number) {
+export function penetrationTarget(p:Player,team:Player[],them:Player[],ballX:number,age:number,pressure:number,centralOnly=false) {
   const depth=p.x*p.attackSign;
   const vision=stat01(p.attrs.vision);
-  if (depth<5 || depth>35 || Math.abs(p.z)>17 || p.isGK || pressure>.7 ||
+  if (depth<5 || depth>39 || Math.abs(p.z)>19 || p.isGK || pressure>.7 ||
       p.firstTouchTimer>.09 || p.kickTimer || p.stumble || p.skillMove) return;
   // A passer facing a sprint through the inside channel can play
   // earlier, subject to the same lane, offside and keeper checks.
+  const wide=depth>35 || Math.abs(p.z)>17;
   let best=.54-.22*vision, target:Player|undefined;
   for(const q of team) {
     if (q===p || q.sentOff || q.isGK || q.getUpTimer || q.slideRecoverTimer ||
         Math.abs(q.z)>14 || q.x*p.attackSign<23 || p.distTo(q.x,q.z)>25) continue;
     const aim=throughBallAim(p,q,them);
+    if (centralOnly && (aim.x*p.attackSign<=36 || Math.abs(aim.z)>=7 || q.vx*p.attackSign<=3)) continue;
     const run=clamp((q.vx*p.attackSign-2)/4,0,1);
     const facing=clamp(bodyAlignment(p.facing,aim.x-p.x,aim.z-p.z),0,1);
     // Anticipate a sprint about to cross the line. A stationary target
     // still needs the full scan, and throughWindow checks offside at release.
     const early=.13*run*vision*facing;
     if (age<.45-.33*vision-early) continue;
-    const score=throughWindow(p,q,them,ballX,aim)*(1+.24*run*vision*facing);
+    // Reward a diagonal into scoring range only after the actual
+    // release lane, keeper clearance and offside checks are satisfied.
+    const central=aim.x*p.attackSign>36 && Math.abs(aim.z)<7 && Math.abs(aim.z)<Math.abs(q.z)
+      ? .32*run*facing*vision : 0;
+    let window=wide ? 0 : throughWindow(p,q,them,ballX,aim);
+    // A defender on the far side can keep a runner onside without
+    // covering the pocket. Play into it only if the runner can arrive
+    // facing goal and neither the pass nor the first touch is screened.
+    if (!window && depth>21 && aim.x*p.attackSign>36 && Math.abs(aim.z)<7 &&
+        Math.abs(p.z)>5 && Math.abs(p.z)-Math.abs(aim.z)>3 && facing>.65 &&
+        (aim.x-p.x)*p.attackSign>3 && q.vx*p.attackSign>3 && q.energy.value>.25 &&
+        !q.prone && !q.sliding && !q.stumble && offsideDepthM(q,ballX,them)<=0 &&
+        bodyAlignment(q.facing,aim.x-q.x,aim.z-q.z)>.6) {
+      const time=clamp(p.distTo(aim.x,aim.z)/15,.25,.85);
+      const lane=passingLaneQuality(p,aim.x,aim.z,them,time);
+      if (lane>.62 && !them.some(o=>!o.sentOff &&
+          Math.hypot(o.x+time*o.vx-aim.x,o.z+time*o.vz-aim.z)<(o.isGK?4.5:2.1)))
+        window=lane*facing*(.5+.5*vision);
+    }
+    const score=window*(1+.24*run*vision*facing+central);
     if (score<=best || Math.abs(aim.z)>13 || (aim.x-q.x)*p.attackSign<2 ||
         them.some(k=>k.isGK && !k.sentOff && k.distTo(aim.x,aim.z)<4.5)) continue;
     target=q;

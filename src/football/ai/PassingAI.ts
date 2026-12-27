@@ -532,10 +532,14 @@ export function throughBallAim(
     const cushion = Math.min(lead, Math.max(0, (keeper.x - mate.x) * fwd - 4.5-rush));
     x = mate.x + fwd * cushion;
   }
-  const lane=staged ? run.z : mate.desiredZ || mate.z;
+  // A committed inward run can supersede the original channel call.
+  // Follow the current stride, including a destination on the centre line.
+  const inward=breaking && x*fwd>36 && Math.abs(mate.desiredZ)<7 && Math.abs(mate.z)>4 &&
+    mate.vz*Math.sign(mate.z)<-1.5 && Math.abs(mate.desiredZ)<Math.abs(mate.z)-1;
+  const lane=inward ? mate.desiredZ : staged ? run.z : mate.desiredZ || mate.z;
   // A runner travelling parallel to the line will turn into the gap on release.
-  const z = mate.z + mate.vz*horizon*(staged ? .38 : .72) +
-    clamp(lane-mate.z,-5,5)*(staged ? .48 : .28);
+  const z = inward ? mate.z+Math.sign(mate.vz)*Math.min(Math.abs(lane-mate.z),Math.abs(mate.vz)*horizon+.6*read) :
+    mate.z + mate.vz*horizon*(staged ? .38 : .72) + clamp(lane-mate.z,-5,5)*(staged ? .48 : .28);
   return { x: clamp(x, -HALF_LENGTH + 2, HALF_LENGTH - 2), z: clampInboundZ(z, 2.5) };
 }
 
@@ -545,7 +549,11 @@ export function throughWindow(passer:Player, runner:Player, opponents:Player[], 
     aim=throughBallAim(passer,runner,opponents)) {
   const dir=passer.attackSign;
   const gap=Math.max(0,ballX*dir,offsideLineX(opponents,dir)*dir)-runner.x*dir;
-  if (gap< -1e-6 || gap>5 || (runner.x-passer.x)*dir<5 || (aim.x-runner.x)*dir<gap+1 ||
+  // A short diagonal can split a retreating line without five metres
+  // of vertical separation. Still require a real lead beyond the line.
+  const split=aim.x*dir>36 && Math.abs(aim.z)<7 && runner.vx*dir>3 &&
+    Math.abs(passer.z-runner.z)>3 && passer.distTo(runner.x,runner.z)>5;
+  if (gap< -1e-6 || gap>(split?7:5) || (runner.x-passer.x)*dir<(split?2:5) || (aim.x-runner.x)*dir<gap+1 ||
       runner.stumble>0 || runner.prone || runner.sliding || runner.energy.value<.18) return 0;
   const run=runner.supportRun;
   const staged=run?.carrierId===passer.id && run.kind!=="check" && !run.delay;

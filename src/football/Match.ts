@@ -1,5 +1,5 @@
 import { bylineTarget, penetrationTarget, flightContact, redirectChance, redirectPace, redirectReach } from "./ai/ChanceCreation";
-import { placedCurl, driveWindow, shootingWindow, finishHeight, finishChoice, finishingPoise, reboundFinish, sellFinish } from "./ai/Finishing";
+import { finishFollowThrough, placedCurl, driveWindow, shootingWindow, finishHeight, finishChoice, finishingPoise, reboundFinish, sellFinish } from "./ai/Finishing";
 import { matchdaySquad } from "../data/MatchdaySquads";
 import { flankOutlet, wideCarry, wideRelease, crossingWindow, takeOn, wingExit, wingZone } from "./ai/WingPlay";
 import { diagonalAim, switchOption } from "./ai/SwitchPlay";
@@ -7,7 +7,7 @@ import { buildUpDelay, centralMidfielder, midfieldDwell } from "./ai/Midfield";
 import { pressExit } from "./ai/BuildUp";
 import { breakAim, counterOutlet, distributionBall, distributionRead, releaseQuality, releaseTime, throwRange, type ReleaseKind } from "./ai/KeeperDistribution";
 import { claimBallHeight } from "./ai/KeeperCross";
-import { boxMeeting, boxTargetScore, crossDelivery } from "./ai/BoxMovement";
+import { cutbackRunner, boxMeeting, boxTargetScore, crossDelivery } from "./ai/BoxMovement";
 import { wantsShield } from "./players/Shield";
 import { advanceSkill, startSkill } from "./players/SkillMove";
 import { bodyReadSince, bodyTurn, cushionPass, dropToFeet, readBodyPass, receiveBodyDrop, type BodyTouch } from "./ball/BodyControl";
@@ -201,6 +201,7 @@ import {
   isThroughOnGoal,
   resolveLooseBallSlide,
   resolveTackle,
+  risksTrip,
   shouldAiSlideTackle,
   slideAimDir,
   slideTimingQuality,
@@ -3580,8 +3581,9 @@ export class Match {
       ? boxCarry(passer, this.opponentsOf(passer), this.possessionTime) : null;
     if (openRun) {
       // Extend the steering vector beyond the next touch to avoid braking.
-      passer.runTargetX = passer.x + (openRun.x - passer.x) * 1.6;
-      passer.runTargetZ = passer.z + (openRun.z - passer.z) * 1.6;
+      const reach=Math.abs(openRun.x-passer.x)<3 ? 1 : 1.6;
+      passer.runTargetX = passer.x + (openRun.x - passer.x) * reach;
+      passer.runTargetZ = passer.z + (openRun.z - passer.z) * reach;
     }
     if (duel) {
       if (!openRun || !duel.carry) {
@@ -3617,7 +3619,15 @@ export class Match {
     const aiCadence = (readyShot && goalDepth<17) || (inBoxEarly && (gkCloseEarly || this.possessionTime >= boxDeadlineEarly))
       ? .1 : reactionDelay(passer,this.pressure,prepared) + (building ? .02 : 0);
     const delay = this.autoplay || passer.side === this.userSide ? 1 : this.decisionDelay;
-    if (this.aiAct < aiCadence * delay) return;
+    // Recheck an onside runner before the normal decision interval
+    // expires. Only skip the wait when a clear central pass is available.
+    const earlySplit=this.aiAct<aiCadence*delay && this.aiAct>=.1*delay && !duel && !readyShot &&
+      goalDepth>16.5 && goalDepth<30 && this.ball.y<.7 && !this.combination &&
+      (decision.action==="RUN" || decision.action==="HOLD" || decision.action==="PASS") &&
+      (this.state===FootballState.AUTOPLAY || this.state===FootballState.PLAYING)
+      ? penetrationTarget(passer,this.teamOf(passer).players,this.opponentsOf(passer),
+          this.ball.x,this.possessionTime,this.pressure,true) : undefined;
+    if (!earlySplit && this.aiAct < aiCadence * delay) return;
     this.aiAct = 0;
     passer.switchTarget = undefined;
     let action = decision.action;
@@ -3659,7 +3669,7 @@ export class Match {
     if (!duel && !readyShot && !quickReturn && this.ball.y<.7 &&
         (action==="RUN" || action==="HOLD" || action==="PASS" || action==="LONG_SHOT") &&
         (this.state===FootballState.AUTOPLAY || this.state===FootballState.PLAYING)) {
-      const runner=penetrationTarget(passer,this.teamOf(passer).players,this.opponentsOf(passer),
+      const runner=earlySplit ?? penetrationTarget(passer,this.teamOf(passer).players,this.opponentsOf(passer),
         this.ball.x,this.possessionTime,this.pressure);
       if (runner) {
         const kick=new InputIntent();
@@ -3671,6 +3681,18 @@ export class Match {
         this.executePass(passer,runner,kick,"through",dir);
         return;
       }
+    }
+    // Preserve the through ball and quick return above. If the next
+    // touch crosses the area line, prefer it to recycling backwards.
+    if (openRun && !quickReturn && !readyShot && !duel && goalDepth>16.5 &&
+        (goalX-openRun.x)*attackDir<16.5 && Math.abs(passer.z)<10 &&
+        passer.vx*attackDir>2 && this.pressure<.35 && this.possessionTime<2.4 &&
+        this.ball.y<.65 && passer.firstTouchTimer<.1 && !passer.stumble &&
+        (action==="RUN" || action==="HOLD" || (action==="PASS" && passTarget &&
+          (passTarget.x-passer.x)*attackDir<=0)) &&
+        (this.state===FootballState.PLAYING || this.state===FootballState.AUTOPLAY)) {
+      this.lastDecision={...decision,action:"RUN",passTarget:null};
+      return;
     }
     // Once a penetrating pass has been ruled out, assess a drive
     // before automatically recycling the ball to the flank.
@@ -3968,7 +3990,13 @@ export class Match {
       (isStriker(passer) || (shooting && inBox && !clearChance.laneClear && visible===undefined)) && !wideDelivery && distGoal<23 && distGoal>4 &&
       this.possessionTime > .38-.22*stat01(passer.attrs.vision) &&
       (!clearChance.laneClear || gkClose || Math.abs(passer.z)>3 || this.pressure>.48);
-    if ((wideDelivery || split || square) && passer.firstTouchTimer < .1) {
+    // Keep a clean central shot against a set keeper. A committed
+    // keeper can still leave a better tap-in for the second runner.
+    const cleanFinish=shooting && inBox && !duel && !gkClose && distGoal<=14 &&
+      Math.abs(passer.z)<=7 && clearChance.laneClear && this.pressure<.35 &&
+      this.ball.y<.65 && passer.firstTouchTimer<.1 && !passer.bodyTouch &&
+      bodyAlignment(passer.facing,goalX-passer.x,-passer.z)>.85;
+    if (!cleanFinish && (wideDelivery || split || square) && passer.firstTouchTimer < .1) {
       const opponents = this.opponentsOf(passer);
       const line = offsideLineX(opponents.filter(o => !o.sentOff), attackDir) * attackDir;
       const limit = Math.max(this.ball.x * attackDir, line);
@@ -4033,7 +4061,7 @@ export class Match {
     // Keep urgent finishes when the keeper commits or a defender closes.
     const canAdvance=openRun && distGoal>=22 && this.pressure<.32 &&
       this.possessionTime<2.4 && this.clock.elapsed<this.clock.duration*.96;
-    if ((!distantDrive || canAdvance) && !duel && !takeOpening && shooting && !boxPass && openRun &&
+    if (!cleanFinish && (!distantDrive || canAdvance) && !duel && !takeOpening && shooting && !boxPass && openRun &&
         (!readyShot || (distGoal>15 && !gkClose && !boxMustFinish && this.pressure<.3 &&
           !clearChance.gkExposed && this.possessionTime<1.65))) action = "RUN";
     // Bypass normal receive patience only once the first touch is planted.
@@ -4064,6 +4092,7 @@ export class Match {
     this.lastDecision = { ...decision, action, passTarget, passType: diagonal ? "long" : exit ? (exit.long ? "long" : "short") : decision.passType };
     const gk = this.opponentsOf(passer).find((p) => p.isGK);
     const aiAim = aiShotAimIntent({
+      cleanFinish,
       shooterX: this.ball.x,
       shooterZ: this.ball.z,
       goalX,
@@ -4535,7 +4564,7 @@ export class Match {
       target.x*passer.attackSign>27;
     const cross=wideService && delivery==="cross";
     const cutback=target!==null && wideService && delivery==="short" && passer.x*passer.attackSign>35 &&
-      (passer.x-target.x)*passer.attackSign>=0 && Math.abs(target.z)<7 && distance<22;
+      (passer.x-target.x)*passer.attackSign>=0 && distance<22 && cutbackRunner(passer,target);
     const service=cross && target ? crossDelivery(passer,target,this.opponentsOf(passer),press,
       Math.random(),!this.autoplay && passer===this.controlled) : undefined;
     const driven=service?.style==="driven";
@@ -4765,7 +4794,7 @@ export class Match {
     if (this.combination?.anticipation) this.stats.familiarRuns++;
     passer.followPass = !openingKick && target && !target.isGK && !passer.isGK &&
       (target.x-passer.x)*passer.attackSign > 1 && delivery !== "cross"
-      ? {x:passer.x, z:passer.z, remaining:2.25} : null;
+      ? {x:passer.x, z:passer.z, remaining:2.25, through:passType==="through"} : null;
     passer.giveAndGoTimer = this.combination ? RUN_WINDOW : returnDist >= 10 ? 1.55 : 0.35;
     this.longPassLanding = {x:destX,z:destZ};
     if (cross) this.longPassLanding.cross=true;
@@ -4892,6 +4921,9 @@ export class Match {
       result.dx *= accuracy;
       result.dy *= accuracy;
     }
+    // Ordinary AI shots derive speed from the swing, not the charge meter.
+    if (!manual && !release && !isHeader && (finish==="place" || finish==="normal" || finish==="drive"))
+      result.power+=finishFollowThrough(passer,this.ball,keeper,aim.x,alignment,shotPressure);
     if (contact && release?.kind === "clean" && !intent.creativeShot) {
       // Redirect a square pass low, using the pace already on the ball.
       // Preserve explicit aiming and the original power window.
@@ -5169,6 +5201,11 @@ export class Match {
     const aim = slideLine(defender,wanted,stance);
     // AI stays upright when the predicted ball path lies outside the slide.
     if (!timed && (aim.x*wanted.x+aim.z*wanted.z<0 || Math.abs(aim.x*wanted.z-aim.z*wanted.x)*dist>.65)) return;
+    // Prefer staying upright to sliding through a shielding leg in the area.
+    // Manual challenges and loose-ball interceptions retain their own timing.
+    const carrier=this.possessing;
+    if (!timed && carrier && inPenaltyArea(carrier.x,carrier.z,defender.side,this.endsFlipped) &&
+        risksTrip(defender,carrier,this.ball,aim)) return;
     defender.plant = undefined;
     defender.slideReadiness = stance.ready;
     defender.slideRecoveryScale = stance.recovery;
@@ -6025,8 +6062,13 @@ export class Match {
     // command cannot instantly rotate a player who is facing the passer.
     const prepare = kick && target.distTo(this.ball.x, this.ball.z) <
       1.1 + .46 * Math.hypot(this.ball.vx, this.ball.vz);
+    // Give a runner meeting a fast low square ball time to turn the
+    // hips before contact. The contest and boot reach still decide it.
+    const squareBall=this.longPassLanding?.fromZ!==undefined && !this.longPassLanding.cross &&
+      this.ball.y<.67 && Math.abs(this.ball.vz)>6 && Math.abs(target.z)<7;
+    const turnDistance=squareBall ? clamp(.55*Math.hypot(this.ball.vx,this.ball.vz),6,9) : 6;
     const openBody=this.canRedirect(target) && (this.autoplay || target.side!==this.userSide) &&
-      target.distTo(target.oppGoalX(),0)<18 && target.distTo(this.ball.x,this.ball.z)<6;
+      target.distTo(target.oppGoalX(),0)<18 && target.distTo(this.ball.x,this.ball.z)<turnDistance;
     const aim = openBody ? {x:target.oppGoalX()-target.x,z:-target.z-.3*this.ball.vz} : prepare && kick ? kick.shoot
       ? { x: target.oppGoalX() - target.x, z: finishAim(kick, this.invertShotY).x - target.z }
       : this.aimDir(kick, target) : null;

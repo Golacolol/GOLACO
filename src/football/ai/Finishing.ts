@@ -154,7 +154,12 @@ export function shootingWindow(p:Player,opponents:Player[],age:number,pressure:n
   if (d>23 || d<5 || Math.abs(p.z)>Math.min(9,d*.68) || p.isGK || p.prone ||
       p.skillMove || p.stumble || p.firstTouchTimer>.1 || p.kickTimer>0 || p.bodyTouch) return false;
   const skill=stat01(.45*(d>18?p.attrs.longShots:p.attrs.finishing)+.3*p.attrs.composure+.25*p.attrs.shooting);
-  if (d>16+8*skill || pressure>.32+.32*skill || age<.64-.4*skill ||
+  // A runner facing goal can prepare the strike on the way in.
+  // Keep the normal plant, pressure and projected blocking checks.
+  const stride=d<=14 && Math.abs(p.z)<=7 && pressure<.35 && p.vx*p.attackSign>2 &&
+    bodyAlignment(p.facing,dx,-p.z)>.9;
+  const preparation=.64-.4*skill-(stride ? .16*skill : 0);
+  if (d>16+8*skill || pressure>.32+.32*skill || age<preparation ||
       bodyAlignment(p.facing,dx,-p.z)<.94-.17*skill) return false;
   for (const q of opponents) {
     if (q.isGK || q.sentOff) continue;
@@ -209,4 +214,19 @@ export function finishHeight(p:Player,b:Ball,k:Player,aim:number,pressure:number
     return .52+.39*control;
   if (separation>1.2 && control>.58 && a.shotPower>=a.finishing && depth>10)
     return .32+.34*control;
+}
+
+/** Retain momentum on a central finish when the projected line
+ * clears a set keeper. Leave close pokes and contested contacts alone. */
+export function finishFollowThrough(p:Player,b:Ball,k:Player,targetZ:number,alignment:number,pressure:number) {
+  const dx=p.oppGoalX()-b.x;
+  const range=Math.hypot(dx,b.z);
+  if (range<8 || range>14 || Math.abs(b.z)>7 || b.y>.55 || Math.abs(targetZ)<2.2 ||
+      alignment<.76 || pressure>.45 || k.keeperGrounded || k.sentOff ||
+      Math.abs(k.vz)>1.5 || Math.abs(k.vx)>1.6) return 0;
+  const t=(k.x-b.x)/dx;
+  if (t<.5 || t>=1) return 0;
+  const space=Math.abs(b.z+(targetZ-b.z)*t-k.z-k.vz*Math.min(.22,t*range/23));
+  const technique=stat01(.5*p.attrs.shotPower+.3*p.attrs.finishing+.2*p.attrs.composure);
+  return 3.5*clamp((space-1)/.95,0,1)*technique*alignment*(1-pressure)*p.energy.value;
 }

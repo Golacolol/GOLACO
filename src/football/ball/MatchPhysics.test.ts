@@ -80,3 +80,10 @@ it("finds an open net, avoids a covering leg and lifts over a grounded keeper", 
     expect(aiShotAimIntent({...open,gkX:50*dir,keeperDown:true}).aimY).toBeGreaterThan(.2);
   }
 });
+
+it.each([-1,1])("checks both outer corners against a set keeper attacking in direction %i",dir=>{
+  const shot={cleanFinish:true,shooterX:40*dir,shooterZ:0,goalX:52.5*dir,gkX:50*dir,gkZ:.15};
+  expect(aiShotAimIntent(shot).aimX).toBeCloseTo(-3.1/3.15);
+  const cover={x:46.25*dir,z:-1.55,vx:0,vz:0,isGK:false,sentOff:false};
+  expect(aiShotAimIntent({...shot,blockers:[cover]}).aimX).toBeCloseTo(3.1/3.15);
+});

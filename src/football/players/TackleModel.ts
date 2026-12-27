@@ -296,6 +296,28 @@ export function slideAimDir(
   return normalize2(dx, dz);
 }
 
+/** Check the actual line after the defender has turned. A carrier
+ * can step across the slide before the boot reaches the next touch. */
+export function risksTrip(defender:Player,carrier:Player,ball:{x:number;z:number},aim:{x:number;z:number}) {
+  const dx=carrier.x-defender.x, dz=carrier.z-defender.z;
+  const vx=aim.x*SLIDE_SPEED-carrier.vx, vz=aim.z*SLIDE_SPEED-carrier.vz;
+  const speed2=vx*vx+vz*vz;
+  const closing=dx*vx+dz*vz;
+  if (closing<=0 || speed2<16) return false;
+  // First contact with the carrier's body, using the live collision radius.
+  const discriminant=closing*closing-speed2*(dx*dx+dz*dz-.84*.84);
+  if (discriminant<0) return false;
+  const t=Math.max(0,(closing-Math.sqrt(discriminant))/speed2);
+  if (t>.16) return false;
+  const bx=ball.x-defender.x-t*vx, bz=ball.z-defender.z-t*vz;
+  // Less alert defenders can misread a marginal touch. An exposed
+  // ball between the players remains a legitimate target.
+  const a=defender.attrs;
+  const read=stat01(.55*(a.defensiveAwareness??a.defending)+.45*(a.reactions??a.defending));
+  const margin=.48*(1-read);
+  return Math.hypot(bx,bz)>1.05+margin && bx*aim.x+bz*aim.z>0;
+}
+
 export interface AiSlideDecision {
   attempt: boolean;
   /** Prefer sliding at the loose ball rather than the carrier. */

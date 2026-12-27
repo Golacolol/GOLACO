@@ -91,6 +91,7 @@ export function aiShotAimIntent(opts: {
   blockers?: ReadonlyArray<{ x:number; z:number; vx:number; vz:number; isGK:boolean; sentOff:boolean }>;
   longShot?: boolean;
   powerBias?: number;
+  cleanFinish?: boolean;
   /** A positive value favours an early, straight instep finish. */
   directness?: number;
   /** Shooter facing (rad). When set, alignment uses real hips vs goal, not geometry guess. */
@@ -126,7 +127,13 @@ export function aiShotAimIntent(opts: {
     const meetX=opts.gkX-Math.sign(depth)*rush*clamp((opts.gkX-opts.shooterX)*Math.sign(depth)/(22+rush),0,.28);
     const fraction = (meetX - opts.shooterX) / depth;
     let best = -Infinity;
-    for (const target of [aimX * 3.15, -2.72, -1.42, 0, 1.42, 2.72]) {
+    // Against a set keeper consider the outer corners too. Score the
+    // whole path to each post before committing to a tighter margin.
+    const setKeeper=opts.cleanFinish && !opts.keeperDown && fraction>.55 && fraction<=1 && rush<1.6 &&
+      Math.abs(opts.gkVz??0)<1.5 && Math.abs(gkZ)<2.7 && dist<=16;
+    const targets=[aimX * 3.15, -2.72, -1.42, 0, 1.42, 2.72];
+    if (setKeeper) targets.push(-3.1,3.1);
+    for (const target of targets) {
       let quality = -.13 * Math.abs(target) - .05 * Math.abs(target - opts.shooterZ);
       const gap = (x:number,z:number,vz:number) => {
         const t = (x - opts.shooterX) / depth;
@@ -135,7 +142,7 @@ export function aiShotAimIntent(opts: {
       };
       if (fraction > 0 && fraction <= 1.03) {
         const clearance=gap(meetX,gkZ,opts.gkVz ?? 0);
-        quality += Math.min(2.65,clearance);
+        quality += Math.min(setKeeper ? 3 : 2.65,clearance);
         // A keeper drifting across goal can leave the short side open.
         // Reward the shorter flight only if there is room past the gloves.
         if (!opts.keeperDown && dist<15 && Math.abs(opts.shooterZ)>2.5 &&

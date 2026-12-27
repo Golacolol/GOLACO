@@ -3,7 +3,7 @@ import { farSideOffer } from "./SwitchPlay";
 import { midfieldPocket } from "./Midfield";
 import { buildUpShape, openBody } from "./BuildUp";
 import { organiseLine } from "./BackLine";
-import { boxApproach, centralSupport } from "./BoxMovement";
+import { followThroughBall, boxApproach, centralSupport, secondWave } from "./BoxMovement";
 import { pressingArc, recoveryLane, regainOutletRun, transitionRead, turnoverPress } from "./Transition";
 import { readDummy } from "../players/SkillMove";
 import { watchBall } from "../players/DefensiveFootwork";
@@ -382,6 +382,12 @@ export function updateTeamAI(
           recovery.z+lateral*(attacking ? 3.35 : 2.5),.65);
         if (goalCover && Math.hypot(spot.x-screenX,spot.z-screenZ)<1.8) continue;
       }
+      // A wide parry is a new cutback opportunity. Cover the central
+      // return behind the first player instead of chasing the same spill.
+      if (followInside && ball.parriedBy && Math.abs(recovery.z)>10 && recovery.vz*recovery.z>0) {
+        const z=Math.sign(recovery.z)*Math.min(5,Math.abs(recovery.z)-3.5);
+        spot=pitchClamp(attackSign*clamp(recovery.x*attackSign-3,38,43),z);
+      }
       if (Math.hypot(spot.x-recovery.x,spot.z-recovery.z)<3) continue;
       const distance=q.distTo(spot.x,spot.z);
       const momentum=((spot.x-q.x)*q.vx+(spot.z-q.z)*q.vz)/Math.max(.1,distance);
@@ -498,6 +504,15 @@ export function updateTeamAI(
         q.x*attackSign>17 && classifyFootballRole(q)==="CM")
       .sort((a,b)=>nearLane(a)-nearLane(b))[0] : undefined;
   const supportRunner=eight && (!opposite || nearLane(eight)+4<nearLane(opposite)) ? eight : opposite;
+  // Leave the pivot behind. Commit only one central midfielder and
+  // only when both forward runs are occupied by non-midfielders.
+  const wave=inside && width<.35 && ball.x*attackSign>36 && leadingRunner && supportRunner &&
+    Math.max(leadingRunner.x*attackSign,supportRunner.x*attackSign)>34 &&
+    classifyFootballRole(supportRunner)!=="CM" && classifyFootballRole(leadingRunner)!=="AM" &&
+    classifyFootballRole(supportRunner)!=="AM"
+    ? us.filter(q=>q!==onBall && canCover(q) && !q.giveAndGoTimer && !q.stumble && q.energy.value>.32 &&
+        q.x*attackSign>18 && Math.abs(q.z)<17 && ["AM","CM"].includes(classifyFootballRole(q)))
+      .sort((a,b)=>a.distTo(37*attackSign,0)-b.distTo(37*attackSign,0))[0] : undefined;
   // Allocate each lane once, including when a lone forward is carrying.
   const nearRunner=wideAttack ? runners.find(q=>classifyFootballRole(q)==="CF") ??
     runners.find(q=>q.z*ball.z>=0) ?? runners[0] : undefined;
@@ -1100,8 +1115,12 @@ export function updateTeamAI(
       if (lane && onBall) {
         // Start while the winger is advancing, before the first crossing window.
         const anticipation=stat01(p.attrs.attackingAwareness??p.attrs.vision);
-        const weight=clamp((ball.x*attackSign-18+5*anticipation)/10,0,1)*width;
         const approach=boxApproach(p,onBall,lane,legalDepth,them);
+        // Once the near runner commits, avoid pulling them back towards
+        // their formation anchor as the winger cuts into the channel.
+        const commit=lane==="near" && approach.burst && ball.x*attackSign>30 &&
+          width>.55 && onBall.vx*attackSign>2 && approach.x*attackSign>36;
+        const weight=commit ? 1 : clamp((ball.x*attackSign-18+5*anticipation)/10,0,1)*width;
         target.x+=(approach.x-target.x)*weight;
         target.z+=(approach.z-target.z)*weight;
         // Keep the far runner travelling while the winger looks down at
@@ -1114,7 +1133,7 @@ export function updateTeamAI(
     }
     if (onBall && (p===leadingRunner || p===supportRunner) && !breakForward && !thirdRun && !p.giveAndGoTimer) {
       const late=p===supportRunner;
-      const support=centralSupport(p,onBall,late ? -shoulder : shoulder,late,legalDepth);
+      const support=centralSupport(p,onBall,late ? -shoulder : shoulder,late,legalDepth,them);
       // As the winger moves between the two systems, keep one runner
       // committed instead of blending back towards the formation anchor.
       const priority=ball.x*attackSign>26 && support.burst && !late;
@@ -1127,6 +1146,12 @@ export function updateTeamAI(
         boxLane=true;
         boxRun=support.burst;
       }
+    }
+    if (p===wave && onBall && leadingRunner && supportRunner && !breakForward && !thirdRun) {
+      const arrival=secondWave(p,onBall,leadingRunner,supportRunner,legalDepth,them);
+      target={x:arrival.x,z:arrival.z};
+      boxLane=true;
+      boxRun=arrival.burst;
     }
     if (p===arriving && intended && !breakForward && !thirdRun) {
       const read=stat01(p.attrs.attackingAwareness??p.attrs.vision);
@@ -1147,6 +1172,15 @@ export function updateTeamAI(
     // Trail a progressive pass in a separate lane while the receiver turns.
     // Leave the holding midfielder and centre-backs behind the play.
     const follow = p.followPass;
+    if (follow?.through && onBall && inside && !boxLane && !breakForward && !thirdRun &&
+        !["CB","DM","GK","FB"].includes(classifyFootballRole(p))) {
+      const returnRun=followThroughBall(p,onBall,legalDepth,us);
+      if (returnRun) {
+        target={x:returnRun.x,z:returnRun.z};
+        boxRun=returnRun.burst;
+        boxLane=true;
+      }
+    }
     const joining = follow && p !== trailer && !breakForward && !thirdRun && !boxLane && !defending && !p.hasBall &&
       !["CB","DM","GK"].includes(classifyFootballRole(p)) && p.energy.value > .2;
     if (joining) {
@@ -1311,9 +1345,11 @@ export function updateTeamAI(
     const energyOk = p.energy.value > 0.26;
     // Overlaps keep sprinting on fumes — arriving late is why final-third share stayed low.
     const overlapEnergyOk = dropRole === "FB" ? p.energy.value > 0.06 : p.energy.value > 0.12;
+    const crossingLine=boxRun && p.x*attackSign<36 && target.x*attackSign>36.5 &&
+      onBall && onBall.x*attackSign>36 && p.vx*attackSign>1;
     const wantSprint =
       (energyOk &&
-        (((run || boxRun || breakForward || thirdRun || joining) && dist > (boxRun ? 2.6 : 4) && (target.x - p.x) * attackSign > 0) ||
+        (((run || boxRun || breakForward || thirdRun || joining) && dist > (crossingLine ? 1.25 : boxRun ? 2.6 : 4) && (target.x - p.x) * attackSign > 0) ||
           (boxMark && dist>3.8-1.4*boxMark.ready) || (showing && dist>9-4*offer.read) || urgent || (recovering && dist > 3) || (mark && dist > 4.5) ||
           (far && defending) ||
           wideDrop ||

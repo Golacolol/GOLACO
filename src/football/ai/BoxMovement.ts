@@ -22,7 +22,10 @@ export function boxApproach(p:Player,wing:Player,lane:BoxLane,line:number,marker
     -.16*(1-p.energy.value)-.12*(p.plant?.load??0),0,1);
   const advance=wing.x*dir;
   const late=lane==="late";
-  const release=late ? clamp((advance-29+4*timing)/10,0,1) : clamp((advance-23)/12+cue*.24,0,1);
+  // A deep trailer has farther to travel. Start closing the distance
+  // while the winger is still driving, then check behind the forwards.
+  const catchUp=clamp((advance-p.x*dir-3)/8,0,1)*clamp(wing.vx*dir/6,0,1)*clamp((advance-36)/2,0,1);
+  const release=late ? clamp((advance-29+4*timing+4*catchUp*read)/10,0,1) : clamp((advance-23)/12+cue*.24,0,1);
   // Check away from the near post until the winger is ready. The far
   // runner holds width a beat longer and the trailer arrives behind them.
   const byline=clamp((advance-40)/9,0,1);
@@ -31,7 +34,10 @@ export function boxApproach(p:Player,wing:Player,lane:BoxLane,line:number,marker
   const depth=late ? 33+release*(5+3*timing)-byline*.8 :
     lane==="near" ? 44.5+2.5*commit : lane==="far" ? 43+2.6*commit*release : 42-2.6*byline;
   const buffer=.42+clamp(p.vx*dir,0,8)*(.29-.2*timing)+(1-read)*.8;
-  const x=dir*Math.min(line-buffer,depth-(1-release)*(late?0:4)-(1-cue)*1.65);
+  // Brake for relative speed when following a ball beyond the defence.
+  const following=advance>36 && line<=advance+1 && wing.vx*dir>2;
+  const margin=following ? .55+.22*Math.max(0,(p.vx-wing.vx)*dir)+(1-read)*.45 : buffer;
+  const x=dir*Math.min(line-margin,depth-(1-release)*(late?0:4)-(1-cue)*1.65);
   let z=side*(late ? -1.1 : lane==="near" ? 1.7+2.4*commit :
     lane==="far" ? -7.3+2*commit*release : -.6+1.6*byline);
   // The trailer can check towards the ball or drift behind a screening midfielder.
@@ -89,6 +95,13 @@ export function boxMeeting(wing:Player,p:Player,cross:boolean,flight?:number) {
   const x=p.x+check*shift(p.vx,p.desiredX-p.x);
   const z=p.z+check*shift(p.vz,p.desiredZ-p.z);
   return {x:dir*Math.min(x*dir,HALF_LENGTH-(cross?3.2:4.2)),z,time};
+}
+
+/** Check the runner's position at contact for a delayed cutback. */
+export function cutbackRunner(wing:Player,p:Player,meet=boxMeeting(wing,p,false)) {
+  if (Math.abs(p.z)<7) return true;
+  return Math.abs(p.z)<10 && p.vz*Math.sign(p.z)<-2 && Math.abs(meet.z)<7 &&
+    meet.x*wing.attackSign>36 && (wing.x-meet.x)*wing.attackSign>1;
 }
 
 export function boxTargetScore(wing:Player,p:Player,opponents:Player[],cross:boolean) {
@@ -178,7 +191,7 @@ export function crossDelivery(wing:Player, runner:Player, opponents:Player[], pr
 
 /** Attack opposite shoulders during a central carry. Keep the middle free
  * for the carrier and stagger the second arrival for a square pass. */
-export function centralSupport(p:Player,carrier:Player,side:number,late:boolean,line:number) {
+export function centralSupport(p:Player,carrier:Player,side:number,late:boolean,line:number,markers:Player[]=[]) {
   const dir=carrier.attackSign;
   const read=awareness(p);
   const depth=carrier.x*dir;
@@ -200,11 +213,66 @@ export function centralSupport(p:Player,carrier:Player,side:number,late:boolean,
   // pass. Braking as if the ball were a static defender leaves the run behind.
   const trackingBall=line<=depth+1 && carrier.vx*dir>2 && depth>28;
   const margin=trackingBall ? .45+(1-read)*.6+Math.max(0,(p.vx-carrier.vx)*dir)*.22 : buffer;
-  const x=dir*Math.min(line-margin,aim);
+  // Stay closer to the offside line when there is room behind it.
+  // Only use that space when the carrier is driving towards the area.
+  const entering=!late && !trackingBall && depth>29 && depth<36 && line>36 &&
+    carrier.vx*dir>3 && p.x*dir<36 && p.vx*dir>2;
+  const x=dir*Math.min(line-(entering ? Math.max(.75,margin-drive) : margin),aim);
   // Check inside the cutback lane, staying clear of the dribbler.
   const narrow=clamp((depth-27)/10,0,1)*read;
   const lane=side*((late?7-arrive:5)-1.65*narrow)+.32*carrier.z;
-  const z=side*Math.max(side*lane,side*carrier.z+3.2);
+  // Bend the leading run towards the penalty spot when the carrier
+  // occupies the opposite channel. Keep the return lane for the trailer.
+  const diagonal=!late && side*carrier.z< -2 && side*p.z>6 && depth>28 && line>35 &&
+    carrier.vx*dir>2 && p.vx*dir>2 && side*p.vz< -1 && p.x*dir>29 && !markers.some(q=>!q.sentOff &&
+      Math.hypot(q.x+.5*q.vx-x,q.z+.5*q.vz-2*side)<2.5);
+  const bend=diagonal ? clamp((line-32)/6,0,1)*read*1.8 : 0;
+  const z=side*Math.max(side*lane-Math.min(bend,Math.max(0,side*lane-1.5)),side*carrier.z+3.2);
+  // Finish the last stride into the area when the receiver checks
+  // their run. Keep the same onside target and energy limits.
+  const crossing=late && depth>36 && p.x*dir<36 && x*dir>36.5 && p.vx*dir>1;
   return {x,z,weight:ready,burst:ready>.48-.16*drive && p.energy.value>.3 &&
-    (x-p.x)*dir>(trackingBall ? 1 : 3) && (carrier.vx*dir>1 || depth>31 || (depth>23 && catchUp>.45))};
+    (x-p.x)*dir>(trackingBall || crossing ? 1 : 3) && (carrier.vx*dir>1 || depth>31 || (depth>23 && catchUp>.45))};
+}
+
+/** A third runner trails two forwards. Approach the edge first, then
+ * enter a free return lane behind the first wave as the carrier advances. */
+export function secondWave(p:Player,carrier:Player,first:Player,second:Player,line:number,markers:Player[]) {
+  const dir=carrier.attackSign;
+  const read=awareness(p);
+  const advance=carrier.x*dir;
+  const cue=clamp((advance-30+clamp(carrier.vx*dir,0,7)*.42*read)/7,0,1);
+  // A carrier who breaks the line can become the first wave. Match
+  // the moving offside line without racing beyond a stationary defence.
+  const front=Math.max(first.x*dir,second.x*dir,advance);
+  const following=advance>36 && line<=advance+1 && carrier.vx*dir>2;
+  const brake=following ? .7+.2*Math.max(0,(p.vx-carrier.vx)*dir) : 1+.18*Math.max(0,p.vx*dir);
+  const depth=Math.min(34+cue*(4+2*read),Math.max(33,front-2),line-brake);
+  const x=depth*dir;
+  // Compare pockets on either side of the screen at the next touch.
+  let best=-Infinity, z=0;
+  for (const lane of [0,-3.8,3.8,-7,7]) {
+    const t=clamp(p.distTo(x,lane)/7,.15,.6);
+    let space=5;
+    for (const q of markers) if (!q.sentOff && !q.isGK)
+      space=Math.min(space,Math.hypot(x-q.x-t*q.vx,lane-q.z-t*q.vz));
+    const gap=Math.min(...[first,second,carrier].map(q=>Math.hypot(x-q.x-t*q.vx,lane-q.z-t*q.vz)));
+    const score=space*read-1.8*Math.max(0,4-gap)-.13*Math.abs(lane)-.16*Math.abs(lane-p.z);
+    if (score>best) { best=score; z=lane; }
+  }
+  return {x,z,burst:(depth-p.x*dir)>2.5 && p.energy.value>.3 && (cue>.25 || depth-p.x*dir>6)};
+}
+
+/** Follow a through ball into a separate channel for a return pass.
+ * Leave a holding player behind and keep the receiving lane free. */
+export function followThroughBall(p:Player,carrier:Player,line:number,others:Player[]) {
+  const follow=p.followPass, dir=carrier.attackSign, depth=carrier.x*dir;
+  if (!follow?.through || depth<36 || Math.abs(carrier.z)>9 || p.x*dir<24 ||
+      p.x*dir>=36 || p.energy.value<.32 || p.stumble) return;
+  const x=dir*Math.min(40,depth-1.8,line-1);
+  const side=Math.sign(follow.z-carrier.z || p.z || dir);
+  const z=clamp(carrier.z+5*side,-8,8);
+  if (Math.abs(z-carrier.z)<3 || others.some(q=>q!==p && q!==carrier && !q.sentOff &&
+      Math.hypot(x-q.x-.4*q.vx,z-q.z-.4*q.vz)<3)) return;
+  return {x,z,burst:(x-p.x)*dir>1.5};
 }
