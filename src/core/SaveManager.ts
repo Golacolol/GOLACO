@@ -176,7 +176,7 @@ export const DEFAULT_SETTINGS: SavedSettings = {
   matchDuration: DEFAULT_MATCH_DURATION,
   cameraMode: "BROADCAST",
   openBirdView: false,
-  viewMode: "MEDIUM",
+  viewMode: "WIDE",
   trackMode: "DYNAMIC",
   cameraZoom: DEFAULT_CAMERA_ZOOM,
   cameraZoomVersion: 2,

@@ -1,3 +1,4 @@
+import { VIEW_ORDER } from "../football/camera/MatchCamera";
 import { cleanMenuTitle, MENU_TITLE_LIMIT } from "./GameTitle";
 import { matchOptionLabel } from "./MatchOptionLabel";
 import { isTableLayout, TABLE_FORMATS } from "../football/table/TableLayouts";
@@ -393,7 +394,7 @@ export class SettingsMenu {
           <p class="hint">Off shows club initials in team colours.</p>
           <label>Camera view
             <select id="view">
-              ${(["CLOSE", "MEDIUM", "WIDE", "BIRD", "BIRD_FAR", "PLAYER"] as const)
+              ${VIEW_ORDER
                 .map(
                   (g) =>
                     `<option value="${g}" ${settings.viewMode === g ? "selected" : ""}>${
@@ -444,7 +445,8 @@ export class SettingsMenu {
         ${teamVisualSection("Away HUD & pitch", "away", settings)}
         <section class="settings-section">
           <h3>Advertising boards</h3>
-          <p class="hint">Board text and colour around the pitch.</p>
+          <p class="hint">Unedited boards use each stadium’s colours and local messages. Custom boards appear at every ground.</p>
+          <label class="check"><input type="checkbox" data-ad-digital ${this.ads[0]?.digital !== false ? "checked" : ""} /> Rotate digital boards</label>
           <div class="ad-edit">
             ${this.ads
               .map(
@@ -600,6 +602,8 @@ export class SettingsMenu {
   }
 
   private captureAdsFromDom(): void {
+    const digital = this.contentRoot.querySelector<HTMLInputElement>("[data-ad-digital]");
+    if (digital) for (const ad of this.ads) ad.digital = digital.checked;
     this.contentRoot.querySelectorAll<HTMLInputElement>("[data-ad-label]").forEach((input) => {
       const i = Number(input.getAttribute("data-ad-label"));
       if (!this.ads[i]) return;

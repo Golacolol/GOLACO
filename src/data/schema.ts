@@ -275,6 +275,7 @@ export interface StadiumRecord {
 }
 
 export interface AdvertisingBoardRecord {
+  digital?: boolean;
   board: number;
   image?: string;
   label: string;

@@ -77,3 +77,16 @@ it("keeps a visiting allocation and faces each supporter towards the pitch", () 
     expect(crowd.sections.every(s=>s.mood==="idle")).toBe(true);
   } finally { crowd.dispose(); }
 });
+
+it("adds seats on wider rows without exceeding the allocated corner mesh",()=>{
+  const crowd = new Crowd([{id:"east",stand:"east",density:1,support:"HOME"}],1,0x007a3d,0x000088,"deluxe");
+  try {
+    for (const [i,corner] of deluxeCornerSpecs().entries()) {
+      const {fans,mesh} = crowd.sections[i+1];
+      const onRow = (row:number) => fans.filter(f=>Math.abs(f.y - (2.05 + row * corner.rowRise)) < .01);
+      expect(onRow(corner.rows-1).length).toBeGreaterThan(onRow(0).length);
+      expect(mesh.count).toBe(fans.length);
+      expect(mesh.count).toBeLessThanOrEqual(mesh.instanceMatrix.count);
+    }
+  } finally { crowd.dispose(); }
+});

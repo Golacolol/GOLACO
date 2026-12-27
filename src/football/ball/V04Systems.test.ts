@@ -64,13 +64,13 @@ describe("stuck-ball detector", () => {
 });
 
 describe("camera modes", () => {
-  it("cycles view CLOSE/MEDIUM/WIDE/BIRD/BIRD_FAR/PLAYER", () => {
+  it("cycles view WIDE/CLOSE/MEDIUM/BIRD/BIRD_FAR/PLAYER", () => {
     expect(nextView("CLOSE")).toBe("MEDIUM");
-    expect(nextView("MEDIUM")).toBe("WIDE");
-    expect(nextView("WIDE")).toBe("BIRD");
+    expect(nextView("MEDIUM")).toBe("BIRD");
+    expect(nextView("WIDE")).toBe("CLOSE");
     expect(nextView("BIRD")).toBe("BIRD_FAR");
     expect(nextView("BIRD_FAR")).toBe("PLAYER");
-    expect(nextView("PLAYER")).toBe("CLOSE");
+    expect(nextView("PLAYER")).toBe("WIDE");
   });
 
   it("cycles tracking BALL/PLAYER/DYNAMIC", () => {
@@ -80,7 +80,7 @@ describe("camera modes", () => {
   });
 
   it("persists view and track defaults separately", () => {
-    expect(DEFAULT_SETTINGS.viewMode).toBe("MEDIUM");
+    expect(DEFAULT_SETTINGS.viewMode).toBe("WIDE");
     expect(DEFAULT_SETTINGS.trackMode).toBe("DYNAMIC");
     expect(DEFAULT_SETTINGS.viewMode).not.toBe(DEFAULT_SETTINGS.trackMode as string);
     expect(DEFAULT_SETTINGS.homeHudRing).toBe(false);

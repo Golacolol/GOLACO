@@ -212,3 +212,20 @@ it("keeps team-wide rings independent of the HUD player and meter preferences",(
   menu.root.querySelector<HTMLInputElement>("#away-all-rings")!.click();
   expect(menu.read()).toMatchObject({homeAllRings:false,awayAllRings:true,awayHudRing:false,ringEnergy:true,ringPower:true});
 });
+
+it("keeps the digital board switch alongside custom copy and lists Wide first",()=>{
+  const menu = new SettingsMenu(document.createElement("div"));
+  const boards = [{board:1,label:"HOME",color:"#dddddd"}];
+  menu.render(DEFAULT_SETTINGS,boards,{section:"display"});
+  const toggle = menu.root.querySelector<HTMLInputElement>("[data-ad-digital]")!;
+  expect(toggle.checked).toBe(true);
+  toggle.click();
+  menu.root.querySelector<HTMLInputElement>("[data-ad-label]")!.value = "LOCAL CLUB";
+  const saved = menu.readAds();
+  expect(saved[0]).toMatchObject({digital:false,label:"LOCAL CLUB"});
+  menu.render({...DEFAULT_SETTINGS,viewMode:"PLAYER"},saved,{section:"display"});
+  expect(menu.root.querySelector<HTMLInputElement>("[data-ad-digital]")!.checked).toBe(false);
+  const view = menu.root.querySelector<HTMLSelectElement>("#view")!;
+  expect(view.options[0].value).toBe("WIDE");
+  expect(view.value).toBe("PLAYER");
+});

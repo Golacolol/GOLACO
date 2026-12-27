@@ -243,7 +243,7 @@ describe("match opening and whistle camera glides", () => {
     rig.preMatch(4);
     for (const whistle of [FootballState.HALF_TIME, FootballState.FULL_TIME]) {
       const start = rig.camera.position.z;
-      const live = 40/1.4;
+      const live = 52/1.4;
       const opening = advance(FootballState.KICK_OFF, .8);
       expect(opening).toBeGreaterThan((start+live)/2);
       expect(opening).toBeLessThan(start);

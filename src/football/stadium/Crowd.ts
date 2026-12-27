@@ -116,7 +116,10 @@ export function bowlCorners(bowl?:Bowl){
 }
 
 export function deluxeCornerCrowdGrid(corner: DeluxeCornerSpec): { cols: number; rows: number } {
-  return { cols: 18, rows: corner.rows };
+  // The outer arc determines the instance capacity. Keep the same seat pitch
+  // as the straight stands as each successive row grows longer.
+  const radius = (corner.frontRadius ?? DELUXE_BOWL_RADIUS) + (corner.rows - 1) * corner.rowDepth;
+  return { cols: Math.floor((corner.a1 - corner.a0) * radius / .86), rows: corner.rows };
 }
 
 export class Crowd {
@@ -187,7 +190,7 @@ export class Crowd {
     }
     if (this.homePark) {
       for (const corner of deluxeCornerSpecs().slice(0,2)) {
-        const section = this.buildCornerSection({...corner, a0:corner.a0+.12, a1:corner.a1-.12,
+        const section = this.buildCornerSection({...corner, frontRadius:8.6, a0:corner.a0+.12, a1:corner.a1-.12,
           rows:bowl?.north.rows??16, rowRise:bowl?.north ? .62 : .58, rowDepth:bowl?.north ? .9 : .92}, density, "HOME",homeColor);
         section.mesh.userData.sides = ["north",corner.id === "ne" ? "east" : "west"];
         this.sections.push(section);
@@ -363,7 +366,7 @@ export class Crowd {
     color: number,
   ): SectionMesh {
     const { cols, rows } = deluxeCornerCrowdGrid(corner);
-    const seats = (this.homePark ? 44 : cols) * rows;
+    const seats = cols * rows;
     const mesh = supporters(seats);
     mesh.userData.sides = [corner.cx > 0 ? "east" : "west",corner.cz > 0 ? "south" : "north"];
     mesh.castShadow = false;
@@ -372,12 +375,13 @@ export class Crowd {
     mesh.count = 0;
     const fans: FanSeed[] = [];
     const sweep = corner.a1 - corner.a0;
-    const frontR = corner.frontRadius ?? (this.homePark ? 8.6 : DELUXE_BOWL_RADIUS);
+    const frontR = corner.frontRadius ?? DELUXE_BOWL_RADIUS;
     let placed = 0;
     for (let row = 0; row < rows; row++) {
-      const rowCols = this.homePark ? Math.floor(sweep*(frontR+row*corner.rowDepth)/.84) : cols;
+      const rowCols = Math.floor(sweep * (frontR + row * corner.rowDepth) / .86);
       for (let col = 0; col < rowCols; col++) {
-        if (col % (this.homePark ? 13 : 5) === 0) continue;
+        // Keep two radial stairways aligned even as the row length changes.
+        if (col === Math.floor(rowCols / 3) || col === Math.floor(2 * rowCols / 3)) continue;
         const cluster = 0.94 + 0.06 * Math.sin(row * 0.45 + col * 0.21);
         if (this.seatRandom() > density * cluster) continue;
         const mid = corner.a0 + sweep * ((col + 0.5) / rowCols);

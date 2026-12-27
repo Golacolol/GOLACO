@@ -233,10 +233,6 @@ html, body, #app { margin: 0; height: 100%; overflow: hidden; background: #04110
   bottom: calc(100% + 8px);
   width: var(--hud-sheet-width);
   scale: var(--hud-sheet-scale);
-  /* Convert the actual slot width to a scale when the radar limits space. */
-  @supports (scale: tan(atan2(100cqw, 280px))) {
-    scale: tan(atan2(100cqw, var(--hud-sheet-width)));
-  }
   z-index: 13;
   pointer-events: auto;
   color: var(--paper);
@@ -249,6 +245,8 @@ html, body, #app { margin: 0; height: 100%; overflow: hidden; background: #04110
 .hud-opp-slot .hud-player-sheet { right: 0; transform-origin: bottom right; }
 /* Slide the complete card behind the details bar. Its inner face rotates independently. */
 .hud-player-sheet .player-card {
+  width: 100%;
+  max-width: none;
   cursor: pointer;
   transition: transform .32s cubic-bezier(.2,.72,.26,1);
 }
@@ -1303,10 +1301,11 @@ html.club-name-glow-off .club-line {
   opacity: 0.55;
 }
 .sim-timer {
-  display: inline-flex;
-  gap: 8px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  width: 100%;
+  box-sizing: border-box;
   align-items: center;
-  align-self: flex-start;
   flex: 0 0 auto;
   margin-top: 10px;
   color: var(--gold);
@@ -1320,11 +1319,45 @@ html.club-name-glow-off .club-line {
   cursor: pointer;
   pointer-events: auto;
 }
-.sim-timer:hover, .sim-timer:focus-visible {
+.score-tracker { container-type: inline-size; }
+.score-tracker button {
+  padding: 0 6px;
+  min-width: 26px;
+  font-weight: bold;
+  font-size: 18px;
+  line-height: 1;
+  border: none;
+  background: none;
+  color: var(--gold);
+  cursor: pointer;
+}
+.score-tracker button:hover { color: white; }
+.score-line {
+  display: grid;
+  grid-template-columns: auto minmax(0,1fr) auto minmax(0,1fr);
+  align-items: center;
+  gap: .5em;
+  letter-spacing: normal;
+  font-weight: 600;
+  cursor: default;
+  white-space: nowrap;
+}
+.score-line span { overflow: hidden; text-overflow: ellipsis; color: var(--paper); }
+.score-line span::before { content: attr(data-name); }
+@container (max-width: 330px) {
+  .score-line span::before { content: attr(data-code); }
+  .score-line { gap: 3px; }
+  .score-tracker button { min-width: 20px; padding: 0 2px; }
+}
+.score-line span:first-of-type { text-align: right; }
+.score-line small { font-variant-numeric: tabular-nums; }
+.score-line.live small { color: #80f9af; }
+.score-line.empty small { grid-column: 1 / -1; text-align: center; }
+.sim-timer:hover, .sim-timer:focus-within {
   border-color: var(--gold);
   background: rgba(0,0,0,0.5);
 }
-.sim-timer strong { color: var(--paper); font-size: 16px; }
+.sim-timer strong { color: var(--gold); font-size: 1.15em; font-variant-numeric: tabular-nums; }
 .menu-shell .menu-list {
   min-width: 0;
   width: 100%;
@@ -3748,7 +3781,7 @@ select.formation-chip.formation-select option {
   max-height: none;
   row-gap: 4px;
 }
-@media (min-width: 761px), (min-width: 660px) and (max-height: 500px) {
+@media (min-width: 761px), (orientation: landscape) and (max-height: 540px) {
   .char-select .team-select-head {
     grid-template-columns: minmax(0, 1fr) minmax(55%, min(580px, 65%));
   }
@@ -3828,7 +3861,7 @@ select.formation-chip.formation-select option {
     .char-select .team-roster-list .roster-row { flex-basis: calc((100% - 11px) / 11); min-height: 14px; }
   }
 }
-@media (max-width: 659px), (max-width: 760px) and (min-height: 501px) {
+@media (max-width: 760px) and (orientation: portrait), (max-width: 760px) and (min-height: 541px) {
   .char-select .team-roster-card {
     display: flex;
     flex-direction: column;
@@ -3870,7 +3903,7 @@ select.formation-chip.formation-select option {
  * Phones / narrow: pitch first, then action buttons, then substitutes,
  * then player details + squad list. Desktop triad order stays unchanged.
  */
-@media (max-width: 659px), (max-width: 760px) and (min-height: 501px) {
+@media (max-width: 760px) and (orientation: portrait), (max-width: 760px) and (min-height: 541px) {
   .char-panel-team {
     display: grid;
     grid-template-columns: 1fr;
@@ -6322,7 +6355,43 @@ table .portrait { width: 36px; height: 36px; margin: 0; }
 }
 
 /* Leave room for the full XI on short landscape displays. */
-@media (min-width: 660px) and (max-height: 500px) {
+@media (orientation: landscape) and (max-height: 540px) {
+  .char-select .team-bench { padding: 0 3px 3px; }
+  .char-select .team-bench-title { margin: 2px 0; letter-spacing: .06em; font-size: 9px; }
+  .char-select .team-bench-list {
+    display: grid;
+    grid-template-columns: repeat(var(--bench-columns, 2), minmax(0, 1fr));
+    grid-auto-rows: minmax(30px, 1fr);
+    gap: 2px;
+  }
+  .char-select .bench-card {
+    container-type: size;
+    min-width: 0;
+    min-height: 0;
+    grid-template-columns: minmax(0, 1fr);
+    padding: 1px;
+  }
+  .char-select .team-bench .bench-card .kit-marker-bench {
+    --bench-disc: min(96cqw, 98cqh, 60px);
+    --bench-caption: 11px;
+    gap: 1px;
+  }
+  .char-select .team-bench .bench-card .kit-marker-bench.kit-marker-photo {
+    --bench-disc: min(96cqw, calc(100cqh - 12px), 60px);
+    width: 100%;
+    grid-template-columns: minmax(0, 1fr);
+    height: calc(var(--bench-disc) + 12px);
+  }
+  .char-select .bench-card .kit-marker-caption { font-size: 10px; line-height: 11px; }
+  .char-select .bench-card .kit-marker-caption :is(.kit-marker-num,.kit-marker-name) {
+    font-size: 10px !important;
+    line-height: 11px;
+  }
+  .char-select .bench-card .portrait-badge-kit { padding: 0; }
+  .char-select .bench-card .portrait-badge-kit :is(.num,.sur) {
+    font-size: clamp(8px, 22cqh, 12px);
+    line-height: 1;
+  }
   .char-select .char-panel-team {
     height: 98dvh;
     max-height: 98dvh;
@@ -6420,7 +6489,7 @@ table .portrait { width: 36px; height: 36px; margin: 0; }
 .team-pitch:not(.compact-counters) .kit-marker-photo .kit-marker-caption {
   font-size: min(16px, calc(var(--counter-caption, 22px) * .77));
 }
-.team-pitch .kit-caption-line { flex: none; width: max-content; line-height: 1.2; }
+.team-bench .kit-caption-line, .team-pitch .kit-caption-line { flex: none; width: max-content; line-height: 1.2; }
 .team-pitch .kit-marker-caption span { font-size: inherit !important; }
 
 

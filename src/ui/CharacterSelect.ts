@@ -2517,7 +2517,7 @@ export class CharacterSelect {
           ${pitchWell}
           <aside class="team-bench">
             <div class="team-bench-title">SUBSTITUTES${isSoccerFormation(this.formation) ? " · "+this.bench.length : ""}</div>
-            <div class="team-bench-list">
+            <div class="team-bench-list" style="--bench-columns:${this.bench.length > 12 ? 3 : 2}">
               ${this.bench
                 .map((p) => {
                   const active = p.player.id === selectedId ? "on" : "";

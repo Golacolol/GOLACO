@@ -1,5 +1,5 @@
 /** @vitest-environment jsdom */
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { DEFAULT_SETTINGS } from "../../core/SaveManager";
 import { MatchHUD } from "./MatchHUD";
 import { setPlayerImages } from "../../ui/Portrait";
@@ -203,4 +203,27 @@ it("clears both active substitution banners when muted and respects their own sw
   expect(visible()).toBe(0);
   hud["updateDom"](match, false, { ...enabled, showSubNotifications: false });
   expect(visible()).toBe(0);
+});
+
+it("follows each HUD border width on rotation and disconnects on disposal",()=>{
+  let resize!: ResizeObserverCallback;
+  const disconnect = vi.fn();
+  vi.stubGlobal("ResizeObserver",class {
+    constructor(cb:ResizeObserverCallback){ resize = cb; }
+    observe() {}
+    disconnect = disconnect;
+  });
+  const hud = new MatchHUD(document.body);
+  try {
+    for (const side of ["home","away"]) {
+      const sheet = hud.root.querySelector<HTMLElement>(`[data-sheet="${side}"]`)!;
+      sheet.style.setProperty("--hud-sheet-width","280px");
+      const target = hud.root.querySelector(`[data-kind="${side}"]`)!;
+      for (const width of [218.4,176.4,140]) {
+        resize([{target,borderBoxSize:[{inlineSize:width}]} as unknown as ResizeObserverEntry], {} as ResizeObserver);
+        expect(Number(sheet.style.scale)*280).toBeCloseTo(width);
+      }
+    }
+  } finally { hud.dispose(); vi.unstubAllGlobals(); }
+  expect(disconnect).toHaveBeenCalledOnce();
 });

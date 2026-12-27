@@ -31,6 +31,16 @@ export function parkPathCentreX(pitchLength: number): number {
   return pitchLength / 2 + 10;
 }
 
+const namedEnds: Record<string, [string,string]> = {
+  old_wembley:["WEST END","EAST END"],
+  wembley:["WEST END","EAST END"],
+  san_siro:["CURVA SUD","CURVA NORD"],
+  stadio_olimpico:["CURVA SUD","CURVA NORD"],
+  stadio_delle_alpi:["CURVA SCIREA","CURVA MARATONA"],
+  anfield:["THE KOP","ANFIELD ROAD END"],
+  old_trafford:["STRETFORD END","EAST STAND"],
+};
+
 export class Stadium {
   readonly group = new THREE.Group();
   readonly crowd: Crowd;
@@ -87,7 +97,10 @@ export class Stadium {
     // Goals must sit on THIS venue's goal lines (Fans Central Park is not always 105×68).
     this.goals = createGoals(record.pitchLength / 2);
     this.group.add(this.goals);
-    this.ads = new AdvertisingBoards(ads,record.pitchLength,record.pitchWidth);
+    this.ads = new AdvertisingBoards(ads, record.pitchLength, record.pitchWidth, {
+      id: record.id, name: record.name, ends: grounds[record.id]?.ends ?? namedEnds[record.id],
+      accent: "#" + this.club.getHexString(),
+    });
     this.group.add(this.ads.group);
     const separate=profiles[record.id]?.open ||
       (record.standConfiguration==="four" && record.id!=="home_park" && record.id!=="bickland_park");
@@ -172,6 +185,7 @@ export class Stadium {
       sign.material.dispose();
       sign.geometry.dispose();
     }
+    this.ads.dispose();
     this.sky.dispose();
     this.precip.dispose();
     const grass = this.pitch.getObjectByName("grass") as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
@@ -214,6 +228,7 @@ export class Stadium {
 
   update(dt: number, cam?: THREE.Vector3, overhead = false, hideRoofs = false): void {
     if (this.ripple && !this.ripple(dt)) this.ripple = undefined;
+    this.ads.update(dt);
     this.sky.update(dt);
     this.crowd.update(dt);
     this.dugouts?.update(dt);
@@ -368,17 +383,8 @@ export class Stadium {
         fascia.position.set(0, rows * rowRise + 5.2 + extra, -0.55);
         if (record.id !== "home_park") {
           g.add(fascia);
-          const ends:Record<string,[string,string]>={
-            old_wembley:["WEST END","EAST END"],
-            wembley:["WEST END","EAST END"],
-            san_siro:["CURVA SUD","CURVA NORD"],
-            stadio_olimpico:["CURVA SUD","CURVA NORD"],
-            stadio_delle_alpi:["CURVA SCIREA","CURVA MARATONA"],
-            anfield:["THE KOP","ANFIELD ROAD END"],
-            old_trafford:["STRETFORD END","EAST STAND"],
-          };
           const ground=grounds[record.id];
-          const endNames=ground?.ends ?? ends[record.id];
+          const endNames=ground?.ends ?? namedEnds[record.id];
           const label=record.id==="st_james_park" && side==="north" ? "MILBURN STAND" :
             record.id==="st_james_park" && side==="south" ? "EAST STAND" :
             record.id==="anfield" && side==="south" ? "SIR KENNY DALGLISH STAND" :

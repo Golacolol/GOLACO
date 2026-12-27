@@ -26,6 +26,7 @@ export class MatchHUD {
   private ftEl!: HTMLElement;
   private homeEl!: HTMLElement;
   private awayEl!: HTMLElement;
+  private sheetSizer?: ResizeObserver;
   private homeSheet!: HTMLElement;
   private awaySheet!: HTMLElement;
   private subCards = new WeakMap<HTMLElement, { announcement: SubAnnouncement; images: boolean }>();
@@ -52,6 +53,19 @@ export class MatchHUD {
     this.root.hidden = true;
     parent.appendChild(this.root);
     this.build();
+    // Size both faces from the real HUD border box, including safe-area and radar constraints.
+    if (typeof ResizeObserver !== "undefined") {
+      this.sheetSizer = new ResizeObserver(entries => {
+        for (const entry of entries) {
+          const sheet = entry.target === this.homeEl ? this.homeSheet : this.awaySheet;
+          const width = entry.borderBoxSize?.[0]?.inlineSize || entry.target.getBoundingClientRect().width;
+          const base = parseFloat(getComputedStyle(sheet).getPropertyValue("--hud-sheet-width"));
+          if (width && base) sheet.style.scale = String(width / base);
+        }
+      });
+      this.sheetSizer.observe(this.homeEl);
+      this.sheetSizer.observe(this.awayEl);
+    }
   }
 
   setBindings(_bindings: KeyBindings): void {}
@@ -431,6 +445,7 @@ export class MatchHUD {
   }
 
   dispose(): void {
+    this.sheetSizer?.disconnect();
     this.root.remove();
   }
 }

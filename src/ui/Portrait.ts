@@ -201,7 +201,7 @@ export function fitKitSurnameElements(root: ParentNode): void {
   for (const el of nodes) {
     const caption = el.closest<HTMLElement>(".kit-marker-caption");
     const line = caption?.querySelector<HTMLElement>(".kit-caption-line");
-    if (line && caption && caption.closest(".team-pitch")) {
+    if (line && caption && caption.closest(".team-pitch, .team-bench")) {
       // The pitch grid sets the available height. Fit both pieces together
       // so a long surname cannot push its number outside the marker.
       const width = line.offsetWidth;

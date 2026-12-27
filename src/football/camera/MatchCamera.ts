@@ -19,7 +19,7 @@ const VIEW: Record<ViewMode, { y: number; z: number; fov: number }> = {
 };
 
 /** Player view sits after the two bird's-eye framings in the cycle. */
-export const VIEW_ORDER: ViewMode[] = ["CLOSE", "MEDIUM", "WIDE", "BIRD", "BIRD_FAR", "PLAYER"];
+export const VIEW_ORDER: ViewMode[] = ["WIDE", "CLOSE", "MEDIUM", "BIRD", "BIRD_FAR", "PLAYER"];
 export const TRACK_ORDER: TrackMode[] = ["BALL", "PLAYER", "DYNAMIC"];
 
 /** Sideline views that support +/- zoom (the first three broadcast framings). */
@@ -103,7 +103,7 @@ export function computeCameraTarget(
     manualCelebration?: boolean;
   },
 ): CameraTarget {
-  const framing = VIEW[viewMode] ?? VIEW.MEDIUM;
+  const framing = VIEW[viewMode] ?? VIEW.WIDE;
   const aspect = extras?.aspect ?? 16 / 9;
 
   // The ball stays in the net. Track the celebration leader vertically
@@ -222,7 +222,7 @@ export function playerHeadTarget(
 
 export class MatchCamera {
   readonly camera: THREE.PerspectiveCamera;
-  viewMode: ViewMode = "MEDIUM";
+  viewMode: ViewMode = "WIDE";
   trackMode: TrackMode = "DYNAMIC";
   mode: "BROADCAST" | "TACTICAL" | "CLOSE" = "BROADCAST";
   /** Closer bird's-eye only: 1 = default framing; higher = zoomed in. */
@@ -232,7 +232,7 @@ export class MatchCamera {
   private look = new THREE.Vector3();
   private ballRay = new THREE.Vector3();
   private inverseView = new THREE.Quaternion();
-  private pos = new THREE.Vector3(0, VIEW.MEDIUM.y / DEFAULT_CAMERA_ZOOM, VIEW.MEDIUM.z / DEFAULT_CAMERA_ZOOM);
+  private pos = new THREE.Vector3(0, VIEW.WIDE.y / DEFAULT_CAMERA_ZOOM, VIEW.WIDE.z / DEFAULT_CAMERA_ZOOM);
   // Tracking runs independently of the pose shown during a view change.
   private previous = new THREE.PerspectiveCamera();
   private current = new THREE.PerspectiveCamera();

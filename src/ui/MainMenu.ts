@@ -1,3 +1,4 @@
+import { ScoreTracker, scoreStrip } from "./ScoreTracker";
 import { shortEraName } from "../data/classicTeams/era";
 import { matchOptionLabel } from "./MatchOptionLabel";
 import { MenuDialDrag } from "./MenuDialDrag";
@@ -65,7 +66,7 @@ export class MainMenu {
   private readonly rolls: MenuDialDrag;
   selected = 0;
   attract = false;
-  countdown = 60;
+  private scores = new ScoreTracker();
   timeOfDay: LightingChoice = "RANDOM";
   gameplayMode: GameplayMode = "REAL";
   kickOffTime = DEFAULT_KICK_OFF_TIME;
@@ -156,7 +157,6 @@ export class MainMenu {
     this.matchDuration = view.matchDuration;
     this.level = view.level ?? "NORMAL";
     this.kitChoice = view.kitChoice === "away" ? "away" : "home";
-    const secs = Math.max(0, Math.ceil(this.countdown));
     const mode = (id: MenuPlayMode, label: string) =>
       `<button type="button" class="tod-opt ${view.playMode === id ? "on" : ""}" data-mode="${id}">${label}</button>`;
     const simHint = `${club.team.abbreviation} vs a random side · autoplay`;
@@ -279,15 +279,14 @@ export class MainMenu {
               </div>
             </div>
           </div>
-          <button type="button" class="sim-timer" data-id="sim">
-            Simulator auto-starts in <strong data-sim-count>${secs}</strong>s
-          </button>
+          ${scoreStrip}
         </div>
         <div class="menu-list ${embed ? `menu-embed panel-${this.panel}` : ""} ${this.fadePanel ? "panel-in" : ""}">
           ${this.panelHtml(db, club.team.id, simHint, predState)}
         </div>
       </div>
     `;
+    this.scores.mount(this.root.querySelector<HTMLElement>(".score-tracker")!, db.teams);
     setGameTitle(this.root.querySelector<HTMLElement>(".menu-hero h1")!,view.menuTitle);
     this.fadePanel = false;
     this.bindPointer();
@@ -447,10 +446,8 @@ export class MainMenu {
     this.fixtureDate = resolveFixtureDate(db, this.fixtureLeague, this.fixtureDate);
   }
 
-  setCountdown(seconds: number): void {
-    this.countdown = seconds;
-    const el = this.root.querySelector("[data-sim-count]");
-    if (el) el.textContent = String(Math.max(0, Math.ceil(seconds)));
+  updateScores(): void {
+    this.scores.tick(performance.now());
   }
 
   setKickOffCountdown(remainingSeconds: number): void {
@@ -1125,6 +1122,7 @@ export class MainMenu {
   }
 
   dispose(): void {
+    this.scores.dispose();
     window.visualViewport?.removeEventListener("resize", this.fitViewport);
     window.removeEventListener("resize", this.fitViewport);
     document.removeEventListener("fullscreenchange", this.refitFullscreen);

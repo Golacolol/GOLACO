@@ -654,7 +654,8 @@ export class Game {
       if (ads.length) {
         this.db.advertising = ads;
         this.save.data.advertising = ads;
-        this.match?.stadium.ads.applyRecords(ads);
+        const stadium = this.match?.stadium ?? this.tableMatch?.stadium ?? this.flickMatch?.stadium ?? this.soccer?.stadium;
+        stadium?.ads.applyRecords(ads);
         this.menuStadium?.ads.applyRecords(ads);
       }
       this.applyGraphics();
@@ -719,7 +720,7 @@ export class Game {
     this.renderer.toneMappingExposure = this.match?.env.exposure ?? (preset === "VERY_HIGH" ? 0.92 : 0.88);
     this.debug.enabled = this.save.data.settings.debug;
     if (this.match) {
-      this.match.camera.setViewMode(this.save.data.settings.viewMode ?? "MEDIUM");
+      this.match.camera.setViewMode(this.save.data.settings.viewMode ?? "WIDE");
       this.match.camera.trackMode = this.save.data.settings.trackMode ?? "DYNAMIC";
       this.match.camera.setCameraZoom(this.save.data.settings.cameraZoom);
       this.match.camera.mode = "BROADCAST";
@@ -757,12 +758,8 @@ export class Game {
     this.menu.selected = 0;
     this.menu.setPanel("menu", false);
     this.menu.unlockTeamSelect();
-    // Reset idle + countdown after paint so the Simulator chip is back at 60s
-    // (hide() during Play Next Fixture tears down the old timer DOM).
-    this.menu.countdown = AUTOPLAY_IDLE_SECONDS;
     this.paintMainMenu();
     this.input.lastInputAt = performance.now();
-    this.menu.setCountdown(AUTOPLAY_IDLE_SECONDS);
     this.matchCard.hide();
   }
 
@@ -805,8 +802,6 @@ export class Game {
   private resetMenuIdleTimer(): void {
     if (this.appState !== AppState.MAIN_MENU) return;
     this.input.lastInputAt = performance.now();
-    this.menu.countdown = AUTOPLAY_IDLE_SECONDS;
-    this.menu.setCountdown(AUTOPLAY_IDLE_SECONDS);
     this.menu.attract = false;
   }
 
@@ -2033,7 +2028,7 @@ export class Game {
       this.events,
     );
     this.match.camera.mode = "BROADCAST";
-    this.match.camera.setViewMode(this.save.data.settings.viewMode ?? "MEDIUM");
+    this.match.camera.setViewMode(this.save.data.settings.viewMode ?? "WIDE");
     this.match.camera.trackMode = this.save.data.settings.trackMode ?? "DYNAMIC";
     this.match.camera.setCameraZoom(this.save.data.settings.cameraZoom);
     this.match.ball.setVisualScale(this.save.data.settings.ballScale ?? 1);
@@ -2611,12 +2606,12 @@ export class Game {
     if (this.appState === AppState.MAIN_MENU) {
       this.camera.preMatch(performance.now() / 1000);
       this.menuStadium?.update(dt, this.camera.camera.position);
+      this.menu.updateScores();
       const listed = this.listedFixture();
       this.menu.setKickOffCountdown(kickOffRemainingSeconds(listed.date, listed.time || DEFAULT_KICK_OFF_TIME));
       if (this.menu.panel !== "menu") {
         // Sub-panels (league / options / etc.) pause the simulator idle clock.
         this.input.lastInputAt = performance.now();
-        this.menu.setCountdown(AUTOPLAY_IDLE_SECONDS);
         this.menu.attract = false;
       } else {
         this.handleMenuNav(intent.moveZ, () => {
@@ -2624,7 +2619,6 @@ export class Game {
         });
         if (intent.pass || intent.skip) this.menuAction(this.menu.currentId());
         const left = Math.max(0, AUTOPLAY_IDLE_SECONDS - this.input.idleSeconds());
-        this.menu.setCountdown(left);
         this.menu.attract = left < 8;
         if (left <= 0) this.menuAction("sim");
       }
@@ -2890,7 +2884,7 @@ export class Game {
       },
       this.events,
     );
-    this.match.camera.setViewMode(this.save.data.settings.viewMode ?? "MEDIUM");
+    this.match.camera.setViewMode(this.save.data.settings.viewMode ?? "WIDE");
     this.match.camera.trackMode = this.save.data.settings.trackMode ?? "DYNAMIC";
     this.match.camera.setCameraZoom(this.save.data.settings.cameraZoom);
     this.match.ball.setVisualScale(this.save.data.settings.ballScale ?? 1);

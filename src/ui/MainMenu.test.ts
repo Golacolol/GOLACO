@@ -647,7 +647,7 @@ describe("MainMenu LEAGUE mode button", () => {
         matchGround: ground as never,
         teams: [chelsea0405, chelsea1112] as never,
       },
-      { teams: [chelsea0405, chelsea1112] } as never,
+      { teams: new Map([chelsea0405, chelsea1112].map(t => [t.id, t])) } as never,
     );
 
     const teamSelect = menu.root.querySelector(".team-select-fixture")!;
