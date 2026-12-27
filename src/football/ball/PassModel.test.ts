@@ -160,3 +160,11 @@ describe("shooting model", () => {
     expect(wild).toBeGreaterThan(timed);
   });
 });
+
+it("reads a covering defender before shooting from the edge of the area",()=>{
+  for (const dir of [1,-1]) {
+    const aim=aiShotAimIntent({shooterX:36*dir,shooterZ:0,goalX:52.5*dir,
+      gkX:50*dir,gkZ:0,blockers:[{x:44*dir,z:1.3,vx:0,vz:0,isGK:false,sentOff:false}]});
+    expect(aim.aimX).toBeLessThan(-.6);
+  }
+});

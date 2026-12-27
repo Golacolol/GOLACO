@@ -8,7 +8,7 @@ import { flankOutlet, wideCarry, wideRelease, crossingWindow, takeOn } from "./W
 import { diagonalAim, farSideOffer, switchOption } from "./SwitchPlay";
 import { buildUpDelay, midfieldPocket, midfieldDwell, playmaker } from "./Midfield";
 import { receiveStance } from "./ReceiveModel";
-import { boxApproach, boxTargetScore, crossDelivery } from "./BoxMovement";
+import { centralSupport, boxApproach, boxTargetScore, crossDelivery } from "./BoxMovement";
 import { passingLaneQuality } from "./PassingAI";
 import { aerialDeliveryVector, passKickVector } from "../ball/PassModel";
 import { kickBall, shapeFlight, stepBall } from "../ball/BallPhysics";
@@ -863,6 +863,8 @@ it("varies the finish with keeper movement, balance and technique",()=>{
   const choose=(alignment=1)=>finishChoice(p,b,k,.1,alignment,.8);
   expect(choose()).toBe("place");
   expect(choose(.25)).toBe("snap");
+  p.attrs.shotPower=90;
+  expect(choose()).toBe("place");
   p.attrs.shotPower=95;
   expect(choose()).toBe("drive");
   k.vz=2;
@@ -1002,4 +1004,22 @@ it("directs a cutback away from the keeper and holds off when cover closes every
   expect(redirectChance(nine,b,[keeper])).toBeGreaterThan(0);
   const cover=player("cover",45,0,80,"CB","away");
   expect(redirectChance(nine,b,[keeper,cover])).toBeUndefined();
+});
+
+it.each(["home","away"] as const)("staggers central support while staying onside for %s",side=>{
+  const dir=side==="home"?1:-1;
+  const carrier=player("carrier",35*dir,0,90,"CM",side);
+  const striker=player("nine",32*dir,4,90,"ST",side);
+  const winger=player("wing",28*dir,-12,86,"LW",side);
+  const lead=centralSupport(striker,carrier,1,false,45);
+  const late=centralSupport(winger,carrier,-1,true,45);
+  expect(lead.x*dir).toBeGreaterThan(late.x*dir);
+  expect(lead.z*late.z).toBeLessThan(0);
+  expect(lead.burst).toBe(true);
+  striker.energy.value=.18;
+  const checked=centralSupport(striker,carrier,1,false,39);
+  expect(checked.x*dir).toBeLessThan(39);
+  expect(checked.burst).toBe(false);
+  carrier.x=26*dir;
+  expect(centralSupport(winger,carrier,-1,true,40).weight).toBeLessThan(late.weight);
 });

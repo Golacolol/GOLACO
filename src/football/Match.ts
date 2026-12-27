@@ -3528,7 +3528,7 @@ export class Match {
     // Slower AI cadence in build-up so possession recirculates instead of forced shots.
     // Box finish window ticks faster so we don't wait a full AI beat while oscillating.
     const prepared = !!passer.reception && this.possessionTime < .4;
-    const aiCadence = inBoxEarly && (gkCloseEarly || this.possessionTime >= boxDeadlineEarly)
+    const aiCadence = (readyShot && goalDepth<17) || (inBoxEarly && (gkCloseEarly || this.possessionTime >= boxDeadlineEarly))
       ? .1 : reactionDelay(passer,this.pressure,prepared) + (building ? .02 : 0);
     const delay = this.autoplay || passer.side === this.userSide ? 1 : this.decisionDelay;
     if (this.aiAct < aiCadence * delay) return;
@@ -3726,7 +3726,11 @@ export class Match {
         ? midfieldDwell(passer,passTarget,this.opponentsOf(passer),dwell,this.pressure) : dwell;
       const rhythm=building && action==="PASS" && !quickReturn && passTarget
         ? buildUpDelay(passer,passTarget,this.opponentsOf(passer),tempo,this.pressure,stallStyle) : tempo;
-      if (passLike && this.possessionTime < rhythm && !boxMustFinish && !mustTakeChance) action = "RUN";
+      const urgency=progress>.6 && action==="PASS" && passTarget && !quickReturn &&
+        (passTarget.x-passer.x)*attackDir>4 && passTarget.distTo(goalX,0)<19 &&
+        passingLaneQuality(passer,passTarget.x,passTarget.z,this.opponentsOf(passer),.6)>.68
+        ? Math.min(rhythm,.7-.34*vision+.2*this.pressure) : rhythm;
+      if (passLike && this.possessionTime < urgency && !boxMustFinish && !mustTakeChance) action = "RUN";
     }
     // Marker on the ball + a cut lane = carry / shield, not a hopeful pass straight into him.
     if (
@@ -3913,7 +3917,11 @@ export class Match {
       passer.runTargetX=passer.x+attackDir*2;
       passer.runTargetZ=passer.z+passer.skillMove!.exitZ*4;
     }
-    if (!duel && !readyShot && !takeOpening && shooting && !boxPass && openRun) action = "RUN";
+    // A clean corridor at the edge of the area is worth one more touch.
+    // Keep urgent finishes when the keeper commits or a defender closes.
+    if (!duel && !takeOpening && shooting && !boxPass && openRun &&
+        (!readyShot || (distGoal>15 && !gkClose && !boxMustFinish && this.pressure<.3 &&
+          !clearChance.gkExposed && this.possessionTime<1.65))) action = "RUN";
     // Bypass normal receive patience only once the first touch is planted.
     const exit = progress < .35 && kickCommitReady(passer.firstTouchTimer,passer.kickTimer,.1)
       ? pressExit(passer,this.teamOf(passer).players,this.opponentsOf(passer),forbid,this.possessionTime)
@@ -4000,7 +4008,12 @@ export class Match {
           return;
         }
       } else {
-        fakeBase.shootHold = action === "LONG_SHOT" ? 1.05 : isStriker(passer) ? 0.85 : 0.7;
+        // Use a controlled instep for close finishes rather than applying
+        // the power-shot spread to every striker outside twelve metres.
+        const poise=stat01(.6*passer.attrs.finishing+.4*passer.attrs.composure)*aiAim.bodyAlignment;
+        fakeBase.shootHold = action === "LONG_SHOT" ? 1.05 :
+          distGoal<19 ? SHOT_PEAK*clamp(.36+.014*distGoal+.09*(1-poise),.4,.69) :
+          isStriker(passer) ? .85 : .7;
         const special = action==="SHOT" && gk && this.ball.y<.9
           ? chooseSpecialFinish(passer,gk,this.pressure,aiAim.bodyAlignment) : null;
         if (special && (!takeOpening || special.aim*visible>0)) {
@@ -4018,7 +4031,7 @@ export class Match {
           const corner=Math.sign(fakeBase.aimX);
           const quality=stat01(.6*passer.attrs.finishing+.4*passer.attrs.composure)
             *aiAim.bodyAlignment*(1-this.pressure);
-          const edge=Math.max(Math.abs(fakeBase.aimX),.98);
+          const edge=Math.max(Math.abs(fakeBase.aimX),1);
           const aim=fakeBase.aimX+(corner*edge-fakeBase.aimX)*quality;
           if (passingLaneQuality(passer,goalX,aim*3.15,this.opponentsOf(passer),.3)>.52)
             fakeBase.aimX=aim;
@@ -4701,7 +4714,11 @@ export class Match {
     if (finish==="snap") result.power*=.94;
     if (placed && !isHeader) {
       const accuracy = .86 - .26 * stat01(passer.attrs.finishing) * alignment;
-      result.power *= .81;
+      // Keep pace on an inside-foot shot across goal from outside the
+      // six-yard box. Tap-ins and manual placement retain their soft touch.
+      const range=clamp((distGoal-6)/6,0,1);
+      result.power *= .81 + (finish==="place" && !manual ?
+        .17*range*alignment*stat01(passer.attrs.finishing) : 0);
       result.dx *= accuracy;
       result.dy *= accuracy;
     }

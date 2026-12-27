@@ -114,7 +114,7 @@ export function aiShotAimIntent(opts: {
   let aimY = opts.longShot
     ? clamp(0.35 + power * 0.55 + Math.random() * 0.25, 0.2, 1)
     : dist < 11 ? -.8 + Math.random() * .64 : dist < 16 ? -0.8 + Math.random() * 1.27 : -0.25 + Math.random() * 0.94;
-  if (dist > .2 && dist <= 12 && !opts.longShot && opts.gkX != null) {
+  if (dist > .2 && dist <= 19 && !opts.longShot && opts.gkX != null) {
     // Compare actual shot corridors at the keeper and each blocking leg.
     // A central finish is safer when the keeper has vacated the goal.
     const fraction = (opts.gkX - opts.shooterX) / depth;

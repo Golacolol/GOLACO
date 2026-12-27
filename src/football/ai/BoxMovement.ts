@@ -154,3 +154,18 @@ export function crossDelivery(wing:Player, runner:Player, opponents:Player[], pr
       height+(style==="floated" ? .08+.15*aerial : .03),
     spin:style==="whipped" ? .8+.45*set : style==="clipped" ? .28 : .48+.25*skill};
 }
+
+/** Attack opposite shoulders during a central carry. Keep the middle free
+ * for the carrier and stagger the second arrival for a square pass. */
+export function centralSupport(p:Player,carrier:Player,side:number,late:boolean,line:number) {
+  const dir=carrier.attackSign;
+  const read=awareness(p);
+  const depth=carrier.x*dir;
+  const ready=clamp((depth-24+5*read)/10,0,1);
+  const buffer=.6+(1-read)*.85+Math.max(0,p.vx*dir)*(.25-.15*read);
+  const aim=late ? Math.min(41,depth+1+3*read) : Math.min(46,depth+7+3*read);
+  const x=dir*Math.min(line-buffer,aim);
+  const z=side*(late?7:5)+.32*carrier.z;
+  return {x,z,weight:ready,burst:ready>.48 && p.energy.value>.3 &&
+    (x-p.x)*dir>3 && (carrier.vx*dir>1 || depth>31)};
+}

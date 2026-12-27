@@ -444,7 +444,7 @@ describe("60 Hz match regression", () => {
           [176,"classic_juventus_1997_98","classic_italy_1994"],
           [912,"plymouth_argyle_current","oxford_united_current"],
         ] as const;
-      const chances={close:0,fromCross:0,fromCutback:0};
+      const chances={entries:0,supported:0,close:0,fromCross:0,fromCutback:0};
       let parries = 0, saveCorners = 0, offsides = 0, heldShots = 0, familiarRuns = 0;
       const finishes={drive:0,place:0,snap:0,lift:0,normal:0};
       const wide={aerial:0,cutbacks:0,driven:0,jumps:0,catches:0,punches:0,outfield:0,unclaimed:0};
@@ -481,6 +481,7 @@ describe("60 Hz match regression", () => {
             let sim = 0;
             let guard = 0;
             const keepers = new Set([match.home.gk().id, match.away.gk().id]);
+            let inBox:Player['side']|undefined;
             let service:{side:Player["side"],time:number,cross:boolean}|undefined;
             let parriedBy: string | null = null;
             let claim: {passer:string|null; keeper:Player; jumped:boolean}|undefined;
@@ -495,6 +496,17 @@ describe("60 Hz match regression", () => {
                 const shotsBefore=match.stats.shots;
                 const passesBefore = match.stats.passes;
                 match.update(step, intent);
+                const carrier=match.possessing;
+                if (carrier && carrier.x*carrier.attackSign>HALF_LENGTH-16.5 && Math.abs(carrier.z)<20.16 &&
+                    (match.state===FootballState.PLAYING || match.state===FootballState.AUTOPLAY)) {
+                  if (inBox!==carrier.side) {
+                    chances.entries++;
+                    if (match[carrier.side].players.some(q=>q!==carrier && !q.sentOff && !q.isGK &&
+                        q.x*carrier.attackSign>HALF_LENGTH-16.5 && Math.abs(q.z)<20.16)) chances.supported++;
+                  }
+                  inBox=carrier.side;
+                } else if (carrier || Math.abs(match.ball.x)<HALF_LENGTH-16.5 || Math.abs(match.ball.z)>20.16 ||
+                    previousState!==match.state) inBox=undefined;
                 for (const p of match.allPlayers()) {
                   if (p.supportRun && !startedRuns.has(p.supportRun)) {
                     startedRuns.add(p.supportRun);

@@ -74,6 +74,10 @@ export function finishChoice(p:Player,b:Ball,k:Player,pressure:number,alignment:
   if (gap<4.5 || poise<.32) return "snap";
   if (d<16 && poise>.52 && (Math.abs(k.vz)>1.4 || p.attrs.finishing>p.attrs.shotPower+5))
     return "place";
+  // Against a set keeper, a balanced forward can pick an open corner
+  // with the inside foot, even without a large finishing/power disparity.
+  if (d<15 && Math.abs(aimX)>.7 && poise>.46 && !weak &&
+      !k.keeperGrounded && p.attrs.finishing>p.attrs.shotPower) return "place";
   if (d>=9 && p.attrs.shotPower>=p.attrs.finishing && alignment>.68) return "drive";
   return "normal";
 }

@@ -3,7 +3,7 @@ import { farSideOffer } from "./SwitchPlay";
 import { midfieldPocket } from "./Midfield";
 import { buildUpShape, openBody } from "./BuildUp";
 import { organiseLine } from "./BackLine";
-import { boxApproach } from "./BoxMovement";
+import { boxApproach, centralSupport } from "./BoxMovement";
 import { pressingArc, recoveryLane, regainOutletRun, transitionRead, turnoverPress } from "./Transition";
 import { readDummy } from "../players/SkillMove";
 import { watchBall } from "../players/DefensiveFootwork";
@@ -423,6 +423,14 @@ export function updateTeamAI(
     !p.sentOff && !p.sliding && !p.celebrating && p.slideRecoverTimer <= 0 &&
     ["DM","CM"].includes(classifyFootballRole(p)))
     .sort((a,b) => a.distTo(ball.x+7*towardsGoal,ball.z*.55)-b.distTo(ball.x+7*towardsGoal,ball.z*.55))[0];
+  const inside = openPlay && onBall && !onBall.isGK && ball.x*attackSign>20 && width<1;
+  const runners = inside ? us.filter(q=>q!==onBall && !skipIds.has(q.id) && !q.sentOff &&
+    !q.prone && !q.sliding && !q.getUpTimer && !q.slideRecoverTimer && q.energy.value>.22 &&
+    ["CF","W","WM","AM"].includes(classifyFootballRole(q)))
+    .sort((a,b)=>b.x*attackSign-a.x*attackSign+.28*(Math.abs(a.z)-Math.abs(b.z))) : [];
+  const leadingRunner=runners[0];
+  const shoulder=leadingRunner ? Math.sign(leadingRunner.z || leadingRunner.anchorZ || attackSign) : 1;
+  const supportRunner=runners.find(q=>q!==leadingRunner && (q.z || q.anchorZ)*shoulder<=0);
   // Keep one late option behind the forwards, even in a flat midfield.
   const trailer = wideAttack ? us.filter(p => p !== onBall && !p.sentOff &&
     ["CM","AM"].includes(classifyFootballRole(p)) && p.energy.value > .22)
@@ -1020,6 +1028,17 @@ export function updateTeamAI(
         target.z+=(approach.z-target.z)*weight;
         boxRun=weight>.55 && approach.burst;
         if(weight>.55) boxLane=true;
+      }
+    }
+    if (onBall && (p===leadingRunner || p===supportRunner) && !breakForward && !thirdRun && !p.giveAndGoTimer) {
+      const late=p===supportRunner;
+      const support=centralSupport(p,onBall,late ? -shoulder : shoulder,late,legalDepth);
+      const weight=(1-width)*support.weight;
+      target.x+=(support.x-target.x)*weight;
+      target.z+=(support.z-target.z)*weight;
+      if (weight>.5) {
+        boxLane=true;
+        boxRun=support.burst;
       }
     }
     // Trail a progressive pass in a separate lane while the receiver turns.
