@@ -1,3 +1,4 @@
+import { profiles } from "./StandProfiles";
 import { leagueArchitecture } from "./PremierGrounds";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -97,23 +98,23 @@ export function venueArchitecture(id:string,deluxe=true):Feature[] {
     const kop=id==="anfield";
     // Each span sits on its own stand so the near-side cut never hides the far truss.
     for(const side of ["north","west","east","south"] as const) {
-      if(kop && side==="south") continue;
+      const spec=profiles[id]![side];
       const end=side==="west" || side==="east";
       const sign=side==="west" || side==="north" ? -1 : 1;
       const half=end ? 37 : 55;
-      const height=end ? 20.1 : side==="north" ? 22.6 : 12.3;
+      const height=spec.roof+.4;
       const front=end ? 58.7 : 40.1;
-      const name=kop ? (side==="north" ? "Anfield Main Stand" : side==="west" ? "The Kop" : "Anfield Road End")
+      const name=kop ? (side==="north" ? "Anfield Main Stand" : side==="west" ? "The Kop" : side==="south" ? "Sir Kenny Dalglish Stand" : "Anfield Road End")
         : "Old Trafford lattice roof";
       section(name,[side],(add,beam)=>{
         const point=(u:number,y:number,d:number)=>end
           ? new V(sign*(front+d),height+y,u) : new V(u,height+y,sign*(front+d));
         const bays=end ? 14 : 20;
-        const depth=side==="south" ? 13 : 23;
-        const bow=kop && !end;
+        const depth=spec.depth+3;
+        const bow=kop && (side==="north" || side==="east");
         const chord=(i:number,top:boolean)=>{
           const t=i/bays;
-          const rise=bow ? 1.1+6.3*4*t*(1-t) : kop ? 2.1 : 3.4;
+          const rise=bow ? 1.1+(end?4.1:6.3)*4*t*(1-t) : kop ? 2.1 : 3.4;
           return point(half*(2*t-1),top ? rise : 0,kop ? 5 : top ? 3 : 1);
         };
         for(let i=0;i<bays;i++){
@@ -139,8 +140,8 @@ export function venueArchitecture(id:string,deluxe=true):Feature[] {
           .translate(band.x,band.y,band.z),kop?0x9e1224:0xcf1825);
         if(kop && side==="west"){
           // Sloping single-span Kop roof with daylight strips.
-          for(let i=0;i<24;i++) add(new THREE.BoxGeometry(25,.24,3.05)
-            .rotateZ(-.13).translate(-71,21.95,(i-11.5)*3.05),i%6===2?0xc5e2e8:0x87959e);
+          for(let i=0;i<24;i++) add(new THREE.BoxGeometry(depth,.24,3.05)
+            .rotateZ(-.13).translate(-front-depth/2,height+1.85,(i-11.5)*3.05),i%6===2?0xc5e2e8:0x87959e);
         }
       });
     }

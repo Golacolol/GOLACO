@@ -1,3 +1,4 @@
+import type { Bowl } from "./StandProfiles";
 import { HomeFlags } from "./HomeFlags";
 import type { TeamRecord } from "../../data/schema";
 import type { ReturnSource } from "./CrowdReturn";
@@ -37,6 +38,7 @@ export type DeluxeCornerId = "ne" | "nw" | "se" | "sw";
 
 export interface DeluxeCornerSpec {
   id: DeluxeCornerId;
+  frontRadius?: number;
   cx: number;
   cz: number;
   a0: number;
@@ -97,6 +99,18 @@ export function standCrowdGrid(
   return { cols: 70, rows: 16, colPitch: 0.88, rowPitch: 0.92 };
 }
 
+// The corner follows the lower adjoining roof, with the same geometry
+// used for the crowd and the terrace. Anfield has four separate stands.
+export function bowlCorners(bowl?:Bowl){
+  if(!bowl) return deluxeCornerSpecs();
+  if(bowl.open) return [];
+  return deluxeCornerSpecs().map(c=>{
+    const a=bowl[c.cx>0?"east":"west"], b=bowl[c.cz>0?"south":"north"];
+    const lower=a.roof<b.roof?a:b;
+    return {...c,rows:lower.rows,rowDepth:.9,rowRise:(lower.roof-6.1)/lower.rows};
+  });
+}
+
 export function deluxeCornerCrowdGrid(corner: DeluxeCornerSpec): { cols: number; rows: number } {
   return { cols: 18, rows: corner.rows };
 }
@@ -127,28 +141,31 @@ export class Crowd {
     standConfiguration: StandConfiguration = "four",
     private readonly homePark = false,
     private readonly compactTerraces = false,
+    corners: DeluxeCornerSpec[] = [],
+    private readonly bowl?:Bowl,
+    private readonly anfield=false,
   ) {
     this.seatSeed = (homeColor ^ Math.imul(awayColor, 31)) >>> 0;
     this.standConfiguration = standConfiguration;
     for (const rec of records) {
       if (standConfiguration === "none") continue;
-      // Keep the Mayflower home allocation and split the east end at Home Park.
-      if (rec.stand === "south" && this.homePark) {
+      // The visitors occupy part of Barn Park or the lower Anfield Road End.
+      if (rec.stand === "south" && (this.homePark || this.anfield)) {
         this.sections.push(this.buildSection({...rec, support:"HOME"}, density, homeColor));
         continue;
       }
       if (rec.stand === "south" && standConfiguration === "one") continue;
-      const away = this.homePark && standConfiguration === "four" && rec.stand === "east" &&
+      const away = (this.anfield || (this.homePark && standConfiguration === "four")) && rec.stand === "east" &&
         records.some(r => r.stand === "south" && r.support === "AWAY");
       if (away && rec.support === "HOME") {
         this.sections.push(this.buildSection(rec, density, homeColor, "home"));
         this.sections.push(this.buildSection({...rec,support:"AWAY"}, density, awayColor, "away"));
       } else this.sections.push(this.buildSection(rec, density, rec.support === "AWAY" ? awayColor : homeColor));
     }
-    if (standConfiguration === "deluxe") {
+    if (standConfiguration === "deluxe" || corners.length) {
       const awayStand = records.find((r) => r.support === "AWAY")?.stand ?? "south";
       const dens = records.reduce((s, r) => s + r.density, 0) / Math.max(1, records.length);
-      for (const corner of deluxeCornerSpecs()) {
+      for (const corner of standConfiguration==="deluxe" ? bowlCorners(bowl) : corners) {
         const support: CrowdSupport =
           corner.favorAway && awayStand === "south"
             ? "AWAY"
@@ -270,7 +287,9 @@ export class Crowd {
   }
 
   private buildSection(rec: CrowdSectionRecord, density: number, color: number, split?: "home" | "away"): SectionMesh {
-    const { cols, rows, colPitch, rowPitch } = standCrowdGrid(rec.stand, this.compactTerraces ? "one" : this.standConfiguration);
+    const { cols, rows:defaultRows, colPitch, rowPitch } = standCrowdGrid(rec.stand, this.compactTerraces ? "one" : this.standConfiguration);
+    const spec=this.bowl?.[rec.stand];
+    const rows=spec?.rows??defaultRows;
     const seats = cols * rows;
     const mesh = supporters(seats);
     mesh.userData.sides = [rec.stand];
@@ -286,9 +305,12 @@ export class Crowd {
       const row = Math.floor(i / cols);
       const col = i % cols;
       if (col % 15 === 0) continue;
-      if (split && (col >= cols * .68) !== (split === "away")) continue;
+      if (split) {
+        const visitors=this.anfield ? row<(spec?.breaks[0]??0) && col<cols*.42 : col>=cols*.68;
+        if (visitors !== (split === "away")) continue;
+      }
       // Keep straight-stand fans out of the curved corner zones on deluxe bowls.
-      if (this.standConfiguration === "deluxe") {
+      if (this.standConfiguration === "deluxe" && !this.bowl?.open) {
         const along = (col - cols / 2) * colPitch;
         if (rec.stand === "north" || rec.stand === "south") {
           if (Math.abs(along) > HALF_LENGTH - inset * 0.55) continue;
@@ -302,8 +324,8 @@ export class Crowd {
       const x = origin.x + u.x * (col - cols / 2) * colPitch + v.x * row * rowPitch + jitterU;
       const upper = this.homePark && rec.stand === "south" && row >= 8;
       if (upper && Math.abs(x)>35.6) continue;
-      const y = 2.05 + (upper ? 2.5 : 0) + row * (this.standConfiguration === "deluxe" ? (rec.stand === "south" ? 0.48 : 0.62) : 0.58);
-      const z = origin.z + u.z * (col - cols / 2) * colPitch + v.z * row * (rec.stand === "south" && this.standConfiguration === "deluxe" ? .85 : rowPitch) + jitterV + (upper ? 2.2 : 0);
+      const y = 2.05 + (upper ? 2.5 : spec?.lift(row)??0) + row * (this.standConfiguration === "deluxe" ? (rec.stand === "south" && !spec ? 0.48 : 0.62) : 0.58);
+      const z = origin.z + u.z * (col - cols / 2) * colPitch + v.z * row * (spec ? .9 : rowPitch) + jitterV + (upper ? 2.2 : 0);
       const seed: FanSeed = {
         facing: Math.atan2(-v.x, -v.z),
         x,
@@ -342,7 +364,7 @@ export class Crowd {
     mesh.count = 0;
     const fans: FanSeed[] = [];
     const sweep = corner.a1 - corner.a0;
-    const frontR = this.homePark ? 8.6 : DELUXE_BOWL_RADIUS;
+    const frontR = corner.frontRadius ?? (this.homePark ? 8.6 : DELUXE_BOWL_RADIUS);
     let placed = 0;
     for (let row = 0; row < rows; row++) {
       const rowCols = this.homePark ? Math.floor(sweep*(frontR+row*corner.rowDepth)/.84) : cols;

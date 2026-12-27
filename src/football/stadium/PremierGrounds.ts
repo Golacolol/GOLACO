@@ -1,3 +1,4 @@
+import { profiles } from "./StandProfiles";
 import { worldGrounds } from "./WorldGrounds";
 import { leagueGrounds } from "./LeagueGrounds";
 import * as THREE from "three";
@@ -53,8 +54,9 @@ export function leagueArchitecture(id:string,section:Section,deluxe:boolean){
     const rows=side==="north"?8:6;
     const half=town ? (end?19:side==="north"?36:33) : deluxe ? (end?37:55) : end?32:side==="north"?49:47;
     const front=town ? (end?57.6:39.1) : deluxe ? (end?59:40) : end?57:38.6;
-    const depth=town ? rows*.92+4 : deluxe ? (side==="south"?13:end?23:27) : end?19:side==="north"?21:17;
-    const base=town ? rows*.58+6.4 : deluxe ? (end?20.3:side==="north"?22.8:12.6) : end?16:side==="north"?17.2:14.9;
+    const spec=profiles[id]?.[side];
+    const depth=spec ? spec.depth+3.6 : town ? rows*.92+4 : deluxe ? (side==="south"?13:end?23:27) : end?19:side==="north"?21:17;
+    const base=spec ? spec.roof+.55 : town ? rows*.58+6.4 : deluxe ? (end?20.3:side==="north"?22.8:12.6) : end?16:side==="north"?17.2:14.9;
     const point=(u:number,y:number,d:number)=>end
       ? new V(sign*(front+d),base+y,u) : new V(u,base+y,sign*(front+d));
     section(g.landmark,[side],(add,beam)=>{

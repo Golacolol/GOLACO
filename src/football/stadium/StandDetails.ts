@@ -1,3 +1,4 @@
+import { profiles } from "./StandProfiles";
 import { whiteSeat } from "./HomePark";
 import * as THREE from "three";
 import { standCrowdGrid } from "./Crowd";
@@ -8,6 +9,7 @@ export function dressStand(group: THREE.Group, venue: StadiumRecord, width: numb
   depth: number, rise: number, rot: number, colour: THREE.Color, covered: boolean) {
   const side = rot === Math.PI ? "north" : rot === 0 ? "south" : rot > 0 ? "east" : "west";
   const town = venue.id === "bickland_park";
+  const spec=profiles[venue.id]?.[side];
   const grid = standCrowdGrid(side, town ? "one" : venue.standConfiguration);
   const homePark = venue.id === "home_park";
   const mayflower = homePark && side === "south";
@@ -30,7 +32,7 @@ export function dressStand(group: THREE.Group, venue: StadiumRecord, width: numb
     for (let r = 0; r < rows; r++) {
       const upper = mayflower && r >= 8;
       if (upper && Math.abs(x)>35.6) continue;
-      const y = 1.34 + r*rise + (upper ? 2.5 : 0), z = r*depth + (upper ? 2.2 : 0);
+      const y = 1.34 + r*rise + (upper ? 2.5 : spec?.lift(r)??0), z = r*depth + (upper ? 2.2 : 0);
       const seat = homePark && whiteSeat(side,c,r,grid.cols) ? white : seats;
       if (c % 15 === 0) {
         box(steps,x,y-.04,z,.83,.12,depth);
@@ -46,8 +48,15 @@ export function dressStand(group: THREE.Group, venue: StadiumRecord, width: numb
         box(seat,x,y+.12,z+.08,.53,.11,.46);
       }
     }
-    if (c%15 === 0 && !(homePark && side === "south")) box(steel,x+.39,2.21+(rows-1)*rise/2,(rows-1)*depth/2,
-      .05,.06,(rows-1)*Math.hypot(rise,depth),0,-Math.atan2(rise,depth));
+    if (c%15 === 0 && !mayflower) {
+      let from=0;
+      for(const to of [...(spec?.breaks??[]),rows]){
+        const mid=(from+to-1)/2;
+        box(steel,x+.39,2.21+mid*rise+(spec?.lift(from)??0),mid*depth,
+          .05,.06,(to-from-1)*Math.hypot(rise,depth),0,-Math.atan2(rise,depth));
+        from=to;
+      }
+    }
   }
   box(stripe,0,.68,-.48,width,1.29,.21);
   box(steps,0,1.24,-.61,width,.07,.08);
@@ -56,7 +65,33 @@ export function dressStand(group: THREE.Group, venue: StadiumRecord, width: numb
   const front = mayflower ? 3.25 : -2.2;
   const bays = Math.ceil(canopy/5), span = canopy/bays;
   const back = rows*depth + (homePark && side === "south" ? 2.5 : 0);
-  const roof = rows*rise+6.1 + (homePark && side === "south" ? 2.5 : 0);
+  const roof = spec?.roof ?? (rows*rise+6.1+(mayflower?2.5:0));
+  // Close exposed end elevations. Glazed wind screens sit above the
+  // stepped masonry so there is still daylight between Anfield's roofs.
+  if(venue.id==="anfield"){
+    const masonry:THREE.Matrix4[]=[];
+    for(const sign of [-1,1]){
+      const x=sign*(width/2+.1);
+      for(let r=0;r<rows;r++){
+        const y=1.48+r*rise+spec!.lift(r);
+        box(masonry,x,y/2,r*depth,.4,y,depth+.01);
+        box(steps,x,y,r*depth,.48,.15,depth);
+        const height=roof-y-.28;
+        box(glass,x,y+height/2,r*depth,.16,height,depth);
+        if(r%3===0) box(steel,x,y+height/2,r*depth,.32,height,.16);
+      }
+      box(steel,x,roof-.25,back/2,.44,.45,back+1);
+      box(steel,x,roof/2,-.42,.38,roof,.33);
+    }
+    mount("Brick gables",masonry,0x8b3d30);
+  }
+  for(const r of spec?.breaks??[]){
+    const top=1.15+r*rise+spec!.lift(r), z=r*depth-.38;
+    box(stripe,0,top-.22,z,canopy,.64,.26);
+    box(steps,0,top-.57,z-.1,canopy,.08,.15);
+    box(glass,0,top-1.73,z+.13,canopy,2.3,.25);
+    for(let i=0;i<=bays;i++) box(steel,i*span-canopy/2,top-1.73,z,.14,2.3,.25);
+  }
   for (let i = 0; i <= bays; i++) {
     const x = i*span-canopy/2;
     box(steel,x,1.59,-.53,.055,.75,.055);

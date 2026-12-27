@@ -1,0 +1,38 @@
+import type { StandSide } from "./HomePark";
+
+// Compressed visual rows, not physical capacities. Each number starts a new
+// deck. The game places the principal long side north and the Kop to the west.
+function stand(...tiers:number[]) {
+  const rows=tiers.reduce((n,t)=>n+t,0);
+  const breaks=tiers.slice(1).map((_,i)=>tiers.slice(0,i+1).reduce((n,t)=>n+t,0));
+  const lift=(row:number)=>breaks.reduce((y,r)=>y+(row>=r?2.35:0),0);
+  return {rows,breaks,lift,roof:6.1+rows*.62+lift(rows),depth:rows*.9};
+}
+type Stand=ReturnType<typeof stand>;
+function ground(north:Stand,south:Stand,west:Stand,east:Stand,open=false){
+  return {north,south,west,east,open};
+}
+export type Bowl=Record<StandSide,Stand>&{open:boolean};
+const s=stand;
+export const profiles:Partial<Record<string,Bowl>>={
+  anfield:ground(s(15,6,15),s(12,9),s(25),s(14,15),true),
+  emirates_stadium:ground(s(12,5,12),s(12,5,12),s(12,5,9),s(12,5,9)),
+  villa_park:ground(s(12,5,10),s(12,10),s(13,13),s(9,8)),
+  vitality_stadium:ground(s(14),s(11),s(11),s(9)),
+  gtech_community_stadium:ground(s(10,8),s(13),s(12),s(15)),
+  amex_stadium:ground(s(12,4,10),s(12,7),s(14),s(15)),
+  stamford_bridge:ground(s(11,7,10),s(11,6,9),s(11,10),s(10,8)),
+  coventry_building_society_arena:ground(s(21),s(20),s(20),s(20)),
+  selhurst_park:ground(s(15),s(17),s(12,9),s(10)),
+  hill_dickinson_stadium:ground(s(15,14),s(15,14),s(31),s(14,12)),
+  craven_cottage:ground(s(10,10),s(13),s(15),s(15)),
+  mkm_stadium:ground(s(13,8),s(15),s(14),s(14)),
+  portman_road:ground(s(9,6,7),s(15),s(10,10),s(10,9)),
+  elland_road:ground(s(15,14),s(16),s(18),s(10,6)),
+  etihad_stadium:ground(s(13,6,12),s(13,6,12),s(13,15),s(13,6,12)),
+  old_trafford:ground(s(14,10,8),s(18),s(15,14),s(15,12)),
+  st_james_park:ground(s(13,7,13),s(17),s(13,7,13),s(11,8)),
+  city_ground:ground(s(12,10),s(13),s(11,9),s(10,6)),
+  stadium_of_light:ground(s(16,11),s(18),s(18),s(16,11)),
+  tottenham_hotspur_stadium:ground(s(14,6,12),s(14,6,12),s(34),s(14,6,11)),
+};

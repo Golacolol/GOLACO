@@ -1,3 +1,4 @@
+import { profiles } from "./StandProfiles";
 import * as THREE from "three";
 import type { StadiumRecord } from "../../data/schema";
 import type { StandSide } from "./HomePark";
@@ -93,7 +94,8 @@ export function floodlights(record:StadiumRecord):Rig[] {
     }else{
       object.name="Roof floodlight gantry";
       const end=i>=2, sign=i%2?1:-1;
-      const height=deluxe?(end?19.74:i===0?22.22:11.86):(end?15.38:i===0?16.54:14.22);
+      const spec=profiles[record.id]?.[side];
+      const height=spec?spec.roof:deluxe?(end?19.74:i===0?22.22:11.86):(end?15.38:i===0?16.54:14.22);
       const front=deluxe?(end?58.8:40.3):(end?57.3:39);
       object.position.set(end?sign*front:0,height,end?0:sign*front);
       object.rotation.y=end?-sign*Math.PI/2:i===0?0:Math.PI;

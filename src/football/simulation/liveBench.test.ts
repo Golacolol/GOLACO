@@ -6,6 +6,7 @@ import { SHOT_PEAK } from "../controls/ShotCharge";
 import { GOAL_HEIGHT, GOAL_WIDTH, HALF_LENGTH, HALF_WIDTH } from "../constants";
 /** @vitest-environment jsdom */
 import { beforeAll, describe, expect, it } from "vitest";
+import { profiles } from "../stadium/StandProfiles";
 import { grounds } from "../stadium/PremierGrounds";
 import * as THREE from "three";
 import { GameDatabase } from "../../core/Database";
@@ -860,6 +861,28 @@ describe("watching a live fixture", () => {
         expect(new Set(flags.map(flag => flag.position.toArray().join(","))).size).toBe(flags.length);
         stadium.crowd.update(.2);
         expect(flags[0].rotation.z).not.toBe(0);
+        const bowl=profiles[id];
+        if(bowl){
+          for(const side of ["north","west","east","south"] as const){
+            const terrace=stadium.group.getObjectByName("Terrace "+side)!;
+            const roof=terrace.children.find(o=>o.name==="standRoof" && !(o instanceof THREE.InstancedMesh))!;
+            expect(roof.position.y).toBeCloseTo(bowl[side].roof);
+            const fans=stadium.crowd.sections.filter(s=>s.mesh.userData.sides.length===1 &&
+              s.mesh.userData.sides[0]===side).flatMap(s=>s.fans);
+            const top=bowl[side].rows-1;
+            expect(Math.max(...fans.map(f=>f.y))).toBeCloseTo(2.05+top*.62+bowl[side].lift(top));
+          }
+          if(id==="anfield"){
+            expect(bowl.north.roof).toBeGreaterThan(bowl.east.roof);
+            expect(bowl.east.roof).toBeGreaterThan(bowl.west.roof);
+            expect(bowl.west.breaks).toHaveLength(0);
+            expect(bowl.north.breaks).toHaveLength(2);
+            expect(stadium.group.getObjectByName("SIR KENNY DALGLISH STAND")).toBeTruthy();
+            const away=stadium.crowd.sections.find(s=>s.support==="AWAY")!;
+            expect(away.mesh.userData.sides).toEqual(["east"]);
+            expect(away.fans.every(f=>f.y<2.05+bowl.east.breaks[0]*.62)).toBe(true);
+          }
+        }
         if(landmark) {
           const group=stadium.group.getObjectByName(landmark)!;
           expect(group.children.length).toBeGreaterThan(0);

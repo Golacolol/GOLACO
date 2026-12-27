@@ -1,3 +1,5 @@
+import { profiles } from "./StandProfiles";
+import { groundCorners } from "./GroundCorners";
 import { floodlights } from "./Floodlights";
 import { grounds } from "./PremierGrounds";
 import { venueArchitecture } from "./VenueArchitecture";
@@ -11,7 +13,7 @@ import type { AdvertisingBoardRecord, StadiumRecord, TeamKit } from "../../data/
 import { HALF_LENGTH, HALF_WIDTH } from "../constants";
 import { createPitch, applyPitchWeather } from "../pitch/Pitch";
 import { AdvertisingBoards } from "./AdvertisingBoards";
-import { Crowd, ONE_STAND_CROWD_INSET, DELUXE_BOWL_RADIUS } from "./Crowd";
+import { bowlCorners, Crowd, ONE_STAND_CROWD_INSET, DELUXE_BOWL_RADIUS } from "./Crowd";
 import { Dugouts } from "./Dugouts";
 import { createGoals, netRipple } from "./Goals";
 import { createSky } from "./Sky";
@@ -87,6 +89,9 @@ export class Stadium {
     this.group.add(this.goals);
     this.ads = new AdvertisingBoards(ads,record.pitchLength,record.pitchWidth);
     this.group.add(this.ads.group);
+    const separate=profiles[record.id]?.open ||
+      (record.standConfiguration==="four" && record.id!=="home_park" && record.id!=="bickland_park");
+    const corners=separate ? groundCorners(record.id) : [];
     this.crowd = new Crowd(
       record.id==="kassam_stadium" ? record.crowdSections.filter(s=>s.stand!=="west") : record.crowdSections,
       record.crowdDensity,
@@ -95,6 +100,9 @@ export class Stadium {
       record.standConfiguration,
       record.id === "home_park",
       record.id === "bickland_park",
+      corners.flatMap(c=>c.seating?[c.seating]:[]),
+      profiles[record.id],
+      record.id==="anfield",
     );
     if (host) this.crowd.flyHomeFlags(host);
     this.group.add(this.crowd.group);
@@ -134,6 +142,7 @@ export class Stadium {
       }
     }
     this.architecture = venueArchitecture(record.id,record.standConfiguration==="deluxe");
+    this.architecture.push(...corners);
     const rigs = floodlights(record);
     for (const rig of rigs) this.roofs.push(rig.object);
     this.architecture.push(...rigs);
@@ -300,6 +309,9 @@ export class Stadium {
       const roofMat = opts?.roofMetal ?? zinc;
       const fasciaMat = opts?.fascia ?? trim;
       const mayflower = record.id === "home_park" && rot === 0;
+      const side=rot===Math.PI?"north":rot===0?"south":rot>0?"east":"west";
+      const spec=profiles[record.id]?.[side];
+      if(spec) g.name="Terrace "+side;
       const canopyWidth = mayflower ? 73 : w;
       for (let r = 0; r < rows; r++) {
         const upper = mayflower && r >= 8;
@@ -308,17 +320,17 @@ export class Stadium {
           new THREE.BoxGeometry((upper ? canopyWidth : w) - r * 0.12, aisle ? 0.18 : 0.38, rowDepth * 0.92),
           aisle ? whiteAcc : seatColor,
         );
-        deck.position.set(0, 1.15 + r * rowRise + (upper ? 2.5 : 0), r * rowDepth + (upper ? 2.2 : 0));
+        deck.position.set(0, 1.15 + r * rowRise + (upper ? 2.5 : spec?.lift(r)??0), r * rowDepth + (upper ? 2.2 : 0));
         deck.receiveShadow = true;
         g.add(deck);
       }
-      const extra = mayflower ? 2.5 : 0;
+      const extra = mayflower ? 2.5 : spec?.lift(rows)??0;
       const backH = rows * rowRise + 5.2 + extra;
       // Camera-side stand: seats only — back wall / concourse / fascia are long boxes that
       // sit in front of the broadcast lens even after the roof is omitted.
       if (!opts?.omitRoof && !opts?.cameraNearRoof) {
         const back = new THREE.Mesh(new THREE.BoxGeometry(canopyWidth + 2.2, backH, 2.4), wall);
-        back.position.set(0, backH / 2, rows * rowDepth + 1.4 + extra);
+        back.position.set(0, backH / 2, rows * rowDepth + 1.4 + (mayflower?extra:0));
         back.castShadow = true;
         g.add(back);
         const concourse = new THREE.Mesh(new THREE.BoxGeometry(w + 1.6, 2.2, 4.2), wall);
@@ -330,7 +342,7 @@ export class Stadium {
         dressCanopy(roof,fasciaMat instanceof THREE.MeshStandardMaterial ? fasciaMat.color : this.club);
         g.add(roof);
         const fascia = new THREE.Mesh(new THREE.BoxGeometry(w * 0.42, 1.05, 0.22), fasciaMat);
-        fascia.position.set(0, rows * rowRise + 5.2, -0.55);
+        fascia.position.set(0, rows * rowRise + 5.2 + extra, -0.55);
         if (record.id !== "home_park") {
           g.add(fascia);
           const ends:Record<string,[string,string]>={
@@ -339,7 +351,9 @@ export class Stadium {
           };
           const ground=grounds[record.id];
           const endNames=ground?.ends ?? ends[record.id];
-          const label=rot===Math.PI ? record.name.toUpperCase() :
+          const label=record.id==="anfield" && side==="south" ? "SIR KENNY DALGLISH STAND" :
+            record.id==="anfield" && side==="north" ? "MAIN STAND" :
+            rot===Math.PI ? record.name.toUpperCase() :
             rot===-Math.PI/2 ? endNames?.[0] : rot===Math.PI/2 ? endNames?.[1] : undefined;
           if (label) {
             const tint = this.club.clone().multiplyScalar(.48);
@@ -347,7 +361,7 @@ export class Stadium {
               endNames ? "#a20920" : "#" + tint.getHexString();
             const sign = standSign(label, Math.min(w * .39, 32), backdrop);
             // Mount on the pitch-facing edge of the truss, clear of the fascia.
-            sign.position.set(0, rows * rowRise + (endNames ? 6 : 5.1), endNames ? -4.95 : -2.62);
+            sign.position.set(0, rows * rowRise + extra + (endNames ? 6 : 5.1), record.id==="anfield" ? -5.65 : endNames ? -4.95 : -2.62);
             this.signs.push(sign);
             g.add(sign);
           }
@@ -426,16 +440,6 @@ export class Stadium {
         this.group.add(boundary);
       }
 
-      const corner = new THREE.Mesh(new THREE.BoxGeometry(16, 11, 16), conc);
-      for (const [x, z] of [
-        [HALF_LENGTH + 12, -HALF_WIDTH - 12],
-        [-HALF_LENGTH - 12, -HALF_WIDTH - 12],
-      ] as const) {
-        if(record.id==="kassam_stadium" && x<0) continue;
-        const c = corner.clone();
-        c.position.set(x, 5.5, z);
-        this.group.add(c);
-      }
     }
     this.mountScoreboard(record, dark, steel);
 
@@ -447,10 +451,7 @@ export class Stadium {
     }
   }
 
-  /**
-   * Premiership bowl: taller terraces, continuous curved corners, a low camera-side stand,
-   * larger LED house and roof-mounted flood banks — an upgrade of the pro four-stand shell.
-   */
+  /** Per-venue decks with the legacy bowl retained for unprofiled venues. */
   private buildDeluxeShell(
     record: StadiumRecord,
     terracedStand: (
@@ -499,44 +500,31 @@ export class Stadium {
     // Arc centres sit on the pitch corners; straights meet the arcs at (±HALF_LENGTH, ±HALF_WIDTH∓R)
     // and (±HALF_LENGTH±R, ±HALF_WIDTH).
     const R = DELUXE_BOWL_RADIUS;
-    const northRows = 26;
-    const endRows = 22;
-    const southRows = 12;
-    const northRise = 0.62;
-    const southRise = 0.48;
-    const southDepth = 0.85;
-    const rowDepth = 0.9;
-
+    const bowl=profiles[record.id];
     // Extend past the theoretical join so seats/cladding overlap the first arc segment (kills the gap).
     const sideLen = 2 * HALF_LENGTH + 5.5;
     const endLen = 2 * HALF_WIDTH + 5.5;
-    terracedStand(sideLen, northRows, 0, -HALF_WIDTH - R, Math.PI, premiumSeat, opts);
-    terracedStand(endLen, endRows, HALF_LENGTH + R, 0, Math.PI / 2, premiumSeat, opts);
-    terracedStand(endLen, endRows, -HALF_LENGTH - R, 0, -Math.PI / 2, premiumSeat, opts);
-    // The near roof returns for opposite and pitch-level views.
-    terracedStand(sideLen, southRows, 0, HALF_WIDTH + R, 0, premiumSeat, {
-      ...opts,
-      rowRise: southRise,
-      rowDepth: southDepth,
-    });
+    terracedStand(sideLen,bowl?.north.rows??26,0,-HALF_WIDTH-R,Math.PI,premiumSeat,opts);
+    terracedStand(endLen,bowl?.east.rows??22,HALF_LENGTH+R,0,Math.PI/2,premiumSeat,opts);
+    terracedStand(endLen,bowl?.west.rows??22,-HALF_LENGTH-R,0,-Math.PI/2,premiumSeat,opts);
+    terracedStand(sideLen,bowl?.south.rows??12,0,HALF_WIDTH+R,0,premiumSeat,
+      bowl ? opts : {...opts,rowRise:.48,rowDepth:.85});
 
     const cornerMats = { seat: premiumSeat, aisle: whiteAcc, cladding, roof: roofMetal, fascia: goldTrim };
-    // Sweep slightly past 90° so the arc bites into each adjoining straight.
-    const over = 0.12;
-    this.buildDeluxeCornerArc(HALF_LENGTH, -HALF_WIDTH, -Math.PI / 2 - over, over, northRows, R, rowDepth, northRise, cornerMats);
-    this.buildDeluxeCornerArc(-HALF_LENGTH, -HALF_WIDTH, Math.PI - over, (Math.PI * 3) / 2 + over, northRows, R, rowDepth, northRise, cornerMats);
-    // South corners are also on the camera sideline — no roof canopy.
-    this.buildDeluxeCornerArc(HALF_LENGTH, HALF_WIDTH, -over, Math.PI / 2 + over, southRows + 2, R, southDepth, southRise, cornerMats, true);
-    this.buildDeluxeCornerArc(-HALF_LENGTH, HALF_WIDTH, Math.PI / 2 - over, Math.PI + over, southRows + 2, R, southDepth, southRise, cornerMats, true);
+    for(const corner of bowlCorners(bowl)){
+      this.buildDeluxeCornerArc(corner.cx,corner.cz,corner.a0,corner.a1,corner.rows,R,
+        corner.rowDepth,corner.rowRise,cornerMats,!bowl && corner.cz>0);
+    }
 
-    // Upper hospitality ribbon on the main (north) stand.
-    const suite = new THREE.Mesh(new THREE.BoxGeometry(sideLen * 0.95, 3.2, 6.5), cladding);
-    suite.position.set(0, 18.5, -HALF_WIDTH - R - 14);
-    this.group.add(suite);
-    const suiteGlass = new THREE.Mesh(new THREE.BoxGeometry(sideLen * 0.9, 2.4, 0.35), glass);
-    suiteGlass.position.set(0, 18.6, -HALF_WIDTH - R - 10.6);
-    this.group.add(suiteGlass);
-
+    if(!bowl){
+      // Upper hospitality ribbon on the main (north) stand.
+      const suite = new THREE.Mesh(new THREE.BoxGeometry(sideLen * 0.95, 3.2, 6.5), cladding);
+      suite.position.set(0, 18.5, -HALF_WIDTH - R - 14);
+      this.group.add(suite);
+      const suiteGlass = new THREE.Mesh(new THREE.BoxGeometry(sideLen * 0.9, 2.4, 0.35), glass);
+      suiteGlass.position.set(0, 18.6, -HALF_WIDTH - R - 10.6);
+      this.group.add(suiteGlass);
+    }
     this.mountScoreboard(record, mats.dark, mats.steel);
 
     if (record.tunnel) {
@@ -600,10 +588,8 @@ export class Stadium {
     const backR = frontR + rows * rowDepth + 1.6;
     const backH = rows * rowRise + 5.2;
     const wallSteps = steps + 2;
-    const cameraNear = omitRoof || cz > 0;
-    // Camera-side corners: seats only — cladding walls / roof / fascia read as a long
-    // rectangle across the lens when the near sideline is in frame.
-    if (!cameraNear) {
+    // Older bowls omit the near canopy. Profiled grounds use sightline clipping.
+    if (!omitRoof) {
       for (let i = 0; i < wallSteps; i++) {
         const mid = a0 + sweep * ((i + 0.5) / wallSteps);
         const wallChord = (Math.abs(sweep) / wallSteps) * backR * 1.14;
@@ -648,13 +634,19 @@ export class Stadium {
   private mountScoreboard(record: StadiumRecord, dark: THREE.Material, steel: THREE.Material): void {
     const cfg = record.scoreboard;
     if (cfg.type === "NONE") return;
-    const [x, y, z] = cfg.position;
+    const main=profiles[record.id]?.north;
+    if(main){
+      // Hang from a side bay, clear of the upper seats and central sign.
+      this.scoreboard.mesh.position.set(34,main.roof-cfg.height/2-1.6,-HALF_WIDTH-DELUXE_BOWL_RADIUS+5);
+    }
+    const {x,y,z}=this.scoreboard.mesh.position;
     const house = new THREE.Mesh(
       new THREE.BoxGeometry(cfg.width + 2.4, cfg.height + 2.6, 1.8),
       dark,
     );
     house.position.set(x, y - 0.2, z - 1.15);
     this.group.add(house);
+    if(main) return;
     const strutL = new THREE.Mesh(new THREE.BoxGeometry(0.32, 7.2, 0.32), steel);
     const strutR = strutL.clone();
     strutL.position.set(x - cfg.width * 0.32, y - cfg.height * 0.5 - 2.4, z - 0.7);
