@@ -1013,14 +1013,19 @@ it.each(["home","away"] as const)("follows the projected glove for an onside %s 
   const keeper=make("keeper",48*dir,0,"GK",side==="home"?"away":"home");
   const ball=Object.assign(new Ball(),{x:38*dir,z:0,vx:20*dir,vz:4,
     lastTouchSide:side,lastTouchId:shooter.id});
-  const tick=()=>updateTeamAI([shooter,runner,keeper],side,ball,null,1/60,new Set(),
+  const trailer=make("trailer",39*dir,-2,"CM",side);
+  const tick=()=>updateTeamAI([shooter,runner,keeper,trailer],side,ball,null,1/60,new Set(),
     {incomingShot:true,activeDelivery:true});
   tick();
+  expect(trailer.desiredZ).toBeCloseTo(-2.65);
+  expect(trailer.desiredX*dir).toBeLessThan(runner.desiredX*dir);
   expect(runner.desiredX*dir).toBeCloseTo(45);
   expect(runner.desiredZ).toBeCloseTo(5);
   ball.vz=-4;
+  trailer.z=6;
   tick();
   expect(runner.desiredZ).toBeCloseTo(-5);
+  expect(trailer.desiredZ).toBeCloseTo(2.65);
 });
 
 it.each(["home","away"] as const)("keeps a second %s runner going during a cross without chasing the receiver",side=>{

@@ -40,10 +40,12 @@ export function reboundFinish(p:Player,b:Ball,age:number,pressure:number,manual=
   // A square runner already moving onto a parry needs less preparation.
   const closing=clamp(((b.x-p.x)*(p.vx-b.vx)+(b.z-p.z)*(p.vz-b.vz))/Math.max(.1,gap)/6,0,1);
   const anticipate=!manual && b.parriedBy && alignment>.8 ? .095*closing*instinct : 0;
+  const ready=anticipate>0 && b.y<.42 && !weak && loaded<.45 && pressure<.55
+    ? .12*closing*instinct : 0;
   // Anticipation cannot eliminate the time needed to read a deflection.
   const delay=Math.max(.07,.24-.18*instinct+.14*(1-alignment)+.18*difficulty-anticipate);
   // A user can force an awkward contact. The AI can opt to settle instead.
-  if (age<delay || (!manual && instinct+.35*alignment-difficulty<.66)) return;
+  if (age<delay || (!manual && instinct+.35*alignment+ready-difficulty<.66)) return;
   // Keep pace on a clean return while leaving a hurried toe poke softer.
   const returnPace=closing*instinct*alignment*clamp(1-difficulty,0,1);
   return {alignment,charge:clamp(.25+.014*depth+.05*difficulty+.09*returnPace,.25,.47)};
@@ -69,6 +71,18 @@ export function sellFinish(p:Player,b:Ball,k:Player,opponents:Player[],pressure:
   if (!move) return;
   move.quality=clamp(.65*move.quality+.35*disguise,0,1);
   return move;
+}
+
+/** A placed finish can bend around a keeper only when the inside of
+ * the striking boot can turn it back towards the chosen corner. */
+export function placedCurl(p:Player,right:boolean,aimZ:number,range:number,alignment:number,pressure:number) {
+  if (range<9 || range>20 || Math.abs(aimZ)<1.65 ||
+      aimZ*p.attackSign*(right?1:-1)<=0 || alignment<.72 || pressure>.55) return 0;
+  const a=p.attrs;
+  const touch=stat01(.42*a.finishing+.33*a.control+.25*a.composure);
+  const preferred=!p.preferredFoot || (p.preferredFoot==="R")===right;
+  const quality=touch*alignment*(1-.48*pressure)*(preferred?1:.68)*(.8+.2*p.energy.value);
+  return clamp((quality-.35)*2.4,0,1)*clamp((range-8)/5,0,1);
 }
 
 /** Preserve the chosen post. Change the contact to suit the keeper and the stance. */
@@ -100,6 +114,12 @@ export function finishChoice(p:Player,b:Ball,k:Player,pressure:number,alignment:
     const threshold=.41+.18*p.technique.drive-.12*p.technique.placement;
     if (fraction>0 && fraction<1 && space>1.32 && poise>threshold) return "place";
   }
+  // When the keeper stays central, pass into the exposed corner
+  // instead of always driving because power edges finishing.
+  if (!weak && d>=8 && d<=18 && Math.abs(b.z)>1 && Math.abs(aimX)>.65 && Math.abs(k.z)<1.65 &&
+      !k.keeperGrounded && gap>5 && pressure<.44 && alignment>.78 &&
+      poise>.49+.18*p.technique.drive-.12*p.technique.placement &&
+      p.attrs.shotPower<=p.attrs.finishing+8 && aimX*p.attackSign*(right?1:-1)>0) return "place";
   // Players who pass the ball into the corner need less time to
   // settle on their preferred foot. Power specialists hit it earlier.
   if (!weak && d<17 && Math.abs(aimX)>.58 && poise>.4 && !k.keeperGrounded) {

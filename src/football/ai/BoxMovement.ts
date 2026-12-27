@@ -186,11 +186,14 @@ export function centralSupport(p:Player,carrier:Player,side:number,late:boolean,
   const drive=clamp(carrier.vx*dir/6,0,1)*read;
   const ready=clamp((depth-21+7*read+5*drive)/12,0,1);
   const buffer=.6+(1-read)*.85+Math.max(0,p.vx*dir)*(.25-.15*read);
-  const aim=late ? Math.min(41,depth+3+4*read+2*drive) : Math.min(46,depth+7+3*read+3*drive);
+  // A late runner attacks the cutback as the carrier enters the box,
+  // keeping depth behind the leading run and respecting the offside line.
+  const arrive=clamp((depth-34)/5,0,1)*read;
+  const aim=late ? Math.min(41+3*arrive,depth+3+4*read+2*drive+arrive) : Math.min(46,depth+7+3*read+3*drive);
   const x=dir*Math.min(line-buffer,aim);
   // Check inside the cutback lane, staying clear of the dribbler.
   const narrow=clamp((depth-27)/10,0,1)*read;
-  const lane=side*((late?7:5)-1.65*narrow)+.32*carrier.z;
+  const lane=side*((late?7-arrive:5)-1.65*narrow)+.32*carrier.z;
   const z=side*Math.max(side*lane,side*carrier.z+3.2);
   return {x,z,weight:ready,burst:ready>.48-.16*drive && p.energy.value>.3 &&
     (x-p.x)*dir>3 && (carrier.vx*dir>1 || depth>31)};

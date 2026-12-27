@@ -183,7 +183,9 @@ export function advanceKeeperPose(p: Player, dt: number, ball?: Ball) {
     const target=clamp((ball.z+lead-p.z)/1.2,-1,1);
     const reverse=Math.max(0,-target*p.diveDirZ);
     p.recoveryLean+=(target-p.recoveryLean)*(1-Math.exp(-dt*active*(5+10*skill)/(1+reverse)));
-    dt*=1+active*(.35*skill-.14*reverse);
+    const returning=!ball.ownerId && ball.lastTouchId!==p.id && ball.vx*p.attackSign< -4;
+    const secondPush=returning && !reverse ? .28*skill*clamp(p.recoveryLean*target,0,1) : 0;
+    dt*=1+active*(.35*skill-.14*reverse+secondPush);
   } else if (p.recoveryLean) p.recoveryLean*=Math.exp(-dt*16);
   p.getUpTimer = Math.max(0,p.getUpTimer-dt);
   if (!p.getUpTimer) {

@@ -1773,6 +1773,16 @@ describe("second saves from the turf",()=>{
         expect(saved).toBe(true);
       }
     });
+    it(`loads the knee faster for an incoming second strike at the ${side} end`,()=>{
+      const rise=(vx:number)=>{
+        const {k,b}=landed(side,90);
+        Object.assign(b,{x:k.x+5*k.attackSign,z:k.z+1.4*k.diveDirZ,vz:0,
+          vx:vx*k.attackSign,lastTouchId:"nine",parriedBy:null});
+        for(let i=0;i<9;i++) advanceKeeperPose(k,1/60,b);
+        return k.getUpTimer;
+      };
+      expect(rise(-18)).toBeLessThan(rise(5));
+    });
     it(`plants again for a full second dive after rising at the ${side} end`,()=>{
       const {k,b}=landed(side);
       const direction=-k.diveDirZ;

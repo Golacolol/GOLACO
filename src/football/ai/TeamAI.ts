@@ -287,6 +287,7 @@ export function updateTeamAI(
   // On a spill or dropping clearance, keep one outlet off the first
   // challenger's shoulder. Preserve goal cover and the cut-back marker.
   let second: {player:Player;x:number;z:number} | undefined;
+  let farSpill: {player:Player;x:number;z:number} | undefined;
   let deliveryMark:Player|undefined;
   // Follow a drive towards the likely spill outside the saving glove.
   // A central drive leaves both sides possible. Never read the save RNG.
@@ -309,6 +310,20 @@ export function updateTeamAI(
       const read=stat01(.55*(q.attrs.attackingAwareness??q.attrs.vision)+.45*(q.attrs.reactions??q.attrs.composure));
       const cost=q.distTo(spot.x,spot.z)+4*(1-read)-.27*q.vx*attackSign;
       if (cost<best) { best=cost; second={player:q,...spot}; }
+    }
+    // Before the parry there is no loose-ball pursuit yet. Send an
+    // onside trailer to the opposite glove, leaving the shooter clear.
+    if (second && Math.abs(projected)<2.1 && Math.abs(ball.vz)<5) {
+      const x=spot.x-attackSign*1.2, z=-flank*2.65;
+      let cost=15;
+      for (const q of us) {
+        if (q===second.player || q===pursuit?.player || q.id===ball.lastTouchId ||
+            extras.offsideAtRelease?.has(q.id) || !canCover(q) || q.kickTimer ||
+            q.energy.value<.25 || !["CF","W","AM","WM","CM"].includes(classifyFootballRole(q))) continue;
+        const read=stat01(.6*(q.attrs.attackingAwareness??q.attrs.vision)+.4*(q.attrs.reactions??q.attrs.composure));
+        const score=q.distTo(x,z)+3*(1-read)-.3*q.vx*attackSign;
+        if (score<cost) { cost=score; farSpill={player:q,x,z}; }
+      }
     }
   } else if (restartFlight && recovery) {
     // The first player attacks the live flight. A second attacks space
@@ -658,11 +673,12 @@ export function updateTeamAI(
         });
       continue;
     }
-    if (second?.player===p) {
-      p.desiredX=second.x;
-      p.desiredZ=second.z;
-      const gap=p.distTo(second.x,second.z);
-      movePlayer(p,dt,gap<.45 ? 0 : second.x-p.x,gap<.45 ? 0 : second.z-p.z,
+    const spillRun=farSpill?.player===p ? farSpill : second;
+    if (spillRun?.player===p) {
+      p.desiredX=spillRun.x;
+      p.desiredZ=spillRun.z;
+      const gap=p.distTo(spillRun.x,spillRun.z);
+      movePlayer(p,dt,gap<.45 ? 0 : spillRun.x-p.x,gap<.45 ? 0 : spillRun.z-p.z,
         gap>4,false,{...moveEx,hasBall:false,pressure:0,
           facingHints:gap<2.5 ? [watchBall(p,ball)] : undefined});
       continue;
@@ -1083,7 +1099,9 @@ export function updateTeamAI(
     if (onBall && (p===leadingRunner || p===supportRunner) && !breakForward && !thirdRun && !p.giveAndGoTimer) {
       const late=p===supportRunner;
       const support=centralSupport(p,onBall,late ? -shoulder : shoulder,late,legalDepth);
-      const weight=(1-width)*support.weight;
+      // Carry the central run through the half-space until a dedicated
+      // wide lane takes over. Avoid pulling a cutback option out twice.
+      const weight=boxLane ? 0 : (1-width*width)*support.weight;
       target.x+=(support.x-target.x)*weight;
       target.z+=(support.z-target.z)*weight;
       if (weight>.5) {

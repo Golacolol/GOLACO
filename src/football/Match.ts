@@ -1,5 +1,5 @@
 import { bylineTarget, penetrationTarget, flightContact, redirectChance, redirectPace, redirectReach } from "./ai/ChanceCreation";
-import { driveWindow, shootingWindow, finishHeight, finishChoice, finishingPoise, reboundFinish, sellFinish } from "./ai/Finishing";
+import { placedCurl, driveWindow, shootingWindow, finishHeight, finishChoice, finishingPoise, reboundFinish, sellFinish } from "./ai/Finishing";
 import { matchdaySquad } from "../data/MatchdaySquads";
 import { flankOutlet, wideCarry, wideRelease, crossingWindow, takeOn, wingExit, wingZone } from "./ai/WingPlay";
 import { diagonalAim, switchOption } from "./ai/SwitchPlay";
@@ -2214,6 +2214,12 @@ export class Match {
         blockers:opponents,facing:p.facing});
       kick.aimX=aim.aimX;
       kick.aimY=aim.aimY;
+      // A keeper still on the turf cannot close an empty corner.
+      // Roll the return into that opening, lifting only over the body.
+      const fraction=(keeper.x-b.x)/(p.oppGoalX()-b.x || 1);
+      if (keeper.keeperGrounded && fraction>0 && fraction<1 &&
+          Math.abs(b.z+fraction*(aim.aimX*3.15-b.z)-keeper.z)>1.55 &&
+          opening.alignment>.72) kick.aimY=-.72;
       kick.independentAim=true;
       kick.shootHold=opening.charge*SHOT_PEAK;
     }
@@ -4105,7 +4111,7 @@ export class Match {
           const corner=Math.sign(fakeBase.aimX);
           const quality=stat01(.6*passer.attrs.finishing+.4*passer.attrs.composure)
             *aiAim.bodyAlignment*(1-this.pressure);
-          const edge=Math.max(Math.abs(fakeBase.aimX),1);
+          const edge=Math.max(Math.abs(fakeBase.aimX),finish==="place" ? 1.045 : 1);
           const aim=fakeBase.aimX+(corner*edge-fakeBase.aimX)*quality;
           if (passingLaneQuality(passer,goalX,aim*3.15,this.opponentsOf(passer),.3)>.52)
             fakeBase.aimX=aim;
@@ -4132,7 +4138,7 @@ export class Match {
           }
         }
         if (gk && finish && finish!=="lift" && finish!=="snap" && !takeOpening &&
-            !(finish==="place" && this.ball.z*fakeBase.aimX< -1.5 && !gkClose)) {
+            !(finish==="place" && !gkClose)) {
           const high=finishHeight(passer,this.ball,gk,fakeBase.aimX,this.pressure,aiAim.bodyAlignment);
           if (high!==undefined) {
             fakeBase.aimY=high;
@@ -4847,7 +4853,7 @@ export class Match {
       // six-yard box. Tap-ins and manual placement retain their soft touch.
       const range=clamp((distGoal-6)/4,0,1);
       result.power *= .81 + (finish==="place" && !manual ?
-        .24*range*alignment*stat01(passer.attrs.finishing) : 0);
+        .38*range*alignment*stat01(passer.attrs.finishing)*(1-.35*shotPressure) : 0);
       result.dx *= accuracy;
       result.dy *= accuracy;
     }
@@ -4881,13 +4887,15 @@ export class Match {
       result.dy *= finesse.spread;
       result.power *= finesse.pace;
     }
+    const curl=finish==="place" && !manual && !creative && !isHeader && !late
+      ? placedCurl(passer,right,aim.x,distGoal,alignment,shotPressure) : 0;
     const targetZ = late ? release.z : (creative?.z ?? aim.x) + result.dx;
     // A rising drive can clear the bar, especially off a poor plant.
     const climb=longShot && !manual && distGoal>=22 ?
       clamp((intent.aimY-.55)*2.5,0,1)*(1.05+.65*(1-alignment)+.45*shotPressure) : 0;
     const targetY = late ? release.height : release
       ? (creative?.height ?? release.height) + result.dy * (.08 + .55*release.effort)
-      : aim.y + result.dy + climb;
+      : aim.y + result.dy + climb + 1.42*curl;
     const dx = goalX - this.ball.x;
     const dz = targetZ - this.ball.z;
     const dist = Math.hypot(dx, dz) || 1;
@@ -4905,7 +4913,7 @@ export class Match {
     // turn it into a lob by trying to fly the entire distance.
     // A low angled strike should skim the pitch, not fly in an arc
     // that merely ends low. Retain high mishits and manual power timing.
-    const skim=!creative && !late && !isHeader && this.ball.y<.42 && aim.y<=.32 &&
+    const skim=!curl && !creative && !late && !isHeader && this.ball.y<.42 && aim.y<=.32 &&
       targetY<.7 && distGoal<20 && Math.abs(passer.z)>4 && alignment>.62 &&
       (manual ? intent.independentAim : !!finish && finish!=="lift");
     const lift = skim ? Math.min(aimedLift,1.55+.85*(1-alignment)+.55*shotPressure) :
@@ -4946,7 +4954,7 @@ export class Match {
     this.pendingPassFrom = null;
     if (!isHeader) {
       const technique = setup?.quality ?? stat01(passer.attrs.shooting);
-      const spin = finesse ? finesse.curl*clamp((dist-4)/8,0,1)
+      const spin = curl ? .42+.8*curl : finesse ? finesse.curl*clamp((dist-4)/8,0,1)
         : (creative ? .12 : placed ? .86 : .62)*technique*clamp((dist-6)/13,0,1);
       shapeFlight(this.ball,(right ? 1 : -1)*spin,dist);
     }
@@ -4977,7 +4985,7 @@ export class Match {
       });
       // shapeFlight already compensates for the striking boot's spin.
       // Adding a second scripted bend sent long drives beyond the post.
-      if (!human && longShot && distGoal>=22) this.clearAftertouch();
+      if (!human && (finish==="place" || (longShot && distGoal>=22))) this.clearAftertouch();
       else if (driven) this.aftertouch.liftApplied = true;
       if (human && this.aftertouch && Math.hypot(intent.aimX, intent.aimY) > .15) {
         this.aftertouch.rightStickOnly = intent.independentAim;

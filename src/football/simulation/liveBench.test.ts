@@ -451,7 +451,7 @@ describe("60 Hz match regression", () => {
           [176,"classic_juventus_1997_98","classic_italy_1994"],
           [912,"plymouth_argyle_current","oxford_united_current"],
         ] as const;
-      const chances={blocks:0,boxShots:0,boxGoals:0,boxRecoveries:0,entries:0,supported:0,close:0,fromCross:0,fromCutback:0};
+      const chances={doubleSaves:0,placedGoals:0,curled:0,blocks:0,boxShots:0,boxGoals:0,boxRecoveries:0,entries:0,supported:0,close:0,fromCross:0,fromCutback:0};
       let parries = 0, saveCorners = 0, offsides = 0, heldShots = 0, familiarRuns = 0;
       const finishes={drive:0,place:0,snap:0,lift:0,normal:0};
       const corners={delivered:0,jumps:0,catches:0,punches:0,outfield:0,unclaimed:0};
@@ -491,12 +491,14 @@ describe("60 Hz match regression", () => {
             const step = study && import.meta.env.VITE_FINISH_HZ!=="60" ? 1/30 : 1/60;
             const target = 180;
             const outcomes={first:0,firstGoals:0,follow:0,followGoals:0};
-            let first=false, follow=false, boxShot=false, spillTime=-Infinity;
+            let spillKeeper:string|undefined;
+            let placed=false,first=false, follow=false, boxShot=false, spillTime=-Infinity;
             let block=match["blockedShot"];
             let driveShooter:string|undefined;
             const shoot=match["executeShot"].bind(match);
             match["executeShot"]=(...args)=>{
               first=args[1].firstTimeAge!==undefined;
+              placed=args[5]==="place";
               shoot(...args);
               if (!study || match["shotKind"]!=="open") return;
               // Follow a copy without defenders to measure placement even on blocked shots.
@@ -504,6 +506,7 @@ describe("60 Hz match regression", () => {
               const depth=HALF_LENGTH-dir*b.x, d=Math.hypot(depth,b.z);
               const angled=d<20 && Math.abs(b.z)>4 && Math.abs(b.z)>.35*depth;
               const drive=d>=22 && Math.hypot(b.vx,b.vz)>=23;
+              if (placed && Math.abs(b.spinY)>.42) chances.curled++;
               if (d>=22) flightStats.distant++;
               if (angled) flightStats.angled++;
               if (!drive && !angled) return;
@@ -621,6 +624,7 @@ describe("60 Hz match regression", () => {
                   if (boxShot && wasShot) chances.boxGoals++;
                   if (first) outcomes.firstGoals++;
                   if (follow) outcomes.followGoals++;
+                  if (placed && wasShot) chances.placedGoals++;
                 }
                 if (driveShooter && (match.homeScore+match.awayScore>score || !match["incomingShot"] ||
                     (touch && touch!==driveShooter))) {
@@ -632,11 +636,14 @@ describe("60 Hz match regression", () => {
                   if (study) console.log("DRIVE",match.state,match.ball.x,match.ball.y,match.ball.z,touch===driveShooter);
                   driveShooter=undefined;
                 }
-                if (!match["incomingShot"]) first=follow=boxShot=false;
+                if (wasShot && follow && !match["incomingShot"] && spillKeeper && touch===spillKeeper &&
+                    match.homeScore+match.awayScore===score) chances.doubleSaves++;
+                if (!match["incomingShot"]) placed=first=follow=boxShot=false;
                 if (previousState!==match.state || match.stats.passes>passesBefore || (match.possessing && keepers.has(match.possessing.id)))
                   spillTime=-Infinity;
                 if (wasShot && !match["incomingShot"] && match.possessing?.isGK) heldShots++;
                 if (wasShot && !match["incomingShot"] && !match.possessing && touch && keepers.has(touch)) {
+                  spillKeeper=touch;
                   spillTime=sim;
                   parries++;
                   parriedBy = touch;

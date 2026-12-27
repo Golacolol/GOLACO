@@ -1,5 +1,5 @@
 import { redirectReach, bylineTarget, flightContact, penetrationTarget, redirectChance } from "./ChanceCreation";
-import { driveWindow, reboundFinish, finishHeight, finishChoice, shootingWindow } from "./Finishing";
+import { placedCurl, driveWindow, reboundFinish, finishHeight, finishChoice, shootingWindow } from "./Finishing";
 import { exposedFinish } from "./BoxCarry";
 import { runTarget } from "./OffBallRuns";
 import { settleContact } from "../players/PlayerMovement";
@@ -893,6 +893,19 @@ it.each(["home","away"] as const)("reads a moving keeper before a close %s finis
   expect(choose()).toBe("snap");
 });
 
+it.each(["home","away"] as const)("bends a %s placement with the inside of the available foot",side=>{
+  const p=player("forward",0,0,94,"ST",side);
+  const target=2.7*p.attackSign;
+  Object.assign(p,{preferredFoot:"R"});
+  const curl=placedCurl(p,true,target,15,.96,.12);
+  expect(curl).toBeGreaterThan(0);
+  expect(placedCurl(p,false,-target,15,.96,.12)).toBeLessThan(curl);
+  expect(placedCurl(p,false,target,15,.96,.12)).toBe(0);
+  expect(placedCurl(p,true,target,6,.96,.12)).toBe(0);
+  expect(placedCurl(p,true,target,15,.96,.72)).toBe(0);
+  expect(placedCurl(p,true,target,15,.45,.12)).toBe(0);
+});
+
 it("uses individual technique when both a placed finish and a drive are viable",()=>{
   const p=player("forward",HALF_LENGTH-12,0,94,"ST");
   const k=player("keeper",HALF_LENGTH-1,0,80,"GK","away");
@@ -1064,6 +1077,8 @@ it.each(["home","away"] as const)("staggers central support while staying onside
   const lead=centralSupport(striker,carrier,1,false,45);
   const late=centralSupport(winger,carrier,-1,true,45);
   expect(lead.x*dir).toBeGreaterThan(late.x*dir);
+  expect(late.x*dir).toBeGreaterThan(41);
+  expect(late.x*dir).toBeLessThan(45);
   expect(lead.z*late.z).toBeLessThan(0);
   expect(lead.burst).toBe(true);
   striker.energy.value=.18;

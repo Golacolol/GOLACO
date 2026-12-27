@@ -1269,10 +1269,13 @@ export function updateGoalkeeper(
     const skill=secondShot ? recoverySkill(gk) : 0;
     const reverseSide=lateral*gk.diveDirZ<0;
     const up=rising ? 1-gk.getUpTimer/gk.getUpDuration : 1;
-    const planted=up>=.66-.22*skill+(reverseSide ? .15 : 0);
+    // A knee already loaded towards the follow-up supports an earlier
+    // second push. Keep the cost of reversing the original dive.
+    const loaded=rising && !reverseSide ? clamp(gk.recoveryLean*Math.sign(lateral),0,1)*skill : 0;
+    const planted=up>=.66-.22*skill+(reverseSide ? .15 : 0)-.1*loaded;
     const reattack=secondShot && gk.keeperReadTime>=delay*(.92-.38*skill)+.5*reverse;
     if (wide && (read>.35 || reflex || reattack) && t<launch &&
-        (!rising || (planted && t>.09 && projectedHeight<1.25+up))) {
+        (!rising || (planted && t>.09-.035*loaded && projectedHeight<1.25+up))) {
       const late=clamp((.16-t)/.16,0,1);
       const unprepared=.2*clamp(1-read/.35,0,1);
       gk.divePush=clamp(feet.push+.045*initial.set-.11*late-.85*reverse-unprepared,.5,1.1);
@@ -1282,7 +1285,7 @@ export function updateGoalkeeper(
         crouch:.28*Math.sin(Math.PI*up),
       } : undefined;
       if (rising) {
-        gk.divePush*=.56+.32*up+.12*skill-(reverseSide ? .1 : 0);
+        gk.divePush*=.56+.32*up+.12*skill+.06*loaded-(reverseSide ? .1 : 0);
         gk.getUpTimer=gk.recoveryLean=0;
       }
       startDive(gk,lateral,DIVE_DURATION_FULL*(.89+.11*clamp(projectedHeight/2,0,1))*(.7+.3*up));
