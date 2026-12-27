@@ -48,6 +48,8 @@ export class SoccerMatch {
   get homeScore(){return this.engine.score.home;}
   get awayScore(){return this.engine.score.away;}
   get goals(){return this.engine.goals;}
+  get firstSide(){return this.engine.versus ? this.engine.user : undefined;}
+  get secondControlled(){return this.engine.secondControlled;}
   get controlled(){return this.engine.selected;}
   get possessing(){return this.engine.owner;}
   get userSide(){return this.engine.user;}
@@ -59,9 +61,9 @@ export class SoccerMatch {
   private finish = document.createElement("div");
 
   constructor(scene:THREE.Scene, ui:HTMLElement, db:GameDatabase, fixture:FixtureRecord,
-    settings:SavedSettings, user:Side, simulation:boolean, lineups=new Map<string,SoccerLineup>(), choice:KitChoice="auto") {
+    settings:SavedSettings, user:Side, simulation:boolean, lineups=new Map<string,SoccerLineup>(), choice:KitChoice="auto", pair?:{homeChoice:KitChoice;awayChoice:KitChoice}) {
     const home=db.getTeam(fixture.homeTeamId), away=db.getTeam(fixture.awayTeamId);
-    const kits=resolveMatchKits(home,away,user==="home"?{homeChoice:choice}:{awayChoice:choice});
+    const kits=resolveMatchKits(home,away,pair ?? (user==="home"?{homeChoice:choice}:{awayChoice:choice}));
     const lineup=(side:Side)=>{
       const team=side==="home"?home:away;
       const line=db.getLineup(side==="home"?fixture.homeLineupId:fixture.awayLineupId,team.id);
@@ -71,7 +73,7 @@ export class SoccerMatch {
     };
     this.teams={home:lineup("home"),away:lineup("away")};
     this.engine=new SoccerEngine({home:this.teams.home.players,away:this.teams.away.players},user,
-      fixture.durationSeconds,simulation,settings.matchLevel,fixture.venueId);
+      fixture.durationSeconds,simulation,settings.matchLevel,fixture.venueId,!!pair);
     this.kickOffTime=fixture.time || "15:00";
     this.clock={duration:fixture.durationSeconds, display:()=>{
       const e=this.engine;
@@ -158,10 +160,10 @@ export class SoccerMatch {
     this.camera.updateProjectionMatrix();
   }
 
-  update(dt:number,input:InputIntent) {
+  update(dt:number,input:InputIntent,rival?:InputIntent) {
     if (input.cycleView) this.overhead=!this.overhead;
     this.zoom=THREE.MathUtils.clamp(this.zoom+input.zoomDelta+dt*(Number(input.zoomIn)-Number(input.zoomOut)),.74,1.7);
-    this.engine.update(dt,input);
+    this.engine.update(dt,input,rival);
     this.paint(dt);
   }
 
@@ -181,7 +183,8 @@ export class SoccerMatch {
     for (const p of e.players) {
       updatePlayerAnimation(p,dt,this.time);
       updateFigureDetail(p.mesh!,localCamera);
-      setControlledMarker(p,p===e.selected && !e.control.automatic,0xffeb55);
+      setControlledMarker(p,(p===e.selected || p===e.secondControlled) && !e.control.automatic,
+        e.versus ? (p.side===e.user ? 0x41e6ff : 0xffb648) : 0xffeb55);
     }
     b.syncMesh(dt);
     this.shadows.update(e.players,b);

@@ -1,3 +1,4 @@
+import { layouts, normalizeLocal, sharedHelp, type Layout } from "../football/controls/LocalPlayers";
 import { VIEW_ORDER } from "../football/camera/MatchCamera";
 import { cleanMenuTitle, MENU_TITLE_LIMIT } from "./GameTitle";
 import { matchOptionLabel } from "./MatchOptionLabel";
@@ -290,6 +291,21 @@ export class SettingsMenu {
         return `
         <section class="settings-section">
           <h3>Player Settings</h3>
+          <label>Quick Match · Football & Soccer
+            <select id="local-count"><option value="1">1 Player</option><option value="2" ${settings.local.players===2?"selected":""}>2 Players · Versus</option></select>
+          </label>
+          <div class="local-options">
+            <label>Controllers<select id="local-devices">${Object.entries(layouts).map(([key,label])=>`<option value="${key}" ${settings.local.devices===key?"selected":""}>${label}</option>`).join("")}</select></label>
+            <label>Player 1<select id="local-side"><option value="home">Home · P2 Away</option><option value="away" ${settings.local.firstSide==="away"?"selected":""}>Away · P2 Home</option></select></label>
+            <p class="hint">Choose both teams in Quick Match. Each side has its own formation and kit. Controller changes take effect next match.</p>
+            <p class="hint local-keys">${sharedHelp}</p>
+            <h3>Player 2 · Football</h3>
+            <label class="check"><input type="checkbox" id="local-manual" ${settings.local.secondManual?"checked":""}> Manual Swap</label>
+            <label class="check"><input type="checkbox" id="local-runs" ${settings.local.secondRuns?"checked":""}> User Own Runs</label>
+            <label class="check"><input type="checkbox" id="local-subs" ${settings.local.secondSubs?"checked":""}> Auto Subs</label>
+            <label>Switching<select id="local-switch">${["nearest","position","role"].map(k=>`<option value="${k}" ${settings.local.secondSwitch===k?"selected":""}>${k}</option>`).join("")}</select></label>
+            <h3>Player 1 · Football</h3>
+          </div>
           <label>${this.liveFixture ? "Team for this match" : "Simulation team"}
             <select id="player-side">
               <option value="home">Home${this.liveFixture ? " · " + escapeAttr(this.liveFixture.home) : ""}</option>
@@ -693,6 +709,16 @@ export class SettingsMenu {
     const images = root.querySelector<HTMLSelectElement>("#player-images");
     const mirror = root.querySelector<HTMLInputElement>("#mirror-touch-controls");
     if (mirror) out.mirrorTouchControls = mirror.checked;
+    const count = root.querySelector<HTMLSelectElement>("#local-count");
+    if (count) out.local = normalizeLocal({
+      players:count.value==="2" ? 2 : 1,
+      devices:root.querySelector<HTMLSelectElement>("#local-devices")!.value as Layout,
+      firstSide:root.querySelector<HTMLSelectElement>("#local-side")!.value==="away"?"away":"home",
+      secondManual:root.querySelector<HTMLInputElement>("#local-manual")!.checked,
+      secondRuns:root.querySelector<HTMLInputElement>("#local-runs")!.checked,
+      secondSubs:root.querySelector<HTMLInputElement>("#local-subs")!.checked,
+      secondSwitch:root.querySelector<HTMLSelectElement>("#local-switch")!.value as SavedSettings["switchMode"],
+    });
     const side = root.querySelector<HTMLSelectElement>("#player-side")?.value;
     if (side === "home" || side === "away") out.simulationSide = side;
     const runs = root.querySelector<HTMLInputElement>("#user-own-runs");

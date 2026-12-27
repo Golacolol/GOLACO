@@ -22,9 +22,9 @@ export class GamepadControls {
   private trackLatch = false;
   private rbLatch = false;
 
-  poll(intent: InputIntent, dt: number): void {
+  poll(intent: InputIntent, dt: number, slot?:number): void {
     const pads = navigator.getGamepads?.() ?? [];
-    const gp = pads.find((p) => p);
+    const gp = pads.find((p) => p && (slot===undefined || p.index===slot));
     if (!gp) return;
 
     const lx = axis(gp.axes[0] ?? 0);

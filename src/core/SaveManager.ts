@@ -1,3 +1,4 @@
+import { localDefaults, normalizeLocal, type LocalOptions } from "../football/controls/LocalPlayers";
 import { ARGYLE_FANS_TEAM_ID } from "../data/argyleFansXi";
 import { cleanMenuTitle } from "../ui/GameTitle";
 import { isTableLayout, type TableLayoutId } from "../football/table/TableLayouts";
@@ -18,6 +19,7 @@ export interface MatchNotifications {
 }
 
 export interface SavedSettings extends MatchNotifications {
+  local: LocalOptions;
   matchDuration: number;
   cameraMode: "BROADCAST" | "TACTICAL" | "CLOSE";
   openBirdView: boolean;
@@ -173,6 +175,7 @@ const KEY = "argyle-football-save-v05";
 export const DEFAULT_MARKER_SCALE = 1.55;
 
 export const DEFAULT_SETTINGS: SavedSettings = {
+  local: localDefaults,
   matchDuration: DEFAULT_MATCH_DURATION,
   cameraMode: "BROADCAST",
   openBirdView: false,
@@ -289,6 +292,7 @@ export class SaveManager {
       const parsed = JSON.parse(raw) as Partial<SaveData>;
       const rawSettings = (parsed.settings ?? {}) as Partial<SavedSettings> & { hudPlayerRings?: boolean };
       const settings = { ...DEFAULT_SETTINGS, ...rawSettings, keyBindings: mergeKeyBindings(rawSettings.keyBindings) };
+      settings.local = normalizeLocal(rawSettings.local);
       // Legacy saves always wrote the global PNG default. Preserve an explicit opt-out.
       if (!rawSettings.playerImagesByTeam) {
         settings.usePlayerImages = false;

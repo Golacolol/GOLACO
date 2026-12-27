@@ -229,3 +229,17 @@ it("keeps the digital board switch alongside custom copy and lists Wide first",(
   expect(view.options[0].value).toBe("WIDE");
   expect(view.value).toBe("PLAYER");
 });
+
+it("round trips local Versus without changing the simulator side",()=>{
+  const menu=new SettingsMenu(document.createElement("div"));
+  menu.render(DEFAULT_SETTINGS,[],{section:"player"});
+  const pick=(id:string)=>menu.root.querySelector<HTMLSelectElement>("#local-"+id)!;
+  pick("count").value="2";
+  pick("devices").value="shared";
+  pick("side").value="away";
+  pick("switch").value="role";
+  expect(menu.read()).toMatchObject({local:{players:2,devices:"shared",firstSide:"away",secondSwitch:"role"},simulationSide:"home"});
+  menu.render({...DEFAULT_SETTINGS,...menu.read()},[],{section:"player"});
+  expect(pick("side").value).toBe("away");
+  expect(pick("devices").value).toBe("shared");
+});

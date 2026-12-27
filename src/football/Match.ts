@@ -1,3 +1,4 @@
+import { opposite, type LocalOptions } from "./controls/LocalPlayers";
 import { bylineTarget, penetrationTarget, flightContact, redirectChance, redirectPace, redirectReach } from "./ai/ChanceCreation";
 import { placedCurl, driveWindow, shootingWindow, finishHeight, finishChoice, finishingPoise, reboundFinish, sellFinish } from "./ai/Finishing";
 import { matchdaySquad } from "../data/MatchdaySquads";
@@ -369,7 +370,7 @@ export class Match {
   private readonly decisionDelay: number;
 
   private tuningForSide(side: Player["side"]): GameplayTuning {
-    return this.autoplay || side === this.userSide ? this.tuning : this.opponentAI;
+    return this.duel || this.autoplay || side === this.userSide ? this.tuning : this.opponentAI;
   }
   env: EnvironmentPreset;
   lastDecision: AttackDecision | null = null;
@@ -859,7 +860,7 @@ export class Match {
     const remaining = [...this.pendingSubs];
     this.pendingSubs = [];
     for (const sub of remaining) {
-      if (sub.automatic && sub.side===this.userSide && !this.autoSubs) continue;
+      if (sub.automatic && !this.allowsSubs(sub.side)) continue;
       if (!this.completeSubstitution(sub.side, sub.offId, sub.onId)) {
         // Keep unfulfilled requests if still valid (e.g. temporary failure).
         if (!sub.automatic && this.subsRemaining(sub.side) > 0) this.pendingSubs.push(sub);
@@ -884,6 +885,7 @@ export class Match {
     result.on.mesh = vis.group;
     this.sceneRoot.add(vis.group);
     if (this.controlled === off) this.controlled = result.on;
+    if (this.duel?.choices[off.side]===off) this.duel.choices[off.side]=result.on;
     if (this.preferredPlayerId === off.id) this.preferredPlayerId = result.on.id;
     this.pushSubAnnouncement(side, result.off, result.on);
     this.events.emit("SUBSTITUTION", { outId: result.off.id, inId: result.on.id });
@@ -928,7 +930,7 @@ export class Match {
     if (!inWindow) return;
 
     for (const team of [this.home, this.away]) {
-      if (team.side === this.userSide && !this.autoSubs) continue;
+      if (!this.allowsSubs(team.side)) continue;
       const remaining = this.subsRemaining(team.side);
       if (remaining <= 0) continue;
       // Spread 3–5 changes over the match — don't dump the lot in one stoppage.
@@ -1072,7 +1074,7 @@ export class Match {
   }
 
   selectUserSide(side: "home" | "away"): void {
-    if (side === this.userSide || this.practice === "spot") return;
+    if (this.duel || side === this.userSide || this.practice === "spot") return;
     this.releaseManualControl();
     this.userSide = side;
     if (!this.autoSubs) this.cancelAutoSubs();
@@ -1099,6 +1101,117 @@ export class Match {
       const remaining = AI_CELEBRATION_SECONDS * this.tuning.celebrationDurationMultiplier - this.celebrationElapsed;
       this.celebrationTime = Math.min(this.celebrationTime, Math.max(0,remaining));
     }
+  }
+
+  // Both teams share one ball and one physics step. The side in possession
+  // owns the existing kick/receive pipeline, the other drives its defender.
+  private duel?: {
+    first: LocalOptions;
+    choices: Record<Player["side"], Player>;
+    locks: Record<Player["side"], number>;
+    pressing: Record<Player["side"], boolean>;
+    p1: Pick<Match,"manualSwap"|"switchMode"|"userOwnRuns"|"autoSubs">;
+    inputs: Record<Player["side"],InputIntent>;
+  };
+  get firstSide() { return this.duel?.first.firstSide; }
+  get secondControlled() {
+    return this.duel?.choices[opposite(this.userSide)];
+  }
+
+  enableVersus(options:LocalOptions, p1:Pick<Match,"manualSwap"|"switchMode"|"userOwnRuns"|"autoSubs">) {
+    if (this.autoplay || this.practice==="spot") return;
+    this.teamControl=true;
+    this.duel={
+      first:options, p1, locks:{home:0,away:0}, pressing:{home:false,away:false},
+      choices:{home:autoSelectPlayer(this.home.players,"home",this.ball.x,this.ball.z),
+               away:autoSelectPlayer(this.away.players,"away",this.ball.x,this.ball.z)},
+      inputs:{home:new InputIntent(),away:new InputIntent()},
+    };
+    this.useBallSide(this.kickoffSide);
+  }
+
+  private allowsSubs(side:Player["side"]) {
+    return this.duel ? (side===this.firstSide ? this.duel.p1.autoSubs : this.duel.first.secondSubs)
+      : side!==this.userSide || this.autoSubs;
+  }
+
+  private useBallSide(side:Player["side"]) {
+    const d=this.duel!;
+    if (this.userSide!==side) {
+      d.choices[this.userSide]=this.controlled;
+      this.releaseManualControl();
+      this.userSide=side;
+      this.controlled=d.choices[side];
+      this.nextAutoSwap=0;
+    }
+    if (this.possessing?.side===side) this.controlled=this.possessing;
+    if (!this.controlled || this.controlled.sentOff || this.controlled.side!==side)
+      this.controlled=autoSelectPlayer(this[side].players,side,this.ball.x,this.ball.z);
+    const first=side===d.first.firstSide;
+    this.manualSwap=first ? d.p1.manualSwap : d.first.secondManual;
+    this.switchMode=first ? d.p1.switchMode : d.first.secondSwitch;
+    this.userOwnRuns=first ? d.p1.userOwnRuns : d.first.secondRuns;
+    this.pressingWithPass=d.pressing[side];
+    d.pressing[side]=false;
+  }
+
+  updateVersus(dt:number, home:InputIntent, away:InputIntent) {
+    const d=this.duel!;
+    const ticks=Math.round(dt*60);
+    const n=ticks>=2 && ticks<=3 && Math.abs(dt*60-ticks)<1e-7 ? ticks : 1;
+    const held=(input:InputIntent)=>{
+      const copy=Object.assign(new InputIntent(),input);
+      copy.resetEdges();
+      copy.keeperCharge=input.keeperCharge;
+      copy.throughHeld=input.throughHeld;
+      copy.shouldersHeld=input.shouldersHeld;
+      return copy;
+    };
+    for (let i=0;i<n;i++) {
+      d.inputs=i===0 ? {home,away} : {home:held(home),away:held(away)};
+      const side=this.state===FootballState.GOAL_CELEBRATION ? this.celebrationLeader?.side :
+        this.state===FootballState.KICK_OFF ? this.kickoffSide : this.restartSide ?? this.ball.lastTouchSide;
+      this.useBallSide(side ?? this.userSide);
+      const input=d.inputs[this.userSide];
+      const rival=d.inputs[opposite(this.userSide)];
+      const shared=Object.assign(new InputIntent(),input,{
+        cycleView:input.cycleView || rival.cycleView, cycleTrack:input.cycleTrack || rival.cycleTrack,
+        zoomDelta:input.zoomDelta+rival.zoomDelta,zoomIn:input.zoomIn || rival.zoomIn,zoomOut:input.zoomOut || rival.zoomOut,
+      });
+      this.tickFootball(dt/n,shared);
+      d.choices[this.userSide]=this.controlled;
+      d.pressing[this.userSide]=this.pressingWithPass;
+      if (this.state===FootballState.FULL_TIME) break;
+    }
+  }
+
+  private moveDefender(dt:number) {
+    const d=this.duel!;
+    const side=opposite(this.userSide);
+    const input=d.inputs[side];
+    const first=side===this.firstSide;
+    const team=this[side].players.filter(p=>!p.sentOff);
+    let p=d.choices[side];
+    if (p.sentOff || p.isGK || !team.includes(p)) p=autoSelectPlayer(team,side,this.ball.x,this.ball.z);
+    if (input.switchPlayer) {
+      p=cyclePlayer(team,side,p,this.ball.x,this.ball.z,input.switchDirection,first?d.p1.switchMode:d.first.secondSwitch);
+      d.locks[side]=this.time+1.35;
+    } else if (!(first?d.p1.manualSwap:d.first.secondManual) && this.time>=d.locks[side]) {
+      const pick=selectLivePlayer(team,p,this.ball,this.possessing,this.incomingAerial || this.ball.y>1.25);
+      if (pick!==p) d.locks[side]=this.time+.55;
+      p=pick;
+    }
+    d.choices[side]=p;
+    d.pressing[side]=input.passHeld;
+    if (p.sliding || p.slideRecoverTimer>0 || p.prone || p.isGK) return;
+    if (input.pull && this.possessing && manualPull(p,this.possessing)) {
+      this.startFall(this.possessing);
+      return;
+    }
+    if (input.tackle || input.shoot) this.beginSlideChallenge(p,true);
+    if (p.sliding || p.slideRecoverTimer>0) return;
+    if (input.passHeld) this.driveUserPress(p,dt,this.moveExtras());
+    else this.controlUserPlayer(p,input,dt,this.moveExtras());
   }
 
   update(dt: number, intent: InputIntent, skipInterval=false): void {
@@ -1396,7 +1509,7 @@ export class Match {
     }
     // Swap uses the ball position before auto-selection or movement changes the current player.
     // The gamepad's left shoulder doubles as a back pass while carrying the ball.
-    if (intent.switchPlayer && !(intent.quickPass && this.possessing === this.controlled) &&
+    if (!(this.duel && this.possessing===this.controlled) && intent.switchPlayer && !(intent.quickPass && this.possessing === this.controlled) &&
         !this.autoplay && this.state === FootballState.PLAYING) {
       if (intent.quickPass) intent = Object.assign(new InputIntent(), intent, { quickPass: 0 });
       this.controlled = cyclePlayer(this.allPlayers(), this.userSide, this.controlled, this.ball.x, this.ball.z,
@@ -1539,7 +1652,16 @@ export class Match {
       this.looseAge=this.looseTouch===this.ball.lastTouchId ? this.looseAge+dt : 0;
       this.looseTouch=this.ball.lastTouchId;
     }
+    if (this.duel && !kickOff) {
+      this.moveDefender(dt);
+      if (this.fall) return;
+    }
     this.updatePossession(intent);
+    if (this.duel && this.possessing && this.possessing.side!==this.userSide) {
+      // A winning tackle cannot also release a shot with the other controller.
+      this.useBallSide(this.possessing.side);
+      intent=new InputIntent();
+    }
     const contact = this.contactKick;
     this.contactKick = undefined;
     if (isRestartState(this.state) && this.practice !== "spot") return;
@@ -1587,6 +1709,9 @@ export class Match {
     const homeSkip = this.userSide === "home" ? new Set(skip) : new Set<string>();
     const awaySkip = this.userSide === "away" ? new Set(skip) : new Set<string>();
     const follow = this.cornerFollowThrough;
+    const defender = this.secondControlled;
+    const defence = defender && this.duel?.inputs[defender.side];
+    if (defender) (defender.side==="home" ? homeSkip : awaySkip).add(defender.id);
     if (follow) (follow.player.side === "home" ? homeSkip : awaySkip).add(follow.player.id);
     if (this.wallHold > 0) {
       this.wallHold -= dt;
@@ -1635,8 +1760,11 @@ export class Match {
     });
     this.idleHoldT=idle.stillTime;
     const idlePress=idle.presser && (this.autoplay || idle.presser.side!==userSide) ? idle.presser : null;
-    const homePress=idlePress?.side==="home" ? [idlePress] : userSide==="home" ? forceClosers : undefined;
-    const awayPress=idlePress?.side==="away" ? [idlePress] : userSide==="away" ? forceClosers : undefined;
+    const help=defender && (defence?.doublePressHeld || defence?.secondaryPressHeld)
+      ? nearestPressTargets(this[defender.side].players.filter(p=>p!==defender && !p.sentOff && !p.isGK),this.ball,defence.doublePressHeld?2:1)
+      : undefined;
+    const homePress=this.duel && defender?.side==="home" ? help : idlePress?.side==="home" ? [idlePress] : userSide==="home" ? forceClosers : undefined;
+    const awayPress=this.duel && defender?.side==="away" ? help : idlePress?.side==="away" ? [idlePress] : userSide==="away" ? forceClosers : undefined;
     // Recompute after handleActions — kick-off pass sets PLAYING mid-frame; a stale
     // kickOff flag was zeroing every outfielder on the opening kick.
     const aiKickOff = this.state === FootballState.KICK_OFF;
@@ -1651,7 +1779,7 @@ export class Match {
       keeperHold: !!this.possessing?.isGK,
       setPiece: this.activeSetPieceContext(),
       forceClosers: homePress,
-      autoClosers: userSide !== "home" || this.autoplay,
+      autoClosers: !this.duel && userSide !== "home" || this.autoplay,
       aggressivePress: !!homePress?.length,
       possessionChangeAge: this.possessionChangeAge,
       turnoverAge: this.turnoverAge,
@@ -1673,7 +1801,7 @@ export class Match {
       keeperHold: !!this.possessing?.isGK,
       setPiece: this.activeSetPieceContext(),
       forceClosers: awayPress,
-      autoClosers: userSide !== "away" || this.autoplay,
+      autoClosers: !this.duel && userSide !== "away" || this.autoplay,
       aggressivePress: !!awayPress?.length,
       possessionChangeAge: this.possessionChangeAge,
       turnoverAge: this.turnoverAge,
@@ -1744,7 +1872,7 @@ export class Match {
       defenders:this.home.players,
       friction:this.tuning.ballFrictionMultiplier, windZ:this.env.windZ,
       cross:liveCross && this.ball.lastTouchSide==="away",
-      manualCharge: charge && this.userSide === "home",
+      manualCharge: defender?.side==="home" ? !!defence?.keeperCharge : charge && this.userSide === "home",
       steering: this.userSide === "home" ? steering : undefined,
       opponents: this.away.players,
       exposed: exposed(this.home.gk()),
@@ -1760,7 +1888,7 @@ export class Match {
       defenders:this.away.players,
       friction:this.tuning.ballFrictionMultiplier, windZ:this.env.windZ,
       cross:liveCross && this.ball.lastTouchSide==="home",
-      manualCharge: charge && this.userSide === "away",
+      manualCharge: defender?.side==="away" ? !!defence?.keeperCharge : charge && this.userSide === "away",
       steering: this.userSide === "away" ? steering : undefined,
       opponents: this.home.players,
       exposed: exposed(this.away.gk()),
@@ -1816,7 +1944,7 @@ export class Match {
     }
     const liveDuel = this.state === FootballState.PLAYING || this.state === FootballState.AUTOPLAY;
     if (liveDuel && this.possessing && !this.advantage) {
-      chasePull(this.possessing,this.opponentsOf(this.possessing),Math.random,this.autoplay ? undefined : this.controlled);
+      chasePull(this.possessing,this.opponentsOf(this.possessing),Math.random,this.autoplay ? undefined : defender ?? this.controlled);
     }
     const bodies=this.allPlayers();
     if (liveDuel && !this.possessing && !this.incomingShot &&
@@ -1887,7 +2015,7 @@ export class Match {
           : 0;
       // GroundContest checks the line to the ball separately for each defender.
       // The shoulder blocking one marker cannot protect an exposed second side.
-      const challenger = intent.standingTackle && primaryPresser ? primaryPresser : idlePress;
+      const challenger = defender && (defence?.standingTackle || defence?.passHeld) ? defender : intent.standingTackle && primaryPresser ? primaryPresser : idlePress;
       const challenge = challenger && challenger.side !== this.possessing.side &&
         challenger.distTo(this.ball.x, this.ball.z) < 1.85 ? challenger : null;
       const secureNeed = challenge || this.charging === this.possessing ? .2 : dash > .35 ? .45 : .78;
@@ -5135,6 +5263,7 @@ export class Match {
 
   /** User / AI commits to a slide toward the ball (and carrier if present). */
   private beginSlideChallenge(defender: Player, timed: boolean, rescue=false): void {
+    if (!timed && defender===this.secondControlled) return;
     if (defender.isGK || defender.sentOff || defender.sliding || defender.prone || defender.getUpTimer>0 ||
         defender.pokeTimer>0 || defender.jumpTimer>0 || this.ball.y > .72 ||
         this.possessing?.isGK || this.state === FootballState.KICK_OFF) return;
@@ -7029,6 +7158,13 @@ export class Match {
         this.plantRestart(taker,spot,this.state as SetPieceKind);
       }
     }
+    if (this.duel && this.state===FootballState.PENALTY && taker) {
+      const side=opposite(taker.side);
+      const keeper=this[side].gk();
+      this.duel.choices[side]=keeper;
+      keeper.z=clamp(keeper.z+this.duel.inputs[side].moveZ*5*dt,-3.3,3.3);
+      skip.add(keeper.id);
+    }
     const restSkip = new Set(skip);
     let throwTarget: Player | null = null;
     if (this.state === FootballState.THROW_IN && taker) {
@@ -8118,6 +8254,7 @@ export class Match {
       ? hudFocusPlayers(this.possessing, this.allPlayers(), this.ball.x, this.ball.z, this.userSide)
       : { home: null, away: null };
     if (!this.autoplay) focus[this.userSide] = this.controlled;
+    if (this.secondControlled) focus[this.secondControlled.side]=this.secondControlled;
     const homeColor = hexColor(this.homeRingColor || this.home.record.primaryColor || this.home.kit.shirt || "#ffffff");
     const awayColor = hexColor(this.awayRingColor || this.away.record.primaryColor || this.away.kit.shirt || "#ffdd55");
     for (const p of this.allPlayers()) {
@@ -8133,8 +8270,8 @@ export class Match {
       }
       updateFootballAnimation(p, dt, this.time, strideAdvanced);
       if (p.mesh) updateFigureDetail(p.mesh, this.camera.camera.position);
-      const controlled = !this.autoplay && p === this.controlled;
-      const ringColor=p.side==="home" ? homeColor : awayColor;
+      const controlled = !this.autoplay && (p === this.controlled || p===this.secondControlled);
+      const ringColor=this.duel && controlled ? (p.side===this.firstSide?0x41e6ff:0xffb648) : p.side==="home" ? homeColor : awayColor;
       setControlledMarker(p, controlled && !p.prone, ringColor);
       // The energy ring needs a matching outer rim on both HUD players,
       // even when only one side has enabled the additional team highlight.
@@ -8142,7 +8279,7 @@ export class Match {
       const highlight=allRings || (p.side==="home" ? this.homeHudRing : this.awayHudRing);
       const onHud=allRings || (p===focus[p.side] && (highlight || this.ringEnergy));
       setHudMarker(p, onHud && (!controlled || highlight) && !p.prone, ringColor, controlled);
-      const shot=controlled ? (p===this.possessing ? this.shootCharge : this.receiveShotPower) : 0;
+      const shot=controlled && p===this.controlled ? (p===this.possessing ? this.shootCharge : this.receiveShotPower) : 0;
       setMarkerMeter(p,(controlled || onHud) && !p.prone,this.ringEnergy,this.ringPower,
         shot,controlled ? this.passMeterFor(p) : 0,this.shotFading || shot>SHOT_LIMIT);
       const onPassTarget =

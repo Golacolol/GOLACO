@@ -34,6 +34,8 @@ export class SoccerEngine {
   walls = true;
   owner: Player | null = null;
   selected: Player;
+  secondControlled?: Player;
+  private secondBurst = 0;
   side: Side = "home";
   lastGoal = false;
   charge = 0;
@@ -58,7 +60,7 @@ export class SoccerEngine {
   onSound?: (event:"kick"|"goal"|"whistle"|"save",side:Side)=>void;
 
   constructor(readonly teams: Record<Side,Player[]>, readonly user: Side,
-    readonly duration: number, simulation: boolean, level: MatchLevel, private readonly venueId = "") {
+    readonly duration: number, simulation: boolean, level: MatchLevel, private readonly venueId = "", readonly versus = false) {
     this.players = [...teams.home,...teams.away];
     this.control = new SimulationControl(simulation);
     this.selected = teams[user][6];
@@ -78,6 +80,7 @@ export class SoccerEngine {
         p.hasBall=true;
         this.ball.ownerId=this.ball.lastTouchId=p.id;
       }
+      if (prev===this.secondControlled) this.secondControlled=p;
       if (prev===this.selected) this.selected=p;
       if (prev===this.receiver) this.receiver=p;
       if (prev===this.taker) this.taker=p;
@@ -122,6 +125,8 @@ export class SoccerEngine {
       p.z = i===6 ? 0 : a.z*p.attackSign;
     });
     this.selected = this.teams[this.user][6];
+    if (this.versus) this.secondControlled=this.teams[other(this.user)][6];
+    this.secondBurst=0;
     this.take(this.teams[side][6]);
     this.ball.reset(0,0);
     this.ball.ownerId = this.owner!.id;
@@ -143,6 +148,7 @@ export class SoccerEngine {
     this.receiver = undefined;
     this.destination = undefined;
     if (p.side===this.user) this.selected = p;
+    else if (this.versus) this.secondControlled=p;
   }
 
   startDuel(side:Side, player?:Player) {
@@ -163,6 +169,7 @@ export class SoccerEngine {
     this.ball.reset();
     this.take(this.taker);
     this.selected = side===this.user ? this.taker : this.keeper;
+    if (this.versus) this.secondControlled=side===this.user ? this.keeper : this.taker;
     this.onSound?.("whistle",side);
   }
 
@@ -308,8 +315,9 @@ export class SoccerEngine {
     this.destination=target && (loft || through) ? {x,z} : undefined;
     this.shot = shot;
     this.charge = 0;
-    this.bend = shot && p.side===this.user && !this.control.automatic ? .52 : 0;
+    this.bend = shot && (this.versus || p.side===this.user) && !this.control.automatic ? .52 : 0;
     if (target?.side===this.user) this.selected = target;
+    else if (this.versus && target) this.secondControlled=target;
     this.onSound?.("kick",p.side);
   }
 
@@ -439,14 +447,14 @@ export class SoccerEngine {
       .sort((a,c)=>a.distTo(b.x,b.z)-c.distTo(b.x,b.z))[0];
   }
 
-  update(dt:number,input:InputIntent) {
+  update(dt:number,input:InputIntent, rival?:InputIntent) {
     if (this.phase==="full") return;
     this.control.update(dt,input.anyGameplay);
     const b = this.ball;
     b.prevX=b.x; b.prevZ=b.z;
     this.timer-=dt;
     if (!this.active) {
-      if (this.timer>0 && !input.skip) return;
+      if (this.timer>0 && !input.skip && !rival?.skip) return;
       if (this.phase==="goal") this.kickoff(other(this.side));
       else if (this.phase==="half") {
         this.half=2;
@@ -474,6 +482,11 @@ export class SoccerEngine {
     }
     this.lock-=dt;
     this.burst-=dt;
+    this.secondBurst-=dt;
+    const paired=this.versus && rival;
+    const awayUser=other(this.user);
+    if (paired && !this.duel && this.owner?.side!==awayUser && paired.switchPlayer)
+      this.secondControlled=this.closest(awayUser,this.secondControlled);
     const auto=this.control.automatic;
     if (!auto && !this.duel && this.owner?.side!==this.user && input.switchPlayer)
       this.selected=this.closest(this.user,this.selected);
@@ -483,26 +496,29 @@ export class SoccerEngine {
       p.sliding=p.slideTimer>0;
       if (p.isGK) advanceKeeperPose(p,dt);
     }
-    if (this.owner) this.carrier(this.owner,dt,input,!auto && this.owner.side===this.user);
-    else this.flight(dt,input);
+    const command=(side:Side)=>paired && side!==this.user ? paired : input;
+    if (this.owner) this.carrier(this.owner,dt,command(this.owner.side),!auto && (this.versus || this.owner.side===this.user));
+    else this.flight(dt,command(this.ball.lastTouchSide ?? this.user));
     if (!this.active) return;
     for (const side of ["home","away"] as const) {
+      const input=command(side);
       const keeper=this.teams[side][0];
-      if (keeper!==this.owner && (!this.duel || keeper===this.keeper)) this.goalie(keeper,dt,input,!auto && side===this.user);
+      if (keeper!==this.owner && (!this.duel || keeper===this.keeper)) this.goalie(keeper,dt,input,!auto && (this.versus || side===this.user));
       if (!this.active) return;
       if (this.duel) continue;
       const chase = this.closest(side);
-      const pressing = side===this.user && !auto && input.doublePressHeld;
+      const pressing = (this.versus || side===this.user) && !auto && input.doublePressHeld;
       const second = pressing ? this.closest(side,chase) : null;
       for (const p of this.teams[side]) {
         if (p.isGK || p===this.owner) continue;
-        const manual = !auto && this.selected===p;
+        const manual = !auto && (this.selected===p || this.secondControlled===p);
         const defending = (this.owner?.side ?? this.receiver?.side)!==side;
-        const speed = manual ? (input.sprint?12:9) : 9*(side===this.user?1:this.difficulty);
-        if (!this.handling && manual && input.tackle && this.burst<=0 && defending) {
+        const speed = manual ? (input.sprint?12:9) : 9*(this.versus || side===this.user?1:this.difficulty);
+        if (!this.handling && manual && input.tackle && (side===this.user ? this.burst : this.secondBurst)<=0 && defending) {
           const d=p.distTo(b.x,b.z)||1;
           p.slideDirX=(b.x-p.x)/d; p.slideDirZ=(b.z-p.z)/d;
-          p.slideTimer=p.slideDuration=.35; p.sliding=true; this.burst=.95;
+          p.slideTimer=p.slideDuration=.35; p.sliding=true;
+          if (side===this.user) this.burst=.95; else this.secondBurst=.95;
         }
         if (this.handling && defending) {
           if(manual && Math.hypot(input.moveX,input.moveZ)>.12) this.move(p,input.moveX,input.moveZ,speed,dt);

@@ -16,7 +16,7 @@ import { applyPlayerCardFlip, nextPlayerCardFlipY, playerCardFlipSideFromClientX
 type PlayerDisplay = Pick<Match,"home"|"away"|"possessing"|"autoplay"|"userSide"|
   "allPlayers"|"shootCharge"|"passMeterFor"> & {
     ball: {x:number;z:number}; controlled: Player | null; untimed?: boolean;
-  } & Partial<Pick<Match,"receiveShotPower"|"shotFading">>;
+  } & Partial<Pick<Match,"receiveShotPower"|"shotFading"|"secondControlled"|"firstSide">>;
 
 export class MatchHUD {
   readonly root: HTMLElement;
@@ -279,6 +279,11 @@ export class MatchHUD {
     if (!match.autoplay && match.controlled && match.controlled.side === match.userSide) {
       focus[match.userSide] = match.controlled;
     }
+    if (match.secondControlled) focus[match.secondControlled.side]=match.secondControlled;
+    if (match.firstSide) {
+      this.homeEl.dataset.seat=match.firstSide==="home"?"P1":"P2";
+      this.awayEl.dataset.seat=match.firstSide==="away"?"P1":"P2";
+    }
     this.fillCard(this.homeEl, focus.home, match, false);
     this.fillCard(this.awayEl, focus.away, match, true);
     // Only build the raised card on demand. Its identity stays fixed through possession changes.
@@ -415,9 +420,9 @@ export class MatchHUD {
     const mapZ = (z: number) => 52 + z * 92 / width;
     for (const p of match.allPlayers()) {
       const x = mapX(p.x), y = mapZ(p.z);
-      if (p === match.controlled) {
+      if (p === match.controlled || p===match.secondControlled) {
         circle(x, y, 4.7);
-        ctx.strokeStyle = "#ffda74";
+        ctx.strokeStyle = match.firstSide ? (p.side===match.firstSide?"#41e6ff":"#ffb648") : "#ffda74";
         ctx.lineWidth = 1.2;
         ctx.stroke();
       }

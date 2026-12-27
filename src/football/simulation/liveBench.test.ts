@@ -1,3 +1,4 @@
+import {localDefaults} from "../controls/LocalPlayers";
 import { aerialDeliveryVector } from "../ball/PassModel";
 import type { Player } from "../players/Player";
 import { parryBall, longGoalKick, keeperOutletAimPoint } from "../ai/GoalkeeperAI";
@@ -192,6 +193,27 @@ describe("60 Hz match regression", () => {
       root.querySelector<HTMLElement>(".match-card.compact")!.click();
       expect(root.querySelector(".match-card-scorers")?.textContent).toContain("1–0");
     } finally {m.dispose();}
+  });
+
+  it("local versus gives Soccer's home kick-off to P2 and the away keeper to P1",async()=>{
+    const save=new SaveManager(),db=await GameDatabase.load(save);
+    const fixture=buildLabFixture(db,"classic_arsenal_2003_04","classic_chelsea_2004_05",180,"manual");
+    const match=new SoccerMatch(new THREE.Scene(),document.createElement("div"),db,fixture,save.data.settings,
+      "away",false,undefined,"auto",{homeChoice:"home",awayChoice:"away"});
+    try {
+      const e=match.engine, idle=new InputIntent(),pass=Object.assign(new InputIntent(),{pass:true,passHold:.3});
+      match.update(1/60,idle,Object.assign(new InputIntent(),{skip:true}));
+      expect(e.phase).toBe("play");
+      match.update(1/60,pass,idle);
+      expect(e.owner?.side).toBe("home");
+      expect(e.secondControlled===e.owner).toBe(true);
+      match.update(1/60,idle,pass);
+      expect(e.owner===null).toBe(true);
+      e.startDuel("home");
+      expect(e.selected.isGK).toBe(true);
+      expect(e.secondControlled?.side).toBe("home");
+      expect(e.secondControlled?.isGK).toBe(false);
+    } finally {match.dispose();}
   });
 
   it("plays seven-a-side, swaps from the extended bench and settles ties with seven-second duels",async()=>{
@@ -743,6 +765,62 @@ describe("watching a live fixture", () => {
       fixture,matchLevel,preferredPlayerId:"",userSide:"home",autoplay:true,gameplayMode:"REAL",graphicsPreset:"LOW",
     },new EventBus());
   }
+  it("local versus completes both halves with the same player seats",async()=>{
+    const m=await watchFixture();
+    try {
+      m.autoplay=false;
+      m.clock.duration=12;
+      m.enableVersus({...localDefaults,players:2,firstSide:"away"},
+        {manualSwap:false,userOwnRuns:false,switchMode:"nearest",autoSubs:true});
+      m.startPlay();
+      const kicks=new Set<string>();
+      await withSeededMathRandom(137,()=>{
+        for (let i=0;i<2400 && m.state!==FootballState.FULL_TIME;i++) {
+          if (m.state===FootballState.KICK_OFF) kicks.add(m.kickoffSide);
+          const command=(dir:number)=>Object.assign(new InputIntent(),{
+            moveX:dir,pass:i%20===0,passHold:.2,skipCollection:true,
+          });
+          m.updateVersus(1/30,command(1),command(-1));
+          if (m.controlled.side===m.secondControlled?.side) throw Error("Both seats control one side");
+        }
+      });
+      expect(kicks).toEqual(new Set(["home","away"]));
+      expect(m.state).toBe(FootballState.FULL_TIME);
+      expect(m.autoplay).toBe(false);
+      expect(m.firstSide).toBe("away");
+    } finally {m.dispose();}
+  },30000);
+
+  it("local versus routes kick-off, movement, switching and subs by side",async()=>{
+    const m=await watchFixture();
+    try {
+      m.autoplay=false;
+      m.enableVersus({...localDefaults,players:2,firstSide:"away",secondManual:true,secondSubs:false},
+        {manualSwap:true,userOwnRuns:false,switchMode:"nearest",autoSubs:true});
+      m.startPlay();
+      const idle=new InputIntent(),pass=Object.assign(new InputIntent(),{pass:true,passHold:.25});
+      m.updateVersus(1/60,idle,pass);
+      expect(m.state).toBe(FootballState.KICK_OFF);
+      expect(m["allowsSubs"]("home")).toBe(false);
+      expect(m["allowsSubs"]("away")).toBe(true);
+      m.updateVersus(1/60,pass,idle);
+      expect(m.state).toBe(FootballState.PLAYING);
+      expect(m.controlled.side).toBe("home");
+      const defender=m.secondControlled!;
+      expect(defender.side).toBe("away");
+      const z=defender.z;
+      for(let i=0;i<10;i++) m.updateVersus(1/60,Object.assign(new InputIntent(),{moveZ:-1}),Object.assign(new InputIntent(),{moveZ:1}));
+      expect(defender.z).toBeGreaterThan(z);
+      m.updateVersus(1/60,idle,Object.assign(new InputIntent(),{switchPlayer:true}));
+      expect(m.secondControlled!==defender).toBe(true);
+      m.ball.lastTouchSide="away";
+      m.possessing=null;
+      m.updateVersus(1/60,idle,idle);
+      expect(m.controlled.side).toBe("away");
+      expect(m.secondControlled?.side).toBe("home");
+    } finally {m.dispose();}
+  });
+
 
   it("batches two live ticks without repeating a switch or dropping held controls",async()=>{
     const m=await watchFixture();

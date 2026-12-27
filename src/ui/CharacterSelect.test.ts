@@ -591,6 +591,25 @@ describe("character select", () => {
     expect(view.root.querySelector(".spot-select-btn")?.textContent).toContain(surname);
   });
 
+  it("keeps separate kit choices and labels both seats in local Quick Match",()=>{
+    const view=new CharacterSelect(document.createElement("div"));
+    const side=(name:string)=>({teamName:name,starters:squad(),teamColor:"#007A3D",formation:"4-2-3-1",
+      starterSlots:["GK","CAM","ST"],team:{id:name,name,abbreviation:name,primaryColor:"#007A3D",secondaryColor:"#fff"}});
+    view.setContext("select");
+    view.setDualFormationSides({home:side("HOM"),away:side("AWY")},"home",{quickMatch:true,localFirst:"away"});
+    view.setControlMode("TEAM");
+    view.setKitChoice("away");
+    view.setFormationSide("away");
+    view.setKitChoice("home");
+    view.setFormationSide("home");
+    view.render();
+    expect(view.localKits).toEqual({home:"away",away:"home"});
+    expect(view.kitChoice).toBe("away");
+    expect(view.root.textContent).toContain("P2 HOME");
+    expect(view.root.textContent).toContain("P1 AWAY");
+    expect(view.root.textContent).toContain("START 2P");
+  });
+
   it("Quick Match shows an AWAY opposition dropdown", () => {
     const host = document.createElement("div");
     const view = new CharacterSelect(host);

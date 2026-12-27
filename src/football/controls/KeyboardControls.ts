@@ -2,6 +2,8 @@ import type { InputIntent } from "./InputIntent";
 import { DEFAULT_KEY_BINDINGS, type KeyBindings, mergeKeyBindings } from "./KeyBindings";
 
 export class KeyboardControls {
+  split = false;
+  secondary = false;
   private keys = new Set<string>();
   private consumed = new Set<string>();
 
@@ -56,6 +58,7 @@ export class KeyboardControls {
 
   private held(code: string): boolean {
     if (code === "Space" && this.skippingCollection) return false;
+    if (this.split) return this.keys.has(code);
     if (code === "ShiftLeft" || code === "ShiftRight") return this.keys.has("ShiftLeft") || this.keys.has("ShiftRight");
     if (code === "ControlLeft" || code === "ControlRight") return this.keys.has("ControlLeft") || this.keys.has("ControlRight");
     return this.keys.has(code);
@@ -65,7 +68,7 @@ export class KeyboardControls {
   private skippingCollection = false;
 
   poll(intent: InputIntent, dt: number, collecting = false): void {
-    const downNow = this.keys.has("Space");
+    const downNow = !this.secondary && this.keys.has("Space");
     if (collecting && downNow && !this.spaceDown) {
       this.skippingCollection = true;
       intent.skipCollection = true;
@@ -73,10 +76,10 @@ export class KeyboardControls {
     this.spaceDown = downNow;
     if (!downNow) this.skippingCollection = false;
     const b = this.bindings;
-    const up = this.held(b.up) || this.keys.has("ArrowUp");
-    const down = this.held(b.down) || this.keys.has("ArrowDown");
-    const left = this.held(b.left) || this.keys.has("ArrowLeft");
-    const right = this.held(b.right) || this.keys.has("ArrowRight");
+    const up = this.held(b.up) || !this.split && this.keys.has("ArrowUp");
+    const down = this.held(b.down) || !this.split && this.keys.has("ArrowDown");
+    const left = this.held(b.left) || !this.split && this.keys.has("ArrowLeft");
+    const right = this.held(b.right) || !this.split && this.keys.has("ArrowRight");
     intent.moveX += (right ? 1 : 0) - (left ? 1 : 0);
     // Screen-up (W / ↑) is −Z with the sideline camera on +Z looking toward −Z.
     intent.moveZ += (down ? 1 : 0) - (up ? 1 : 0);
@@ -101,7 +104,7 @@ export class KeyboardControls {
     }
     if (!space) {
       this.passLatch = false;
-      this.throughLatch = false;
+      if (throughIsModifier) this.throughLatch = false;
     } else this.passLatch = true;
     if (!throughIsModifier && throughMod && !this.throughLatch) {
       intent.through = true;
@@ -174,13 +177,13 @@ export class KeyboardControls {
     if (esc && !this.pauseLatch) intent.pause = true;
     this.pauseLatch = esc;
 
-    if (this.keys.has("KeyZ") || this.keys.has("Digit1")) intent.celebrateA = true;
+    if (!this.secondary && (this.keys.has("KeyZ") || this.keys.has("Digit1"))) intent.celebrateA = true;
     if (chip) intent.celebrateB = true;
-    if (this.keys.has("KeyH")) intent.celebrateY = true;
-    if (this.keys.has("Enter") || space) intent.skip = true;
+    if (!this.secondary && this.keys.has("KeyH")) intent.celebrateY = true;
+    if ((!this.split && this.keys.has("Enter")) || space) intent.skip = true;
 
-    if (this.keys.has("Equal") || this.keys.has("NumpadAdd")) intent.zoomIn = true;
-    if (this.keys.has("Minus") || this.keys.has("NumpadSubtract")) intent.zoomOut = true;
+    if (!this.secondary && (this.keys.has("Equal") || this.keys.has("NumpadAdd"))) intent.zoomIn = true;
+    if (!this.secondary && (this.keys.has("Minus") || this.keys.has("NumpadSubtract"))) intent.zoomOut = true;
 
     if (up || down || left || right || space || shootKey || intent.chip || intent.keeperCharge || cross || sw || tackle || intent.sprint || intent.boost || intent.jockey) {
       intent.anyGameplay = true;

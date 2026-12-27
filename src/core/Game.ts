@@ -1,3 +1,4 @@
+import { LocalPlayers, opposite, layouts, sharedHelp } from "../football/controls/LocalPlayers";
 import { Team } from "../football/teams/Team";
 import { openKitEditor, saveKitPlayer } from "../ui/KitPlayerEditor";
 import { applyImageSettings } from "../ui/Portrait";
@@ -301,7 +302,7 @@ export class Game {
     this.events.on("FULL_TIME", (e) => {
       this.audio.whistle("full");
       this.recordLeagueResult(e.home, e.away);
-      this.queueMiTeamNextFixture();
+      if (!this.local) this.queueMiTeamNextFixture();
     });
     this.events.on("HALF_TIME", () => this.audio.whistle("half"));
     this.events.on("KICKOFF", () => this.audio.whistle("kickoff"));
@@ -521,6 +522,7 @@ export class Game {
             }
           }
         }
+        if (char === "form-side" && this.chars.localFirst) this.refreshCharacterPreview();
         if (char === "form") {
           const form = btn.getAttribute("data-form");
           if (form) {
@@ -635,7 +637,7 @@ export class Game {
     if (this.settings.isOpen) {
       const prior = this.save.data.settings;
       const patch = this.settings.read();
-      if (this.match && patch.simulationSide) {
+      if (this.match && !this.local && patch.simulationSide) {
         this.match.selectUserSide(patch.simulationSide);
         if (!this.match.startedInSimulation) delete patch.simulationSide;
       }
@@ -729,7 +731,80 @@ export class Game {
     }
   }
 
+  private local?: LocalPlayers;
+  private localKits?: {homeChoice:KitChoice;awayChoice:KitChoice};
+  private pauseSide?: FormationSide;
+  private ready = [false,false];
+  private localPanel?: HTMLElement;
+
+  private endLocal() {
+    this.localPanel?.remove();
+    this.localPanel=undefined;
+    this.local?.dispose();
+    this.local=undefined;
+    this.localKits=undefined;
+    this.pauseSide=undefined;
+    this.ready=[false,false];
+  }
+
+  private localGate(dt:number,full:boolean) {
+    const local=this.local!;
+    const missing=full ? 0 : local.missing;
+    if (missing) this.ready=[false,false];
+    if (!full && !missing && this.ready.every(Boolean)) {
+      this.localPanel?.remove();
+      this.localPanel=undefined;
+      return false;
+    }
+    const {firstSide,devices}=local.options;
+    const panel=this.localPanel ??= document.createElement("div");
+    const key=[full,missing,...this.ready].join("-");
+    if (panel.dataset.state!==key) {
+      panel.className="versus-panel";
+      panel.dataset.state=key;
+      panel.classList.toggle("finished",full);
+      panel.innerHTML=full ? '<button data-replay>Rematch</button>' :
+        '<strong>LOCAL VERSUS · '+layouts[devices]+'</strong>'+
+        (missing ? '<p>Connect '+missing+' gamepad'+(missing===1?'':'s')+' and press a button to join.</p>' :
+        (devices==="shared" ? '<p>'+sharedHelp+'</p>' : '')+
+        '<p>Press pass or tap to get ready</p>');
+      if (!missing && !full) this.ready.forEach((ready,i)=>{
+        const button=document.createElement("button");
+        button.textContent='P'+(i+1)+' · '+(i?opposite(firstSide):firstSide).toUpperCase()+(ready?' ✓':' · Ready');
+        button.onclick=()=>{this.ready[i]=true;};
+        panel.append(button);
+      });
+      panel.querySelector("button[data-replay]")?.addEventListener("click",()=>{
+        const fixture=this.pendingFixture!, kits=this.localKits!;
+        this.clearMatch();
+        this.endLocal();
+        this.pendingFixture=fixture;
+        this.openCharacterSelect(fixture.homeTeamId,{quickMatch:true});
+        this.chars.localKits={home:kits.homeChoice,away:kits.awayChoice};
+        this.beginPreMatch();
+      });
+      const menu=document.createElement("button");
+      menu.textContent="Menu";
+      menu.onclick=()=>this.goMenu();
+      panel.append(menu);
+      panel.onclick=e=>e.stopPropagation();
+      this.ui.append(panel);
+    }
+    if (!missing) {
+      const {p1,p2}=local.poll(dt);
+      if (p1.pause || p2.pause) this.goMenu();
+      else if (full) {
+        if (p1.pass || p2.pass) panel.querySelector<HTMLButtonElement>("[data-replay]")?.click();
+      } else {
+        this.ready[0] ||= p1.pass;
+        this.ready[1] ||= p2.pass;
+      }
+    }
+    return true;
+  }
+
   private goMenu(): void {
+    this.endLocal();
     this.ui.querySelectorAll(".attract-banner").forEach((el) => el.remove());
     this.attractHold = 0;
     this.simBannerPlayT = 0;
@@ -1040,8 +1115,8 @@ export class Game {
     this.fixtureSim = simulation;
     this.soccer = new SoccerMatch(this.scene,this.ui,this.db,
       {...fixture,durationSeconds:clampMatchDuration(saved.matchDuration)},saved,
-      this.userSideFor(fixture),simulation,this.soccerLineups,
-      simulation ? "auto" : this.chars.kitChoice);
+      this.local?.options.firstSide ?? this.userSideFor(fixture),simulation,this.soccerLineups,
+      simulation ? "auto" : this.chars.kitChoice,this.localKits);
     this.soccer.engine.onSound = (event,side) => {
       if (event==="goal") this.audio.goal(side==="home"?"HOME":"AWAY");
       else if (event==="save") this.audio.crowdReaction("applause");
@@ -1056,7 +1131,10 @@ export class Game {
       this.openPauseFormation("radar");
     };
     this.soccer.onMenu = () => this.goMenu();
-    this.soccer.onRematch = () => this.beginSoccer(fixture,simulation);
+    this.soccer.onRematch = () => {
+      if (this.local) this.ready=[false,false];
+      this.beginSoccer(fixture,simulation);
+    };
     this.touch.mountFullscreen();
     this.appState = AppState.MATCH;
     void this.audio.startStadiumAmbience();
@@ -1505,8 +1583,8 @@ export class Game {
   private renderMatchOptions(): void {
     const m = this.match;
     const settings = this.save.data.settings;
-    this.settings.render(m ? { ...settings, simulationSide: m.userSide } : settings, this.db.advertising, {
-      liveFixture: m ? { home: m.home.record.name, away: m.away.record.name, simulation: m.startedInSimulation } : undefined,
+    this.settings.render(m && !this.local ? { ...settings, simulationSide: m.userSide } : settings, this.db.advertising, {
+      liveFixture: m && !this.local ? { home: m.home.record.name, away: m.away.record.name, simulation: m.startedInSimulation } : undefined,
     });
   }
 
@@ -1767,6 +1845,8 @@ export class Game {
           kitChoice: this.save.data.settings.menuKitChoice === "away" ? "away" : "home",
           userMatchTeam: team,
           quickMatch,
+          localFirst:quickMatch && this.save.data.settings.local.players===2 &&
+            ["REAL","ARCADE"].includes(this.save.data.settings.gameplayMode) ? this.save.data.settings.local.firstSide : undefined,
           oppositionOptions: oppOpts,
           oppositionTeamId: f.awayTeamId,
         },
@@ -1914,8 +1994,10 @@ export class Game {
   private spawnPreview(): void {
     if (this.preview) this.scene.remove(this.preview);
     const sp = this.chars.current();
-    const team = this.db.getTeam(this.charTeamId);
-    const side = this.pendingFixture ? this.userSideFor(this.pendingFixture) : "home";
+    const fixture=this.pendingFixture;
+    const side = this.chars.localFirst ? this.chars.formationSide : fixture ? this.userSideFor(fixture) : "home";
+    const team = this.db.getTeam(this.chars.localFirst && fixture
+      ? (side==="home" ? fixture.homeTeamId : fixture.awayTeamId) : this.charTeamId);
     const p = new Player({
       id: sp.player.id,
       name: sp.player.name,
@@ -1939,6 +2021,12 @@ export class Game {
 
   private beginPreMatch(options: { autoplay?: boolean } = {}): void {
     const autoplay = !!options.autoplay;
+    const settings=this.save.data.settings;
+    if (!autoplay && this.chars.quickMatch && this.chars.localFirst && !this.local) {
+      this.local=new LocalPlayers({...settings.local},settings.keyBindings);
+      this.pauseSide=settings.local.firstSide;
+      this.localKits={homeChoice:this.chars.localKits.home,awayChoice:this.chars.localKits.away};
+    }
     // Arm stadium audio inside this click/gesture so kick-off isn't blocked by autoplay policy.
     this.audio.prepareStadiumAmbience();
     this.applyCharacterLineupEdits();
@@ -1947,7 +2035,7 @@ export class Game {
     this.teamControl =
       autoplay || this.practice === "spot" || this.chars.purpose === "spot"
         ? false
-        : this.chars.controlMode === "TEAM" ||
+        : !!this.local || this.chars.controlMode === "TEAM" ||
           this.chars.controlMode === "KIT" ||
           this.chars.controlMode === "MITEAM";
     this.fixtureSim = autoplay;
@@ -1975,7 +2063,7 @@ export class Game {
     this.preMatchT = 0;
     const fixture = this.pendingFixture ?? this.listedFixture();
     const saved = this.save.data.settings;
-    const userSide = autoplay ? saved.simulationSide ?? "home" : this.userSideFor(fixture);
+    const userSide = autoplay ? saved.simulationSide ?? "home" : this.local?.options.firstSide ?? this.userSideFor(fixture);
     const userKitChoice = this.practice === "spot" ? "auto" : this.chars.kitChoice;
     this.match = new Match(
       this.scene,
@@ -2021,12 +2109,16 @@ export class Game {
         groundCounters: saved.groundCounters,
         ballGoldRing: saved.ballGoldRing,
         showPassTargetHighlight: saved.showPassTargetHighlight,
-        homeKitChoice: userSide === "home" ? userKitChoice : "auto",
-        awayKitChoice: userSide === "away" ? userKitChoice : "auto",
+        homeKitChoice: this.localKits?.homeChoice ?? (userSide === "home" ? userKitChoice : "auto"),
+        awayKitChoice: this.localKits?.awayChoice ?? (userSide === "away" ? userKitChoice : "auto"),
         miteam: this.save.data.miteam,
       },
       this.events,
     );
+    if (this.local) this.match.enableVersus(this.local.options,{
+      manualSwap:!!saved.manualSwap,userOwnRuns:!!saved.userOwnRuns,autoSubs:saved.autoSubs!==false,
+      switchMode:saved.switchMode ?? "nearest",
+    });
     this.match.camera.mode = "BROADCAST";
     this.match.camera.setViewMode(this.save.data.settings.viewMode ?? "WIDE");
     this.match.camera.trackMode = this.save.data.settings.trackMode ?? "DYNAMIC";
@@ -2291,9 +2383,9 @@ export class Game {
     if (this.soccer) this.soccer.hud.hidden=true;
     this.tableMatch?.hud.hide();
     this.flickMatch?.hud.hide();
-    if (this.match) this.match.autoSubs = this.save.data.settings.autoSubs !== false;
-    if (this.match) this.match.manualSwap = !!this.save.data.settings.manualSwap;
-    if (this.match) this.match.userOwnRuns = !!this.save.data.settings.userOwnRuns;
+    if (this.match && !this.local) this.match.autoSubs = this.save.data.settings.autoSubs !== false;
+    if (this.match && !this.local) this.match.manualSwap = !!this.save.data.settings.manualSwap;
+    if (this.match && !this.local) this.match.userOwnRuns = !!this.save.data.settings.userOwnRuns;
     this.syncPresentationSettings();
     this.pause.menuTitle = this.save.data.settings.menuTitle;
     this.pause.render(this.match, this.flickMatch?.config, this.tableMatch?.config, this.soccer?.engine);
@@ -2403,7 +2495,7 @@ export class Game {
 
   private openPauseFormation(origin: "pause" | "radar" = "pause"): void {
     if (this.soccer && this.pendingFixture) {
-      const f=this.pendingFixture, side=this.soccer.engine.user;
+      const f=this.pendingFixture, side=this.pauseSide ?? this.soccer.engine.user;
       this.pauseFormationOpen=origin;
       this.pause.hide();
       this.chars.setTabletopMode(null);
@@ -2438,7 +2530,7 @@ export class Game {
       return;
     }
     if (!this.match) return;
-    const team = this.match.userTeam();
+    const team = this.pauseSide ? this.match[this.pauseSide] : this.match.userTeam();
     this.applyInfoOverlaysSetting();
     this.charTeamId = team.record.id;
     const active: FormationSide = team.side;
@@ -2557,11 +2649,17 @@ export class Game {
     const stadium = this.match?.stadium ?? this.tableMatch?.stadium ?? this.flickMatch?.stadium ?? this.soccer?.stadium;
     if (stadium) stadium.openBirdView = !!this.save.data.settings.openBirdView;
     const live = this.appState === AppState.MATCH ? this.match : null;
+    if (this.local && this.soccer?.engine.phase!=="full" && (this.appState===AppState.MATCH || this.appState===AppState.PRE_MATCH)
+        && this.localGate(dt,live?.state===FootballState.FULL_TIME && !this.presentation.active)) return;
     if (live && this.presentation.active) {
-      const input = this.input.update(dt);
+      const pair=this.local?.poll(dt);
+      const input = pair?.p1 ?? this.input.update(dt);
+      input.pause ||= !!pair?.p2.pause;
+      input.skip ||= !!pair && (pair.p1.pass || pair.p2.skip || pair.p2.pass);
       this.presentation.tick(dt, input.skip || input.pause);
       if (!this.presentation.active) {
         this.input.keyboard.consumePresentationKeys();
+        this.local?.consumePresentationKeys();
         this.input.lastInputAt = performance.now();
         this.hud?.show();
         this.syncMatchCard();
@@ -2569,25 +2667,36 @@ export class Game {
       }
       return;
     }
-    if (live) live.autoSubs = this.save.data.settings.autoSubs !== false;
-    if (live) live.manualSwap = !!this.save.data.settings.manualSwap;
-    if (live) live.userOwnRuns = !!this.save.data.settings.userOwnRuns;
-    if (live) live.switchMode = this.save.data.settings.switchMode ?? "nearest";
+    if (live && !this.local) live.autoSubs = this.save.data.settings.autoSubs !== false;
+    if (live && !this.local) live.manualSwap = !!this.save.data.settings.manualSwap;
+    if (live && !this.local) live.userOwnRuns = !!this.save.data.settings.userOwnRuns;
+    if (live && !this.local) live.switchMode = this.save.data.settings.switchMode ?? "nearest";
     this.touch.setTapContext(live?.state === FootballState.GOAL_CELEBRATION ? "goal" :
       live?.canSkipCollection ? "collection" : null);
     const soccer = this.appState === AppState.MATCH ? this.soccer?.engine : null;
+    const touchControls=this.local ? this.local.options.devices==="touch" : this.onscreenControls;
     if (soccer) this.touch.sync(soccer.phase!=="full",!soccer.attacking,!soccer.control.automatic,
-      !this.onscreenControls,this.onscreenControls || this.touchDevice,null,soccer.duel?"duel":"play");
+      !touchControls,touchControls || this.touchDevice,null,soccer.duel?"duel":"play");
     else this.touch.sync(!!live && live.state !== FootballState.FULL_TIME &&
       live.state !== FootballState.HALF_TIME &&
       (live.state !== FootballState.GOAL_CELEBRATION || live.userCelebration),
       !!live && (live.state === FootballState.KICK_OFF ? live.kickoffSide :
-        live.restartSide ?? live.ball.lastTouchSide) !== live.userSide,
-      !!live && !live.autoplay, !this.onscreenControls, this.onscreenControls || this.touchDevice,
+        live.restartSide ?? live.ball.lastTouchSide) !== (live.firstSide ?? live.userSide),
+      !!live && !live.autoplay, !touchControls, touchControls || this.touchDevice,
       live?.state === FootballState.PLAYING && !live.autoplay && live.possessing === live.controlled &&
         !live.controlled.isGK && !live.controlled.sliding && !live.controlled.slideRecoverTimer ? live.controlled : null);
-    const intent = this.input.update(dt, this.touch, !!this.match?.canSkipCollection &&
+    const pair=this.local?.poll(dt,this.touch,!!live?.canSkipCollection);
+    const intent = pair?.p1 ?? this.input.update(dt, this.touch, !!this.match?.canSkipCollection &&
       (this.appState === AppState.MATCH || this.appState === AppState.ATTRACT));
+    if (pair && this.local) {
+      if (pair.p1.pause || pair.p2.pause) this.pauseSide=pair.p2.pause ? opposite(this.local.options.firstSide) : this.local.options.firstSide;
+      intent.pause ||= pair.p2.pause;
+      if (!live && !soccer) {
+        intent.moveZ ||= pair.p2.moveZ;
+        intent.pass ||= pair.p2.pass;
+        intent.skip ||= pair.p2.skip;
+      }
+    }
     this.menuNav = Math.max(0, this.menuNav - dt);
     this.fpsT += dt;
     this.frames += 1;
@@ -2660,12 +2769,16 @@ export class Game {
     }
 
     if (soccer && this.soccer) {
+      if (pair && soccer.phase==="full" && (intent.pass || pair.p2.pass)) {
+        this.soccer.onRematch?.();
+        return;
+      }
       if (intent.pause) {
         this.enterPausedState();
         this.pause.reset();
         this.renderPause();
       } else {
-        this.soccer.update(dt,intent);
+        this.soccer.update(dt,intent,pair?.p2);
         if (soccer.phase==="full" && soccer.control.enabled && (this.attractHold+=dt)>AUTOPLAY_NEXT_MATCH_HOLD)
           this.returnToMenuAfterSimulator();
       }
@@ -2697,14 +2810,15 @@ export class Game {
         this.match.autoplay = false;
         if (this.match.state === FootballState.AUTOPLAY) this.match.state = FootballState.PLAYING;
         void this.audio.retryStadiumIfNeeded();
-      } else if (!this.match.userCelebration && !this.match.autoplay &&
+      } else if (!this.local && !this.match.userCelebration && !this.match.autoplay &&
           !(this.match.state === FootballState.KICK_OFF && this.match.kickoffSide === this.match.userSide) &&
           this.input.idleSeconds() > AUTOPLAY_IDLE_SECONDS) {
         this.match.autoplay = true;
       }
       if (intent.anyGameplay) void this.audio.retryStadiumIfNeeded();
       const previous = this.match.state;
-      this.match.update(dt, intent);
+      if (pair) this.match.updateVersus(dt,pair.home,pair.away);
+      else this.match.update(dt, intent);
       this.presentation.afterUpdate(this.match, previous, dt);
       if (this.presentation.active) {
         this.hideLiveOverlays();
