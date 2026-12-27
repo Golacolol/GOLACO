@@ -408,6 +408,24 @@ export function contactResistance(p: Player, nx: number, nz: number, duel=true):
   return base*size*(.84+.16*p.energy.value)*grounded*recovery*(1+challenge)*(1+.48*braceStrength(p,nx,nz));
 }
 
+/** A planted player absorbs a shove sooner. Keep the impact visible as
+ * the feet recover without accumulating roll on repeated contact. */
+export function settleContact(p:Player,dt:number) {
+  if (!p.contactLean) return;
+  const balance=stat01(p.attrs.balance??p.attrs.strength);
+  const support=p.plant?.load??0;
+  const rate=4.4+balance*(3.4+2*p.energy.value+1.6*support)-1.7*p.stumbleWeight;
+  p.contactLean*=Math.exp(-dt*rate);
+  if (Math.abs(p.contactLean)<.0001) p.contactLean=0;
+}
+
+function compressShoulder(p:Player,impact:number) {
+  const limit=.24+.08*(1-stat01(p.attrs.balance??p.attrs.strength));
+  const target=clamp(impact,-limit,limit);
+  p.contactLean=p.contactLean*target<0 ? .45*p.contactLean+.55*target :
+    Math.abs(target)>Math.abs(p.contactLean) ? target : p.contactLean;
+}
+
 export function separatePlayers(players: Player[], live = false): void {
   for (let i = 0; i < players.length; i++) {
     for (let j = i + 1; j < players.length; j++) {
@@ -437,8 +455,8 @@ export function separatePlayers(players: Player[], live = false): void {
               a.vx*b.vx+a.vz*b.vz>6 && !a.isGK && !b.isGK))) {
             // Shoulder compression depends on the lateral component of contact.
             const hit = clamp(closing*.038,.055,.24);
-            a.contactLean = hit * (nx * Math.cos(a.facing) - nz * Math.sin(a.facing)) * bMass / aMass;
-            b.contactLean = -hit * (nx * Math.cos(b.facing) - nz * Math.sin(b.facing)) * aMass / bMass;
+            compressShoulder(a,hit * (nx * Math.cos(a.facing) - nz * Math.sin(a.facing)) * bMass / aMass);
+            compressShoulder(b,-hit * (nx * Math.cos(b.facing) - nz * Math.sin(b.facing)) * aMass / bMass);
           }
           if (duel && closing>1.2) {
             // Resolve both impacts from the same pre-contact velocities.

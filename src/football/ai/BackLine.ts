@@ -89,7 +89,10 @@ export function organiseLine(us:Player[], them:Player[], ball:Ball, dir:number,
     p.lineCall=call;
     const read=readiness(p);
     if (call && call.age<.65 && compact.includes(p)) {
-      const delay=.035+.28*(1-read)+.1*clamp(p.vx*dir/3,0,1);
+      const planted=p.plant?.load??0;
+      const turning=clamp(dir*Math.sin(p.facing),0,1);
+      const delay=.035+.28*(1-read)+.1*clamp(p.vx*dir/3,0,1)+
+        (.09*turning+.12*planted+.12*p.stumbleWeight)*(1-.55*read);
       const step=call.age>=delay ? 1.3+read : 0;
       moves.set(p,{x:dir*(call.depth-step),weight:1});
     } else if (runner && Math.abs(p.x*dir-depth)<7) {

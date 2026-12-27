@@ -198,3 +198,20 @@ export function playStylePassWeights(
 
   return { shortBonus, throughBonus, longBonus, buildupCrush };
 }
+
+/** Keep the selected system, but change risk as the manager protects a lead
+ * or commits players in the closing stages. Never mutate the lineup profile. */
+export function matchPlan(style:PlayStyleProfile, progress:number, lead:number):PlayStyleProfile {
+  if (!lead || progress<=.67) return style;
+  const urgency=clamp((progress-.67)/.28,0,1);
+  const chase=lead<0 ? urgency : -urgency;
+  const direct=style.longBias;
+  return {...style,
+    tempo:style.tempo*(1+.18*chase),
+    shortBias:clamp(style.shortBias-.14*chase,0,1),
+    progressiveBias:clamp(style.progressiveBias+.18*chase,0,1),
+    stretchBias:clamp(style.stretchBias+.17*chase,0,1),
+    longBias:clamp(direct+(.07+.1*direct)*chase,0,1),
+    receivePatience:clamp(style.receivePatience-.21*chase,0,1),
+    standOffBias:clamp(style.standOffBias-.18*chase,0,1)};
+}

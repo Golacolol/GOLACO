@@ -83,8 +83,69 @@ export function crossingWindow(p:Player, us:Player[], them:Player[], forbidden:s
         q.x*p.attackSign<29 || Math.abs(q.z)>11 || offsideDepthM(q,p.x,them)>0) continue;
     const {meet,space,score}=boxTargetScore(p,q,them,true);
     const dir=normalize2(meet.x-p.x,meet.z-p.z);
-    if (space<1.3 || passingLaneQuality(p,p.x+dir.x*5,p.z+dir.z*5,them,.22)<.55) continue;
-    if (score>best) { target=q; best=score; }
+    const aerial=stat01(.55*(q.attrs.heading??q.attrs.finishing)+.45*(q.attrs.jumping??q.attrs.strength));
+    // A running target can attack a marked shoulder. Keep the first
+    // metres of the delivery clear even for an outstanding header.
+    const advantage=clamp((aerial-.57)*2,0,1)*clamp(q.vx*p.attackSign/4,0,1);
+    if (space<1.3-.65*advantage || passingLaneQuality(p,p.x+dir.x*5,p.z+dir.z*5,them,.22)<.55) continue;
+    if (score+.65*advantage>best) { target=q; best=score+.65*advantage; }
+  }
+  return target;
+}
+
+/** Spot the trailer before the winger runs out of pitch. Recheck the lane
+ * at release because the screening midfielder may already be stepping in. */
+export function wideRelease(p:Player, us:Player[], them:Player[], forbidden:string[],
+    age:number, pressure:number, direct:number) {
+  const depth=p.x*p.attackSign;
+  if (depth<27 || Math.abs(p.z)<11 || p.firstTouchTimer>.1 || p.kickTimer>0 ||
+      p.stumble>0 || p.bodyTouch || pressure>.88) return;
+  const read=stat01(.4*p.attrs.vision+.35*(p.attrs.crossing??p.attrs.passing)+.25*p.attrs.composure);
+  const turn=1-bodyAlignment(p.facing,p.attackSign*Math.max(0,43-depth),-p.z);
+  if (age<.21+.6*(1-read)+turn*.46+.22*(1-p.energy.value)-.13*direct) return;
+  if (depth>36) {
+    let best=1.87-.58*read, target:Player|undefined;
+    for (const q of us) {
+      if (q===p || q.isGK || q.sentOff || q.prone || q.sliding || q.getUpTimer || q.slideRecoverTimer ||
+          forbidden.includes(q.id) || Math.abs(q.z)>=7 || q.x*p.attackSign<32 ||
+          (p.x-q.x)*p.attackSign<1 || p.distTo(q.x,q.z)>=22) continue;
+      const {meet,space,score}=boxTargetScore(p,q,them,false);
+      if (score>best && space>1.45 && passingLaneQuality(p,meet.x,meet.z,them,.32)>.72) {
+        target=q;
+        best=score;
+      }
+    }
+    if (target) return {target,type:"short" as const};
+  }
+  const target=crossingWindow(p,us,them,forbidden);
+  if (target && target.x*p.attackSign>33 && !target.getUpTimer && !target.slideRecoverTimer &&
+      (depth>33 || direct+read>1.18 || pressure>.45)) return {target,type:"cross" as const};
+}
+
+/** Play around a compact block when a free wide player can face forward.
+ * A high full-back counts too, including in a three-centre-back formation. */
+export function flankOutlet(p:Player,us:Player[],them:Player[],forbidden:string[],stretch:number) {
+  const dir=p.attackSign, depth=p.x*dir;
+  if (depth<3 || depth>30 || Math.abs(p.z)>13 || p.firstTouchTimer>.1 || p.stumble ||
+      p.kickTimer || p.bodyTouch || p.isGK) return;
+  const block=them.filter(o=>!o.sentOff && !o.isGK && (o.x-p.x)*dir>0 &&
+    (o.x-p.x)*dir<19 && Math.abs(o.z)<10);
+  if (block.length<2) return;
+  const vision=stat01(p.attrs.vision);
+  let best=1.65-.45*stretch, target:Player|undefined;
+  for (const q of us) {
+    if (q===p || q.sentOff || q.isGK || q.prone || q.sliding || q.getUpTimer ||
+        q.slideRecoverTimer || forbidden.includes(q.id) || q.x*dir<15 ||
+        Math.abs(q.z)<14 || Math.abs(q.z)>29 || offsideDepthM(q,p.x,them)>0) continue;
+    const ahead=(q.x-p.x)*dir,d=p.distTo(q.x,q.z);
+    if (ahead<1 || ahead>20 || d>21+11*vision || d<8) continue;
+    const open=bodyAlignment(p.facing,q.x-p.x,q.z-p.z);
+    if (open<.43 || passingLaneQuality(p,q.x,q.z,them,.44)<.72) continue;
+    let room=8;
+    for (const o of them) if (!o.sentOff && !o.prone)
+      room=Math.min(room,Math.hypot(q.x+.4*q.vx-o.x-.4*o.vx,q.z+.4*q.vz-o.z-.4*o.vz));
+    const score=.14*room+.04*ahead+.45*open+.3*vision-.04*Math.max(0,d-19);
+    if (room>2.85 && score>best) {target=q;best=score;}
   }
   return target;
 }

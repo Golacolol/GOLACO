@@ -429,13 +429,12 @@ describe("60 Hz match regression", () => {
       const scene = new THREE.Scene();
       const camera = new MatchCamera(1);
       const events = new EventBus();
-      const fixture = buildLabFixture(
-        db,
-        "classic_arsenal_2003_04",
-        "classic_chelsea_2004_05",
-        180,
-        "fidelity_probe",
-      );
+      const cases = [
+        [42,"classic_arsenal_2003_04","classic_chelsea_2004_05"],
+        [7,"plymouth_argyle_current","oxford_united_current"],
+        [2026,"classic_manutd_1998_99","classic_juventus_1997_98"],
+        [81,"classic_italy_1994","classic_france_1998"],
+      ] as const;
 
       let parries = 0, saveCorners = 0, offsides = 0;
       const wide={aerial:0,cutbacks:0,driven:0,jumps:0,catches:0,punches:0,outfield:0,unclaimed:0};
@@ -446,8 +445,10 @@ describe("60 Hz match regression", () => {
       const rebounds = { keeper:0, defender:0, attacker:0, centralAttacker:0, otherExit:0 };
       let combinations = 0, returns = 0, completedReturns = 0;
       let attempts = 0, goals = 0, passes = 0, completed = 0;
-      for (const seed of [42, 7, 2026, 81]) await withSeededMathRandom(seed, async () => {
-        const match = new Match(
+      for (const [seed,home,away] of cases) {
+        const fixture=buildLabFixture(db,home,away,180,"fidelity_probe");
+        // Geometry caches and Three UUIDs must never advance the gameplay stream.
+        const match = await withSeededMathRandom(seed+10000,()=>new Match(
           scene,
           camera,
           db,
@@ -460,108 +461,112 @@ describe("60 Hz match regression", () => {
             graphicsPreset: "LOW",
           },
           events,
-        );
-        match.startPlay();
-        const intent = new InputIntent();
-        const step = 1 / 60;
-        const target = 180;
-        let sim = 0;
-        let guard = 0;
-        const keepers = new Set([match.home.gk().id, match.away.gk().id]);
-        let parriedBy: string | null = null;
-        let claim: {passer:string|null; keeper:Player; jumped:boolean}|undefined;
-        let returnTarget: string | null = null;
-        while (sim < target && match.state !== FootballState.FULL_TIME && guard < 15000) {
-          intent.resetEdges();
-          if (match.state === FootballState.HALF_TIME) match.update(30, intent);
-          else {
-            const previousState = match.state;
-            const wasShot = match["incomingShot"];
-            const before = match["combination"];
-            const passesBefore = match.stats.passes;
-            match.update(step, intent);
-            for (const p of match.allPlayers()) {
-              if (p.supportRun && !startedRuns.has(p.supportRun)) {
-                startedRuns.add(p.supportRun);
-                runs[p.supportRun.kind]++;
-              }
-              const tracked=p.trackedRunnerId && match["playerById"](p.trackedRunnerId)?.supportRun;
-              if (tracked) trackedRuns.add(tracked);
-            }
-            const touch = match.ball.lastTouchId;
-            const landing=match.longPassLanding;
-            if (claim) {
-              const k=claim.keeper;
-              if (!claim.jumped && k.claimJump) {
-                claim.jumped=true;
-                wide.jumps++;
-              }
-              if (touch!==claim.passer || !landing?.cross || match.ball.bounceAge!==Infinity) {
-                if (touch===k.id && match.ball.ownerId===k.id) wide.catches++;
-                else if (touch===k.id && /punch/i.test(k.saveAction)) wide.punches++;
-                else if (touch && touch!==claim.passer && !keepers.has(touch)) wide.outfield++;
-                else wide.unclaimed++;
-                claim=undefined;
-              }
-            }
-            if (match.stats.passes>passesBefore && landing?.fromZ!=null) {
-              if (!landing.cross) wide.cutbacks++;
-              else if (!match["incomingAerial"]) wide.driven++;
+        ));
+        try {
+          await withSeededMathRandom(seed,()=>{
+            match.startPlay();
+            const intent = new InputIntent();
+            const step = 1 / 60;
+            const target = 180;
+            let sim = 0;
+            let guard = 0;
+            const keepers = new Set([match.home.gk().id, match.away.gk().id]);
+            let parriedBy: string | null = null;
+            let claim: {passer:string|null; keeper:Player; jumped:boolean}|undefined;
+            let returnTarget: string | null = null;
+            while (sim < target && match.state !== FootballState.FULL_TIME && guard < 15000) {
+              intent.resetEdges();
+              if (match.state === FootballState.HALF_TIME) match.update(30, intent);
               else {
-                wide.aerial++;
-                const keeper=match.ball.lastTouchSide==="home" ? match.away.gk() : match.home.gk();
-                claim={passer:touch,keeper,jumped:false};
-              }
-            }
-            if (wasShot && !match["incomingShot"] && !match.possessing && touch && keepers.has(touch)) {
-              parries++;
-              parriedBy = touch;
-            }
-            if (parriedBy) {
-              const nextId = match.possessing?.id ?? (touch !== parriedBy ? touch : null);
-              const next = nextId && match.allPlayers().find(p=>p.id===nextId);
-              if (next) {
-                const defending = parriedBy === match.home.gk().id ? "home" : "away";
-                if (next.id === parriedBy) rebounds.keeper++;
-                else if (next.side === defending) rebounds.defender++;
-                else {
-                  rebounds.attacker++;
-                  if (Math.abs(match.ball.z)<5 && HALF_LENGTH-Math.abs(match.ball.x)<12) {
-                    rebounds.centralAttacker++;
+                const previousState = match.state;
+                const wasShot = match["incomingShot"];
+                const before = match["combination"];
+                const passesBefore = match.stats.passes;
+                match.update(step, intent);
+                for (const p of match.allPlayers()) {
+                  if (p.supportRun && !startedRuns.has(p.supportRun)) {
+                    startedRuns.add(p.supportRun);
+                    runs[p.supportRun.kind]++;
+                  }
+                  const tracked=p.trackedRunnerId && match["playerById"](p.trackedRunnerId)?.supportRun;
+                  if (tracked) trackedRuns.add(tracked);
+                }
+                const touch = match.ball.lastTouchId;
+                const landing=match.longPassLanding;
+                if (claim) {
+                  const k=claim.keeper;
+                  if (!claim.jumped && k.claimJump) {
+                    claim.jumped=true;
+                    wide.jumps++;
+                  }
+                  if (touch!==claim.passer || !landing?.cross || match.ball.bounceAge!==Infinity) {
+                    if (touch===k.id && match.ball.ownerId===k.id) wide.catches++;
+                    else if (touch===k.id && /punch/i.test(k.saveAction)) wide.punches++;
+                    else if (touch && touch!==claim.passer && !keepers.has(touch)) wide.outfield++;
+                    else wide.unclaimed++;
+                    claim=undefined;
                   }
                 }
-                parriedBy = null;
-              } else if (previousState !== match.state) {
-                if (match.state === FootballState.CORNER && touch === parriedBy) saveCorners++;
-                else rebounds.otherExit++;
-                parriedBy = null;
+                if (match.stats.passes>passesBefore && landing?.fromZ!=null) {
+                  if (!landing.cross) wide.cutbacks++;
+                  else if (!match["incomingAerial"]) wide.driven++;
+                  else {
+                    wide.aerial++;
+                    const keeper=match.ball.lastTouchSide==="home" ? match.away.gk() : match.home.gk();
+                    claim={passer:touch,keeper,jumped:false};
+                  }
+                }
+                if (wasShot && !match["incomingShot"] && !match.possessing && touch && keepers.has(touch)) {
+                  parries++;
+                  parriedBy = touch;
+                }
+                if (parriedBy) {
+                  const nextId = match.possessing?.id ?? (touch !== parriedBy ? touch : null);
+                  const next = nextId && match.allPlayers().find(p=>p.id===nextId);
+                  if (next) {
+                    const defending = parriedBy === match.home.gk().id ? "home" : "away";
+                    if (next.id === parriedBy) rebounds.keeper++;
+                    else if (next.side === defending) rebounds.defender++;
+                    else {
+                      rebounds.attacker++;
+                      if (Math.abs(match.ball.z)<5 && HALF_LENGTH-Math.abs(match.ball.x)<12) {
+                        rebounds.centralAttacker++;
+                      }
+                    }
+                    parriedBy = null;
+                  } else if (previousState !== match.state) {
+                    if (match.state === FootballState.CORNER && touch === parriedBy) saveCorners++;
+                    else rebounds.otherExit++;
+                    parriedBy = null;
+                  }
+                }
+                if (returnTarget && (match.possessing || match.passTargetId !== returnTarget)) {
+                  if (match.possessing?.id === returnTarget) completedReturns++;
+                  returnTarget = null;
+                }
+                if (match.stats.passes > passesBefore) {
+                  if (match["combination"]) combinations++;
+                  if (before && match.passTargetId === before.runner.id &&
+                      match.ball.lastTouchId === before.receiver.id) {
+                    returns++;
+                    returnTarget = before.runner.id;
+                  }
+                }
+                sim += step;
               }
+              guard += 1;
             }
-            if (returnTarget && (match.possessing || match.passTargetId !== returnTarget)) {
-              if (match.possessing?.id === returnTarget) completedReturns++;
-              returnTarget = null;
-            }
-            if (match.stats.passes > passesBefore) {
-              if (match["combination"]) combinations++;
-              if (before && match.passTargetId === before.runner.id &&
-                  match.ball.lastTouchId === before.receiver.id) {
-                returns++;
-                returnTarget = before.runner.id;
-              }
-            }
-            sim += step;
-          }
-          guard += 1;
-        }
-        offsides += match.stats.offsides;
-        attempts += match.stats.shots;
-        goals += match.homeScore + match.awayScore;
-        passes += match.stats.passes;
-        completed += match.stats.completedPasses;
-        expect(Number.isFinite(match.ball.x + match.ball.z)).toBe(true);
-        expect(match.stats.passes).toBeGreaterThan(0);
-        match.dispose();
-      });
+            offsides += match.stats.offsides;
+            attempts += match.stats.shots;
+            goals += match.homeScore + match.awayScore;
+            passes += match.stats.passes;
+            completed += match.stats.completedPasses;
+            expect(Number.isFinite(match.ball.x + match.ball.z)).toBe(true);
+            expect(match.stats.passes).toBeGreaterThan(0);
+            console.log("Fixture",home,match.homeScore,match.awayScore,match.stats.shots,match.stats.passes);
+          });
+        } finally { match.dispose(); }
+      }
       console.log("Live 60 Hz sample", { wide, runs, trackedRuns:trackedRuns.size, attempts, goals, passes, completed, combinations, returns, completedReturns, parries, saveCorners, rebounds, offsides });
       expect(completedReturns).toBeGreaterThan(0);
       expect(returns).toBeLessThan(combinations);

@@ -367,6 +367,14 @@ export function choosePassTarget(
       (role === "mid" ? (buildup ? 0.22 : 0.2) : 0) +
       (role === "cb" && buildup && forward > -4 && width < 12 ? 0.1 : 0) +
       wingBonus +
+      // Open the pitch before the block can slide across. Only reward
+      // progressive, playable outlets with a central runner to serve.
+      (opts?.playStyle && open && wing && !passerWide && !oppositeWing &&
+        (passType==="short" || passType==="through") && forward>3 && distance<26 &&
+        mate.x*attackX>16 && Math.abs(mate.z)>13 && Math.abs(mate.z)<27 &&
+        teammates.some(q=>q!==passer && q!==mate && !q.sentOff && !q.isGK &&
+          Math.abs(q.z)<11 && q.x*attackX>=mate.x*attackX-6)
+        ? .45+.6*opts.playStyle.stretchBias+.32*stat01(passer.attrs.vision) : 0) +
       (recycle && buildup ? 0.06 : 0) +
       (open ? (buildup ? 0.55 : 0.38) : space < 3.2 ? -0.35 : 0) +
       // Continuous reward for clear corridors so free routes beat sticky triangles.

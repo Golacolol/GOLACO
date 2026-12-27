@@ -496,7 +496,12 @@ function locomotion(p,r,dt){
   const lean=fr.clamp(-yaw*p.speed*.009*style.bank,-.24,.24)
   p.turnLean+=(lean-p.turnLean)*(1-Math.exp(-dt*9))
   r.torso.rotation.z+=p.contactLean+p.turnLean
-  r.head.rotation.z-=.62*p.turnLean
+  r.head.rotation.z-=.62*p.turnLean+.52*p.contactLean
+  if(Math.abs(p.contactLean)>.005){
+    const brace=p.contactLean>0?r.rightArm:r.leftArm
+    brace.rotation.z+=.88*p.contactLean
+    brace.rotation.x-=.46*Math.abs(p.contactLean)
+  }
   const fatigue=(1-p.energy.value)*.65+(1-p.energy.sprintReserve)*.35
   r.torso.rotation.x+=.12*fatigue
   r.head.rotation.x-=.05*fatigue

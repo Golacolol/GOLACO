@@ -101,3 +101,27 @@ export function midfieldDwell(p:Player, target:Player, them:Player[], normal:num
     (short ? style.organiser*.38 : 0))*(1-urgency);
   return normal + patience - Math.max(0,normal-release)*clamp(urgency*(.65+.45*skill+.16*creator),0,1);
 }
+
+/** A short outlet can beat the press before the standard carry expires.
+ * Keep the longer dwell when a receiver is covered or the passer must turn. */
+export function buildUpDelay(p:Player,q:Player,them:Player[],normal:number,pressure:number,
+    style?:import("./PlayStyle").PlayStyleProfile) {
+  const distance=p.distTo(q.x,q.z);
+  if (distance<5 || distance>21 || q.prone || q.sentOff || q.sliding || q.getUpTimer ||
+      passingLaneQuality(p,q.x,q.z,them,.28)<.74) return normal;
+  const open=bodyAlignment(p.facing,q.x-p.x,q.z-p.z);
+  if (open<.48) return normal;
+  let closing=pressure;
+  for (const o of them) {
+    if (o.sentOff || o.prone) continue;
+    const x=o.x+.32*o.vx,z=o.z+.32*o.vz;
+    if (Math.hypot(q.x+.32*q.vx-x,q.z+.32*q.vz-z)<2.5) return normal;
+    closing=Math.max(closing,clamp((6-p.distTo(x,z))/4,0,1));
+  }
+  const skill=stat01(.36*p.attrs.vision+.34*p.attrs.passing+.3*p.attrs.composure);
+  const progress=clamp((q.x-p.x)*p.attackSign/11,0,1);
+  const urgency=Math.max(closing,progress*(style?.progressiveBias??.6));
+  const settle=.42+.55*(1-skill)+.54*(1-open)+.18*(1-p.energy.value);
+  const scan=(.52+.48*(style?.receivePatience??.5))*(1-urgency);
+  return Math.min(normal,(settle+scan)/(style?.tempo??1));
+}

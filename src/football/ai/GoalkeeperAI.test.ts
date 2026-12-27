@@ -1911,3 +1911,11 @@ describe("preparing for a finish",()=>{
     expect(save(0,98)).toBe("hold");
   });
 });
+
+it("cushions a firm chest-height drive only with support behind both hands",()=>{
+  const attempt=(support:number,dist:number)=>keeperSaveKind(21.7,.9,true,dist,
+    {ballY:1.08,reflexes:.9,diving:.86,support});
+  expect(attempt(1,.35)).toBe("hold");
+  expect(attempt(0,.35)).toBe("parry");
+  expect(attempt(1,1.25)).toBe("parry");
+});

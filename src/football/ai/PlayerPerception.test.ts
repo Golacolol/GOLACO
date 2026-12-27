@@ -1,7 +1,10 @@
 import { exposedFinish } from "./BoxCarry";
-import { crossingWindow, takeOn } from "./WingPlay";
+import { runTarget } from "./OffBallRuns";
+import { settleContact } from "../players/PlayerMovement";
+import { matchPlan, playStyleProfile } from "./PlayStyle";
+import { flankOutlet, wideRelease, crossingWindow, takeOn } from "./WingPlay";
 import { diagonalAim, farSideOffer, switchOption } from "./SwitchPlay";
-import { midfieldPocket, midfieldDwell, playmaker } from "./Midfield";
+import { buildUpDelay, midfieldPocket, midfieldDwell, playmaker } from "./Midfield";
 import { receiveStance } from "./ReceiveModel";
 import { boxApproach, boxTargetScore, crossDelivery } from "./BoxMovement";
 import { passingLaneQuality } from "./PassingAI";
@@ -731,4 +734,81 @@ it("reads a reachable descending cross before the bounce without sending a groun
   expect(read(true,new Set([back.id]))).toBeNull();
   back.headerCooldown=.6;
   expect(read(true)!.z).toBeCloseTo(ground.z);
+});
+
+it.each([-1,1])("waits for the cutback lane to open on flank %i",flank=>{
+  const wing=player("wing",46,14*flank,90,"RW"), late=player("late",39,0,88);
+  wing.facing=Math.atan2(-7,-wing.z);
+  const screen=player("screen",42.5,7*flank,85,"DM","away");
+  const choose=(age:number)=>wideRelease(wing,[wing,late],[screen],[],age,.18,.4);
+  // A screen closes the ground lane but leaves room to loft over it.
+  expect(choose(1)?.type).toBe("cross");
+  screen.z=26;
+  expect(choose(.05)).toBeUndefined();
+  expect(choose(1)).toEqual({target:late,type:"short"});
+  late.fallTime=.4;
+  expect(choose(1)).toBeUndefined();
+});
+
+it("changes midfield tempo with pressure, cover and the late score without altering the formation",()=>{
+  const p=player("cm",-8,0,89),q=player("outlet",3,0,80);
+  p.facing=Math.PI/2;
+  const base=playStyleProfile("possession");
+  const chasing=matchPlan(base,.94,-1), protecting=matchPlan(base,.94,1);
+  const delay=(style=base,pressure=.1)=>buildUpDelay(p,q,[],2,pressure,style);
+  expect(delay(chasing)).toBeLessThan(delay());
+  expect(delay(protecting)).toBeGreaterThan(delay());
+  expect(delay(base,.9)).toBeLessThan(delay());
+  expect(chasing.standOffBias).toBeLessThan(protecting.standOffBias);
+  expect(matchPlan(base,.25,-1)).toBe(base);
+  expect(base).toEqual(playStyleProfile("possession"));
+  expect(buildUpDelay(p,q,[player("block",0,0)],2,.45,base)).toBe(2);
+  p.facing=-Math.PI/2;
+  expect(delay()).toBe(2);
+});
+
+it("times a curved run tighter to the line with the ball in sight",()=>{
+  const p=player("nine",28,3,92),carrier=player("cm",21,3,85);
+  p.supportRun={kind:"beyond",x:32,z:3,remaining:1,carrierId:carrier.id};
+  carrier.facing=Math.PI/2;
+  p.facing=-Math.PI/2;
+  const aware=runTarget(p,32,carrier);
+  p.facing=Math.PI/2;
+  expect(runTarget(p,32,carrier).x).toBeLessThan(aware.x);
+  expect(aware.x).toBeLessThan(32);
+});
+
+it("releases an early wall pass for a sprinting runner only when open and technically ready",()=>{
+  const a=player("runner",0,0),b=player("wall",0,7,95);
+  const rivals=[player("cb",20,0),player("gk",50,0)];
+  const play=planCombination(a,b,rivals)!;
+  Object.assign(a,{giveAndGoTimer:2,x:2,vx:5});
+  Object.assign(b,{hasBall:true,facing:Math.atan2(2,-7)});
+  const outlet=()=>combinationOutlet(play,rivals,0,.5,.12,true);
+  expect(outlet()).toBe(a);
+  b.attrs.control=b.attrs.vision=b.attrs.passing=40;
+  expect(outlet()).toBeUndefined();
+});
+
+it("recovers shoulder compression continuously across refresh rates",()=>{
+  const settle=(balance:number,hz:number)=>{
+    const p=player("mid",0,0);
+    p.attrs.balance=balance;
+    p.contactLean=.24;
+    for(let f=0;f<hz/5;f++) settleContact(p,1/hz);
+    return p.contactLean;
+  };
+  expect(settle(90,30)).toBeCloseTo(settle(90,60),6);
+  expect(settle(90,60)).toBeLessThan(settle(38,60));
+});
+
+it("finds an overlapping full-back against a narrow block and checks the moving cover",()=>{
+  const passer=player("mid",13,4,92), wide=player("full",25,20,83,"RB");
+  passer.facing=Math.PI/2;
+  const rivals=[player("a",23,-3),player("b",28,1),player("gk",49,0)];
+  const outlet=()=>flankOutlet(passer,[passer,wide],rivals,[],.7);
+  expect(outlet()).toBe(wide);
+  rivals.push(player("screen",25,25));
+  rivals[3].vz=-7;
+  expect(outlet()).toBeUndefined();
 });

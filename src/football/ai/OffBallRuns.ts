@@ -228,6 +228,11 @@ export function runTarget(p:Player, line:number, carrier?:Player, step=0) {
     // move the holding point deeper, leaving room to turn back onside.
     buffer=.45+.83*(1-awareness)+.6*(1-ready)+.42*(1-p.energy.value)
       +speed*(.29-.13*awareness)+step*awareness;
+    // Sprint along the shoulder when the passer can release. A runner
+    // looking away takes longer to notice a coordinated step up.
+    const sight=clamp(alignment(p,carrier.x,carrier.z),0,1);
+    const read=awareness*(.62+.38*sight);
+    buffer=Math.max(.2,buffer-.55*ready*read-step*(1-read)*.48);
   }
   // Drift across the line first, then bend forward as the passer opens up.
   const preparing=(run.delay ?? 0)>0;

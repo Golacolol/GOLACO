@@ -1,8 +1,8 @@
 import { finishingPoise, reboundFinish, sellFinish } from "./ai/Finishing";
 import { matchdaySquad } from "../data/MatchdaySquads";
-import { crossingWindow, takeOn, wingExit, wingZone } from "./ai/WingPlay";
+import { flankOutlet, wideRelease, crossingWindow, takeOn, wingExit, wingZone } from "./ai/WingPlay";
 import { diagonalAim, switchOption } from "./ai/SwitchPlay";
-import { centralMidfielder, midfieldDwell } from "./ai/Midfield";
+import { buildUpDelay, centralMidfielder, midfieldDwell } from "./ai/Midfield";
 import { pressExit } from "./ai/BuildUp";
 import { breakAim, counterOutlet, distributionBall, distributionRead, releaseQuality, releaseTime, throwRange, type ReleaseKind } from "./ai/KeeperDistribution";
 import { claimBallHeight } from "./ai/KeeperCross";
@@ -77,7 +77,7 @@ import {
   isWideAttacker,
   type AttackDecision,
 } from "./ai/AttackingDecision";
-import { isPlayStyleId, resolvePlayStyle, type PlayStyleId, type PlayStyleProfile } from "./ai/PlayStyle";
+import { matchPlan, isPlayStyleId, resolvePlayStyle, type PlayStyleId, type PlayStyleProfile } from "./ai/PlayStyle";
 import { decisionTelemetry } from "./ai/DecisionTelemetry";
 import { decideFreeKick, routineFreeKick } from "./ai/FreeKickDecision";
 import { kickOffPositions, AI_CELEBRATION_SECONDS, chooseKickOffReceiver, KICK_OFF_PASS_DELAY, USER_CELEBRATION_MAX } from "./ai/KickOff";
@@ -216,7 +216,7 @@ import {
   TACKLE_COOLDOWN,
   type TackleOutcome,
 } from "./players/TackleModel";
-import { movePlayer, separatePlayers, applyPitchBounds } from "./players/PlayerMovement";
+import { movePlayer, separatePlayers, applyPitchBounds, settleContact } from "./players/PlayerMovement";
 import { advanceKeeperPose, keeperUpright, bootExtension, headerElevation } from "./players/PoseMotion";
 import type { Player } from "./players/Player";
 import { Stadium } from "./stadium/Stadium";
@@ -1474,7 +1474,7 @@ export class Match {
       p.pokeTimer = Math.max(0, p.pokeTimer - dt);
       p.shieldCooldown = Math.max(0,p.shieldCooldown-dt);
       if (!p.hasBall) p.shieldSide = p.shieldTime = 0;
-      p.contactLean *= Math.exp(-dt * 8);
+      settleContact(p,dt);
       p.kickTimer = Math.max(0, p.kickTimer - dt);
       if (!p.kickTimer) { p.kickDuration = 0; p.strikeSetup = undefined; }
       p.throwTimer = Math.max(0, p.throwTimer - dt);
@@ -1632,7 +1632,7 @@ export class Match {
       minute01: clamp(this.clock.elapsed / Math.max(1, this.clock.duration), 0, 1),
       drainMul: this.tuning.staminaDrainMultiplier,
       matchDrainScale: staminaMatchDrainScale(this.clock.duration),
-      playStyle: this.homePlayStyle ?? undefined,
+      playStyle: this.currentPlan("home"),
       previousPressingId: this.homePressingId,
     });
     const awayAI = updateTeamAI(this.allPlayers(), "away", this.ball, homePoss, dt, awaySkip, {
@@ -1654,7 +1654,7 @@ export class Match {
       minute01: clamp(this.clock.elapsed / Math.max(1, this.clock.duration), 0, 1),
       drainMul: this.tuning.staminaDrainMultiplier,
       matchDrainScale: staminaMatchDrainScale(this.clock.duration),
-      playStyle: this.awayPlayStyle ?? undefined,
+      playStyle: this.currentPlan("away"),
       previousPressingId: this.awayPressingId,
     });
     this.sampleFidelityMetrics(dt, homePoss);
@@ -3276,6 +3276,12 @@ export class Match {
     return false;
   }
 
+  private currentPlan(side:Player["side"]) {
+    const base=side==="home" ? this.homePlayStyle : this.awayPlayStyle;
+    return base ? matchPlan(base,this.clock.elapsed/Math.max(1,this.clock.duration),
+      (this.homeScore-this.awayScore)*(side==="home"?1:-1)) : undefined;
+  }
+
   private thinkAttack(passer: Player, dt: number): void {
     // Keep the lateral touch intact across AI decision ticks. A loose ball,
     // tackle or manual takeover still interrupts it through normal play.
@@ -3286,6 +3292,7 @@ export class Match {
       passer.runTargetZ=passer.z+cut.exitZ*4;
       return;
     }
+    const stallStyle=this.currentPlan(passer.side);
     const decision = decideAttack({
       carrier: passer,
       teammates: this.teamOf(passer).players,
@@ -3295,7 +3302,7 @@ export class Match {
       pressure: this.pressure,
       tuning: this.tuning,
       forbidIds: this.passForbidIds(passer),
-      playStyle: (passer.side === "home" ? this.homePlayStyle : this.awayPlayStyle) ?? undefined,
+      playStyle: stallStyle,
     });
     const duel = this.ball.y < .85 ? breakaway(passer, this.opponentsOf(passer), this.possessionTime) : undefined;
     if (duel) {
@@ -3305,7 +3312,7 @@ export class Match {
     // Read the return on contact, before the normal carry/reassessment cadence.
     const play = this.combination;
     if (!duel && play?.receiver===passer && (this.state===FootballState.PLAYING || this.state===FootballState.AUTOPLAY) &&
-        passer.x*passer.attackSign<32 &&
+        passer.x*passer.attackSign<36 &&
         (decision.action==="PASS" || decision.action==="HOLD" || decision.action==="RUN")) {
       const outlet=combinationOutlet(play,this.opponentsOf(passer),this.ball.x,this.possessionTime,this.pressure,true);
       if (outlet && (outlet===play.runner || !this.recentPassIds.includes(outlet.id))) {
@@ -3392,8 +3399,11 @@ export class Match {
     ) {
       // Advance with the ball, cutting inside — never drive into the corner flag.
       passer.runTargetX = passer.x + attackDir * (6 + progress * 4);
-      passer.runTargetZ = clamp(passer.z * 0.55, -12, 12);
-      if (distGoal < 34) {
+      const stretch=stallStyle?.stretchBias??.65;
+      const outside=Math.abs(passer.z)>13 && this.teamOf(passer).players.some(q=>
+        q!==passer && !q.sentOff && !q.isGK && Math.abs(q.z)<10 && q.x*attackDir>passer.x*attackDir-5);
+      passer.runTargetZ = outside ? Math.sign(passer.z)*(13+5*stretch) : clamp(passer.z * 0.55, -12, 12);
+      if (distGoal < 34 && !outside) {
         passer.runTargetX = goalX - attackDir * 12;
         passer.runTargetZ = clamp(Math.sign(passer.z || 1) * 7.5, -11, 11);
       }
@@ -3484,7 +3494,7 @@ export class Match {
         {
           forbidIds: this.passForbidIds(passer),
           style: building ? "buildup" : "attack",
-          playStyle: (passer.side === "home" ? this.homePlayStyle : this.awayPlayStyle) ?? undefined,
+          playStyle: stallStyle,
         },
       );
       if (thru && (thru.x - passer.x) * attackDir > 6 && Math.abs(thru.z - passer.z) < 14) {
@@ -3497,6 +3507,23 @@ export class Match {
     const forbid = this.passForbidIds(passer);
     const quickReturn = this.combination?.receiver === passer && this.combination.runner === passTarget &&
       action === "PASS" && !forbid.includes(passTarget.id);
+    if (!duel && !quickReturn && this.possessionTime>.65 && this.pressure<.68 &&
+        (action==="HOLD" || action==="RUN" || (action==="PASS" && passTarget &&
+          (passTarget.x-passer.x)*attackDir<7)) &&
+        !(play?.receiver===passer && play.runner.giveAndGoTimer>.15 && this.possessionTime<1.15) && this.ball.y<.85 &&
+        (this.state===FootballState.AUTOPLAY || this.state===FootballState.PLAYING)) {
+      const flank=flankOutlet(passer,this.teamOf(passer).players,this.opponentsOf(passer),forbid,
+        stallStyle?.stretchBias??.6);
+      if (flank) {
+        const aim=normalize2(flank.x-passer.x,flank.z-passer.z);
+        const kick=new InputIntent();
+        kick.passHold=idealPassHold01("short",passer.distTo(flank.x,flank.z),{
+          pressure:this.pressure,composure:passer.attrs.composure});
+        this.lastDecision={...decision,action:"PASS",passTarget:flank,passType:"short"};
+        this.executePass(passer,flank,kick,"short",aim);
+        return;
+      }
+    }
     if (!quickReturn && wide && (action==="RUN" || action==="HOLD" || action==="PASS" || action==="CROSS") &&
         (this.state===FootballState.AUTOPLAY || this.state===FootballState.PLAYING)) {
       const opponents=this.opponentsOf(passer);
@@ -3516,6 +3543,22 @@ export class Match {
           this.lastDecision={...decision,action:"RUN",passTarget:null};
           return;
         }
+      }
+    }
+    if (!duel && !quickReturn && !gkCloseEarly && Math.abs(passer.z)>=11 &&
+        (this.state===FootballState.AUTOPLAY || this.state===FootballState.PLAYING) &&
+        this.ball.y<.85 && action!=="THROUGH" &&
+        (Math.abs(passer.z)>13 || clearChanceOpportunity(passer,this.opponentsOf(passer)).quality<.4)) {
+      const option=wideRelease(passer,this.teamOf(passer).players,this.opponentsOf(passer),forbid,
+        this.possessionTime,this.pressure,stallStyle?.longBias??.4);
+      if (option) {
+        const {target,type}=option;
+        const aim=normalize2(target.x-passer.x,target.z-passer.z);
+        const kick=new InputIntent();
+        kick.passHold=type==="short" ? .42 : .68;
+        this.lastDecision={...decision,action:type==="short"?"PASS":"CROSS",passTarget:target,passType:type};
+        this.executePass(passer,target,kick,type,aim);
+        return;
       }
     }
     if (passLike && !passTarget) action = "RUN";
@@ -3542,7 +3585,7 @@ export class Match {
         action = decision.scores.runScore >= 0.12 ? "RUN" : "HOLD";
       }
     }
-    const stallStyle = (passer.side === "home" ? this.homePlayStyle : this.awayPlayStyle) ?? undefined;
+
     void oppGkEarly;
     const inBox = inBoxEarly;
     const gkClose = gkCloseEarly;
@@ -3591,7 +3634,9 @@ export class Match {
           : clamp(1.25 + (1 - composure) * 0.28 + (1 - vision) * 0.1 + patience * 0.28, 1.05, 2.05);
       const tempo = action==="PASS" && passTarget && !quickReturn
         ? midfieldDwell(passer,passTarget,this.opponentsOf(passer),dwell,this.pressure) : dwell;
-      if (passLike && this.possessionTime < tempo && !boxMustFinish && !mustTakeChance) action = "RUN";
+      const rhythm=building && action==="PASS" && !quickReturn && passTarget
+        ? buildUpDelay(passer,passTarget,this.opponentsOf(passer),tempo,this.pressure,stallStyle) : tempo;
+      if (passLike && this.possessionTime < rhythm && !boxMustFinish && !mustTakeChance) action = "RUN";
     }
     // Marker on the ball + a cut lane = carry / shield, not a hopeful pass straight into him.
     if (
@@ -4340,7 +4385,12 @@ export class Match {
     const execScale = clamp(1 + result.powerError / 22, 0.9, 1.1) * clamp(strengthScale, 0.92, 1.08);
     const modeNudge = clamp(this.tuning.passSpeedMultiplier, 0.92, 1.08);
     if (this.ball.y < 0.25) this.ball.y = 0.28;
-    const weight = wideOutlet ? clamp(execScale*modeNudge,.95,1.04) : execScale*modeNudge*(1-.32*cost);
+    // A balanced wall player can use the incoming pace to keep the return
+    // moving. A twisting or rushed contact still takes pace off the ball.
+    const cushion=relay && !meeting ? align*stat01(.55*passer.attrs.passing+.45*passer.attrs.control)*
+      (1-clamp(press,0,1)) : 0;
+    const weight = wideOutlet ? clamp(execScale*modeNudge,.95,1.04) :
+      execScale*modeNudge*(1-(.32-.19*cushion)*cost);
     const loftVy = kick.vy * (wideOutlet ? 1 : execScale*(1-.32*cost));
     kickBall(this.ball, kick.vx * weight, kick.vz * weight, loftVy);
     // Instant directional passes have no hold phase. Show the delivered pace briefly.

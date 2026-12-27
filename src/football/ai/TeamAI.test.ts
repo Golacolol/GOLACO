@@ -586,6 +586,21 @@ describe("holding the line and turning after release",()=>{
     return {us,backs,press,ball,runner,carrier,plan};
   }
   for (const dir of [-1,1]) {
+    it("delays the wrong-footed defender on a shared call, direction "+dir,()=>{
+      const {backs,plan}=setup(4,dir);
+      for(const p of backs) {
+        p.attrs.reactions=p.attrs.balance=p.attrs.defensiveAwareness=80;
+        p.facing=-dir*Math.PI/2;
+      }
+      const [ready,turning]=backs;
+      turning.facing=dir*Math.PI/2;
+      turning.stumbleWeight=.9;
+      plan();
+      const targets=plan(false,new Set(),.14)!;
+      expect(targets.get(ready)!.x*dir).toBeLessThan(28);
+      expect(targets.get(turning)!.x*dir).toBe(28);
+      expect(plan(false,new Set(),.2)!.get(turning)!.x*dir).toBeLessThan(28);
+    });
     it.each([3,4,5])("steps a back %i together towards the passer, attack direction "+dir,count=>{
       const {us,backs,ball,carrier,runner}=setup(count,dir);
       const tick=()=>updateTeamAI([...us,carrier,runner],"away",ball,"home",1/60,new Set(),{autoClosers:false});

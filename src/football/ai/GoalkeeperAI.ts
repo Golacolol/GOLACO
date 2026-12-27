@@ -79,6 +79,7 @@ export function keeperSaveKind(
     diving?: number;
     ballY?: number;
     holdBiasMul?: number;
+    support?: number;
     diveReachMul?: number;
   },
 ): "hold" | "parry" {
@@ -93,12 +94,13 @@ export function keeperSaveKind(
   const central = clamp((1.1 - dist) / .6, 0, 1);
   const chest = clamp(1 - Math.abs(ballY - 1.08) / .75, 0, 1);
   // A square keeper can cushion the ball into the body with both hands.
-  const support = central * (4.2 + 1.8 * chest + 1.35 * handling);
+  const cushion=central*chest*clamp((ballY-.55)/.35,0,1)*handling*(1.2+1.6*reflexes)*(extras?.support??0);
+  const support = central * (4.2 + 1.8 * chest + 1.35 * handling) + cushion;
   const stretch = 3 * Math.max(0, dist - 1.2);
   const low = 2.5 * clamp((.85 - ballY) / .6, 0, 1);
   const limit = 7.4 + 6 * handling + 2.5 * reflexes + (inSix ? .6 : 0)
     + support - stretch - low;
-  if (speed >= Math.min(21.5, limit * holdBias ** 1.5)) return "parry";
+  if (speed >= Math.min(21.5+cushion*.7, limit * holdBias ** 1.5)) return "parry";
   // High balls need diving reach; short keepers punch more.
   if (ballY > 2.15 && speed > 8.5 && diving < 0.7 / holdBias) return "parry";
   if (ballY > 2.45 && dist > 0.85 + diveReach * 0.25) return "parry";
@@ -912,6 +914,11 @@ export function parryBall(gk: Player, ball: Ball, reach = 1.5, punch = false, op
         const dx = p.x + .35*p.vx - (ball.x + away*3);
         const dz = p.z + .35*p.vz - (ball.z + direction*4);
         risk += Math.max(0, 6 - Math.hypot(dx,dz));
+        // A runner can cut out the clearance before the landing point.
+        const along=clamp(((p.x-ball.x)*away*3+(p.z-ball.z)*direction*4)/25,0,1);
+        const near=Math.hypot(p.x+.35*along*p.vx-ball.x-away*3*along,
+          p.z+.35*along*p.vz-ball.z-direction*4*along);
+        risk+=Math.max(0,2.2-near)*reflexes;
       }
       return risk;
     };
@@ -1431,6 +1438,7 @@ export function updateGoalkeeper(
         diving,
         ballY: ball.y,
         holdBiasMul: opts?.holdBiasMul,
+        support: liveShot ? clamp(1-2*strain-1.4*bounce-.2*vertical-.62*extension,0,1) : 0,
         diveReachMul: opts?.diveReachMul,
       });
   const gloveDistance=Math.hypot(handleDist,Math.max(0,ball.y-1.5*span));

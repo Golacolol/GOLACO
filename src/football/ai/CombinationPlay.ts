@@ -113,13 +113,16 @@ export function combinationLead(receiver: Player, runner: Player) {
 function available(play: Combination, runner: Player, opponents: Player[], ballX: number) {
   const {receiver} = play;
   const dir = runner.attackSign;
+  const touch=stat01(.45*receiver.attrs.passing+.3*receiver.attrs.control+.25*receiver.attrs.vision);
+  const square=bodyAlignment(receiver.facing,runner.x-receiver.x,runner.z-receiver.z);
+  const quick=runner===play.runner && touch>.65 && square>.68 && runner.vx*dir>2.6;
   if (!receiver.hasBall || play.runner.giveAndGoTimer <= .15 || runner.sentOff || runner.sliding ||
       runner.prone || runner.stumble>0 || runner.slideRecoverTimer > 0 ||
-      (runner === play.runner && (runner.x-play.startX)*dir < 2) ||
-      (runner.x-receiver.x)*dir < (play.overlap ? 1.8 : 3.5) || runner.vx*dir < 1 ||
+      (runner === play.runner && (runner.x-play.startX)*dir < (quick ? 1.35 : 2)) ||
+      (runner.x-receiver.x)*dir < (play.overlap ? 1.8 : quick ? 1.25 : 3.5) || runner.vx*dir < 1 ||
       offsideDepthM(runner,ballX,opponents)>0) return false;
   const distance = receiver.distTo(runner.x,runner.z);
-  if (distance < 5 || distance > 21) return false;
+  if (distance < (quick ? 3.8 : 5) || distance > 21) return false;
   const {x,z} = combinationLead(receiver,runner);
   return !opponents.some(p=>!p.sentOff && Math.hypot(p.x+p.vx*.25-x,p.z+p.vz*.25-z)<1.65) &&
     passingLaneQuality(receiver,x,z,opponents,.45)>=.74;
