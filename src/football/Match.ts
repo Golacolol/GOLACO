@@ -1,6 +1,6 @@
-import { finishChoice, finishingPoise, reboundFinish, sellFinish } from "./ai/Finishing";
+import { shootingWindow, finishChoice, finishingPoise, reboundFinish, sellFinish } from "./ai/Finishing";
 import { matchdaySquad } from "../data/MatchdaySquads";
-import { flankOutlet, wideRelease, crossingWindow, takeOn, wingExit, wingZone } from "./ai/WingPlay";
+import { flankOutlet, wideCarry, wideRelease, crossingWindow, takeOn, wingExit, wingZone } from "./ai/WingPlay";
 import { diagonalAim, switchOption } from "./ai/SwitchPlay";
 import { buildUpDelay, centralMidfielder, midfieldDwell } from "./ai/Midfield";
 import { pressExit } from "./ai/BuildUp";
@@ -3316,6 +3316,13 @@ export class Match {
       decision.action = duel.carry ? "RUN" : "SHOT";
       decision.passTarget = null;
     }
+    const readyShot=!duel && this.ball.y<.65 &&
+      (this.state===FootballState.AUTOPLAY || this.state===FootballState.PLAYING) &&
+      shootingWindow(passer,this.opponentsOf(passer),this.possessionTime,this.pressure);
+    if (readyShot && decision.action!=="THROUGH" && decision.action!=="CROSS") {
+      decision.action="SHOT";
+      decision.passTarget=null;
+    }
     // Read the return on contact, before the normal carry/reassessment cadence.
     const play = this.combination;
     if (!duel && play?.receiver===passer && (this.state===FootballState.PLAYING || this.state===FootballState.AUTOPLAY) &&
@@ -3434,7 +3441,16 @@ export class Match {
     // A runner in behind can take the ball closer. Reassess the corridor
     // every frame so a covering defender or a rushing keeper ends the carry.
     const goalDepth = (goalX - passer.x) * attackDir;
-    const openRun = !gkCloseEarly && goalDepth < 25
+    const serviceRun=!duel && !gkCloseEarly && (wide || isFullBackOutlet(passer)) &&
+      (decision.action==="RUN" || decision.action==="HOLD") &&
+      (this.state===FootballState.AUTOPLAY || this.state===FootballState.PLAYING)
+      ? wideCarry(passer,this.teamOf(passer).players,this.opponentsOf(passer),this.possessionTime,this.pressure)
+      : undefined;
+    if (serviceRun) {
+      passer.runTargetX=serviceRun.x;
+      passer.runTargetZ=serviceRun.z;
+    }
+    const openRun = !serviceRun && !gkCloseEarly && goalDepth < 25
       ? boxCarry(passer, this.opponentsOf(passer), this.possessionTime) : null;
     if (openRun) {
       // Extend the steering vector beyond the next touch to avoid braking.
@@ -3531,13 +3547,17 @@ export class Match {
         return;
       }
     }
+    const option=(!duel && !quickReturn && !gkCloseEarly && Math.abs(passer.z)>=8 &&
+        (this.state===FootballState.AUTOPLAY || this.state===FootballState.PLAYING) &&
+        this.ball.y<.85 && action!=="THROUGH" &&
+        (Math.abs(passer.z)>13 || clearChanceOpportunity(passer,this.opponentsOf(passer)).quality<.4))
+      ? wideRelease(passer,this.teamOf(passer).players,this.opponentsOf(passer),forbid,
+        this.possessionTime,this.pressure,stallStyle?.longBias??.4) : undefined;
     if (!quickReturn && wide && (action==="RUN" || action==="HOLD" || action==="PASS" || action==="CROSS") &&
         (this.state===FootballState.AUTOPLAY || this.state===FootballState.PLAYING)) {
       const opponents=this.opponentsOf(passer);
       // Use the crossing lane immediately when already open and set.
-      const ready=action==="CROSS" && passTarget &&
-        bodyAlignment(passer.facing,passTarget.x-passer.x,passTarget.z-passer.z)>.81 &&
-        crossingWindow(passer,this.teamOf(passer).players,opponents,forbid)===passTarget;
+      const ready=option && bodyAlignment(passer.facing,option.target.x-passer.x,option.target.z-passer.z)>.81;
       const move=!ready && takeOn(passer,opponents,this.pressure,this.possessionTime);
       if (move) {
         const exit=wingExit(passer,move);
@@ -3552,21 +3572,19 @@ export class Match {
         }
       }
     }
-    if (!duel && !quickReturn && !gkCloseEarly && Math.abs(passer.z)>=8 &&
-        (this.state===FootballState.AUTOPLAY || this.state===FootballState.PLAYING) &&
-        this.ball.y<.85 && action!=="THROUGH" &&
-        (Math.abs(passer.z)>13 || clearChanceOpportunity(passer,this.opponentsOf(passer)).quality<.4)) {
-      const option=wideRelease(passer,this.teamOf(passer).players,this.opponentsOf(passer),forbid,
-        this.possessionTime,this.pressure,stallStyle?.longBias??.4);
-      if (option) {
-        const {target,type}=option;
-        const aim=normalize2(target.x-passer.x,target.z-passer.z);
-        const kick=new InputIntent();
-        kick.passHold=type==="short" ? .42 : .68;
-        this.lastDecision={...decision,action:type==="short"?"PASS":"CROSS",passTarget:target,passType:type};
-        this.executePass(passer,target,kick,type,aim);
-        return;
-      }
+    if (option) {
+      const {target,type}=option;
+      const aim=normalize2(target.x-passer.x,target.z-passer.z);
+      const kick=new InputIntent();
+      kick.passHold=type==="short" ? .42 : .68;
+      this.lastDecision={...decision,action:type==="short"?"PASS":"CROSS",passTarget:target,passType:type};
+      this.executePass(passer,target,kick,type,aim);
+      return;
+    }
+    if (serviceRun && !quickReturn && !option && this.ball.y<.75 &&
+        (action==="RUN" || action==="HOLD")) {
+      this.lastDecision={...decision,action:"RUN",passTarget:null};
+      return;
     }
     if (passLike && !passTarget) action = "RUN";
     if (passLike && passTarget?.isGK) {
@@ -3599,7 +3617,7 @@ export class Match {
     const boxDeadline = boxDeadlineEarly;
     const boxMustFinish = inBox && this.possessionTime >= boxDeadline;
     const clearChance = clearChanceOpportunity(passer, this.opponentsOf(passer));
-    const mustTakeChance = !!duel || clearChance.quality >= 0.4 || (inBox && clearChance.close);
+    const mustTakeChance = !!duel || readyShot || clearChance.quality >= 0.4 || (inBox && clearChance.close);
     // Do not force the normal dribble dwell when the player just beaten
     // can immediately challenge again. Preserve finishes and manual control.
     if (this.regainFrom && this.possessionTime<1.25 && !mustTakeChance && !boxMustFinish &&
@@ -3830,7 +3848,7 @@ export class Match {
       passer.runTargetX=passer.x+attackDir*2;
       passer.runTargetZ=passer.z+passer.skillMove!.exitZ*4;
     }
-    if (!duel && !takeOpening && shooting && !boxPass && openRun) action = "RUN";
+    if (!duel && !readyShot && !takeOpening && shooting && !boxPass && openRun) action = "RUN";
     // Bypass normal receive patience only once the first touch is planted.
     const exit = progress < .35 && kickCommitReady(passer.firstTouchTimer,passer.kickTimer,.1)
       ? pressExit(passer,this.teamOf(passer).players,this.opponentsOf(passer),forbid,this.possessionTime)
@@ -3927,6 +3945,19 @@ export class Match {
         }
         const finish=action==="SHOT" && !fakeBase.creativeShot && gk && this.ball.y<.65
           ? finishChoice(passer,this.ball,gk,this.pressure,aiAim.bodyAlignment,fakeBase.aimX) : undefined;
+        // For a settled shot against a set keeper use more of the available
+        // corner. Preserve an exposed net, blocked lanes and rushed contacts.
+        if (!takeOpening && gk && !gk.keeperGrounded && distGoal<21 &&
+            (finish==="place" || finish==="drive" || finish==="normal") &&
+            Math.abs(fakeBase.aimX)>.58 && Math.abs(gk.z)<2.7) {
+          const corner=Math.sign(fakeBase.aimX);
+          const quality=stat01(.6*passer.attrs.finishing+.4*passer.attrs.composure)
+            *aiAim.bodyAlignment*(1-this.pressure);
+          const edge=Math.max(Math.abs(fakeBase.aimX),.98);
+          const aim=fakeBase.aimX+(corner*edge-fakeBase.aimX)*quality;
+          if (passingLaneQuality(passer,goalX,aim*3.15,this.opponentsOf(passer),.3)>.52)
+            fakeBase.aimX=aim;
+        }
         if (finish && finish!=="normal") {
           fakeBase.aimY=finish==="lift" ? .42 : finish==="drive" ? -.45 : finish==="place" ? -.72 : -.6;
         }

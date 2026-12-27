@@ -384,10 +384,10 @@ export function updateTeamAI(
   // Continue the runs when the winger cuts inside. Near the byline even
   // a carrier only eight metres off centre needs a far-post option.
   const penetration = clamp((ball.x * attackSign - 29) / 12, 0, 1);
-  const width = clamp((Math.abs(ball.z) - 14 + 9 * penetration) / 5, 0, 1);
+  const width = clamp((Math.abs(ball.z) - 11 + 6 * penetration) / 5, 0, 1);
   // Begin the approach while the winger advances. Waiting for a touch
   // deep in the final third leaves the target behind an early delivery.
-  const wideAttack = onBall && !onBall.isGK && ball.x * attackSign > 20 && width > 0;
+  const wideAttack = onBall && !onBall.isGK && ball.x * attackSign > 16 && width > 0;
   const line = onBall ? offsideLineX(them, attackSign) * attackSign : HALF_LENGTH;
   const threat=changing ? liveCarrier : (readable && age<pressWindow ? receiver : undefined);
   const tracking = openDefence && (!looseBall || !!flight);
@@ -1012,7 +1012,9 @@ export function updateTeamAI(
       const lane=p===trailer ? "late" : near ? "near" : farWing ? "far"
         : role==="CF" || role==="AM" ? "centre" : null;
       if (lane && onBall) {
-        const weight=clamp((ball.x*attackSign-20)/11,0,1)*width;
+        // Start while the winger is advancing, before the first crossing window.
+        const anticipation=stat01(p.attrs.attackingAwareness??p.attrs.vision);
+        const weight=clamp((ball.x*attackSign-20+4*anticipation)/11,0,1)*width;
         const approach=boxApproach(p,onBall,lane,legalDepth,them);
         target.x+=(approach.x-target.x)*weight;
         target.z+=(approach.z-target.z)*weight;

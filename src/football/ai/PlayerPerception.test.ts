@@ -1,9 +1,9 @@
-import { finishChoice } from "./Finishing";
+import { finishChoice, shootingWindow } from "./Finishing";
 import { exposedFinish } from "./BoxCarry";
 import { runTarget } from "./OffBallRuns";
 import { settleContact } from "../players/PlayerMovement";
 import { matchPlan, playStyleProfile } from "./PlayStyle";
-import { flankOutlet, wideRelease, crossingWindow, takeOn } from "./WingPlay";
+import { flankOutlet, wideCarry, wideRelease, crossingWindow, takeOn } from "./WingPlay";
 import { diagonalAim, farSideOffer, switchOption } from "./SwitchPlay";
 import { buildUpDelay, midfieldPocket, midfieldDwell, playmaker } from "./Midfield";
 import { receiveStance } from "./ReceiveModel";
@@ -892,4 +892,52 @@ it("needs more time to place a shot across the weaker foot",()=>{
   b.z=.46;
   expect(choose(.75)).toBe("normal");
   expect(choose(1)).toBe("place");
+});
+
+it.each([-1,1])("delivers early for a runner arriving during the flight on flank %i",side=>{
+  const wing=player("wide",32,17*side,94,"RW"), nine=player("nine",32,1,92,"ST");
+  const d=player("back",39,10*side,80,"CB","away"), k=player("keeper",51,0,80,"GK","away");
+  wing.facing=Math.atan2(8,nine.z-wing.z);
+  nine.vx=6;
+  nine.desiredX=42;
+  const choose=()=>wideRelease(wing,[wing,nine],[d,k],[],.45,.2,.65);
+  expect(choose()?.type).toBe("cross");
+  nine.vx=0;
+  expect(choose()).toBeUndefined();
+  nine.vx=6;
+  d.x=33;
+  d.z=14*side;
+  expect(choose()).toBeUndefined();
+});
+
+it.each(["home","away"] as const)("holds width only while supported and clear for %s",side=>{
+  const dir=side==="home"?1:-1;
+  const wing=player("wide",21*dir,14*dir,80,"RW",side);
+  const runner=player("runner",19*dir,0,80,"ST",side);
+  const back=player("back",25*dir,8*dir,75,"LB",side==="home"?"away":"home");
+  const carry=(age=.4)=>wideCarry(wing,[wing,runner],[back],age,.15);
+  expect(carry()).toBeUndefined();
+  runner.vx=4*dir;
+  expect(carry()).toEqual({x:29*dir,z:15*dir});
+  expect(carry(3)).toBeUndefined();
+  back.vz=9*dir;
+  expect(carry()).toBeUndefined();
+});
+
+it.each(["home","away"] as const)("takes a clear shooting window before recycling for %s",side=>{
+  const dir=side==="home"?1:-1;
+  const p=player("ten",31*dir,0,90,"AM",side);
+  Object.assign(p.attrs,{longShots:90,shooting:90});
+  p.facing=dir*Math.PI/2;
+  const cover=player("back",39*dir,3,80,"CB",side==="home"?"away":"home");
+  const choose=()=>shootingWindow(p,[cover],.6,.2);
+  expect(choose()).toBe(true);
+  cover.vz=-8;
+  expect(choose()).toBe(false);
+  cover.vz=0;
+  p.facing=-dir*Math.PI/2;
+  expect(choose()).toBe(false);
+  p.facing=dir*Math.PI/2;
+  p.attrs.longShots=30;
+  expect(choose()).toBe(false);
 });

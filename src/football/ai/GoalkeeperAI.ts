@@ -957,6 +957,14 @@ export function parryBall(gk: Player, ball: Ball, reach = 1.5, punch = false, op
   const tipUp = glance * clamp(high / .8, 0, 1);
   ball.vy += tipUp * speed * .23;
   ball.vz *= 1 - tipUp * .55;
+  // At the edge of a dive the fingers brush the ball rather than stopping
+  // it dead. Retain the incoming direction on glancing, waist-high shots.
+  const brush=glance*clamp((extension-.68)/.26,0,1)*clamp((inward-12)/6,0,1)*(1-tipUp);
+  ball.vx+=(-away*inward-ball.vx)*.65*brush;
+  // A keeper covering the post can use the outside hand to push wider.
+  const outside=clamp((Math.abs(gk.z)-.6)/.95,0,1)*clamp(side*gk.diveDirZ,0,1);
+  ball.vz+=(incomingVz-ball.vz)*(.58-.46*outside)*brush;
+  ball.vy+=(incomingVy-ball.vy)*.52*brush;
   // A planted keeper can absorb a low, square drive when nobody is
   // following in. Hard, stretched or pressured saves still go wide.
   const handling = (gk.attrs.gkHandling ?? gk.attrs.composure)/100;
@@ -970,6 +978,18 @@ export function parryBall(gk: Player, ball: Ball, reach = 1.5, punch = false, op
     ball.vx = away*speed*(.2-.1*handling);
     ball.vz = side*.85;
     ball.vy = .35;
+  }
+  // Fold both wrists on a save close to the diving shoulder. A follow-up
+  // runner or a stretched glove calls for the full clearance instead.
+  if (!punch && gk.diveTimer>0 && !gk.smothering && inward>0 &&
+      (ball.z-gk.z)*gk.diveDirZ>=-.12 && Math.abs(ball.z-gk.z)<.82 &&
+      square<.65+.38*handling && ball.y<1.65 && Math.abs(incomingVy)<4 &&
+      ball.bounceAge>.13 && speed<16+7*handling && gloveExtension(gk)>.55 &&
+      !opponents.some(p=>!p.isGK && !p.sentOff &&
+        Math.hypot(p.x+.4*p.vx-ball.x,p.z+.4*p.vz-ball.z)<3.8)) {
+    ball.vx=away*(1.6-handling);
+    ball.vz=gk.diveDirZ*(1.7-.85*handling);
+    ball.vy=-1.6;
   }
   ball.ownerId = null;
   ball.lastTouchId = gk.id;
@@ -1107,6 +1127,7 @@ export function updateGoalkeeper(
   }
   // A save locks out a second touch, but the keeper can still take recovery
   // steps. Retain the separate release lockout on throws and punts.
+  const ownSpill=ball.parriedBy===gk.id && ball.lastTouchId===gk.id && !ball.ownerId;
   const handsBusy = ball.lastTouchId === gk.id && (gk.kickTimer > 0 || gk.diveTimer > 0);
   // The handling lockout is checked at contact, independently of footwork.
 
@@ -1303,6 +1324,22 @@ export function updateGoalkeeper(
     gk.sweepRead=undefined;
     return "clear";
   }
+  // A keeper landing on the same side can wrap a loose ball into the chest
+  // after the initial contact. Never reach through the body or reset the dive.
+  if (ownSpill && inBoxEarly && gk.diveTimer>0 && gk.kickTimer<=0 &&
+      gk.diveTimer<.5*gk.diveDuration && ball.y<.48+.34*handling &&
+      (ball.x-gk.x)*gk.attackSign>=-.08 && (ball.z-gk.z)*gk.diveDirZ>=-.18 &&
+      gk.distTo(ball.x,ball.z)<.72+.58*handling &&
+      Math.hypot(speed,ball.vy)<2.2+2.8*handling) {
+    gk.smothering=true;
+    gk.keeperReset=0;
+    gk.saveHeight=ball.y;
+    gk.vx=gk.vz=0;
+    ball.ownerId=gk.id;
+    ball.parriedBy=null;
+    ball.vx=ball.vy=ball.vz=0;
+    return "hold";
+  }
   if (handsBusy || !inBoxEarly) return null;
   const aerial=delivery && ball.y>=1.45 ? crossContact(gk,ball,opts!) : undefined;
   if (aerial==="miss" || aerial==="wait" || (gk.claimJump && ball.y<gk.y+.55)) return null;
@@ -1364,7 +1401,14 @@ export function updateGoalkeeper(
   // A committed dive keeps its launch balance. Its own velocity is not a stumble.
   const push = gk.diveTimer > 0 ? gk.divePush : feet.push;
   const strain = gk.diveTimer > 0 ? Math.max(0, 1 - push) : feet.strain;
-  const stretch = wrongFoot ? .06 : tracking ? .19 + .34 * extension : .48;
+  // Covering a high corner needs upward reach as well as lateral stretch.
+  // A glove cannot cover its full horizontal span while reaching overhead.
+  const highReach=clamp((ball.y-1.15)/1.1,0,1)*clamp((speed-10)/9,0,1);
+  // At full stretch the moving torso has already covered part of the dive.
+  // Leave less time to adjust the hands on fast shots outside the shoulders.
+  const lateReach=clamp((speed-14)/5,0,1)*clamp((Math.abs(ball.z-gk.z)-.75)/.65,0,1);
+  const stretch = wrongFoot ? .06 : tracking
+    ? .19 + (.34-.14*highReach-.14*lateReach) * extension : .48;
   const span=clamp(gk.appearance.heightScale,.9,1.12);
   const catchRange = scoop ? 1.1+.25*handling : smother ? 1.35 + .55 * diving + .2 * reflexes : shotThreat && !softClaim
     ? 0.64 + diveReach * stretch * push * span + handling * 0.12 : gatherRange;
@@ -1375,7 +1419,8 @@ export function updateGoalkeeper(
     // reach back up to a standing catch height on a delayed strike.
     const landing=gk.diveTimer>0 ? clamp(1-gk.diveTimer/(.36*gk.diveDuration),0,1) : 0;
     const high = Math.max(0, ball.y - (1.5-1.15*landing)*span);
-    if (Math.hypot(ball.z - gk.z, high) > catchRange) return null;
+    // Depth, height and lateral extension share one span.
+    if (Math.hypot(ball.z - gk.z, high, depth) > catchRange) return null;
   }
   const maxY = softClaim
     ? 1.55 + diving * 0.28
@@ -1453,14 +1498,27 @@ export function updateGoalkeeper(
   const difficulty=shotThreat ? snatch+5.6*strain+(bounce*4.4+vertical*.48)*(1.35-.75*handling)
     +(gk.shotStance?.screen??0)*12-.95*(gk.shotStance?.set??0)
     -1.3*gk.style.keeperGather*clamp(1-strain-bounce-handleDist*.65,0,1) : 0;
+  // Measure support at the leading shoulder, independently of arm extension.
+  // A dive into the shot can still get two gloves behind a body-height ball.
+  const shoulder=liveShot && !wrongFoot && lateral*gk.diveDirZ>=0
+    ? extension*clamp((handling-.64)/.18,0,1)*clamp((1.18-absLat)/.65,0,1)*clamp(1-Math.abs(ball.y-1.1)/.75,0,1)
+      *clamp(1-2*strain-bounce-.18*vertical,0,1) : 0;
+  // Two palms aligned with the flight can take pace off a clean drive.
+  // Keep low skids, late drops and one-handed blocks on the parry path.
+  const pocket=tracking && !wrongFoot && !late && !bounce && !gk.getUpTimer &&
+    ball.y>.64 && ball.y<1.72 && Math.abs(ball.vy)<3.55 && absLat<.86 && handleDist<1 &&
+    strain<.2 && (gk.shotStance?.screen??0)<.08 && speed<13+10*handling &&
+    (extension<.1 || lateral*gk.diveDirZ>=-.12);
+  const absorption=pocket ? clamp((handling-.62)/.23,0,1)*(1-strain)*(.75+.25*reflexes) : 0;
   const kind = forceHold
     ? "hold"
-    : keeperSaveKind(speed+difficulty, handling, inSix, handleDist, {
+    : keeperSaveKind(speed+difficulty-2.7*absorption, handling, inSix,
+        Math.max(0,handleDist-Math.max(.42*shoulder*handling,.45*absorption)), {
         reflexes,
         diving,
         ballY: ball.y,
         holdBiasMul: opts?.holdBiasMul,
-        support: liveShot ? clamp(1-2*strain-1.4*bounce-.2*vertical-.62*extension,0,1) : 0,
+        support: liveShot ? clamp(1-2*strain-1.4*bounce-.2*vertical-.62*extension+.62*shoulder,0,1) : 0,
         diveReachMul: opts?.diveReachMul,
       });
   const gloveDistance=Math.hypot(handleDist,Math.max(0,ball.y-1.5*span));

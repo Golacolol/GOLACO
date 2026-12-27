@@ -1938,3 +1938,61 @@ it("does not chase a rolling spill beyond reach or past a runner who gets there 
   runner.vx=-7;
   expect(goalkeeperTarget(k,b,1,{opponents:[runner]}).rush).toBe(false);
 });
+
+it.each(["home","away"] as const)("wraps up a diving spill only after landing on the correct side at %s",side=>{
+  const k=gk(side,{gkHandling:88});
+  startDive(k,1,.6);
+  k.diveTimer=.36;
+  const b=Object.assign(new Ball(),{x:k.x+.38*k.attackSign,z:.5,y:1.1,vx:-19*k.attackSign});
+  parryBall(k,b);
+  expect(Math.hypot(b.vx,b.vz)).toBeLessThan(3);
+  expect(updateGoalkeeper(k,b,1/60)).toBeNull();
+  b.y=.38;
+  k.diveTimer=.18;
+  k.kickTimer=0;
+  b.z=-.45;
+  expect(updateGoalkeeper(k,b,1/60)).toBeNull();
+  b.z=.65;
+  expect(updateGoalkeeper(k,b,1/60)).toBe("hold");
+  expect(b.ownerId).toBe(k.id);
+  expect(b.parriedBy).toBeNull();
+  expect(k.smothering).toBe(true);
+});
+
+it("deflects a diving save clear when a striker is following in",()=>{
+  const k=gk();
+  startDive(k,1,.6);
+  k.diveTimer=.36;
+  const b=Object.assign(new Ball(),{x:k.x+.38,z:.5,y:1.1,vx:-19});
+  parryBall(k,b,1.5,false,[outfield("nine","away",k.x+2,0,"ST")]);
+  expect(Math.abs(b.vz)).toBeGreaterThan(6);
+});
+
+it.each(["home","away"] as const)("separates a supported catch from a skid and a stretched drive for %s",side=>{
+  const contact=(handling:number,offset:number,bounceAge=Infinity)=>{
+    const k=gk(side,{gkHandling:handling,gkDiving:85});
+    startDive(k,1,.6);
+    k.diveTimer=.36;
+    k.keeperReadTime=.38;
+    const b=Object.assign(new Ball(),{x:k.x+.32*k.attackSign,z:offset,y:1.08,
+      vx:-20*k.attackSign,bounceAge,lastTouchId:"forward"});
+    return updateGoalkeeper(k,b,1/60,1,{incomingShot:true,holdBiasMul:.94});
+  };
+  expect(contact(87,.8)).toBe("hold");
+  expect(contact(62,.8)).toBe("parry");
+  expect(contact(87,.8,.02)).toBe("parry");
+  expect(contact(87,1.35)).toBe("parry");
+  expect(contact(87,2.3)).toBeNull();
+});
+
+it.each(["home","away"] as const)("allows a fast fingertip deflection to cross the %s goal line",side=>{
+  const k=gk(side);
+  startDive(k,1,.6);
+  k.diveTimer=.36;
+  const b=Object.assign(new Ball(),{x:k.x+.25*k.attackSign,z:1.45,y:1,vx:-22*k.attackSign});
+  parryBall(k,b,1.5);
+  expect(b.vx*k.attackSign).toBeLessThan(-12);
+  expect(b.vz).toBeGreaterThan(0);
+  for (let i=0;i<20 && !inGoal(b,side);i++) stepBall(b,1/60);
+  expect(inGoal(b,side)).toBe(true);
+});

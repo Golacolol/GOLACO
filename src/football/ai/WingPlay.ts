@@ -3,7 +3,7 @@ import { bodyAlignment } from "../ball/BodyMechanics";
 import { HALF_LENGTH, HALF_WIDTH } from "../constants";
 import type { Player } from "../players/Player";
 import { offsideDepthM } from "../rules/Offside";
-import { boxTargetScore } from "./BoxMovement";
+import { boxMeeting, boxTargetScore } from "./BoxMovement";
 import { classifyFootballRole } from "./MatchBrain";
 import { passingLaneQuality } from "./PassingAI";
 
@@ -20,6 +20,24 @@ export function wingZone(p: Player) {
   if (depth<10 || depth>43 || Math.abs(p.z)<13) return false;
   const role=classifyFootballRole(p);
   return role==="WM" || role==="W";
+}
+
+/** Carry into a crossing position while the centre forward catches up.
+ * Release the channel as soon as the full-back steps across it. */
+export function wideCarry(p:Player, us:Player[], them:Player[], age:number, pressure:number) {
+  const dir=p.attackSign, depth=p.x*dir;
+  if (depth<12 || depth>=38 || Math.abs(p.z)<12 || pressure>.5 || p.skillMove ||
+      p.stumble || p.energy.value<.22 || p.isGK || p.bodyTouch || p.prone) return;
+  const crossing=stat01(p.attrs.crossing??p.attrs.longPassing);
+  if (age>1.15+1.5*crossing || !us.some(q=>q!==p && !q.sentOff && !q.isGK &&
+      !q.prone && !q.sliding && Math.abs(q.z)<12 && q.x*dir>Math.max(15,depth-7) &&
+      (q.vx*dir>1 || q.x*dir>=depth))) return;
+  const x=dir*Math.min(depth+8,41);
+  const z=Math.sign(p.z)*clamp(Math.abs(p.z),15,21);
+  if (them.some(q=>!q.sentOff && !q.prone && (q.x-p.x)*dir>0 &&
+      (q.x-p.x)*dir<6 && Math.abs(q.z+.35*q.vz-p.z)<3.2)) return;
+  if (passingLaneQuality(p,x,z,them,.55)<.65) return;
+  return {x,z};
 }
 
 // Read the full-back's front shoulder and momentum. A defender already
@@ -76,7 +94,7 @@ export function wingExit(p:Player, move:WingMove) {
 }
 
 export function crossingWindow(p:Player, us:Player[], them:Player[], forbidden:string[]) {
-  if (p.x*p.attackSign<25 || Math.abs(p.z)<12) return;
+  if (p.x*p.attackSign<25 || Math.abs(p.z)<10) return;
   let best=1.9-.7*stat01(p.attrs.vision), target:Player|undefined;
   for (const q of us) {
     if (q===p || q.sentOff || q.prone || q.sliding || q.isGK || forbidden.includes(q.id) ||
@@ -88,7 +106,10 @@ export function crossingWindow(p:Player, us:Player[], them:Player[], forbidden:s
     // metres of the delivery clear even for an outstanding header.
     const advantage=clamp((aerial-.57)*2,0,1)*clamp(q.vx*p.attackSign/4,0,1);
     if (space<1.3-.65*advantage || passingLaneQuality(p,p.x+dir.x*5,p.z+dir.z*5,them,.22)<.55) continue;
-    if (score+.65*advantage>best) { target=q; best=score+.65*advantage; }
+    // Look for the run before the receiver reaches the penalty spot.
+    const arriving=clamp((meet.x*p.attackSign-34)/6,0,1)*clamp(q.vx*p.attackSign/4,0,1);
+    const value=score+.65*advantage+arriving*(.35+.5*aerial);
+    if (value>best) { target=q; best=value; }
   }
   return target;
 }
@@ -99,11 +120,12 @@ export function wideRelease(p:Player, us:Player[], them:Player[], forbidden:stri
     age:number, pressure:number, direct:number) {
   const depth=p.x*p.attackSign;
   const acute=depth>40 && Math.abs(p.z)>Math.abs(p.oppGoalX()-p.x);
-  if (depth<27 || Math.abs(p.z)<(acute?8:11) || p.firstTouchTimer>.1 || p.kickTimer>0 ||
+  if (depth<25 || Math.abs(p.z)<(acute?8:10) || p.firstTouchTimer>.1 || p.kickTimer>0 ||
       p.stumble>0 || p.bodyTouch || pressure>.88) return;
   const read=stat01(.4*p.attrs.vision+.35*(p.attrs.crossing??p.attrs.passing)+.25*p.attrs.composure);
   const turn=1-bodyAlignment(p.facing,p.attackSign*Math.max(0,43-depth),-p.z);
-  if (age<.21+.6*(1-read)+turn*.46+.22*(1-p.energy.value)-.13*direct) return;
+  const early=depth<40 && Math.abs(p.z)>13 && turn<.43;
+  if (age<.21+.6*(1-read)+turn*.46+.22*(1-p.energy.value)-.13*direct-(early?.22*read:0)) return;
   if (depth>36) {
     let best=1.87-.58*read, target:Player|undefined;
     for (const q of us) {
@@ -120,9 +142,9 @@ export function wideRelease(p:Player, us:Player[], them:Player[], forbidden:stri
     }
     if (target) return {target,type:"short" as const};
   }
-  if (Math.abs(p.z)<11) return;
+  if (Math.abs(p.z)<10) return;
   const target=crossingWindow(p,us,them,forbidden);
-  if (target && target.x*p.attackSign>33 && !target.getUpTimer && !target.slideRecoverTimer &&
+  if (target && boxMeeting(p,target,true).x*p.attackSign>33 && !target.getUpTimer && !target.slideRecoverTimer &&
       (depth>33 || direct+read>1.18 || pressure>.45)) return {target,type:"cross" as const};
 }
 
@@ -130,17 +152,19 @@ export function wideRelease(p:Player, us:Player[], them:Player[], forbidden:stri
  * A high full-back counts too, including in a three-centre-back formation. */
 export function flankOutlet(p:Player,us:Player[],them:Player[],forbidden:string[],stretch:number) {
   const dir=p.attackSign, depth=p.x*dir;
-  if (depth<3 || depth>30 || Math.abs(p.z)>13 || p.firstTouchTimer>.1 || p.stumble ||
+  if (depth<3 || depth>32 || Math.abs(p.z)>13 || p.firstTouchTimer>.1 || p.stumble ||
       p.kickTimer || p.bodyTouch || p.isGK) return;
   const block=them.filter(o=>!o.sentOff && !o.isGK && (o.x-p.x)*dir>0 &&
     (o.x-p.x)*dir<19 && Math.abs(o.z)<10);
-  if (block.length<2) return;
+  // One defender directly screening the carrier can close the central
+  // route as effectively as two sitting deeper.
+  if (block.length<2 && !block.some(o=>o.distTo(p.x,p.z)<7 && Math.abs(o.z-p.z)<2.8)) return;
   const vision=stat01(p.attrs.vision);
-  let best=1.65-.45*stretch, target:Player|undefined;
+  let best=1.65-.45*stretch-.22*vision, target:Player|undefined;
   for (const q of us) {
     if (q===p || q.sentOff || q.isGK || q.prone || q.sliding || q.getUpTimer ||
         q.slideRecoverTimer || forbidden.includes(q.id) || q.x*dir<15 ||
-        Math.abs(q.z)<14 || Math.abs(q.z)>29 || offsideDepthM(q,p.x,them)>0) continue;
+        Math.abs(q.z)<12 || Math.abs(q.z)>29 || offsideDepthM(q,p.x,them)>0) continue;
     const ahead=(q.x-p.x)*dir,d=p.distTo(q.x,q.z);
     if (ahead<1 || ahead>20 || d>21+11*vision || d<8) continue;
     const open=bodyAlignment(p.facing,q.x-p.x,q.z-p.z);

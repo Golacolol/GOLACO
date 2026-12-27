@@ -77,3 +77,21 @@ export function finishChoice(p:Player,b:Ball,k:Player,pressure:number,alignment:
   if (d>=9 && p.attrs.shotPower>=p.attrs.finishing && alignment>.68) return "drive";
   return "normal";
 }
+
+/** A settled player facing a clear shooting lane should take it before
+ * the midfield can close. A clean run through is still handled by breakaway. */
+export function shootingWindow(p:Player,opponents:Player[],age:number,pressure:number) {
+  const dx=p.oppGoalX()-p.x, d=Math.hypot(dx,p.z);
+  if (d>23 || d<5 || Math.abs(p.z)>Math.min(9,d*.68) || p.isGK || p.prone ||
+      p.skillMove || p.stumble || p.firstTouchTimer>.1 || p.kickTimer>0 || p.bodyTouch) return false;
+  const skill=stat01(.45*(d>18?p.attrs.longShots:p.attrs.finishing)+.3*p.attrs.composure+.25*p.attrs.shooting);
+  if (d>16+8*skill || pressure>.32+.32*skill || age<.64-.4*skill ||
+      bodyAlignment(p.facing,dx,-p.z)<.94-.17*skill) return false;
+  for (const q of opponents) {
+    if (q.isGK || q.sentOff) continue;
+    const t=(q.x-p.x)/dx;
+    if (t<=0 || t>=1) continue;
+    if (Math.abs(q.z+q.vz*Math.min(.35,t*d/21)-p.z*(1-t))<1.45) return false;
+  }
+  return true;
+}
