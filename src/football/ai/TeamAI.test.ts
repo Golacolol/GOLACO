@@ -1,6 +1,6 @@
 import { buildUpShape, pressExit } from "./BuildUp";
 import { organiseLine } from "./BackLine";
-import { transitionRead, turnoverPress, recoveryLane } from "./Transition";
+import { transitionRead, turnoverPress, recoveryLane, pressingArc, regainOutletRun } from "./Transition";
 import { describe, expect, it } from "vitest";
 import { Player } from "../players/Player";
 import type { PlayerAttributes } from "../../data/schema";
@@ -34,7 +34,7 @@ function make(id: string, x: number, z: number, slot: string, side: "home" | "aw
     position: slot === "GK" ? "GK" : slot.includes("ST") ? "ST" : "CM",
     slot,
     side,
-    attrs,
+    attrs:{...attrs},
     overall: 70,
   });
   p.x = x;
@@ -890,4 +890,68 @@ it.each([-1,1])("follows a spill across the box and covers goal-side on flank %i
   expect(cover.desiredX).toBeGreaterThan(back.desiredX+2);
   expect(first.spillStep?.load).toBeGreaterThan(0);
   expect(second.spillStep).toBeUndefined();
+});
+
+describe("full-back movement after a defensive regain",()=>{
+  it.each(["home","away"] as const)("releases both %s backs from settled build-up positions",side=>{
+    const dir=side==="home" ? 1 : -1;
+    const centre=make("centre",-36*dir,6,"CB",side);
+    const near=make("near",-27*dir,25,"RB",side);
+    const far=make("far",-27*dir,-25,"LB",side);
+    near.anchorZ=25;
+    far.anchorZ=-25;
+    centre.hasBall=true;
+    const team=[centre,near,far];
+    const ball=Object.assign(new Ball(),{x:centre.x,z:centre.z,ownerId:centre.id});
+    const tick=(age:number)=>updateTeamAI(team,side,ball,side,1/60,new Set([centre.id]),{turnoverAge:age});
+    tick(Infinity);
+    expect(near.speed+far.speed).toBe(0);
+    for(let i=0;i<48;i++) tick(i/60);
+    expect(near.z).toBeGreaterThan(25.5);
+    expect(Math.abs(far.z)).toBeLessThan(24.5);
+    expect(near.desiredX*dir).toBeGreaterThan(far.desiredX*dir+3);
+    expect(near.speed).toBeGreaterThan(.5);
+    expect(far.speed).toBeGreaterThan(.5);
+  });
+});
+
+it("checks short under a marker and keeps the other outlet moving through the first pass",()=>{
+  const back=make("back",-27,25,"RWB"), far=make("far",-27,-25,"LWB");
+  const b=Object.assign(new Ball(),{x:-36,z:7,vx:9,lastTouchSide:"home" as const});
+  const open=regainOutletRun(back,b,[],.8)!;
+  const marker=make("wing",open.x,open.z,"LW","away");
+  expect(regainOutletRun(back,b,[marker],.8)!.x).toBeLessThan(open.x-3);
+  expect(regainOutletRun(back,b,[],4)).toBeUndefined();
+  updateTeamAI([back,far,marker],"home",b,null,1/60,new Set([back.id]),
+    {turnoverAge:.8,activeDelivery:true,receiverId:back.id});
+  expect(back.speed).toBe(0);
+  expect(far.desiredZ).toBeCloseTo(-20);
+  expect(far.speed).toBeGreaterThan(0);
+});
+
+it("loads the correct shoulder for a lateral press and brakes before overrunning it",()=>{
+  const p=make("press",0,8,"CM"), carrier=make("carrier",0,10,"ST","away");
+  const b=Object.assign(new Ball(),{x:0,z:10});
+  p.facing=0;
+  p.vz=7;
+  const forward=transitionRead(p,b,.27,true,b);
+  const fast=pressingArc(p,carrier,b,.9);
+  p.vz=-7;
+  const wrongWay=transitionRead(p,b,.27,true,b);
+  expect(wrongWay.drive).toBeLessThan(forward.drive);
+  expect(fast.x).toBeLessThan(pressingArc(p,carrier,b,.9).x);
+});
+
+it.each([-1,1])("recovers on the inside shoulder and protects the far post on flank %i",flank=>{
+  const near=make("near",8,22*flank,"RB"),far=make("far",7,-22*flank,"LB");
+  near.anchorZ=near.z;
+  far.anchorZ=far.z;
+  const carrier=make("wing",0,21*flank,"LW","away");
+  const ball=Object.assign(new Ball(),{x:0,z:carrier.z});
+  const inside=recoveryLane(near,carrier,ball,.9)!,cover=recoveryLane(far,carrier,ball,.9)!;
+  expect(inside.z*flank).toBeLessThan(21);
+  expect(inside.z*flank).toBeGreaterThan(15);
+  expect(cover.z*flank).toBeLessThan(0);
+  expect(Math.abs(cover.z)).toBeLessThan(11);
+  expect(cover.x).toBeLessThan(0);
 });

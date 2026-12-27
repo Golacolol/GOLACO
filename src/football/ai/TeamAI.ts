@@ -4,7 +4,7 @@ import { midfieldPocket } from "./Midfield";
 import { buildUpShape, openBody } from "./BuildUp";
 import { organiseLine } from "./BackLine";
 import { boxApproach } from "./BoxMovement";
-import { pressingArc, recoveryLane, transitionRead, turnoverPress } from "./Transition";
+import { pressingArc, recoveryLane, regainOutletRun, transitionRead, turnoverPress } from "./Transition";
 import { readDummy } from "../players/SkillMove";
 import { watchBall } from "../players/DefensiveFootwork";
 import { coordinateRuns, lineStep, runTarget } from "./OffBallRuns";
@@ -380,6 +380,7 @@ export function updateTeamAI(
   const width = clamp((Math.abs(ball.z) - 14 + 9 * penetration) / 5, 0, 1);
   const wideAttack = onBall && !onBall.isGK && ball.x * attackSign > 24 && width > 0;
   const line = onBall ? offsideLineX(them, attackSign) * attackSign : HALF_LENGTH;
+  const threat=changing ? liveCarrier : (readable && age<pressWindow ? receiver : undefined);
   const tracking = openDefence && (!looseBall || !!flight);
   const available = coveringCbs.filter(p => !skipIds.has(p.id));
   const lineMoves = organiseLine(us,them,ball,towardsGoal,
@@ -404,7 +405,7 @@ export function updateTeamAI(
   const stepped = tracking && closers.find(p => p.slot.includes("CB"));
   const coverBack = stepped && available.filter(p => !marks?.has(p))
     .sort((a,b) => a.distTo(stepped.x,stepped.z) - b.distTo(stepped.x,stepped.z))[0];
-  const transition = openDefence && (counterPress || changing) ? clamp(1-age/2.4,0,1) : 0;
+  const transition = openDefence && (counterPress || changing || readable) ? clamp(1-age/2.4,0,1) : 0;
   const screen = transition && us.filter(p => !marks?.has(p) && !skipIds.has(p.id) && !closerIds.has(p.id) &&
     !p.sentOff && !p.sliding && !p.celebrating && p.slideRecoverTimer <= 0 &&
     ["DM","CM"].includes(classifyFootballRole(p)))
@@ -696,7 +697,7 @@ export function updateTeamAI(
         } else {
           target = closeDownTarget(p, ball.x, ball.z, goalX);
         }
-        const pressRead=p===hunter && liveCarrier ? transitionRead(p,ball,age,true) : undefined;
+        const pressRead=p===hunter && liveCarrier ? transitionRead(p,ball,age,true,ball) : undefined;
         if (pressRead && liveCarrier) target=pressingArc(p,liveCarrier,ball,pressRead.read);
         if(isPrimary && !loose && ballDist<3.2){
           const move=them.find(q=>q.hasBall)?.skillMove;
@@ -748,7 +749,9 @@ export function updateTeamAI(
                 ? 0.7 + aw * 0.25
                 : 0.76 + aw * 0.42;
         const contain = recovering ? false : pressRead ? ballDist<1.65 : p===closeReceiver ? !sprint : !loose && !aggressive && !counterPress && dist < 4.2;
-        const settle = contain && (standOff || p===closeReceiver) ? clamp(dist/.82,0,1) : 1;
+        const settle = pressRead && !recovering
+          ? clamp(dist/(.82+.65*pressRead.read),.2,1)
+          : contain && (standOff || p===closeReceiver) ? clamp(dist/.82,0,1) : 1;
         movePlayer(p, dt, dx, dz, sprint, contain, {
           facingHints: contain ? [watchBall(p,ball)] : undefined,
           hasBall: p.hasBall,
@@ -1042,9 +1045,11 @@ export function updateTeamAI(
       target.x += (towardsGoal*depth-target.x)*transition;
       target.z += (ball.z*.55-target.z)*transition;
     }
-    const response=changing && !p.hasBall ? transitionRead(p,ball,age,defending) : undefined;
-    if (response && defending && liveCarrier && !mark && p!==coverBack && p!==screen) {
-      const lane=recoveryLane(p,liveCarrier,ball,response.read);
+    // Continue unmarked recovery runs during the first counter pass.
+    // Assigned markers and the interceptor already have a specific target.
+    if (defending && threat && !mark && p!==coverBack && p!==screen) {
+      const response=transitionRead(p,ball,age,true);
+      const lane=recoveryLane(p,threat,ball,response.read);
       if (lane) {
         const pull=clamp((pressWindow-age)/1.2,0,1)*(.4+.5*response.read);
         target.x+=(lane.x-target.x)*pull;
@@ -1062,6 +1067,14 @@ export function updateTeamAI(
       const weight = clamp((-source.x*attackSign-17)/7,0,1);
       target.x += (offer.x-target.x)*weight;
       target.z += (offer.z-target.z)*weight;
+    }
+    const outletRun = (changing || inFlightAttack) && !defending && !p.hasBall &&
+      !extras?.setPiece && !extras?.kickOff && !extras?.keeperHold && !extras?.incomingShot &&
+      !joining && !breakForward && !thirdRun && !boxLane && !timedRun
+      ? regainOutletRun(p,ball,them,age,offer) : undefined;
+    if (outletRun) {
+      target.x+=(outletRun.x-target.x)*outletRun.weight;
+      target.z+=(outletRun.z-target.z)*outletRun.weight;
     }
     const freeSupport = openPlay && onBall && !showing && !run && !joining && !breakForward && !thirdRun &&
       !boxLane && !changing && !p.hasBall ? onBall : undefined;
@@ -1095,7 +1108,7 @@ export function updateTeamAI(
     const dx = target.x - p.x;
     const dz = target.z - p.z;
     const dist = Math.hypot(dx, dz);
-    if (dist < 0.85 && !(p.hasBall && (p.switchTarget || p.wingMove?.opening))) {
+    if (dist < (outletRun ? .32 : .85) && !(p.hasBall && (p.switchTarget || p.wingMove?.opening))) {
       if (p.hasBall) {
         // Soft carry — unit direction so movePlayer keeps intent (not a micro-delta stop).
         const cutIn = Math.abs(p.z) > 12 ? -Math.sign(p.z) * 0.45 : 0;
@@ -1166,15 +1179,16 @@ export function updateTeamAI(
     const jockey = !!mark && dist < 4.5 && !wantSprint && p.speed < 5;
     // On regaining the ball, allow an open runner to break immediately.
     // A player still tracking back needs to check, plant and reverse first.
-    const redirect=response && (defending ? -1 : 1)*dx*attackSign>1;
-    const launch=lineMove?.drive ?? burst?.drive ?? (redirect ? response.drive : 1);
+    const redirect=outletRun || (threat && !p.hasBall && (defending ? -1 : 1)*dx*attackSign>1)
+      ? transitionRead(p,ball,age,defending,target) : undefined;
+    const launch=lineMove?.drive ?? burst?.drive ?? (redirect?.drive ?? 1);
     const gathering=run && (p.supportRun?.delay??0)>0;
     const opening = p.hasBall && (p.switchTarget ?? p.wingMove?.opening);
     const preparing = opening || timedRun?.checking || (boxLane && !boxRun) || gathering || launch<.35;
     movePlayer(p, dt, dx, dz, !preparing && (wantSprint || fbLag > 10 || !!(p.hasBall && p.wingMove?.outside && !p.skillMove && energyOk)), shield || jockey, {
       // Open the hips towards the channel while the head watches the ball.
       facingHints: opening ? [{dirX:opening.x-p.x,dirZ:opening.z-p.z,priority:70}]
-        : showing && dist<4 ? stance : pocketStance && dist<3.5 ? pocketStance : timedRun?.checking && onBall
+        : outletRun && dist<4 ? [watchBall(p,ball)] : showing && dist<4 ? stance : pocketStance && dist<3.5 ? pocketStance : timedRun?.checking && onBall
         ? [{dirX:attackSign*.65,dirZ:clamp((onBall.z-p.z)/6,-1,1),priority:55}]
         : boxLane && !boxRun && dist<3 ? [watchBall(p,ball)] : preparing
         ? [{dirX:dx,dirZ:dz,priority:55}]

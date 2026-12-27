@@ -1126,6 +1126,45 @@ describe("watching a live fixture", () => {
     } finally {m.dispose();}
   });
 
+  it.each([["home",60],["away",30]] as const)("moves both %s full-backs after a centre-back regains possession at %i Hz",async (side,hz)=>withSeededMathRandom(42,async()=>{
+    const m=await watchFixture();
+    try {
+      m.startPlay();
+      m.state=FootballState.AUTOPLAY;
+      m.autoplay=true;
+      const input=new InputIntent();
+      const team=m[side].players;
+      const cb=team.find(p=>p.slot.includes("CB"))!;
+      const backs=team.filter(p=>/^[LR]W?B$/.test(p.slot));
+      expect(backs).toHaveLength(2);
+      const dir=cb.attackSign;
+      const opponent=m[side==="home" ? "away":"home"].players[8];
+      const claim=(p:Player)=>{
+        m["clearOwner"]();
+        m["releaseDelivery"]();
+        m.ball.reset(p.x,p.z);
+        m["takePossession"](p);
+        m.update(1/hz,input);
+      };
+      claim(opponent);
+      for(const p of m.allPlayers()) if (!p.isGK) Object.assign(p,{x:0,vx:0,vz:0});
+      Object.assign(cb,{x:-36*dir,z:6,facing:dir*Math.PI/2});
+      for(const p of backs) Object.assign(p,{x:-27*dir,z:Math.sign(p.anchorZ)*25});
+      claim(cb);
+      expect(m["turnoverAge"]).toBe(0);
+      for(let i=1;i<hz*.65;i++) m.update(1/hz,input);
+      for(const p of backs) {
+        expect(p.distTo(-27*dir,Math.sign(p.anchorZ)*25)).toBeGreaterThan(.4);
+        expect(p.speed).toBeGreaterThan(.5);
+      }
+      Object.assign(opponent,{x:-30*dir,z:13,vx:-4*dir});
+      claim(opponent);
+      expect(m["turnoverAge"]).toBe(0);
+      const far=backs.find(p=>p.anchorZ<0)!;
+      expect((far.desiredX-far.x)*dir).toBeLessThan(0);
+    } finally {m.dispose();}
+  }));
+
   it("starts the turnover clock only on an opposing touch and keeps it running across teammates",async()=>{
     const m=await watchFixture();
     try {
