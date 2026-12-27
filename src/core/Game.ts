@@ -2606,7 +2606,7 @@ export class Game {
     if (this.appState === AppState.MAIN_MENU) {
       this.camera.preMatch(performance.now() / 1000);
       this.menuStadium?.update(dt, this.camera.camera.position);
-      this.menu.updateScores();
+      this.menu.updateScores(this.menu.panel==="menu" ? AUTOPLAY_IDLE_SECONDS-this.input.idleSeconds() : null);
       const listed = this.listedFixture();
       this.menu.setKickOffCountdown(kickOffRemainingSeconds(listed.date, listed.time || DEFAULT_KICK_OFF_TIME));
       if (this.menu.panel !== "menu") {

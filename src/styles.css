@@ -1302,62 +1302,70 @@ html.club-name-glow-off .club-line {
 }
 .sim-timer {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: auto auto minmax(0,1fr) auto;
   width: 100%;
-  box-sizing: border-box;
   align-items: center;
   flex: 0 0 auto;
   margin-top: 10px;
-  color: var(--gold);
-  letter-spacing: 0.08em;
-  font-family: inherit;
-  font-size: 13px;
-  background: rgba(0,0,0,0.35);
-  border: 1px solid rgba(197,165,114,0.35);
-  padding: 8px 12px;
-  border-radius: 99px;
-  cursor: pointer;
+  color: #f6cf7c;
+  font: bold 13px/1.25 ui-monospace, Menlo, monospace;
+  background: radial-gradient(#23403777 .65px,transparent .85px) 0 0 / 3px 3px, #040c0a;
+  border: 1px solid #a68d56;
+  box-shadow: inset 0 0 5px #000;
+  border-radius: 6px;
   pointer-events: auto;
+  padding: 0 3px;
 }
-.score-tracker { container-type: inline-size; }
+.sim-clock {
+  display: flex;
+  gap: .4em;
+  align-items: center;
+  padding: .55em .65em;
+  font-variant-numeric: tabular-nums;
+  color: #abf8c6;
+  border-right: 1px solid #a68d5670;
+}
+.sim-clock b { font-size: .78em; color: var(--gold); letter-spacing: .08em; }
+.sim-clock time { min-width: 4ch; text-align:center; }
+.sim-clock.urgent time { color: #ff9666; }
 .score-tracker button {
-  padding: 0 6px;
-  min-width: 26px;
-  font-weight: bold;
-  font-size: 18px;
-  line-height: 1;
+  width: 1.4em;
+  padding: 0;
+  height: 100%;
+  font: bold 1.35em/1 sans-serif;
   border: none;
   background: none;
   color: var(--gold);
   cursor: pointer;
 }
 .score-tracker button:hover { color: white; }
+.score-window { overflow:hidden; mask-image:linear-gradient(90deg,transparent,#000 5px,#000 calc(100% - 5px),transparent); }
+.score-track,.score-line { display:flex; align-items:center; }
+.score-track { will-change:transform; }
 .score-line {
-  display: grid;
-  grid-template-columns: auto minmax(0,1fr) auto minmax(0,1fr);
-  align-items: center;
-  gap: .5em;
-  letter-spacing: normal;
-  font-weight: 600;
-  cursor: default;
-  white-space: nowrap;
+  flex:none;
+  white-space:nowrap;
+  gap:.75em;
+  padding:0 .6em;
+  color:#fff7dc;
+  text-transform:uppercase;
+  letter-spacing:.04em;
 }
-.score-line span { overflow: hidden; text-overflow: ellipsis; color: var(--paper); }
-.score-line span::before { content: attr(data-name); }
-@container (max-width: 330px) {
-  .score-line span::before { content: attr(data-code); }
-  .score-line { gap: 3px; }
-  .score-tracker button { min-width: 20px; padding: 0 2px; }
+.score-line::after { content:"◆"; color:#a68d56; margin-left:.45em; font-size:.75em; }
+.score-line small { color:#e2c384; }
+.score-line.selected-club span { color:#abf8c6; }
+.score-line.live small { color:#80f9af; }
+.score-line strong { color:#ffcc54; font-size:1.15em; text-shadow:0 0 5px #ffa80066; }
+@media (prefers-reduced-motion: reduce) {
+  .score-line { width:100%; justify-content:space-between; gap:2px; }
+  .score-line span { font-size:0; }
+  .score-line span::before { content:attr(data-code); font-size:11px; }
+  .score-line::after { display:none; }
 }
-.score-line span:first-of-type { text-align: right; }
-.score-line small { font-variant-numeric: tabular-nums; }
-.score-line.live small { color: #80f9af; }
-.score-line.empty small { grid-column: 1 / -1; text-align: center; }
-.sim-timer:hover, .sim-timer:focus-within {
-  border-color: var(--gold);
-  background: rgba(0,0,0,0.5);
+@media (max-height:540px) {
+  .sim-clock { padding:.2em .4em; }
+  .score-tracker button { width:1.1em; }
 }
-.sim-timer strong { color: var(--gold); font-size: 1.15em; font-variant-numeric: tabular-nums; }
 .menu-shell .menu-list {
   min-width: 0;
   width: 100%;
@@ -6165,7 +6173,7 @@ table .portrait { width: 36px; height: 36px; margin: 0; }
   .menu-hero .fixture-teams { gap: 3px; }
   .menu-hero .fixture-teams > strong { font-size: 12px; }
   .menu-hero .fixture-copy .team-badge { max-width: 18px; max-height: 18px; }
-  .menu-hero .sim-timer { margin: 0; padding: 4px 10px; font-size: 11px; }
+  .menu-hero .sim-timer { margin: 0; padding: 1px 3px; font-size: 11px; }
   .menu-shell .menu-list { padding: 4px 6px; }
   .menu-shell .menu-list:not(.menu-embed) > .menu-item {
     padding: 2px 7px;

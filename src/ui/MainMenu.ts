@@ -286,7 +286,7 @@ export class MainMenu {
         </div>
       </div>
     `;
-    this.scores.mount(this.root.querySelector<HTMLElement>(".score-tracker")!, db.teams);
+    this.scores.mount(this.root.querySelector<HTMLElement>(".score-tracker")!, db.teams,club.team);
     setGameTitle(this.root.querySelector<HTMLElement>(".menu-hero h1")!,view.menuTitle);
     this.fadePanel = false;
     this.bindPointer();
@@ -320,6 +320,7 @@ export class MainMenu {
       const team=db.teams.get(id);
       const wrap=this.root.querySelector<HTMLElement>(".club-wrap");
       if (!team || !wrap) return;
+      this.scores.selectTeam(team);
       wrap.innerHTML=clubHeader(team,db.stadiums.get(team.defaultStadiumId)?.name ?? "");
       scheduleFitMenuLabels(this.root);
     };
@@ -446,8 +447,8 @@ export class MainMenu {
     this.fixtureDate = resolveFixtureDate(db, this.fixtureLeague, this.fixtureDate);
   }
 
-  updateScores(): void {
-    this.scores.tick(performance.now());
+  updateScores(remaining:number|null): void {
+    this.scores.tick(performance.now(),remaining);
   }
 
   setKickOffCountdown(remainingSeconds: number): void {

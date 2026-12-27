@@ -144,6 +144,26 @@ describe("MainMenu LEAGUE mode button", () => {
     expect(change).toHaveBeenLastCalledWith("stadio_olimpico");
   });
 
+  it("previews the club result and competition while rolling the team and league dials",()=>{
+    vi.useFakeTimers();
+    const menu=paint(false,clubs.filter(c=>c.league) as TeamRecord[]);
+    try {
+      const result=()=>menu.root.querySelector<HTMLElement>(".score-line")!;
+      const check=()=>{
+        const name=menu.root.querySelector(".club-team")!.textContent!;
+        expect(result().classList.contains("selected-club"),name+" "+result().textContent).toBe(true);
+        expect(result().textContent).toContain(name);
+      };
+      menu.unlockTeamSelect();
+      menu["stepTeam"](1);
+      check();
+      const league=result().dataset.league;
+      menu["stepLeague"](-1);
+      check();
+      expect(result().dataset.league).not.toBe(league);
+    } finally {menu.dispose();vi.useRealTimers();}
+  });
+
   it("waits to commit the club when a finger pauses on the dial", () => {
     vi.useFakeTimers();
     const menu = paint(false, [team("alpha", "Alpha", "ALP")]);
