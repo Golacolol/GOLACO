@@ -99,7 +99,8 @@ export function anticipateHeader(p:Player, ball:Ball):void {
     Math.abs(across)>.1 ? Math.sign(across) : -p.stride.contactFoot;
   const stretch=clamp((gap-.35)/.95,0,1);
   const strain=clamp(.42*back+.32*stretch+.32*p.stumbleWeight+.25*(p.plant?.load??0),0,1);
-  const spring=1-strain*(.36-.18*balance);
+  const squeeze=p.boxContact?.strain ?? 0;
+  const spring=1-strain*(.36-.18*balance)-squeeze*(.19-.09*balance);
   p.headerLeap={lead,spring,peak:peak*spring};
   startJump(p,duration);
   p.jumpRecovery=duration+.22-.12*balance+.16*(1-spring);
@@ -128,7 +129,9 @@ export function headerLeverage(p:Player, rival:Player, ball:Ball) {
   const lane=(dx*ball.vx+dz*ball.vz)/(distance*Math.max(4,Math.hypot(ball.vx,ball.vz)));
   const base=.48*stat01(p.attrs.strength)+.32*stat01(p.attrs.balance??p.attrs.strength)
     +.2*aerialStance(p,ball).stability;
-  return {bonus:near*(.19*lane+.34*(base-.65)+.1*Math.abs(side)*base),
+  const contact=p.boxContact?.rivalId===rival.id ? p.boxContact : undefined;
+  const leverage=contact ? contact.load*.24*contact.brace-.19*contact.strain : 0;
+  return {bonus:near*(.19*lane+.34*(base-.65)+.1*Math.abs(side)*base+leverage),
     brace:near*side*(1-.36*base)};
 }
 
@@ -314,7 +317,8 @@ export function headerKickVector(
     const twist=clamp((1-dir.x*sin-dir.z*cos)*.5,0,1);
     const timing=clamp(aerialTimingScore(winner,ball),0,1);
     const composure=stat01(winner.attrs.composure);
-    const pressure=contested ? .23*(1-.55*str-.45*composure) : 0;
+    const pressure=contested ? .23*(1-.55*str-.45*composure)
+      +(winner.boxContact?.strain??0)*(.2-.09*timing) : 0;
     // A shoulder-side contact glances off the forehead. Retain a share
     // of the incoming flight, especially on an awkward, late stretch.
     const offset=(ball.x-winner.x)*cos-(ball.z-winner.z)*sin;

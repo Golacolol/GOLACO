@@ -12,6 +12,7 @@ import { advanceSkill, startSkill } from "./players/SkillMove";
 import { bodyReadSince, bodyTurn, cushionPass, dropToFeet, readBodyPass, receiveBodyDrop, type BodyTouch } from "./ball/BodyControl";
 import { meetsSwing, finishImpulse, overheadSpace, planFinish, plantTravel } from "./ball/AerialFinish";
 import { guideFirstTouch, receivingStep } from "./players/Footwork";
+import { updateBoxDuels } from "./players/BoxDuel";
 import { chasePull, manualPull, stagger, tickDuel, updatePressPoses } from "./players/Duel";
 import { kickingRight, prepareKick, strikeSetup } from "./players/KickTechnique";
 import { OpeningCrests } from "./pitch/OpeningCrests";
@@ -24,7 +25,7 @@ import { planBallReturn, stepBallReturn, type BallReturn } from "./stadium/Crowd
 import { updateAttention } from "./players/OffBallMotion";
 import { ContactShadows } from "./players/ContactShadows";
 import { finishPressure, roundKeeper } from "./ai/KeeperDuel";
-import { boxCarry, exposedFinish } from "./ai/BoxCarry";
+import { boxCarry, breakaway, exposedFinish, tapInAvailable } from "./ai/BoxCarry";
 import { reactionDelay, scanReception } from "./ai/PlayerPerception";
 import * as THREE from "three";
 import type { GameDatabase, SquadPlayer } from "../core/Database";
@@ -1104,6 +1105,7 @@ export class Match {
     for (const p of players) {
       p.energy.beginStep(this.clock.duration,urgent);
       tickDuel(p,dt,live);
+      if (!live && this.state!==FootballState.CORNER && this.state!==FootballState.FREE_KICK) p.boxContact=undefined;
     }
     if(active) updatePressPoses(players,live ? this.possessing : null,dt);
     this.stepMatch(dt,intent);
@@ -1237,6 +1239,23 @@ export class Match {
     // Practice spot free kicks reuse FREE_KICK state but stay in open play, not restart flow.
     if (isRestartState(this.state) && this.practice !== "spot") {
       this.stepRestart(dt, intent);
+      if (this.state===FootballState.CORNER || this.state===FootballState.FREE_KICK) {
+        const players=this.allPlayers();
+        const excluded=new Set<string>();
+        for (const [id,mark] of this.restartMarks ?? []) if (mark.wall) excluded.add(id);
+        if (this.restartPrep?.takerId) excluded.add(this.restartPrep.takerId);
+        if (this.restartPrep?.feederId) excluded.add(this.restartPrep.feederId);
+        if (this.possessing) excluded.add(this.possessing.id);
+        updateBoxDuels(players,this.ball,dt,true,excluded);
+        // Only separate the paired shoulders, leaving the wall and taker planted.
+        for (const p of players) if (p.side==="home" && p.boxContact) {
+          const rival=this.playerById(p.boxContact.rivalId);
+          if (!rival) continue;
+          separatePlayers([p,rival]);
+          applyPitchBounds(p);
+          applyPitchBounds(rival);
+        }
+      }
       this.camera.update(dt, this.ball, this.cameraFocusPlayer(), this.state, { freeKickTaker: this.userFreeKickTaker });
       this.syncVisuals(dt);
       this.drawScoreboard();
@@ -1762,7 +1781,14 @@ export class Match {
     if (liveDuel && this.possessing && !this.advantage) {
       chasePull(this.possessing,this.opponentsOf(this.possessing),Math.random,this.autoplay ? undefined : this.controlled);
     }
-    separatePlayers(this.allPlayers(),liveDuel);
+    const bodies=this.allPlayers();
+    if (liveDuel && !this.possessing && !this.incomingShot &&
+        (this.setPieceDelivery || this.longPassLanding?.cross || (this.incomingAerial && this.ball.y>1.2))) {
+      updateBoxDuels(bodies,this.ball,dt);
+    } else {
+      for (const p of bodies) p.boxContact=undefined;
+    }
+    separatePlayers(bodies,liveDuel);
     const challenge = this.possessing?.challenge;
     if (liveDuel && this.possessing && challenge && challenge.kind !== "shoulder" && !this.advantage) {
       // A runner can stay on their feet. Recall the original foul if the marker wins it back.
@@ -3255,9 +3281,14 @@ export class Match {
       forbidIds: this.passForbidIds(passer),
       playStyle: (passer.side === "home" ? this.homePlayStyle : this.awayPlayStyle) ?? undefined,
     });
+    const duel = this.ball.y < .85 ? breakaway(passer, this.opponentsOf(passer), this.possessionTime) : undefined;
+    if (duel) {
+      decision.action = duel.carry ? "RUN" : "SHOT";
+      decision.passTarget = null;
+    }
     // Read the return on contact, before the normal carry/reassessment cadence.
     const play = this.combination;
-    if (play?.receiver===passer && (this.state===FootballState.PLAYING || this.state===FootballState.AUTOPLAY) &&
+    if (!duel && play?.receiver===passer && (this.state===FootballState.PLAYING || this.state===FootballState.AUTOPLAY) &&
         passer.x*passer.attackSign<32 &&
         (decision.action==="PASS" || decision.action==="HOLD" || decision.action==="RUN")) {
       const outlet=combinationOutlet(play,this.opponentsOf(passer),this.ball.x,this.possessionTime,this.pressure,true);
@@ -3377,6 +3408,13 @@ export class Match {
       passer.runTargetX = passer.x + (openRun.x - passer.x) * 1.6;
       passer.runTargetZ = passer.z + (openRun.z - passer.z) * 1.6;
     }
+    if (duel) {
+      if (!openRun || !duel.carry) {
+        passer.runTargetX = goalX - attackDir;
+        passer.runTargetZ = 0;
+      }
+      if (duel.carry) return;
+    }
     // Look upfield while settling a midfield pass. Use the first few
     // strides to take free ground even when planning a lateral release.
     if (Math.abs(passer.x) < HALF_LENGTH / 3 && this.pressure < .42 &&
@@ -3495,7 +3533,7 @@ export class Match {
     const boxDeadline = boxDeadlineEarly;
     const boxMustFinish = inBox && this.possessionTime >= boxDeadline;
     const clearChance = clearChanceOpportunity(passer, this.opponentsOf(passer));
-    const mustTakeChance = clearChance.quality >= 0.4 || (inBox && clearChance.close);
+    const mustTakeChance = !!duel || clearChance.quality >= 0.4 || (inBox && clearChance.close);
     // Do not force the normal dribble dwell when the player just beaten
     // can immediately challenge again. Preserve finishes and manual control.
     if (this.regainFrom && this.possessionTime<1.25 && !mustTakeChance && !boxMustFinish &&
@@ -3641,16 +3679,16 @@ export class Match {
     // Check for a square ball from the wing or a runner splitting the
     // centre backs before taking a speculative shot from the edge.
     let boxPass = false;
-    const visible = isStriker(passer) && this.ball.y<.85 && !quickReturn
+    const visible = (duel || isStriker(passer)) && this.ball.y<.85 && !quickReturn
       ? exposedFinish(passer,this.opponentsOf(passer),this.possessionTime) : undefined;
     const shooting = action === "SHOT" || action === "LONG_SHOT";
-    const wideDelivery = (shooting || action === "CROSS" || boxMustFinish) &&
+    const wideDelivery = !duel && (shooting || action === "CROSS" || boxMustFinish) &&
       goalDepth < 17 && Math.abs(passer.z) > 7 && Math.abs(passer.z) < 23;
-    const split = shooting && distGoal > 14 && distGoal < 25 && !gkClose &&
+    const split = !duel && shooting && distGoal > 14 && distGoal < 25 && !gkClose &&
       (!clearChance.laneClear || distGoal > 18);
     // A striker can still square the ball after the box shot deadline.
     // Compare actual shooting lanes, including when the keeper commits.
-    const square = isStriker(passer) && !wideDelivery && distGoal<23 && distGoal>4 &&
+    const square = duel ? duel.committed && visible === undefined : isStriker(passer) && !wideDelivery && distGoal<23 && distGoal>4 &&
       this.possessionTime > .38-.22*stat01(passer.attrs.vision) &&
       (!clearChance.laneClear || gkClose || Math.abs(passer.z)>3 || this.pressure>.48);
     if ((wideDelivery || split || square) && passer.firstTouchTimer < .1) {
@@ -3669,7 +3707,7 @@ export class Match {
           const lane=passingLaneQuality(passer,meet.x,meet.z,opponents,meet.time);
           if (square) {
             const chance=clearChanceOpportunity(p,opponents);
-            const better= !clearChance.laneClear || (gkClose && chance.gkExposed) ||
+            const better= duel ? tapInAvailable(passer,meet,duel.keeper) : !clearChance.laneClear || (gkClose && chance.gkExposed) ||
               chance.quality>clearChance.quality+.1 ||
               (Math.abs(passer.z)-Math.abs(p.z)>2.5 && p.distTo(goalX,0)<distGoal);
             if (!better || !chance.laneClear || passer.distTo(p.x,p.z)<3 ||
@@ -3705,7 +3743,7 @@ export class Match {
       passer.runTargetX=passer.x+attackDir*2;
       passer.runTargetZ=passer.z+passer.skillMove!.exitZ*4;
     }
-    if (!takeOpening && shooting && !boxPass && openRun) action = "RUN";
+    if (!duel && !takeOpening && shooting && !boxPass && openRun) action = "RUN";
     // Bypass normal receive patience only once the first touch is planted.
     const exit = progress < .35 && kickCommitReady(passer.firstTouchTimer,passer.kickTimer,.1)
       ? pressExit(passer,this.teamOf(passer).players,this.opponentsOf(passer),forbid,this.possessionTime)
@@ -5791,6 +5829,7 @@ export class Match {
       p.aerialFinish = undefined;
       p.headerFollow = p.jumpRecovery = 0;
       p.headerLoad=p.headerBrace=0;
+      p.boxContact=undefined;
       p.headerLeap=undefined;
       p.claimJump=undefined;
       p.crossReadAge=0;

@@ -21,6 +21,7 @@ function action(p: Player) {
   if (p.hasBall && p.passWindUp) return "pass";
   if (p.hasBall && p.firstTouchTimer) return "receive";
   if (p.bodyRead) return "anticipate";
+  if (p.boxContact) return "duel";
   if (p.pressPose && p.pressPose.carrying === p.hasBall) return "duel";
   if (p.jockeying) return p.hasBall ? "shield" : "jockey";
   if (p.hasBall && p.gait !== "IDLE") return "carry";
@@ -95,6 +96,39 @@ function exertion(p: Player, r: InternalRig, m: Motion, dt: number) {
   r.rightArm.rotation.z += .032 * rise;
 }
 
+// Keep the feet on their existing stride. Turn the near shoulder into the
+// challenge and fold the elbow so the forearm stays between the two bodies.
+function jostle(p: Player, r: InternalRig) {
+  const contact=p.boxContact;
+  if (!contact || p.hasBall || p.stumble || p.bodyTouch || p.aerialFinish || p.kickTimer ||
+      p.getUpTimer || p.pokeTimer || p.reachTime || p.pressPose) return;
+  const {side,front,load,brace,strain}=contact;
+  const airborne=p.jumpTimer>0 || p.headerFollow>0;
+  const weight=load*(airborne ? .48 : 1);
+  const landing=!airborne ? clamp(p.jumpRecovery/.2,0,1) : 0;
+  const attacking=p.x*p.attackSign>0;
+  const tilt=side*(.2*brace*weight-.19*strain);
+  r.torso.rotation.z-=tilt;
+  r.head.rotation.z+=.65*tilt;
+  r.torso.rotation.y-=side*weight*(.13+.13*brace);
+  r.torso.rotation.x+=weight*(.075-.08*front)+.18*landing*strain;
+  r.bodyRoot.position.y-=weight*(.029+.035*brace)+.04*landing*strain;
+  for (const sign of [-1,1]) {
+    const arm=sign>0 ? r.rightArm : r.leftArm;
+    const fore=sign>0 ? r.rightFore : r.leftFore;
+    const near=clamp(.5+sign*side,0,1);
+    // The runner drives the arm forward while the marker keeps a lower
+    // elbow. Avoid mirrored forearms crossing as both leave the ground.
+    const tuck=load*near*(airborne ? .78 : 1);
+    const reach=attacking ? -.84-.24*brace : -.26;
+    const spread=attacking ? .36+.1*Math.abs(side) : .23+.09*Math.abs(side);
+    arm.rotation.x+=(reach-.42*front-arm.rotation.x)*tuck;
+    arm.rotation.z+=(sign*spread-arm.rotation.z)*tuck;
+    fore.rotation.x+=(-1.04-.24*brace-fore.rotation.x)*tuck;
+    arm.rotation.z+=sign*(1-near)*.38*strain;
+  }
+}
+
 /** Final pass for Football's procedural outfield players, after all action overrides. */
 export function updateFootballAnimation(p: Player, dt: number, time: number, strideAdvanced = false) {
   // Soft recoveries can have a control timer without a measured contact.
@@ -120,6 +154,7 @@ export function updateFootballAnimation(p: Player, dt: number, time: number, str
   if (reset) m.surge = m.effort = 0;
   const change = mode !== m.mode && !reset && mode !== "contact";
   m.mode = mode;
+  jostle(p,r);
   exertion(p, r, m, dt);
   if (reset || mode === "contact") m.duration = 0;
   if (change) {

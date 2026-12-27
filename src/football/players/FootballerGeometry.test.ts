@@ -1,4 +1,5 @@
 /** @vitest-environment jsdom */
+import { updateBoxDuels } from "./BoxDuel";
 import { poseKeeperCatch } from "./KeeperMotion";
 import { advanceKeeperPose, startDive } from "./PoseMotion";
 import { receivingStep } from "./Footwork";
@@ -1087,4 +1088,22 @@ describe("Football keeper transitions", () => {
     expect(brake(1,90,1)).toBeGreaterThan(brake(1,40,.35));
     expect(brake(1,40,.35,true)).toBeCloseTo(0);
   });
+});
+
+it("braces with the near forearm and leaves the planted feet alone",()=>{
+  const p=kitPlayer(false,"#006144",.55,{strength:80,balance:85,vision:75,composure:80});
+  const rival=kitPlayer(false,"#fff111",.55,{strength:75,balance:70,defending:75,composure:80});
+  Object.assign(p,{x:44,z:0,facing:0,prevFacing:0});
+  Object.assign(rival,{side:"away",x:44.76,z:0,facing:0});
+  const rig=p.mesh!.userData.rig;
+  const ball=new Ball();
+  updateFootballAnimation(p,1/60,0);
+  const foot=rig.rightLeg.rotation.x;
+  for(let i=1;i<=30;i++){
+    updateBoxDuels([p,rival],ball,1/60,true);
+    updateFootballAnimation(p,1/60,i/60);
+  }
+  expect(rig.rightFore.rotation.x).toBeLessThan(rig.leftFore.rotation.x-.35);
+  expect(rig.rightLeg.rotation.x).toBeCloseTo(foot,1);
+  expect(p.x).toBe(44);
 });

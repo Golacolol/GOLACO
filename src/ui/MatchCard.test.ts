@@ -114,23 +114,41 @@ it("switches live reports, updates values and renews the five second timer", () 
     card.root.click();
     const tabs = card.root.querySelectorAll("button");
     const page = card.root.querySelector(".match-page")!;
-    expect(page.textContent).toContain("No goals yet");
+    expect(page.innerHTML).toBe("");
+    expect(Array.from(tabs,b=>b.textContent)).toEqual(["Match stats","Territory"]);
     vi.advanceTimersByTime(4500);
-    tabs[1].click();
+    tabs[0].click();
+    expect(Array.from(tabs,b=>b.textContent)).toEqual(["Scorers","Territory"]);
     expect(page.textContent).toContain("75%");
     figures.home.passes = 123;
     time = "01:01";
     card.compact(match);
     expect(page.textContent).toContain("123");
     vi.advanceTimersByTime(1000);
-    tabs[2].click();
+    tabs[1].click();
+    expect(Array.from(tabs,b=>b.textContent)).toEqual(["Match stats","Scorers"]);
     expect(page.textContent).toContain("Attack100%");
     expect(page.textContent).toContain("Left100%");
     expect(card.root.dataset.phase).toBe("live");
-    tabs[0].click();
-    expect(page.textContent).toContain("No goals yet");
+    tabs[1].click();
+    expect(page.innerHTML).toBe("");
+    expect(Array.from(tabs,b=>b.textContent)).toEqual(["Match stats","Territory"]);
     vi.advanceTimersByTime(5000);
     expect(card.root.dataset.phase).toBe("compact");
+    const goal = {scoringTeam:"home",scorerId:"a",scorerName:"A. Jones",gameTime:35};
+    Object.assign(match, {goals:[goal], homeScore:1});
+    for (const phase of ["half","full"] as const) {
+      card.show(match,phase);
+      const buttons = card.root.querySelectorAll("button");
+      const original = card.root.querySelector(".match-card-scorers")!.innerHTML;
+      expect(original).toContain("A. Jones");
+      for (const button of buttons) {
+        button.click();
+        expect(button.textContent).toBe("Scorers");
+        button.click();
+        expect(card.root.querySelector(".match-card-scorers")!.innerHTML).toBe(original);
+      }
+    }
   } finally {
     card.dispose();
     vi.useRealTimers();

@@ -16,7 +16,8 @@ import {
   resolveAerialDuel,
   shouldHeaderContest,
 } from "./AerialContest";
-import { movePlayer } from "../players/PlayerMovement";
+import { updateBoxDuels } from "../players/BoxDuel";
+import { movePlayer, separatePlayers } from "../players/PlayerMovement";
 import { Ball } from "./Ball";
 
 const base: PlayerAttributes = {
@@ -326,4 +327,81 @@ it("stays grounded when a driven cross passes beyond the reachable shoulder",()=
   ball.x=.4;
   anticipateHeader(p,ball);
   expect(p.jumpTimer).toBeGreaterThan(0);
+});
+
+describe("penalty-area shoulder duels",()=>{
+  const cross=()=>Object.assign(new Ball(),{x:44,y:2,z:0,vz:-10,vy:-3});
+  function pair(){
+    const a=make("attacker",43.62,0,{heading:80,jumping:85});
+    const b=make("marker",44.38,0,{side:"away",heading:80,jumping:85});
+    a.facing=b.facing=0;
+    return {a,b,ball:cross()};
+  }
+
+  it.each([30,60,120])("rewards an established shoulder over a late jump at %i Hz",hz=>{
+    const {a,b,ball}=pair();
+    b.facing=Math.PI/2;
+    for(let i=0;i<hz/2;i++) updateBoxDuels([b,a],ball,1/hz);
+    expect(a.boxContact!.brace).toBeGreaterThan(b.boxContact!.brace);
+    expect(a.boxContact!.strain).toBeLessThan(b.boxContact!.strain);
+    const held=headerLeverage(a,b,ball).bonus;
+    const brace=a.boxContact!.brace;
+    a.jumpTimer=.3;
+    updateBoxDuels([a,b],ball,1/hz);
+    expect(a.boxContact!.brace).toBe(brace);
+    a.boxContact=undefined;
+    updateBoxDuels([b,a],ball,1/hz);
+    expect(a.boxContact!.brace).toBe(0);
+    expect(headerLeverage(a,b,ball).bonus).toBeLessThan(held);
+  });
+
+  it("changes contact resistance and precision without moving the ball or extending reach",()=>{
+    const {a,b,ball}=pair();
+    Object.assign(a.attrs,{strength:95,balance:94,attackingAwareness:92});
+    Object.assign(b.attrs,{strength:42,balance:38,defensiveAwareness:41});
+    b.energy.value=.3;
+    a.x=43.7; b.x=44.3;
+    for(let i=0;i<30;i++) updateBoxDuels([a,b],ball,1/60);
+    const pressure=headerKickVector(b,"clear",30,2,ball,true);
+    expect(b.boxContact!.strain).toBeGreaterThan(a.boxContact!.strain);
+    separatePlayers([a,b],true);
+    expect(43.7-a.x).toBeLessThan(b.x-44.3);
+    const reach=aerialContestReach(b,10);
+    updateBoxDuels([a,b],ball,1/60,true,new Set([a.id]));
+    expect(b.boxContact).toBeUndefined();
+    expect(headerKickVector(b,"clear",30,2,ball,true).error).toBeLessThan(pressure.error);
+    expect(aerialContestReach(b,10)).toEqual(reach);
+    expect(ball.x).toBe(44);
+  });
+
+  it("reduces spring under pressure and absorbs the landing without prolonging the leap",()=>{
+    const {a,b,ball}=pair();
+    const open=make("open",a.x,0,{heading:80,jumping:85});
+    a.vx=open.vx=4;
+    open.facing=a.facing;
+    Object.assign(ball,{x:a.x+2.24,y:3.08,vx:-12,vy:-5,vz:0});
+    for(let i=0;i<12;i++) updateBoxDuels([a,b],ball,1/60);
+    anticipateHeader(a,ball);
+    anticipateHeader(open,ball);
+    expect(a.jumpTimer).toBeGreaterThan(0);
+    expect(a.jumpTimer).toBe(open.jumpTimer);
+    expect(a.headerLeap!.peak).toBeLessThan(open.headerLeap!.peak);
+    expect(a.jumpRecovery).toBeGreaterThan(open.jumpRecovery);
+  });
+
+  it("pairs only the nearest available rival and releases outside the box",()=>{
+    const {a,b,ball}=pair();
+    const other=make("other",42.7,0,{side:"away"});
+    updateBoxDuels([other,b,a],ball,1/60);
+    expect(a.boxContact?.rivalId).toBe(b.id);
+    expect(other.boxContact).toBeUndefined();
+    b.sliding=true;
+    updateBoxDuels([a,b,other],ball,1/60);
+    expect(a.boxContact?.rivalId).toBe(other.id);
+    expect(b.boxContact).toBeUndefined();
+    a.x=15; other.x=15.8;
+    updateBoxDuels([a,b,other],ball,1/60,true);
+    expect(a.boxContact).toBeUndefined();
+    expect(other.boxContact).toBeUndefined();
+  });
 });

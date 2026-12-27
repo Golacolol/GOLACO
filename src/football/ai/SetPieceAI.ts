@@ -158,7 +158,9 @@ export function boxMovement(p:Player,ctx:SetPieceContext,players:Player[],base:M
     if (!runner) return base;
     const track=shadow(p,runner);
     const reach=1.25+1.65*track.confidence;
-    const goalSide=track.x-p.attackSign*(1.85-.8*track.confidence);
+    const tight=Math.abs(track.x)>=HALF_LENGTH-PENALTY_AREA_LENGTH && Math.abs(track.z)<16;
+    const gap=tight ? 1.22-.56*track.confidence : 1.85-.8*track.confidence;
+    const goalSide=track.x-p.attackSign*gap;
     x+=clamp(goalSide-x,-reach,reach);
     z+=clamp(track.z-z,-reach,reach);
   } else return base;
@@ -166,7 +168,7 @@ export function boxMovement(p:Player,ctx:SetPieceContext,players:Player[],base:M
   z=clamp(z,-HALF_WIDTH+.6,HALF_WIDTH-.6);
   if (Math.hypot(x-ctx.ballX,z-ctx.ballZ)<(attacking ? 1.6 : ctx.kind==="CORNER" ? 10.22 : 9.24)) return base;
   for (const [id,m] of ctx.marks ?? []) {
-    if (id!==p.id && Math.hypot(x-m.x,z-m.z)<(m.wall ? 1.22 : 1.04)) return base;
+    if (id!==p.id && id!==base.runnerId && Math.hypot(x-m.x,z-m.z)<(m.wall ? 1.22 : 1.04)) return base;
   }
   return {x,z};
 }

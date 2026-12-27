@@ -141,14 +141,13 @@ export class MatchCard {
           </div>
         </div>
       </div>
-      ${pages ? `<div class="match-pages">
-        <div class="match-switch" role="group" aria-label="Match details">
-          ${["Scorers", "Match stats", "Territory"].map((name,i) =>
-            `<button type="button" aria-pressed="${i===0}">${name}</button>`).join("")}
-        </div>
-        <div class="match-page">${scorers || '<span class="match-empty">No goals yet</span>'}</div>
-      </div>` : scorers}
-      ${goal ? "" :
+      ${pages ? `<div class="match-page">${scorers}</div>
+        <div class="match-card-meta match-switch" role="group" aria-label="Match details">
+          <button type="button">Match stats</button>
+          <span>${escapeHtml(match.stadium.record.name)}</span>
+          <button type="button">Territory</button>
+        </div>` : scorers}
+      ${goal || pages ? "" :
         `<div class="match-card-meta">${escapeHtml(match.stadium.record.name)}${phase === "kickoff" && !match.untimed ? " · " + escapeHtml(match.kickOffTime || DEFAULT_KICK_OFF_TIME) : ""}</div>`}
     `;
     if (pages) {
@@ -158,21 +157,28 @@ export class MatchCard {
         this.root.setAttribute("aria-label", "Match details. Select the score to close");
       }
       const page = this.root.querySelector<HTMLElement>(".match-page")!;
-      const firstPage = page.innerHTML;
+      let active = -1;
       const buttons = this.root.querySelectorAll<HTMLButtonElement>(".match-switch button");
+      const reports = Array.from(buttons, b => b.textContent);
       buttons.forEach((button, index) => {
         button.addEventListener("pointerdown", e => e.stopPropagation());
         button.addEventListener("keydown", e => e.stopPropagation());
         button.addEventListener("click", e => {
           e.stopPropagation();
-          buttons.forEach(b => b.setAttribute("aria-pressed", String(b === button)));
+          active = active === index ? -1 : index;
+          buttons.forEach((b, i) => { b.textContent = active === i ? "Scorers" : reports[i]; });
+          if (phase === "live") this.delayCollapse(match);
+          if (active === -1) {
+            this.refreshPage = undefined;
+            page.innerHTML = scorers;
+            return;
+          }
           let previous = "";
           this.refreshPage = () => {
-            const html = index === 0 ? firstPage : index === 1 ? matchStats(match.figures!) : territory(match.figures!);
+            const html = index === 0 ? matchStats(match.figures!) : territory(match.figures!);
             if (html !== previous) page.innerHTML = previous = html;
           };
           this.refreshPage();
-          if (phase === "live") this.delayCollapse(match);
         });
       });
     }

@@ -1959,6 +1959,36 @@ describe("watching a live fixture", () => {
     } finally {m.dispose();}
   });
 
+  it.each(["home","away"] as const)("jostles before a %s corner without moving the taker or keeper",async side=>withSeededMathRandom(48,async()=>{
+    const m=await watchFixture();
+    try {
+      m.startPlay();
+      m.autoplay=true;
+      const sign=side==="home"?1:-1;
+      const x=sign*(HALF_LENGTH-.45),z=-sign*(HALF_WIDTH-.42);
+      m.state=FootballState.CORNER;
+      m["placeRestartReady"]({type:"CORNER",takingSide:side,ballX:x,ballZ:z});
+      const taker=m.possessing!;
+      m.arrangeSetPiece("CORNER",side,x,z,taker.id,false,"centre");
+      let braced=0;
+      for(let i=0;i<95;i++){
+        m.update(1/60,new InputIntent());
+        for (const p of m.allPlayers()){
+          if (!p.boxContact) continue;
+          expect(p.isGK).toBe(false);
+          expect(p).not.toBe(taker);
+          const rival=m["playerById"](p.boxContact.rivalId)!;
+          expect(rival.side).not.toBe(p.side);
+          expect(rival.boxContact?.rivalId).toBe(p.id);
+          expect(p.distTo(rival.x,rival.z)).toBeGreaterThan(.75);
+          if (p.boxContact.load>.35) braced++;
+        }
+      }
+      expect(braced).toBeGreaterThan(10);
+      expect(m.possessing).toBe(taker);
+    } finally {m.dispose();}
+  }));
+
   it.each(["home","away"] as const)("assigns both sides to contest a live %s corner until contact",async side=>withSeededMathRandom(48,async()=>{
     const m=await watchFixture();
     try {
@@ -3190,6 +3220,59 @@ describe("watching a live fixture", () => {
       expect(m.ball.vx*dir).toBeGreaterThan(0);
     } finally {m.dispose();}
   }));
+
+  it.each(["home","away"] as const)("keeps a %s breakaway despite a central passing option, then finishes", async side => withSeededMathRandom(42, async () => {
+    const m = await watchFixture();
+    try {
+      m.startPlay();
+      m.autoplay = true;
+      m.state = FootballState.AUTOPLAY;
+      m["clearOwner"]();
+      const p = m[side].players.find(q => q.slot.includes("ST"))!;
+      const runner = m[side].players.find(q => q !== p && !q.isGK)!;
+      const k = m[side === "home" ? "away" : "home"].gk();
+      const dir = p.attackSign, goal = p.oppGoalX();
+      for (const q of m.allPlayers()) Object.assign(q, {x:0,z:23,vx:0,vz:0});
+      Object.assign(p, {x:goal-16*dir,z:8,facing:Math.atan2(16*dir,-8)});
+      Object.assign(runner, {x:p.x,z:0});
+      Object.assign(k, {x:goal-dir,z:.5});
+      m.ball.reset(p.x+.4*dir,p.z);
+      m["takePossession"](p);
+      p.firstTouchTimer = 0;
+      m.possessionTime = 1;
+      m["thinkAttack"](p,.4);
+      expect(m.lastDecision?.action).toBe("RUN");
+      expect((p.runTargetX-p.x)*dir).toBeGreaterThan(3);
+      expect(p.runTargetZ).toBeLessThan(p.z);
+      const start = p.x;
+      for (let i=0; i<180 && p.hasBall && !m.stats.shots; i++) m.update(1/60,new InputIntent());
+      expect((p.x-start)*dir).toBeGreaterThan(1);
+      expect(m.stats.shortPasses).toBe(0);
+      expect(m.stats.shots).toBe(1);
+    } finally { m.dispose(); }
+  }));
+
+  it("squares a breakaway for a tap-in once the keeper commits", async () => {
+    const m = await watchFixture();
+    try {
+      m.startPlay();
+      m.state = FootballState.AUTOPLAY;
+      m["clearOwner"]();
+      const p = m.home.players.find(q => q.slot.includes("ST"))!;
+      const runner = m.home.players.find(q => q !== p && !q.isGK)!;
+      const dir = p.attackSign, goal = p.oppGoalX();
+      for (const q of m.allPlayers()) Object.assign(q,{x:0,z:23,vx:0,vz:0});
+      Object.assign(p,{x:goal-9*dir,z:4,facing:Math.PI,firstTouchTimer:0});
+      Object.assign(runner,{x:p.x,z:-4});
+      Object.assign(m.away.gk(),{x:p.x+3*dir,z:2.7});
+      m.ball.reset(p.x+.4*dir,p.z);
+      m.possessing = p;
+      m.possessionTime = 1;
+      m["thinkAttack"](p,.4);
+      expect(m.stats.shortPasses).toBe(1);
+      expect(m.passTargetId).toBe(runner.id);
+    } finally { m.dispose(); }
+  });
 
   it.each(["square","cross"])("finds the spare attacker with a %s ball",async kind=>{
     const m=await watchFixture();

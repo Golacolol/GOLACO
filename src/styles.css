@@ -6892,27 +6892,22 @@ table .portrait { width: 36px; height: 36px; margin: 0; }
 
 /* Expanded Football scoreboard */
 .match-card[data-phase="live"] { pointer-events:auto; cursor:pointer; }
-.match-card.compact .match-pages { display:none; }
-.match-pages {
-  pointer-events:auto; margin-top:7px; padding:2px 4px 4px; border-radius:9px;
-  background:#061a24df; font:500 clamp(11px,1.6vw,14px)/1.15 system-ui,sans-serif;
-  font-variant-numeric:tabular-nums;
+.match-card.compact .match-page { display:none; }
+.match-card .match-switch {
+  display:grid; grid-template-columns:80px minmax(0,1fr) 80px; gap:5px; align-items:center;
+  margin-top:6px; overflow-wrap:anywhere;
 }
-.match-switch { display:grid; grid-template-columns:repeat(3,1fr); gap:3px; width:min(100%,276px); margin:auto; }
 .match-switch button {
-  padding:0; min-height:28px; border:none; background:transparent; color:#deedf2;
-  font:750 11px/1.15 system-ui,sans-serif; cursor:pointer; touch-action:manipulation;
-  position:relative; isolation:isolate;
+  pointer-events:auto; min-height:30px; padding:0; border:none; border-radius:5px;
+  background:#ffffff10; color:#deedf2; font:700 11px/1.15 system-ui,sans-serif;
+  cursor:pointer; touch-action:manipulation;
 }
-.match-switch button::before {
-  content:""; position:absolute; inset:3px 0; border-radius:5px; background:#ffffff10; z-index:-1;
+.match-switch button:is(:hover,:focus-visible) { background:#ffffff24; }
+.match-stats,.match-territory {
+  pointer-events:auto; height:clamp(150px,26dvh,206px); overflow:auto; overscroll-behavior:contain;
+  font:500 clamp(11px,1.6vw,14px)/1.15 system-ui,sans-serif; font-variant-numeric:tabular-nums;
+  box-sizing:border-box; display:grid; padding:5px 1%;
 }
-.match-switch button[aria-pressed=true] { color:#071e29; }
-.match-switch button[aria-pressed=true]::before { background:#85f2cc; }
-.match-page { height:clamp(150px,26dvh,206px); overflow:auto; overscroll-behavior:contain; }
-.match-empty { display:grid; height:100%; place-items:center; color:#bfd3df; }
-.match-page .match-card-scorers { margin:0; padding:6px 10px; max-height:none; border:none; }
-.match-stats,.match-territory { height:100%; box-sizing:border-box; display:grid; padding:5px 1%; }
 .match-stats > div {
   display:grid; grid-template-columns:4em 1fr 8em 1fr 4em; align-items:center;
 }
@@ -6929,10 +6924,9 @@ table .portrait { width: 36px; height: 36px; margin: 0; }
 .match-zones:nth-of-type(even) span { background:color-mix(in srgb, #2175b9 var(--zone), #102a34); }
 .match-zones b { font-size:1.35em; }
 @media (max-height:500px) {
-  .match-card:has(.match-pages):not(.compact) { padding-bottom:5px; top:max(4px,env(safe-area-inset-top)); }
-  .match-card:has(.match-pages):not(.compact) .match-card-score { font-size:32px; }
-  .match-pages { margin-top:5px; font-size:11px; }
-  .match-page { height:clamp(118px,calc(100dvh - 160px),168px); }
+  .match-card:has(.match-switch):not(.compact) { padding-bottom:5px; top:max(4px,env(safe-area-inset-top)); }
+  .match-card:has(.match-switch):not(.compact) .match-card-score { font-size:32px; }
+  .match-stats,.match-territory { font-size:11px; height:clamp(118px,calc(100dvh - 160px),168px); }
   .match-territory { gap:3px 3%; }
   .match-zones span { font-size:10px; }
 }

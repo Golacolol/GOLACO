@@ -424,8 +424,9 @@ export function separatePlayers(players: Player[], live = false): void {
         // Keep loose-ball and teammate separation independent of shielding technique.
         const duel=live && a.side!==b.side && (a.hasBall || b.hasBall) && !a.isGK && !b.isGK &&
           !a.sliding && !b.sliding && !a.prone && !b.prone && !a.getUpTimer && !b.getUpTimer && !a.slideRecoverTimer && !b.slideRecoverTimer && a.y<.12 && b.y<.12;
-        const aMass = contactResistance(a,nx,nz,duel);
-        const bMass = contactResistance(b,-nx,-nz,duel);
+        const paired=a.boxContact?.rivalId===b.id && b.boxContact?.rivalId===a.id && !a.hasBall && !b.hasBall;
+        const aMass = contactResistance(a,nx,nz,duel)*(paired ? 1+.55*a.boxContact!.brace : 1);
+        const bMass = contactResistance(b,-nx,-nz,duel)*(paired ? 1+.55*b.boxContact!.brace : 1);
         const total = aMass + bMass;
         // Inelastic shoulder contact cancels closing speed only. Preserve
         // tangential motion so players can ride a challenge down the wing.

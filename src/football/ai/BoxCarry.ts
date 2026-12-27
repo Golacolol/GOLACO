@@ -77,3 +77,44 @@ export function exposedFinish(p:Player, opponents:Player[], age:number) {
   }
   return exposed || centreBlocked ? aim : undefined;
 }
+
+// Reassess on each touch. A chaser can shorten the shooting window without
+// counting as cover between the carrier and goal.
+export function breakaway(p: Player, opponents: Player[], age: number) {
+  const dir = p.attackSign;
+  const depth = (p.oppGoalX() - p.x) * dir;
+  if (depth < 2 || depth > 32 || Math.abs(p.z) > Math.min(11, 2 + depth * .72) ||
+      p.isGK || p.prone || p.sliding) return;
+  const keeper = opponents.find(o => o.isGK && !o.sentOff);
+  if (!keeper) return;
+  let chased = false;
+  for (const o of opponents) {
+    if (o.sentOff || o.isGK || o.prone) continue;
+    const ahead = (o.x - p.x) * dir;
+    if (ahead > .15 && ahead <= depth &&
+        Math.abs(o.z + .22 * o.vz - p.z * (1 - ahead / depth)) < 2.4) return;
+    if (o.distTo(p.x, p.z) < 2.3) chased = true;
+  }
+  const gap = (keeper.x - p.x) * dir;
+  const offset = Math.abs(keeper.z - p.z * (1 - gap / depth));
+  const exposed = keeper.keeperGrounded || gap <= 0 || offset > 1.6;
+  const closing = clamp((p.vx - keeper.vx) * dir, 0, 12);
+  const patience = stat01(.55 * p.attrs.composure + .45 * p.attrs.dribbling);
+  const range = 12 - 4 * patience + (chased ? 5 : 0);
+  const carry = depth > range && gap > 5.8 + closing * .22 &&
+    (!exposed || depth > 20) && (depth > 18 || age < 4.4);
+  // Only invite a square pass once the keeper has actually closed this angle.
+  const committed = !exposed && depth - gap > 2.5 && gap < 5.5 &&
+    depth < 14 && age > .78 - .4 * stat01(p.attrs.vision);
+  return { carry, committed, keeper };
+}
+
+export function tapInAvailable(p: Player, runner: {x:number; z:number; time:number}, keeper: Player) {
+  const depth = (p.oppGoalX() - runner.x) * p.attackSign;
+  const gap = (keeper.x - runner.x) * p.attackSign;
+  if (depth < 2 || depth > 13 || Math.abs(runner.z) > 5 ||
+      depth > Math.abs(p.oppGoalX() - p.x) + 1.5 || Math.abs(runner.z - p.z) < 4) return false;
+  // Require room to finish even after the gloves move during the pass.
+  const flight = runner.time;
+  return Math.abs(runner.z * (1 - gap / depth) - keeper.z - keeper.vz * flight) > 2.6 + flight;
+}
