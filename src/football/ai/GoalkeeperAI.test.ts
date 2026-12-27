@@ -1584,6 +1584,33 @@ describe("second saves from the turf",()=>{
       expect(second(-1,.2,38)).toBeNull();
       expect(second(-1.55,.2,94)).toBeNull();
     });
+    it.each([30,60,120])(`pushes off the knee for a follow-up at the ${side} end at %i Hz`,hz=>{
+      for (const turn of [-1,1]) {
+        const {k,b}=landed(side,90);
+        const dir=k.diveDirZ*turn;
+        advanceKeeperPose(k,k.getUpDuration*.41);
+        Object.assign(b,{x:k.x+k.attackSign*5,z:k.z+dir*1.4,y:.75,vx:-19*k.attackSign,
+          vy:0,vz:0,lastTouchId:"nine",parriedBy:null,lastTouchSide:side==="home"?"away":"home"});
+        let launched=false, saved=false;
+        for(let i=0;i<hz*.3;i++){
+          advanceKeeperPose(k,1/hz,b);
+          const rising=k.getUpTimer>0;
+          const save=updateGoalkeeper(k,b,1/hz,1,{incomingShot:true});
+          if (!launched && k.diveTimer>0) {
+            expect(rising).toBe(true);
+            expect(k.getUpTimer).toBe(0);
+            expect(k.diveDirZ).toBe(dir);
+            expect(k.vz*dir).toBeGreaterThan(0);
+            expect(save).toBeNull();
+            launched=true;
+          }
+          if(save) { saved=true; break; }
+          stepBall(b,1/hz);
+        }
+        expect(launched).toBe(true);
+        expect(saved).toBe(true);
+      }
+    });
     it(`plants again for a full second dive after rising at the ${side} end`,()=>{
       const {k,b}=landed(side);
       const direction=-k.diveDirZ;
@@ -1738,5 +1765,60 @@ describe("mirrored keeper shot trials",()=>{
     }
     expect(totals[2].hold).toBeGreaterThan(totals[1].hold);
     expect(totals[1].parry).toBeGreaterThan(totals[2].parry);
+  });
+});
+
+describe("preparing for a finish",()=>{
+  function duel(side:"home"|"away",skill:number,windUp:number,hz:number,manualCharge=false) {
+    const k=gk(side,{concentration:skill,gkPositioning:skill,reactions:skill});
+    const dir=k.attackSign;
+    k.x=k.ownGoalX()+dir*4;
+    const nine=outfield("nine",side==="home"?"away":"home",k.ownGoalX()+dir*13,0,"ST");
+    nine.facing=-dir*Math.PI/2;
+    nine.windUp=windUp;
+    const b:Ball=Object.assign(new Ball(),{x:nine.x-.4*dir,z:0,ownerId:nine.id,lastTouchSide:nine.side,lastTouchId:nine.id});
+    for(let i=0;i<hz*.4;i++) updateGoalkeeper(k,b,1/hz,1,{opponents:[nine],exposed:true,manualCharge});
+    return {k,b,depth:(k.x-k.ownGoalX())*dir};
+  }
+
+  it.each([30,60,120])("checks the run-up and retains the read only for the same striker at %i Hz",hz=>{
+    for(const side of ["home","away"] as const) {
+      const {k,b,depth}=duel(side,95,.5,hz);
+      expect(depth).toBeLessThan(duel(side,95,0,hz).depth);
+      expect(k.keeperPreparation!.ready).toBeGreaterThan(duel(side,35,.5,hz).k.keeperPreparation!.ready);
+      expect(duel(side,95,.5,hz,true).k.keeperPreparation).toBeUndefined();
+      b.ownerId=null;
+      b.vx=-20*k.attackSign;
+      updateGoalkeeper(k,b,1/hz,1,{incomingShot:true});
+      expect(k.shotStance!.ready).toBeGreaterThan(.45);
+      b.lastTouchId="other";
+      updateGoalkeeper(k,b,1/hz,1,{incomingShot:true});
+      expect(k.shotStance!.ready).toBe(0);
+    }
+  });
+
+  it.each([-1,1])("distinguishes a touch escaping across the keeper from one coming inside (%i)",side=>{
+    function attempt(outward:number){
+      const k=gk();
+      k.x=k.ownGoalX()+5;
+      const p=outfield("nine","away",k.x+2.6,.8*side,"ST");
+      const b=Object.assign(new Ball(),{x:k.x+1.15,z:.8*side,vz:side*outward*5,
+        ownerId:p.id,lastTouchId:p.id,lastTouchSide:p.side});
+      return updateGoalkeeper(k,b,1/60,1,{exposed:true,opponents:[p]});
+    }
+    expect(attempt(1)).toBeNull();
+    expect(attempt(-1)).toBe("hold");
+  });
+
+  it("can secure an anticipated drive but blocks a late one away from the chest",()=>{
+    function save(age:number,handling:number){
+      const k=gk("home",{gkHandling:handling});
+      k.keeperReadTime=age;
+      const b=Object.assign(new Ball(),{x:k.x+.34,y:1.1,z:.84,vx:-16,lastTouchSide:"away"});
+      return updateGoalkeeper(k,b,1/60,1,{incomingShot:true});
+    }
+    expect(save(0,70)).toBe("parry");
+    expect(save(.28,70)).toBe("hold");
+    expect(save(0,98)).toBe("hold");
   });
 });

@@ -715,6 +715,19 @@ it.each(["chest","thigh"] as const)("absorbs a %s touch and turns over the chose
   }
 });
 
+it("sets both knees and brings the gloves forward before the shot",()=>{
+  const k=kitPlayer(true,"#123456");
+  const rig=k.mesh!.userData.rig;
+  k.keeperAlert=1;
+  updatePlayerAnimation(k,1/60,0);
+  const knee=rig.leftCalf.rotation.x, glove=rig.rightFore.rotation.x;
+  k.keeperPreparation={attacker:"nine",ready:1};
+  updatePlayerAnimation(k,1/60,0);
+  expect(rig.leftCalf.rotation.x).toBeGreaterThan(knee+.1);
+  expect(rig.rightCalf.rotation.x).toBeGreaterThan(knee+.1);
+  expect(rig.rightFore.rotation.x).toBeLessThan(glove-.15);
+});
+
 it("widens the keeper's arms and lowers both hips to block a close finish",()=>{
   const k=kitPlayer(true,"#123456");
   const rig=k.mesh!.userData.rig;

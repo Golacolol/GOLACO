@@ -1663,6 +1663,12 @@ function animateTarget(player: Player, dt: number, _time: number): void {
     mesh.rotation.x = .22 + (.26 - .18*high)*flight;
     // Keep low blocks close to the grass and delay the roll on high tips.
     mesh.rotation.z *= 1 - .32*high*flight;
+    // Carry the planted knee and shoulder through the second push.
+    if (player.kneeLaunch) {
+      const weight=clamp(1-prog/.26,0,1);
+      mesh.rotation.z+=player.kneeLaunch.roll*weight;
+      rig.bodyRoot.position.y-=player.kneeLaunch.crouch*weight;
+    }
     if (player.smothering) {
       mesh.rotation.z = 0;
       mesh.rotation.x = .22 + 1.13*roll;

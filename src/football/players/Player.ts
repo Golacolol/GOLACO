@@ -199,7 +199,8 @@ export class Player {
   diveTimer = 0;
   keeperReadTime = 0;
   // Snapshot before steering can erase a wrong-footed start.
-  shotStance?: {vz:number; turn:number; strain:number; set:number; screen:number; shooter:string|null};
+  shotStance?: {vz:number; turn:number; strain:number; set:number; ready:number; screen:number; shooter:string|null};
+  keeperPreparation?: { attacker:string; ready:number };
   keeperSet = 0;
   keeperSpread = 0;
   keeperLoad = 0; // signed local push-off foot
@@ -209,6 +210,7 @@ export class Player {
   keeperAlert = 0;
   // Retain the quality of the plant throughout the dive.
   divePush = 1;
+  kneeLaunch?: { roll:number; crouch:number };
   /** Height in metres of the shot at the gloves, for animation only. */
   saveHeight = 1.05;
   getUpTimer = 0;

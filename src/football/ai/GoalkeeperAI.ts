@@ -1,5 +1,5 @@
 import { skillPhase } from "../players/SkillMove";
-import { reboundRace, sightDelay, strikerTouch, shotFlight } from "./KeeperRead";
+import { prepareForFinish, reboundRace, sightDelay, strikerTouch, shotFlight } from "./KeeperRead";
 import { advanceClaimJump, claimBallHeight, crossContact, readCross, startClaimJump } from "./KeeperCross";
 import { sweepPoint, type SweepPass } from "./KeeperSweep";
 import { gloveExtension, keeperBrake, keeperFootwork, recoverySkill } from "../players/KeeperFootwork";
@@ -1027,6 +1027,14 @@ export function updateGoalkeeper(
   else gk.sweepRead={runnerId:pass.runnerId,age:dt,committed:false};
   if (!gk.keeperGrounded) gk.keeperReset = Math.max(0,gk.keeperReset-dt);
   const tracking = !!opts?.incomingShot && !ball.ownerId && ball.vx * gk.attackSign < -4;
+  const carrier=ball.ownerId && ball.lastTouchSide!==gk.side
+    ? opts?.opponents?.find(p=>p.id===ball.ownerId) : undefined;
+  const prep=gk.keeperPreparation;
+  const releaseReady=tracking && prep?.attacker===ball.lastTouchId ? prep.ready : 0;
+  const canPrepare=carrier && !carrier.skillMove && !gk.keeperGrounded && !gk.claimJump &&
+    !opts?.manualCharge && !opts?.steering && !opts?.holdLine && !opts?.setPieceHold &&
+    !opts?.incomingShot && gk.distTo(ball.x,ball.z)<19 && (ball.x-gk.x)*gk.attackSign>.5;
+  if (!canPrepare) gk.keeperPreparation=undefined;
   gk.keeperLoad=0;
   if (!tracking || (gk.shotStance && gk.shotStance.shooter!==ball.lastTouchId)) {
     gk.shotStance=undefined;
@@ -1046,9 +1054,11 @@ export function updateGoalkeeper(
   const drive=!ball.ownerId && ball.vx*gk.attackSign < -.5 && (opts?.incomingShot ||
     (!opts?.cross && !opts?.corner && ball.lastTouchSide!==gk.side && ball.vx*gk.attackSign < -8));
   if (drive && reflexBlock(gk,ball,dt,reflexesPre,opts?.opponents)) return "parry";
-  // A keeper cannot shuffle, turn around or launch another dive from
-  // the turf. A low rebound within arm's reach can still be smothered.
-  if (gk.getUpTimer > 0) {
+  // Read a follow-up during the rise. Only the shot launch below may
+  // interrupt recovery, never ordinary movement or a standing catch.
+  const rising=gk.getUpTimer>0;
+  const secondShot=tracking && gk.keeperReset>0 && ball.lastTouchId!==gk.id;
+  if (rising && !secondShot) {
     const up = 1-gk.getUpTimer/gk.getUpDuration;
     const skill=recoverySkill(gk);
     const handling=(gk.attrs.gkHandling??gk.attrs.composure)/100;
@@ -1080,6 +1090,20 @@ export function updateGoalkeeper(
     startClaimJump(gk,aim.claimHeight,aim.claimTime,aim.x,aim.z);
   }
   if (gk.sweepRead) gk.sweepRead.committed=!!aim.intercept;
+  // Check forward momentum without abandoning the lateral angle or
+  // delaying a retreat. A heavy touch immediately reopens the rush.
+  if (canPrepare && carrier && !aim.intercept) {
+    const ready=prepareForFinish(gk,ball,carrier,dt);
+    const advance=(aim.x-gk.x)*gk.attackSign;
+    if (ready>.15 && advance>0) {
+      const check=clamp((ready-.15)/.55,0,1);
+      aim.x-=gk.attackSign*advance*check;
+      const depth=(aim.x-gk.ownGoalX())*gk.attackSign;
+      const stand=keeperAngleStand(ball.x,ball.z,gk.ownGoalX(),gk.attackSign,depth);
+      aim.z+=(stand.z-aim.z)*check;
+      if (check>.5) aim.rush=false;
+    }
+  }
   const gap=gk.distTo(aim.x,aim.z);
   // A rush to cut the angle is finished once the keeper reaches cover.
   // Keep chasing a loose ball and honour explicit charge commands.
@@ -1097,14 +1121,14 @@ export function updateGoalkeeper(
     const rate=square>gk.keeperSet ? 4+5*feet.positioning+3*feet.balance : 18;
     gk.keeperSet+=(square-gk.keeperSet)*(1-Math.exp(-dt*rate));
   }
-  if (tracking && !gk.keeperGrounded && !gk.claimJump) {
+  if (tracking && !gk.diveTimer && !gk.claimJump) {
     const initial=gk.shotStance??={vz:gk.vz,turn:feet.turn,strain:feet.strain,
-      set:gk.keeperSet,shooter:ball.lastTouchId,
+      set:gk.keeperSet,ready:releaseReady*(1-feet.strain),shooter:ball.lastTouchId,
       screen:sightDelay(gk,ball,opts?.defenders,opts?.opponents)};
     // Delay directional commitment. A close drive can still hit a planted keeper.
     const reactions = (gk.attrs.reactions ?? gk.attrs.composure)/100;
     const delay = (.27 - .115 * reflexesPre - .045*reactions + .065*(1-gk.energy.value)
-      + initial.screen)
+      + initial.screen - .038*initial.ready)
       / clamp(reactionMul, .7, 1.4);
     const eta=(gk.x-ball.x)/ball.vx;
     const flight=eta<.85 ? shotFlight(gk,ball,opts?.friction,opts?.windZ) : undefined;
@@ -1134,7 +1158,7 @@ export function updateGoalkeeper(
       aim.x=gk.ownGoalX()+gk.attackSign*.55;
       aim.z=gk.z+(goal.z-gk.z)*read;
     }
-    const wide=t>0 && reachableHeight && Math.abs(lateral)>.95 &&
+    const wide=t>0 && reachableHeight && Math.abs(lateral)>(secondShot ? .78 : .95) &&
       (onTarget || (Math.abs(projectedZ)<GOAL_WIDTH/2+.65 && (!goal || goal.y<GOAL_HEIGHT+.42)));
     if (wide && read>0) {
       // The near leg steps out and loads before driving into the dive.
@@ -1143,15 +1167,33 @@ export function updateGoalkeeper(
     // On close drives there may be no time for a full plant. A reflex
     // reach has less propulsion and still needs actual glove contact.
     const reflex=onTarget && t<.095 && gk.keeperReadTime>=.55*delay+.35*Math.max(0,plant);
-    if (wide && (read>.35 || reflex) && t<launch) {
+    // A planted knee can support a shorter second push. Changing sides
+    // requires more of the rise and takes longer than continuing the roll.
+    const skill=secondShot ? recoverySkill(gk) : 0;
+    const reverseSide=lateral*gk.diveDirZ<0;
+    const up=rising ? 1-gk.getUpTimer/gk.getUpDuration : 1;
+    const planted=up>=.66-.22*skill+(reverseSide ? .15 : 0);
+    const reattack=secondShot && gk.keeperReadTime>=delay*(.92-.38*skill)+.5*reverse;
+    if (wide && (read>.35 || reflex || reattack) && t<launch &&
+        (!rising || (planted && t>.09 && projectedHeight<1.25+up))) {
       const late=clamp((.16-t)/.16,0,1);
       const unprepared=.2*clamp(1-read/.35,0,1);
       gk.divePush=clamp(feet.push+.045*initial.set-.11*late-.85*reverse-unprepared,.5,1.1);
       gk.keeperLoad=0;
-      startDive(gk,lateral,DIVE_DURATION_FULL*(.89+.11*clamp(projectedHeight/2,0,1)));
+      const kneeLaunch=rising ? {
+        roll:gk.smothering ? 0 : gk.diveDirZ*gk.attackSign*1.34*(1-keeperUpright(gk)),
+        crouch:.28*Math.sin(Math.PI*up),
+      } : undefined;
+      if (rising) {
+        gk.divePush*=.56+.32*up+.12*skill-(reverseSide ? .1 : 0);
+        gk.getUpTimer=gk.recoveryLean=0;
+      }
+      startDive(gk,lateral,DIVE_DURATION_FULL*(.89+.11*clamp(projectedHeight/2,0,1))*(.7+.3*up));
+      gk.kneeLaunch=kneeLaunch;
       gk.vz = Math.sign(lateral)*(2.1 + reflexesPre + 1.55*diving)*gk.divePush;
     }
   }
+  if (gk.getUpTimer>0) return null;
   const distTarget = tracking ? gk.distTo(aim.x, aim.z) : gap;
   const endsFlipped = gk.attackSign !== (gk.side === "home" ? 1 : -1);
   const loose = !ball.ownerId;
@@ -1250,15 +1292,18 @@ export function updateGoalkeeper(
   const forward = (ball.x - gk.x) * gk.attackSign;
   // A dribble across the keeper is not a loose rebound. The gloves can
   // smother an exposed touch in front but cannot reach back through the body.
-  const carrier=ball.ownerId && ball.lastTouchSide!==gk.side
-    ? opts?.opponents?.find(p=>p.id===ball.ownerId) : undefined;
   const rounding=!!carrier?.skillMove?.roundSide;
   // A slow finish behind the hips must not be collected through the keeper.
   if ((carrier && forward<-.18) || (loose && forward<-.36 && ball.vx*gk.attackSign<0)) return null;
   let tackle=false;
   if(carrier && !rounding && !opts?.incomingShot) {
     const touch=strikerTouch(gk,ball,carrier);
-    const reach=.66+.36*touch.read+.64*touch.exposed-.27*feet.strain+.12*gk.keeperSet;
+    // Allow for the time to get down when a touch escapes across the
+    // keeper. A ball moving into the body needs no lateral adjustment.
+    const drift=Math.sign(ball.z-gk.z)*(ball.vz-gk.vz);
+    const escape=clamp(drift,0,6)*(.095-.05*touch.read+.035*feet.strain)
+      *clamp(Math.abs(ball.z-gk.z)/.65,0,1);
+    const reach=.66+.36*touch.read+.64*touch.exposed-.27*feet.strain+.12*gk.keeperSet-escape;
     if(gk.keeperGrounded || claimDist>reach || (touch.lead<.08 && claimDist>.55)) return null;
     tackle=forward>.12 && ball.y<.65 && touch.exposed>.35;
   }
@@ -1366,10 +1411,17 @@ export function updateGoalkeeper(
   // should not make a straight drive look like a stretched save.
   // Below the knees the hands must extend ahead of the chest to scoop.
   const scoopReach=.6*clamp((.85-ball.y)/.35,0,1);
-  const handleDist=tracking
-    ? Math.hypot(scoopReach,((ball.x-gk.x)*ball.vz-(ball.z-gk.z)*ball.vx)/speed)
-    : claimDist;
-  const difficulty=shotThreat ? 5.6*strain+(bounce*4.4+vertical*.48)*(1.35-.75*handling)
+  const acrossFlight=tracking
+    ? Math.abs((ball.x-gk.x)*ball.vz-(ball.z-gk.z)*ball.vx)/speed : 0;
+  const handleDist=tracking ? Math.hypot(scoopReach,acrossFlight) : claimDist;
+  // A late block with one glove outside the body is harder to secure.
+  // Keep straight chest catches and slow scoops independent of this cost.
+  const stance=gk.shotStance;
+  const late=tracking && stance ? clamp((.24+.08*stance.strain+stance.screen
+    -.075*reflexes-.055*stance.ready-gk.keeperReadTime)/.13,0,1) : 0;
+  const snatch=late*clamp((acrossFlight-.45)/.45,0,1)*clamp((speed-8)/6,0,1)
+    *(5-3*handling);
+  const difficulty=shotThreat ? snatch+5.6*strain+(bounce*4.4+vertical*.48)*(1.35-.75*handling)
     +(gk.shotStance?.screen??0)*12-.95*(gk.shotStance?.set??0)
     -1.3*gk.style.keeperGather*clamp(1-strain-bounce-handleDist*.65,0,1) : 0;
   const kind = forceHold

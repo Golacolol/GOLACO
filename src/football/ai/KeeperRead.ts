@@ -40,6 +40,26 @@ export function strikerTouch(k:Player,b:Ball,p:Player) {
   return {read,lead,exposed};
 }
 
+/** Read the run-up, never the chosen shot direction. Even without a wind-up
+ * an attacker slowing down and opening up to goal can signal a finish. */
+export function prepareForFinish(k:Player,b:Ball,p:Player,dt:number) {
+  const {read,exposed}=strikerTouch(k,b,p);
+  const depth=(b.x-k.ownGoalX())*k.attackSign;
+  const facing=((k.ownGoalX()-p.x)*Math.sin(p.facing)-p.z*Math.cos(p.facing))
+    /Math.max(.1,Math.hypot(k.ownGoalX()-p.x,p.z));
+  const load=p.kickPreparation;
+  const cue=clamp(Math.max(p.windUp*3,load?.shot ? load.load : 0,
+    .55*clamp((6-p.speed)/4,0,1)*clamp((14-depth)/6,0,1)),0,1);
+  const shape=clamp((facing-.12)/.75,0,1)*clamp((19-depth)/5,0,1);
+  const focus=stat01(k.attrs.concentration??k.attrs.composure);
+  const target=cue*shape*(.55+.45*read)*(1-exposed);
+  const prev=k.keeperPreparation?.attacker===p.id ? k.keeperPreparation.ready : 0;
+  const rate=target>prev ? 2+7*read+5*focus : 13+7*read;
+  const ready=Math.min(1-exposed,prev+(target-prev)*(1-Math.exp(-dt*rate)));
+  k.keeperPreparation={attacker:p.id,ready};
+  return ready*shape*(1-exposed);
+}
+
 /** Assess a second ball at the point of collection, with time to free
  * the hands and change direction. Do not abandon goal for a lost race. */
 export function reboundRace(k:Player,x:number,z:number,opponents?:readonly Player[]) {

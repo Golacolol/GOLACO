@@ -103,6 +103,7 @@ export function startDive(player: Player, side: number, duration: number): void 
     return;
   }
   player.smothering = false;
+  player.kneeLaunch=undefined;
   player.diveDuration = d;
   player.diveTimer = d;
 }

@@ -947,22 +947,23 @@ export function applyStudioMotion(p,r,dt){
     const spring=p.style.keeperSpring*p.keeperAlert
     const gather=p.style.keeperGather*p.keeperAlert
     const load=p.keeperLoad
+    const ready=(p.keeperPreparation?.ready??0)*(1-Math.abs(load))
     const spread=p.keeperSpread*(1-Math.abs(load))
     const set=Math.max(easePhase(p.keeperReadTime,0,.14),.72*(p.keeperAlert??0),p.keeperSet)
     const side=shuffle ? fr.clamp(across/3,-1,1) : 0
     const back=shuffle ? fr.clamp(-forward/3,0,1) : 0
     const transfer=Math.cos(p.stridePhase)*side*(1-Math.abs(load))
     r.bodyRoot.position.x=.045*transfer+.078*load
-    r.bodyRoot.position.y=-.036-.047*set-.018*Math.abs(transfer)-.05*Math.abs(load)-.06*spread-.022*spring
+    r.bodyRoot.position.y=-.036-.047*set-.018*Math.abs(transfer)-.05*Math.abs(load)-.06*spread-.022*spring-.032*ready
     r.torso.rotation.x+=.015*Math.sin(p.stridePhase)+.13*set+.15*spread
     r.torso.rotation.z=-.07*transfer-.13*load
     for(const s of [-1,1]){
       const limb=s<0?'left':'right'
       r[limb+'Arm'].rotation.z+=s*(.24*set+.46*spread+.09*spring-.055*gather)
-      r[limb+'Fore'].rotation.x-=.21*spread+.13*gather
+      r[limb+'Fore'].rotation.x-=.21*spread+.13*gather+.19*ready
       // Lift the unloaded foot, keeping the supporting boot flat.
       const lift=Math.max(0,s*Math.sin(p.stridePhase))*(Math.abs(side)+back)
-      const knee=.26*set+.085*spring+.22*spread+.26*lift+.37*Math.max(0,s*load)
+      const knee=.26*set+.14*ready+.085*spring+.22*spread+.26*lift+.37*Math.max(0,s*load)
       r[limb+'Arm'].rotation.x-=.31*Math.abs(load)
       const stride=s*.22*back*Math.cos(p.stridePhase)
       r[limb+'Leg'].rotation.z=s*(.09+.07*set+.14*spread+.028*spring)+.11*transfer
