@@ -451,6 +451,7 @@ describe("60 Hz match regression", () => {
           [176,"classic_juventus_1997_98","classic_italy_1994"],
           [912,"plymouth_argyle_current","oxford_united_current"],
         ] as const;
+      const possession={finalThirdSeconds:0,sustained:0};
       const chances={doubleSaves:0,placedGoals:0,curled:0,blocks:0,boxShots:0,boxGoals:0,boxRecoveries:0,entries:0,supported:0,close:0,fromCross:0,fromCutback:0};
       let parries = 0, saveCorners = 0, offsides = 0, heldShots = 0, familiarRuns = 0;
       const finishes={drive:0,place:0,snap:0,lift:0,normal:0};
@@ -532,6 +533,8 @@ describe("60 Hz match regression", () => {
             let sim = 0;
             let guard = 0;
             const keepers = new Set([match.home.gk().id, match.away.gk().id]);
+            let attackingSide:Player["side"]|undefined;
+            let controlledFrames=0;
             let inBox:Player['side']|undefined;
             let service:{side:Player["side"],time:number,cross:boolean}|undefined;
             let parriedBy: string | null = null;
@@ -551,6 +554,21 @@ describe("60 Hz match regression", () => {
                 if (match["blockedShot"] && block!==match["blockedShot"]) chances.blocks++;
                 block=match["blockedShot"];
                 const carrier=match.possessing;
+                // Count controlled time only. A pass in flight pauses the
+                // clock, a turnover, restart or retreat ends the attack.
+                if (study) {
+                  const live=match.state===FootballState.PLAYING || match.state===FootballState.AUTOPLAY;
+                  if (!live || (carrier && (carrier.side!==attackingSide || carrier.x*carrier.attackSign<HALF_LENGTH/3)) ||
+                      (!carrier && attackingSide && match.ball.x*match[attackingSide].gk().attackSign<HALF_LENGTH/3)) {
+                    attackingSide=undefined;
+                    controlledFrames=0;
+                  }
+                  if (live && carrier && carrier.x*carrier.attackSign>=HALF_LENGTH/3) {
+                    attackingSide=carrier.side;
+                    possession.finalThirdSeconds+=step;
+                    if (++controlledFrames===Math.round(4/step)) possession.sustained++;
+                  }
+                }
                 if (carrier && carrier.x*carrier.attackSign>HALF_LENGTH-16.5 && Math.abs(carrier.z)<20.16 &&
                     (match.state===FootballState.PLAYING || match.state===FootballState.AUTOPLAY)) {
                   if (inBox!==carrier.side) {
@@ -702,7 +720,7 @@ describe("60 Hz match regression", () => {
         } finally { match.dispose(); }
       }
       if (study) {
-        console.log("BATCH",JSON.stringify({batch,finishes,heldShots,parries,rebounds,chances,wide,styles,corners,headers,headerGoals,flightStats}));
+        console.log("BATCH",JSON.stringify({batch,passes,completed,possession,finishes,heldShots,parries,rebounds,chances,wide,styles,corners,headers,headerGoals,flightStats}));
         expect(attempts).toBeGreaterThan(0);
         return;
       }

@@ -3899,10 +3899,13 @@ export class Match {
         }
       }
     }
-    // Before attempting a contested long release, look for a nearby
-    // unmarked player who can turn out of pressure on the next touch.
+    // Recycle a blocked forward pass through a nearby outlet, without
+    // breaking a one-two or cancelling a through ball behind the line.
+    const recycle=action==="PASS" && passTarget && !quickReturn && !inBox &&
+      !mustTakeChance && passer.x*attackDir>17 && passer.distTo(passTarget.x,passTarget.z)>=9 &&
+      passingLaneQuality(passer,passTarget.x,passTarget.z,this.opponentsOf(passer),.32)<.55;
     if (passTarget && (action === "LONG_PASS" || action === "PASS") && !inBox &&
-        passer.distTo(passTarget.x, passTarget.z) >= 22 && stallStyle?.id !== "routeOne" &&
+        (recycle || passer.distTo(passTarget.x, passTarget.z) >= 22) && stallStyle?.id !== "routeOne" &&
         stallStyle?.id !== "direct") {
       const opponents = this.opponentsOf(passer);
       let best = 0.72;
@@ -3910,7 +3913,9 @@ export class Match {
         if (option === passer || option.isGK || option.sentOff || option.sliding || forbid.includes(option.id)) continue;
         const distance = passer.distTo(option.x, option.z);
         const ahead = (option.x - passer.x) * attackDir;
-        if (distance < 5 || distance > 18 || ahead < -4 || Math.abs(option.z - passer.z) > 15) continue;
+        if (distance < 5 || distance > 18 || ahead < (recycle ? -8 : -4) || Math.abs(option.z - passer.z) > 15) continue;
+        if (recycle && (option.prone || option.getUpTimer || offsideDepthM(option,this.ball.x,opponents)>0 ||
+            passingLaneQuality(passer,option.x,option.z,opponents,.32)<.76)) continue;
         if (opponents.some(o => !o.sentOff && o.distTo(option.x, option.z) < 3)) continue;
         const lane = passingLaneQuality(passer, option.x, option.z, opponents);
         const score = lane + ahead * 0.012 - Math.abs(distance - 11) * 0.015;
@@ -3924,7 +3929,11 @@ export class Match {
     // Check for a square ball from the wing or a runner splitting the
     // centre backs before taking a speculative shot from the edge.
     let boxPass = false;
-    const visible = (duel || isStriker(passer)) && this.ball.y<.85 && !quickReturn
+    // A late midfield arrival can also pick out the exposed side
+    // of goal. Keep the off-balance and blocked-lane checks in exposedFinish.
+    const arrivingMid=centralMidfielder(passer) && goalDepth<18 && !passer.bodyTouch &&
+      this.pressure<.62 && bodyAlignment(passer.facing,goalX-passer.x,-passer.z)>.72;
+    const visible = (duel || isStriker(passer) || arrivingMid) && this.ball.y<.85 && !quickReturn
       ? exposedFinish(passer,this.opponentsOf(passer),this.possessionTime) : undefined;
     if (action==="LONG_SHOT" && !mustTakeChance && visible===undefined && !quickReturn &&
         this.ball.y<.65 && (this.state===FootballState.PLAYING || this.state===FootballState.AUTOPLAY)) {

@@ -481,7 +481,13 @@ export function updateTeamAI(
   const inside = openPlay && onBall && !onBall.isGK && ball.x*attackSign>17 && width<1;
   const runners = inside || wideAttack ? us.filter(forwardOption)
     .sort((a,b)=>b.x*attackSign-a.x*attackSign+.28*(Math.abs(a.z)-Math.abs(b.z))) : [];
-  const leadingRunner=inside ? runners[0] : undefined;
+  // A wide forward can be level with the defence but still much
+  // farther from the scoring lane than a runner through the middle.
+  let leadingRunner=inside ? runners[0] : undefined;
+  if (leadingRunner && Math.abs(leadingRunner.z)>12) {
+    const distance=(r:Player)=>Math.hypot(41-r.x*attackSign,Math.max(0,Math.abs(r.z)-5));
+    for (const q of runners) if (distance(q)+2<distance(leadingRunner)) leadingRunner=q;
+  }
   const shoulder=leadingRunner ? Math.sign(leadingRunner.z || leadingRunner.anchorZ || attackSign) : 1;
   // A lone striker needs a second wave even in a narrow midfield.
   // Send one advanced midfielder when the opposite winger is unavailable.
@@ -1110,7 +1116,7 @@ export function updateTeamAI(
       target.z+=(support.z-target.z)*weight;
       // Let a committed run start as soon as its channel opens.
       // Waiting for half weight discarded the early burst on a driving carry.
-      if (weight>.5 || (!late && support.burst && weight>.32)) {
+      if (weight>.5 || (support.burst && weight>(late ? .42 : .32))) {
         boxLane=true;
         boxRun=support.burst;
       }
@@ -1140,7 +1146,11 @@ export function updateTeamAI(
       const depth = Math.max(0,offsideLineX(them,attackSign)*attackSign,ball.x*attackSign);
       const advance = classifyFootballRole(p)==="FB" ? 5 : 9;
       const room = Math.max(0, (ball.x-follow.x)*attackSign);
-      const support = follow.x*attackSign + Math.min(advance, 4 + room*.55);
+      // Close the gap to a long forward pass, keeping a diagonal
+      // return option behind the receiver rather than overtaking them.
+      const bridge=classifyFootballRole(p)==="CM" && room>10 && p.energy.value>.3
+        ? Math.min(6,(room-10)*.6)*stat01(p.attrs.vision) : 0;
+      const support = follow.x*attackSign + Math.min(advance+bridge, 4 + room*.55);
       target.x = attackSign*Math.min(depth-1.1,Math.max(target.x*attackSign,support));
       const shoulder = Math.sign(follow.z-ball.z || follow.z || 1);
       target.z = .35*target.z + .65*(follow.z + shoulder*3);

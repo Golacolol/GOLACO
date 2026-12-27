@@ -114,6 +114,17 @@ export function finishChoice(p:Player,b:Ball,k:Player,pressure:number,alignment:
     const threshold=.41+.18*p.technique.drive-.12*p.technique.placement;
     if (fraction>0 && fraction<1 && space>1.32 && poise>threshold) return "place";
   }
+  // A balanced inside-foot strike can bend beyond the keeper from
+  // the edge of the box. Preserve a power specialist's early drive.
+  if (d>=11 && d<=20 && gap>6 && !weak && !k.keeperGrounded &&
+      Math.abs(aimX)>.58 && aimX*p.attackSign*(right?1:-1)>0 &&
+      alignment>.78 && pressure<.42 && p.technique.drive<.22 &&
+      poise>.39+.14*p.technique.drive-.15*p.technique.placement &&
+      (Math.abs(b.z)<=4 || b.z*aimX<0) && (Math.abs(b.z)>1.5 || d>=15)) {
+    const t=(k.x-b.x)/(p.oppGoalX()-b.x || 1);
+    const room=Math.abs(b.z+t*(aimX*3.15-b.z)-k.z-k.vz*Math.min(.25,gap/20));
+    if (t>0 && t<1 && room>1.05) return "place";
+  }
   // When the keeper stays central, pass into the exposed corner
   // instead of always driving because power edges finishing.
   if (!weak && d>=8 && d<=18 && Math.abs(b.z)>1 && Math.abs(aimX)>.65 && Math.abs(k.z)<1.65 &&

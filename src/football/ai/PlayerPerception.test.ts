@@ -1191,3 +1191,48 @@ it("leads an attacking run without pulling a stationary target towards the keepe
   expect(lead.x).toBeGreaterThan(nine.x+4);
   expect(lead.x).toBeLessThanOrEqual(HALF_LENGTH-4.3);
 });
+
+it.each(["home","away"] as const)("releases an open %s midfielder between the lines before pressure arrives",side=>{
+  const dir=side==="home"?1:-1;
+  const owner=player("carrier",25*dir,0,91,"CM",side);
+  const mid=player("support",30*dir,8,90,"AM",side);
+  const marker=player("marker",27*dir,-3,80,"DM",side==="home"?"away":"home");
+  const offer=midfieldPocket(mid,owner,mid,[owner,mid],[marker],34,.016)!;
+  expect(offer.x*dir).toBeGreaterThan(25);
+  expect(offer.x*dir).toBeLessThan(34);
+  owner.facing=dir*Math.PI/2;
+  mid.x=37*dir;
+  const early=midfieldDwell(owner,mid,[marker],2,0);
+  owner.facing=-dir*Math.PI/2;
+  expect(early).toBeLessThan(midfieldDwell(owner,mid,[marker],2,0));
+  marker.x=mid.x; marker.z=mid.z;
+  expect(midfieldDwell(owner,mid,[marker],2,0)).toBe(2);
+});
+
+it.each(["home","away"] as const)("shapes a %s finish around a set keeper from the edge of the box",side=>{
+  const dir=side==="home"?1:-1;
+  const p=player("forward",dir*(HALF_LENGTH-18),0,90,"ST",side);
+  const k=player("keeper",dir*(HALF_LENGTH-2),0,80,"GK",side==="home"?"away":"home");
+  Object.assign(p,{preferredFoot:"R"});
+  p.facing=dir*Math.PI/2;
+  Object.assign(p.attrs,{finishing:80,shotPower:84});
+  Object.assign(p.technique,{drive:0,placement:0});
+  const b=Object.assign(new Ball(),{x:p.x+.4*dir,z:-.42*dir});
+  const choose=()=>finishChoice(p,b,k,.12,.95,.86*dir);
+  expect(choose()).toBe("place");
+  k.z=2.4*dir;
+  expect(choose()).toBe("drive");
+  k.z=0;
+  p.technique.drive=.5;
+  expect(choose()).toBe("drive");
+});
+
+it.each([1,-1])("keeps the attacking midfielder ahead of a deep final-third carrier, direction %i",dir=>{
+  const owner=player("wing",32*dir,10,85,"W");
+  const ten=player("ten",39*dir,0,94,"AM");
+  owner.attackSign=ten.attackSign=dir;
+  const offer=midfieldPocket(ten,owner,ten,[owner,ten],[],42,.016)!;
+  expect(offer.x*dir).toBeGreaterThan(HALF_LENGTH-16.5);
+  const checked=midfieldPocket(ten,owner,ten,[owner,ten],[],36,.016)!;
+  expect(checked.x*dir).toBeLessThan(36);
+});

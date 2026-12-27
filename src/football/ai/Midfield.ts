@@ -38,7 +38,7 @@ export function midfieldPocket(p: Player, owner: Player, shape: {x:number;z:numb
   us: Player[], them: Player[], line: number, dt: number): Pocket | undefined {
   const dir = p.attackSign;
   if (!centralMidfielder(p) || owner===p || owner.isGK || p.prone ||
-      owner.x*dir < -24 || owner.x*dir > 24 || p.distTo(owner.x,owner.z)>32) return;
+      owner.x*dir < -24 || owner.x*dir > 32 || p.distTo(owner.x,owner.z)>32) return;
   const limit = Math.max(0,line,owner.x*dir)-1.1;
   const old = p.pocket;
   if (old?.owner===owner.id && old.x*dir<=limit && (old.remaining-=dt)>0) return old;
@@ -47,10 +47,13 @@ export function midfieldPocket(p: Player, owner: Player, shape: {x:number;z:numb
   const awareness = .55*read + .45*stat01(p.attrs.attackingAwareness ?? p.attrs.vision);
   const reach = 3+4*awareness;
   const depth = role==="DM" ? -6 : role==="AM" ? 13 : 6;
+  // As the ball advances, let the ten arrive inside the area.
+  // Keep a central outlet at the edge and the pivot behind play.
+  const ceiling=31+clamp((owner.x*dir-24)/8,0,1)*(role==="AM" ? 9 : role==="CM" ? 4 : 0);
   const base = clamp(shape.x*dir,owner.x*dir+depth-7,owner.x*dir+depth+6);
   let best = -Infinity, pocket: Pocket | undefined;
   for (const lateral of [0,-1,1]) for (const step of [0,-1,1]) {
-    const x = dir*Math.min(limit,clamp(base+step*reach*.65,-28,31));
+    const x = dir*Math.min(limit,clamp(base+step*reach*.65,-28,ceiling));
     const z = clamp(shape.z+lateral*reach,-25,25);
     const range = owner.distTo(x,z);
     if (range<6 || range>27) continue;
@@ -64,7 +67,13 @@ export function midfieldPocket(p: Player, owner: Player, shape: {x:number;z:numb
     if (gap<2 || us.some(q=>q!==p && q!==owner && !q.sentOff &&
       (q.distTo(x,z)<4 || (q.pocket?.owner===owner.id && Math.hypot(q.pocket.x-x,q.pocket.z-z)<5)))) continue;
     const continuity = old?.owner===owner.id && Math.hypot(old.x-x,old.z-z)<2 ? .8 : 0;
-    const score = awareness*(5*lane+gap) + continuity - .18*p.distTo(x,z)
+    // Offer a pass beyond the first marker when there is room to
+    // receive on the turn. The holding midfielder stays underneath.
+    const gain=(x-owner.x)*dir;
+    const between=owner.x*dir>17 && role!=="DM" && lane>.7 && gap>3 && gain>4 &&
+      them.some(o=>!o.sentOff && !o.isGK && (o.x-owner.x)*dir>0 &&
+        (x-o.x)*dir>1 && Math.abs(o.z-owner.z)<6);
+    const score = awareness*(5*lane+gap) + continuity + (between ? 2.4*awareness : 0) - .18*p.distTo(x,z)
       - .17*Math.abs(range-13) - .12*Math.abs((x-owner.x)*dir-depth) - .1*Math.abs(z-shape.z);
     if (score>best) {
       best=score;
@@ -77,7 +86,7 @@ export function midfieldPocket(p: Player, owner: Player, shape: {x:number;z:numb
 // Shorten the usual carry when a passing window is about to close. Keep
 // the team's preferred patience for a quiet square pass or a covered lane.
 export function midfieldDwell(p:Player, target:Player, them:Player[], normal:number, pressure:number) {
-  if (!centralMidfielder(p) || p.x*p.attackSign < -17 || p.x*p.attackSign > 24) return normal;
+  if (!centralMidfielder(p) || p.x*p.attackSign < -17 || p.x*p.attackSign > 32) return normal;
   const {read,horizon} = readPlay(p);
   const dx=target.x-p.x, dz=target.z-p.z;
   const lane=passingLaneQuality(p,target.x,target.z,them,horizon);
@@ -91,7 +100,11 @@ export function midfieldDwell(p:Player, target:Player, them:Player[], normal:num
   const run=clamp(target.vx*p.attackSign/5,0,1);
   const progress=clamp(dx*p.attackSign/12,0,1);
   const creator=Math.max(0,tendencies(p).creator);
-  const urgency=Math.max(closing,progress*(.35+.65*run),creator*.55*progress);
+  // Release into a clear pocket before a stationary receiver has to
+  // start running. Keep the normal dwell when facing away.
+  const open=p.x*p.attackSign>10 && target.x*p.attackSign>20 && (closing>.15 || progress>.8) && Math.abs(target.z)<16
+    ? clamp((lane-.68)/.25,0,1)*bodyAlignment(p.facing,dx,dz)*read : 0;
+  const urgency=Math.max(closing,progress*(.35+.65*Math.max(run,open)),creator*.55*progress);
   const skill=.4*read+.3*stat01(p.attrs.passing)+.3*stat01(p.attrs.composure);
   const turn=1-bodyAlignment(p.facing,dx,dz);
   const release=.24+.57*(1-skill)+turn*(.64-.3*skill);
