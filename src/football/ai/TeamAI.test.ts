@@ -955,3 +955,38 @@ it.each([-1,1])("recovers on the inside shoulder and protects the far post on fl
   expect(Math.abs(cover.z)).toBeLessThan(11);
   expect(cover.x).toBeLessThan(0);
 });
+
+describe("defending wide deliveries",()=>{
+  it.each([[1,1],[1,-1],[-1,1],[-1,-1]])("splits the near post, far post and late cutback at end %i flank %i",(dir,flank)=>{
+    const winger=make("wing",48*dir,15*flank,"RW");
+    const near=make("nine",45*dir,4*flank,"ST");
+    const far=make("far",43*dir,-6*flank,"LW");
+    const late=make("late",37*dir,1,"CAM");
+    const cb=make("centre",46*dir,2*flank,"CB","away");
+    const fb=make("back",44*dir,-10*flank,"LB","away");
+    const dm=make("screen",39*dir,-2,"DM","away");
+    const manual=make("manual",37*dir,1,"CM","away");
+    const team=[winger,near,far,late,cb,fb,dm,manual];
+    for(const q of team) {
+      q.attackSign=q.side==="home"?dir:-dir;
+      q.anchorZ=q.z;
+    }
+    winger.hasBall=true;
+    late.vx=-dir;
+    const b=Object.assign(new Ball(),{x:winger.x,z:winger.z,ownerId:winger.id});
+    updateTeamAI(team,"away",b,"home",1/60,new Set([manual.id]),{autoClosers:false});
+    expect(cb.trackedRunnerId).toBe(near.id);
+    expect(fb.trackedRunnerId).toBe(far.id);
+    expect(dm.trackedRunnerId).toBe(late.id);
+    expect(cb.desiredX*dir).toBeGreaterThan(near.x*dir);
+    expect(fb.desiredZ*flank).toBeGreaterThan(far.z*flank);
+    expect((dm.desiredZ-late.z)*flank).toBeGreaterThan(0);
+    expect(manual.speed).toBe(0);
+    winger.hasBall=false;
+    Object.assign(b,{ownerId:null,lastTouchId:winger.id,lastTouchSide:"home",y:4,vy:1,vz:-14*flank});
+    updateTeamAI(team,"away",b,null,1/60,new Set([manual.id]),{autoClosers:false,activeDelivery:true,
+      receiverId:far.id,fromZ:winger.z,offsideAtRelease:new Set([late.id])});
+    expect(team.every(q=>q.trackedRunnerId!==late.id)).toBe(true);
+    expect(manual.speed).toBe(0);
+  });
+});

@@ -572,3 +572,56 @@ export function pickUpRuns(marks:Map<Player,Player>, defenders:Player[], opponen
     if (marker) marks.set(marker,runner);
   }
 }
+
+/** Fill gaps left by the centre backs. At the byline a dangerous receiver
+ * often checks backwards or stops completely. Keep the far full-back on
+ * the weak side and let a midfielder screen the pull-back. */
+export function markBoxRunners(marks:Map<Player,Player>, available:Player[], opponents:Player[],
+    ball:Ball, line:number, fromZ:number, flight?:{receiverId:string;offside?:ReadonlySet<string>}) {
+  if (!available.length) return;
+  const dir=-available[0].attackSign;
+  const taken=new Set(marks.values());
+  const runners=opponents.filter(q=>canTrack(q) && !q.isGK && !q.hasBall && !taken.has(q) &&
+    (!flight || q.id!==ball.lastTouchId) && q.x*dir>31 && Math.abs(q.z)<13 &&
+    (flight ? !flight.offside?.has(q.id) : q.x*dir<=Math.max(line*dir,ball.x*dir)+.4));
+  const danger=(q:Player)=>q.x*dir-.4*Math.abs(q.z)+.42*q.vx*dir+(q.id===flight?.receiverId ? 12 : 0);
+  runners.sort((a,b)=>danger(b)-danger(a));
+  for (const q of runners) {
+    const far=q.z*fromZ<0 && Math.abs(q.z)>3;
+    const late=q.x*dir<40 && Math.abs(q.z)<9;
+    let best=13, marker:Player|undefined;
+    for (const p of available) {
+      if (!canTrack(p) || marks.has(p) || p.isGK) continue;
+      const wide=/^[LR]W?B$/.test(p.slot);
+      const mid=/DM|CM|^[LR]M$/.test(p.slot);
+      if (!wide && !mid && !p.slot.includes("CB")) continue;
+      if (wide && p.z*q.z<0 && Math.abs(q.z)>3) continue;
+      const read=runnerRead(p,q);
+      const gap=p.distTo(q.x+q.vx*read.lead,q.z+q.vz*read.lead);
+      const fit=late && mid ? 2.8 : far && wide ? 2.4 : 0;
+      const cost=gap+read.cost-fit;
+      if (cost<best) {best=cost;marker=p;}
+    }
+    if (marker) marks.set(marker,q);
+  }
+}
+
+/** Before release stay goal-side. As the pass comes across, step onto the
+ * passing line only if the hips and supporting foot can make the turn. */
+export function boxMarkTarget(p:Player,q:Player,ball:Ball,released:boolean) {
+  const dir=-p.attackSign;
+  const read=runnerRead(p,q);
+  const v=p.trackedRunnerId===q.id && p.runnerMotion ? p.runnerMotion : q;
+  const dx=ball.x-q.x,dz=ball.z-q.z,d=Math.max(.1,Math.hypot(dx,dz));
+  const speed=Math.hypot(ball.vx,ball.vz);
+  const closing=released && -(ball.vx*dx+ball.vz*dz)/d>1;
+  const alignment=(Math.sin(p.facing)*dx+Math.cos(p.facing)*dz)/d;
+  const agility=stat01(p.attrs.agility??p.attrs.pace);
+  const strain=clamp(.32*(1-alignment)+.23*(p.plant?.load??0)+.3*p.stumbleWeight,0,1);
+  const ready=read.confidence*(1-strain*(1-.55*agility));
+  const lead=closing ? Math.min(read.lead,d/Math.max(1,speed)) : read.lead;
+  const step=closing ? .35+ready*1.05 : .22+.45*ready;
+  const depth=closing ? 1.05-1.28*ready : 1.25-.5*ready;
+  return {x:q.x+dir*(clamp(dir*v.vx*lead,-1.5,2.6)+depth)+step*dx/d,
+    z:q.z+clamp(v.vz*lead,-2.6,2.6)+step*dz/d,ready};
+}

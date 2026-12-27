@@ -3466,6 +3466,66 @@ describe("watching a live fixture", () => {
     } finally { match.dispose(); }
   });
 
+  it.each([["home",1,60],["away",-1,30]] as const)(
+    "meets a descending open-play cross with the %s defence on flank %i at %i Hz",async(side,flank,hz)=>withSeededMathRandom(38,async()=>{
+      const m=await watchFixture();
+      try {
+        m.startPlay();
+        m.autoplay=true;
+        m.state=FootballState.AUTOPLAY;
+        m["clearOwner"]();
+        m["releaseDelivery"]();
+        const defenders=m[side], attackers=m[side==="home" ? "away":"home"];
+        const back=defenders.players.find(p=>p.slot.includes("CB"))!;
+        const wing=attackers.players[7], runner=attackers.players[9];
+        const dir=runner.attackSign;
+        for (const p of m.allPlayers()) if (!p.isGK) Object.assign(p,{x:0,vx:0,vz:0});
+        Object.assign(wing,{x:40*dir,z:19*flank});
+        Object.assign(runner,{x:42*dir,z:-5*flank});
+        Object.assign(back,{x:42*dir,z:3*flank,facing:flank===1 ? 0 : Math.PI,
+          attrs:{...back.attrs,heading:95,jumping:92,reactions:95,defensiveAwareness:95}});
+        Object.assign(m.ball,{x:42*dir,z:7*flank,y:3.4,vy:-2,vz:-13*flank,vx:0,
+          ownerId:null,lastTouchId:wing.id,lastTouchSide:wing.side,bounceAge:Infinity});
+        m["incomingAerial"]=true;
+        m.passTargetId=runner.id;
+        m.longPassLanding={x:runner.x,z:runner.z,cross:true,fromZ:wing.z};
+        for(let i=0;i<hz && m.ball.lastTouchId===wing.id;i++) m.update(1/hz,new InputIntent());
+        expect(m.ball.lastTouchId).toBe(back.id);
+        expect(m.ball.y).toBeGreaterThan(1.35);
+        expect(m.ball.vx*back.attackSign).toBeGreaterThan(0);
+        expect(m.passTargetId).toBeNull();
+      } finally {m.dispose();}
+    }));
+
+  it.each([["home",1,60],["away",-1,30]] as const)(
+    "cuts out a driven cutback with the %s defence on flank %i at %i Hz",async(side,flank,hz)=>withSeededMathRandom(38,async()=>{
+      const m=await watchFixture();
+      try {
+        m.startPlay();
+        m.autoplay=true;
+        m.state=FootballState.AUTOPLAY;
+        m["clearOwner"]();
+        m["releaseDelivery"]();
+        const defenders=m[side], attackers=m[side==="home" ? "away":"home"];
+        const back=defenders.players.find(p=>p.slot.includes("CB"))!;
+        const wing=attackers.players[7], runner=attackers.players[9];
+        const dir=runner.attackSign;
+        for (const p of m.allPlayers()) if (!p.isGK) Object.assign(p,{x:0,vx:0,vz:0});
+        Object.assign(wing,{x:48*dir,z:14*flank,facing:Math.atan2(-9*dir,-14*flank)});
+        Object.assign(runner,{x:39*dir,z:0,desiredX:39*dir,desiredZ:0});
+        Object.assign(back,{x:44*dir,z:5*flank,facing:Math.atan2(9*dir,14*flank),
+          attrs:{...back.attrs,defensiveAwareness:95,reactions:95,agility:90,defending:95}});
+        m.ball.reset(wing.x,wing.z);
+        m["takePossession"](wing);
+        wing.firstTouchTimer=0;
+        m["executePass"](wing,runner,Object.assign(new InputIntent(),{quickPass:-1,passHold:.55}),"short",{x:-.54*dir,z:-.84*flank});
+        expect(m.longPassLanding?.fromZ).toBe(wing.z);
+        for(let i=0;i<hz*2 && m.ball.lastTouchId===wing.id;i++) m.update(1/hz,new InputIntent());
+        expect(m.ball.lastTouchId).toBe(back.id);
+        expect(m.passTargetId).toBeNull();
+      } finally {m.dispose();}
+    }));
+
   it("opens the second ball to both sides after a defender heads away a targeted cross",async()=>{
     const m=await watchFixture();
     try {

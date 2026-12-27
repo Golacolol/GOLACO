@@ -19,6 +19,8 @@ import { attackingSupport } from "./AttackingAI";
 import {
   awareness01,
   assignCentreBacks,
+  boxMarkTarget,
+  markBoxRunners,
   pickUpRuns,
   observeRunner,
   runnerRead,
@@ -95,6 +97,8 @@ export function updateTeamAI(
     playStyle?: PlayStyleProfile;
     looseAge?: number;
     activeDelivery?: boolean;
+    /** Flank at release, independent of the intended landing point. */
+    fromZ?:number;
     incomingShot?: boolean;
     receiverId?: string | null;
     offsideAtRelease?: ReadonlySet<string>;
@@ -184,6 +188,9 @@ export function updateTeamAI(
     ? { receiverId: extras.receiverId, offside: extras.offsideAtRelease } : undefined;
   const towardsGoal = -attackSign;
   const receiver = flight && them.find(p => p.id === flight.receiverId);
+  const serviceZ=flight ? extras?.fromZ :
+    openDefence && liveCarrier && ball.x*towardsGoal>26 && Math.abs(ball.z)>9 ? ball.z : undefined;
+  const wideFlight=!!flight && serviceZ!==undefined;
   const liveLine = openDefence && (!looseBall || flight) ? offsideLineX(us, towardsGoal) : 0;
   const through = flight && receiver && ball.vx*towardsGoal > 6 && ball.y < 1.3 &&
     receiver.x*towardsGoal > 10 && (receiver.x-liveLine)*towardsGoal > -6 &&
@@ -191,14 +198,14 @@ export function updateTeamAI(
     !flight.offside?.has(flight.receiverId) && !forced.length;
   // Only break formation if someone can actually meet the pass before the receiver.
   const readable = flight && receiver && !forced.length && !flight.offside?.has(receiver.id) &&
-    ball.y<1.3 && Math.hypot(ball.vx,ball.vz)>.5;
+    (wideFlight || ball.y<1.3) && Math.hypot(ball.vx,ball.vz)>.5;
   const intercept = readable ? recoveryRun(us,ball,skipIds,extras?.previousPressingId,
     extras?.tuning?.ballFrictionMultiplier, extras?.windZ, extras?.tuning?.maxSpeedMultiplier,
-    {receiver,through:!!through}) : null;
+    {receiver,through:!!through,wide:wideFlight}) : null;
   if (intercept) closers = [intercept.player];
   // If the pass will beat us, keep the back line intact. One nearby
   // midfielder or forward can close the receiver's next touch instead.
-  const closeReceiver = readable && !intercept && !through && autoClosers
+  const closeReceiver = readable && !wideFlight && !intercept && !through && autoClosers
     ? us.filter(p=>!skipIds.has(p.id) && !p.isGK && !p.sentOff && !p.celebrating &&
         !p.sliding && !p.slideRecoverTimer && !p.prone && !p.kickTimer &&
         !p.slot.includes("CB") && !/^[LR]W?B$/.test(p.slot) && p.distTo(receiver.x,receiver.z)<8)
@@ -388,7 +395,11 @@ export function updateTeamAI(
     receiver && !flight?.offside?.has(receiver.id) && !forced.length ? receiver : undefined,
     skipIds,closerIds,dt);
   const marks = tracking ? assignCentreBacks(available, them, liveLine, ball, flight) : null;
-  if (marks) pickUpRuns(marks,us.filter(p=>!skipIds.has(p.id) && !closerIds.has(p.id)),them,liveLine,ball,flight);
+  if (marks) {
+    const freeMarkers=us.filter(p=>!skipIds.has(p.id) && !closerIds.has(p.id) && p!==goalCover && p!==marker);
+    if (serviceZ!==undefined) markBoxRunners(marks,freeMarkers,them,ball,liveLine,serviceZ,flight);
+    pickUpRuns(marks,freeMarkers,them,liveLine,ball,flight);
+  }
   for (const p of us) {
     const id=extras?.setPiece?.marks?.get(p.id)?.runnerId;
     const assigned=id && id!==deliveryMark?.id ? them.find(q=>q.id===id && !q.sentOff) : marks?.get(p);
@@ -607,7 +618,7 @@ export function updateTeamAI(
         });
         continue;
       }
-      const contest=!!recovery && (recovery.box || restartFlight || Math.hypot(ball.vx,ball.vz)>.85);
+      const contest=!!(intercept && wideFlight) || (!!recovery && (recovery.box || restartFlight || Math.hypot(ball.vx,ball.vz)>.85));
       const wait = distance < (chasing || contest ? .12 : .35);
       const readiness=contest ? looseBallRead(p,ball,extras?.looseAge??Infinity).ready : 0;
       if (recovery?.box && distance<4.5) {
@@ -1029,18 +1040,23 @@ export function updateTeamAI(
       line===legalDepth ? lineStep(them,attackSign,line) : 0) : null;
     if (timedRun) target=timedRun;
     const mark = marks?.get(p);
-    if (mark) {
+    const boxMark=mark && serviceZ!==undefined && mark.x*towardsGoal>31 && Math.abs(mark.z)<13
+      ? boxMarkTarget(p,mark,ball,wideFlight) : undefined;
+    if (boxMark) {
+      target.x=boxMark.x;
+      target.z=boxMark.z;
+    } else if (mark) {
       const track = trackForward(p, mark, ball, liveLine, !!flight);
       const weight = flight || mark.vx*towardsGoal > 2 ? .9 + .09*aw : .63 + .28*aw;
       target.x += (track.x - target.x) * weight;
       target.z += (track.z - target.z) * weight;
     }
-    if (p === coverBack && stepped) {
+    if (!boxMark && p === coverBack && stepped) {
       const depth = Math.max(stepped.x*towardsGoal + 3, liveLine*towardsGoal - 1);
       target.x = towardsGoal*Math.max(depth, target.x*towardsGoal);
       target.z += (clamp(stepped.z*.4,-7,7)-target.z)*.65;
     }
-    if (p === screen) {
+    if (!boxMark && p === screen) {
       const depth = Math.min(ball.x*towardsGoal+7, HALF_LENGTH-12);
       target.x += (towardsGoal*depth-target.x)*transition;
       target.z += (ball.z*.55-target.z)*transition;
@@ -1056,7 +1072,7 @@ export function updateTeamAI(
         target.z+=(lane.z-target.z)*pull;
       }
     }
-    const lineMove = lineMoves?.get(p);
+    const lineMove = boxMark ? undefined : lineMoves?.get(p);
     if (lineMove) {
       target.x += (lineMove.x-target.x)*lineMove.weight;
       if (lineMove.z!=null) target.z += (lineMove.z-target.z)*lineMove.weight;
@@ -1108,7 +1124,7 @@ export function updateTeamAI(
     const dx = target.x - p.x;
     const dz = target.z - p.z;
     const dist = Math.hypot(dx, dz);
-    if (dist < (outletRun ? .32 : .85) && !(p.hasBall && (p.switchTarget || p.wingMove?.opening))) {
+    if (dist < (boxMark ? .22 : outletRun ? .32 : .85) && !(p.hasBall && (p.switchTarget || p.wingMove?.opening))) {
       if (p.hasBall) {
         // Soft carry — unit direction so movePlayer keeps intent (not a micro-delta stop).
         const cutIn = Math.abs(p.z) > 12 ? -Math.sign(p.z) * 0.45 : 0;
@@ -1162,7 +1178,7 @@ export function updateTeamAI(
     const wantSprint =
       (energyOk &&
         (((run || boxRun || breakForward || thirdRun || joining) && dist > 4 && (target.x - p.x) * attackSign > 0) ||
-          (showing && dist>9-4*offer.read) || urgent || (recovering && dist > 3) || (mark && dist > 4.5) ||
+          (boxMark && dist>3.8-1.4*boxMark.ready) || (showing && dist>9-4*offer.read) || urgent || (recovering && dist > 3) || (mark && dist > 4.5) ||
           (far && defending) ||
           wideDrop ||
           (p.hasBall && dist > 14) ||
@@ -1181,7 +1197,7 @@ export function updateTeamAI(
     // A player still tracking back needs to check, plant and reverse first.
     const redirect=outletRun || (threat && !p.hasBall && (defending ? -1 : 1)*dx*attackSign>1)
       ? transitionRead(p,ball,age,defending,target) : undefined;
-    const launch=lineMove?.drive ?? burst?.drive ?? (redirect?.drive ?? 1);
+    const launch=boxMark ? .45+.55*boxMark.ready : lineMove?.drive ?? burst?.drive ?? (redirect?.drive ?? 1);
     const gathering=run && (p.supportRun?.delay??0)>0;
     const opening = p.hasBall && (p.switchTarget ?? p.wingMove?.opening);
     const preparing = opening || timedRun?.checking || (boxLane && !boxRun) || gathering || launch<.35;

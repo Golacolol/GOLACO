@@ -308,7 +308,7 @@ export class Match {
   autoplay: boolean;
   shotTarget: { x: number; y: number } | null = null;
   passTargetId: string | null = null;
-  longPassLanding: { x: number; z: number; cross?: boolean } | null = null;
+  longPassLanding: { x: number; z: number; cross?: boolean; fromZ?:number } | null = null;
   passVector: { x: number; z: number } | null = null;
   shootCharge = 0;
   private passCharge = 0;
@@ -1618,6 +1618,7 @@ export class Match {
       grip: this.env.playerGripMultiplier,
       kickOff: aiKickOff, looseAge:this.looseAge, activeDelivery, incomingShot: this.incomingShot, windZ: this.env.windZ,
       receiverId: !this.incomingShot ? this.passTargetId : null,
+      fromZ:this.longPassLanding?.fromZ,
       offsideAtRelease: this.offsidePassIds,
       combination: this.combination,
       keeperHold: !!this.possessing?.isGK,
@@ -1639,6 +1640,7 @@ export class Match {
       grip: this.env.playerGripMultiplier,
       kickOff: aiKickOff, looseAge:this.looseAge, activeDelivery, incomingShot: this.incomingShot, windZ: this.env.windZ,
       receiverId: !this.incomingShot ? this.passTargetId : null,
+      fromZ:this.longPassLanding?.fromZ,
       offsideAtRelease: this.offsidePassIds,
       combination: this.combination,
       keeperHold: !!this.possessing?.isGK,
@@ -4413,7 +4415,9 @@ export class Match {
       (target.x-passer.x)*passer.attackSign > 1 && delivery !== "cross"
       ? {x:passer.x, z:passer.z, remaining:2.25} : null;
     passer.giveAndGoTimer = this.combination ? RUN_WINDOW : returnDist >= 10 ? 1.55 : 0.35;
-    this.longPassLanding = cross ? {x:destX,z:destZ,cross:true} : {x:destX,z:destZ};
+    this.longPassLanding = {x:destX,z:destZ};
+    if (cross) this.longPassLanding.cross=true;
+    if (cross || cutback) this.longPassLanding.fromZ=passer.z;
     this.passVector = normalize2(kick.vx, kick.vz);
     // Keep the receiver moving through a led return instead of checking back to feet.
     // Square returns still need a side-foot collection. Through-ball reception

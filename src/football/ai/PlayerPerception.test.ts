@@ -19,7 +19,7 @@ import { reactionDelay, readPlay, scanReception, tendencies } from "./PlayerPerc
 import { updateTeamAI } from "./TeamAI";
 import { interceptCandidate } from "./PassingAI";
 import { recoveryRun } from "./LooseBall";
-import { assignCentreBacks, markingStance, trackForward, observeRunner, pickUpRuns } from "./DefensiveAI";
+import { assignCentreBacks, boxMarkTarget, markingStance, trackForward, observeRunner, pickUpRuns } from "./DefensiveAI";
 
 function player(id:string,x:number,z:number,skill=70,slot="CM",side:"home"|"away"="home") {
   const p = new Player({id,name:id,displayName:id,shirtNumber:8,position:"CM",slot,side,overall:70,
@@ -696,4 +696,39 @@ it.each([30,60])("lands the three aerial styles at distinct heights and times at
   }
   expect(flights.get("whipped")!).toBeLessThan(flights.get("clipped")!);
   expect(flights.get("clipped")!).toBeLessThan(flights.get("floated")!);
+});
+
+it("steps into a cutback earlier when balanced and facing the delivery",()=>{
+  const runner=player("late",39,0,90,"CM");
+  const b=Object.assign(new Ball(),{x:45,z:9,vx:-9,vz:-14});
+  const back=player("marker",40,-1,96,"DM","away");
+  back.facing=Math.atan2(6,9);
+  const open=boxMarkTarget(back,runner,b,true);
+  expect(open.z).toBeGreaterThan(boxMarkTarget(back,runner,b,false).z);
+  back.facing+=Math.PI;
+  const turned=boxMarkTarget(back,runner,b,true);
+  expect(turned.z).toBeLessThan(open.z);
+  back.facing-=Math.PI;
+  back.attrs.defensiveAwareness=back.attrs.reactions=back.attrs.concentration=36;
+  expect(boxMarkTarget(back,runner,b,true).ready).toBeLessThan(open.ready);
+  b.vx=9;
+  b.vz=14;
+  expect(boxMarkTarget(back,runner,b,true)).toEqual(boxMarkTarget(back,runner,b,false));
+});
+
+it("reads a reachable descending cross before the bounce without sending a grounded or manual marker",()=>{
+  const runner=player("nine",44,-4,80,"ST");
+  const back=player("cb",44,3,95,"CB","away");
+  back.facing=0;
+  const b=Object.assign(new Ball(),{x:44,z:7,y:3.4,vy:-2,vz:-13});
+  const read=(wide:boolean,skip=new Set<string>())=>recoveryRun([back],b,skip,null,1,0,1,{receiver:runner,through:false,wide});
+  const contact=read(true)!;
+  expect(contact.player).toBe(back);
+  expect(contact.z).toBeGreaterThan(1);
+  const ground=read(false)!;
+  expect(contact.z).toBeGreaterThan(ground.z+.5);
+  expect(contact.score).toBeLessThan(ground.score);
+  expect(read(true,new Set([back.id]))).toBeNull();
+  back.headerCooldown=.6;
+  expect(read(true)!.z).toBeCloseTo(ground.z);
 });
