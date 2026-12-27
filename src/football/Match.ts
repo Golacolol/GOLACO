@@ -1732,6 +1732,12 @@ export class Match {
       !this.offsidePassIds.has(this.throughRunner.id) && !this.setPieceDelivery
       ? {runnerId:this.throughRunner.id, friction:this.tuning.ballFrictionMultiplier, windZ:this.env.windZ}
       : undefined;
+    // A ricochet is still a save opportunity for the defending keeper.
+    // Keep the loose-ball contest and the real last touch for restarts.
+    const deflected=this.blockedShot && this.liveRebound() && !this.possessing
+      ? this.ball.lastTouchSide : null;
+    const threatened=deflected ? this[deflected].gk() : undefined;
+    const redirect=threatened && goalThreat(this.ball,threatened.ownGoalX(),threatened.attackSign);
     const homeSave = receivingKeeper === this.home.gk() ? null : updateGoalkeeper(this.home.gk(), this.ball, dt, this.tuning.keeperReactionMultiplier, {
       ...gkOpts.home,
       sweepPass:this.ball.lastTouchSide==="away" ? sweepPass : undefined,
@@ -1744,7 +1750,7 @@ export class Match {
       exposed: exposed(this.home.gk()),
       corner: this.setPieceDelivery?.kind==="CORNER" && this.setPieceDelivery.takingSide==="away",
       traffic: boxTraffic("home"),
-      incomingShot: this.incomingShot,
+      incomingShot: this.incomingShot || (!!redirect && deflected==="home"),
       diveReachMul: this.tuning.keeperDiveReachMultiplier,
       holdBiasMul: this.tuning.keeperHoldBiasMultiplier,
     });
@@ -1760,7 +1766,7 @@ export class Match {
       exposed: exposed(this.away.gk()),
       corner: this.setPieceDelivery?.kind==="CORNER" && this.setPieceDelivery.takingSide==="home",
       traffic: boxTraffic("away"),
-      incomingShot: this.incomingShot,
+      incomingShot: this.incomingShot || (!!redirect && deflected==="away"),
       diveReachMul: this.tuning.keeperDiveReachMultiplier,
       holdBiasMul: this.tuning.keeperHoldBiasMultiplier,
     });
@@ -4103,6 +4109,16 @@ export class Match {
           if (passingLaneQuality(passer,goalX,aim*3.15,this.opponentsOf(passer),.3)>.52)
             fakeBase.aimX=aim;
         }
+        // A prepared forward can slide the ball low beyond a moving
+        // keeper instead of lifting a rushed finish into the body.
+        if (finish==="snap" && gk && !gk.keeperGrounded && distGoal<12 &&
+            Math.abs(fakeBase.aimX)>.52 && poise>.48 && this.pressure<.65 &&
+            (Math.abs(gk.vz)>1 || gkClose)) {
+          const gap=(gk.x-this.ball.x)/(goalX-this.ball.x || 1);
+          const line=this.ball.z+(fakeBase.aimX*3.15-this.ball.z)*gap;
+          if (gap>0 && gap<1 && Math.abs(line-gk.z-gk.vz*.13)>.82)
+            finish="place";
+        }
         if (finish && finish!=="normal") {
           fakeBase.aimY=finish==="lift" ? .42 : finish==="drive" ? -.45 : finish==="place" ? -.72 : -.6;
         }
@@ -5493,6 +5509,8 @@ export class Match {
         this.ball.lastTouchSide = blocker.side;
         this.releaseDelivery();
         this.blockedShot={id:blocker.id,time:this.time};
+        this.looseTouch=blocker.id;
+        this.looseAge=0;
         this.stats.turnovers += 1;
       }
       return;

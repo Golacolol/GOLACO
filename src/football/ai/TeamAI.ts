@@ -344,7 +344,10 @@ export function updateTeamAI(
     }
   } else if (recovery && (recovery.box || ball.parriedBy || ball.y>.75 || Math.abs(ball.vy)>1.8 ||
       (ball.bounceAge<.35 && Math.hypot(ball.vx,ball.vz)>3))) {
-    let best=9;
+    // Keep a runner inside a wide spill for a cutback, leaving
+    // the nearest player to contest the actual rebound.
+    const followInside=recovery.box && recovery.x*attackSign>0 && Math.abs(recovery.z)>4;
+    let best=followInside ? 12 : 9;
     for (const q of us) {
       if (!canCover(q) || q===recovery.player || q===goalCover || q===marker || q.getUpTimer ||
           q.kickTimer || q.ballControlLockout || q.distTo(recovery.x,recovery.z)>12) continue;
@@ -357,8 +360,8 @@ export function updateTeamAI(
       if (recovery.box && Math.hypot(recovery.vx,recovery.vz)>.85) {
         const attacking=recovery.x*attackSign>0;
         const across=recovery.vz*.55;
-        const lateral=Math.abs(across)>1.5 ? Math.sign(across) :
-          attacking && Math.abs(recovery.z)>4 ? -Math.sign(recovery.z) : flank;
+        const lateral=followInside ? -Math.sign(recovery.z) :
+          Math.abs(across)>1.5 ? Math.sign(across) : flank;
         const depth=attacking ? clamp(recovery.vx*attackSign*.5-1.6,-4,2) : -2.6;
         spot=pitchClamp(recovery.x+attackSign*depth,
           recovery.z+lateral*(attacking ? 3.35 : 2.5),.65);
@@ -444,7 +447,7 @@ export function updateTeamAI(
   const stepped = tracking && closers.find(p => p.slot.includes("CB"));
   const coverBack = stepped && available.filter(p => !marks?.has(p))
     .sort((a,b) => a.distTo(stepped.x,stepped.z) - b.distTo(stepped.x,stepped.z))[0];
-  const transition = openDefence && (counterPress || changing || readable) ? clamp(1-age/2.4,0,1) : 0;
+  const transition = openDefence && (counterPress || changing || readable) ? clamp(1-age/(highLoss && hunter ? pressWindow : 2.4),0,1) : 0;
   const screen = transition && us.filter(p => !marks?.has(p) && !skipIds.has(p.id) && !closerIds.has(p.id) &&
     !p.sentOff && !p.sliding && !p.celebrating && p.slideRecoverTimer <= 0 &&
     ["DM","CM"].includes(classifyFootballRole(p)))

@@ -472,6 +472,18 @@ describe("goalkeeper distribution", () => {
     expect(updateGoalkeeper(keeper, ball, 0.016)).toBeNull();
   });
 
+  it.each(["home","away"] as const)("distinguishes a %s deflection from a deliberate back-pass",side=>{
+    const run=(incomingShot:boolean)=>{
+      const k=gk(side,{gkHandling:91,gkReflexes:90});
+      k.x=k.ownGoalX()+8*k.attackSign;
+      const b=Object.assign(new Ball(),{x:k.x+.45*k.attackSign,z:.08,y:.9,
+        vx:-9*k.attackSign,vy:0,vz:0,lastTouchSide:side,lastTouchId:"cb"});
+      return updateGoalkeeper(k,b,1/60,1,{incomingShot});
+    };
+    expect(run(false)).toBeNull();
+    expect(run(true)).toBe("hold");
+  });
+
   it("parries strong shots instead of catching them", () => {
     expect(keeperSaveKind(18, 0.78, true, 1.0)).toBe("parry");
     expect(keeperSaveKind(16, 0.78, false, 1.2)).toBe("parry");
@@ -2026,6 +2038,19 @@ it("deflects a diving save clear when a striker is following in",()=>{
   const b=Object.assign(new Ball(),{x:k.x+.38,z:.5,y:1.1,vx:-19});
   parryBall(k,b,1.5,false,[outfield("nine","away",k.x+2,0,"ST")]);
   expect(Math.abs(b.vz)).toBeGreaterThan(6);
+});
+
+it.each(["home","away"] as const)("scoops a clean low shot but spills a late bounce for %s",side=>{
+  const contact=(handling:number,bounceAge=Infinity)=>{
+    const k=gk(side,{gkHandling:handling,gkDiving:85});
+    k.keeperReadTime=.38;
+    const b=Object.assign(new Ball(),{x:k.x+.42*k.attackSign,z:.16,y:.28,
+      vx:-19*k.attackSign,bounceAge,lastTouchId:"forward"});
+    return updateGoalkeeper(k,b,1/60,1,{incomingShot:true,holdBiasMul:.94});
+  };
+  expect(contact(88)).toBe("hold");
+  expect(contact(58)).toBe("parry");
+  expect(contact(88,.02)).toBe("parry");
 });
 
 it.each(["home","away"] as const)("separates a supported catch from a skid and a stretched drive for %s",side=>{

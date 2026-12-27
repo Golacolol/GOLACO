@@ -16,6 +16,22 @@ const weak: PlayerAttributes = {
 };
 
 describe("shot contest", () => {
+  it.each([-1,1])("preserves flight on a nick but turns a solid block back (%i)",dir=>{
+    const def=new Player({id:"cb",name:"CB",displayName:"CB",shirtNumber:4,
+      position:"CB",slot:"CB",side:dir===1?"away":"home",attrs:striker,overall:78});
+    const hit=(solidity:number)=>{
+      const b=Object.assign(new Ball(),{x:def.x,z:def.z+.3,vx:dir*22,vz:0,vy:-4,spinY:.8});
+      ricochetOffDefender(b,def,dir===1?"home":"away",{solidity});
+      return b;
+    };
+    const nick=hit(.05), block=hit(.9);
+    expect(nick.vx*dir).toBeGreaterThan(17);
+    expect(nick.vz).toBeGreaterThan(0);
+    expect(nick.vy).toBeLessThan(0);
+    expect(block.vx*dir).toBeLessThan(0);
+    expect(block.spinY).toBeLessThan(nick.spinY);
+  });
+
   it("gives a real chance of ricochet when defenders swarm", () => {
     expect(crowdRicochetChance(0, 0.2)).toBe(0);
     expect(crowdRicochetChance(2, 0.6)).toBeGreaterThan(0.4);

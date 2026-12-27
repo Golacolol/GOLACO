@@ -29,14 +29,19 @@ export function ricochetOffDefender(
   if (opts?.solidity !== undefined) {
     // Resolve at the actual contact point. A glancing touch retains forward
     // pace, while a square block takes the sting out and sends it back.
-    const solid = opts.solidity;
+    const solid = clamp(opts.solidity,0,1);
     const offset = (ball.z-defender.z)*ball.vx-(ball.x-defender.x)*ball.vz;
     const side = Math.sign(offset || defender.z*attackDir || 1);
-    const along = .78-1.24*solid, across = side*(.22+.25*(1-solid));
+    // A thin nick keeps more of the shot's direction and vertical
+    // momentum. A planted block knocks it back into the scramble.
+    const nick=clamp(1-solid/.36,0,1);
+    const along = .78-1.24*solid+.14*nick, across = side*(.22+.25*(1-solid)-.28*nick);
     const vx = ball.vx;
     ball.vx = vx*along-ball.vz*across;
     ball.vz = ball.vz*along+vx*across;
-    ball.vy = .55+power*.085*(1-solid);
+    ball.vy = (.55+power*.085*(1-solid))*(1-.65*nick)+ball.vy*.65*nick;
+    ball.spinX*=.2+.65*nick;
+    ball.spinY*=.16+.6*nick;
     ball.ownerId = null;
     return;
   }

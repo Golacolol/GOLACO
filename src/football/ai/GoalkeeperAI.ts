@@ -1386,7 +1386,7 @@ export function updateGoalkeeper(
   const teammateTouch = !!ball.lastTouchId && ball.lastTouchId !== gk.id && ball.lastTouchSide === gk.side;
   // Back-passes / teammate releases outside the six: leave them for the feet.
   // Inside the six the keeper may smother a bobble.
-  if (teammateTouch && !inSix) return null;
+  if (teammateTouch && !inSix && !opts?.incomingShot) return null;
 
   const diveReach = keeperDiveReach(diving, reflexes, opts?.diveReachMul ?? 1);
   // Soft box gather only for truly slow bobbles — mid-pace rolls need a real close / dive.
@@ -1566,10 +1566,17 @@ export function updateGoalkeeper(
     strain<.2 && (gk.shotStance?.screen??0)<.08 && speed<13+10*handling &&
     (extension<.1 || lateral*gk.diveDirZ>=-.12);
   const absorption=pocket ? clamp((handling-.62)/.23,0,1)*(1-strain)*(.75+.25*reflexes) : 0;
+  // A balanced keeper can close both hands over a low, straight
+  // shot. Skids, screened strikes and shots across the body stay live.
+  const basket=tracking && !wrongFoot && !gk.getUpTimer && forward>0 &&
+    ball.y<.75 && absLat<.84 && speed<14+9*handling
+    ? clamp((handling-.44)/.36,0,1)*clamp((.8-acrossFlight)/.4,0,1)
+      *clamp(1-2*strain-bounce-late-vertical*.35-(stance?.screen??0)*3,0,1)
+      *(1-extension*.42) : 0;
   const kind = forceHold
     ? "hold"
-    : keeperSaveKind(speed+difficulty-2.7*absorption, handling, inSix,
-        Math.max(0,handleDist-Math.max(.42*shoulder*handling,.45*absorption)), {
+    : keeperSaveKind(speed+difficulty-2.7*absorption-5*basket, handling, inSix,
+        Math.max(0,handleDist-Math.max(.42*shoulder*handling,.45*absorption,.3*basket)), {
         reflexes,
         diving,
         ballY: ball.y,
