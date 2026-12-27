@@ -311,6 +311,10 @@ export class Stadium {
       const mayflower = record.id === "home_park" && rot === 0;
       const side=rot===Math.PI?"north":rot===0?"south":rot>0?"east":"west";
       const spec=profiles[record.id]?.[side];
+      if(record.id==="san_siro"){
+        const sector={north:0xb52c35,south:0xef7926,west:0x1959ab,east:0x16805a}[side];
+        seatColor=new THREE.MeshStandardMaterial({color:sector,roughness:.65});
+      }
       const rowDepth = opts?.rowDepth ?? (spec ? .9 : .92);
       const rowRise = opts?.rowRise ?? (spec ? .62 : .58);
       if(spec){
@@ -338,6 +342,18 @@ export class Stadium {
         back.position.set(0, backH / 2, rows * rowDepth + 1.4 + (mayflower?extra:0));
         back.castShadow = true;
         g.add(back);
+        // Return the exposed end of a third deck into the shallower corner.
+        const milanEnd=record.id==="san_siro" && (side==="east" || side==="west");
+        const turinSide=record.id==="stadio_delle_alpi" && (side==="north" || side==="south");
+        if(spec && (milanEnd || turinSide)){
+          const start=spec.breaks[1]*rowDepth;
+          const length=spec.depth+2.5-start;
+          for(const sign of milanEnd?[side==="east"?-1:1]:[-1,1]){
+            const panel=new THREE.Mesh(new THREE.BoxGeometry(.55,backH,length),wall);
+            panel.position.set(sign*(w/2-.3),backH/2,start+length/2);
+            g.add(panel);
+          }
+        }
         const concourse = new THREE.Mesh(new THREE.BoxGeometry(w + 1.6, 2.2, 4.2), wall);
         concourse.position.set(0, 3.4, rows * rowDepth + 4.2);
         g.add(concourse);
@@ -351,6 +367,9 @@ export class Stadium {
         if (record.id !== "home_park") {
           g.add(fascia);
           const ends:Record<string,[string,string]>={
+            san_siro:["CURVA SUD","CURVA NORD"],
+            stadio_olimpico:["CURVA SUD","CURVA NORD"],
+            stadio_delle_alpi:["CURVA SCIREA","CURVA MARATONA"],
             anfield:["THE KOP","ANFIELD ROAD END"],
             old_trafford:["STRETFORD END","EAST STAND"],
           };
@@ -381,7 +400,8 @@ export class Stadium {
         this.signs.push(motto);
         g.add(motto);
       }
-      dressStand(g, record, w, rows, rowDepth, rowRise, rot, this.club, !opts?.omitRoof);
+      dressStand(g, record, w, rows, rowDepth, rowRise, rot,
+        record.id==="san_siro" ? (seatColor as THREE.MeshStandardMaterial).color : this.club, !opts?.omitRoof);
       g.position.set(x, 0, z);
       g.rotation.y = rot;
       this.group.add(g);
@@ -491,7 +511,8 @@ export class Stadium {
       steel: THREE.MeshStandardMaterial;
     },
   ): void {
-    const cladding = new THREE.MeshStandardMaterial({ color: 0x1a2228, roughness: 0.48, metalness: 0.22 });
+    const concrete=record.id==="san_siro" || record.id==="stadio_olimpico" || record.id==="stadio_delle_alpi";
+    const cladding = new THREE.MeshStandardMaterial({ color: concrete?0x939793:0x1a2228, roughness: 0.48, metalness: 0.22 });
     const roofMetal = new THREE.MeshStandardMaterial({ color: 0x99aab4, roughness: 0.62, metalness: 0.16 });
     const venueSeats:Record<string,number> = {wembley:0xbc2635,stadio_olimpico:0x407ab3,san_siro:0xd36c31,
       anfield:0xb20d28,old_trafford:0xd31e29,stadio_delle_alpi:0x497c99,old_wembley:0x376591};
@@ -527,6 +548,9 @@ export class Stadium {
 
     const cornerMats = { seat: premiumSeat, aisle: whiteAcc, cladding, roof: roofMetal, fascia: goldTrim };
     for(const corner of bowlCorners(bowl)){
+      if(record.id==="san_siro"){
+        cornerMats.seat=new THREE.MeshStandardMaterial({color:corner.cx<0?0x1959ab:0x16805a});
+      }
       this.buildDeluxeCornerArc(corner.cx,corner.cz,corner.a0,corner.a1,corner.rows,R,
         corner.rowDepth,corner.rowRise,cornerMats,!bowl && corner.cz>0,corner.tierLift);
     }

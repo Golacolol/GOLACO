@@ -14,7 +14,30 @@ function ground(north:Stand,south:Stand,west:Stand,east:Stand,open=false){
 }
 export type Bowl=Record<StandSide,Stand>&{open:boolean};
 const s=stand;
+const marassi=ground(s(11,8,6),s(11,8,6),s(11,12),s(11,12));
 export const profiles:Partial<Record<string,Bowl>>={
+  // Italy. The two Genoa records share the same ground.
+  san_siro:ground(s(14,12,10),s(14,12),s(14,12,10),s(14,12,10)),
+  stadio_olimpico:ground(s(31),s(31),s(29),s(29)),
+  stadio_delle_alpi:ground(s(12,10,9),s(12,10,9),s(12,10),s(12,10)),
+  luigi_ferraris:marassi,
+  stadio_luigi_ferraris:marassi,
+  juventus_stadium:ground(s(15,13),s(15,13),s(15,13),s(15,13)),
+  stadio_san_paolo:ground(s(12,18),s(12,18),s(12,18),s(12,18)),
+  stadio_tardini:ground(s(18),s(11,7),s(15),s(14)),
+  stadio_artemio_franchi:ground(s(23),s(22),s(19),s(19)),
+  brianteo:ground(s(15),s(14),s(12),s(12)),
+  gewiss_stadium:ground(s(12,8),s(17),s(20),s(20)),
+  renato_dall_ara:ground(s(22),s(21),s(19),s(19)),
+  unica_stadium:ground(s(14),s(13),s(12),s(12)),
+  giuseppe_sinigaglia:ground(s(13),s(11),s(10),s(8)),
+  benito_stirpe:ground(s(16),s(15),s(14),s(14)),
+  olimpico_grande_torino:ground(s(11,8,5),s(11,8,5),s(11,8,5),s(11,8,5)),
+  via_del_mare:ground(s(12,11),s(12,11),s(12,11),s(12,11)),
+  mapi_stadium:ground(s(18),s(17),s(15),s(15)),
+  friuli:ground(s(12,10),s(17),s(17),s(17)),
+  pier_luigi_penzo:ground(s(12),s(9),s(11),s(8)),
+
   // Spain. Use the completed Camp Nou design and the modern Bernabéu.
   camp_nou:ground(s(15,14,12),s(15,14,12),s(15,14,12),s(15,14,12)),
   santiago_bernabeu:ground(s(14,10,8,6),s(14,10,8,6),s(14,10,8,6),s(14,10,8,6)),

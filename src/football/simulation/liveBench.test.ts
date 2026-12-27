@@ -108,6 +108,8 @@ describe("60 Hz match regression", () => {
     ["home_park","Lyndhurst / Barn Park"],["kirklees_stadium","Ground corner: bank"],
     ["st_james_park","Milburn – Leazes roof link"],["turf_moor","Ground corner: boxes"],
     ["st_marys","Ground corner: bowl"],["anfield","THE KOP"],["brisbane_road","Ground corner: flats"],
+    ["san_siro","San Siro red roof truss"],["stadio_olimpico","Olimpico tension canopy"],
+    ["stadio_delle_alpi","Delle Alpi suspended roof"],
     ["camp_nou","Camp Nou balconies"],["santiago_bernabeu","Bernabéu video ring"],
   ])("shares venue geometry across Flickball, Foosball and Soccer at %s",async (id,feature)=>{
       const save=new SaveManager(),db=await GameDatabase.load(save);
@@ -925,6 +927,18 @@ describe("watching a live fixture", () => {
               s.mesh.userData.sides[0]===side).flatMap(s=>s.fans);
             const top=bowl[side].rows-1;
             expect(Math.max(...fans.map(f=>f.y))).toBeCloseTo(2.05+top*.62+bowl[side].lift(top));
+          }
+          if(id==="san_siro"){
+            expect(stadium.group.getObjectsByProperty("name","San Siro spiral tower")).toHaveLength(11);
+            expect(bowl.south.breaks).toHaveLength(1);
+            for(const stand of [bowl.north,bowl.east,bowl.west]){
+              expect(stand.breaks).toHaveLength(2);
+              expect(stand.roof).toBeGreaterThan(bowl.south.roof);
+            }
+          }
+          if(id==="stadio_delle_alpi"){
+            expect(bowl.north.roof).toBeGreaterThan(bowl.west.roof);
+            expect(bowl.south.roof).toBeGreaterThan(bowl.east.roof);
           }
           if(id==="st_james_park"){
             expect(bowl.north.roof).toBe(bowl.west.roof);

@@ -64,31 +64,68 @@ export function venueArchitecture(id:string,deluxe=true):Feature[] {
   }
 
   if(id==="san_siro") {
-    for(const x of [-70,70]) for(const z of [-53,53]) {
-      section("San Siro spiral tower",[x>0?"east":"west",z>0?"south":"north"],(add,beam)=>{
-        add(new THREE.CylinderGeometry(5.2,5.35,32,32).translate(x,16,z),0x92938d);
-        for(let i=0;i<144;i++){
+    const bowl=profiles[id]!;
+    const lower=bowl.north.roof+1.4, upper=lower+5;
+    // Corner towers carry the lattice. The other seven serve the third ring.
+    function tower(x:number,z:number,sides:StandSide[],corner=false){
+      section("San Siro spiral tower",sides,(add,beam)=>{
+        const h=corner?lower:bowl.north.roof-2;
+        const r=corner?5.2:3.8;
+        add(new THREE.CylinderGeometry(r,r+.15,h,32).translate(x,h/2,z),0x92938d);
+        const steps=corner?144:120;
+        for(let i=0;i<steps;i++){
           const t=i*Math.PI/12;
-          add(new THREE.BoxGeometry(1.85,.42,1.55).rotateY(-t)
-            .translate(x+5.55*Math.cos(t),1+i*.205,z+5.55*Math.sin(t)),0xc9c6bc);
+          add(new THREE.BoxGeometry(1.55,.42,(r+.6)*.29).rotateY(-t)
+            .translate(x+(r+.55)*Math.cos(t),1+i*(h-2)/steps,z+(r+.55)*Math.sin(t)),0xd5d1c6);
         }
-        beam(new V(x,31,z),new V(x,35,z),2.9,red);
+        if(corner){
+          beam(new V(x,lower,z),new V(x,upper,z),2.9,red);
+          // Bridge the access ramps to both concourses at the shorter orange end.
+          const angle=Math.atan2(z,x);
+          for(const height of [10,19]){
+            add(new THREE.BoxGeometry(14,.8,4).rotateY(-angle)
+              .translate(x-8*Math.cos(angle),height,z-8*Math.sin(angle)),0xc0c1bc);
+          }
+          const sx=Math.sign(x), sz=Math.sign(z);
+          for(let i=0;i<7;i++){
+            const px=sx*(56+i*4.5);
+            add(new THREE.BoxGeometry(4.48,.26,29).translate(px,lower-.65,sz*53),i%2?0x97acb4:0xb9cbd0);
+            beam(new V(px,lower-.4,sz*39),new V(px,lower-.4,sz*67),.18,steel);
+          }
+        }
       });
     }
+    for(const x of [-86,86]) for(const z of [-67,67])
+      tower(x,z,[x>0?"east":"west",z>0?"south":"north"],true);
+    for(const x of [-36,0,36]) tower(x,-81,["north"]);
+    for(const x of [-99,99]) for(const z of [-16,16]) tower(x,z,[x>0?"east":"west"]);
     for(const side of ["north","south","east","west"] as const) {
       section("San Siro red roof truss",[side],(add,beam)=>{
         const end=side==="east" || side==="west";
         const sign=side==="east" || side==="south" ? 1 : -1;
-        const span=end?65:84;
-        const at=(t:number,y:number)=>end?new V(sign*70,y,t):new V(t,y,sign*53);
-        for(const y of [30,35]){
+        const span=end?74:94;
+        const at=(t:number,y:number)=>end?new V(sign*86,y,t):new V(t,y,sign*67);
+        // Continuous external walkways link the towers behind the seating.
+        const reach=end?34:52.5;
+        const back=(end?62.7:44.2)+bowl[side].depth+3.2;
+        for(const y of [10,19,...(side==="south"?[]:[28])]){
+          const p=end?new V(sign*back,y,0):new V(0,y,sign*back);
+          add(new THREE.BoxGeometry(end?3:2*reach,1.1,end?2*reach:3).translate(p.x,y,p.z),0xd2d1c9);
+          add(new THREE.BoxGeometry(end?2.6:2*reach,1.7,end?2*reach:2.6).translate(p.x,y-1.4,p.z),0x4a5458);
+        }
+        for(const y of [lower,upper]){
           const p=at(0,y);
           add(new THREE.BoxGeometry(end?2:span*2,1,end?span*2:2).translate(p.x,y,p.z),red);
         }
         for(let i=0;i<24;i++){
           const t=span*(i/12-1);
-          beam(at(t,i%2?35:30),at(t+span/12,i%2?30:35),.48,red);
-          if(!(i%3)) beam(at(t,30),at(t,side==="north"?22:side==="south"?12:19),.22,steel);
+          beam(at(t,i%2?upper:lower),at(t+span/12,i%2?lower:upper),.48,red);
+          if(i%2===0 && Math.abs(t)<(end?35:54)){
+            const lip=at(t,bowl[side].roof+.25);
+            if(end) lip.x=sign*61; else lip.z=sign*42;
+            beam(at(t,lower),lip,.23,steel);
+            beam(at(t,lower),at(t,bowl[side].roof),.29,red);
+          }
         }
       });
     }
@@ -177,6 +214,10 @@ export function venueArchitecture(id:string,deluxe=true):Feature[] {
 
   if(id==="stadio_olimpico" || id==="stadio_delle_alpi") {
     const alpi=id==="stadio_delle_alpi";
+    const bowl=profiles[id]!;
+    const top=bowl.north.roof;
+    // Keep the radial frames outside the upper seating and above the roof lip.
+    const edge=(n:number)=>Math.sign(n)*Math.abs(n)**.68;
     // Track apron in the available space behind the boards.
     section(alpi ? "Delle Alpi running track" : "Olimpico blue running track",[],(add)=>{
       const track=(r:number)=>{
@@ -194,20 +235,21 @@ export function venueArchitecture(id:string,deluxe=true):Feature[] {
         add(new THREE.ShapeGeometry(shape,24).rotateX(-Math.PI/2).translate(0,y,0),color);
       };
       strip(9,14,.012,alpi ? 0xa45947 : 0x497fa2);
-      for(let i=0;i<=5;i++) strip(9+i,9.06+i,.018,ivory);
+      for(let i=0;i<=8;i++) strip(9+i*.625,9.05+i*.625,.018,ivory);
     });
     if(alpi){
       // Folded panels hang between the cable ring and paired inclined pylons.
       const point=(i:number,outer:boolean)=>{
         const t=i*Math.PI/48;
-        const edge=(n:number)=>Math.sign(n)*Math.abs(n)**.72;
-        return new V((outer?92:66)*edge(Math.cos(t)),outer?28:23.2+(i%2)*1.3,
-          (outer?74:47)*edge(Math.sin(t)));
+        return new V((outer?106:60)*edge(Math.cos(t)),outer?top+6:top+1.3+(i%2)*1.6,
+          (outer?87:41)*edge(Math.sin(t)));
       };
       for(let q=0;q<8;q++){
         const side=(["east","south","south","west","west","north","north","east"] as const)[q];
         section("Delle Alpi suspended roof",[side],(add,beam)=>{
           for(let i=q*12;i<(q+1)*12;i++){
+            // Leave the centre of each curva open between the two wings.
+            if(i%48<2 || i%48>=46) continue;
             const a=point(i,true), b=point(i+1,true), c=point(i,false), d=point(i+1,false);
             const panel=new THREE.BufferGeometry().setFromPoints([a,b,c,d]);
             panel.setIndex([0,1,2,2,1,3]);
@@ -219,10 +261,11 @@ export function venueArchitecture(id:string,deluxe=true):Feature[] {
             if(i%6===3){
               const tip=a.clone().add(new V(0,12,0));
               for(const delta of [-2,2]){
-                const foot=point(i+delta,true);
+                const anchor=Math.max(2,Math.min(46,i%48+delta))+48*Math.floor(i/48);
+                const foot=point(anchor,true);
                 foot.y=0;
                 beam(foot,tip,.58,0x427e82);
-                beam(tip,point(i+delta,false),.115,steel);
+                beam(tip,point(anchor,false),.115,steel);
               }
               beam(tip,c,.15,steel);
             }
@@ -232,13 +275,14 @@ export function venueArchitecture(id:string,deluxe=true):Feature[] {
       return features;
     }
     const ring=(i:number,outer:boolean)=>{
-      const t=i*Math.PI/48;
-      return new V((outer?97:76)*Math.cos(t),outer?31+2*Math.sin(t)**2:24,(outer?80:59)*Math.sin(t));
+      const t=i*Math.PI/44;
+      return new V((outer?105:61)*edge(Math.cos(t)),outer?top+5+2*Math.sin(t)**2:top+1,
+        (outer?86:42)*edge(Math.sin(t)));
     };
     for(let q=0;q<8;q++){
       const side:StandSide=(["east","south","south","west","west","north","north","east"] as const)[q];
       section("Olimpico tension canopy",[side],(add,beam)=>{
-        for(let i=q*12;i<(q+1)*12;i++){
+        for(let i=q*11;i<(q+1)*11;i++){
           const a=ring(i,true),b=ring(i+1,true),c=ring(i,false),d=ring(i+1,false);
           const panel=new THREE.BufferGeometry().setFromPoints([a,b,c,d]);
           panel.setIndex([0,1,2,2,1,3]);
@@ -246,12 +290,13 @@ export function venueArchitecture(id:string,deluxe=true):Feature[] {
           add(panel,i%2?0xe2e6e5:0xc4d3d8);
           beam(a,b,.68,steel);
           beam(c,d,.35,steel);
+          const crown=a.clone().add(new V(0,4.8,0));
           beam(c,a,.22,steel);
-          if(!(i%3)){
-            const tip=a.clone().add(new V(0,5,0));
-            beam(new V(a.x,0,a.z),tip,.44,steel);
-            beam(tip,c,.095,ivory);
-          }
+          beam(c,crown,.12,ivory);
+          beam(a,crown,.18,steel);
+          beam(crown, b.clone().add(new V(0,4.8,0)),.29,ivory);
+          for(const f of [.33,.66]) beam(c.clone().lerp(a,f),c.clone().lerp(crown,f),.08,steel);
+          if(i%4===0) beam(new V(a.x,0,a.z),a,.44,steel);
         }
       });
     }
