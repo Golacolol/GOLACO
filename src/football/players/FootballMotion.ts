@@ -1,3 +1,4 @@
+import { blendKeeperMotion } from "./KeeperMotion";
 import { Quaternion } from "three";
 import { clamp } from "../../core/math";
 import type { Player } from "./Player";
@@ -101,9 +102,10 @@ export function updateFootballAnimation(p: Player, dt: number, time: number, str
   const runThrough = !p.isGK && p.firstTouchTimer > 0 && !p.receiveStep &&
     !p.kickTimer && !p.jockeying && p.speed >= .45;
   updatePlayerAnimation(p, dt, time, strideAdvanced, runThrough);
-  if (p.isGK || !p.mesh || p.mesh.userData.useSkinned) return;
+  if (!p.mesh || p.mesh.userData.useSkinned) return;
   const r = p.mesh.userData.rig as InternalRig | undefined;
   if (!r) return;
+  if (p.isGK) return blendKeeperMotion(p, r, dt);
   const mode = action(p);
   if (mode === "reset" || dt <= 0 || dt > .12) {
     history.delete(r);

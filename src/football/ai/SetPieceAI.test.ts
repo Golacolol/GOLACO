@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { PlayerAttributes } from "../../data/schema";
 import { HALF_LENGTH, HALF_WIDTH } from "../constants";
 import { Player } from "../players/Player";
-import { applySetPieceShape, chooseCorner, setPieceTarget } from "./SetPieceAI";
+import { applySetPieceShape, chooseCorner, setPieceTarget, throwMovement } from "./SetPieceAI";
 import { inPenaltyArea, inSixYardArea } from "../pitch/PitchZones";
 
 const attrs: PlayerAttributes = {
@@ -250,4 +250,26 @@ it("favours the box while varying delivery and rerolling repeated routines",()=>
   expect(rolls.filter(s=>s==="near_post" || s==="centre" || s==="far_post")).toHaveLength(74);
   const repeat=[.1,.99];
   expect(chooseCorner(50,"short",()=>repeat.shift()!)).toBe("far_post");
+});
+
+it.each([-1,1])("pairs three throw options with distinct markers who track a change of direction on flank %i",flank=>{
+  const runners=["LM","CM","ST"].map(slot=>make("a"+slot,slot,"home"));
+  const markers=["RB","CM","CB","LB"].map(slot=>make("d"+slot,slot,"away"));
+  const players=[...runners,...markers];
+  const ctx={kind:"THROW_IN" as const,takingSide:"home" as const,ballX:8,ballZ:flank*HALF_WIDTH};
+  const marks=applySetPieceShape(players,ctx);
+  const paired=markers.filter(p=>marks.get(p.id)?.runnerId);
+  expect(new Set(paired.map(p=>marks.get(p.id)?.runnerId)).size).toBe(3);
+  for(const marker of paired){
+    const base=marks.get(marker.id)!;
+    const q=runners.find(r=>r.id===base.runnerId)!;
+    const before=throwMovement(marker,ctx,players,base);
+    q.x+=2;
+    q.z-=flank;
+    const after=throwMovement(marker,ctx,players,base);
+    expect(after.x-before.x).toBeCloseTo(2);
+    expect(after.z*flank).toBeLessThan(q.z*flank);
+    expect(after.x).toBeGreaterThan(q.x);
+    expect(Math.hypot(after.x-ctx.ballX,after.z-ctx.ballZ)).toBeGreaterThan(2);
+  }
 });

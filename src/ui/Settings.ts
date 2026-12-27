@@ -753,6 +753,7 @@ export class SettingsMenu {
       out.ringEnergy = root.querySelector<HTMLInputElement>("#ring-energy")!.checked;
       out.ringPower = root.querySelector<HTMLInputElement>("#ring-power")!.checked;
       for (const side of ["home","away"] as const) {
+        out[side==="home" ? "homeAllRings" : "awayAllRings"] = root.querySelector<HTMLInputElement>('#'+side+'-all-rings')!.checked;
         const custom = root.querySelector<HTMLInputElement>('#'+side+'-ring-custom')!.checked;
         out[side==="home" ? "homeRingColor" : "awayRingColor"] =
           custom ? root.querySelector<HTMLInputElement>('#'+side+'-ring-color')!.value : "";
@@ -852,6 +853,7 @@ function readScale(root: HTMLElement, id: string): number {
 function teamVisualSection(label: string, side: "home" | "away", settings: SavedSettings): string {
   const color = settings[side==="home" ? "homeRingColor" : "awayRingColor"];
   const custom = /^#[a-f0-9]{6}$/i.test(color);
+  const allRings = side === "home" ? settings.homeAllRings : settings.awayAllRings;
   const ring = side === "home" ? settings.homeHudRing : settings.awayHudRing;
   const portraits = side === "home" ? settings.homeShowPortraits : settings.awayShowPortraits;
   const opacity = Math.round((side === "home" ? settings.homePortraitOpacity : settings.awayPortraitOpacity) * 100);
@@ -862,6 +864,8 @@ function teamVisualSection(label: string, side: "home" | "away", settings: Saved
         <h3 class="league-head">${label}</h3>
         <div class="settings-team">
           <label class="check"><input id="${side}-ring" type="checkbox" ${ring ? "checked" : ""}/> Team ring on HUD player</label>
+          <label class="check"><input id="${side}-all-rings" type="checkbox" ${allRings ? "checked" : ""}/> Outer ring on every ${side} player</label>
+          <p class="hint">Shows each player’s energy and switches to power when you charge a pass or shot. Uses the meter settings above.</p>
           <label class="check"><input id="${side}-ring-custom" type="checkbox" ${custom ? "checked" : ""}/> Custom outer ring colour</label>
           <label>Outer ring colour <input type="color" id="${side}-ring-color" value="${custom ? color : "#ffffff"}"/></label>
           <p class="hint">Turn off custom colour to use the team’s primary colour.</p>

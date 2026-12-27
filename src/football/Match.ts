@@ -187,6 +187,7 @@ import { controlPlayer } from "./players/PlayerController";
 import { autoSelectPlayer, selectLivePlayer, cyclePlayer, selectSetPieceTaker } from "./players/PlayerSelection";
 import { applyStudioFigure, disposeStudioFigure, updateFigureDetail } from "../ui/StudioFootballer";
 import { createPlayerVisual, poseGroundMarkers, portraitStackIndex, setBodyVisible, setControlledMarker, setMarkerMeter, setHudMarker, setPassTargetMarker, setPortraitDecal } from "./players/PlayerVisual";
+import { poseKeeperCatch } from "./players/KeeperMotion";
 import { updateFootballAnimation } from "./players/FootballMotion";
 import { computePressure } from "./players/PressureModel";
 import {
@@ -250,6 +251,8 @@ export interface MatchOptions {
   awayRingColor?: string;
   homeHudRing?: boolean;
   awayHudRing?: boolean;
+  homeAllRings?: boolean;
+  awayAllRings?: boolean;
   homeShowPortraits?: boolean;
   awayShowPortraits?: boolean;
   homePortraitOpacity?: number;
@@ -342,6 +345,8 @@ export class Match {
   awayRingColor = "";
   homeHudRing = false;
   awayHudRing = false;
+  homeAllRings = false;
+  awayAllRings = false;
   homeShowPortraits = false;
   awayShowPortraits = false;
   homePortraitOpacity = 0.85;
@@ -620,6 +625,8 @@ export class Match {
     this.awayRingColor = options.awayRingColor ?? "";
     this.homeHudRing = options.homeHudRing ?? false;
     this.awayHudRing = options.awayHudRing ?? false;
+    this.homeAllRings = options.homeAllRings ?? false;
+    this.awayAllRings = options.awayAllRings ?? false;
     this.homeShowPortraits = options.homeShowPortraits ?? false;
     this.awayShowPortraits = options.awayShowPortraits ?? false;
     this.homePortraitOpacity = options.homePortraitOpacity ?? 0.85;
@@ -5915,7 +5922,7 @@ export class Match {
     this.ballState = "restart";
     if (plan.type === "THROW_IN") this.plantRestart(taker,this.restartSpot,plan.type);
     // Keep the same wall and runs through placement, even for an early strike.
-    if (plan.type !== "FREE_KICK" || !prepared) {
+    if (!prepared || (plan.type !== "FREE_KICK" && plan.type !== "THROW_IN")) {
       this.arrangeSetPiece(plan.type, plan.takingSide, plan.ballX, plan.ballZ, taker.id, false,
         prepared && plan.type==="CORNER" ? this.cornerPlan : undefined);
     }
@@ -5952,10 +5959,15 @@ export class Match {
           prep.t=0;
           return;
         }
-        const pickup={x:ball.x,z:ball.z-side*.46,facing:Math.atan2(0,side)};
+        // Meet the rolling ball ahead of its path. Braking to a precise
+        // point behind it otherwise leaves the taker trailing a slow roll.
+        const speed=Math.hypot(ball.vx,ball.vz);
+        const lead=Math.min(.26,.8/Math.max(1,speed));
+        const pickup={x:ball.x+lead*ball.vx,z:ball.z+lead*ball.vz-side*.43,facing:Math.atan2(0,side)};
         this.approachRestart(taker,pickup,dt,7.4);
-        if (taker.distTo(pickup.x,pickup.z)>.08 || ball.y>.26 ||
-            Math.hypot(ball.vx,ball.vz)>3.5 || Math.abs(ball.vy)>1.5) return;
+        const gap=taker.distTo(ball.x,ball.z);
+        if (gap>.76 || ball.y>.38 || speed>5.8 || Math.abs(ball.vy)>2) return;
+
         taker.vx=taker.vz=ball.vx=ball.vy=ball.vz=0;
         prep.exitX=ball.x;
         prep.exitY=ball.y;
@@ -5968,11 +5980,13 @@ export class Match {
         prep.t+=dt;
         const pose=taker.throwCollection ??= {bend:0,raise:0};
         if (prep.phase==="collect") {
-          const lift=THREE.MathUtils.smoothstep(prep.t,.24,.56);
-          pose.bend=THREE.MathUtils.smoothstep(prep.t,0,.24)*(1-lift);
-          taker.facing=lerpAngle(taker.facing,Math.atan2(0,side),1-Math.exp(-12*dt));
-          ball.x=lerp(prep.exitX,taker.x,lift);
-          ball.z=lerp(prep.exitZ,taker.z+side*.38,lift);
+          const lift=THREE.MathUtils.smoothstep(prep.t,.17,.43);
+          pose.bend=THREE.MathUtils.smoothstep(prep.t,0,.17)*(1-lift);
+          const gather=THREE.MathUtils.smoothstep(prep.t,0,.17);
+          const pickupAngle=Math.atan2(prep.exitX-taker.x,prep.exitZ-taker.z);
+          taker.facing=lerpAngle(taker.facing,pickupAngle,1-Math.exp(-16*dt));
+          ball.x=lerp(prep.exitX,taker.x+.38*Math.sin(taker.facing),gather);
+          ball.z=lerp(prep.exitZ,taker.z+.38*Math.cos(taker.facing),gather);
           ball.y=lerp(prep.exitY,taker.height*.61,lift);
           if (lift<1) return;
           prep.phase="carry";
@@ -5988,7 +6002,7 @@ export class Match {
         }
         if (prep.phase==="place") {
           taker.facing=lerpAngle(taker.facing,Math.atan2(0,-side),1-Math.exp(-14*dt));
-          pose.raise=THREE.MathUtils.smoothstep(prep.t,0,.48);
+          pose.raise=THREE.MathUtils.smoothstep(prep.t,0,.36);
         }
         const reach=.38-.25*pose.raise+.17*Math.sin(Math.PI*pose.raise);
         ball.x=taker.x+reach*Math.sin(taker.facing);
@@ -7636,8 +7650,9 @@ export class Match {
       setControlledMarker(p, controlled && !p.prone, ringColor);
       // The energy ring needs a matching outer rim on both HUD players,
       // even when only one side has enabled the additional team highlight.
-      const highlight=p.side==="home" ? this.homeHudRing : this.awayHudRing;
-      const onHud=p===focus[p.side] && (highlight || this.ringEnergy);
+      const allRings=p.side==="home" ? this.homeAllRings : this.awayAllRings;
+      const highlight=allRings || (p.side==="home" ? this.homeHudRing : this.awayHudRing);
+      const onHud=allRings || (p===focus[p.side] && (highlight || this.ringEnergy));
       setHudMarker(p, onHud && (!controlled || highlight) && !p.prone, ringColor, controlled);
       const shot=controlled ? (p===this.possessing ? this.shootCharge : this.receiveShotPower) : 0;
       setMarkerMeter(p,(controlled || onHud) && !p.prone,this.ringEnergy,this.ringPower,
@@ -7707,6 +7722,10 @@ export class Match {
       if (this.possessing?.id === p.id) stack += 400;
       if (p === this.controlled) stack += 800;
       setPortraitDecal(p, showPortrait && (!p.prone || hide), opacity ?? 0.85, upright && !this.groundCounters ? "avatar" : "under", scale ?? 1, stack, this.groundCounters);
+      if (!hide && p.isGK && p === this.possessing && p.keeperGrounded) {
+        poseKeeperCatch(p,this.ball.mesh.position,BALL_RADIUS*this.ball.visualScale);
+        this.ball.placeGoldRing(this.ball.mesh.position.x,this.ball.mesh.position.z);
+      }
       poseGroundMarkers(p.mesh, this.camera.camera.position);
     }
     for (const p of this.officials.players()) {

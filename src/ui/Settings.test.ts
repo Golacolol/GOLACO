@@ -205,3 +205,10 @@ it("starts both teams at 155% and preserves separately saved counter sizes",()=>
   menu.render({...DEFAULT_SETTINGS,homePortraitScale:1,awayPortraitScale:1.8},[],{section:"display"});
   expect(menu.read()).toMatchObject({homePortraitScale:1,awayPortraitScale:1.8});
 });
+
+it("keeps team-wide rings independent of the HUD player and meter preferences",()=>{
+  const menu=new SettingsMenu(document.createElement("div"),true);
+  menu.render(DEFAULT_SETTINGS,[],{section:"display"});
+  menu.root.querySelector<HTMLInputElement>("#away-all-rings")!.click();
+  expect(menu.read()).toMatchObject({homeAllRings:false,awayAllRings:true,awayHudRing:false,ringEnergy:true,ringPower:true});
+});

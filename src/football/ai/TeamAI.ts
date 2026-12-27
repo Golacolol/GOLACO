@@ -49,7 +49,7 @@ import type { Ball } from "../ball/Ball";
 import { movePlayer, topSpeedFromPace } from "../players/PlayerMovement";
 import type { GameplayTuning } from "../gameplay/GameplayTuning";
 import type { SetPieceContext } from "./SetPieceAI";
-import { freeKickMovement, setPieceRole, setPieceTarget } from "./SetPieceAI";
+import { freeKickMovement, throwMovement, setPieceRole, setPieceTarget } from "./SetPieceAI";
 import { pitchClamp } from "../pitch/PitchZones";
 import { HALF_LENGTH, PITCH_LENGTH } from "../constants";
 
@@ -499,10 +499,10 @@ export function updateTeamAI(
           };
         }
       }
-      const mobile = !delivery && ctx.kind==="FREE_KICK" && ctx.setupTime!=null &&
+      const mobile = !delivery && (ctx.kind==="FREE_KICK" || corner || ctx.kind==="THROW_IN") && ctx.setupTime!=null &&
         ctx.marks?.has(p.id) && !ctx.marks.get(p.id)?.wall;
       if (goalKick && offer) spot=offer;
-      if (mobile) spot = freeKickMovement(p,ctx,players,spot);
+      if (mobile) spot = ctx.kind==="THROW_IN" ? throwMovement(p,ctx,players,spot) : freeKickMovement(p,ctx,players,spot);
       p.desiredX = spot.x;
       p.desiredZ = spot.z;
       const dxs = spot.x - p.x;
@@ -517,7 +517,7 @@ export function updateTeamAI(
         sprint = ds > 2.8;
         speedMul = attacking ? 1.06 : 1.02;
       }
-      if (!delivery && (ctx.kind === "FREE_KICK" || (corner && p.isGK)) && ds < 2) {
+      if (!delivery && (ctx.kind === "FREE_KICK" || corner || ctx.kind==="THROW_IN") && ds < 2) {
         const step = ds>.09;
         movePlayer(p,dt,step ? dxs : 0,step ? dzs : 0,false,true,{
           ...moveEx, hasBall:false, pressure:0, speedMul:Math.min(.82,ds*1.65),

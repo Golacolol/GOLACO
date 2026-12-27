@@ -1,4 +1,6 @@
 /** @vitest-environment jsdom */
+import { poseKeeperCatch } from "./KeeperMotion";
+import { advanceKeeperPose, startDive } from "./PoseMotion";
 import { receivingStep } from "./Footwork";
 import { Ball } from "../ball/Ball";
 import { stepDribble } from "../ball/DribbleModel";
@@ -980,4 +982,109 @@ it.each([-1,1])("opens the torso and balances with the opposite arm on receiving
   const open=pose(95,0);
   expect(open.twist).toBeGreaterThan(pose(45,0).twist);
   expect(pose(95,.9).arm).toBeGreaterThan(open.arm);
+});
+
+describe("Football keeper transitions", () => {
+  const keeper = () => kitPlayer(true,"#ffa900");
+  const rig = (p: Player) => p.mesh!.userData.rig as import("./PlayerVisual").InternalRig;
+
+  it.each([30,60,120])("carries the landing into the knee plant even during a parry cooldown at %i Hz", hz => {
+    const p=keeper(), dt=1/hz;
+    startDive(p,1,.6);
+    p.diveTimer=dt;
+    p.kickTimer=.16;
+    updateFootballAnimation(p,dt,0);
+    const knee=rig(p).rightCalf.quaternion.clone();
+    advanceKeeperPose(p,dt);
+    const duration=p.getUpTimer;
+    updateFootballAnimation(p,dt,dt);
+    expect(rig(p).rightCalf.quaternion.angleTo(knee)).toBeLessThan(.18);
+    expect(p.getUpTimer).toBe(duration);
+    expect(duration).toBeGreaterThan(.3);
+    for(let i=1;i<=hz/5;i++){
+      advanceKeeperPose(p,dt);
+      updateFootballAnimation(p,dt,(i+1)*dt);
+    }
+    expect(rig(p).rightCalf.quaternion.angleTo(knee)).toBeGreaterThan(.29);
+  });
+
+  it.each([true,false])("draws a secured ball between the gloves during recovery (smother %s)",smothering=>{
+    const p=keeper();
+    p.hasBall=true;
+    p.smothering=smothering;
+    p.getUpDuration=.5;
+    p.getUpTimer=.25;
+    p.diveDirZ=1;
+    const parent=new THREE.Group();
+    parent.position.set(2,1,3);
+    parent.add(p.mesh!);
+    updateFootballAnimation(p,1/60,0);
+    const ball=new THREE.Vector3(0,.65,.32);
+    poseKeeperCatch(p,ball,.11);
+    const hands=[rig(p).leftFore,rig(p).rightFore].map(fore=>
+      parent.worldToLocal(fore.getObjectByName("glove")!.getWorldPosition(new THREE.Vector3())));
+    expect(ball.distanceTo(hands[0].lerp(hands[1],.5))).toBeLessThan(.001);
+    p.hasBall=false;
+    ball.set(0,0,0);
+    poseKeeperCatch(p,ball,.11);
+    expect(ball.length()).toBe(0);
+  });
+
+  it("keeps a caught ball tucked through recovery and standing",()=>{
+    const p=keeper();
+    startDive(p,-1,.6);
+    p.hasBall=true;
+    p.diveTimer=.35;
+    for(let i=0;i<80;i++){
+      advanceKeeperPose(p,1/60);
+      updateFootballAnimation(p,1/60,i/60);
+      if(i>=20) expect(rig(p).leftFore.rotation.x).toBeLessThan(-1.6);
+    }
+    expect(p.getUpTimer).toBe(0);
+  });
+
+  it.each([-1,1])("lets a rebound reach and knee launch interrupt the blend on side %i",side=>{
+    const p=keeper(), raw=keeper();
+    for(const k of [p,raw]){
+      startDive(k,-side,.6);
+      k.diveTimer=.01;
+      const render=k===p ? updateFootballAnimation : updatePlayerAnimation;
+      render(k,1/60,0);
+      advanceKeeperPose(k,1/60);
+      render(k,1/60,1/60);
+      k.reflexBlock={side,remaining:.18,height:1.2};
+      render(k,1/60,2/60);
+    }
+    const glove=side>0 ? "rightArm" : "leftArm";
+    expect(rig(p)[glove].quaternion.angleTo(rig(raw)[glove].quaternion)).toBeLessThan(.00001);
+    for(const k of [p,raw]){
+      k.getUpTimer=0;
+      k.reflexBlock=undefined;
+      startDive(k,side,.45);
+      k.kneeLaunch={roll:.35,crouch:.18};
+      advanceKeeperPose(k,.04);
+      (k===p ? updateFootballAnimation : updatePlayerAnimation)(k,.04,.09);
+    }
+    expect(rig(p)[glove].quaternion.angleTo(rig(raw)[glove].quaternion)).toBeLessThan(.00001);
+    expect(rig(p).bodyRoot.position.y).toBeCloseTo(rig(raw).bodyRoot.position.y);
+  });
+
+  it("settles faster with balance and energy and discards momentum after a reset",()=>{
+    function brake(side:number,skill:number,energy:number,reset=false) {
+      const p=kitPlayer(true,"#ffa900",.55,{balance:skill,agility:skill});
+      p.energy.value=energy;
+      p.keeperAlert=1;
+      p.facing=p.prevFacing=0;
+      p.vx=side*3;
+      updateFootballAnimation(p,1/60,0);
+      p.vx=0;
+      if(reset) p.x+=10;
+      for(let i=1;i<=6;i++) updateFootballAnimation(p,1/60,i/60);
+      return rig(p).torso.rotation.z;
+    }
+    expect(brake(1,90,1)).toBeLessThan(0);
+    expect(brake(-1,90,1)).toBeCloseTo(-brake(1,90,1));
+    expect(brake(1,90,1)).toBeGreaterThan(brake(1,40,.35));
+    expect(brake(1,40,.35,true)).toBeCloseTo(0);
+  });
 });

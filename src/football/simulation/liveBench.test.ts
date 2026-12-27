@@ -3966,9 +3966,37 @@ describe("watching a live fixture", () => {
         expect(mesh.getObjectByName("markerMeter")?.visible).toBe(true);
         expect(rim.getWorldScale(new THREE.Vector3()).x).toBeCloseTo(team===m.home ? 1.35 : .85);
       }
+      m.homeAllRings=true;
+      m["syncVisuals"](1/60);
+      expect(m.home.players.filter(p=>p.mesh?.getObjectByName("hudMarker")?.visible)).toHaveLength(11);
+      expect(m.home.players.filter(p=>p.mesh?.getObjectByName("markerMeter")?.visible)).toHaveLength(11);
+      expect(m.away.players.filter(p=>p.mesh?.getObjectByName("hudMarker")?.visible)).toHaveLength(1);
+      m.homeAllRings=false;
+      m.awayAllRings=true;
       m.ringEnergy=false;
       m["syncVisuals"](1/60);
+      expect(m.away.players.filter(p=>p.mesh?.getObjectByName("hudMarker")?.visible)).toHaveLength(11);
+      expect(m.away.players.some(p=>p.mesh?.getObjectByName("markerMeter")?.visible)).toBe(false);
       expect(m.home.players.some(p=>p.mesh?.getObjectByName("hudMarker")?.visible)).toBe(false);
+    } finally {m.dispose();}
+  });
+
+  it.each([-1,1])("scoops a rolling throw-in without waiting for it to settle on flank %i",async flank=>{
+    const m=await watchFixture();
+    try {
+      m.startPlay();
+      m["clearOwner"]();
+      m.ball.reset(8,flank*(HALF_WIDTH+.13));
+      m.ball.vx=4.6;
+      m.ball.vz=.5*flank;
+      const taker=m.home.players.find(p=>!p.isGK)!;
+      taker.x=8.35;
+      taker.z=flank*(HALF_WIDTH-.4);
+      m["beginRestart"]({type:"THROW_IN",takingSide:"home",ballX:8,ballZ:flank*HALF_WIDTH});
+      m.update(1/60,new InputIntent());
+      expect(m["restartPrep"]?.phase).toBe("collect");
+      expect(m.ball.vx).toBe(0);
+      expect(taker.throwCollection?.bend).toBeGreaterThan(0);
     } finally {m.dispose();}
   });
 

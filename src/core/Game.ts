@@ -1,6 +1,5 @@
 import { Team } from "../football/teams/Team";
 import { openKitEditor, saveKitPlayer } from "../ui/KitPlayerEditor";
-import { fitGameTitle, setGameTitle } from "../ui/GameTitle";
 import { applyImageSettings } from "../ui/Portrait";
 import * as THREE from "three";
 import { AppState } from "./AppState";
@@ -669,6 +668,8 @@ export class Game {
         this.match.awayRingColor = this.save.data.settings.awayRingColor;
         this.match.homeHudRing = this.save.data.settings.homeHudRing;
         this.match.awayHudRing = this.save.data.settings.awayHudRing;
+        this.match.homeAllRings = this.save.data.settings.homeAllRings;
+        this.match.awayAllRings = this.save.data.settings.awayAllRings;
         this.match.groundCounters = this.save.data.settings.groundCounters;
         this.match.homeShowPortraits = this.save.data.settings.homeShowPortraits;
         this.match.awayShowPortraits = this.save.data.settings.awayShowPortraits;
@@ -686,15 +687,6 @@ export class Game {
         if (!this.chars.root.hidden) this.chars.render();
         this.unitLines.update(this.scene, this.match, this.unitLineSettings());
       }
-      if (this.settings.isEmbedded && this.menu.optionsSection) {
-        this.menu.optionsSection = this.settings.section;
-        const heading = this.menu.root.querySelector<HTMLElement>(".menu-hero h1");
-        if (heading) {
-          setGameTitle(heading,next.menuTitle);
-          fitGameTitle(heading);
-          void document.fonts?.ready.then(() => { if (heading.isConnected) fitGameTitle(heading); });
-        }
-      }
     }
     // The bundled database and calendar exceed the browser storage quota.
     // Only persist editor changes here. Career progress has its own save path.
@@ -705,6 +697,17 @@ export class Game {
     if (this.appState === AppState.PLAYER_DATABASE) this.players.apply(this.db);
     this.save.save();
     this.audio.ui();
+    if (!this.settings.isOpen) return;
+    const embedded = this.settings.isEmbedded;
+    this.settings.hide();
+    if (this.match) {
+      this.renderPause();
+    } else if (embedded) {
+      this.menu.openOptions();
+      this.paintMainMenu();
+    } else {
+      this.goMenu();
+    }
   }
 
   private applyGraphics(): void {
@@ -2008,6 +2011,8 @@ export class Game {
         awayRingColor: saved.awayRingColor,
         homeHudRing: saved.homeHudRing,
         awayHudRing: saved.awayHudRing,
+        homeAllRings: saved.homeAllRings,
+        awayAllRings: saved.awayAllRings,
         homeShowPortraits: saved.homeShowPortraits,
         awayShowPortraits: saved.awayShowPortraits,
         homePortraitOpacity: saved.homePortraitOpacity,
@@ -2867,6 +2872,8 @@ export class Game {
         awayRingColor: saved.awayRingColor,
         homeHudRing: saved.homeHudRing,
         awayHudRing: saved.awayHudRing,
+        homeAllRings: saved.homeAllRings,
+        awayAllRings: saved.awayAllRings,
         homeShowPortraits: saved.homeShowPortraits,
         awayShowPortraits: saved.awayShowPortraits,
         homePortraitOpacity: saved.homePortraitOpacity,

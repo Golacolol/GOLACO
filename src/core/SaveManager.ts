@@ -75,6 +75,8 @@ export interface SavedSettings extends MatchNotifications {
   awayRingColor: string;
   homeHudRing: boolean;
   awayHudRing: boolean;
+  homeAllRings: boolean;
+  awayAllRings: boolean;
   usePlayerImages: boolean;
   playerImagesByTeam: Record<string, boolean>;
   useTeamEmblems: boolean;
@@ -221,6 +223,8 @@ export const DEFAULT_SETTINGS: SavedSettings = {
   awayRingColor: "",
   homeHudRing: false,
   awayHudRing: false,
+  homeAllRings: false,
+  awayAllRings: false,
   usePlayerImages: false,
   playerImagesByTeam: { [ARGYLE_FANS_TEAM_ID]: true },
   useTeamEmblems: true,

@@ -89,14 +89,35 @@ export function setPieceTarget(player: Player, ctx: SetPieceContext): { x: numbe
   return throwInSpot(player, ctx, attacking);
 }
 
-type Mark = {x: number; z: number; wall?: boolean};
+type Mark = {x: number; z: number; wall?: boolean; runnerId?: string};
+
+/** Keep the same marker through collection, aiming and the thrower's wind-up. */
+export function throwMovement(p: Player, ctx: SetPieceContext, players: Player[], base: Mark): Mark {
+  const flank = Math.sign(ctx.ballZ || 1);
+  if (base.runnerId) {
+    const runner = players.find(q=>q.id===base.runnerId && !q.sentOff);
+    if (!runner) return base;
+    // Shade the inside shoulder and anticipate the check towards the ball.
+    const read = clamp((p.attrs.defending ?? 60)/100,0,1);
+    const x = runner.x + runner.vx*.2*read - p.attackSign*1.05;
+    const z = runner.z + runner.vz*.2*read - flank*(1.75-.85*read);
+    return {
+      x:clamp(x,Math.max(-HALF_LENGTH+.7,base.x-5),Math.min(HALF_LENGTH-.7,base.x+5)),
+      z:clamp(z,Math.max(-HALF_WIDTH+2.3,base.z-5),Math.min(HALF_WIDTH-2.3,base.z+5)),
+    };
+  }
+  if (p.side!==ctx.takingSide || p.isGK || Math.hypot(base.x-ctx.ballX,base.z-ctx.ballZ)>16) return base;
+  const beat = (ctx.setupTime ?? 0)*2.1+p.shirtNumber*1.7;
+  return {x:clamp(base.x+1.25*Math.sin(beat),-HALF_LENGTH+1,HALF_LENGTH-1),
+    z:clamp(base.z+flank*.85*Math.cos(beat),-HALF_WIDTH+1,HALF_WIDTH-1)};
+}
 
 /** Check away and come back to the line. Markers follow a nearby runner
  * with a short delay. The base marks stay fixed throughout the routine. */
 export function freeKickMovement(p: Player, ctx: SetPieceContext, players: Player[], base: Mark): Mark {
   if (base.wall || p.isGK || p.id===ctx.takerId || ctx.setupTime == null) return base;
   const goal = defendGoalX(ctx.takingSide==="home" ? "away" : "home", !!ctx.endsFlipped);
-  if (routineFreeKick(goal,ctx.ballX,ctx.ballZ)) return base;
+  if (ctx.kind==="FREE_KICK" && routineFreeKick(goal,ctx.ballX,ctx.ballZ)) return base;
   const attacking = p.side===ctx.takingSide;
   let runner = p;
   if (!attacking) {
@@ -114,7 +135,7 @@ export function freeKickMovement(p: Player, ctx: SetPieceContext, players: Playe
   // Check back from the line, never add depth beyond the planned run.
   const x = clamp(base.x-(attacking ? p.attackSign*.42*(1-Math.cos(phase)) : 0),-HALF_LENGTH+.5,HALF_LENGTH-.5);
   const z = clamp(base.z+width*Math.sin(phase),-HALF_WIDTH+.5,HALF_WIDTH-.5);
-  if (Math.hypot(x-ctx.ballX,z-ctx.ballZ)<(attacking ? 1.6 : 9.24)) return base;
+  if (Math.hypot(x-ctx.ballX,z-ctx.ballZ)<(attacking ? 1.6 : ctx.kind==="CORNER" ? 10.22 : 9.24)) return base;
   for (const [id,m] of ctx.marks ?? []) {
     if (id!==p.id && Math.hypot(x-m.x,z-m.z)<(m.wall ? 1.22 : 1.04)) return base;
   }
@@ -177,6 +198,26 @@ export function planSetPieceMarks(players: Player[], ctx: SetPieceContext): Map<
     }
     marks.set(p.id,target);
   };
+  if (ctx.kind==="THROW_IN") {
+    // Short, backwards and infield options. Pair each with a different
+    // nearby opponent, leaving the rest of the back line in cover.
+    const distance = (p:Player)=>p.distTo(ctx.ballX,ctx.ballZ);
+    const options = attackers.sort((a,b)=>distance(a)-distance(b)).slice(0,3);
+    const available = defenders.slice();
+    const lanes = [[4,5],[-6,5],[2,11]];
+    options.forEach((runner,i)=>{
+      const [along,inward] = lanes[i];
+      reserve(runner,{x:clamp(ctx.ballX,-HALF_LENGTH+6,HALF_LENGTH-6)+dir*along,z:ctx.ballZ-side*inward});
+      const target = marks.get(runner.id)!;
+      const gap = (p:Player)=>p.distTo(target.x,target.z);
+      const marker = available.sort((a,b)=>gap(a)-gap(b)).shift();
+      if (!marker) return;
+      reserve(marker,{x:target.x+dir*1.2,z:target.z-side*1.2});
+      marks.get(marker.id)!.runnerId=runner.id;
+    });
+    for (const p of active) if (!marks.has(p.id)) reserve(p,setPieceTarget(p,ctx));
+    return marks;
+  }
   if (routine) {
     // Keep the open-play shape. Nearby opponents retreat along their own
     // approach line and the closest support checks into a short passing lane.
