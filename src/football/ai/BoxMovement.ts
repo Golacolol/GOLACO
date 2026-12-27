@@ -22,7 +22,7 @@ export function boxApproach(p:Player,wing:Player,lane:BoxLane,line:number,marker
     -.16*(1-p.energy.value)-.12*(p.plant?.load??0),0,1);
   const advance=wing.x*dir;
   const late=lane==="late";
-  const release=late ? clamp((advance-32+3*timing)/10,0,1) : clamp((advance-26)/12+cue*.24,0,1);
+  const release=late ? clamp((advance-29+4*timing)/10,0,1) : clamp((advance-23)/12+cue*.24,0,1);
   // Check away from the near post until the winger is ready. The far
   // runner holds width a beat longer and the trailer arrives behind them.
   const byline=clamp((advance-40)/9,0,1);
@@ -136,11 +136,16 @@ export function crossDelivery(wing:Player, runner:Player, opponents:Player[], pr
     return Math.hypot(wing.x+gx*t-q.x-q.vx*t*ground.time,
       wing.z+gz*t-q.z-q.vz*t*ground.time)<(q.isGK ? 2.1 : 1.35);
   });
+  // When the keeper has left the line favour pace across the front
+  // or a clip beyond them over a hanging delivery within their reach.
+  const keeper=opponents.find(q=>q.isGK && !q.sentOff);
+  const advance=keeper ? clamp(((wing.oppGoalX()-keeper.x)*wing.attackSign-1.5)/4,0,1)*skill : 0;
+  const early=clamp((39-wing.x*wing.attackSign)/8,0,1)*burst;
   const driven=loftOnly || blocked || far || d>21 ? 0 :
-    (.45+burst+stat01(r.finishing))*(natural ? 1.3 : .75)*(.55+set);
-  const whipped=(.25+skill+burst)*(.35+set)*(natural ? .9 : 1.35)*(blocked ? .42 : 1);
-  const clipped=d<24 ? .55+pressure+(blocked ? 1.2 : 0)+(1-set)*.55 : 0;
-  const floated=.2+aerial*(far ? 2.8 : .6)+(blocked ? .85 : 0)+Math.max(0,d-20)*.07;
+    (.45+burst+stat01(r.finishing))*(natural ? 1.3 : .75)*(.55+set)*(1+.7*advance);
+  const whipped=(.25+skill+burst)*(.35+set)*(natural ? .9 : 1.35)*(blocked ? .42 : 1)*(1+early+.55*advance);
+  const clipped=d<24 ? .55+advance*(far?1.6:.3)+pressure+(blocked ? 1.2 : 0)+(1-set)*.55 : 0;
+  const floated=(.2+aerial*(far ? 2.8 : .6)+(blocked ? .85 : 0)+Math.max(0,d-20)*.07)*(1-.65*advance);
   const pick=roll*(driven+whipped+clipped+floated);
   const style:CrossStyle=pick<driven ? "driven" : pick<driven+whipped ? "whipped" :
     pick<driven+whipped+clipped ? "clipped" : "floated";
@@ -161,9 +166,9 @@ export function centralSupport(p:Player,carrier:Player,side:number,late:boolean,
   const dir=carrier.attackSign;
   const read=awareness(p);
   const depth=carrier.x*dir;
-  const ready=clamp((depth-23+7*read)/10,0,1);
+  const ready=clamp((depth-21+7*read)/12,0,1);
   const buffer=.6+(1-read)*.85+Math.max(0,p.vx*dir)*(.25-.15*read);
-  const aim=late ? Math.min(41,depth+1+3*read) : Math.min(46,depth+7+3*read);
+  const aim=late ? Math.min(41,depth+3+4*read) : Math.min(46,depth+7+3*read);
   const x=dir*Math.min(line-buffer,aim);
   // Check inside the cutback lane, staying clear of the dribbler.
   const narrow=clamp((depth-27)/10,0,1)*read;

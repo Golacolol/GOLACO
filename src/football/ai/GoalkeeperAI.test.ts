@@ -2040,3 +2040,15 @@ it.each([30,60,120])("separates body blocks from rising corner shots at %i Hz",h
   expect(totals.corner).toBeLessThan(totals.body);
   expect(totals.slow).toBeGreaterThan(totals.corner);
 });
+
+it.each(["home","away"] as const)("shifts %s cover towards the receiving side of an unreachable cross",side=>{
+  const k=gk(side);
+  const b=Object.assign(new Ball(),{x:k.ownGoalX()+11*k.attackSign,y:3,z:7,vz:-16,vy:-1});
+  const initial=goalkeeperTarget(k,b,1,{cross:true});
+  k.crossReadAge=.5;
+  const cover=goalkeeperTarget(k,b,1,{cross:true});
+  expect(cover.rush).toBe(false);
+  expect(cover.z).toBeLessThan(initial.z);
+  expect(cover.z).toBeLessThan(0);
+  expect(Math.abs(cover.x-k.ownGoalX())).toBeLessThan(1.5);
+});

@@ -452,6 +452,7 @@ describe("60 Hz match regression", () => {
       const chances={entries:0,supported:0,close:0,fromCross:0,fromCutback:0};
       let parries = 0, saveCorners = 0, offsides = 0, heldShots = 0, familiarRuns = 0;
       const finishes={drive:0,place:0,snap:0,lift:0,normal:0};
+      const styles={driven:0,whipped:0,clipped:0,floated:0};
       const wide={aerial:0,cutbacks:0,driven:0,jumps:0,catches:0,punches:0,outfield:0,unclaimed:0};
       const runs={check:0,beyond:0,overlap:0,underlap:0,channel:0};
       const startedRuns = new WeakSet();
@@ -559,6 +560,8 @@ describe("60 Hz match regression", () => {
                 }
                 if (match.stats.passes>passesBefore && landing?.fromZ!=null) {
                   if (match.ball.lastTouchSide) service={side:match.ball.lastTouchSide,time:sim,cross:!!landing.cross};
+                  const style=touch ? match["playerById"](touch)?.strikeSetup?.crossStyle : undefined;
+                  if (landing.cross && style) styles[style]++;
                   if (!landing.cross) wide.cutbacks++;
                   else if (!match["incomingAerial"]) wide.driven++;
                   else {
@@ -632,7 +635,7 @@ describe("60 Hz match regression", () => {
         } finally { match.dispose(); }
       }
       if (study) {
-        console.log("BATCH",JSON.stringify({batch,heldShots,parries,rebounds,chances}));
+        console.log("BATCH",JSON.stringify({batch,heldShots,parries,rebounds,chances,wide,styles}));
         expect(attempts).toBeGreaterThan(0);
         return;
       }

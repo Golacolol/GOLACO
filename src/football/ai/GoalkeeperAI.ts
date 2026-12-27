@@ -364,7 +364,14 @@ export function goalkeeperTarget(gk: Player, ball: Ball, reactionMul = 1, opts?:
   if ((opts?.corner || opts?.cross) && loose && !opts.incomingShot && !immediate) {
     const claim=readCross(gk,ball,opts,reactionMul);
     if (claim) return claim;
-    return {x:goalX+gk.attackSign*.67,z:clamp(readZ*.13,-1.35,1.35),rush:false};
+    // If the ball is beyond glove range, set towards the receiving
+    // side instead of continuing to guard the side it came from.
+    const read=keeperFootwork(gk,ball,false).positioning;
+    const lead=clamp(gk.crossReadAge-.08,0,.32)*read;
+    const meetingZ=readZ+ball.vz*lead;
+    const central=clamp(1-Math.abs(meetingZ)/9,0,1);
+    return {x:goalX+gk.attackSign*(.67+central*.27*read),
+      z:clamp(meetingZ*.16,-1.35,1.35),rush:false};
   }
 
   // A loose pass moving away from goal is not a through ball to race for.

@@ -445,22 +445,34 @@ export function updateTeamAI(
     !p.sentOff && !p.sliding && !p.celebrating && p.slideRecoverTimer <= 0 &&
     ["DM","CM"].includes(classifyFootballRole(p)))
     .sort((a,b) => a.distTo(ball.x+7*towardsGoal,ball.z*.55)-b.distTo(ball.x+7*towardsGoal,ball.z*.55))[0];
-  const inside = openPlay && onBall && !onBall.isGK && ball.x*attackSign>20 && width<1;
-  const runners = inside ? us.filter(q=>q!==onBall && !skipIds.has(q.id) && !q.sentOff &&
-    !q.prone && !q.sliding && !q.getUpTimer && !q.slideRecoverTimer && q.energy.value>.22 &&
-    ["CF","W","WM","AM"].includes(classifyFootballRole(q)))
+  // Keep a complementary run alive while a pass travels. The receiver
+  // has separate guidance and the offside snapshot belongs to release.
+  const intended=openPlay && inFlightAttack && !extras?.incomingShot && extras?.receiverId
+    ? us.find(q=>q.id===extras.receiverId && !q.isGK && !q.sentOff && q.x*attackSign>25) : undefined;
+  const forwardOption=(q:Player)=>q!==onBall && q!==intended && canCover(q) &&
+    q.energy.value>.22 && !q.giveAndGoTimer &&
+    ["CF","W","WM","AM"].includes(classifyFootballRole(q));
+  const arriving=intended && ball.x*attackSign>17 ? us.filter(q=>forwardOption(q) &&
+    !extras?.offsideAtRelease?.has(q.id) && q.x*attackSign>15 && q.id!==ball.lastTouchId)
+    .sort((a,b)=>a.distTo(41*attackSign,-Math.sign(intended.z)*5)-
+      b.distTo(41*attackSign,-Math.sign(intended.z)*5))[0] : undefined;
+  const inside = openPlay && onBall && !onBall.isGK && ball.x*attackSign>17 && width<1;
+  const runners = inside || wideAttack ? us.filter(forwardOption)
     .sort((a,b)=>b.x*attackSign-a.x*attackSign+.28*(Math.abs(a.z)-Math.abs(b.z))) : [];
-  const leadingRunner=runners[0];
+  const leadingRunner=inside ? runners[0] : undefined;
   const shoulder=leadingRunner ? Math.sign(leadingRunner.z || leadingRunner.anchorZ || attackSign) : 1;
-  const supportRunner=runners.find(q=>q!==leadingRunner && (q.z || q.anchorZ)*shoulder<=0);
-  // Keep one late option behind the forwards, even in a flat midfield.
-  const trailer = wideAttack ? us.filter(p => p !== onBall && !p.sentOff &&
+  const supportRunner=inside ? runners.find(q=>q!==leadingRunner && (q.z || q.anchorZ)*shoulder<=0) : undefined;
+  // Allocate each lane once, including when a lone forward is carrying.
+  const nearRunner=wideAttack ? runners.find(q=>classifyFootballRole(q)==="CF") ??
+    runners.find(q=>q.z*ball.z>=0) ?? runners[0] : undefined;
+  const farRunner=wideAttack ? runners.find(q=>q!==nearRunner && (q.z || q.anchorZ)*ball.z<0) ?? runners.find(q=>q!==nearRunner) : undefined;
+  const trailer = wideAttack ? us.filter(p => p !== onBall && p!==nearRunner && p!==farRunner && canCover(p) &&
     ["CM","AM"].includes(classifyFootballRole(p)) && p.energy.value > .22)
     .sort((a,b) => a.distTo(38*attackSign,0)-b.distTo(38*attackSign,0) ||
       b.attrs.vision-a.attrs.vision)[0] : undefined;
-  const central = wideAttack ? us.filter(p => p !== onBall && !p.sentOff && classifyFootballRole(p) === "CF")
-    .sort((a, b) => (b.anchorZ - a.anchorZ) * Math.sign(ball.z)) : [];
 
+  const centreRunner=wideAttack ? runners.find(q=>q!==nearRunner && q!==farRunner && q!==trailer &&
+    classifyFootballRole(q)==="CF") : undefined;
   for (const p of us) {
     if (skipIds.has(p.id) || p.celebrating || p.sentOff || p.sliding || p.slideRecoverTimer > 0) continue;
     if (p.isGK) {
@@ -1035,16 +1047,12 @@ export function updateTeamAI(
     }
     let boxRun = false, boxLane = false;
     if (wideAttack && !breakForward && !thirdRun && !p.hasBall && !extras?.setPiece) {
-      const role = classifyFootballRole(p);
-      const side = Math.sign(ball.z);
-      const farWing = (role === "W" || role === "WM") && p.anchorZ * side < 0;
-      const near = central[0] === p;
-      const lane=p===trailer ? "late" : near ? "near" : farWing ? "far"
-        : role==="CF" || role==="AM" ? "centre" : null;
+      const lane=p===trailer ? "late" : p===nearRunner ? "near" : p===farRunner ? "far"
+        : p===centreRunner ? "centre" : null;
       if (lane && onBall) {
         // Start while the winger is advancing, before the first crossing window.
         const anticipation=stat01(p.attrs.attackingAwareness??p.attrs.vision);
-        const weight=clamp((ball.x*attackSign-20+4*anticipation)/11,0,1)*width;
+        const weight=clamp((ball.x*attackSign-18+5*anticipation)/10,0,1)*width;
         const approach=boxApproach(p,onBall,lane,legalDepth,them);
         target.x+=(approach.x-target.x)*weight;
         target.z+=(approach.z-target.z)*weight;
@@ -1062,6 +1070,15 @@ export function updateTeamAI(
         boxLane=true;
         boxRun=support.burst;
       }
+    }
+    if (p===arriving && intended && !breakForward && !thirdRun) {
+      const read=stat01(p.attrs.attackingAwareness??p.attrs.vision);
+      const flank=Math.sign(intended.z || extras?.fromZ || attackSign);
+      const deep=extras?.fromZ!==undefined;
+      const depth=deep ? 43+3*read : Math.min(43,intended.x*attackSign+4+3*read);
+      target={x:depth*attackSign,z:-flank*(deep ? 4 : 6)};
+      boxLane=true;
+      boxRun=read>.42 && p.energy.value>.3;
     }
     // Trail a progressive pass in a separate lane while the receiver turns.
     // Leave the holding midfielder and centre-backs behind the play.

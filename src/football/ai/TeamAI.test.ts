@@ -1022,3 +1022,29 @@ it.each(["home","away"] as const)("follows the projected glove for an onside %s 
   tick();
   expect(runner.desiredZ).toBeCloseTo(-5);
 });
+
+it.each(["home","away"] as const)("keeps a second %s runner going during a cross without chasing the receiver",side=>{
+  const dir=side==="home"?1:-1;
+  const wing=make("wing",39*dir,17,"RW",side);
+  const nine=make("nine",40*dir,3,"ST",side);
+  const far=make("far",33*dir,-9,"LW",side);
+  const late=make("late",31*dir,-1,"CM",side);
+  const back=make("back",46*dir,0,"CB",side==="home"?"away":"home");
+  const keeper=make("keeper",51*dir,0,"GK",back.side);
+  const players=[wing,nine,far,late,back,keeper];
+  const b=Object.assign(new Ball(),{x:wing.x,z:wing.z,ownerId:wing.id,lastTouchId:wing.id,lastTouchSide:side});
+  wing.hasBall=true;
+  updateTeamAI(players,side,b,side,1/60,new Set([wing.id]));
+  expect(nine.desiredZ).toBeGreaterThan(0);
+  expect(far.desiredZ).toBeLessThan(0);
+  expect(late.desiredX*dir).toBeLessThan(nine.desiredX*dir);
+  wing.hasBall=false;
+  Object.assign(b,{ownerId:null,vz:-14,y:2});
+  const tick=(offside:string[])=>updateTeamAI(players,side,b,null,1/60,new Set([nine.id]),
+    {activeDelivery:true,receiverId:nine.id,fromZ:17,offsideAtRelease:new Set(offside)});
+  tick([]);
+  expect(far.desiredX*dir).toBeGreaterThan(43);
+  expect(far.desiredZ).toBe(-4);
+  tick([far.id]);
+  expect(far.desiredZ).not.toBe(-4);
+});

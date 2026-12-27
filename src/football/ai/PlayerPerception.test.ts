@@ -1062,3 +1062,15 @@ it("uses the contest radius for a first-time rebound and rejects a stretch beyon
   b.x+=.01;
   expect(reboundFinish(p,b,.4,0)).toBeUndefined();
 });
+
+it("clips beyond an advancing keeper more often than a keeper on the line",()=>{
+  const wing=player("wing",39,16,90,"RW"), runner=player("runner",42,-4,88,"ST");
+  const k=player("keeper",HALF_LENGTH,0,85,"GK","away");
+  const mix=()=>Array.from({length:100},(_,i)=>crossDelivery(wing,runner,[k],.1,i/100).style);
+  const line=mix();
+  k.x-=6;
+  const advanced=mix();
+  expect(advanced.filter(s=>s==="clipped").length).toBeGreaterThan(line.filter(s=>s==="clipped").length);
+  expect(advanced.filter(s=>s==="floated").length).toBeLessThan(line.filter(s=>s==="floated").length);
+  expect(advanced).not.toContain("driven");
+});
