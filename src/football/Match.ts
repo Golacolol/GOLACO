@@ -2635,15 +2635,18 @@ export class Match {
       // a moving keeper. A rushed contact favours a larger target.
       const read=stat01(winner.attrs.composure)*head;
       const projected=keeper ? keeper.z+(.09+.19*read)*keeper.vz : 0;
+      const square=bodyAlignment(winner.facing,goalX-winner.x,-winner.z);
+      const strain=service && !command ? clamp(.45*(1-square)+.32*Number(contested)+
+        .25*clamp((distGoal-6)/8,0,1)+.2*(1-read),0,1) : 0;
       const aimZ = command ? finishAim(command,this.invertShotY).x : service
-        ? -Math.sign(Math.abs(projected)>.4 ? projected : winner.z || 1)*(1.45+head+.48*read)
+        ? -Math.sign(Math.abs(projected)>.4 ? projected : winner.z || 1)*(1.45+head+.48*read)*(1-.32*strain)
         : clamp(winner.z * 0.35 + (Math.random() - 0.5) * (2.8 - head * 1.6), -GOAL_WIDTH / 2 + 0.4, GOAL_WIDTH / 2 - 0.4);
       const kick = redirect("goal", goalX, aimZ);
       this.recordOffsidePhase(winner);
       headerKick(this.ball, kick.vx, kick.vz, {
-        power: kick.power * (0.9 + head * 0.2),
+        power: kick.power * (0.9 + head * 0.2)*(1-.16*strain),
         lift: kick.lift,
-        scatter: (1 - head) * 2.2 + kick.error*(service && !command && !contested ? 1-.28*read : 1),
+        scatter: (1 - head) * 2.2 + .8*strain + kick.error*(service && !command && !contested ? 1-.28*read : 1),
       });
       this.clearOwner();
       winner.headerCooldown = Math.max(winner.headerCooldown, 1.65);

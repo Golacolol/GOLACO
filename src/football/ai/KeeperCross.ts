@@ -81,7 +81,11 @@ export function readCross(k:Player,b:Ball,opts:KeeperTargetOpts,reactionMul:numb
     // but still needs time to get around bodies in the approach.
     const command=depth<=5.5 && Math.abs(z)<4.5 ?
       read*stat01(.55*(a.gkHandling??a.composure)+.45*a.strength) : 0;
-    const limit=3.1+4.8*read-(.78-.42*command)*crowd;
+    // A hanging open-play cross gives a clear route beyond the six.
+    // Keep the normal limit for corners, short flights and crowded lanes.
+    const extension=opts.cross && !opts.corner && Math.abs(z)<4
+      ? 2*read*clamp((k.crossReadAge+t-.48)/.55,0,1)*clamp(1-crowd,0,1) : 0;
+    const limit=3.1+4.8*read+extension-(.78-.42*command)*crowd;
     if (depth>limit || Math.abs(z)>2.55+2.8*read-(.52-.32*command)*crowd) continue;
     const d=k.distTo(x,z);
     const along=((x-k.x)*k.vx+(z-k.z)*k.vz)/Math.max(.1,d);

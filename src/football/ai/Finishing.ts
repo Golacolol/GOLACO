@@ -39,11 +39,14 @@ export function reboundFinish(p:Player,b:Ball,age:number,pressure:number,manual=
     .18*clamp((b.y-.2)/.5,0,1)+(weak ? .12 : 0)+.15*(1-p.energy.value);
   // A square runner already moving onto a parry needs less preparation.
   const closing=clamp(((b.x-p.x)*(p.vx-b.vx)+(b.z-p.z)*(p.vz-b.vz))/Math.max(.1,gap)/6,0,1);
-  const anticipate=!manual && b.parriedBy && alignment>.8 ? .055*closing*instinct : 0;
-  const delay=.24-.18*instinct+.14*(1-alignment)+.18*difficulty-anticipate;
+  const anticipate=!manual && b.parriedBy && alignment>.8 ? .095*closing*instinct : 0;
+  // Anticipation cannot eliminate the time needed to read a deflection.
+  const delay=Math.max(.07,.24-.18*instinct+.14*(1-alignment)+.18*difficulty-anticipate);
   // A user can force an awkward contact. The AI can opt to settle instead.
   if (age<delay || (!manual && instinct+.35*alignment-difficulty<.66)) return;
-  return {alignment,charge:clamp(.25+.014*depth+.05*difficulty,.25,.43)};
+  // Keep pace on a clean return while leaving a hurried toe poke softer.
+  const returnPace=closing*instinct*alignment*clamp(1-difficulty,0,1);
+  return {alignment,charge:clamp(.25+.014*depth+.05*difficulty+.09*returnPace,.25,.47)};
 }
 
 /** Sell a shot only when the keeper is square and there is a safe exit.

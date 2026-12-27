@@ -297,7 +297,7 @@ export function updateTeamAI(
       : Math.abs(offset)>.35 ? Math.sign(offset) : Math.sign(ball.vz || attackSign);
     const spot={x:goal-attackSign*clamp((goal-contact)*attackSign+3,4,9),
       z:clamp(projected+flank*3,-6,6)};
-    let best=16;
+    let best=20;
     for (const q of us) {
       if (!canCover(q) || q===pursuit?.player || q.id===ball.lastTouchId ||
           extras.offsideAtRelease?.has(q.id) || q.kickTimer || q.energy.value<.2 ||
@@ -448,11 +448,11 @@ export function updateTeamAI(
   // Keep a complementary run alive while a pass travels. The receiver
   // has separate guidance and the offside snapshot belongs to release.
   const intended=openPlay && inFlightAttack && !extras?.incomingShot && extras?.receiverId
-    ? us.find(q=>q.id===extras.receiverId && !q.isGK && !q.sentOff && q.x*attackSign>25) : undefined;
+    ? us.find(q=>q.id===extras.receiverId && !q.isGK && !q.sentOff && q.x*attackSign>21) : undefined;
   const forwardOption=(q:Player)=>q!==onBall && q!==intended && canCover(q) &&
     q.energy.value>.22 && !q.giveAndGoTimer &&
     ["CF","W","WM","AM"].includes(classifyFootballRole(q));
-  const arriving=intended && ball.x*attackSign>17 ? us.filter(q=>forwardOption(q) &&
+  const arriving=intended && ball.x*attackSign>14 ? us.filter(q=>forwardOption(q) &&
     !extras?.offsideAtRelease?.has(q.id) && q.x*attackSign>15 && q.id!==ball.lastTouchId)
     .sort((a,b)=>a.distTo(41*attackSign,-Math.sign(intended.z)*5)-
       b.distTo(41*attackSign,-Math.sign(intended.z)*5))[0] : undefined;
@@ -461,7 +461,13 @@ export function updateTeamAI(
     .sort((a,b)=>b.x*attackSign-a.x*attackSign+.28*(Math.abs(a.z)-Math.abs(b.z))) : [];
   const leadingRunner=inside ? runners[0] : undefined;
   const shoulder=leadingRunner ? Math.sign(leadingRunner.z || leadingRunner.anchorZ || attackSign) : 1;
-  const supportRunner=inside ? runners.find(q=>q!==leadingRunner && (q.z || q.anchorZ)*shoulder<=0) : undefined;
+  // A lone striker needs a second wave even in a narrow midfield.
+  // Send one advanced midfielder when the opposite winger is unavailable.
+  const supportRunner=inside ? runners.find(q=>q!==leadingRunner && (q.z || q.anchorZ)*shoulder<=0) ??
+    (ball.x*attackSign>24 ? us.filter(q=>q!==onBall && canCover(q) && !q.giveAndGoTimer &&
+      q.energy.value>.3 && q.x*attackSign>17 && classifyFootballRole(q)==="CM")
+      .sort((a,b)=>a.distTo(39*attackSign,-5*shoulder)-b.distTo(39*attackSign,-5*shoulder))[0] : undefined)
+    : undefined;
   // Allocate each lane once, including when a lone forward is carrying.
   const nearRunner=wideAttack ? runners.find(q=>classifyFootballRole(q)==="CF") ??
     runners.find(q=>q.z*ball.z>=0) ?? runners[0] : undefined;
@@ -473,8 +479,8 @@ export function updateTeamAI(
 
   // Send one midfielder behind the first wave, keeping the holding
   // player back and leaving the original receiver and markers alone.
-  const lateArrival=intended && extras?.fromZ!==undefined ? us.filter(q=>q!==intended &&
-    q!==arriving && q.id!==ball.lastTouchId && canCover(q) && !extras.offsideAtRelease?.has(q.id) &&
+  const lateArrival=intended && (extras?.fromZ!==undefined || intended.x*attackSign>29) ? us.filter(q=>q!==intended &&
+    q!==arriving && q.id!==ball.lastTouchId && canCover(q) && !extras?.offsideAtRelease?.has(q.id) &&
     q.x*attackSign>21 && q.energy.value>.25 && !q.giveAndGoTimer &&
     ["CM","AM"].includes(classifyFootballRole(q)))
     .sort((a,b)=>a.distTo(39*attackSign,0)-b.distTo(39*attackSign,0))[0] : undefined;
@@ -1082,7 +1088,7 @@ export function updateTeamAI(
       const read=stat01(p.attrs.attackingAwareness??p.attrs.vision);
       const flank=Math.sign(intended.z || extras?.fromZ || attackSign);
       const deep=extras?.fromZ!==undefined;
-      const depth=deep ? 43+3*read : Math.min(43,intended.x*attackSign+4+3*read);
+      const depth=deep ? 43+3*read : Math.min(43,intended.x*attackSign+7+4*read);
       target={x:depth*attackSign,z:-flank*(deep ? 4 : 6)};
       boxLane=true;
       boxRun=read>.42 && p.energy.value>.3;
@@ -1192,7 +1198,9 @@ export function updateTeamAI(
         target.z = bendAroundMarker(p, them, target.z, aw);
       }
       const buffer = recovering ? 2.4 : .95 + clamp(p.vx * attackSign * .2, 0, 1.6);
-      if (!timedRun || recovering) target.x = attackSign * Math.min(target.x * attackSign, limit - buffer);
+      // Box lanes already account for awareness and braking distance.
+      if (!timedRun || recovering) target.x = attackSign * Math.min(target.x * attackSign,
+        limit - (boxLane && !recovering ? .6 : buffer));
     }
     target = pitchClamp(target.x, target.z, 2.2);
     p.desiredX = target.x;
@@ -1253,7 +1261,7 @@ export function updateTeamAI(
     const overlapEnergyOk = dropRole === "FB" ? p.energy.value > 0.06 : p.energy.value > 0.12;
     const wantSprint =
       (energyOk &&
-        (((run || boxRun || breakForward || thirdRun || joining) && dist > 4 && (target.x - p.x) * attackSign > 0) ||
+        (((run || boxRun || breakForward || thirdRun || joining) && dist > (boxRun ? 2.6 : 4) && (target.x - p.x) * attackSign > 0) ||
           (boxMark && dist>3.8-1.4*boxMark.ready) || (showing && dist>9-4*offer.read) || urgent || (recovering && dist > 3) || (mark && dist > 4.5) ||
           (far && defending) ||
           wideDrop ||
@@ -1293,7 +1301,7 @@ export function updateTeamAI(
       accelMul: (moveEx.accelMul ?? 1) * (.32+.68*launch) * (fbLag > 8 ? 1.65 : fbOverlap ? 1.35 : 1),
       speedMul:
         (moveEx.speedMul ?? 1) * (opening ? .42 : gathering ? .7 : 1) *
-        (!p.hasBall && !closerIds.has(p.id) ? clamp(dist / 4, 0.28, 1) : 1) *
+        (!p.hasBall && !closerIds.has(p.id) ? clamp(dist / (boxRun ? 2.5 : 4), 0.28, 1) : 1) *
         (fbCatch > 1
           ? fbCatch
           : fbOverlap

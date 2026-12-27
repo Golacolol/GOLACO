@@ -1201,6 +1201,20 @@ describe("coming for crosses",()=>{
       vx:0,vz:-flank*10,y:2.4,vy:8,lastTouchSide:side==="home"?"away" as const:"home" as const});
     return {k,b};
   }
+  it.each(["home","away"] as const)("commits to a clear hanging cross beyond the %s six-yard box",side=>{
+    const {k,b}=delivery(side,7.8,1,92);
+    k.crossReadAge=.2;
+    Object.assign(b,{z:12,vz:-9,vy:9});
+    expect(goalkeeperTarget(k,b,1,{corner:true}).rush).toBe(false);
+    expect(goalkeeperTarget(k,b,1,{cross:true,traffic:2}).rush).toBe(false);
+    expect(goalkeeperTarget(k,b,1,{cross:true}).rush).toBe(true);
+    let result:ReturnType<typeof updateGoalkeeper>=null;
+    for(let i=0;i<115 && !result;i++){
+      result=updateGoalkeeper(k,b,1/60,1,{cross:true});
+      if(!result) stepBall(b,1/60);
+    }
+    expect(result).toBe("hold");
+  });
   it.each([30,60])("reads whipped, clipped and floated service at %i Hz",hz=>{
     for (const side of ["home","away"] as const) for(const flank of [-1,1]) {
       const other=side==="home"?"away":"home";

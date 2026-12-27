@@ -1021,7 +1021,13 @@ it.each(["home","away"] as const)("staggers central support while staying onside
   expect(checked.x*dir).toBeLessThan(39);
   expect(checked.burst).toBe(false);
   carrier.x=26*dir;
-  expect(centralSupport(winger,carrier,-1,true,40).weight).toBeLessThan(late.weight);
+  const checking=centralSupport(winger,carrier,-1,true,40);
+  expect(checking.weight).toBeLessThan(late.weight);
+  carrier.vx=6*dir;
+  const driving=centralSupport(winger,carrier,-1,true,40);
+  expect(driving.weight).toBeGreaterThan(checking.weight);
+  expect(driving.x*dir).toBeGreaterThan(checking.x*dir);
+  expect(driving.x*dir).toBeLessThan(40);
 });
 
 it.each(["home","away"] as const)("chooses a rising finish only with a covered angle and a clean plant for %s",side=>{
@@ -1058,7 +1064,9 @@ it("uses the contest radius for a first-time rebound and rejects a stretch beyon
   const p=player("runner",HALF_LENGTH-6,0,95,"ST");
   p.facing=Math.PI/2;
   const b=Object.assign(new Ball(),{x:p.x+redirectReach(p)-.005,z:0,y:.14,vx:-6,parriedBy:"gk"});
-  expect(reboundFinish(p,b,.4,0)).toBeDefined();
+  const closing=reboundFinish(p,b,.4,0)!;
+  b.vx=6;
+  expect(closing.charge).toBeGreaterThan(reboundFinish(p,b,.4,0)!.charge);
   b.x+=.01;
   expect(reboundFinish(p,b,.4,0)).toBeUndefined();
 });
