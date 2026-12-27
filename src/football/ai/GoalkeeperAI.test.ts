@@ -1193,6 +1193,19 @@ describe("reading a through ball",()=>{
   });
 });
 
+it.each(["home","away"] as const)("angles a dipping %s rebound down with a set wrist",side=>{
+  const save=(handling:number)=>{
+    const k=gk(side,{gkHandling:handling,gkReflexes:90});
+    const b=Object.assign(new Ball(),{x:k.x+.55*k.attackSign,z:.36,y:.65,
+      vx:-23*k.attackSign,vz:0,vy:-8,spinX:-.32});
+    parryBall(k,b,1.5);
+    expect(b.parriedBy).toBe(k.id);
+    expect(b.spinX).toBeCloseTo(-.08);
+    return b.vy;
+  };
+  expect(save(88)).toBeLessThan(save(48));
+});
+
 describe("coming for crosses",()=>{
   function delivery(side:"home"|"away",depth:number,flank:number,skill=91) {
     const k=gk(side,{gkHandling:skill,gkPositioning:skill,jumping:skill,
@@ -1214,6 +1227,28 @@ describe("coming for crosses",()=>{
       if(!result) stepBall(b,1/60);
     }
     expect(result).toBe("hold");
+  });
+  it.each(["home","away"] as const)("takes a %s preparation step only for a cross towards the six",side=>{
+    const {k,b}=delivery(side,10,1);
+    k.crossReadAge=.3;
+    Object.assign(b,{z:10,vz:-10,vx:-5*k.attackSign,y:1.6,vy:2});
+    const cover=()=>goalkeeperTarget(k,b,1,{cross:true});
+    const inward=cover();
+    b.vx=0;
+    const square=cover();
+    expect(inward.rush).toBe(false);
+    expect((inward.x-square.x)*k.attackSign).toBeGreaterThan(.3);
+  });
+  it.each(["home","away"] as const)("keeps the %s keeper committed through one late challenge",side=>{
+    const {k,b}=delivery(side,7.4,1,77);
+    k.x=k.ownGoalX()+6.35*k.attackSign;
+    k.vx=3*k.attackSign;
+    k.crossReadAge=.65;
+    Object.assign(b,{z:1.5,vz:-9,y:2.32,vy:-1.2});
+    const target=()=>goalkeeperTarget(k,b,1,{cross:true,traffic:1});
+    expect(target().claimTime).toBeDefined();
+    k.vx=-1*k.attackSign;
+    expect(target().claimTime).toBeUndefined();
   });
   it.each([30,60])("reads whipped, clipped and floated service at %i Hz",hz=>{
     for (const side of ["home","away"] as const) for(const flank of [-1,1]) {

@@ -370,7 +370,14 @@ export function goalkeeperTarget(gk: Player, ball: Ball, reactionMul = 1, opts?:
     const lead=clamp(gk.crossReadAge-.08,0,.32)*read;
     const meetingZ=readZ+ball.vz*lead;
     const central=clamp(1-Math.abs(meetingZ)/9,0,1);
-    return {x:goalX+gk.attackSign*(.67+central*.27*read),
+    // Take a preparatory step on an early inswinger, without committing
+    // to a jump or leaving the line for a cutback beyond the penalty spot.
+    const travel=Math.abs(ball.vz)>3 ? -ball.z/ball.vz : -1;
+    const projectedDepth=(ball.x+ball.vx*travel-goalX)*gk.attackSign;
+    const step=opts.cross && !opts.corner && travel>.18 && travel<1.65 &&
+      projectedDepth>1 && projectedDepth<8 && ball.y>1.2
+      ? read*clamp(gk.crossReadAge*4,0,1)*clamp((8-projectedDepth)/3,0,1) : 0;
+    return {x:goalX+gk.attackSign*(.67+central*.27*read+step),
       z:clamp(meetingZ*.16,-1.35,1.35),rush:false};
   }
 
@@ -972,9 +979,19 @@ export function parryBall(gk: Player, ball: Ball, reach = 1.5, punch = false, op
   const outside=clamp((Math.abs(gk.z)-.6)/.95,0,1)*clamp(side*gk.diveDirZ,0,1);
   ball.vz+=(incomingVz-ball.vz)*(.58-.46*outside)*brush;
   ball.vy+=(incomingVy-ball.vy)*.52*brush;
+  // A dipping drive or a last-moment skip can kick up off the wrists.
+  // A balanced keeper angles the rebound down and outside the post.
+  const awkward=clamp(Math.max((-incomingVy-3)/5,1-ball.bounceAge/.14),0,1);
+  const handling = (gk.attrs.gkHandling ?? gk.attrs.composure)/100;
+  if (!punch && inward>12 && ball.y<1.15 && awkward>0 && glance<.65) {
+    const palm=handling*reflexes*clamp(1-Math.abs(gk.vz)/6,0,1);
+    const contact=awkward*(1-glance);
+    ball.vy+=contact*(1.2-3.1*palm);
+    ball.vz*=1+contact*(.26*palm-.12);
+    ball.spinX*=.25;
+  }
   // A planted keeper can absorb a low, square drive when nobody is
   // following in. Hard, stretched or pressured saves still go wide.
-  const handling = (gk.attrs.gkHandling ?? gk.attrs.composure)/100;
   const square=Math.abs((ball.x-gk.x)*incomingVz+(ball.z-gk.z)*away*inward)/speed;
   const secure=handling*reflexes*clamp(1-Math.abs(gk.vz)/4,0,1);
   if (!punch && !gk.keeperGrounded && ball.y < 1.1+.32*secure && Math.abs(ball.z-gk.z)<.5 &&

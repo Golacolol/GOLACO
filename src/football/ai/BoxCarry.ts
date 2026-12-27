@@ -8,7 +8,7 @@ export function boxCarry(p: Player, opponents: Player[], age: number) {
   const depth = (p.oppGoalX() - p.x) * sign;
   if (depth < 7.4 || depth > 24 || Math.abs(p.z) > 15 || age > 4.4) return null;
   const skill = stat01(p.attrs.dribbling);
-  const stride = Math.min(4.8, depth - 4);
+  const stride = Math.min(depth>19 ? 4.8+skill : 4.8, depth - 4);
   const inside = clamp(-p.z * stride / (depth - 2), -3.8, 3.8);
   let best = -Infinity;
   let target = null;

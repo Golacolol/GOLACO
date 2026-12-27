@@ -455,6 +455,7 @@ describe("60 Hz match regression", () => {
       const finishes={drive:0,place:0,snap:0,lift:0,normal:0};
       const corners={delivered:0,jumps:0,catches:0,punches:0,outfield:0,unclaimed:0};
       let headers=0, headerGoals=0;
+      const flightStats={angled:0,lowAngled:0,skimmers:0,distant:0,drives:0,dipping:0,driveHigh:0,driveOnFrame:0,driveGoals:0,driveKeeper:0,driveOutfield:0,driveOver:0,driveOther:0,nearSix:0};
       const styles={driven:0,whipped:0,clipped:0,floated:0};
       const wide={aerial:0,cutbacks:0,driven:0,jumps:0,catches:0,punches:0,outfield:0,unclaimed:0};
       const runs={check:0,beyond:0,overlap:0,underlap:0,channel:0};
@@ -490,10 +491,34 @@ describe("60 Hz match regression", () => {
             const target = 180;
             const outcomes={first:0,firstGoals:0,follow:0,followGoals:0};
             let first=false, follow=false, spillTime=-Infinity;
+            let driveShooter:string|undefined;
             const shoot=match["executeShot"].bind(match);
             match["executeShot"]=(...args)=>{
               first=args[1].firstTimeAge!==undefined;
-              return shoot(...args);
+              shoot(...args);
+              if (!study || match["shotKind"]!=="open") return;
+              // Follow a copy without defenders to measure placement even on blocked shots.
+              const b=motionCopy(match.ball), dir=args[0].attackSign;
+              const depth=HALF_LENGTH-dir*b.x, d=Math.hypot(depth,b.z);
+              const angled=d<20 && Math.abs(b.z)>4 && Math.abs(b.z)>.35*depth;
+              const drive=d>=22 && Math.hypot(b.vx,b.vz)>=23;
+              if (d>=22) flightStats.distant++;
+              if (angled) flightStats.angled++;
+              if (!drive && !angled) return;
+              let peak=b.y;
+              for(let i=0;i<180 && dir*b.x<HALF_LENGTH;i++) {
+                stepBall(b,1/60,match["tuning"].ballFrictionMultiplier,match["env"].windZ);
+                peak=Math.max(peak,b.y);
+              }
+              if (angled && dir*b.x>=HALF_LENGTH && peak<.7) flightStats.skimmers++;
+              if (angled && dir*b.x>=HALF_LENGTH && b.y<.7) flightStats.lowAngled++;
+              if (drive) {
+                flightStats.drives++;
+                if (match.ball.spinX<0) flightStats.dipping++;
+                driveShooter=args[0].id;
+                if (dir*b.x>=HALF_LENGTH && b.y>GOAL_HEIGHT) flightStats.driveHigh++;
+                if (dir*b.x>=HALF_LENGTH && b.y<=GOAL_HEIGHT && Math.abs(b.z)<GOAL_WIDTH/2) flightStats.driveOnFrame++;
+              }
             };
             let sim = 0;
             let guard = 0;
@@ -576,6 +601,7 @@ describe("60 Hz match regression", () => {
                   else if (!match["incomingAerial"]) wide.driven++;
                   else {
                     wide.aerial++;
+                    if (Math.abs(landing.x)>HALF_LENGTH-7 && Math.abs(landing.z)<6) flightStats.nearSix++;
                     const keeper=match.ball.lastTouchSide==="home" ? match.away.gk() : match.home.gk();
                     claim={corner:false,passer:touch,keeper,jumped:false};
                   }
@@ -584,6 +610,16 @@ describe("60 Hz match regression", () => {
                   if (match["shotKind"]==="header" && wasShot) headerGoals++;
                   if (first) outcomes.firstGoals++;
                   if (follow) outcomes.followGoals++;
+                }
+                if (driveShooter && (match.homeScore+match.awayScore>score || !match["incomingShot"] ||
+                    (touch && touch!==driveShooter))) {
+                  if(match.homeScore+match.awayScore>score) flightStats.driveGoals++;
+                  else if(touch && keepers.has(touch)) flightStats.driveKeeper++;
+                  else if(touch && touch!==driveShooter) flightStats.driveOutfield++;
+                  else if(Math.abs(match.ball.x)>=HALF_LENGTH && match.ball.y>GOAL_HEIGHT) flightStats.driveOver++;
+                  else flightStats.driveOther++;
+                  if (study) console.log("DRIVE",match.state,match.ball.x,match.ball.y,match.ball.z,touch===driveShooter);
+                  driveShooter=undefined;
                 }
                 if (!match["incomingShot"]) first=follow=false;
                 if (previousState!==match.state || match.stats.passes>passesBefore || (match.possessing && keepers.has(match.possessing.id)))
@@ -646,7 +682,7 @@ describe("60 Hz match regression", () => {
         } finally { match.dispose(); }
       }
       if (study) {
-        console.log("BATCH",JSON.stringify({batch,heldShots,parries,rebounds,chances,wide,styles,corners,headers,headerGoals}));
+        console.log("BATCH",JSON.stringify({batch,heldShots,parries,rebounds,chances,wide,styles,corners,headers,headerGoals,flightStats}));
         expect(attempts).toBeGreaterThan(0);
         return;
       }
@@ -4974,6 +5010,64 @@ describe("watching a live fixture", () => {
       expect(p.kickSwingRight).toBe(prep.right);
       expect(p.kickPreparation).toBeUndefined();
       expect(p.hasBall).toBe(false);
+    } finally {m.dispose();}
+  });
+
+  it.each(["home","away"] as const)("reproduces a rising miss and a goal-bound 25m %s drive",async side=>{
+    const m=await watchFixture();
+    try {
+      m.startPlay();
+      m.autoplay=true;
+      m.state=FootballState.AUTOPLAY;
+      const p=m[side].players.find(q=>!q.isGK)!;
+      const dir=p.attackSign;
+      Object.assign(p.attrs,{longShots:90,shotPower:94,composure:90});
+      const fire=async(aimY:number)=>{
+        m["ballActor"].beginFrame();
+        m["takePossession"](p);
+        Object.assign(p,{x:p.oppGoalX()-25*dir,z:0,facing:dir*Math.PI/2,firstTouchTimer:0,kickTimer:0});
+        m.ball.reset(p.x+.4*dir,0);
+        const input=Object.assign(new InputIntent(),{shootHold:1.05,aimX:.48,aimY});
+        await withSeededMathRandom(42,()=>m["executeShot"](p,input,true));
+        expect(m["aftertouch"]).toBeFalsy();
+        if (aimY<0) expect(m.ball.spinX).toBeLessThan(0);
+        else expect(m.ball.spinX).toBeGreaterThan(0);
+        const b=motionCopy(m.ball);
+        expect(Math.hypot(b.vx,b.vz)).toBeGreaterThan(23);
+        for(let i=0;i<120 && b.x*dir<HALF_LENGTH;i++) stepBall(b,1/60);
+        expect(b.x*dir).toBeGreaterThanOrEqual(HALF_LENGTH);
+        return b;
+      };
+      const driven=await fire(-.2);
+      expect(driven.y).toBeLessThan(GOAL_HEIGHT);
+      expect(Math.abs(driven.z)).toBeLessThan(GOAL_WIDTH/2);
+      const rising=await fire(1);
+      expect(rising.y).toBeGreaterThan(GOAL_HEIGHT);
+    } finally {m.dispose();}
+  });
+
+  it.each(["home","away"] as const)("keeps a clean low %s angled drive below knee height",async side=>{
+    const m=await watchFixture();
+    try {
+      m.startPlay();
+      m.autoplay=true;
+      m.state=FootballState.AUTOPLAY;
+      const p=m[side].players.find(q=>!q.isGK)!;
+      m["takePossession"](p);
+      const dir=p.attackSign;
+      Object.assign(p,{x:p.oppGoalX()-13*dir,z:7,facing:Math.atan2(13*dir,-10),firstTouchTimer:0,kickTimer:0});
+      m.ball.reset(p.x+.4*dir,6.8);
+      const input=Object.assign(new InputIntent(),{shootHold:.38,aimX:-.9,aimY:-.85});
+      await withSeededMathRandom(43,()=>m["executeShot"](p,input,false,false,1,"drive"));
+      const b=motionCopy(m.ball);
+      let peak=b.y;
+      for(let i=0;i<100 && b.x*dir<HALF_LENGTH;i++) {
+        stepBall(b,1/60);
+        peak=Math.max(peak,b.y);
+      }
+      expect(b.x*dir).toBeGreaterThanOrEqual(HALF_LENGTH);
+      expect(peak).toBeLessThan(.55);
+      expect(b.z).toBeLessThan(0);
     } finally {m.dispose();}
   });
 

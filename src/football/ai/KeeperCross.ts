@@ -85,7 +85,14 @@ export function readCross(k:Player,b:Ball,opts:KeeperTargetOpts,reactionMul:numb
     // Keep the normal limit for corners, short flights and crowded lanes.
     const extension=opts.cross && !opts.corner && Math.abs(z)<4
       ? 2*read*clamp((k.crossReadAge+t-.48)/.55,0,1)*clamp(1-crowd,0,1) : 0;
-    const limit=3.1+4.8*read+extension-(.78-.42*command)*crowd;
+    // Once moving out for an open-play cross, reassess the remaining
+    // distance from the keeper. A single late runner calls for a punch,
+    // not an abrupt retreat. A blocked approach still costs travel time.
+    const out=(k.x-goal)*k.attackSign;
+    const committed=opts.cross && !opts.corner && k.crossReadAge>.15 &&
+      depth>5.5 && out>2 && k.vx*k.attackSign>1 && depth>=out-.3 && crowd<1.7;
+    const limit=Math.max(3.1+4.8*read+extension-(.78-.42*command)*crowd,
+      committed ? out+2.4*read : 0);
     if (depth>limit || Math.abs(z)>2.55+2.8*read-(.52-.32*command)*crowd) continue;
     const d=k.distTo(x,z);
     const along=((x-k.x)*k.vx+(z-k.z)*k.vz)/Math.max(.1,d);
@@ -168,9 +175,10 @@ export function crossContact(k:Player,b:Ball,opts:KeeperTargetOpts) {
   if (risk<=quality-.14+margin+.38*cushion && gap<=secureReach) return "catch";
   // Let a clean cross travel the last few centimetres into both gloves.
   // Never wait on a contested ball, a retreating ball or a ball heading in.
+  const lateral=opts.cross && Math.abs(b.vz)>2*Math.abs(b.vx) && (b.x-k.x)*k.attackSign>.35;
   if (pressure<.35 && gap>.65 && handling>.55 && feet.strain<.65 && b.vy<=0 &&
-      b.vx*k.attackSign>=0 && speed<18 && mistimed<.7) {
-    const t=.06+.04*calm;
+      (b.vx*k.attackSign>=0 || lateral) && speed<18 && mistimed<.7) {
+    const t=lateral ? clamp((gap-.22)/speed,.025,.075) : .06+.04*calm;
     const next=motionCopy(b);
     stepBall(next,t,opts.friction,opts.windZ);
     const travel=jump ? (1-Math.exp(-3*t))/3 : t;

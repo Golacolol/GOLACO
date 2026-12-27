@@ -1,5 +1,5 @@
 import { redirectReach, bylineTarget, flightContact, penetrationTarget, redirectChance } from "./ChanceCreation";
-import { reboundFinish, finishHeight, finishChoice, shootingWindow } from "./Finishing";
+import { driveWindow, reboundFinish, finishHeight, finishChoice, shootingWindow } from "./Finishing";
 import { exposedFinish } from "./BoxCarry";
 import { runTarget } from "./OffBallRuns";
 import { settleContact } from "../players/PlayerMovement";
@@ -35,6 +35,25 @@ function player(id:string,x:number,z:number,skill=70,slot="CM",side:"home"|"away
   p.anchorZ=p.z=z;
   return p;
 }
+
+it.each(["home","away"] as const)("drives through a clear lane before a %s midfielder is closed down",side=>{
+  const dir=side==="home"?1:-1;
+  const p=player("mid",dir*(HALF_LENGTH-25),0,90,"CM",side);
+  Object.assign(p.attrs,{longShots:90,shotPower:86});
+  p.facing=dir*Math.PI/2;
+  const marker=player("marker",p.x+dir*2,4,70,"CB",side==="home"?"away":"home");
+  marker.vz=-3;
+  const choose=()=>driveWindow(p,[marker],.95,.23);
+  expect(choose()).toBe(true);
+  marker.z=.2;
+  expect(choose()).toBe(false);
+  marker.z=4;
+  p.facing*=-1;
+  expect(choose()).toBe(false);
+  p.facing*=-1;
+  p.attrs.longShots=38;
+  expect(choose()).toBe(false);
+});
 
 it("reads moving pressure sooner and acts faster after scanning",()=>{
   const expert=player("reader",0,0,94), novice=player("late",0,0,38);

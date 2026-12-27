@@ -117,7 +117,11 @@ export function updateTeamAI(
     (p) => p.side === side && !p.isGK && !p.celebrating && !p.sentOff && !skipIds.has(p.id),
   );
   const playStyle = extras?.playStyle ?? playStyleProfile("balanced");
-  const pressWindow = 3.4 * (extras?.tuning?.counterPressWindowMultiplier ?? 1);
+  // Sustain the press after losing the ball high up the pitch. The
+  // usual fatigue and recovery checks still select one available hunter.
+  const highLoss=defending && !looseBall && ball.x*(us[0]?.attackSign??0)>33 &&
+    !extras?.setPiece && !extras?.keeperHold && !extras?.kickOff;
+  const pressWindow = (highLoss ? 4.3 : 3.4) * (extras?.tuning?.counterPressWindowMultiplier ?? 1);
   const pressAggro = extras?.tuning?.counterPressAggressionMultiplier ?? 1;
   const age=extras?.turnoverAge ?? extras?.possessionChangeAge ?? Infinity;
   const liveCarrier=!looseBall && !extras?.setPiece && !extras?.keeperHold && !extras?.kickOff

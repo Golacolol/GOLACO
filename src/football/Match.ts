@@ -1,5 +1,5 @@
 import { bylineTarget, penetrationTarget, flightContact, redirectChance, redirectPace, redirectReach } from "./ai/ChanceCreation";
-import { shootingWindow, finishHeight, finishChoice, finishingPoise, reboundFinish, sellFinish } from "./ai/Finishing";
+import { driveWindow, shootingWindow, finishHeight, finishChoice, finishingPoise, reboundFinish, sellFinish } from "./ai/Finishing";
 import { matchdaySquad } from "../data/MatchdaySquads";
 import { flankOutlet, wideCarry, wideRelease, crossingWindow, takeOn, wingExit, wingZone } from "./ai/WingPlay";
 import { diagonalAim, switchOption } from "./ai/SwitchPlay";
@@ -3621,7 +3621,7 @@ export class Match {
       }
     }
     // Thin safety gates only — scoring (incl. clear chances) lives in decideAttack.
-    const passLike = action === "PASS" || action === "THROUGH" || action === "LONG_PASS" || action === "CROSS";
+    let passLike = action === "PASS" || action === "THROUGH" || action === "LONG_PASS" || action === "CROSS";
     const forbid = this.passForbidIds(passer);
     const quickReturn = this.combination?.receiver === passer && this.combination.runner === passTarget &&
       action === "PASS" && !forbid.includes(passTarget.id);
@@ -3640,6 +3640,17 @@ export class Match {
         this.executePass(passer,runner,kick,"through",dir);
         return;
       }
+    }
+    // Once a penetrating pass has been ruled out, assess a drive
+    // before automatically recycling the ball to the flank.
+    const distantDrive=!duel && !quickReturn && this.ball.y<.55 &&
+      (action==="RUN" || action==="HOLD" || action==="SHOT" || action==="LONG_SHOT" ||
+       (action==="PASS" && passTarget && (passTarget.x-passer.x)*attackDir<4)) &&
+      driveWindow(passer,this.opponentsOf(passer),this.possessionTime,this.pressure);
+    if (distantDrive) {
+      passLike=false;
+      action="LONG_SHOT";
+      passTarget=null;
     }
     if (!duel && !quickReturn && this.possessionTime>.65 && this.pressure<.68 &&
         (action==="HOLD" || action==="RUN" || (action==="PASS" && passTarget &&
@@ -3975,7 +3986,7 @@ export class Match {
     }
     // A clean corridor at the edge of the area is worth one more touch.
     // Keep urgent finishes when the keeper commits or a defender closes.
-    if (!duel && !takeOpening && shooting && !boxPass && openRun &&
+    if (!distantDrive && !duel && !takeOpening && shooting && !boxPass && openRun &&
         (!readyShot || (distGoal>15 && !gkClose && !boxMustFinish && this.pressure<.3 &&
           !clearChance.gkExposed && this.possessionTime<1.65))) action = "RUN";
     // Bypass normal receive patience only once the first touch is planted.
@@ -4045,7 +4056,7 @@ export class Match {
       // Settled enough to shoot — box can fire earlier; long shots need a short plant.
       const minShotHold =
         action === "LONG_SHOT"
-          ? 1.05
+          ? distantDrive ? .44 : 1.05
           : boxMustFinish || mustTakeChance
             ? 0.18
             : inBox
@@ -4101,6 +4112,19 @@ export class Match {
             fakeBase.aimY=high;
             finish="drive";
           }
+        }
+        // Drive underneath the keeper from an angle. Preserve chips,
+        // raised finishes over a spread keeper and a vacant goal.
+        if (gk && !gk.keeperGrounded && !fakeBase.creativeShot && finish && finish!=="lift" &&
+            distGoal<20 && Math.abs(passer.z)>4 && Math.abs(passer.z)>.35*goalDepth &&
+            aiAim.bodyAlignment>.68 && fakeBase.aimY<.32 && Math.abs(fakeBase.aimX)>.45) {
+          fakeBase.aimY=-.85;
+        }
+        if (action==="LONG_SHOT" && distGoal>=22 && aiAim.bodyAlignment>.65) {
+          // Reuse the original lift draw. A good connection can stay
+          // down, while hurried contact still climbs over the bar.
+          const control=stat01(passer.attrs.longShots)*aiAim.bodyAlignment*(1-this.pressure);
+          fakeBase.aimY-=1.25*control*clamp((.98-fakeBase.aimY)/.12,0,1);
         }
         this.executeShot(passer, fakeBase, action === "LONG_SHOT", !!fakeBase.creativeShot, aiAim.bodyAlignment,finish);
         return;
@@ -4766,7 +4790,8 @@ export class Match {
       const strength = stat01(passer.attrs.shotPower);
       // A low instep drive uses the same swing as a rising one. Let a
       // balanced striker follow through when there is room beyond the keeper.
-      const swing = finish==="drive" || finish==="normal"
+      const swing = longShot && !manual ? 3.6*strength*alignment :
+        finish==="drive" || finish==="normal"
         ? 4*clamp((distGoal-5)/5,0,1)*alignment*(1-shotPressure)*strength
         : 1.4*intent.aimY;
       result.power = (15 + 6*strength + demand*(5 + strength*4) + swing)
@@ -4829,9 +4854,12 @@ export class Match {
       result.power *= finesse.pace;
     }
     const targetZ = late ? release.z : (creative?.z ?? aim.x) + result.dx;
+    // A rising drive can clear the bar, especially off a poor plant.
+    const climb=longShot && !manual && distGoal>=22 ?
+      clamp((intent.aimY-.55)*2.5,0,1)*(1.05+.65*(1-alignment)+.45*shotPressure) : 0;
     const targetY = late ? release.height : release
       ? (creative?.height ?? release.height) + result.dy * (.08 + .55*release.effort)
-      : aim.y + result.dy;
+      : aim.y + result.dy + climb;
     const dx = goalX - this.ball.x;
     const dz = targetZ - this.ball.z;
     const dist = Math.hypot(dx, dz) || 1;
@@ -4847,7 +4875,13 @@ export class Match {
       + (0.5 * BALL_GRAVITY - 0.65) * flightT, -3, isHeader ? 6.5 : 12);
     // A distant or underpowered strike may bounce before goal. Do not
     // turn it into a lob by trying to fly the entire distance.
-    const lift = creative ? creative.lift ?? aimedLift : release?.kind === "high" ? Math.min(18, Math.max(aimedLift, targetY / flightT + .5*BALL_GRAVITY*flightT))
+    // A low angled strike should skim the pitch, not fly in an arc
+    // that merely ends low. Retain high mishits and manual power timing.
+    const skim=!creative && !late && !isHeader && this.ball.y<.42 && aim.y<=.32 &&
+      targetY<.7 && distGoal<20 && Math.abs(passer.z)>4 && alignment>.62 &&
+      (manual ? intent.independentAim : !!finish && finish!=="lift");
+    const lift = skim ? Math.min(aimedLift,1.55+.85*(1-alignment)+.55*shotPressure) :
+      creative ? creative.lift ?? aimedLift : release?.kind === "high" ? Math.min(18, Math.max(aimedLift, targetY / flightT + .5*BALL_GRAVITY*flightT))
       : release && (driven || release.effort < .66)
         ? clamp(aimedLift, 0, Math.min(7, power * (.048 + .22*release.effort)))
         : aimedLift;
@@ -4869,8 +4903,14 @@ export class Match {
     this.ball.lastTouchSide = passer.side;
     // Keep prior passer as assist candidate; cleared on turnover / new pass.
     if (this.assistCandidate === passer.id) this.assistCandidate = null;
+    // Strike over the ball on a controlled, waist-high long drive.
+    // Less backspin lets the flight drop in front of the keeper, while
+    // very low efforts and leaning-back strikes retain their own arcs.
+    const dip=longShot && !manual && !creative && !isHeader && distGoal>=22 &&
+      intent.aimY>=-.25 && intent.aimY<.58 && alignment>.72
+      ? stat01(passer.attrs.longShots)*alignment*(1-.55*shotPressure) : 0;
     kickBall(this.ball, (dx / dist) * power, (dz / dist) * power, lift,
-      driven ? {backspin: .04} : undefined);
+      driven ? {backspin: .04} : dip>0 ? {backspin:-.52*dip} : undefined);
     this.pendingPassFrom = null;
     if (!isHeader) {
       const technique = setup?.quality ?? stat01(passer.attrs.shooting);
@@ -4903,8 +4943,11 @@ export class Match {
           (human ? 1 : 0.32 * aiAftertouchStrengthMul(distGoal)),
         aiSide: human ? null : aiCurveSide(targetZ, this.ball.z, { dirX: dx / dist, dirZ: dz / dist }),
       });
-      if (driven) this.aftertouch.liftApplied = true;
-      if (human && Math.hypot(intent.aimX, intent.aimY) > .15) {
+      // shapeFlight already compensates for the striking boot's spin.
+      // Adding a second scripted bend sent long drives beyond the post.
+      if (!human && longShot && distGoal>=22) this.clearAftertouch();
+      else if (driven) this.aftertouch.liftApplied = true;
+      if (human && this.aftertouch && Math.hypot(intent.aimX, intent.aimY) > .15) {
         this.aftertouch.rightStickOnly = intent.independentAim;
         this.aftertouch.releaseStick = { x: intent.aimX, z: intent.aimY };
       }

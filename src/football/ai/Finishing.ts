@@ -109,6 +109,25 @@ export function shootingWindow(p:Player,opponents:Player[],age:number,pressure:n
   return true;
 }
 
+/** A closing defender can make an early drive preferable to another
+ * touch. Require a planted foot and a clear path past the first line. */
+export function driveWindow(p:Player,opponents:Player[],age:number,pressure:number) {
+  const dx=p.oppGoalX()-p.x, distance=Math.hypot(dx,p.z);
+  if (distance<22 || distance>30 || Math.abs(p.z)>12 || p.firstTouchTimer>.06 ||
+      p.kickTimer>0 || p.stumble || p.skillMove || p.prone || p.sliding || p.bodyTouch || p.isGK) return false;
+  const skill=stat01(.5*p.attrs.longShots+.3*p.attrs.shotPower+.2*p.attrs.composure);
+  if (p.attrs.longShots<55 || skill<.6 || distance>21+12*skill || age<.75-.45*skill || pressure>.64 ||
+      bodyAlignment(p.facing,dx,-p.z)<.93-.14*skill || p.energy.value<.25) return false;
+  let closing=false;
+  for (const q of opponents) {
+    if (q.isGK || q.sentOff || q.prone) continue;
+    const t=(q.x-p.x)/dx;
+    if (t>0 && t<.34 && Math.abs(q.z+q.vz*Math.min(.26,t*distance/26)-p.z*(1-t))<.85) return false;
+    if (p.distTo(q.x,q.z)<7 && (p.x-q.x)*q.vx+(p.z-q.z)*q.vz>0) closing=true;
+  }
+  return closing || age>.95;
+}
+
 /** Choose the vertical lane at the ball, before adding execution error.
  * A keeper off the line narrows both posts but leaves space above a low
  * spread. A free corner or an empty goal is still a low finish. */

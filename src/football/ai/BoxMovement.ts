@@ -164,7 +164,12 @@ export function crossDelivery(wing:Player, runner:Player, opponents:Player[], pr
   // The projected meeting point already includes the current stride.
   // Add only the acceleration the runner can still produce.
   const attack=Math.max(running,forward)*(.55+.45*set)*(1-.65*running);
-  meet.x+=dir*Math.min(room,stride,attack*(far?2.8:3.6));
+  // Lead a runner attacking the gap between centre-back and keeper.
+  // Allow for recovery from the marker, never lead a checking runner.
+  const channel=runner.vx*dir>-.25 && Math.abs(meet.z)<8 && runner.x*dir>34 &&
+    (forward>.2 || running>.4 || (far && style==="floated"))
+    ? Math.min(4.5,time*(1.5+1.8*awareness(runner)))*(.5+.5*set)*(1-advance) : 0;
+  meet.x+=dir*Math.min(room,stride,attack*(far?2.8:3.6)+channel);
   return {...meet,style,
     height:style==="whipped" ? (blocked ? height-.14 : .72+.48*aerial) :
       height+(style==="floated" ? .08+.15*aerial : .03),
