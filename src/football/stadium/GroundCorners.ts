@@ -5,10 +5,20 @@ import type { StandSide } from "./HomePark";
 import { profiles } from "./StandProfiles";
 import { grounds } from "./PremierGrounds";
 
-type Scene = "grove"|"bank"|"gate"|"homes"|"flats"|"boxes"|"terrace"|"bowl";
+type Scene = "church"|"grove"|"bank"|"gate"|"homes"|"flats"|"boxes"|"terrace"|"bowl";
 // West and east, in game coordinates. Joined bowls continue on the camera side.
 // Optional second pair describes the south-west and south-east joins.
 const layouts:Record<string,[Scene,Scene]|[Scene,Scene,Scene,Scene]>={
+  central_park_pitch:["grove","bank","grove","grove"],
+  bickland_park:["bank","grove","gate","bank"],
+  highbury:["homes","gate","homes","boxes"],
+  highfield_road:["boxes","homes","gate","boxes"],
+  goodison_park:["church","homes","gate","homes"],
+  ibrox:["boxes","boxes","bowl","bowl"],
+  de_meer:["grove","homes","gate","grove"],
+  maksimir:["bank","grove","gate","grove"],
+  ali_sami_yen:["flats","gate","homes","flats"],
+  parkens_stadion:["boxes","boxes","boxes","boxes"],
   st_andrews:["gate","boxes","bowl","homes"],
   ewood_park:["boxes","gate","grove","gate"],
   toughsheet_community_stadium:["terrace","terrace","terrace","terrace"],
@@ -156,6 +166,16 @@ export function groundCorners(id:string):Corner[] {
             street(u-1,1.66,16.94,1.55,1.32,.16,glass);
             street(u+2,7.65,20,.65,2.1,.86,0x854637);
           }
+        } else if(scene==="church"){
+          // St Luke's between the Goodison Road and Gwladys Street stands.
+          const stone=0xb39876;
+          street(0,5,21,13,10,9,stone);
+          for(const sign of [-1,1]) street(0,11.6,21+sign*2.6,14,.47,6.3,slate,sign*.57);
+          street(-4,8,16,5,16,5,stone);
+          for(const h of [9,14.5,16]) street(-4,h,16,5.5,.36,5.5,metal);
+          for(const x of [-5.8,-2.2]) for(const z of [14.2,17.8]) street(x,16.55,z,.86,1.2,.86,stone);
+          for(const x of [-5,-4,-3]) street(x,12,13.43,.55,3,.19,slate);
+          for(const x of [0,2,4]) street(x,6,16.41,1,5,.22,glass);
         } else if(scene==="flats" || scene==="boxes"){
           const floors=scene==="boxes"?(id==="turf_moor"?3:2):sx<0?5:6;
           street(0,1.5*floors,18,15,floors*3,7,scene==="boxes"?trim:0xb98865);

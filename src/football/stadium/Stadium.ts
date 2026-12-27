@@ -345,10 +345,12 @@ export class Stadium {
         // Return the exposed end of a third deck into the shallower corner.
         const milanEnd=record.id==="san_siro" && (side==="east" || side==="west");
         const turinSide=record.id==="stadio_delle_alpi" && (side==="north" || side==="south");
-        if(spec && (milanEnd || turinSide)){
-          const start=spec.breaks[1]*rowDepth;
+        const bocaEnd=record.id==="la_bombonera" && (side==="east" || side==="west");
+        if(spec && (milanEnd || turinSide || bocaEnd)){
+          const start=bocaEnd?profiles.la_bombonera!.north.depth:spec.breaks[1]*rowDepth;
           const length=spec.depth+2.5-start;
-          for(const sign of milanEnd?[side==="east"?-1:1]:[-1,1]){
+          const returns=milanEnd?[side==="east"?-1:1]:bocaEnd?[side==="east"?1:-1]:[-1,1];
+          for(const sign of returns){
             const panel=new THREE.Mesh(new THREE.BoxGeometry(.55,backH,length),wall);
             panel.position.set(sign*(w/2-.3),backH/2,start+length/2);
             g.add(panel);
@@ -367,6 +369,8 @@ export class Stadium {
         if (record.id !== "home_park") {
           g.add(fascia);
           const ends:Record<string,[string,string]>={
+            old_wembley:["WEST END","EAST END"],
+            wembley:["WEST END","EAST END"],
             san_siro:["CURVA SUD","CURVA NORD"],
             stadio_olimpico:["CURVA SUD","CURVA NORD"],
             stadio_delle_alpi:["CURVA SCIREA","CURVA MARATONA"],
@@ -511,7 +515,10 @@ export class Stadium {
       steel: THREE.MeshStandardMaterial;
     },
   ): void {
-    const concrete=record.id==="san_siro" || record.id==="stadio_olimpico" || record.id==="stadio_delle_alpi";
+    const concrete=profiles[record.id]?.open || [
+      "maracana","stade_de_france","old_wembley","wembley","olympic_stadium_athens",
+      "olympiastadion_munich","la_bombonera","signal_iduna_park","san_siro","stadio_olimpico","stadio_delle_alpi",
+    ].includes(record.id);
     const cladding = new THREE.MeshStandardMaterial({ color: concrete?0x939793:0x1a2228, roughness: 0.48, metalness: 0.22 });
     const roofMetal = new THREE.MeshStandardMaterial({ color: 0x99aab4, roughness: 0.62, metalness: 0.16 });
     const venueSeats:Record<string,number> = {wembley:0xbc2635,stadio_olimpico:0x407ab3,san_siro:0xd36c31,

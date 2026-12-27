@@ -79,6 +79,31 @@ export function leagueArchitecture(id:string,section:Section,deluxe:boolean){
       });
     }
   }
+  if(id==="la_bombonera"){
+    const bowl=profiles[id]!;
+    const base=bowl.north.roof+.55;
+    const step=(bowl.south.roof-base)/6;
+    // Turn the hospitality floors around the low corners into the end stands.
+    for(const sign of [-1,1]){
+      section("Boca corner boxes",["north",sign<0?"west":"east"],add=>{
+        const start=sign<0?Math.PI:Math.PI/2;
+        function band(r:number,y:number,h:number,color:number){
+          add(new THREE.CylinderGeometry(r,r,h,16,1,true,start,Math.PI/2)
+            .translate(sign*HALF_LENGTH,y,-HALF_WIDTH),color);
+        }
+        const r=bowl.north.depth+7;
+        for(let j=0;j<6;j++){
+          const y=base+j*step;
+          band(r+.8,y+step/2,step,glass);
+          band(r,y+.7,.92,0x13478a);
+          band(r,y,.55,0xffc629);
+        }
+        band(r+5,base+step*3,step*6,0x174993);
+        add(new THREE.RingGeometry(r-1,r+5,16,1,start,Math.PI/2)
+          .rotateX(-Math.PI/2).rotateY(-Math.PI/2).translate(sign*HALF_LENGTH,bowl.south.roof,-HALF_WIDTH),0x174993);
+      });
+    }
+  }
   if(newcastle){
     // Continue the cantilever over the high Milburn/Leazes quadrant.
     const spec=profiles[id]!.north;
@@ -121,7 +146,7 @@ export function leagueArchitecture(id:string,section:Section,deluxe:boolean){
         add(new THREE.BoxGeometry(end?l:w,h,end?w:l).translate(p.x,p.y,p.z),color);
       }
       const span=2*half/bays;
-      const high=side==="north" || (!barca && side==="west");
+      const high=side==="north" || (!barca && id!=="la_bombonera" && side==="west");
       const length=end?HALF_WIDTH:HALF_LENGTH;
       const setback=(end?HALF_LENGTH:HALF_WIDTH)-front;
       if(madrid){
@@ -152,10 +177,10 @@ export function leagueArchitecture(id:string,section:Section,deluxe:boolean){
       const level=(i:number)=>{
         const t=i/bays, arch=4*t*(1-t);
         switch(roof){
-          case "arch": return 1+rise*arch*(end?.12:side==="north"?1:.55);
+          case "arch": return id==="olympic_stadium_athens"?1:1+rise*arch*(end?.12:side==="north"?1:.55);
           case "bow": return 1+rise*arch;
           case "wave": return 1+rise*arch*(side==="north"?1:end?.4:.1);
-          case "halo": return 2+rise*(1-arch)*.5;
+          case "halo": return id==="maracana"?1:2+rise*(1-arch)*.5;
           case "fold": return 1+rise*(i%3===1?1:.18);
           case "ridge": return .8+rise*(i%2);
           case "gallery": return newcastle?1.1:high?rise:1;
@@ -184,7 +209,7 @@ export function leagueArchitecture(id:string,section:Section,deluxe:boolean){
           const light=i%5===1;
           add(panel,light ? 0xaccad7 : roof==="halo" ? 0x768697 : roof==="dock" ? 0xb3bdc2 : 0xd8dee0);
         }
-        if(roof==="cable" && i%4===2){
+        if(roof==="cable" && id!=="stade_de_france" && i%4===2){
           const tip=point(x,rise,depth+1);
           beam(point(x,-base,depth+1),tip,.48,ivory);
           for(let j=-2;j<=2;j++) beam(tip,point(x+j*span,1,2),.09,steel);
@@ -269,7 +294,47 @@ export function leagueArchitecture(id:string,section:Section,deluxe:boolean){
         }
       }
       if(id==="la_bombonera" && side==="north"){
-        for(let j=0;j<4;j++) box(0,1+j*2,depth-1,half*2,.54,2.4,0xf7c626);
+        // A narrow vertical stack of boxes faces the three steep decks.
+        const height=profiles[id]!.south.roof-base;
+        for(let j=0;j<6;j++){
+          const y=j*height/6;
+          box(0,y+height/12,depth,half*2,height/6,4,glass);
+          box(0,y,depth-2.6,half*2,.55,2.4,0xffc629);
+          box(0,y+.7,depth-3.7,half*2,.92,.16,0x13478a);
+          for(let i=0;i<=bays;i++) box(i*span-half,y+height/12,depth-2.1,.24,height/6,.3,ivory);
+        }
+        box(0,height,depth,half*2,.46,9,0x174993);
+      }
+      if((id==="highbury" && !end) || (id==="ibrox" && side==="north")){
+        const trimStone=id==="ibrox"?0xcca47e:0xf0e7d6;
+        const rear=depth+5;
+        box(0,-base/2,rear,2*half,base,5,brick);
+        for(let i=-5;i<=5;i++){
+          const u=i*9;
+          box(u,-base*.43,rear+2.55,6.7,base*.52,.32,trimStone);
+          for(const dx of [-2,0,2]) box(u+dx,-base*.43,rear+2.8,1.34,base*.45,.28,glass);
+        }
+        for(const inset of [0,1,2]) box(0,inset,rear,2*half-8*inset,1.1,5.8,trimStone);
+        box(0,-base+2,rear+3,17,4,2,trim);
+        for(const x of [-8,-4,0,4,8]) box(x,-base+2.2,rear+4.15,.45,4.4,.6,trimStone);
+        box(0,-base+4.5,rear+4,18,.5,4,trimStone);
+      }
+      if(id==="olympiastadion_munich" && side==="north"){
+        // A dipping fabric saddle between each pair of cable masts.
+        function membrane(i:number,j:number){
+          const u=i*span-half, v=j/6;
+          const crest=(1+Math.cos((i-2)*Math.PI/2))/2;
+          return point(u,1.6+crest*(3+v*9)+v*v*2,1+v*depth);
+        }
+        for(let i=0;i<bays;i++) for(let j=0;j<6;j++){
+          const a=membrane(i,j), b=membrane(i+1,j), c=membrane(i,j+1);
+          const panel=new THREE.BufferGeometry().setFromPoints([a,b,c,membrane(i+1,j+1)]);
+          panel.setIndex([0,1,2,2,1,3]);
+          panel.computeVertexNormals();
+          add(panel,(i+j)%2?0x96b7be:0xb3cdd1);
+          beam(a,b,.076,ivory);
+          beam(a,c,.076,ivory);
+        }
       }
       if(id==="london_stadium"){
         for(let i=1;i<bays;i+=6){

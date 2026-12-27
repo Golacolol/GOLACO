@@ -42,6 +42,7 @@ export function venueArchitecture(id:string,deluxe=true):Feature[] {
 
   leagueArchitecture(id,section,deluxe);
   if(id==="wembley") {
+    const deck=profiles.wembley!.north.roof;
     section("Wembley lattice arch",["north"],(_,beam)=>{
       function point(i:number,k:number){
         const t=i*Math.PI/48, a=k*Math.PI/2;
@@ -56,8 +57,8 @@ export function venueArchitecture(id:string,deluxe=true):Feature[] {
         }
         if(i>=10 && i<=38 && !(i%2)){
           const anchor=point(i,3);
-          beam(anchor,new V(anchor.x*.82,22.6,-45),.085,ivory);
-          beam(anchor,new V(anchor.x*.88,22.6,-67),.085,steel);
+          beam(anchor,new V(anchor.x*.68,deck,-45),.085,ivory);
+          beam(anchor,new V(anchor.x*.7,deck,-74),.085,steel);
         }
       }
     });
@@ -186,40 +187,113 @@ export function venueArchitecture(id:string,deluxe=true):Feature[] {
 
   if(id==="old_wembley"){
     section("Wembley Twin Towers",["north"],(add,beam)=>{
+      // Keep the entrance behind the rear of the upper tier.
+      const offset=44.2+profiles.old_wembley!.north.depth+8-72;
       const stone=0xe6deca, shade=0x404d57;
       const box=(x:number,y:number,z:number,w:number,h:number,d:number,c:number)=>
         add(new THREE.BoxGeometry(w,h,d).translate(x,y,z),c);
-      box(0,12,-72,67,24,6,stone);
-      box(0,24,-72,68,.7,7,ivory);
-      for(let i=-5;i<=5;i++) box(i*4.5,21,-68.9,2.7,4,.4,shade);
+      box(0,12,-72-offset,67,24,6,stone);
+      box(0,24,-72-offset,68,.7,7,ivory);
+      for(let i=-5;i<=5;i++) box(i*4.5,21,-68.9-offset,2.7,4,.4,shade);
       for(const x of [-29,29]){
-        box(x,15,-72,10,30,10,stone);
-        for(const y of [24,30,33]) box(x,y,-72,11,.62,11,ivory);
+        box(x,15,-72-offset,10,30,10,stone);
+        for(const y of [24,30,33]) box(x,y,-72-offset,11,.62,11,ivory);
         for(const dx of [-3,0,3]){
-          box(x+dx,27,-66.94,1.55,3.8,.22,shade);
-          box(x+dx,27,-77.06,1.55,3.8,.22,shade);
+          box(x+dx,27,-66.94-offset,1.55,3.8,.22,shade);
+          box(x+dx,27,-77.06-offset,1.55,3.8,.22,shade);
         }
         for(const dx of [-4.6,4.6]) for(const dz of [-4.6,4.6])
-          box(x+dx,29.4,-72+dz,1.25,9.4,1.25,ivory);
-        add(new THREE.CylinderGeometry(4.4,5.1,3,12).translate(x,31.5,-72),stone);
+          box(x+dx,29.4,-72-offset+dz,1.25,9.4,1.25,ivory);
+        add(new THREE.CylinderGeometry(4.4,5.1,3,12).translate(x,31.5,-72-offset),stone);
         add(new THREE.SphereGeometry(4.85,20,10,0,Math.PI*2,0,Math.PI/2)
-          .scale(1,.76,1).translate(x,33,-72),ivory);
-        beam(new V(x,36,-72),new V(x,43,-72),.105,steel);
-        box(x+1.6,41.9,-72,3.2,1.8,.08,ivory);
-        box(x+1.6,41.9,-72,3.2,.38,.1,red);
-        box(x+1.25,41.9,-72,.38,1.8,.1,red);
+          .scale(1,.76,1).translate(x,33,-72-offset),ivory);
+        beam(new V(x,36,-72-offset),new V(x,43,-72-offset),.105,steel);
+        box(x+1.6,41.9,-72-offset,3.2,1.8,.08,ivory);
+        box(x+1.6,41.9,-72-offset,3.2,.38,.1,red);
+        box(x+1.25,41.9,-72-offset,.38,1.8,.1,red);
       }
     });
   }
 
-  if(id==="stadio_olimpico" || id==="stadio_delle_alpi") {
+  if(id==="maracana" || id==="stade_de_france" || id==="olympic_stadium_athens"){
+    const paris=id==="stade_de_france", athens=id==="olympic_stadium_athens";
+    const h=profiles[id]!.north.roof;
+    const edge=(n:number)=>Math.sign(n)*Math.abs(n)**.69;
+    const ring=(i:number,outer=false)=>{
+      const angle=i*Math.PI/36;
+      return new V((outer?109:60)*edge(Math.cos(angle)),h+(outer?5:1.2),
+        (outer?90:41)*edge(Math.sin(angle)));
+    };
+    const name=paris?"Saint-Denis suspended roof":athens?"Athens cable roof":"Maracanã radial canopy";
+    for(let q=0;q<8;q++){
+      const side=(["east","south","south","west","west","north","north","east"] as const)[q];
+      section(name,[side],(add,beam)=>{
+        for(let i=q*9;i<(q+1)*9;i++){
+          const a=ring(i),b=ring(i+1),c=ring(i,true),d=ring(i+1,true);
+          const panel=new THREE.BufferGeometry().setFromPoints([a,b,c,d]);
+          panel.setIndex([0,1,2,2,1,3]);
+          panel.computeVertexNormals();
+          add(panel,i%3===0?0xc4d6de:0xe4e8ea);
+          beam(a,b,.38,steel);
+          beam(c,d,.6,ivory);
+          beam(a,c,.13,steel);
+          if(paris && i%4===2){
+            const tip=c.clone().add(new V(0,14,0));
+            beam(new V(c.x,0,c.z),tip,.58,steel);
+            for(const delta of [-2,0,2]) beam(tip,ring(i+delta),.12,ivory);
+          }
+          if(id==="maracana"){
+            const crown=c.clone().add(new V(0,4,0));
+            beam(c,crown,.18,steel);
+            beam(crown,d.clone().add(new V(0,4,0)),.34,ivory);
+            beam(a,crown,.1,ivory);
+          }
+        }
+      });
+    }
+    if(athens) for(const sign of [-1,1]){
+      section("Athens twin arch",[sign<0?"north":"south"],(_,beam)=>{
+        const arc=(i:number)=>{
+          const t=i*Math.PI/48;
+          return new V(113*Math.cos(t),1+(h+24)*Math.sin(t),sign*(56-18*Math.sin(t)));
+        };
+        for(let i=0;i<48;i++){
+          const p=arc(i);
+          beam(p,arc(i+1),1.12,ivory);
+          if(i>=10 && i<=38) beam(p,new V(p.x,h+4,sign*72),.11,steel);
+        }
+      });
+    }
+  }
+
+  if(id==="highbury"){
+    section("Highbury Clock End",["east"],(add,beam)=>{
+      const y=profiles.highbury!.east.roof+3.35;
+      const centre=new V(59.5,y,0);
+      for(const sign of [-1,1]) beam(new V(60,y-2,sign*1.2),new V(63,y-3.5,sign*1.2),.15,steel);
+      add(new THREE.CylinderGeometry(2.45,2.45,.6,48).rotateZ(Math.PI/2).translate(59.95,y,0),0x29373c);
+      add(new THREE.CircleGeometry(2.19,48).rotateY(-Math.PI/2).translate(59.6,y,0),0xfff6d4);
+      const hand=(a:number,r:number)=>new V(59.5,y+r*Math.cos(a),r*Math.sin(a));
+      for(let i=0;i<12;i++) beam(hand(i*Math.PI/6,1.76),hand(i*Math.PI/6,2.09),.085,0x15232b);
+      beam(centre,hand(0,1.62),.09,0x15232b);
+      beam(centre,hand(Math.PI/2,1.22),.135,0x15232b);
+    });
+  }
+
+  const tracks:Record<string,number>={
+    stadio_olimpico:0x497fa2,stadio_delle_alpi:0xa45947,olympiastadion_munich:0xad614b,
+    olympisch_stadion_amsterdam:0xa65c48,rajko_mitic_stadium:0x985342,nsc_olimpiyskiy:0x497da6,
+    olympic_stadium_athens:0x99554a,national_stadium_lagos:0xb26450,stade_louis_ii:0xb26953,
+    el_monumental:0x9d5546,maksimir:0x9e5946,
+  };
+  if(tracks[id]){
     const alpi=id==="stadio_delle_alpi";
     const bowl=profiles[id]!;
     const top=bowl.north.roof;
     // Keep the radial frames outside the upper seating and above the roof lip.
     const edge=(n:number)=>Math.sign(n)*Math.abs(n)**.68;
     // Track apron in the available space behind the boards.
-    section(alpi ? "Delle Alpi running track" : "Olimpico blue running track",[],(add)=>{
+    section(alpi ? "Delle Alpi running track" : id==="stadio_olimpico" ? "Olimpico blue running track" : "Athletics track",[],(add)=>{
       const track=(r:number)=>{
         const path=new THREE.Path();
         for(let i=0;i<4;i++){
@@ -234,9 +308,10 @@ export function venueArchitecture(id:string,deluxe=true):Feature[] {
         shape.holes.push(track(inner));
         add(new THREE.ShapeGeometry(shape,24).rotateX(-Math.PI/2).translate(0,y,0),color);
       };
-      strip(9,14,.012,alpi ? 0xa45947 : 0x497fa2);
+      strip(9,14,.012,tracks[id]);
       for(let i=0;i<=8;i++) strip(9+i*.625,9.05+i*.625,.018,ivory);
     });
+    if(!alpi && id!=="stadio_olimpico") return features;
     if(alpi){
       // Folded panels hang between the cable ring and paired inclined pylons.
       const point=(i:number,outer:boolean)=>{

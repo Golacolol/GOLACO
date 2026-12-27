@@ -69,7 +69,7 @@ export function dressStand(group: THREE.Group, venue: StadiumRecord, width: numb
   const roof = spec?.roof ?? (rows*rise+6.1+(mayflower?2.5:0));
   // Close exposed end elevations. Glazed wind screens sit above the
   // stepped masonry so there is still daylight between Anfield's roofs.
-  if(spec && !homePark && (venue.id==="anfield" || venue.standConfiguration==="four" || venue.id==="ewood_park")){
+  if(spec && !homePark && (profiles[venue.id]?.open || venue.standConfiguration==="four")){
     const masonry:THREE.Matrix4[]=[];
     for(const sign of [-1,1]){
       if(joinedCorner(venue.id,side,sign)) continue;

@@ -3,8 +3,24 @@ import { homeScreenMount } from "./HomePark";
 import { describe, expect, it } from "vitest";
 import type { StadiumRecord } from "../../data/schema";
 import stadiumsData from "../../../public/data/stadiums.json";
+import { profiles } from "./StandProfiles";
+import { CLASSIC_TEAM_DEFINITIONS } from "../../data/classicTeams";
 import { createGoals } from "./Goals";
 import { parkPathCentreX } from "./Stadium";
+
+it("covers every selectable ground and every Classic team with an explicit stand layout",()=>{
+  const ids=new Set(stadiumsData.map(s=>s.id));
+  for(const team of CLASSIC_TEAM_DEFINITIONS) expect(ids.has(team.stadiumId),team.teamId).toBe(true);
+  for(const stadium of stadiumsData){
+    const bowl=profiles[stadium.id];
+    expect(bowl,stadium.id).toBeDefined();
+    for(const side of ["north","south","west","east"] as const){
+      const stand=bowl![side];
+      const absent=stadium.standConfiguration==="one" && side!=="north" || stadium.id==="kassam_stadium" && side==="west";
+      if(!absent) expect(stand.rows,stadium.id).toBeGreaterThan(0);
+    }
+  }
+});
 
 describe("Central Park venue data", () => {
   const stadiums = stadiumsData as StadiumRecord[];

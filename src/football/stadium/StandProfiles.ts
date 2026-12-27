@@ -16,6 +16,42 @@ export type Bowl=Record<StandSide,Stand>&{open:boolean};
 const s=stand;
 const marassi=ground(s(11,8,6),s(11,8,6),s(11,12),s(11,12));
 export const profiles:Partial<Record<string,Bowl>>={
+  // Classic and international grounds. West and east are the two goal ends.
+  highbury:ground(s(11,9),s(11,9),s(12,11),s(15),true),
+  highfield_road:ground(s(10,8),s(15),s(17),s(14),true),
+  white_hart_lane:ground(s(11,10),s(11,9),s(12,10),s(12,10)),
+  goodison_park:ground(s(10,7,8),s(11,9),s(11,10),s(16),true),
+  celtic_park:ground(s(15,16),s(18),s(15,16),s(15,16)),
+  ibrox:ground(s(12,8,7),s(12,10),s(12,10),s(12,10),true),
+  old_wembley:ground(s(16,10),s(16,10),s(16,10),s(16,10)),
+  wembley:ground(s(16,7,15),s(16,7,15),s(16,7,15),s(16,7,15)),
+  de_meer:ground(s(17),s(14),s(13),s(13),true),
+  philips_stadion:ground(s(12,11),s(12,10),s(12,11),s(12,11)),
+  olympisch_stadion_amsterdam:ground(s(15,11),s(15,11),s(15,11),s(15,11)),
+  olympiastadion_munich:ground(s(31),s(23),s(28),s(28)),
+  allianz_arena:ground(s(14,10,10),s(14,10,10),s(14,10,10),s(14,10,10)),
+  signal_iduna_park:ground(s(15,16),s(15,16),s(15,15),s(34)),
+  stade_de_france:ground(s(14,9,12),s(14,9,12),s(14,9,12),s(14,9,12)),
+  stade_velodrome:ground(s(13,8,11),s(14,15),s(29),s(29)),
+  parc_des_princes:ground(s(14,14),s(14,14),s(14,14),s(14,14)),
+  stade_louis_ii:ground(s(17),s(16),s(14),s(14)),
+  estadio_do_dragao:ground(s(15,14),s(15,14),s(20),s(20)),
+  estadio_da_luz:ground(s(14,8,11),s(14,8,11),s(14,8,11),s(14,8,11)),
+  rajko_mitic_stadium:ground(s(26),s(24),s(23),s(23)),
+  stadionul_ghencea:ground(s(19),s(17),s(15),s(15)),
+  nsc_olimpiyskiy:ground(s(15,17),s(15,17),s(15,17),s(15,17)),
+  ali_sami_yen:ground(s(11,9),s(10,8),s(15),s(18),true),
+  parkens_stadion:ground(s(13,11),s(13,11),s(13,10),s(14),true),
+  olympic_stadium_athens:ground(s(15,16),s(15,16),s(15,16),s(15,16)),
+  maksimir:ground(s(13,12),s(20),s(12,11),s(16),true),
+  national_stadium_lagos:ground(s(13,12),s(22),s(21),s(21)),
+  maracana:ground(s(17,17),s(17,17),s(17,17),s(17,17)),
+  el_monumental:ground(s(14,8,13),s(14,8,13),s(14,8,13),s(14,8,13)),
+  la_bombonera:ground(s(8),s(12,11,10),s(12,11,10),s(12,11,10)),
+  // Compact sites. Central Park has one covered touchline only.
+  bickland_park:ground(s(8),s(5),s(6),s(4),true),
+  central_park_pitch:ground(s(5),s(0),s(0),s(0),true),
+
   // Italy. The two Genoa records share the same ground.
   san_siro:ground(s(14,12,10),s(14,12),s(14,12,10),s(14,12,10)),
   stadio_olimpico:ground(s(31),s(31),s(29),s(29)),

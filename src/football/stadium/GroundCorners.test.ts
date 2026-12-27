@@ -10,9 +10,10 @@ const championship=[
   "the_hawthorns","london_stadium","molineux","racecourse_ground","st_marys",
 ];
 
-describe("Championship and League One corner scenery",()=>{
+describe("Stadium corner scenery",()=>{
   it.each([
     ...championship,
+    "bickland_park","central_park_pitch","highbury","highfield_road","goodison_park","ibrox","de_meer","maksimir","ali_sami_yen","parkens_stadion",
     "oakwell","plough_lane","bloomfield_road","valley_parade","hayes_lane","prow_pilsner_stadium",
     "abbey_stadium","ecopower_stadium","kirklees_stadium","brisbane_road","kenilworth_road","field_mill",
     "stadium_mk","meadow_lane","kassam_stadium","london_road","madejski_stadium","hillsborough",
