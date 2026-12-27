@@ -99,15 +99,17 @@ export function floodlights(record:StadiumRecord):Rig[] {
       const front=deluxe?(end?58.8:40.3):(end?57.3:39);
       object.position.set(end?sign*front:0,height,end?0:sign*front);
       object.rotation.y=end?-sign*Math.PI/2:i===0?0:Math.PI;
+      // Mount above the roof lip on low terraces to keep the lenses clear.
+      const bankY=height<11.3?.85:-1.65;
       const count=end?4:6, pitch=deluxe?16:14;
       for(let n=0;n<count;n++){
         const x=(n-(count-1)/2)*pitch;
         for(const a of [-1,1]){
-          const p=new V(x+a*2,-1.52,-.32);
+          const p=new V(x+a*2,bankY+.13,-.32);
           beam(p,new V(p.x,0,-1),.12);
           beam(p,new V(p.x,0,-3),.1);
         }
-        bank(x,-1.65,deluxe?8:6,2,.72,.52);
+        bank(x,bankY,deluxe?8:6,2,.72,.52);
       }
     }
     for(const [matrices,optical] of [[frame,false],[lenses,true]] as const){

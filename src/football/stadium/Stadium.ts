@@ -4,7 +4,7 @@ import { floodlights } from "./Floodlights";
 import { grounds } from "./PremierGrounds";
 import { venueArchitecture } from "./VenueArchitecture";
 import { playersTunnel } from "./PlayersTunnel";
-import { ARGYLE_GREEN, hiddenSides, homeCorner, homeScreenMount, parkSurrounds, mayflowerDetails, standSign, type StandSide } from "./HomePark";
+import { homeStands, homeStandNames, mayflowerCentre, mayflowerDepth, ARGYLE_GREEN, hiddenSides, homeCorner, homeScreenMount, parkSurrounds, mayflowerDetails, standSign, type StandSide } from "./HomePark";
 import type { Team } from "../teams/Team";
 import { dressStand, dressCanopy } from "./StandDetails";
 import * as THREE from "three";
@@ -321,14 +321,14 @@ export class Stadium {
         const upper = mayflower && r >= 8;
         const aisle = r % 6 === 5;
         const deck = new THREE.Mesh(
-          new THREE.BoxGeometry((upper ? canopyWidth : w) - r * 0.12, aisle ? 0.18 : 0.38, rowDepth * 0.92),
+          new THREE.BoxGeometry(upper ? canopyWidth : w - r * 0.12, aisle ? 0.18 : 0.38, rowDepth * 0.92),
           aisle ? whiteAcc : seatColor,
         );
-        deck.position.set(0, 1.15 + r * rowRise + (upper ? 2.5 : spec?.lift(r)??0), r * rowDepth + (upper ? 2.2 : 0));
+        deck.position.set(0, 1.15 + r * rowRise + (spec?.lift(r)??0), r * rowDepth + (upper ? 2.2 : 0));
         deck.receiveShadow = true;
         g.add(deck);
       }
-      const extra = mayflower ? 2.5 : spec?.lift(rows)??0;
+      const extra = spec?.lift(rows)??0;
       const backH = rows * rowRise + 5.2 + extra;
       // Camera-side stand: seats only — back wall / concourse / fascia are long boxes that
       // sit in front of the broadcast lens even after the roof is omitted.
@@ -340,8 +340,8 @@ export class Stadium {
         const concourse = new THREE.Mesh(new THREE.BoxGeometry(w + 1.6, 2.2, 4.2), wall);
         concourse.position.set(0, 3.4, rows * rowDepth + 4.2);
         g.add(concourse);
-        const roof = new THREE.Mesh(new THREE.BoxGeometry(canopyWidth + 2.8, 0.32, mayflower ? 14.6 : rows * rowDepth + 5.5), roofMat);
-        roof.position.set(0, rows * rowRise + 6.1 + extra, mayflower ? 10.3 : rows * rowDepth * 0.42);
+        const roof = new THREE.Mesh(new THREE.BoxGeometry(canopyWidth + 2.8, 0.32, mayflower ? mayflowerDepth : rows * rowDepth + 5.5), roofMat);
+        roof.position.set(0, rows * rowRise + 6.1 + extra, mayflower ? mayflowerCentre : rows * rowDepth * 0.42);
         roof.name = "standRoof";
         dressCanopy(roof,fasciaMat instanceof THREE.MeshStandardMaterial ? fasciaMat.color : this.club);
         g.add(roof);
@@ -396,23 +396,24 @@ export class Stadium {
     if (record.id === "home_park") {
       const green = new THREE.MeshStandardMaterial({color:ARGYLE_GREEN});
       const canopy = new THREE.MeshStandardMaterial({color:0xb5bdb9, roughness:.62});
-      const stand = (side: StandSide, name: string, width: number, rows: number, x: number, z: number, rot: number) => {
+      const stand = (side: StandSide, width: number, x: number, z: number, rot: number) => {
+        const name=homeStandNames[side], {rows,roof}=homeStands[side];
         const group = terracedStand(width,rows,x,z,rot,green,{roofMetal:canopy,cladding:dark});
         group.name = name;
         const sign = standSign(name,side === "south" ? 35 : 26);
         this.signs.push(sign);
-        sign.position.set(0, rows*.58+5.1+(side === "south"?2.5:0),side === "south" ? 2.7 : -2.62);
+        sign.position.set(0, roof-1,side === "south" ? 2.7 : -2.62);
         group.add(sign);
         this.cuts.push({object:group,sides:[side]});
         return group;
       };
-      stand("north","LYNDHURST ROAD STAND",105,18,0,-HALF_WIDTH-8.6,Math.PI);
-      stand("west","DEVONPORT END",68,16,-HALF_LENGTH-8.6,0,-Math.PI/2);
-      stand("east","BARN PARK END",68,16,HALF_LENGTH+8.6,0,Math.PI/2);
+      stand("north",105,0,-HALF_WIDTH-8.6,Math.PI);
+      stand("west",68,-HALF_LENGTH-8.6,0,-Math.PI/2);
+      stand("east",68,HALF_LENGTH+8.6,0,Math.PI/2);
       const surrounds = parkSurrounds();
       this.group.add(surrounds);
       this.cuts.push({object:surrounds,sides:["south"]});
-      mayflowerDetails(stand("south","MAYFLOWER GRANDSTAND",92,14,0,HALF_WIDTH+8.6,0));
+      mayflowerDetails(stand("south",92,0,HALF_WIDTH+8.6,0));
       for (const sign of [-1,1]) {
         const corner = homeCorner(sign);
         this.group.add(corner);

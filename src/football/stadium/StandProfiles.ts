@@ -15,6 +15,32 @@ function ground(north:Stand,south:Stand,west:Stand,east:Stand,open=false){
 export type Bowl=Record<StandSide,Stand>&{open:boolean};
 const s=stand;
 export const profiles:Partial<Record<string,Bowl>>={
+  // League One. Three continuous sides at Home Park and a set-back Mayflower.
+  home_park:ground(s(16),s(8,11),s(16),s(16)),
+  oakwell:ground(s(12,9),s(7,5),s(15),s(17)),
+  plough_lane:ground(s(13),s(7),s(9),s(7)),
+  bloomfield_road:ground(s(16),s(10),s(16),s(16)),
+  valley_parade:ground(s(13,12),s(13),s(13,11),s(6,5)),
+  hayes_lane:ground(s(8),s(6),s(8),s(5)),
+  prow_pilsner_stadium:ground(s(10),s(6),s(7),s(7)),
+  abbey_stadium:ground(s(11),s(8),s(8),s(12)),
+  ecopower_stadium:ground(s(15),s(15),s(15),s(15)),
+  kirklees_stadium:ground(s(12,10),s(16),s(10,8),s(15)),
+  king_power_stadium:ground(s(21),s(21),s(21),s(21)),
+  brisbane_road:ground(s(12),s(10),s(11),s(10)),
+  kenilworth_road:ground(s(14),s(6),s(14),s(10)),
+  field_mill:ground(s(10,7),s(5),s(12),s(12)),
+  stadium_mk:ground(s(13,10),s(13,10),s(13,10),s(13,10)),
+  meadow_lane:ground(s(17),s(14),s(19),s(11)),
+  kassam_stadium:ground(s(10,7),s(13),s(0),s(13)),
+  london_road:ground(s(9,6),s(10,7),s(10),s(13)),
+  madejski_stadium:ground(s(12,9),s(18),s(18),s(18)),
+  hillsborough:ground(s(15,10),s(22),s(24),s(10,10)),
+  broadhall_way:ground(s(10),s(8),s(10),s(9)),
+  edgeley_park:ground(s(12),s(10),s(13,9),s(7)),
+  dw_stadium:ground(s(19),s(19),s(15),s(15)),
+  adams_park:ground(s(9,7),s(10),s(7),s(11)),
+
   // Championship. The last flag keeps a separate-stand layout at Ewood.
   st_andrews:ground(s(15),s(19),s(19),s(9,7)),
   ewood_park:ground(s(12,9),s(11),s(12,9),s(12,9),true),

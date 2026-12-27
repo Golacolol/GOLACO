@@ -1,6 +1,6 @@
 import { joinedCorner } from "./GroundCorners";
 import { profiles } from "./StandProfiles";
-import { whiteSeat } from "./HomePark";
+import { mayflowerCentre, mayflowerDepth, whiteSeat } from "./HomePark";
 import * as THREE from "three";
 import { standCrowdGrid } from "./Crowd";
 import type { StadiumRecord } from "../../data/schema";
@@ -33,7 +33,7 @@ export function dressStand(group: THREE.Group, venue: StadiumRecord, width: numb
     for (let r = 0; r < rows; r++) {
       const upper = mayflower && r >= 8;
       if (upper && Math.abs(x)>35.6) continue;
-      const y = 1.34 + r*rise + (upper ? 2.5 : spec?.lift(r)??0), z = r*depth + (upper ? 2.2 : 0);
+      const y = 1.34 + r*rise + (spec?.lift(r)??0), z = r*depth + (upper ? 2.2 : 0);
       const seat = homePark && whiteSeat(side,c,r,grid.cols) ? white : seats;
       if (c % 15 === 0) {
         box(steps,x,y-.04,z,.83,.12,depth);
@@ -69,7 +69,7 @@ export function dressStand(group: THREE.Group, venue: StadiumRecord, width: numb
   const roof = spec?.roof ?? (rows*rise+6.1+(mayflower?2.5:0));
   // Close exposed end elevations. Glazed wind screens sit above the
   // stepped masonry so there is still daylight between Anfield's roofs.
-  if(spec && (venue.id==="anfield" || venue.standConfiguration==="four" || venue.id==="ewood_park")){
+  if(spec && !homePark && (venue.id==="anfield" || venue.standConfiguration==="four" || venue.id==="ewood_park")){
     const masonry:THREE.Matrix4[]=[];
     for(const sign of [-1,1]){
       if(joinedCorner(venue.id,side,sign)) continue;
@@ -87,7 +87,7 @@ export function dressStand(group: THREE.Group, venue: StadiumRecord, width: numb
     }
     mount("Stand gables",masonry,venue.id==="anfield"?0x8b3d30:colour.clone().multiplyScalar(.58));
   }
-  for(const r of spec?.breaks??[]){
+  for(const r of mayflower?[]:spec?.breaks??[]){
     const top=1.15+r*rise+spec!.lift(r), z=r*depth-.38;
     box(stripe,0,top-.22,z,canopy,.64,.26);
     box(steps,0,top-.57,z-.1,canopy,.08,.15);
@@ -106,7 +106,7 @@ export function dressStand(group: THREE.Group, venue: StadiumRecord, width: numb
         Math.hypot(span/2,1.12),.095,.12,sign*Math.atan2(1.12,span/2));
       if (sign>0) box(lights,x+span/2,roof-1.46,back-.34,span*.65,.09,.16);
     }
-    if (i%2 === 0) box(trusses,x,roof-.37,mayflower ? 10.3 : rows*depth*.42,.16,.4,mayflower ? 14.5 : rows*depth+4);
+    if (i%2 === 0) box(trusses,x,roof-.37,mayflower ? mayflowerCentre : rows*depth*.42,.16,.4,mayflower ? mayflowerDepth-.2 : rows*depth+4);
   }
   if (covered) {
     box(trusses,0,roof-1.36,front,canopy,.15,.25);

@@ -188,7 +188,7 @@ export class Crowd {
     if (this.homePark) {
       for (const corner of deluxeCornerSpecs().slice(0,2)) {
         const section = this.buildCornerSection({...corner, a0:corner.a0+.12, a1:corner.a1-.12,
-          rows:16, rowRise:.58, rowDepth:.92}, density, "HOME",homeColor);
+          rows:bowl?.north.rows??16, rowRise:bowl?.north ? .62 : .58, rowDepth:bowl?.north ? .9 : .92}, density, "HOME",homeColor);
         section.mesh.userData.sides = ["north",corner.id === "ne" ? "east" : "west"];
         this.sections.push(section);
       }
@@ -332,7 +332,7 @@ export class Crowd {
       const x = origin.x + u.x * (col - cols / 2) * colPitch + v.x * row * (spec ? .9 : rowPitch) + jitterU;
       const upper = this.homePark && rec.stand === "south" && row >= 8;
       if (upper && Math.abs(x)>35.6) continue;
-      const y = 2.05 + (upper ? 2.5 : spec?.lift(row)??0) + row * (spec ? .62 : this.standConfiguration === "deluxe" ? (rec.stand === "south" ? .48 : .62) : .58);
+      const y = 2.05 + (spec?.lift(row)??(upper?2.5:0)) + row * (spec ? .62 : this.standConfiguration === "deluxe" ? (rec.stand === "south" ? .48 : .62) : .58);
       const z = origin.z + u.z * (col - cols / 2) * colPitch + v.z * row * (spec ? .9 : rowPitch) + jitterV + (upper ? 2.2 : 0);
       const seed: FanSeed = {
         facing: Math.atan2(-v.x, -v.z),

@@ -51,7 +51,8 @@ const layouts:Record<string,[Scene,Scene]|[Scene,Scene,Scene,Scene]>={
 export function joinedCorner(id:string,side:StandSide,sign:number){
   const west=side==="west" || (side==="north" && sign>0) || (side==="south" && sign<0);
   const north=side==="north" || (side==="east" && sign>0) || (side==="west" && sign<0);
-  const scene=layouts[id]?.[(north?0:2)+(west?0:1)];
+  const layout=layouts[id], end=west?0:1;
+  const scene=layout?.[(north?0:2)+end] ?? (layout?.[end]==="bowl"?"bowl":undefined);
   return scene==="bowl" || scene==="terrace";
 }
 

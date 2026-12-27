@@ -6,6 +6,7 @@ import { SHOT_PEAK } from "../controls/ShotCharge";
 import { GOAL_HEIGHT, GOAL_WIDTH, HALF_LENGTH, HALF_WIDTH } from "../constants";
 /** @vitest-environment jsdom */
 import { beforeAll, describe, expect, it } from "vitest";
+import { homeStandNames } from "../stadium/HomePark";
 import { profiles } from "../stadium/StandProfiles";
 import { grounds } from "../stadium/PremierGrounds";
 import * as THREE from "three";
@@ -103,7 +104,7 @@ describe("60 Hz match regression", () => {
     installCanvasStub();
   });
 
-  it.each(["st_james_park","turf_moor","st_marys","anfield","brisbane_road"])(
+  it.each(["home_park","kirklees_stadium","st_james_park","turf_moor","st_marys","anfield","brisbane_road"])(
     "shares venue geometry across Flickball, Foosball and Soccer at %s",async id=>{
       const save=new SaveManager(),db=await GameDatabase.load(save);
       const fixture=buildLabFixture(db,"classic_arsenal_2003_04","classic_chelsea_2004_05",180,"manual");
@@ -128,10 +129,10 @@ describe("60 Hz match regression", () => {
           expect(stadium.record.id).toBe(id);
           const bowl=profiles[id];
           if(bowl) for(const side of ["north","south","east","west"] as const){
-            const roof=stadium.group.getObjectByName("Terrace "+side)!.getObjectByName("standRoof")!;
+            const roof=stadium.group.getObjectByName(id==="home_park"?homeStandNames[side]:"Terrace "+side)!.getObjectByName("standRoof")!;
             expect(roof.position.y).toBeCloseTo(bowl[side].roof);
           }
-          const feature=id==="st_james_park"?"Milburn – Leazes roof link":id==="anfield"?"THE KOP":
+          const feature=id==="home_park"?"Lyndhurst / Barn Park":id==="kirklees_stadium"?"Ground corner: bank":id==="st_james_park"?"Milburn – Leazes roof link":id==="anfield"?"THE KOP":
             id==="brisbane_road"?"Ground corner: flats":id==="st_marys"?"Ground corner: bowl":"Ground corner: boxes";
           expect(stadium.group.getObjectByName(feature)).toBeTruthy();
           const roofs=stadium.group.getObjectsByProperty("name","standRoof");
@@ -905,7 +906,11 @@ describe("watching a live fixture", () => {
         const bowl=profiles[id];
         if(bowl){
           for(const side of ["north","west","east","south"] as const){
-            const terrace=stadium.group.getObjectByName("Terrace "+side)!;
+            if(id==="kassam_stadium" && side==="west"){
+              expect(stadium.group.getObjectByName("Terrace west")).toBeUndefined();
+              continue;
+            }
+            const terrace=stadium.group.getObjectByName(id==="home_park"?homeStandNames[side]:"Terrace "+side)!;
             const roof=terrace.children.find(o=>o.name==="standRoof" && !(o instanceof THREE.InstancedMesh))!;
             expect(roof.position.y).toBeCloseTo(bowl[side].roof);
             const fans=stadium.crowd.sections.filter(s=>s.mesh.userData.sides.length===1 &&

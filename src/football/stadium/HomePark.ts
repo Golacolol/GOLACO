@@ -1,3 +1,4 @@
+import { profiles } from "./StandProfiles";
 import { playersTunnel } from "./PlayersTunnel";
 import * as THREE from "three";
 import { HALF_LENGTH, HALF_WIDTH } from "../constants";
@@ -23,7 +24,7 @@ const letters: Record<string, number[]> = {
 };
 export function whiteSeat(side: StandSide, col: number, row: number, cols: number) {
   const word = side === "north" ? "ARGYLE" : "PAFC";
-  const y = (side === "north" ? 12 : side === "south" ? 10 : 11) - row;
+  const y = (side === "north" ? 12 : side === "south" ? 16 : 11) - row;
   const x = Math.floor((col - cols / 2) * (side === "south" || side === "west" ? -1 : 1) / 2 + word.length * 3.5);
   const letter = word[Math.floor(x / 7)];
   return !!letter && y >= 0 && y < 7 && x % 7 < 5 && !!(letters[letter][y] & (16 >> (x % 7)));
@@ -50,9 +51,16 @@ export function standSign(label: string, width: number, background = "#053d31") 
   return sign;
 }
 
-const cornerRoofHeight = (angle: number) => 15.4 + Math.cos(angle) * 1.1;
+export const homeStands=profiles.home_park!;
+export const homeStandNames:Record<StandSide,string>={
+  north:"LYNDHURST ROAD STAND",south:"MAYFLOWER GRANDSTAND",west:"DEVONPORT END",east:"BARN PARK END",
+};
+const cornerRoofHeight=homeStands.north.roof;
+export const mayflowerFront=3;
+export const mayflowerDepth=homeStands.south.depth+4-mayflowerFront;
+export const mayflowerCentre=mayflowerFront+mayflowerDepth/2;
 
-/** Suspend the screen from the sloping Lyndhurst / Barn Park canopy. */
+/** Suspend the screen from the Lyndhurst / Barn Park canopy. */
 export function homeScreenMount(screen: THREE.Mesh, steel: THREE.Material) {
   const { width, height } = (screen.geometry as THREE.PlaneGeometry).parameters;
   const rail = new THREE.Mesh(new THREE.BoxGeometry(width + .3, .2, .52), steel);
@@ -60,23 +68,21 @@ export function homeScreenMount(screen: THREE.Mesh, steel: THREE.Material) {
   screen.add(rail);
   for (const sign of [-1, 1]) {
     const x = sign * width * .36;
-    const world = screen.localToWorld(new THREE.Vector3(x, 0, rail.position.z));
-    const angle = Math.atan2(world.x - HALF_LENGTH, -world.z - HALF_WIDTH);
-    const rise = cornerRoofHeight(angle) - screen.position.y - rail.position.y;
+    const rise = cornerRoofHeight - screen.position.y - rail.position.y;
     const hanger = new THREE.Mesh(new THREE.BoxGeometry(.22, rise, .26), steel);
     hanger.position.set(x, rail.position.y + rise / 2, rail.position.z);
     screen.add(hanger);
   }
 }
 
-/** Fan-shaped north corners continue the roof and rake between the ends. */
+/** Fan-shaped north corners continue the level horseshoe roof and rake between the ends. */
 export function homeCorner(sign: number) {
   const group = new THREE.Group();
   group.name = sign > 0 ? "Lyndhurst / Barn Park" : "Devonport / Lyndhurst";
   const unit = new THREE.BoxGeometry();
   const dummy = new THREE.Object3D();
   const count = 18;
-  const inst = new THREE.InstancedMesh(unit,new THREE.MeshStandardMaterial({roughness:.74}), count*18);
+  const inst = new THREE.InstancedMesh(unit,new THREE.MeshStandardMaterial({roughness:.74}), count*(homeStands.north.rows+2));
   const roof = new THREE.InstancedMesh(unit,inst.material,count*5);
   roof.name = "standRoof";
   let n = 0, top = 0;
@@ -92,16 +98,18 @@ export function homeCorner(sign: number) {
       batch.setMatrixAt(index,dummy.matrix);
       batch.setColorAt(index,new THREE.Color(tint));
     };
-    for (let r = 0; r < 16; r++) radial(8.6+r*.92,1.15+r*.58,.94,.4,c%6 === 0 ? 0xb7b7ac : ARGYLE_GREEN);
-    radial(23.8,7+Math.cos(angle)*.5,1,14+Math.cos(angle),0x38564d);
+    for (let r = 0; r < homeStands.north.rows; r++) radial(8.6+r*.9,1.15+r*.62,.92,.4,c%6 === 0 ? 0xb7b7ac : ARGYLE_GREEN);
+    radial(23.8,cornerRoofHeight/2,1,cornerRoofHeight,0x38564d);
     radial(8.6,.64,1,1.28,ARGYLE_GREEN);
     batch = roof;
-    radial(7.3,14.32+Math.cos(angle)*1.1,.15,.12,0xabb3ac);
-    radial(21,14.32+Math.cos(angle)*1.1,.15,.12,0xabb3ac);
-    radial(15,cornerRoofHeight(angle),19.6,.36,0xb1bcb9);
-    radial(5.4,15+Math.cos(angle)*1.1,.21,.68,ARGYLE_GREEN);
-    radial(5.4,14.6+Math.cos(angle)*1.1,.18,.1,0xfaf5df);
+    radial(7.3,cornerRoofHeight-1.08,.15,.12,0xabb3ac);
+    radial(21,cornerRoofHeight-1.08,.15,.12,0xabb3ac);
+    radial(15,cornerRoofHeight,19.6,.36,0xb1bcb9);
+    radial(5.4,cornerRoofHeight-.4,.21,.68,ARGYLE_GREEN);
+    radial(5.4,cornerRoofHeight-.8,.18,.1,0xfaf5df);
   }
+  inst.count=n;
+  roof.count=top;
   group.add(inst,roof);
   return group;
 }
@@ -122,7 +130,20 @@ export function mayflowerDetails(group: THREE.Group) {
   const strip = standSign("P L Y M O U T H    A R G Y L E    F C",29);
   strip.position.set(0,6.8,6.67);
   group.add(strip);
-  for (const x of [-33,-11,11,33]) box(x,12.2,8.3,.18,9,.18,steel);
+  const top=homeStands.south.roof-.25;
+  for(const x of [-33,-11,11,33]){
+    box(x,(top+8)/2,8.3,.2,top-8,.2,steel);
+    for(const sign of [-1,1]){
+      const brace=new THREE.Mesh(new THREE.BoxGeometry(.17,4.55,.17),steel);
+      brace.rotation.z=-sign*.78;
+      brace.position.set(x+sign*1.6,top-1.6,8.3);
+      group.add(brace);
+    }
+  }
+  for(const sign of [-1,1]){
+    box(sign*36.6,13.95,13.4,.32,12,12.8,green);
+    box(sign*36.6,top-.12,11.5,.42,.35,17,steel);
+  }
   // Players' entrance in the gap beside the two-tier grandstand.
   const entrance = playersTunnel(green.color);
   entrance.position.set(48,0,-2.1);
@@ -156,6 +177,9 @@ export function parkSurrounds() {
     trees.setMatrixAt(i,m.matrix);
     trees.setColorAt(i,new THREE.Color().setHSL(.24+.06*Math.cos(i),.38,.075+.035*Math.sin(angle)));
   }
+  // The open Mayflower corners look across the paths into Central Park.
+  block(0,-.36,65,156,.52,48,0x385537);
+  block(0,-.21,54,155,.28,19,0x515b57);
   for (const sign of [-1,1]) {
     block(sign*58,2.75,53,22,5.5,11,0x3b5049);
     block(sign*58,5.6,53,23,.4,12,0xb7c2bb);
@@ -164,7 +188,7 @@ export function parkSurrounds() {
     for (let i=0;i<12;i++) block(sign*(48+i*1.8),3.8,47.2,.12,2,.2,0xb4c8c5);
   }
   for (const sign of [-1,1]) {
-    for (let i=0;i<12;i++) block(sign*(60+i*6),2.6,83,6.15,5.2+Math.cos(i),4,0x324e36);
+    for (let i=0;i<12;i++) block(sign*(38+i*3.3),2.6,83,3.4,5.2+Math.cos(i),4,0x324e36);
   }
   blocks.count = count;
   group.add(trees,blocks);
