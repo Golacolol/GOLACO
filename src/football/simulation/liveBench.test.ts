@@ -482,7 +482,7 @@ describe("60 Hz match regression", () => {
           await withSeededMathRandom(seed,()=>{
             match.startPlay();
             const intent = new InputIntent();
-            const step = study ? 1/30 : 1/60;
+            const step = study && import.meta.env.VITE_FINISH_HZ!=="60" ? 1/30 : 1/60;
             const target = 180;
             const outcomes={first:0,firstGoals:0,follow:0,followGoals:0};
             let first=false, follow=false, spillTime=-Infinity;
@@ -499,7 +499,7 @@ describe("60 Hz match regression", () => {
             let parriedBy: string | null = null;
             let claim: {passer:string|null; keeper:Player; jumped:boolean}|undefined;
             let returnTarget: string | null = null;
-            while (sim < target && match.state !== FootballState.FULL_TIME && guard < 15000) {
+            while (sim < target-1e-7 && match.state !== FootballState.FULL_TIME && guard < 15000) {
               intent.resetEdges();
               if (match.state === FootballState.HALF_TIME) match.update(30, intent);
               else {
@@ -509,7 +509,7 @@ describe("60 Hz match regression", () => {
                 const score=match.homeScore+match.awayScore;
                 const shotsBefore=match.stats.shots;
                 const passesBefore = match.stats.passes;
-                match.update(step, intent);
+                match.update(step, intent, true);
                 const carrier=match.possessing;
                 if (carrier && carrier.x*carrier.attackSign>HALF_LENGTH-16.5 && Math.abs(carrier.z)<20.16 &&
                     (match.state===FootballState.PLAYING || match.state===FootballState.AUTOPLAY)) {
@@ -655,6 +655,46 @@ describe("watching a live fixture", () => {
       fixture,matchLevel,preferredPlayerId:"",userSide:"home",autoplay:true,gameplayMode:"REAL",graphicsPreset:"LOW",
     },new EventBus());
   }
+
+  it("batches two live ticks without repeating a switch or dropping held controls",async()=>{
+    const m=await watchFixture();
+    try {
+      const input=Object.assign(new InputIntent(),{switchPlayer:true,keeperCharge:true,
+        throughHeld:true,moveX:.75,sprint:true,quickPass:1 as const});
+      const seen:InputIntent[]=[];
+      m["stepMatch"]=(dt,i)=>{
+        expect(dt).toBe(1/60);
+        seen.push(i);
+      };
+      m.update(1/30,input);
+      expect(seen).toHaveLength(2);
+      expect(seen[0]).toBe(input);
+      expect(seen[1]).toMatchObject({switchPlayer:false,quickPass:0,keeperCharge:true,
+        throughHeld:true,moveX:.75,sprint:true});
+      expect(input.switchPlayer).toBe(true);
+    } finally {m.dispose();}
+  });
+
+  it("matches 30 and 60 Hz ball and player trajectories through kick-off",async()=>{
+    const sample=async(hz:number)=>{
+      const m=await withSeededMathRandom(10042,()=>watchFixture());
+      try {
+        return await withSeededMathRandom(42,()=>{
+          m.startPlay();
+          const input=new InputIntent();
+          const frames=[];
+          for(let i=1;i<=hz*6;i++){
+            m.update(1/hz,input);
+            input.resetEdges();
+            if(i%(hz/10)===0) frames.push([m.state,m.ball.x,m.ball.y,m.ball.z,
+              ...m.allPlayers().flatMap(p=>[p.x,p.z,p.energy.value])]);
+          }
+          return frames;
+        });
+      } finally {m.dispose();}
+    };
+    expect(await sample(30)).toEqual(await sample(60));
+  },30000);
 
   it.each([-1,1])("steps across a pass with the near foot on side %i",async side=>{
     const m=await watchFixture();
@@ -1232,6 +1272,21 @@ describe("watching a live fixture", () => {
     } finally {m.dispose();}
   });
 
+  it.each([false,true])("honours a mid-frame half-time whistle with lab skipping %s",async skip=>{
+    const m=await watchFixture();
+    try {
+      m.startPlay();
+      m.state=FootballState.AUTOPLAY;
+      m["clearOwner"]();
+      m.clock.elapsed=m.clock.periodDeadline;
+      m.ball.reset(0,0);
+      m.update(1/30,new InputIntent(),skip);
+      expect(m.clock.period).toBe(skip?2:1);
+      if (skip) expect(m.state).not.toBe(FootballState.HALF_TIME);
+      else expect(m.state).toBe(FootballState.HALF_TIME);
+    } finally {m.dispose();}
+  });
+
   it("finishes an added-time shot before the whistle and skips dead-ball retrieval",async()=>{
     const m=await watchFixture();
     try {
@@ -1270,7 +1325,7 @@ describe("watching a live fixture", () => {
     } finally {m.dispose();}
   });
 
-  it.each([["home",60],["away",30]] as const)("moves both %s full-backs after a centre-back regains possession at %i Hz",async (side,hz)=>withSeededMathRandom(42,async()=>{
+  it.each([["home",60],["home",30],["away",60],["away",30]] as const)("moves both %s full-backs after a centre-back regains possession at %i Hz",async (side,hz)=>withSeededMathRandom(42,async()=>{
     const m=await watchFixture();
     try {
       m.startPlay();
@@ -1294,8 +1349,11 @@ describe("watching a live fixture", () => {
       for(const p of m.allPlayers()) if (!p.isGK) Object.assign(p,{x:0,vx:0,vz:0});
       Object.assign(cb,{x:-36*dir,z:6,facing:dir*Math.PI/2});
       for(const p of backs) Object.assign(p,{x:-27*dir,z:Math.sign(p.anchorZ)*25});
+      // The first physics tick registers possession. A 30 Hz frame
+      // includes one further tick of play after the turnover.
+      const ageAfterClaim=1/hz-1/60;
       claim(cb);
-      expect(m["turnoverAge"]).toBe(0);
+      expect(m["turnoverAge"]).toBe(ageAfterClaim);
       for(let i=1;i<hz*.65;i++) m.update(1/hz,input);
       for(const p of backs) {
         expect(p.distTo(-27*dir,Math.sign(p.anchorZ)*25)).toBeGreaterThan(.4);
@@ -1303,7 +1361,7 @@ describe("watching a live fixture", () => {
       }
       Object.assign(opponent,{x:-30*dir,z:13,vx:-4*dir});
       claim(opponent);
-      expect(m["turnoverAge"]).toBe(0);
+      expect(m["turnoverAge"]).toBe(ageAfterClaim);
       const far=backs.find(p=>p.anchorZ<0)!;
       expect((far.desiredX-far.x)*dir).toBeLessThan(0);
     } finally {m.dispose();}

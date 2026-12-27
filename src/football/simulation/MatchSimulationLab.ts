@@ -397,7 +397,7 @@ export async function simulateOneMatch(
           // Drain half-time pause quickly (same engine path as live play).
           match.update(30, intent);
         } else {
-          match.update(step, intent);
+          match.update(step, intent, true);
         }
         steps += 1;
         if (steps % perYield === 0) await new Promise<void>((r) => setTimeout(r, 0));

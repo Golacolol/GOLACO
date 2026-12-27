@@ -3,6 +3,7 @@ import type { Ball } from "../ball/Ball";
 import { bodyAlignment } from "../ball/BodyMechanics";
 import type { Player } from "../players/Player";
 import { kickingRight } from "../players/KickTechnique";
+import { redirectReach } from "./ChanceCreation";
 import { startSkill } from "../players/SkillMove";
 
 /** How well the striker keeps a chosen line under pressure. A planted
@@ -26,7 +27,9 @@ export function reboundFinish(p:Player,b:Ball,age:number,pressure:number,manual=
   const alignment=bodyAlignment(p.facing,dx,-p.z);
   const gap=p.distTo(b.x,b.z);
   const forward=(b.x-p.x)*Math.sin(p.facing)+(b.z-p.z)*Math.cos(p.facing);
-  if (gap>.65+.33*instinct || forward<-.08 || alignment<.78-.23*instinct) return;
+  // Use the same boot radius as the loose-ball contest. A premature
+  // trapping touch here used to consume a playable first-time opportunity.
+  if (gap>redirectReach(p) || forward<-.08 || alignment<.78-.23*instinct) return;
   const right=kickingRight(p,b,dx,-p.z,true);
   const weak=p.preferredFoot && (p.preferredFoot==="R")!==right;
   const support=p.plant??p.stride.support;

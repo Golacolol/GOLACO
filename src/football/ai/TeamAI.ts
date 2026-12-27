@@ -284,13 +284,19 @@ export function updateTeamAI(
   // challenger's shoulder. Preserve goal cover and the cut-back marker.
   let second: {player:Player;x:number;z:number} | undefined;
   let deliveryMark:Player|undefined;
-  // While a shot is travelling, send one onside teammate towards the
-  // opposite glove. Once deflected, the normal loose-ball race takes over.
+  // Follow a drive towards the likely spill outside the saving glove.
+  // A central drive leaves both sides possible. Never read the save RNG.
   if (extras?.incomingShot && looseBall && !extras.setPiece && ball.lastTouchSide===side &&
       ball.vx*attackSign>5 && ball.x*attackSign>27 && Math.abs(ball.z)<12) {
     const goal=HALF_LENGTH*attackSign;
-    const projected=ball.z+ball.vz*clamp((goal-ball.x)/ball.vx,0,.7);
-    const spot={x:goal-attackSign*5.8,z:-Math.sign(projected || attackSign)*2.8};
+    const keeper=them.find(q=>q.isGK && !q.sentOff);
+    const contact=keeper?.x ?? goal;
+    const projected=ball.z+ball.vz*clamp((contact-ball.x)/ball.vx,0,.7);
+    const offset=projected-(keeper?.z ?? 0);
+    const flank=Math.abs(projected)>1.2 ? Math.sign(projected)
+      : Math.abs(offset)>.35 ? Math.sign(offset) : Math.sign(ball.vz || attackSign);
+    const spot={x:goal-attackSign*clamp((goal-contact)*attackSign+3,4,9),
+      z:clamp(projected+flank*3,-6,6)};
     let best=16;
     for (const q of us) {
       if (!canCover(q) || q===pursuit?.player || q.id===ball.lastTouchId ||

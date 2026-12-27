@@ -1,5 +1,5 @@
-import { bylineTarget, flightContact, penetrationTarget, redirectChance } from "./ChanceCreation";
-import { finishHeight, finishChoice, shootingWindow } from "./Finishing";
+import { redirectReach, bylineTarget, flightContact, penetrationTarget, redirectChance } from "./ChanceCreation";
+import { reboundFinish, finishHeight, finishChoice, shootingWindow } from "./Finishing";
 import { exposedFinish } from "./BoxCarry";
 import { runTarget } from "./OffBallRuns";
 import { settleContact } from "../players/PlayerMovement";
@@ -1042,4 +1042,23 @@ it.each(["home","away"] as const)("chooses a rising finish only with a covered a
   k.x=45*dir;
   Object.assign(p.attrs,{finishing:42,composure:45,control:40,shooting:44});
   expect(choose()).toBeUndefined();
+});
+
+it.each([1,-1])("keeps a cutback option clear of a carrier drifting to flank %i",side=>{
+  const p=player("runner",30,side*7,90,"ST");
+  const carrier=player("carrier",36,side*5);
+  const near=centralSupport(p,carrier,side,false,42);
+  const far=centralSupport(p,carrier,-side,true,42);
+  expect((near.z-carrier.z)*side).toBeGreaterThanOrEqual(3);
+  expect(far.z*side).toBeLessThan(0);
+  expect(near.x).toBeLessThan(42);
+});
+
+it("uses the contest radius for a first-time rebound and rejects a stretch beyond it",()=>{
+  const p=player("runner",HALF_LENGTH-6,0,95,"ST");
+  p.facing=Math.PI/2;
+  const b=Object.assign(new Ball(),{x:p.x+redirectReach(p)-.005,z:0,y:.14,vx:-6,parriedBy:"gk"});
+  expect(reboundFinish(p,b,.4,0)).toBeDefined();
+  b.x+=.01;
+  expect(reboundFinish(p,b,.4,0)).toBeUndefined();
 });

@@ -161,11 +161,14 @@ export function centralSupport(p:Player,carrier:Player,side:number,late:boolean,
   const dir=carrier.attackSign;
   const read=awareness(p);
   const depth=carrier.x*dir;
-  const ready=clamp((depth-24+5*read)/10,0,1);
+  const ready=clamp((depth-23+7*read)/10,0,1);
   const buffer=.6+(1-read)*.85+Math.max(0,p.vx*dir)*(.25-.15*read);
   const aim=late ? Math.min(41,depth+1+3*read) : Math.min(46,depth+7+3*read);
   const x=dir*Math.min(line-buffer,aim);
-  const z=side*(late?7:5)+.32*carrier.z;
+  // Check inside the cutback lane, staying clear of the dribbler.
+  const narrow=clamp((depth-27)/10,0,1)*read;
+  const lane=side*((late?7:5)-1.65*narrow)+.32*carrier.z;
+  const z=side*Math.max(side*lane,side*carrier.z+3.2);
   return {x,z,weight:ready,burst:ready>.48 && p.energy.value>.3 &&
     (x-p.x)*dir>3 && (carrier.vx*dir>1 || depth>31)};
 }

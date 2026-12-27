@@ -1101,7 +1101,30 @@ export class Match {
     }
   }
 
-  update(dt: number, intent: InputIntent): void {
+  update(dt: number, intent: InputIntent, skipInterval=false): void {
+    // GameLoop feeds 60 Hz ticks. Batch the same ticks for lower-rate
+    // simulation callers, leaving explicit clock skips (half time) intact.
+    const ticks=Math.round(dt*60);
+    if (ticks<2 || ticks>3 || Math.abs(dt*60-ticks)>1e-7) {
+      this.tickFootball(dt,intent);
+      return;
+    }
+    const held=Object.assign(new InputIntent(),intent);
+    held.resetEdges();
+    held.keeperCharge=intent.keeperCharge;
+    held.throughHeld=intent.throughHeld;
+    held.shouldersHeld=intent.shouldersHeld;
+    this.tickFootball(1/60,intent);
+    for (let i=1;i<ticks;i++) {
+      // A lab fixture can reach the whistle halfway through a frame.
+      // Apply the same interval skip as the outer loop before playing on.
+      if (skipInterval && this.state===FootballState.HALF_TIME) this.tickFootball(30,held);
+      if (this.state===FootballState.FULL_TIME) break;
+      this.tickFootball(1/60,held);
+    }
+  }
+
+  private tickFootball(dt:number,intent:InputIntent):void {
     const active = this.state !== FootballState.PAUSED && this.state !== FootballState.PRE_MATCH &&
       this.state !== FootballState.FULL_TIME && this.state !== FootballState.HALF_TIME;
     const players = active ? this.allPlayers() : [];
@@ -2173,7 +2196,7 @@ export class Match {
     if (this.autoplay && (intent?.quickPass || intent?.shootHeld)) return false;
     const opponents=this.opponentsOf(p);
     const keeper=opponents.find(q=>q.isGK && !q.sentOff &&
-      (!b.parriedBy || (q.id===b.parriedBy && q.keeperReset>0)));
+      (!b.parriedBy || (q.id===b.parriedBy && (q.keeperReset>0 || this.looseAge<1.2))));
     if (!keeper) return false;
     const pressure=computePressure(p,opponents).value;
     const opening=reboundFinish(p,b,this.looseAge,pressure,manual);
@@ -2463,7 +2486,7 @@ export class Match {
     const spill = !aerial && !this.passTargetId && !this.longPassLanding && !this.incomingShot &&
       !this.incomingAerial && !!this.ball.lastTouchId;
     const ballSpeed = Math.hypot(this.ball.vx, this.ball.vz);
-    const freshSpill = spill && this.looseAge<.45 && this.liveRebound();
+    const freshSpill = spill && this.looseAge<1.2 && this.liveRebound();
     const near: Player[] = [];
     for (const p of this.allPlayers()) {
       if (p.bodyRead || p.sentOff || p.kickTimer > 0 || p.sliding || p.slideRecoverTimer > .18 || p.isGK) continue;

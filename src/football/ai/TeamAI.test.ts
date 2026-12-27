@@ -1005,3 +1005,20 @@ describe("defending wide deliveries",()=>{
     expect(manual.speed).toBe(0);
   });
 });
+
+it.each(["home","away"] as const)("follows the projected glove for an onside %s runner",side=>{
+  const dir=side==="home"?1:-1;
+  const shooter=make("shooter",34*dir,0,"ST",side);
+  const runner=make("runner",41*dir,1,"ST",side);
+  const keeper=make("keeper",48*dir,0,"GK",side==="home"?"away":"home");
+  const ball=Object.assign(new Ball(),{x:38*dir,z:0,vx:20*dir,vz:4,
+    lastTouchSide:side,lastTouchId:shooter.id});
+  const tick=()=>updateTeamAI([shooter,runner,keeper],side,ball,null,1/60,new Set(),
+    {incomingShot:true,activeDelivery:true});
+  tick();
+  expect(runner.desiredX*dir).toBeCloseTo(45);
+  expect(runner.desiredZ).toBeCloseTo(5);
+  ball.vz=-4;
+  tick();
+  expect(runner.desiredZ).toBeCloseTo(-5);
+});
