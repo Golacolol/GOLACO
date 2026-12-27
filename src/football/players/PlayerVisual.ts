@@ -1103,9 +1103,9 @@ const poseHistory = new WeakMap<InternalRig, Float32Array>();
 const joints = ["leftArm","rightArm","leftFore","rightFore","leftLeg","rightLeg",
   "leftCalf","rightCalf","torso","head"] as const;
 
-export function updatePlayerAnimation(player: Player, dt: number, time: number, strideAdvanced = false): void {
+export function updatePlayerAnimation(player: Player, dt: number, time: number, strideAdvanced = false, runThrough = false): void {
   if (!strideAdvanced) player.stride.advance(player,dt);
-  animateTarget(player,dt,time);
+  animateTarget(player,dt,time,runThrough);
   const mesh = player.mesh;
   if (!mesh || mesh.userData.useSkinned) return;
   const rig = asRig(mesh);
@@ -1164,7 +1164,7 @@ export function updatePlayerAnimation(player: Player, dt: number, time: number, 
   previous[18] = rig.rightLeg.rotation.z = lerp(previous[18],(arc>0 ? arc : 0)+spread-reach*beat+(player.kickSwingRight ? poke : 0),blend);
   mesh.rotation.x = mesh.rotation.z = 0;
   if (player.fallTime > 0) return;
-  applyStudioMotion(player,rig,dt);
+  applyStudioMotion(player,rig,dt,runThrough);
   if (player.aerialFinish || player.throwTimer>0 || player.throwCollection || player.claimJump) return;
   if (player.getUpTimer && player.recoveryLean && !player.hasBall) {
     const shift=-player.attackSign*player.recoveryLean*Math.sin(Math.PI*player.getUpTimer/player.getUpDuration);
@@ -1363,7 +1363,7 @@ function directCornerDefence(p: Player, rig: InternalRig, rally: NonNullable<Pla
   fore.rotation.x = lerp(fore.rotation.x,-.08,point);
 }
 
-function animateTarget(player: Player, dt: number, _time: number): void {
+function animateTarget(player: Player, dt: number, _time: number, runThrough: boolean): void {
   const mesh = player.mesh;
   if (!mesh) return;
   mesh.position.set(player.x, player.y, player.z);
@@ -1787,7 +1787,7 @@ function animateTarget(player: Player, dt: number, _time: number): void {
   rig.torso.rotation.y = torsoTwist;
 
   if (player.plant || player.receiveStep) player.y = mesh.position.y = 0;
-  if (player.firstTouchTimer > 0 && player.kickTimer <= 0 && !player.receiveStep) {
+  if (player.firstTouchTimer > 0 && player.kickTimer <= 0 && !player.receiveStep && !runThrough) {
     const cush = firstTouchCushion01(player.firstTouchTimer, 0.4);
     poseLimbs({
       la: 0.55 + cush * 0.35,

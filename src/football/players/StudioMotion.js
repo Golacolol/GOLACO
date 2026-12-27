@@ -668,7 +668,7 @@ function skillPose(p,r,dt,m){
   if(m.support && load>0) plantPose(p,r,{...m.support,load},true)
 }
 const catches=new WeakMap()
-export function applyStudioMotion(p,r,dt){
+export function applyStudioMotion(p,r,dt,runThrough=false){
   r.bodyRoot.position.x=r.bodyRoot.position.z=r.head.rotation.z=0
   r.leftArm.rotation.y=r.rightArm.rotation.y=0
   for(const calf of [r.leftCalf,r.rightCalf]) ankle(calf).rotation.set(0,0,0)
@@ -933,7 +933,7 @@ export function applyStudioMotion(p,r,dt){
     else carryPose(p,r)
     return
   }
-  if(p.firstTouchTimer>0||p.windUp>0||p.disappointment>0) return
+  if((p.firstTouchTimer>0&&!runThrough)||p.windUp>0||p.disappointment>0) return
   const across=p.isGK ? p.vx*Math.cos(p.facing)-p.vz*Math.sin(p.facing) : 0
   const forward=p.isGK ? p.vx*Math.sin(p.facing)+p.vz*Math.cos(p.facing) : 0
   const shuffle=p.keeperAlert>.05 && !p.hasBall && p.speed<4.8 && Math.abs(across)>forward

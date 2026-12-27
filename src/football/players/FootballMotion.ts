@@ -9,12 +9,20 @@ const joints = ["torso", "head", "leftArm", "rightArm", "leftFore", "rightFore"]
 const rotations = () => joints.map(() => new Quaternion());
 
 function action(p: Player) {
-  if (p.prone || p.celebrating || p.disappointment || p.throwTimer || p.sliding) return "reset";
-  if (p.getUpTimer || p.slideRecoverTimer || p.stumble || p.pokeTimer || p.reachTime ||
-      p.aerialFinish || p.jumpTimer || p.headerLoad || p.headerFollow || Math.abs(p.headerBrace) > .04 ||
-      p.bodyTouch || p.firstTouchTimer || p.kickTimer || p.windUp || p.passWindUp || p.skillMove)
-    return "contact";
+  if (p.prone || p.celebrating || p.disappointment || p.throwTimer || p.throwCollection || p.sliding) return "reset";
+  // The ball and the support foot own impact frames, including first-time
+  // strikes interrupting a receive. A cooldown by itself isn't a strike.
+  if (p.stumble || p.pokeTimer || p.reachTime || p.reflexBlock || p.aerialFinish ||
+      p.jumpTimer || p.headerLoad || p.headerFollow || Math.abs(p.headerBrace) > .04 ||
+      p.bodyTouch || (p.kickTimer && p.kickDuration) || p.skillMove) return "contact";
+  if (p.getUpTimer || p.slideRecoverTimer || p.jumpRecovery) return "recover";
+  if (p.hasBall && p.windUp) return "shoot";
+  if (p.hasBall && p.passWindUp) return "pass";
+  if (p.hasBall && p.firstTouchTimer) return "receive";
+  if (p.bodyRead) return "anticipate";
+  if (p.pressPose && p.pressPose.carrying === p.hasBall) return "duel";
   if (p.jockeying) return p.hasBall ? "shield" : "jockey";
+  if (p.hasBall && p.gait !== "IDLE") return "carry";
   // Walking and running already share a phase. Don't restart a fade at each speed threshold.
   return p.gait === "IDLE" ? "idle" : "stride";
 }
@@ -34,6 +42,10 @@ class Motion {
   z = 0;
   breath = 0;
   effort = 0;
+  load = 0;
+  // Track the upper body's residual forward movement after the hips brake.
+  // The simulation owns carryX/Z and the stride solver owns foot placement.
+  surge = 0;
 }
 
 const history = new WeakMap<InternalRig, Motion>();
@@ -41,11 +53,22 @@ const history = new WeakMap<InternalRig, Motion>();
 function exertion(p: Player, r: InternalRig, m: Motion, dt: number) {
   // Sprint effort lingers after stopping. Long-term fatigue survives recovery.
   const fatigue = clamp(1 - p.energy.value, 0, 1);
-  const demand = Math.max(1 - p.energy.sprintReserve, clamp((p.speed - 4) / 4, 0, 1));
-  m.effort += (demand - m.effort) * (1 - Math.exp(-dt * (demand > m.effort ? 2 : .65)));
-  const load = .6 * fatigue + .4 * m.effort;
+  const demand = Math.max(1 - p.energy.sprintReserve, clamp((p.speed - 4) / 4, 0, 1),
+    .5 * p.driveLean, .4 * p.brakeLoad, .55 * p.stumbleWeight);
+  const recovery = .4 + .32 * clamp((p.attrs.stamina ?? 70) / 100, 0, 1);
+  m.effort += (demand - m.effort) * (1 - Math.exp(-dt * (demand > m.effort ? 2 : recovery)));
+  const load = m.load = .6 * fatigue + .4 * m.effort;
   m.breath += dt * (2.1 + 2.8 * load) * p.style.cadence;
-  if (m.mode === "contact" || m.mode === "reset") return;
+  const forward = p.carryX*Math.sin(p.facing) + p.carryZ*Math.cos(p.facing);
+  const rate = (1 + .3*load + .09*p.inertia) * p.style.settle;
+  m.surge += (forward - m.surge) * (1 - Math.exp(-dt * 2 / rate));
+  if (m.mode === "contact" || m.mode === "recover" || m.mode === "receive" ||
+      m.mode === "pass" || m.mode === "shoot" || m.mode === "anticipate" || m.mode === "duel") return;
+  // On a stop the hips sit back first. The chest follows over the planted
+  // foot, then settles. A reversal changes the sign in the new facing frame.
+  const pitch = m.surge * (.105 + .045*load + .018*p.inertia);
+  r.torso.rotation.x += pitch;
+  r.head.rotation.x -= .72*pitch;
   // Counterbalance across the hips as the old direction falls away.
   // Contact poses own the arms and legs throughout the actual strike.
   const drift = p.carryX*Math.cos(p.facing) - p.carryZ*Math.sin(p.facing);
@@ -73,7 +96,11 @@ function exertion(p: Player, r: InternalRig, m: Motion, dt: number) {
 
 /** Final pass for Football's procedural outfield players, after all action overrides. */
 export function updateFootballAnimation(p: Player, dt: number, time: number, strideAdvanced = false) {
-  updatePlayerAnimation(p, dt, time, strideAdvanced);
+  // Soft recoveries can have a control timer without a measured contact.
+  // Don't make a moving receiver adopt the stationary cushioning pose.
+  const runThrough = !p.isGK && p.firstTouchTimer > 0 && !p.receiveStep &&
+    !p.kickTimer && !p.jockeying && p.speed >= .45;
+  updatePlayerAnimation(p, dt, time, strideAdvanced, runThrough);
   if (p.isGK || !p.mesh || p.mesh.userData.useSkinned) return;
   const r = p.mesh.userData.rig as InternalRig | undefined;
   if (!r) return;
@@ -88,13 +115,18 @@ export function updateFootballAnimation(p: Player, dt: number, time: number, str
     history.set(r, m);
   }
   const reset = !m.step || (p.x - m.x) ** 2 + (p.z - m.z) ** 2 > 2.25;
+  if (reset) m.surge = m.effort = 0;
   const change = mode !== m.mode && !reset && mode !== "contact";
   m.mode = mode;
   exertion(p, r, m, dt);
   if (reset || mode === "contact") m.duration = 0;
   if (change) {
     m.age = 0;
-    m.duration = p.style.settle * (1 + .28 * (1 - p.energy.value) + .12 * m.effort);
+    // Brief entries leave time for the backswing. Recovery can take longer
+    // than preparation, especially after a sprint or on tired legs.
+    const entry = mode === "receive" ? .32 : mode === "pass" ? .42 :
+      mode === "shoot" || mode === "duel" ? .52 : mode === "recover" ? .64 : 1;
+    m.duration = clamp(p.style.settle * (1 + .4*m.load + .08*p.inertia) * entry, .04, .26);
     for (let i = 0; i < joints.length; i++) {
       m.start[i].copy(m.last[i]);
       // A strike can already finish in phase with the running cycle. Leave
@@ -110,12 +142,14 @@ export function updateFootballAnimation(p: Player, dt: number, time: number, str
     }
   }
   m.age += dt;
-  const t = m.age < m.duration ? m.age / m.duration : 1;
-  const weight = 1 - t * t * (3 - 2 * t);
-  const travel = weight > 0 ? 1 - Math.exp(-m.age / .035) : 0;
+  const travel = m.age < m.duration ? 1 - Math.exp(-m.age / .035) : 0;
   for (let i = 0; i < joints.length; i++) {
     const q = r[joints[i]].quaternion;
-    if (weight > 0) {
+    if (m.age < m.duration && m.influence[i] > 0) {
+      // The eyes find the new line first, then the shoulders, then the arms.
+      const duration = m.duration * (i === 1 ? .6 : i === 0 ? .82 : 1);
+      const t = Math.min(1, m.age / duration);
+      const weight = 1 - t * t * (3 - 2 * t);
       m.projected.copy(m.start[i]).slerp(m.velocity[i], travel);
       q.slerp(m.projected, weight * m.influence[i]);
     }

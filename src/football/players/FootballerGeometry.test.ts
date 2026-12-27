@@ -774,6 +774,81 @@ describe("Football movement transitions", () => {
     expect(gap(arms(smooth), arms(raw))).toBeLessThan(.00001);
   });
 
+  it.each([30,60,120])("blends a receive into pass preparation and releases on contact at %i Hz",hz=>{
+    const smooth=figure(),raw=figure(),dt=1/hz;
+    const step=()=>{
+      updateFootballAnimation(smooth,dt,0);
+      updatePlayerAnimation(raw,dt,0);
+      for(const name of ["leftLeg","rightLeg","leftCalf","rightCalf"] as const)
+        expect(rig(smooth)[name].quaternion.angleTo(rig(raw)[name].quaternion)).toBeLessThan(.00001);
+      expect(smooth.stride.phase).toBe(raw.stride.phase);
+    };
+    for(const p of [smooth,raw]) Object.assign(p,{vz:5,hasBall:true,touchTimer:0});
+    // Compare a soft reception with an uninterrupted run on the same stride.
+    smooth.firstTouchTimer=.1;
+    for(let i=0;i<8;i++) step();
+    const before=arms(smooth),baseline=arms(raw);
+    for(const p of [smooth,raw]) Object.assign(p,{firstTouchTimer:0,passWindUp:.8});
+    step();
+    expect(gap(before,arms(smooth))).toBeLessThan(gap(baseline,arms(raw)));
+    for(const p of [smooth,raw]) {
+      p.passWindUp=0;
+      p.hasBall=false;
+      p.strike(.3,"pass");
+    }
+    step();
+    expect(gap(arms(smooth),arms(raw))).toBeLessThan(.00001);
+  });
+
+  it.each([30,60,120])("absorbs forward momentum in the facing frame then settles at %i Hz",hz=>{
+    const runner=figure(),control=figure();
+    const step=()=>{
+      for(const p of [runner,control]) updateFootballAnimation(p,1/hz,0);
+      return rig(runner).torso.rotation.x-rig(control).torso.rotation.x;
+    };
+    for(const p of [runner,control]) p.facing=Math.PI/2;
+    step();
+    runner.carryX=.9;
+    for(let i=0;i<hz/10;i++) step();
+    const lean=rig(runner).torso.rotation.x-rig(control).torso.rotation.x;
+    expect(lean).toBeCloseTo(.105*.9*(1-Math.exp(-.2/runner.style.settle)),4);
+    expect(rig(runner).head.rotation.x).toBeLessThan(rig(control).head.rotation.x);
+    runner.carryX=0;
+    expect(step()).toBeGreaterThan(0);
+    for(let i=0;i<hz;i++) step();
+    expect(step()).toBeCloseTo(0,5);
+    expect(runner.x).toBe(control.x);
+    expect(runner.energy.value).toBe(1);
+  });
+
+  it.each([0,5])("preserves measured receiving footwork at %i m/s",vz=>{
+    const attrs={control:81,agility:80,dribbling:78,passing:80,strength:80,balance:80,pace:75,composure:80,vision:82};
+    const smooth=figure(attrs),raw=figure(attrs);
+    for(const p of [smooth,raw]){
+      Object.assign(p,{vz,x:0,z:0,facing:0,hasBall:true,firstTouchTimer:.12});
+      p.receiveStep={...receivingStep(p,{x:0,z:.34,vx:0,vz:-13},.4,{x:1,z:0}),duration:.15};
+    }
+    updateFootballAnimation(smooth,1/60,0);
+    updatePlayerAnimation(raw,1/60,0);
+    for(const name of ["leftLeg","rightLeg","leftCalf","rightCalf"] as const)
+      expect(rig(smooth)[name].quaternion.angleTo(rig(raw)[name].quaternion)).toBeLessThan(.00001);
+  });
+
+  it("keeps the arms in recovery longer on tired legs without consuming stamina",()=>{
+    const release=(energy:number)=>{
+      const p=figure();
+      p.energy.value=energy;
+      Object.assign(p,{pokeTimer:.15,pokeDuration:.3});
+      for(let i=0;i<8;i++) updateFootballAnimation(p,1/60,0);
+      const start=arms(p);
+      p.pokeTimer=0;
+      for(let i=0;i<5;i++) updateFootballAnimation(p,1/60,0);
+      expect(p.energy.value).toBe(energy);
+      return gap(start,arms(p));
+    };
+    expect(release(.3)).toBeLessThan(release(1));
+  });
+
   it("settles a light, agile player faster than a powerful player after the same tackle", () => {
     const release = (agility: number, strength: number) => {
       const p = figure({agility, acceleration: agility, balance: agility, strength});
