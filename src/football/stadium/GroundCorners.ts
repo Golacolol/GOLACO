@@ -2,11 +2,37 @@ import * as THREE from "three";
 import { HALF_LENGTH, HALF_WIDTH } from "../constants";
 import type { DeluxeCornerSpec } from "./Crowd";
 import type { StandSide } from "./HomePark";
+import { profiles } from "./StandProfiles";
 import { grounds } from "./PremierGrounds";
 
 type Scene = "grove"|"bank"|"gate"|"homes"|"flats"|"boxes"|"terrace"|"bowl";
 // West and east, in game coordinates. Joined bowls continue on the camera side.
-const layouts:Record<string,[Scene,Scene]>={
+// Optional second pair describes the south-west and south-east joins.
+const layouts:Record<string,[Scene,Scene]|[Scene,Scene,Scene,Scene]>={
+  st_andrews:["gate","boxes","bowl","homes"],
+  ewood_park:["boxes","gate","grove","gate"],
+  toughsheet_community_stadium:["terrace","terrace","terrace","terrace"],
+  ashton_gate:["bowl","gate","bowl","homes"],
+  turf_moor:["boxes","gate","boxes","bank"],
+  cardiff_city_stadium:["bowl","bowl","bowl","bowl"],
+  the_valley:["bowl","gate","bowl","bank"],
+  pride_park:["bowl","bowl","bowl","bowl"],
+  sincil_bank:["gate","homes","grove","boxes"],
+  riverside_stadium:["bowl","bowl","bowl","bowl"],
+  the_den:["gate","grove","gate","gate"],
+  carrow_road:["flats","bowl","boxes","bowl"],
+  fratton_park:["homes","gate","boxes","homes"],
+  deepdale:["gate","gate","boxes","gate"],
+  loftus_road:["boxes","homes","homes","boxes"],
+  bramall_lane:["gate","bowl","terrace","bowl"],
+  bet365_stadium:["gate","gate","bowl","bowl"],
+  swansea_com_stadium:["bowl","bowl","bowl","bowl"],
+  vicarage_road:["boxes","gate","flats","boxes"],
+  the_hawthorns:["bowl","bowl","boxes","gate"],
+  london_stadium:["bowl","bowl","bowl","bowl"],
+  molineux:["bowl","gate","gate","terrace"],
+  racecourse_ground:["gate","grove","homes","gate"],
+  st_marys:["bowl","bowl","bowl","bowl"],
   anfield:["gate","gate"],
   oakwell:["boxes","grove"], plough_lane:["flats","gate"],
   bloomfield_road:["bowl","gate"], valley_parade:["terrace","homes"],
@@ -21,6 +47,14 @@ const layouts:Record<string,[Scene,Scene]>={
   dw_stadium:["gate","gate"], adams_park:["bank","bank"],
 };
 
+/** Stand-local X reverses at the north and east sides. */
+export function joinedCorner(id:string,side:StandSide,sign:number){
+  const west=side==="west" || (side==="north" && sign>0) || (side==="south" && sign<0);
+  const north=side==="north" || (side==="east" && sign>0) || (side==="west" && sign<0);
+  const scene=layouts[id]?.[(north?0:2)+(west?0:1)];
+  return scene==="bowl" || scene==="terrace";
+}
+
 type Corner={object:THREE.Group;sides:StandSide[];seating?:DeluxeCornerSpec};
 export function groundCorners(id:string):Corner[] {
   const result:Corner[]=[];
@@ -29,9 +63,12 @@ export function groundCorners(id:string):Corner[] {
   const metal=0xc2cace, slate=0x37424c, glass=0x49677a;
   for(const sx of [-1,1]){
     if(id==="kassam_stadium" && sx<0) continue;
-    const scene=layouts[id]?.[sx<0?0:1]??(sx<0?"gate":"grove");
-    const wrap=id==="anfield" || scene==="bowl" || id==="brisbane_road" || id==="adams_park";
+    const layout=layouts[id];
+    const index=sx<0?0:1;
+    const north=layout?.[index]??(sx<0?"gate":"grove");
+    const wrap=layout?.length===4 || id==="anfield" || north==="bowl" || id==="brisbane_road" || id==="adams_park";
     for(const sz of wrap?[-1,1]:[-1]){
+      const scene=sz>0 ? layout?.[index+2]??north : north;
       const object=new THREE.Group();
       object.name="Ground corner: "+scene;
       object.position.set(sx*HALF_LENGTH,0,sz*HALF_WIDTH);
@@ -57,13 +94,18 @@ export function groundCorners(id:string):Corner[] {
       add(12,-.16,12,30,.18,30,0x555e60);
       if(scene==="bowl" || scene==="terrace"){
         const covered=scene==="bowl";
-        const rows=covered?16:10;
+        const bowl=profiles[id];
+        const end=bowl?.[sx<0?"west":"east"], side=bowl?.[sz<0?"north":"south"];
+        const lower=covered && end && side ? (end.roof<side.roof?end:side) : undefined;
+        const rows=lower?.rows??(covered?16:10);
+        const rise=lower ? .62 : .58, depth=lower ? .9 : .92;
+        const height=lower?.roof??15.6;
         const inset=sz<0?3.5:5.5;
         const a0=Math.atan2(sz,sx)-Math.PI/4;
         corner.seating={
           id:sz<0?(sx<0?"nw":"ne"):(sx<0?"sw":"se"),
           cx:sx*(HALF_LENGTH-inset),cz:sz*(HALF_WIDTH-2),a0,a1:a0+Math.PI/2,
-          rows,rowDepth:.92,rowRise:.58,favorAway:sz>0,frontRadius:11,
+          rows,rowDepth:depth,rowRise:rise,favorAway:sz>0,frontRadius:11,tierLift:lower?.lift,
         };
         const steps=10, a=Math.PI/2/steps;
         for(let i=0;i<steps;i++){
@@ -73,16 +115,21 @@ export function groundCorners(id:string):Corner[] {
               2*(r+d/2)*Math.tan(a/2),h,d,c,angle,batch);
           }
           for(let j=0;j<rows;j++){
-            const y=1.15+j*.58;
-            arc(11+j*.92,y,.58,.92,i===4||i===8?metal:club);
+            const lift=lower?.lift(j)??0;
+            const y=1.15+j*rise+lift;
+            arc(11+j*depth,y,rise,depth,i===4||i===8?metal:club);
+            if(lower?.breaks.includes(j)) arc(11+j*depth,y-rise/2-1.175,2.35,depth,trim);
           }
-          arc(11+rows*.92,rows*.29,rows*.58+1,.45,slate);
+          const rear=11+rows*depth;
+          const wall=covered?height:rows*rise+1;
+          arc(rear,wall/2,wall,.45,slate);
           arc(10.68,1.12,2.35,.24,trim);
           arc(10.68,2.36,.12,.25,metal);
           if(covered){
-            for(let strip=0;strip<6;strip++) arc(12.15+2.7*strip,15.6,.32,2.7,strip%2?0x91a1aa:0x9cabb4,roof);
-            arc(10.8,15.12,1,.2,trim,roof);
-            arc(22,15.81,.14,1.3,metal,roof);
+            const width=(rear+1.5-10.8)/6;
+            for(let strip=0;strip<6;strip++) arc(10.8+width*(strip+.5),height,.32,width,strip%2?0x91a1aa:0x9cabb4,roof);
+            arc(10.8,height-.48,1,.2,trim,roof);
+            arc(rear-3,height+.21,.14,1.3,metal,roof);
           }
         }
       } else {
@@ -109,7 +156,7 @@ export function groundCorners(id:string):Corner[] {
             street(u+2,7.65,20,.65,2.1,.86,0x854637);
           }
         } else if(scene==="flats" || scene==="boxes"){
-          const floors=scene==="boxes"?2:sx<0?5:6;
+          const floors=scene==="boxes"?(id==="turf_moor"?3:2):sx<0?5:6;
           street(0,1.5*floors,18,15,floors*3,7,scene==="boxes"?trim:0xb98865);
           for(let j=0;j<floors;j++){
             const y=j*3;

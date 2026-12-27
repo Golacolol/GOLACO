@@ -102,7 +102,7 @@ export class Stadium {
       record.id === "bickland_park",
       corners.flatMap(c=>c.seating?[c.seating]:[]),
       profiles[record.id],
-      record.id==="anfield",
+      record.id,
     );
     if (host) this.crowd.flyHomeFlags(host);
     this.group.add(this.crowd.group);
@@ -303,15 +303,19 @@ export class Stadium {
       },
     ) => {
       const g = new THREE.Group();
-      const rowDepth = opts?.rowDepth ?? 0.92;
-      const rowRise = opts?.rowRise ?? 0.58;
+
       const wall = opts?.cladding ?? conc;
       const roofMat = opts?.roofMetal ?? zinc;
       const fasciaMat = opts?.fascia ?? trim;
       const mayflower = record.id === "home_park" && rot === 0;
       const side=rot===Math.PI?"north":rot===0?"south":rot>0?"east":"west";
       const spec=profiles[record.id]?.[side];
-      if(spec) g.name="Terrace "+side;
+      const rowDepth = opts?.rowDepth ?? (spec ? .9 : .92);
+      const rowRise = opts?.rowRise ?? (spec ? .62 : .58);
+      if(spec){
+        rows=spec.rows;
+        g.name="Terrace "+side;
+      }
       const canopyWidth = mayflower ? 73 : w;
       for (let r = 0; r < rows; r++) {
         const upper = mayflower && r >= 8;
@@ -351,7 +355,9 @@ export class Stadium {
           };
           const ground=grounds[record.id];
           const endNames=ground?.ends ?? ends[record.id];
-          const label=record.id==="anfield" && side==="south" ? "SIR KENNY DALGLISH STAND" :
+          const label=record.id==="st_james_park" && side==="north" ? "MILBURN STAND" :
+            record.id==="st_james_park" && side==="south" ? "EAST STAND" :
+            record.id==="anfield" && side==="south" ? "SIR KENNY DALGLISH STAND" :
             record.id==="anfield" && side==="north" ? "MAIN STAND" :
             rot===Math.PI ? record.name.toUpperCase() :
             rot===-Math.PI/2 ? endNames?.[0] : rot===Math.PI/2 ? endNames?.[1] : undefined;
@@ -513,7 +519,7 @@ export class Stadium {
     const cornerMats = { seat: premiumSeat, aisle: whiteAcc, cladding, roof: roofMetal, fascia: goldTrim };
     for(const corner of bowlCorners(bowl)){
       this.buildDeluxeCornerArc(corner.cx,corner.cz,corner.a0,corner.a1,corner.rows,R,
-        corner.rowDepth,corner.rowRise,cornerMats,!bowl && corner.cz>0);
+        corner.rowDepth,corner.rowRise,cornerMats,!bowl && corner.cz>0,corner.tierLift);
     }
 
     if(!bowl){
@@ -556,6 +562,7 @@ export class Stadium {
       fascia: THREE.Material;
     },
     omitRoof = false,
+    tierLift?:(row:number)=>number,
   ): void {
     const sweep = a1 - a0;
     const steps = 16;
@@ -574,10 +581,12 @@ export class Stadium {
       const radius = frontR + r * rowDepth;
       const aisle = r % 6 === 5;
       const batch = aisle ? aisles : seats;
-      deck.scale.set(Math.abs(sweep) * radius * 1.18 / steps, aisle ? .18 : .38, rowDepth * .94);
+      const lift=tierLift?.(r)??0;
+      const face=lift-(tierLift?.(r-1)??0);
+      deck.scale.set(Math.abs(sweep)*radius*1.18/steps,(aisle?.18:.38)+face,rowDepth*.94);
       for (let i = 0; i < steps; i++) {
         const mid = a0 + sweep * ((i + .5) / steps);
-        deck.position.set(cx + Math.cos(mid) * radius, 1.15 + r * rowRise, cz + Math.sin(mid) * radius);
+        deck.position.set(cx + Math.cos(mid) * radius, 1.15 + r * rowRise + lift - face/2, cz + Math.sin(mid) * radius);
         deck.rotation.y = Math.PI / 2 - mid;
         deck.updateMatrix();
         batch.setMatrixAt(batch.count++, deck.matrix);
@@ -586,7 +595,7 @@ export class Stadium {
     g.add(seats, aisles);
 
     const backR = frontR + rows * rowDepth + 1.6;
-    const backH = rows * rowRise + 5.2;
+    const backH = rows * rowRise + (tierLift?.(rows)??0) + 5.2;
     const wallSteps = steps + 2;
     // Older bowls omit the near canopy. Profiled grounds use sightline clipping.
     if (!omitRoof) {
@@ -604,7 +613,7 @@ export class Stadium {
         const roof = new THREE.Mesh(new THREE.BoxGeometry(roofChord, 0.34, rows * rowDepth + 5.2), mats.roof);
         roof.position.set(
           cx + Math.cos(mid) * roofR,
-          rows * rowRise + 6.1,
+          backH+.9,
           cz + Math.sin(mid) * roofR,
         );
         roof.rotation.y = Math.PI / 2 - mid;
@@ -620,7 +629,7 @@ export class Stadium {
         );
         fascia.position.set(
           cx + Math.cos(mid) * (frontR - 0.35),
-          rows * rowRise + 5.0,
+          backH-.2,
           cz + Math.sin(mid) * (frontR - 0.35),
         );
         fascia.rotation.y = Math.PI / 2 - mid;
@@ -637,7 +646,7 @@ export class Stadium {
     const main=profiles[record.id]?.north;
     if(main){
       // Hang from a side bay, clear of the upper seats and central sign.
-      this.scoreboard.mesh.position.set(34,main.roof-cfg.height/2-1.6,-HALF_WIDTH-DELUXE_BOWL_RADIUS+5);
+      this.scoreboard.mesh.position.set(34,main.roof-cfg.height/2-1.6,-HALF_WIDTH-(record.standConfiguration==="deluxe"?DELUXE_BOWL_RADIUS:8.4)+5);
     }
     const {x,y,z}=this.scoreboard.mesh.position;
     const house = new THREE.Mesh(

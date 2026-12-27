@@ -21,6 +21,7 @@ import { updatePlayerAnimation } from "../players/PlayerVisual";
 import { boxCarry } from "../ai/BoxCarry";
 import { Team } from "../teams/Team";
 import { resolveEnvironment } from "../environment/Environment";
+import { TableMatch } from "../table/TableMatch";
 import { FlickMatch } from "../flick/FlickMatch";
 import { SoccerMatch } from "../soccer/SoccerMatch";
 import { soccerLineup } from "../soccer/SoccerLineup";
@@ -101,6 +102,46 @@ describe("60 Hz match regression", () => {
   beforeAll(() => {
     installCanvasStub();
   });
+
+  it.each(["st_james_park","turf_moor","st_marys","anfield","brisbane_road"])(
+    "shares venue geometry across Flickball, Foosball and Soccer at %s",async id=>{
+      const save=new SaveManager(),db=await GameDatabase.load(save);
+      const fixture=buildLabFixture(db,"classic_arsenal_2003_04","classic_chelsea_2004_05",180,"manual");
+      fixture.venueId=id;
+      for(const style of ["Flickball","Foosball","Soccer"]){
+        const scene=new THREE.Scene(),ui=document.createElement("div");
+        const team=(side:"home"|"away",key:string)=>new Team(db.getTeam(key),db.getLineup(undefined,key),side,db.getSquad(key));
+        const home=team("home",fixture.homeTeamId),away=team("away",fixture.awayTeamId);
+        const world={teams:{home,away},stadium:db.getStadium(id),advertising:db.advertising,
+          homePrimary:home.record.primaryColor,awayPrimary:away.record.primaryColor};
+        const match=style==="Soccer" ? new SoccerMatch(scene,ui,db,fixture,save.data.settings,"home",false)
+          : style==="Flickball" ? new FlickMatch(scene,1.8,ui,{opponent:"HUMAN"},{
+            ...world,homeKit:home.kit,awayKit:away.kit,env:resolveEnvironment("DAY","MILD"),graphicsPreset:"LOW",
+          }) : new TableMatch(scene,1.8,ui,{opponent:"HUMAN"},{
+            ...world,kits:{home:home.kit,away:away.kit},players:{home:[],away:[]},graphics:"LOW",timeOfDay:"DAY",
+            homeName:home.record.name,awayName:away.record.name,homeAbbr:"ARS",awayAbbr:"CHE",
+          });
+        try{
+          if(match instanceof SoccerMatch) match.update(1/60,new InputIntent());
+          else match.update(1/60);
+          const {stadium}=match;
+          expect(stadium.record.id).toBe(id);
+          const bowl=profiles[id];
+          if(bowl) for(const side of ["north","south","east","west"] as const){
+            const roof=stadium.group.getObjectByName("Terrace "+side)!.getObjectByName("standRoof")!;
+            expect(roof.position.y).toBeCloseTo(bowl[side].roof);
+          }
+          const feature=id==="st_james_park"?"Milburn – Leazes roof link":id==="anfield"?"THE KOP":
+            id==="brisbane_road"?"Ground corner: flats":id==="st_marys"?"Ground corner: bowl":"Ground corner: boxes";
+          expect(stadium.group.getObjectByName(feature)).toBeTruthy();
+          const roofs=stadium.group.getObjectsByProperty("name","standRoof");
+          for(const open of [true,false]){
+            stadium.syncRoofVisibility(new THREE.Vector3(0,100,0),true,open);
+            expect(roofs.every(r=>r.visible!==open)).toBe(true);
+          }
+        } finally {match.dispose();}
+      }
+    });
 
   it("connects Flickball counters to the match scoreboard and player drawers",async()=>{
     const db=await GameDatabase.load(new SaveManager());
@@ -871,6 +912,15 @@ describe("watching a live fixture", () => {
               s.mesh.userData.sides[0]===side).flatMap(s=>s.fans);
             const top=bowl[side].rows-1;
             expect(Math.max(...fans.map(f=>f.y))).toBeCloseTo(2.05+top*.62+bowl[side].lift(top));
+          }
+          if(id==="st_james_park"){
+            expect(bowl.north.roof).toBe(bowl.west.roof);
+            expect(bowl.south.roof).toBeLessThan(bowl.north.roof);
+            expect(stadium.group.getObjectByName("Milburn – Leazes roof link")).toBeTruthy();
+            const away=stadium.crowd.sections.filter(s=>s.support==="AWAY");
+            expect(away).toHaveLength(1);
+            expect(away[0].mesh.userData.sides).toEqual(["west"]);
+            expect(Math.min(...away[0].fans.map(f=>f.y))).toBeGreaterThan(18);
           }
           if(id==="anfield"){
             expect(bowl.north.roof).toBeGreaterThan(bowl.east.roof);

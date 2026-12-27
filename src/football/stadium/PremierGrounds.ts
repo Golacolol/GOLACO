@@ -1,3 +1,4 @@
+import { HALF_LENGTH, HALF_WIDTH } from "../constants";
 import { profiles } from "./StandProfiles";
 import { worldGrounds } from "./WorldGrounds";
 import { leagueGrounds } from "./LeagueGrounds";
@@ -46,14 +47,38 @@ export function leagueArchitecture(id:string,section:Section,deluxe:boolean){
   const g=grounds[id];
   if(!g) return;
   const {roof,rise,trim,bays}=g;
+  const newcastle=id==="st_james_park";
+  if(newcastle){
+    // Continue the cantilever over the high Milburn/Leazes quadrant.
+    const spec=profiles[id]!.north;
+    const top=spec.roof+.55+rise;
+    const lip=spec.roof+1.65;
+    section("Milburn – Leazes roof link",["north","west"],(add,beam)=>{
+      const rear=spec.depth+9.6;
+      const point=(i:number,r:number,y=top)=>new V(
+        -HALF_LENGTH-r*Math.sin(i*Math.PI/24),y,-HALF_WIDTH-r*Math.cos(i*Math.PI/24));
+      for(let i=0;i<12;i++){
+        const a=point(i,8,lip),b=point(i+1,8,lip),c=point(i,rear),d=point(i+1,rear);
+        const panel=new THREE.BufferGeometry().setFromPoints([a,b,c,d]);
+        panel.setIndex([0,1,2,2,1,3]);
+        panel.computeVertexNormals();
+        add(panel,i%3===1?0xbcd4dc:0xd9e3e5);
+        beam(a,b,.31,ivory);
+        beam(c,d,.36,ivory);
+        beam(a,c,.22,steel);
+        beam(a,point(i,rear,top-rise),.16,steel);
+        beam(c,point(i,rear,top-rise),.24,ivory);
+      }
+    });
+  }
   for(const side of ["north","east","west","south"] as const){
     const end=side==="west" || side==="east";
     const sign=side==="west" || side==="north"?-1:1;
     if(side==="west" && !g.ends[0]) continue;
     const town=id==="bickland_park";
     const rows=side==="north"?8:6;
-    const half=town ? (end?19:side==="north"?36:33) : deluxe ? (end?37:55) : end?32:side==="north"?49:47;
-    const front=town ? (end?57.6:39.1) : deluxe ? (end?59:40) : end?57:38.6;
+    const half=newcastle ? (end?HALF_WIDTH:HALF_LENGTH) : town ? (end?19:side==="north"?36:33) : deluxe ? (end?37:55) : end?32:side==="north"?49:47;
+    const front=newcastle ? (end?HALF_LENGTH:HALF_WIDTH)+6 : town ? (end?57.6:39.1) : deluxe ? (end?59:40) : end?57:38.6;
     const spec=profiles[id]?.[side];
     const depth=spec ? spec.depth+3.6 : town ? rows*.92+4 : deluxe ? (side==="south"?13:end?23:27) : end?19:side==="north"?21:17;
     const base=spec ? spec.roof+.55 : town ? rows*.58+6.4 : deluxe ? (end?20.3:side==="north"?22.8:12.6) : end?16:side==="north"?17.2:14.9;
@@ -66,6 +91,17 @@ export function leagueArchitecture(id:string,section:Section,deluxe:boolean){
       }
       const span=2*half/bays;
       const high=side==="north" || side==="west";
+      if(newcastle && high){
+        for(let i=0;i<bays;i++){
+          const u=i*span-half;
+          const panel=new THREE.BufferGeometry().setFromPoints([
+            point(u,1.1,2),point(u+span,1.1,2),point(u,rise,depth),point(u+span,rise,depth),
+          ]);
+          panel.setIndex([0,1,2,2,1,3]);
+          panel.computeVertexNormals();
+          add(panel,i%4===1?0xbcd4dc:0xd9e3e5);
+        }
+      }
       const level=(i:number)=>{
         const t=i/bays, arch=4*t*(1-t);
         switch(roof){
@@ -75,7 +111,7 @@ export function leagueArchitecture(id:string,section:Section,deluxe:boolean){
           case "halo": return 2+rise*(1-arch)*.5;
           case "fold": return 1+rise*(i%3===1?1:.18);
           case "ridge": return .8+rise*(i%2);
-          case "gallery": return high?rise:1;
+          case "gallery": return newcastle?1.1:high?rise:1;
           case "truss": return high?rise:1.4;
           default: return 1.1;
         }
@@ -126,10 +162,11 @@ export function leagueArchitecture(id:string,section:Section,deluxe:boolean){
             }
           }
         } else if(roof==="gallery" && high){
-          box(x+span/2,h/2,depth,span,h,1,glass);
-          box(x,h/2,depth,.46,h,1.3,ivory);
-          beam(a,point(x,h,depth),.3,ivory);
-          beam(point(x,h,depth),point(x+span,h,depth),.35,ivory);
+          const rearHeight=newcastle?rise:h;
+          box(x+span/2,rearHeight/2,depth,span,rearHeight,1,glass);
+          box(x,rearHeight/2,depth,.46,rearHeight,1.3,ivory);
+          beam(a,point(x,rearHeight,depth),.3,ivory);
+          beam(point(x,rearHeight,depth),point(x+span,rearHeight,depth),.35,ivory);
         } else if(roof==="portal" || roof==="dock"){
           const hall=roof==="portal" && side==="north";
           box(x+span/2,(hall?1:0)-base/2,depth+4,span,base+(hall?4:0),6,id==="estadio_de_la_ceramica"?g.seats:hall?steel:brick);

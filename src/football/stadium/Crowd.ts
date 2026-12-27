@@ -39,6 +39,7 @@ export type DeluxeCornerId = "ne" | "nw" | "se" | "sw";
 export interface DeluxeCornerSpec {
   id: DeluxeCornerId;
   frontRadius?: number;
+  tierLift?:(row:number)=>number;
   cx: number;
   cz: number;
   a0: number;
@@ -107,6 +108,9 @@ export function bowlCorners(bowl?:Bowl){
   return deluxeCornerSpecs().map(c=>{
     const a=bowl[c.cx>0?"east":"west"], b=bowl[c.cz>0?"south":"north"];
     const lower=a.roof<b.roof?a:b;
+    if(a.rows===b.rows && a.roof===b.roof && a.breaks.length){
+      return {...c,rows:a.rows,rowDepth:.9,rowRise:.62,tierLift:a.lift};
+    }
     return {...c,rows:lower.rows,rowDepth:.9,rowRise:(lower.roof-6.1)/lower.rows};
   });
 }
@@ -143,19 +147,22 @@ export class Crowd {
     private readonly compactTerraces = false,
     corners: DeluxeCornerSpec[] = [],
     private readonly bowl?:Bowl,
-    private readonly anfield=false,
+    private readonly venue="",
   ) {
     this.seatSeed = (homeColor ^ Math.imul(awayColor, 31)) >>> 0;
     this.standConfiguration = standConfiguration;
+    const newcastle=venue==="st_james_park";
+    const anfield=venue==="anfield";
     for (const rec of records) {
       if (standConfiguration === "none") continue;
-      // The visitors occupy part of Barn Park or the lower Anfield Road End.
-      if (rec.stand === "south" && (this.homePark || this.anfield)) {
+      // Split visitor allocations leave the rest of the stand available to home fans.
+      if (rec.stand === "south" && (this.homePark || anfield || newcastle)) {
         this.sections.push(this.buildSection({...rec, support:"HOME"}, density, homeColor));
         continue;
       }
       if (rec.stand === "south" && standConfiguration === "one") continue;
-      const away = (this.anfield || (this.homePark && standConfiguration === "four")) && rec.stand === "east" &&
+      const away = (anfield || newcastle || (this.homePark && standConfiguration === "four")) &&
+        rec.stand === (newcastle?"west":"east") &&
         records.some(r => r.stand === "south" && r.support === "AWAY");
       if (away && rec.support === "HOME") {
         this.sections.push(this.buildSection(rec, density, homeColor, "home"));
@@ -165,9 +172,9 @@ export class Crowd {
     if (standConfiguration === "deluxe" || corners.length) {
       const awayStand = records.find((r) => r.support === "AWAY")?.stand ?? "south";
       const dens = records.reduce((s, r) => s + r.density, 0) / Math.max(1, records.length);
-      for (const corner of standConfiguration==="deluxe" ? bowlCorners(bowl) : corners) {
+      for (const corner of standConfiguration==="deluxe" && !bowl?.open ? bowlCorners(bowl) : corners) {
         const support: CrowdSupport =
-          corner.favorAway && awayStand === "south"
+          newcastle ? "HOME" : corner.favorAway && awayStand === "south"
             ? "AWAY"
             : awayStand === "east" && (corner.id === "ne" || corner.id === "se")
               ? "AWAY"
@@ -306,7 +313,8 @@ export class Crowd {
       const col = i % cols;
       if (col % 15 === 0) continue;
       if (split) {
-        const visitors=this.anfield ? row<(spec?.breaks[0]??0) && col<cols*.42 : col>=cols*.68;
+        const visitors=this.venue==="st_james_park" ? row>=(spec?.breaks[1]??rows) && col<cols*.46 :
+          this.venue==="anfield" ? row<(spec?.breaks[0]??0) && col<cols*.42 : col>=cols*.68;
         if (visitors !== (split === "away")) continue;
       }
       // Keep straight-stand fans out of the curved corner zones on deluxe bowls.
@@ -321,10 +329,10 @@ export class Crowd {
       if (this.seatRandom() > occupy) continue;
       const jitterU = (this.seatRandom() - 0.5) * 0.28;
       const jitterV = (this.seatRandom() - 0.5) * 0.14;
-      const x = origin.x + u.x * (col - cols / 2) * colPitch + v.x * row * rowPitch + jitterU;
+      const x = origin.x + u.x * (col - cols / 2) * colPitch + v.x * row * (spec ? .9 : rowPitch) + jitterU;
       const upper = this.homePark && rec.stand === "south" && row >= 8;
       if (upper && Math.abs(x)>35.6) continue;
-      const y = 2.05 + (upper ? 2.5 : spec?.lift(row)??0) + row * (this.standConfiguration === "deluxe" ? (rec.stand === "south" && !spec ? 0.48 : 0.62) : 0.58);
+      const y = 2.05 + (upper ? 2.5 : spec?.lift(row)??0) + row * (spec ? .62 : this.standConfiguration === "deluxe" ? (rec.stand === "south" ? .48 : .62) : .58);
       const z = origin.z + u.z * (col - cols / 2) * colPitch + v.z * row * (spec ? .9 : rowPitch) + jitterV + (upper ? 2.2 : 0);
       const seed: FanSeed = {
         facing: Math.atan2(-v.x, -v.z),
@@ -376,7 +384,7 @@ export class Crowd {
         const radius = frontR + row * corner.rowDepth + (this.seatRandom() - 0.5) * 0.2;
         const x = corner.cx + Math.cos(mid) * radius;
         const z = corner.cz + Math.sin(mid) * radius;
-        const y = 2.05 + row * corner.rowRise;
+        const y = 2.05 + row * corner.rowRise + (corner.tierLift?.(row)??0);
         // Face the pitch (inward along -radial).
         const facing = Math.PI / 2 - mid + Math.PI;
         const seed: FanSeed = {

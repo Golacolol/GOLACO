@@ -1,3 +1,4 @@
+import { joinedCorner } from "./GroundCorners";
 import { profiles } from "./StandProfiles";
 import { whiteSeat } from "./HomePark";
 import * as THREE from "three";
@@ -68,9 +69,10 @@ export function dressStand(group: THREE.Group, venue: StadiumRecord, width: numb
   const roof = spec?.roof ?? (rows*rise+6.1+(mayflower?2.5:0));
   // Close exposed end elevations. Glazed wind screens sit above the
   // stepped masonry so there is still daylight between Anfield's roofs.
-  if(venue.id==="anfield"){
+  if(spec && (venue.id==="anfield" || venue.standConfiguration==="four" || venue.id==="ewood_park")){
     const masonry:THREE.Matrix4[]=[];
     for(const sign of [-1,1]){
+      if(joinedCorner(venue.id,side,sign)) continue;
       const x=sign*(width/2+.1);
       for(let r=0;r<rows;r++){
         const y=1.48+r*rise+spec!.lift(r);
@@ -83,7 +85,7 @@ export function dressStand(group: THREE.Group, venue: StadiumRecord, width: numb
       box(steel,x,roof-.25,back/2,.44,.45,back+1);
       box(steel,x,roof/2,-.42,.38,roof,.33);
     }
-    mount("Brick gables",masonry,0x8b3d30);
+    mount("Stand gables",masonry,venue.id==="anfield"?0x8b3d30:colour.clone().multiplyScalar(.58));
   }
   for(const r of spec?.breaks??[]){
     const top=1.15+r*rise+spec!.lift(r), z=r*depth-.38;
