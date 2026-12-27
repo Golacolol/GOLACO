@@ -2618,10 +2618,14 @@ export class Match {
     if (command?.shoot || (!ownHalf && distGoal < 14 && Math.abs(winner.z) < 11 && (head > 0.48 || duel))) {
       const goalX = winner.oppGoalX();
       const keeper=this.opponentsOf(winner).find(o=>o.isGK && !o.sentOff);
-      const service=this.longPassLanding?.cross && keeper && (this.autoplay || winner.side!==this.userSide);
-      const projected=keeper ? keeper.z+.17*keeper.vz : 0;
+      const service=(this.longPassLanding?.cross || this.setPieceDelivery?.kind==="CORNER") &&
+        keeper && (this.autoplay || winner.side!==this.userSide);
+      // A well timed header can redirect the pace of the cross across
+      // a moving keeper. A rushed contact favours a larger target.
+      const read=stat01(winner.attrs.composure)*head;
+      const projected=keeper ? keeper.z+(.09+.19*read)*keeper.vz : 0;
       const aimZ = command ? finishAim(command,this.invertShotY).x : service
-        ? -Math.sign(Math.abs(projected)>.4 ? projected : winner.z || 1)*(1.6+head)
+        ? -Math.sign(Math.abs(projected)>.4 ? projected : winner.z || 1)*(1.45+head+.48*read)
         : clamp(winner.z * 0.35 + (Math.random() - 0.5) * (2.8 - head * 1.6), -GOAL_WIDTH / 2 + 0.4, GOAL_WIDTH / 2 - 0.4);
       const kick = redirect("goal", goalX, aimZ);
       this.recordOffsidePhase(winner);
@@ -5755,7 +5759,7 @@ export class Match {
     let landing = this.setPieceDelivery?.kind === "CORNER" && marker ? marker : predicted ?? marker;
     // Meet the descending cross before the first bounce. A missed header
     // releases the runner to chase the live ball, including underhit balls.
-    const crossing=marker?.cross && this.incomingAerial && this.ball.bounceAge===Infinity && (this.ball.vy>0 || this.ball.y>1.35);
+    const crossing=marker && (marker.cross || this.setPieceDelivery?.kind==="CORNER") && this.incomingAerial && this.ball.bounceAge===Infinity && (this.ball.vy>0 || this.ball.y>1.35);
     if (crossing) {
       const runner=this.passTargetId && this.playerById(this.passTargetId);
       landing=runner ? flightContact(this.ball,runner,this.tuning.ballFrictionMultiplier,this.env.windZ) ?? marker : marker;
@@ -7015,6 +7019,11 @@ export class Match {
       taker.vx = 0;
       taker.vz = 0;
     } else if (kind === FootballState.CORNER) {
+      // Release the organising gesture on contact, before the first
+      // live goalkeeper pose or flight read (also for short corners).
+      const defendingKeeper=taker.side==="home" ? this.away.gk() : this.home.gk();
+      defendingKeeper.cornerRally=undefined;
+      defendingKeeper.crossReadAge=0;
       this.cornerFollowThrough = {player:taker,x:taker.x,z:taker.z,t:0};
       const manual = !this.autoplay && taker===this.controlled;
       const mates=this.teamOf(taker).players.filter(p=>!p.isGK && !p.sentOff && p!==taker);
@@ -7045,7 +7054,13 @@ export class Match {
           (["near_post","centre","far_post"] as const)[Math.floor(Math.random()*3)];
         if (!manual) this.lastCorner[taker.side]=cross;
         const lane = cross==="near_post" ? 0 : cross==="centre" ? 1 : 2;
-        const tx = taker.oppGoalX() - forward * ([6.5,9,8][lane] + Math.random()*1.5);
+        // Keep a penalty-spot option against a keeper already off the line.
+        // Reuse the depth roll so set-piece choices consume one random draw.
+        const roll=Math.random();
+        const keeperDepth=defendingKeeper.distTo(taker.oppGoalX(),0);
+        const attackSix=!manual && keeperDepth<3.5 && roll<(lane===1 ? .62 : .42);
+        const depth=attackSix ? [4.4,3.85,5.1][lane]+roll*2.5 : [6.5,9,8][lane]+roll*1.5;
+        const tx = taker.oppGoalX() - forward * depth;
         const tz = flank * ([4,0,-4][lane] + Math.random()*2-1);
         const score = (p: Player) => p.distTo(tx,tz) - 3*stat01(p.attrs.heading ?? p.attrs.finishing)
           - 2*stat01(p.attrs.jumping ?? p.attrs.strength);

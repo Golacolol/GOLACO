@@ -1,3 +1,4 @@
+import { BALL_GRAVITY } from "../constants";
 import { clamp, dist2, stat01 } from "../../core/math";
 import type { Player } from "../players/Player";
 import type { Ball } from "../ball/Ball";
@@ -620,8 +621,11 @@ export function boxMarkTarget(p:Player,q:Player,ball:Ball,released:boolean) {
   const strain=clamp(.32*(1-alignment)+.23*(p.plant?.load??0)+.3*p.stumbleWeight,0,1);
   const ready=read.confidence*(1-strain*(1-.55*agility));
   const lead=closing ? Math.min(read.lead,d/Math.max(1,speed)) : read.lead;
-  const step=closing ? .35+ready*1.05 : .22+.45*ready;
-  const depth=closing ? 1.05-1.28*ready : 1.25-.5*ready;
+  // Delay stepping across the runner until the flight can be met.
+  // On a high cross keep the goal-side shoulder while the ball is overhead.
+  const high=closing && ball.y>2.4 && (ball.vy>0 || ball.y+ball.vy*lead-.5*BALL_GRAVITY*lead*lead>2.4);
+  const step=high ? .2+.35*ready : closing ? .35+ready*1.05 : .22+.45*ready;
+  const depth=high ? 1.1-.35*ready : closing ? 1.05-1.28*ready : 1.25-.5*ready;
   return {x:q.x+dir*(clamp(dir*v.vx*lead,-1.5,2.6)+depth)+step*dx/d,
     z:q.z+clamp(v.vz*lead,-2.6,2.6)+step*dz/d,ready};
 }

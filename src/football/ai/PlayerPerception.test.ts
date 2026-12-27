@@ -1074,3 +1074,30 @@ it("clips beyond an advancing keeper more often than a keeper on the line",()=>{
   expect(advanced.filter(s=>s==="floated").length).toBeLessThan(line.filter(s=>s==="floated").length);
   expect(advanced).not.toContain("driven");
 });
+
+it.each([1,-1])("holds the goal-side shoulder until the cross descends from flank %i",flank=>{
+  const runner=player("nine",44,0,85,"ST");
+  const back=player("back",45,0,94,"CB","away");
+  back.facing=flank>0?0:Math.PI;
+  const b=Object.assign(new Ball(),{x:44,z:6*flank,y:4,vy:2,vz:-14*flank});
+  const high=boxMarkTarget(back,runner,b,true);
+  b.y=2;
+  b.vy=-3;
+  const low=boxMarkTarget(back,runner,b,true);
+  expect(high.x).toBeGreaterThan(runner.x);
+  expect(high.x).toBeGreaterThan(low.x);
+  expect(high.z*flank).toBeLessThan(low.z*flank);
+});
+
+it("leads an attacking run without pulling a stationary target towards the keeper",()=>{
+  const wing=player("wing",38,18,92,"RW"), nine=player("nine",38,3,91,"ST");
+  wing.facing=Math.PI;
+  nine.desiredX=38;
+  const still=crossDelivery(wing,nine,[],0,.95,true);
+  expect(still.x).toBe(nine.x);
+  nine.vx=4;
+  nine.desiredX=47;
+  const lead=crossDelivery(wing,nine,[],0,.95,true);
+  expect(lead.x).toBeGreaterThan(nine.x+4);
+  expect(lead.x).toBeLessThanOrEqual(HALF_LENGTH-4.3);
+});

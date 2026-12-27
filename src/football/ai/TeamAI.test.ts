@@ -1045,6 +1045,9 @@ it.each(["home","away"] as const)("keeps a second %s runner going during a cross
   tick([]);
   expect(far.desiredX*dir).toBeGreaterThan(43);
   expect(far.desiredZ).toBe(-4);
+  expect(late.desiredX*dir).toBeGreaterThan(36);
+  expect(late.desiredX*dir).toBeLessThan(far.desiredX*dir);
+  expect(Math.abs(late.desiredZ)).toBeLessThan(2);
   tick([far.id]);
   expect(far.desiredZ).not.toBe(-4);
 });

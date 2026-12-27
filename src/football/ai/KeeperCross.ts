@@ -77,15 +77,19 @@ export function readCross(k:Player,b:Ball,opts:KeeperTargetOpts,reactionMul:numb
     const rivals=opts.opponents ? trafficAt(opts.opponents,x,z,t) : opts.traffic ?? 0;
     const screen=trafficAt(opts.defenders,x,z,t);
     const crowd=Math.min(3,rivals+.55*screen);
-    const limit=3.1+4.8*read-.78*crowd;
-    if (depth>limit || Math.abs(z)>2.55+2.8*read-.52*crowd) continue;
+    // Inside the six-yard box a keeper can reach above a crowd,
+    // but still needs time to get around bodies in the approach.
+    const command=depth<=5.5 && Math.abs(z)<4.5 ?
+      read*stat01(.55*(a.gkHandling??a.composure)+.45*a.strength) : 0;
+    const limit=3.1+4.8*read-(.78-.42*command)*crowd;
+    if (depth>limit || Math.abs(z)>2.55+2.8*read-(.52-.32*command)*crowd) continue;
     const d=k.distTo(x,z);
     const along=((x-k.x)*k.vx+(z-k.z)*k.vz)/Math.max(.1,d);
     const plant=(1-clamp(along/speed,-1,1))*(.19-.1*feet.agility);
     const route=Math.min(2,blockedPath(k,opts.opponents,x,z,t)+.7*blockedPath(k,opts.defenders,x,z,t));
     const detour=route*(.38-.14*feet.agility-.08*stat01(a.strength));
     const travel=Math.max(0,t-wait-plant-.055*crowd-detour);
-    const reach=.78+speed*travel;
+    const reach=.78+.14*command+speed*travel;
     if (d>reach || (y>standingReach(k) && t<.1 && !k.claimJump)) continue;
     // Arrive just goal-side of the ball so the gloves can meet it in front.
     return {x:goal+k.attackSign*Math.max(.45,depth-.29),z,rush:true,claimTime:t,claimHeight:y};

@@ -1,3 +1,4 @@
+import { aerialDeliveryVector } from "../ball/PassModel";
 import type { Player } from "../players/Player";
 import { parryBall, longGoalKick, keeperOutletAimPoint } from "../ai/GoalkeeperAI";
 import { stepDribble } from "../ball/DribbleModel";
@@ -452,6 +453,8 @@ describe("60 Hz match regression", () => {
       const chances={entries:0,supported:0,close:0,fromCross:0,fromCutback:0};
       let parries = 0, saveCorners = 0, offsides = 0, heldShots = 0, familiarRuns = 0;
       const finishes={drive:0,place:0,snap:0,lift:0,normal:0};
+      const corners={delivered:0,jumps:0,catches:0,punches:0,outfield:0,unclaimed:0};
+      let headers=0;
       const styles={driven:0,whipped:0,clipped:0,floated:0};
       const wide={aerial:0,cutbacks:0,driven:0,jumps:0,catches:0,punches:0,outfield:0,unclaimed:0};
       const runs={check:0,beyond:0,overlap:0,underlap:0,channel:0};
@@ -498,7 +501,7 @@ describe("60 Hz match regression", () => {
             let inBox:Player['side']|undefined;
             let service:{side:Player["side"],time:number,cross:boolean}|undefined;
             let parriedBy: string | null = null;
-            let claim: {passer:string|null; keeper:Player; jumped:boolean}|undefined;
+            let claim: {corner:boolean;passer:string|null; keeper:Player; jumped:boolean}|undefined;
             let returnTarget: string | null = null;
             while (sim < target-1e-7 && match.state !== FootballState.FULL_TIME && guard < 15000) {
               intent.resetEdges();
@@ -533,6 +536,7 @@ describe("60 Hz match regression", () => {
                 const touch = match.ball.lastTouchId;
                 const landing=match.longPassLanding;
                 if (match.stats.shots>shotsBefore) {
+                  if(match["shotKind"]==="header") headers++;
                   follow=sim-spillTime<2.5;
                   if (follow) outcomes.follow++;
                   if (first) outcomes.first++;
@@ -546,17 +550,23 @@ describe("60 Hz match regression", () => {
                     match.stats.passes>passesBefore) service=undefined;
                 if (claim) {
                   const k=claim.keeper;
+                  const tally=claim.corner ? corners : wide;
                   if (!claim.jumped && k.claimJump) {
                     claim.jumped=true;
-                    wide.jumps++;
+                    tally.jumps++;
                   }
-                  if (touch!==claim.passer || !landing?.cross || match.ball.bounceAge!==Infinity) {
-                    if (touch===k.id && match.ball.ownerId===k.id) wide.catches++;
-                    else if (touch===k.id && /punch/i.test(k.saveAction)) wide.punches++;
-                    else if (touch && touch!==claim.passer && !keepers.has(touch)) wide.outfield++;
-                    else wide.unclaimed++;
+                  if (touch!==claim.passer || !(claim.corner ? match["setPieceDelivery"]?.kind==="CORNER" : landing?.cross) || match.ball.bounceAge!==Infinity) {
+                    if (touch===k.id && match.ball.ownerId===k.id) tally.catches++;
+                    else if (touch===k.id && /punch/i.test(k.saveAction)) tally.punches++;
+                    else if (touch && touch!==claim.passer && !keepers.has(touch)) tally.outfield++;
+                    else tally.unclaimed++;
                     claim=undefined;
                   }
+                }
+                if (match.stats.passes>passesBefore && match["setPieceDelivery"]?.kind==="CORNER" && touch) {
+                  corners.delivered++;
+                  const keeper=match.ball.lastTouchSide==="home" ? match.away.gk() : match.home.gk();
+                  claim={corner:true,passer:touch,keeper,jumped:false};
                 }
                 if (match.stats.passes>passesBefore && landing?.fromZ!=null) {
                   if (match.ball.lastTouchSide) service={side:match.ball.lastTouchSide,time:sim,cross:!!landing.cross};
@@ -567,7 +577,7 @@ describe("60 Hz match regression", () => {
                   else {
                     wide.aerial++;
                     const keeper=match.ball.lastTouchSide==="home" ? match.away.gk() : match.home.gk();
-                    claim={passer:touch,keeper,jumped:false};
+                    claim={corner:false,passer:touch,keeper,jumped:false};
                   }
                 }
                 if (match.homeScore+match.awayScore>score) {
@@ -635,7 +645,7 @@ describe("60 Hz match regression", () => {
         } finally { match.dispose(); }
       }
       if (study) {
-        console.log("BATCH",JSON.stringify({batch,heldShots,parries,rebounds,chances,wide,styles}));
+        console.log("BATCH",JSON.stringify({batch,heldShots,parries,rebounds,chances,wide,styles,corners,headers}));
         expect(attempts).toBeGreaterThan(0);
         return;
       }
@@ -2164,6 +2174,88 @@ describe("watching a live fixture", () => {
       expect(gk.cornerRally).toBeUndefined();
     } finally {m.dispose();}
   });
+
+  // Compare identical crowded boxes with the organising pose enabled
+  // and disabled. Include both flanks, both goals and all aerial routines.
+  it.runIf(import.meta.env.VITE_CORNER_STUDY==="1")("compares live corners with and without keeper instructions",async()=>{
+    const counts={corners:0,six:0,keeper:0,headerShots:0,defence:0,attack:0,untouched:0};
+    for(const routine of ["near_post","centre","far_post"] as const)
+      for(const dir of [1,-1]) for(const flank of [1,-1]) for(const seed of [42,137]){
+        const sample=async(rally:boolean)=>{
+          const m=await withSeededMathRandom(seed+10000,()=>watchFixture());
+          try {
+            return await withSeededMathRandom(seed,()=>{
+              m.startPlay();
+              const side=dir===1?"home":"away";
+              const k=dir===1?m.away.gk():m.home.gk();
+              const ballX=dir*(HALF_LENGTH-.45),ballZ=flank*(HALF_WIDTH-.42);
+              m.state=FootballState.CORNER;
+              m["placeRestartReady"]({type:"CORNER",takingSide:side,ballX,ballZ});
+              const taker=m.possessing!;
+              m.arrangeSetPiece("CORNER",side,ballX,ballZ,taker.id,false,routine);
+              if(rally) k.cornerRally={target:undefined,elapsed:1,flank};
+              const input=new InputIntent();
+              m["executeRestart"](input);
+              const six=Math.abs(m.longPassLanding!.x-k.ownGoalX())<=5.5;
+              let frames=0;
+              while(frames<150 && m.ball.lastTouchId===taker.id && m.ball.bounceAge===Infinity){
+                m.update(1/60,input);
+                frames++;
+              }
+              return {six,frames,x:k.x,z:k.z,header:m.stats.shots>0 && m["shotKind"]==="header",
+                contact:m.ball.lastTouchId===k.id?"keeper" as const:
+                  !m.ball.lastTouchId || m.ball.lastTouchId===taker.id?"untouched" as const:
+                  m.ball.lastTouchSide===side?"attack" as const:"defence" as const};
+            });
+          } finally {m.dispose();}
+        };
+        const plain=await sample(false);
+        expect(await sample(true)).toEqual(plain);
+        counts.corners++;
+        if(plain.six) counts.six++;
+        if(plain.header) counts.headerShots++;
+        counts[plain.contact]++;
+      }
+    console.log("CORNERS",JSON.stringify(counts));
+  },180000);
+
+  it.each([30,60])("releases the keeper from corner instructions and contests reachable crosses at %i Hz",async hz=>{
+    const m=await watchFixture();
+    try {
+      const input=new InputIntent();
+      for(const dir of [1,-1]) {
+        const side=dir===1?"home":"away";
+        const keeper=dir===1?m.away.gk():m.home.gk();
+        const ballX=dir*(HALF_LENGTH-.45),ballZ=-dir*(HALF_WIDTH-.42);
+        await withSeededMathRandom(72,()=>{
+          m.startPlay();
+          m.state=FootballState.CORNER;
+          m["placeRestartReady"]({type:"CORNER",takingSide:side,ballX,ballZ});
+          const taker=m.possessing!;
+          m.arrangeSetPiece("CORNER",side,ballX,ballZ,taker.id,false,"centre");
+          keeper.cornerRally={target:undefined,elapsed:1,flank:-dir};
+          m["executeRestart"](input);
+          expect(keeper.cornerRally).toBeUndefined();
+          expect(m["setPieceDelivery"]?.kind).toBe("CORNER");
+          // Leave the keeper a clear route for a cross three metres out.
+          for(const p of m.allPlayers()) if (!p.isGK && p!==taker) p.x=0;
+          Object.assign(keeper,{x:keeper.ownGoalX()-dir,z:0,vx:0,vz:0});
+          const aim=keeper.ownGoalX()-3*dir;
+          m.longPassLanding={x:aim,z:0};
+          const kick=aerialDeliveryVector(m.ball.x,m.ball.z,m.ball.y,aim,0,1.75,2);
+          Object.assign(m.ball,{vx:kick.vx,vz:kick.vz,vy:kick.vy,spinY:0,spinX:.85});
+          let depth=0;
+          for(let i=0;i<hz*2 && m.ball.lastTouchId===taker.id;i++){
+            m.update(1/hz,input);
+            depth=Math.max(depth,Math.abs(keeper.x-keeper.ownGoalX()));
+          }
+          expect(depth).toBeGreaterThan(1.5);
+          expect(depth).toBeLessThan(5.5);
+          expect(m.ball.lastTouchId).toBe(keeper.id);
+        });
+      }
+    } finally {m.dispose();}
+  },30000);
 
   it.each(["short","edge","near_post","centre","far_post"] as const)("plays the planned AI corner from either end: %s",async routine=>{
     const m=await watchFixture();

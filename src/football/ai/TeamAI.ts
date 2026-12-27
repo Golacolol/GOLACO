@@ -471,6 +471,13 @@ export function updateTeamAI(
     .sort((a,b) => a.distTo(38*attackSign,0)-b.distTo(38*attackSign,0) ||
       b.attrs.vision-a.attrs.vision)[0] : undefined;
 
+  // Send one midfielder behind the first wave, keeping the holding
+  // player back and leaving the original receiver and markers alone.
+  const lateArrival=intended && extras?.fromZ!==undefined ? us.filter(q=>q!==intended &&
+    q!==arriving && q.id!==ball.lastTouchId && canCover(q) && !extras.offsideAtRelease?.has(q.id) &&
+    q.x*attackSign>21 && q.energy.value>.25 && !q.giveAndGoTimer &&
+    ["CM","AM"].includes(classifyFootballRole(q)))
+    .sort((a,b)=>a.distTo(39*attackSign,0)-b.distTo(39*attackSign,0))[0] : undefined;
   const centreRunner=wideAttack ? runners.find(q=>q!==nearRunner && q!==farRunner && q!==trailer &&
     classifyFootballRole(q)==="CF") : undefined;
   for (const p of us) {
@@ -1079,6 +1086,13 @@ export function updateTeamAI(
       target={x:depth*attackSign,z:-flank*(deep ? 4 : 6)};
       boxLane=true;
       boxRun=read>.42 && p.energy.value>.3;
+    }
+    if (p===lateArrival && intended && !breakForward && !thirdRun) {
+      const read=stat01(.6*(p.attrs.attackingAwareness??p.attrs.vision)+.4*(p.attrs.reactions??p.attrs.composure));
+      const side=Math.sign(extras?.fromZ || attackSign);
+      target={x:attackSign*(37+4*read),z:side*(intended.z*side>0?-1.6:1.6)};
+      boxLane=true;
+      boxRun=read>.5 && p.energy.value>.35;
     }
     // Trail a progressive pass in a separate lane while the receiver turns.
     // Leave the holding midfielder and centre-backs behind the play.

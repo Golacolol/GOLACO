@@ -154,6 +154,15 @@ export function crossDelivery(wing:Player, runner:Player, opponents:Player[], pr
   const time=style==="whipped" ? clamp(.36+d/(31+4*set),.69,1.6) :
     style==="clipped" ? clamp(.82+d/39,1.02,1.5) : clamp(1.02+d/32,1.35,2.08);
   const meet=boxMeeting(wing,runner,true,time);
+  // Lead a runner into space between the back line and the gloves.
+  // Cap the extra lead by what can be covered before head contact.
+  const dir=wing.attackSign;
+  const running=clamp(runner.vx*dir/4,0,1);
+  const forward=clamp((runner.desiredX-runner.x)*dir/4,0,1);
+  const room=Math.max(0,(wing.oppGoalX()-meet.x)*dir-4.3-2*advance);
+  const stride=Math.max(0,time*(4.5+2*awareness(runner))-runner.distTo(meet.x,meet.z));
+  const attack=Math.max(running,forward)*(.55+.45*set);
+  meet.x+=dir*Math.min(room,stride,attack*(far?2.8:3.6));
   return {...meet,style,
     height:style==="whipped" ? (blocked ? height-.14 : .72+.48*aerial) :
       height+(style==="floated" ? .08+.15*aerial : .03),
