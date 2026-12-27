@@ -1177,7 +1177,10 @@ export function updateGoalkeeper(
       screen:sightDelay(gk,ball,opts?.defenders,opts?.opponents)};
     // Delay directional commitment. A close drive can still hit a planted keeper.
     const reactions = (gk.attrs.reactions ?? gk.attrs.composure)/100;
-    const delay = (.27 - .115 * reflexesPre - .045*reactions + .065*(1-gk.energy.value)
+    // A forward stride must brake before a lateral push. A planted
+    // keeper already square to the shot retains the usual reaction time.
+    const braking=clamp(gk.vx*gk.attackSign/5,0,1)*(.085-.045*feet.agility);
+    const delay = (.27 + braking - .115 * reflexesPre - .045*reactions + .065*(1-gk.energy.value)
       + initial.screen - .038*initial.ready)
       / clamp(reactionMul, .7, 1.4);
     const eta=(gk.x-ball.x)/ball.vx;
@@ -1258,10 +1261,15 @@ export function updateGoalkeeper(
   const recoveringAcrossGoal = gk.keeperReset > 0 && distTarget >= 2.4;
   const shuffle = !aim.rush && !recoveringAcrossGoal && lateralGap > Math.abs(aim.x-gk.x)
     ? feet.shuffle : 1;
+  // During shot flight a side-step has a shorter stride than a sprint.
+  // Preserve a deliberate rush, manual steering and recovery after a save.
+  const lateralStep=tracking && !opts?.steering && !secondShot && !aim.rush &&
+    lateralGap>Math.abs(aim.x-gk.x);
+  const stepSpeed=lateralStep ? .44+.18*feet.agility+.09*feet.positioning : 1;
   const moveEx = {
     keeperRush:(!!aim.intercept && !!gk.sweepRead) || (aim.claimTime!=null && distTarget>2),
-    speedMul: (allowSprint ? 1.14 : 1.06) * reactBoost * shuffle * (aim.setStep ?? 1),
-    accelMul: (allowSprint ? 1.28 : 1.12) * (1 + reflexesPre * 0.22) * shuffle,
+    speedMul: (allowSprint ? 1.14 : 1.06) * reactBoost * shuffle * stepSpeed * (aim.setStep ?? 1),
+    accelMul: (allowSprint ? 1.28 : 1.12) * (1 + reflexesPre * 0.22) * shuffle * stepSpeed,
   };
   if (gk.diveTimer > 0) {
     // Preserve the push-off direction even if the ball changes direction.
@@ -1407,8 +1415,14 @@ export function updateGoalkeeper(
   // At full stretch the moving torso has already covered part of the dive.
   // Leave less time to adjust the hands on fast shots outside the shoulders.
   const lateReach=clamp((speed-14)/5,0,1)*clamp((Math.abs(ball.z-gk.z)-.75)/.65,0,1);
+  // The torso and set hands can block a surprise shot. Arm extension
+  // needs time after sighting it, especially while closing or reversing.
+  const start=gk.shotStance;
+  const reaction=tracking && start ? clamp((gk.keeperReadTime-
+    (.17-.075*reflexes+start.screen+.045*start.strain-.035*start.ready)/
+    clamp(reactionMul,.7,1.4))/.16,0,1) : 1;
   const stretch = wrongFoot ? .06 : tracking
-    ? .19 + (.34-.14*highReach-.14*lateReach) * extension : .48;
+    ? .145+.045*reaction + (.34-.14*highReach-.14*lateReach)*extension*reaction : .48;
   const span=clamp(gk.appearance.heightScale,.9,1.12);
   const catchRange = scoop ? 1.1+.25*handling : smother ? 1.35 + .55 * diving + .2 * reflexes : shotThreat && !softClaim
     ? 0.64 + diveReach * stretch * push * span + handling * 0.12 : gatherRange;
@@ -1420,7 +1434,10 @@ export function updateGoalkeeper(
     const landing=gk.diveTimer>0 ? clamp(1-gk.diveTimer/(.36*gk.diveDuration),0,1) : 0;
     const high = Math.max(0, ball.y - (1.5-1.15*landing)*span);
     // Depth, height and lateral extension share one span.
-    if (Math.hypot(ball.z - gk.z, high, depth) > catchRange) return null;
+    const fast=clamp((speed-11)/8,0,1);
+    const adjusted=span*(.98+.15*reaction+extension*reaction*push*(.22+.23*diving));
+    const reach=tracking ? catchRange-fast*Math.max(0,catchRange-adjusted) : catchRange;
+    if (Math.hypot(ball.z - gk.z, high, depth) > reach) return null;
   }
   const maxY = softClaim
     ? 1.55 + diving * 0.28

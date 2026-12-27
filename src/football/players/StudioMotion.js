@@ -126,12 +126,12 @@ const walkingPath=[
   [.92,.307,.128,-.19,1.16,-.41,-.85],
   [1,.282,.093,-.20,-1.30,0,0]
 ]
-function walkPose(r,clock,lower){
+function walkPose(r,clock,lower,amount){
   const cycle=clock/walkPeriod%1, phase=cycle*2*Math.PI
   const shift=Math.sin(phase-.14), rise=-Math.cos(2*phase-.36)
   r.bodyRoot.position.x=.031*shift
   r.bodyRoot.position.y=-.036+.023*rise-lower
-  r.torso.rotation.set(.069-.012*rise,.104*Math.cos(phase-.12),-.026*shift)
+  r.torso.rotation.set(.069-.012*rise,(.026+.052*amount)*Math.cos(phase-.12),-.026*shift)
   r.head.rotation.set(-.054+.009*rise,-.78*r.torso.rotation.y,.021*shift)
   for(const side of ['left','right']){
     const sign=side==='left'?-1:1
@@ -146,8 +146,8 @@ function walkPose(r,clock,lower){
     ankle(calf).rotation.z=-leg.rotation.z
     // The elbows soften as the arms come forward, a little behind the legs.
     const swing=sign*Math.cos(phase-.19)
-    r[side+'Arm'].rotation.set(.074+.385*swing,-sign*.064,.153*sign)
-    r[side+'Fore'].rotation.x=-.328+.109*sign*Math.cos(phase-.38)
+    r[side+'Arm'].rotation.set(.11-.026*amount+.235*amount*swing,-sign*.045*amount,.153*sign)
+    r[side+'Fore'].rotation.x=-.2-.11*amount+.064*amount*sign*Math.cos(phase-.44)
   }
 }
 // Phase, ankle forward and up (m), pitch (rad), then derivatives per cycle.
@@ -454,13 +454,16 @@ function locomotion(p,r,dt){
   const {phase,rate}=p.stride
   // Lower the pelvis before solving both knees so the soles stay on the turf.
   const drive=p.driveLean, brake=p.brakeLoad
+  // Ease from the idle elbow into a pendulum. Short adjustment steps
+  // need less counterweight than a full stride, especially when stopping.
+  const amount=fr.smoothstep(p.speed,.35,2.25)
   const lower=.037*brake+.016*drive
-  if(blend===0) walkPose(r,phase*walkPeriod,lower)
+  if(blend===0) walkPose(r,phase*walkPeriod,lower,amount)
   else if(blend===1) runPose(r,phase*runPeriod,p.speed/rate,lower,style)
   else {
     // Both feet stay on the same cycle as the player changes gait.
     const {nodes,walk,shift}=gaitScratch(r)
-    walkPose(r,phase*walkPeriod,lower)
+    walkPose(r,phase*walkPeriod,lower,amount)
     for(let i=0;i<nodes.length;i++) walk[i].copy(nodes[i].quaternion)
     shift.copy(r.bodyRoot.position)
     for(const side of ['left','right']){
@@ -480,9 +483,14 @@ function locomotion(p,r,dt){
   for(const side of ['left','right']){
     const sign=side==='left'?-1:1
     const arm=r[side+'Arm'].rotation
-    arm.x+=(arm.x-.135)*.22*drive
-    arm.z+=sign*(.21*brake+.045*drive)
-    r[side+'Fore'].rotation.x-=.12*drive
+    // Keep the jog compact after the leg cycle has switched to running.
+    // Full sprint, contact and ball-action overlays retain their range.
+    const jog=blend*(1-fr.smoothstep(p.speed,3.15,5.8))
+    arm.x=fr.lerp(arm.x,.135,.43*jog)
+    arm.x+=(arm.x-.135)*.22*drive*amount
+    arm.z+=sign*(.21*brake+.045*drive)*amount
+    const elbow=r[side+'Fore'].rotation
+    elbow.x=fr.lerp(elbow.x,-.46,.38*jog)-.12*drive*amount
   }
   r.torso.rotation.x+=posture
   r.head.rotation.x-=posture*.8

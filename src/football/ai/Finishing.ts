@@ -34,7 +34,10 @@ export function reboundFinish(p:Player,b:Ball,age:number,pressure:number,manual=
   const across=Math.abs((b.vz-p.vz)*Math.sin(p.facing)-(b.vx-p.vx)*Math.cos(p.facing));
   const difficulty=.22*pressure+.16*loaded+.19*clamp(across/12,0,1)+
     .18*clamp((b.y-.2)/.5,0,1)+(weak ? .12 : 0)+.15*(1-p.energy.value);
-  const delay=.24-.18*instinct+.14*(1-alignment)+.18*difficulty;
+  // A square runner already moving onto a parry needs less preparation.
+  const closing=clamp(((b.x-p.x)*(p.vx-b.vx)+(b.z-p.z)*(p.vz-b.vz))/Math.max(.1,gap)/6,0,1);
+  const anticipate=!manual && b.parriedBy && alignment>.8 ? .055*closing*instinct : 0;
+  const delay=.24-.18*instinct+.14*(1-alignment)+.18*difficulty-anticipate;
   // A user can force an awkward contact. The AI can opt to settle instead.
   if (age<delay || (!manual && instinct+.35*alignment-difficulty<.66)) return;
   return {alignment,charge:clamp(.25+.014*depth+.05*difficulty,.25,.43)};

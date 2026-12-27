@@ -168,3 +168,12 @@ it("reads a covering defender before shooting from the edge of the area",()=>{
     expect(aim.aimX).toBeLessThan(-.6);
   }
 });
+
+it("keeps a finish low past a keeper advancing from either goal",()=>{
+  for(const dir of [1,-1]) {
+    const aim=aiShotAimIntent({shooterX:41*dir,shooterZ:0,goalX:52.5*dir,
+      gkX:47*dir,gkZ:1.1,gkVx:-4*dir});
+    expect(aim.aimX).toBeLessThan(-.65);
+    expect(aim.aimY).toBeLessThan(-.6);
+  }
+});

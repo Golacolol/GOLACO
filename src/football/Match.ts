@@ -2181,7 +2181,7 @@ export class Match {
     const kick=Object.assign(new InputIntent(),manual ? intent : undefined,{firstTimeAge:0});
     if (!manual) {
       const aim=aiShotAimIntent({shooterX:b.x,shooterZ:b.z,goalX:p.oppGoalX(),
-        gkX:keeper.x,gkZ:keeper.z,gkVz:keeper.vz,keeperDown:keeper.keeperGrounded,
+        gkX:keeper.x,gkZ:keeper.z,gkVx:keeper.vx,gkVz:keeper.vz,keeperDown:keeper.keeperGrounded,
         blockers:opponents,facing:p.facing});
       kick.aimX=aim.aimX;
       kick.aimY=aim.aimY;
@@ -2193,6 +2193,15 @@ export class Match {
     this.releaseDelivery();
     this.executeShot(p,kick,false,true,manual ? 1 : opening.alignment);
     return true;
+  }
+
+  private canRedirect(p:Player) {
+    if (this.longPassLanding?.fromZ!==undefined) return true;
+    // A square ground pass or a through ball arriving in stride. Do not
+    // override manual inputs or take an aerial touch away from the runner.
+    return !this.incomingAerial && !this.setPieceDelivery && p.side===this.ball.lastTouchSide &&
+      p.id!==this.ball.lastTouchId && p.distTo(p.oppGoalX(),0)<12 &&
+      (p===this.throughRunner || Math.abs(this.ball.vz)>3.5);
   }
 
   private updatePossession(intent?:InputIntent): void {
@@ -2276,7 +2285,7 @@ export class Match {
       receiveApproachAlignment(receiver.facing,this.ball.vx,this.ball.vz)>.72 &&
       Math.hypot(this.ball.vx-receiver.vx,this.ball.vz-receiver.vz) <
         13 + 5*stat01(receiver.attrs.control) + 2*stat01(receiver.attrs.balance??receiver.attrs.strength);
-    const wideBall=receiver && this.longPassLanding?.fromZ!==undefined && !this.incomingShot &&
+    const firstTimeBall=receiver && this.canRedirect(receiver) && !this.incomingShot &&
       !this.setPieceDelivery && this.ball.lastTouchSide===receiver.side &&
       (this.autoplay || receiver.side!==this.userSide) && this.ball.y<=.67 &&
       (this.state===FootballState.PLAYING || this.state===FootballState.AUTOPLAY);
@@ -2287,14 +2296,15 @@ export class Match {
     // A low cross is playable before it slows enough to trap. The normal
     // contest still gives an intervening defender first refusal.
     let serviceWinner:Player|null|undefined;
-    if (wideBall && receiver && !this.offsidePassIds.has(receiver.id) &&
+    if (firstTimeBall && receiver && !this.offsidePassIds.has(receiver.id) &&
         receiver.distTo(this.ball.x,this.ball.z)<1.08 && !this.ball.ownerId) {
       const rivals=this.opponentsOf(receiver);
       const post=redirectChance(receiver,this.ball,rivals);
       if (post!==undefined && (serviceWinner=this.contestForBall())===receiver &&
           this.ballActor.tryClaim("kick",receiver.id)) {
         const kick=Object.assign(new InputIntent(),{firstTimeAge:0,independentAim:true,
-          aimX:post/3.15,aimY:-.58,shootHold:SHOT_PEAK*.84});
+          aimX:post/3.15,aimY:-.58,shootHold:SHOT_PEAK*clamp(
+            .32+.012*receiver.distTo(receiver.oppGoalX(),0)-.005*contactSpeed,.25,SHOT_LIMIT)});
         this.pressure=computePressure(receiver,rivals).value;
         this.stats.completedPasses++;
         this.figures.resolve();
@@ -2478,10 +2488,14 @@ export class Match {
         // The ground contest must not grant a second, longer reach on a moving pass.
         if (this.passTargetId && this.ball.lastTouchSide!==p.side && ballSpeed>=6 &&
             p.distTo(this.ball.x,this.ball.z)>=interceptionReach(p,this.ball,ballSpeed)) continue;
-        const meetService=designated && this.longPassLanding?.fromZ!==undefined &&
+        const meetService=designated && this.canRedirect(p) &&
           (this.autoplay || p.side!==this.userSide) && this.ball.y<=.67 && ballSpeed>3 &&
           (this.ball.x-p.x)*this.ball.vx+(this.ball.z-p.z)*this.ball.vz<0;
-        const reach = meetService ? redirectReach(p)
+        const meetSpill=freshSpill && p.side!==this.ball.lastTouchSide &&
+          (this.autoplay || p.side!==this.userSide) && this.ball.y<=.68 && ballSpeed>2 &&
+          p.distTo(p.oppGoalX(),0)<11 && (this.ball.x-p.x)*(this.ball.vx-p.vx)+
+          (this.ball.z-p.z)*(this.ball.vz-p.vz)<0;
+        const reach = meetService || meetSpill ? redirectReach(p)
           : designated && this.userReceive?.kick && this.ball.y <= .85
           ? 1.08 : (ballSpeed < .85 ? 1.55 : 1.42) *
           (designated ? 1.28 : .94 + Math.min(.14, (height - 1.7) * .35));
@@ -3953,7 +3967,7 @@ export class Match {
       shooterX: passer.x,
       shooterZ: passer.z,
       goalX,
-      gkZ: gk?.z, gkX: gk?.x, gkVz: gk?.vz,
+      gkZ: gk?.z, gkX: gk?.x, gkVx: gk?.vx, gkVz: gk?.vz,
       keeperDown: gk?.keeperGrounded, blockers: this.opponentsOf(passer),
       longShot: action === "LONG_SHOT",
       powerBias: action === "LONG_SHOT" ? 0.9 : 0.5,
@@ -5829,7 +5843,7 @@ export class Match {
     // command cannot instantly rotate a player who is facing the passer.
     const prepare = kick && target.distTo(this.ball.x, this.ball.z) <
       1.1 + .46 * Math.hypot(this.ball.vx, this.ball.vz);
-    const openBody=this.longPassLanding?.fromZ!==undefined && (this.autoplay || target.side!==this.userSide) &&
+    const openBody=this.canRedirect(target) && (this.autoplay || target.side!==this.userSide) &&
       target.distTo(target.oppGoalX(),0)<18 && target.distTo(this.ball.x,this.ball.z)<6;
     const aim = openBody ? {x:target.oppGoalX()-target.x,z:-target.z-.3*this.ball.vz} : prepare && kick ? kick.shoot
       ? { x: target.oppGoalX() - target.x, z: finishAim(kick, this.invertShotY).x - target.z }

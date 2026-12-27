@@ -1996,3 +1996,15 @@ it.each(["home","away"] as const)("allows a fast fingertip deflection to cross t
   for (let i=0;i<20 && !inGoal(b,side);i++) stepBall(b,1/60);
   expect(inGoal(b,side)).toBe(true);
 });
+
+it.each(["home","away"] as const)("needs reaction time to reach a fast shot outside the %s shoulder",side=>{
+  const contact=(age:number,z:number)=>{
+    const k=gk(side,{gkDiving:92,gkReflexes:90});
+    k.keeperReadTime=age;
+    const b=Object.assign(new Ball(),{x:k.x+.18*k.attackSign,z,y:.9,vx:-23*k.attackSign});
+    return updateGoalkeeper(k,b,1/60,1,{incomingShot:true});
+  };
+  expect(contact(0,0)).not.toBeNull();
+  expect(contact(0,1.06)).toBeNull();
+  expect(contact(.35,1.06)).not.toBeNull();
+});

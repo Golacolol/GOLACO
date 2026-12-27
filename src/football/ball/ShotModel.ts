@@ -86,6 +86,7 @@ export function aiShotAimIntent(opts: {
   gkZ?: number;
   gkX?: number;
   gkVz?: number;
+  gkVx?: number;
   keeperDown?: boolean;
   blockers?: ReadonlyArray<{ x:number; z:number; vx:number; vz:number; isGK:boolean; sentOff:boolean }>;
   longShot?: boolean;
@@ -117,7 +118,11 @@ export function aiShotAimIntent(opts: {
   if (dist > .2 && dist <= 19 && !opts.longShot && opts.gkX != null) {
     // Compare actual shot corridors at the keeper and each blocking leg.
     // A central finish is safer when the keeper has vacated the goal.
-    const fraction = (opts.gkX - opts.shooterX) / depth;
+    // Intersect the keeper moving towards the shooter with the shot.
+    // Project only a short stride, since the keeper can still plant.
+    const rush=clamp(-(opts.gkVx??0)*Math.sign(depth),0,7);
+    const meetX=opts.gkX-Math.sign(depth)*rush*clamp((opts.gkX-opts.shooterX)*Math.sign(depth)/(22+rush),0,.28);
+    const fraction = (meetX - opts.shooterX) / depth;
     let best = -Infinity;
     for (const target of [aimX * 3.15, -2.72, -1.42, 0, 1.42, 2.72]) {
       let quality = -.13 * Math.abs(target) - .05 * Math.abs(target - opts.shooterZ);
@@ -127,7 +132,7 @@ export function aiShotAimIntent(opts: {
         return Math.abs(opts.shooterZ + (target-opts.shooterZ)*t - predicted);
       };
       if (fraction > 0 && fraction <= 1.03) {
-        quality += Math.min(2.65,gap(opts.gkX,gkZ,opts.gkVz ?? 0));
+        quality += Math.min(2.65,gap(meetX,gkZ,opts.gkVz ?? 0));
       }
       for (const d of opts.blockers ?? []) {
         if (d.isGK || d.sentOff) continue;
@@ -139,6 +144,8 @@ export function aiShotAimIntent(opts: {
     }
     if (opts.keeperDown && fraction > .22 && fraction < 1 && dist < 9) aimY = .44;
     else if (fraction <= 0 || Math.abs(gkZ) > 4.5) aimY = -.62;
+    else if (rush>1.6 && fraction<.78 && Math.abs(aimX)>.6)
+      aimY = -.76;
   }
   const toGoalX = opts.goalX - opts.shooterX;
   const toGoalZ = clamp(aimX * 3.15, -3.2, 3.2) - opts.shooterZ;

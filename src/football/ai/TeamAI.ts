@@ -284,7 +284,23 @@ export function updateTeamAI(
   // challenger's shoulder. Preserve goal cover and the cut-back marker.
   let second: {player:Player;x:number;z:number} | undefined;
   let deliveryMark:Player|undefined;
-  if (restartFlight && recovery) {
+  // While a shot is travelling, send one onside teammate towards the
+  // opposite glove. Once deflected, the normal loose-ball race takes over.
+  if (extras?.incomingShot && looseBall && !extras.setPiece && ball.lastTouchSide===side &&
+      ball.vx*attackSign>5 && ball.x*attackSign>27 && Math.abs(ball.z)<12) {
+    const goal=HALF_LENGTH*attackSign;
+    const projected=ball.z+ball.vz*clamp((goal-ball.x)/ball.vx,0,.7);
+    const spot={x:goal-attackSign*5.8,z:-Math.sign(projected || attackSign)*2.8};
+    let best=16;
+    for (const q of us) {
+      if (!canCover(q) || q===pursuit?.player || q.id===ball.lastTouchId ||
+          extras.offsideAtRelease?.has(q.id) || q.kickTimer || q.energy.value<.2 ||
+          !["CF","W","AM","WM","CM"].includes(classifyFootballRole(q))) continue;
+      const read=stat01(.55*(q.attrs.attackingAwareness??q.attrs.vision)+.45*(q.attrs.reactions??q.attrs.composure));
+      const cost=q.distTo(spot.x,spot.z)+4*(1-read)-.27*q.vx*attackSign;
+      if (cost<best) { best=cost; second={player:q,...spot}; }
+    }
+  } else if (restartFlight && recovery) {
     // The first player attacks the live flight. A second attacks space
     // beyond contact or follows the runner on the goal side.
     const attacking=extras.setPiece!.takingSide===side;

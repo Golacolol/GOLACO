@@ -2,7 +2,7 @@ import type { Player } from "../players/Player";
 import { parryBall, longGoalKick, keeperOutletAimPoint } from "../ai/GoalkeeperAI";
 import { stepDribble } from "../ball/DribbleModel";
 import { motionCopy, stepBall } from "../ball/BallPhysics";
-import { SHOT_PEAK } from "../controls/ShotCharge";
+import { SHOT_LIMIT, SHOT_PEAK } from "../controls/ShotCharge";
 import { GOAL_HEIGHT, GOAL_WIDTH, HALF_LENGTH, HALF_WIDTH } from "../constants";
 /** @vitest-environment jsdom */
 import { beforeAll, describe, expect, it } from "vitest";
@@ -421,9 +421,14 @@ describe("60 Hz match regression", () => {
     });
   }, 30000);
 
-  it.each(["original","reverse","additional"])(
+  // Optional paired finishing study. Run with VITE_FINISH_STUDY=1.
+  // Keep the standard 60 Hz regression fixtures and thresholds unchanged.
+  const study=import.meta.env.VITE_FINISH_STUDY==="1";
+  const groups=["original","reverse","additional"];
+  it.each(study ? [0,1,2].flatMap(i=>groups.map(g=>g+"-"+i)) : groups)(
     "records live play across four fixed seeds %s",
-    async (group) => {
+    async (batch) => {
+      const [group,round="0"]=batch.split("-");
       const save = new SaveManager();
       const db = await GameDatabase.load(save);
       const scene = new THREE.Scene();
@@ -455,7 +460,8 @@ describe("60 Hz match regression", () => {
       const rebounds = { keeper:0, defender:0, attacker:0, centralAttacker:0, otherExit:0 };
       let combinations = 0, returns = 0, completedReturns = 0;
       let attempts = 0, goals = 0, passes = 0, completed = 0;
-      for (const [seed,home,away] of cases) {
+      for (const [base,home,away] of cases) {
+        const seed=base+Number(round)*4099;
         const fixture=buildLabFixture(db,home,away,180,"fidelity_probe");
         // Geometry caches and Three UUIDs must never advance the gameplay stream.
         const match = await withSeededMathRandom(seed+10000,()=>new Match(
@@ -476,8 +482,15 @@ describe("60 Hz match regression", () => {
           await withSeededMathRandom(seed,()=>{
             match.startPlay();
             const intent = new InputIntent();
-            const step = 1 / 60;
+            const step = study ? 1/30 : 1/60;
             const target = 180;
+            const outcomes={first:0,firstGoals:0,follow:0,followGoals:0};
+            let first=false, follow=false, spillTime=-Infinity;
+            const shoot=match["executeShot"].bind(match);
+            match["executeShot"]=(...args)=>{
+              first=args[1].firstTimeAge!==undefined;
+              return shoot(...args);
+            };
             let sim = 0;
             let guard = 0;
             const keepers = new Set([match.home.gk().id, match.away.gk().id]);
@@ -493,6 +506,7 @@ describe("60 Hz match regression", () => {
                 const previousState = match.state;
                 const wasShot = match["incomingShot"];
                 const before = match["combination"];
+                const score=match.homeScore+match.awayScore;
                 const shotsBefore=match.stats.shots;
                 const passesBefore = match.stats.passes;
                 match.update(step, intent);
@@ -518,6 +532,10 @@ describe("60 Hz match regression", () => {
                 const touch = match.ball.lastTouchId;
                 const landing=match.longPassLanding;
                 if (match.stats.shots>shotsBefore) {
+                  follow=sim-spillTime<2.5;
+                  if (follow) outcomes.follow++;
+                  if (first) outcomes.first++;
+                  spillTime=-Infinity;
                   if (Math.hypot(HALF_LENGTH-Math.abs(match.ball.x),match.ball.z)<14) chances.close++;
                   if (service && sim-service.time<3 && service.side===match.ball.lastTouchSide)
                     chances[service.cross?"fromCross":"fromCutback"]++;
@@ -549,8 +567,16 @@ describe("60 Hz match regression", () => {
                     claim={passer:touch,keeper,jumped:false};
                   }
                 }
+                if (match.homeScore+match.awayScore>score) {
+                  if (first) outcomes.firstGoals++;
+                  if (follow) outcomes.followGoals++;
+                }
+                if (!match["incomingShot"]) first=follow=false;
+                if (previousState!==match.state || match.stats.passes>passesBefore || (match.possessing && keepers.has(match.possessing.id)))
+                  spillTime=-Infinity;
                 if (wasShot && !match["incomingShot"] && match.possessing?.isGK) heldShots++;
                 if (wasShot && !match["incomingShot"] && !match.possessing && touch && keepers.has(touch)) {
+                  spillTime=sim;
                   parries++;
                   parriedBy = touch;
                 }
@@ -600,9 +626,15 @@ describe("60 Hz match regression", () => {
             completed += match.stats.completedPasses;
             expect(Number.isFinite(match.ball.x + match.ball.z)).toBe(true);
             expect(match.stats.passes).toBeGreaterThan(0);
+            if (study) console.log("FINISH",JSON.stringify({seed,home,away,...outcomes,shots:match.stats.shots,goals:match.homeScore+match.awayScore}));
             console.log("Fixture",home,match.homeScore,match.awayScore,match.stats.shots,match.stats.passes);
           });
         } finally { match.dispose(); }
+      }
+      if (study) {
+        console.log("BATCH",JSON.stringify({batch,heldShots,parries,rebounds,chances}));
+        expect(attempts).toBeGreaterThan(0);
+        return;
       }
       console.log("Live 60 Hz sample", { chances, finishes, familiarRuns, heldShots, wide, runs, trackedRuns:trackedRuns.size, attempts, goals, passes, completed, combinations, returns, completedReturns, parries, saveCorners, rebounds, offsides });
       expect(completedReturns).toBeGreaterThan(0);
@@ -751,6 +783,34 @@ describe("watching a live fixture", () => {
         expect(sheet.hidden).toBe(true);
       }
     } finally { m.dispose(); }
+  });
+
+  it.each([30,60])("keeps walking arms relaxed without losing sprint drive at %i Hz",async hz=>{
+    const m=await watchFixture();
+    try {
+      const p=m.home.players[8],rig=p.mesh!.userData.rig;
+      const arc=(speed:number)=>{
+        Object.assign(p,{vx:speed,vz:0,facing:Math.PI/2,prevFacing:Math.PI/2,sprinting:speed>6});
+        let min=Infinity,max=-Infinity,bend=0;
+        for(let frame=0;frame<4*hz;frame++) {
+          updatePlayerAnimation(p,1/hz,frame/hz);
+          if(frame<hz) continue;
+          const shoulder=rig.rightArm.rotation.x;
+          min=Math.min(min,shoulder);
+          max=Math.max(max,shoulder);
+          bend=Math.max(bend,Math.abs(rig.rightFore.rotation.x));
+        }
+        return {span:max-min,bend};
+      };
+      const short=arc(.75),walk=arc(1.55),jog=arc(3.2),sprint=arc(7.7);
+      expect(short.span).toBeLessThan(.12);
+      expect(short.bend).toBeLessThan(.3);
+      expect(walk.span).toBeGreaterThan(short.span);
+      expect(walk.span).toBeLessThan(.45);
+      expect(jog.span).toBeGreaterThan(walk.span);
+      expect(sprint.span).toBeGreaterThan(1.3);
+      expect(sprint.bend).toBeGreaterThan(jog.bend);
+    } finally {m.dispose();}
   });
 
   it("varies save height, mirrors the leading glove and gathers a catch", async () => {
@@ -2550,6 +2610,31 @@ describe("watching a live fixture", () => {
     } finally { m.dispose(); }
   });
 
+  it.each(["home","away"] as const)("redirects a square %s pass only at boot contact",async side=>{
+    const m=await watchFixture();
+    try {
+      m.startPlay();
+      m["clearOwner"]();
+      m["releaseDelivery"]();
+      m.autoplay=true;
+      m.state=FootballState.AUTOPLAY;
+      const p=m[side].players[9], passer=m[side].players[8], dir=p.attackSign;
+      for (const q of m.allPlayers()) if (!q.isGK) q.x=0;
+      Object.assign(p,{x:p.oppGoalX()-8*dir,z:0,vx:0,vz:0,facing:dir*Math.PI/2});
+      Object.assign(m.ball,{x:p.x+.25*dir,z:1.35,y:.15,vx:0,vz:-9,vy:0,
+        ownerId:null,lastTouchId:passer.id,lastTouchSide:side});
+      m.passTargetId=p.id;
+      m["updatePossession"]();
+      expect(m.possessing).toBeNull();
+      expect(m.stats.shots).toBe(0);
+      m.ball.z=.4;
+      m["updatePossession"]();
+      expect(m.stats.shots).toBe(1);
+      expect(p.strikeSetup?.firstTime).toBe(true);
+      expect(m.ball.vx*dir).toBeGreaterThan(0);
+    } finally { m.dispose(); }
+  });
+
   it.each(["home","away"] as const)("hits a fast %s parry first time only after reading the rebound",async side=>{
     const m=await watchFixture();
     try {
@@ -3464,6 +3549,12 @@ describe("watching a live fixture", () => {
         expect(m.passTargetId).toBe(nine.id);
         expect(m.longPassLanding?.fromZ).toBe(wing.z);
         expect(m.longPassLanding?.cross).toBeFalsy();
+        const strike=m["executeShot"].bind(m);
+        let power=Infinity;
+        m["executeShot"]=(...args)=>{
+          power=args[1].shootHold/SHOT_PEAK;
+          return strike(...args);
+        };
         for(let i=0;i<hz*1.5 && !m.stats.shots && !m.possessing;i++) m.update(1/hz,new InputIntent());
         expect(m.stats.shots).toBe(1);
         expect(m.ball.lastTouchId).toBe(nine.id);
@@ -3471,6 +3562,8 @@ describe("watching a live fixture", () => {
         expect(m.stats.completedPasses).toBe(1);
         expect(m.passTargetId).toBeNull();
         expect(m["assistCandidate"]).toBe(wing.id);
+        expect(power).toBeGreaterThan(0);
+        expect(power).toBeLessThanOrEqual(SHOT_LIMIT);
       } finally { m.dispose(); }
     }));
 
