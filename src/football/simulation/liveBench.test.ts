@@ -104,8 +104,12 @@ describe("60 Hz match regression", () => {
     installCanvasStub();
   });
 
-  it.each(["home_park","kirklees_stadium","st_james_park","turf_moor","st_marys","anfield","brisbane_road"])(
-    "shares venue geometry across Flickball, Foosball and Soccer at %s",async id=>{
+  it.each([
+    ["home_park","Lyndhurst / Barn Park"],["kirklees_stadium","Ground corner: bank"],
+    ["st_james_park","Milburn – Leazes roof link"],["turf_moor","Ground corner: boxes"],
+    ["st_marys","Ground corner: bowl"],["anfield","THE KOP"],["brisbane_road","Ground corner: flats"],
+    ["camp_nou","Camp Nou balconies"],["santiago_bernabeu","Bernabéu video ring"],
+  ])("shares venue geometry across Flickball, Foosball and Soccer at %s",async (id,feature)=>{
       const save=new SaveManager(),db=await GameDatabase.load(save);
       const fixture=buildLabFixture(db,"classic_arsenal_2003_04","classic_chelsea_2004_05",180,"manual");
       fixture.venueId=id;
@@ -132,8 +136,12 @@ describe("60 Hz match regression", () => {
             const roof=stadium.group.getObjectByName(id==="home_park"?homeStandNames[side]:"Terrace "+side)!.getObjectByName("standRoof")!;
             expect(roof.position.y).toBeCloseTo(bowl[side].roof);
           }
-          const feature=id==="home_park"?"Lyndhurst / Barn Park":id==="kirklees_stadium"?"Ground corner: bank":id==="st_james_park"?"Milburn – Leazes roof link":id==="anfield"?"THE KOP":
-            id==="brisbane_road"?"Ground corner: flats":id==="st_marys"?"Ground corner: bowl":"Ground corner: boxes";
+          if(id==="camp_nou" || id==="santiago_bernabeu"){
+            const screens=stadium.group.getObjectsByProperty("name","Live roof display") as THREE.Mesh[];
+            expect(screens).toHaveLength(id==="camp_nou"?3:4);
+            const maps=screens.map(screen=>(screen.material as THREE.MeshStandardMaterial).map);
+            expect(new Set(maps).size).toBe(1);
+          }
           expect(stadium.group.getObjectByName(feature)).toBeTruthy();
           const roofs=stadium.group.getObjectsByProperty("name","standRoof");
           for(const open of [true,false]){

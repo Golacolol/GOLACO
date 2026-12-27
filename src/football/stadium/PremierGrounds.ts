@@ -48,6 +48,37 @@ export function leagueArchitecture(id:string,section:Section,deluxe:boolean){
   if(!g) return;
   const {roof,rise,trim,bays}=g;
   const newcastle=id==="st_james_park";
+  const madrid=id==="santiago_bernabeu", barca=id==="camp_nou";
+  if(madrid || barca){
+    // Join the four straight elevations with quadrant sections, so the
+    // broadcast camera can crop either adjoining side independently.
+    const {roof:y,depth}=profiles[id]!.north;
+    for(let i=0;i<4;i++){
+      const sx=i<2?1:-1, sz=i===0 || i===3?1:-1;
+      section(madrid?"Bernabéu video ring":"Camp Nou balconies",[sx>0?"east":"west",sz>0?"south":"north"],add=>{
+        function arc(r:number,h:number,height:number,color:number){
+          add(new THREE.CylinderGeometry(r,r,height,16,1,true,i*Math.PI/2,Math.PI/2)
+            .translate(sx*HALF_LENGTH,h,sz*HALF_WIDTH),color);
+        }
+        // The stepped rear wall reaches depth + 13.65. Cap the radial
+        // seams and carry the external finish clear of that wall.
+        const quadrant=(inner:number,outer:number,h:number)=>new THREE.RingGeometry(inner,outer,20,1,i*Math.PI/2,Math.PI/2)
+          .rotateX(-Math.PI/2).rotateY(-Math.PI/2).translate(sx*HALF_LENGTH,h,sz*HALF_WIDTH);
+        add(quadrant(9,depth+14.5,y+.19),0xaebdc6);
+        if(madrid){
+          arc(5,y-3.7,4,trim);
+          for(const offset of [-2,2]) arc(5,y-3.7+offset,.14,ivory);
+          for(let j=0;j<12;j++) arc(depth+14.5,(j+.5)*(y+.55)/12,(y+.55)/12-.14,j%2?0xabb6bf:0xcbd3da);
+        }else{
+          for(const h of [y*.28,y*.58,y*.88]){
+            add(quadrant(depth+9,depth+15,h),ivory);
+            arc(depth+15,h,.88,ivory);
+            arc(depth+15,h+.9,1,glass);
+          }
+        }
+      });
+    }
+  }
   if(newcastle){
     // Continue the cantilever over the high Milburn/Leazes quadrant.
     const spec=profiles[id]!.north;
@@ -90,7 +121,23 @@ export function leagueArchitecture(id:string,section:Section,deluxe:boolean){
         add(new THREE.BoxGeometry(end?l:w,h,end?w:l).translate(p.x,p.y,p.z),color);
       }
       const span=2*half/bays;
-      const high=side==="north" || side==="west";
+      const high=side==="north" || (!barca && side==="west");
+      const length=end?HALF_WIDTH:HALF_LENGTH;
+      const setback=(end?HALF_LENGTH:HALF_WIDTH)-front;
+      if(madrid){
+        const lip=setback+5;
+        box(0,-4.25,lip+.15,2*length,4,.3,trim);
+        for(const offset of [-2,2]) box(0,-4.25+offset,lip,2*length,.14,.2,ivory);
+      }
+      if(barca){
+        const edge=spec!.depth+15+setback;
+        for(const h of [.28,.58,.88]){
+          const y=(base-.55)*h-base;
+          box(0,y,edge-2.5,2*length,.85,5,ivory);
+          box(0,y+.9,edge,2*length,1,.14,glass);
+          for(let i=1;i<bays;i++) box(i*span-half,y-4.9,edge-2,.55,9.8,.55,ivory);
+        }
+      }
       if(newcastle && high){
         for(let i=0;i<bays;i++){
           const u=i*span-half;
@@ -187,14 +234,14 @@ export function leagueArchitecture(id:string,section:Section,deluxe:boolean){
           beam(point(u,-2,1.3),point(u,0,4),.09,trim);
         }
       }
-      if(id==="santiago_bernabeu" || id==="allianz_arena"){
-        const silver=id==="santiago_bernabeu";
+      if(madrid || id==="allianz_arena"){
+        const bands=madrid?12:6;
         for(let i=0;i<bays;i++){
           const u=(i+.5)*span-half;
           const bulge=2*(1-(u/half)**2);
-          for(let j=0;j<6;j++){
-            const y=(j+.5)*base/6-base;
-            if(silver) box(u,y,depth+2+bulge,span,base/6-.24,1,j%2?0xabb6bf:0xcbd3da);
+          for(let j=0;j<bands;j++){
+            const y=(j+.5)*base/bands-base;
+            if(madrid) box(u,y,spec!.depth+14.5+setback+bulge,span,base/bands-.14,1,j%2?0xabb6bf:0xcbd3da);
             else {
               const p=point(u,y,depth+2+bulge);
               add(new THREE.SphereGeometry(1,6,4).scale(end?1.4:span*.55,base/10,end?span*.55:1.4)

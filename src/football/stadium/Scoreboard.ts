@@ -18,13 +18,14 @@ export interface ScoreboardView {
 
 export class Scoreboard {
   readonly mesh: THREE.Mesh;
+  private readonly mirrors:THREE.Mesh[]=[];
   private canvas: HTMLCanvasElement;
   private ctx: CanvasRenderingContext2D;
   private texture: THREE.CanvasTexture;
   readonly type: ScoreboardConfig["type"];
   private lastKey = "";
 
-  constructor(config: ScoreboardConfig, mount?: (screen: THREE.Mesh, steel: THREE.Material) => void) {
+  constructor(config: ScoreboardConfig, mount?: "suspended" | ((screen: THREE.Mesh, steel: THREE.Material) => void)) {
     this.type = config.type;
     this.canvas = document.createElement("canvas");
     this.canvas.width = config.type === "LED_VIDEO_SCREEN" ? 1024 : 512;
@@ -56,6 +57,7 @@ export class Scoreboard {
     bezel.position.z = -0.05; // Keep the front of the bezel behind the live display.
     this.mesh.add(bezel);
     if (config.type === "LED_VIDEO_SCREEN") {
+      if(mount==="suspended") return;
       const steel = new THREE.MeshStandardMaterial({ color: 0x2a2e32, roughness: 0.45, metalness: 0.35 });
       if (mount) {
         mount(this.mesh, steel);
@@ -137,8 +139,16 @@ export class Scoreboard {
     this.texture.needsUpdate = true;
   }
 
+  mirror(){
+    const display=this.mesh.clone();
+    this.mirrors.push(display);
+    return display;
+  }
+
   setEmissive(intensity: number): void {
     const mat = this.mesh.material as THREE.MeshStandardMaterial;
     mat.emissiveIntensity = this.type === "LED_VIDEO_SCREEN" ? intensity : Math.min(0.2, intensity * 0.2);
+    // Sightline clipping may have given each face its own material.
+    for(const display of this.mirrors) (display.material as THREE.MeshStandardMaterial).emissiveIntensity=mat.emissiveIntensity;
   }
 }

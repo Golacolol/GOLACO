@@ -106,7 +106,8 @@ export class Stadium {
     );
     if (host) this.crowd.flyHomeFlags(host);
     this.group.add(this.crowd.group);
-    this.scoreboard = new Scoreboard(record.scoreboard, record.id === "home_park" ? homeScreenMount : undefined);
+    this.scoreboard = new Scoreboard(record.scoreboard, record.id === "home_park" ? homeScreenMount :
+      record.id==="santiago_bernabeu" || record.id==="camp_nou" ? "suspended" : undefined);
     this.group.add(this.scoreboard.mesh);
     this.group.add(this.precip.group);
     if (record.benches) {
@@ -372,6 +373,13 @@ export class Stadium {
             g.add(sign);
           }
         }
+      }
+      if(record.id==="camp_nou" && side==="south" && spec){
+        const row=spec.breaks[1];
+        const motto=standSign("MÉS QUE UN CLUB",40,"#862344");
+        motto.position.set(0,row*rowRise+spec.lift(row)-.63,row*rowDepth-.6);
+        this.signs.push(motto);
+        g.add(motto);
       }
       dressStand(g, record, w, rows, rowDepth, rowRise, rot, this.club, !opts?.omitRoof);
       g.position.set(x, 0, z);
@@ -645,6 +653,21 @@ export class Stadium {
     const cfg = record.scoreboard;
     if (cfg.type === "NONE") return;
     const main=profiles[record.id]?.north;
+    if(main && (record.id==="santiago_bernabeu" || record.id==="camp_nou")){
+      // Share the live canvas across every face, with individual sightline clipping.
+      const madrid=record.id==="santiago_bernabeu";
+      for(const side of (madrid?[0,1,2,3]:[0,1,3])){
+        const screen=side===0?this.scoreboard.mesh:this.scoreboard.mirror();
+        const angle=side*Math.PI/2;
+        const distance=(side%2?HALF_LENGTH:HALF_WIDTH)+(madrid?4.85:6);
+        screen.rotation.set(0,angle,0);
+        screen.position.set(-Math.sin(angle)*distance,main.roof-3.7,-Math.cos(angle)*distance);
+        screen.name="Live roof display";
+        this.roofs.push(screen);
+        if(side!==0) this.group.add(screen);
+      }
+      return;
+    }
     if(main){
       // Hang from a side bay, clear of the upper seats and central sign.
       this.scoreboard.mesh.position.set(34,main.roof-cfg.height/2-1.6,-HALF_WIDTH-(record.standConfiguration==="deluxe"?DELUXE_BOWL_RADIUS:8.4)+5);

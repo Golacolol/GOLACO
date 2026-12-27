@@ -15,6 +15,29 @@ function ground(north:Stand,south:Stand,west:Stand,east:Stand,open=false){
 export type Bowl=Record<StandSide,Stand>&{open:boolean};
 const s=stand;
 export const profiles:Partial<Record<string,Bowl>>={
+  // Spain. Use the completed Camp Nou design and the modern Bernabéu.
+  camp_nou:ground(s(15,14,12),s(15,14,12),s(15,14,12),s(15,14,12)),
+  santiago_bernabeu:ground(s(14,10,8,6),s(14,10,8,6),s(14,10,8,6),s(14,10,8,6)),
+  san_mames:ground(s(15,14),s(15,14),s(15,14),s(15,14)),
+  el_sadar:ground(s(12,10),s(12,8),s(12,8),s(12,8)),
+  civitas_metropolitano:ground(s(15,7,12),s(15,7,12),s(15,7,10),s(15,7,10)),
+  mendizorroza:ground(s(17),s(16),s(16),s(16)),
+  martinez_valero:ground(s(14,10),s(14,10),s(14,10),s(14,10)),
+  coliseum:ground(s(13,6),s(14),s(11),s(11)),
+  ciutat_de_valencia:ground(s(13,8),s(13,8),s(13,8),s(13,8)),
+  la_rosaleda:ground(s(14,10),s(14,10),s(14,9),s(14,9)),
+  balaidos:ground(s(13,10),s(13,9),s(18),s(16)),
+  riazor:ground(s(13,10),s(13,10),s(20),s(18)),
+  rcde_stadium:ground(s(14,12),s(14,12),s(14,12),s(14,12)),
+  vallecas:ground(s(15),s(13),s(14),s(4)),
+  benito_villamarin:ground(s(14,10),s(14,10,10),s(14,10,10),s(14,10,10)),
+  el_sardinero:ground(s(12,8),s(12,8),s(12,8),s(12,8)),
+  anoeta:ground(s(14,13),s(14,13),s(14,13),s(14,13)),
+  ramon_sanchez_pizjuan:ground(s(14,13),s(14,13),s(14,13),s(14,13)),
+  mestalla:ground(s(13,9,8),s(13,9,12),s(13,9,11),s(13,9,11)),
+  estadio_de_la_ceramica:ground(s(13,9),s(13,9),s(13,9),s(13,9)),
+  vicente_calderon:ground(s(16,14),s(16,12),s(16,12),s(16,12)),
+
   // League One. Three continuous sides at Home Park and a set-back Mayflower.
   home_park:ground(s(16),s(8,11),s(16),s(16)),
   oakwell:ground(s(12,9),s(7,5),s(15),s(17)),
