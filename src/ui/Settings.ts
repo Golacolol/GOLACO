@@ -72,6 +72,8 @@ const noticeOptions = [
 ] as const;
 
 export class SettingsMenu {
+  private static nextGroup=0;
+  private readonly group="options-"+SettingsMenu.nextGroup++;
   readonly root: HTMLElement;
   bindings: KeyBindings = { ...DEFAULT_KEY_BINDINGS };
   private listening: BindAction | null = null;
@@ -215,11 +217,9 @@ export class SettingsMenu {
         return `
         <section class="settings-section">
           <h3>Match Settings</h3>
-          <p class="hint">Persistent defaults for new fixtures. Match Setup can override a single game without changing these.</p>
           <label>Match length (seconds, two halves)
             <input id="dur" type="number" min="120" max="5400" step="30" value="${settings.matchDuration}" />
           </label>
-          <p class="hint">Default 600 = two 5-minute halves. Max 5400 = two 45-minute halves.</p>
           <label>Time of day
             <select id="tod">
               ${LIGHTING_CHOICES.map((t) => `<option value="${t}" ${settings.timeOfDay === t ? "selected" : ""}>${matchOptionLabel(t)}</option>`).join("")}
@@ -243,7 +243,6 @@ export class SettingsMenu {
               <option value="FLICK" ${settings.gameplayMode === "FLICK" ? "selected" : ""}>FLICK</option>
             </select>
           </label>
-          <p class="hint">Also on the main menu. TABLE = foosball, FLICK = Flickball. MiTeam lives under League Fixtures on the main menu. Play Next opens Formation — settings live where PLAYER SELECT normally is (and below as defaults).</p>
           <label>TABLE layout
             <select id="table-layout">
               ${Object.entries(TABLE_FORMATS).map(([id,label]) =>
@@ -283,23 +282,22 @@ export class SettingsMenu {
             <input id="flick-first" type="number" min="1" max="21" value="${settings.flickFirstTo}"/>
           </label>
           <label class="check"><input id="flick-turns" type="checkbox" ${settings.flickTurnBased !== false ? "checked" : ""}/> FLICK take turns</label>
-          <p class="hint">Off = open play: flick anytime the pitch is settled. AI reacts and shoots on its difficulty timer.</p>
           <label class="check"><input id="invertY" type="checkbox" ${settings.invertShotY ? "checked" : ""}/> Invert vertical aim</label>
           <label class="check"><input id="pass-target" type="checkbox" ${settings.showPassTargetHighlight ? "checked" : ""}/> Highlight pass target</label>
-          <p class="hint">Shows a ring under the intended receiver while you aim a pass. Off by default.</p>
         </section>`;
       case "player":
         return `
         <section class="settings-section">
           <h3>Player Settings</h3>
           ${this.embedded ? '<a class="online-entry" href="?online=1">Online · Football &amp; Soccer</a>' : ""}
-          <label>Quick Match · Football & Soccer
-            <select id="local-count"><option value="1">1 Player</option><option value="2" ${settings.local.players===2 && !settings.local.coop?"selected":""}>2 Players · Versus</option><option value="coop" ${settings.local.coop?"selected":""}>2 Players · Co-op</option></select>
-          </label>
+          <fieldset class="side-picker" id="local-count"><legend>Quick Match · Football &amp; Soccer</legend>
+            <div>${[["1","Solo"],["2","Versus"],["coop","Co-op"]].map(([value,label])=>`
+              <label><input type="radio" name="${this.group}-local-count" value="${value}" ${value===(settings.local.coop?"coop":String(settings.local.players))?"checked":""}>
+              <span><b>${label}</b><small>${value==="1"?"1 player":"2 players"}</small></span></label>`).join("")}</div>
+          </fieldset>
           <div class="local-options">
             <label>Controllers<select id="local-devices">${Object.entries(layouts).map(([key,label])=>`<option value="${key}" ${settings.local.devices===key?"selected":""}>${label}</option>`).join("")}</select></label>
-            <label>Team<select id="local-side"><option value="home">Home</option><option value="away" ${settings.local.firstSide==="away"?"selected":""}>Away</option></select></label>
-            <p class="hint">Versus puts P2 on the opposite team. Co-op puts both players on the chosen team against the computer. Changes apply next match.</p>
+            ${sidePicker(this.group,"local-side","Player 1 team",settings.local.firstSide)}
             <p class="hint local-keys">${sharedHelp}</p>
             <h3>Player 2 · Football</h3>
             <label class="check"><input type="checkbox" id="local-manual" ${settings.local.secondManual?"checked":""}> Manual Swap</label>
@@ -308,20 +306,10 @@ export class SettingsMenu {
             <label>Switching<select id="local-switch">${["nearest","position","role"].map(k=>`<option value="${k}" ${settings.local.secondSwitch===k?"selected":""}>${k}</option>`).join("")}</select></label>
             <h3>Player 1 · Football</h3>
           </div>
-          <label>${this.liveFixture ? "Team for this match" : "Simulation team"}
-            <select id="player-side">
-              <option value="home">Home${this.liveFixture ? " · " + escapeAttr(this.liveFixture.home) : ""}</option>
-              <option value="away" ${settings.simulationSide === "away" ? "selected" : ""}>Away${this.liveFixture ? " · " + escapeAttr(this.liveFixture.away) : ""}</option>
-            </select>
-          </label>
-          <p class="hint">${this.liveFixture && !this.liveFixture.simulation ? "Switch sides for this match only." : "Take over this side whenever you join a Football simulation. After ten seconds of inactivity the AI resumes."}</p>
-          <p class="hint">Green shows stamina. The thin blue strip shows sprint reserve and the white marker shows speed. Ease off when the strip turns red. Gold signals a final effort in a close game.</p>
+          ${sidePicker(this.group,"player-side",this.liveFixture ? "Team for this match" : "Simulation team",settings.simulationSide ?? "home",this.liveFixture)}
           <label class="check"><input id="user-own-runs" type="checkbox" ${settings.userOwnRuns ? "checked" : ""}/> User Own Runs</label>
-          <p class="hint">Off lets the receiver meet the pass automatically. Turn it on to steer the run or leave the pass for a teammate. In either mode, pressing pass or shoot sends your player to meet the ball.</p>
-          <p class="hint">Press pass or shoot before the ball arrives for a first-time kick. Face your target and time the press close to contact for better accuracy.</p>
           <label class="check"><input id="auto-subs" type="checkbox" ${settings.autoSubs !== false ? "checked" : ""}/> Auto Subs</label>
           <label class="check"><input id="manual-swap" type="checkbox" ${settings.manualSwap ? "checked" : ""}/> Manual Swap</label>
-          <p class="hint">Off selects the best player to defend or reach a loose ball. On keeps your selection until you swap. Passes still transfer control to the receiver.</p>
           <label>Defensive taps on X / Y
             <select id="switch-mode">
               <option value="nearest">Nearest to ball</option>
@@ -335,14 +323,7 @@ export class SettingsMenu {
         <section class="settings-section">
           <h3>Controls</h3>
           <label class="check"><input id="mirror-touch-controls" type="checkbox" ${settings.mirrorTouchControls ? "checked" : ""}/> Mirror touch controls</label>
-          <p class="hint">Move the joystick to the right and the action buttons to the left. Pause, View and Fullscreen also switch sides.</p>
-          <p class="hint">Tap Close for tight dribbling. Push the stick to its edge to sprint again, or tap Dive to go down. Diving without a foul risks a booking. Tap Jockey to attempt a pull or hold it to jockey.</p>
-          <p class="hint">Toggle touch controls in Pause. Push the stick to its edge to sprint. □ shoots, × passes and △ plays a through ball. Hold △ to lead the runner further. Tap Y to pass back. Tap ○ for a forward loft or hold for a longer, riskier ball. Hold Y and release up to 25% to chip or at 26–50% to aim for a corner.</p>
-          <p class="hint">After a catch, tap Pass for a nearby outlet, hold and release Pass to throw, or use Shoot to punt. The keeper distributes automatically after five seconds.</p>
-          <p class="hint">In defence, tap × or Y to switch. By position, × goes back and Y goes forward. By role, × selects defence and Y selects attack. Hold × to close down and tackle, ○ for Double, Y to slide or △ to rush the keeper.</p>
-          <p class="hint">L2 / LT keeps the ball close. R2 / RT pushes it ahead. In possession, L1 / LB passes back and R1 / RB passes forward. In defence they switch player and tackle.</p>
-          <p class="hint">In simulation, quick passes and shots direct the current carrier. Tap shoot for a low strike. Release at 40–50% for a firm finish. Above 50% you risk a miss or an easy save. Hold until the meter empties to feint. Move to take control. Stop playing for ten seconds to let the AI take over again.</p>
-          <p class="hint">Click a control, then press the new key. Arrow keys always move as well. F toggles fullscreen. The chip key also triggers the sliding goal celebration.</p>
+          <p class="hint">Select a control, then press a key.</p>
           <div class="bind-grid">
             ${BIND_ORDER.map((act) => {
               const listening = this.listening === act;
@@ -360,19 +341,16 @@ export class SettingsMenu {
           <label class="check"><input id="audio-on" type="checkbox" ${settings.audioEnabled !== false ? "checked" : ""}/> Enable audio</label>
           <label class="check"><input id="goal-reaction-audio" type="checkbox" ${settings.goalReactionAudio !== false ? "checked" : ""}/> Goal reaction audio</label>
           <label class="check"><input id="extra-match-sounds" type="checkbox" ${settings.extraMatchSounds ? "checked" : ""}/> Extra match sounds</label>
-          <p class="hint">Adds chants, near misses, applause and distinct kick-off, half-time and full-time whistles.</p>
           <label class="settings-range">Master volume
             <input id="vol" type="range" min="0" max="100" step="1" value="${Math.round((settings.masterVolume ?? 0.7) * 100)}" />
             <span class="settings-range-value" data-vol>${Math.round((settings.masterVolume ?? 0.7) * 100)}%</span>
           </label>
-          <p class="hint">Stadium ambience and effects share master volume in the current build.</p>
         </section>`;
       case "notifications":
         return `
         <section class="settings-section">
           <h3>Notifications</h3>
           <label class="check"><input id="notifications-enabled" type="checkbox" ${settings.notificationsEnabled ? "checked" : ""}/> Enable match notifications</label>
-          <p class="hint">The Pause menu uses this same switch. Your choices below are saved even when notifications are off.</p>
           ${noticeOptions.filter(option => !this.mobile || !option.desktop).map(({key, id, label}) =>
             `<label class="check"><input id="${id}" type="checkbox" ${settings[key] ? "checked" : ""}/> ${label}</label>`
           ).join("")}
@@ -388,7 +366,7 @@ export class SettingsMenu {
           <label>Menu title
             <input id="menu-title" type="text" maxlength="${MENU_TITLE_LIMIT}" placeholder="GOLAÇO SOCCER" autocomplete="off" spellcheck="false" />
           </label>
-          <p class="hint">Shown on the main and pause menus. Clear the field and save to restore the original title.</p>
+          <p class="hint">Clear to restore the original title.</p>
           <label>Title font
             <select id="title-font">
               ${TITLE_FONTS.map((f) => `<option value="${f.id}" ${settings.titleFont === f.id ? "selected" : ""} style="font-family:${f.family.replace(/"/g,"&quot;")}">${f.label}</option>`).join("")}
@@ -407,9 +385,8 @@ export class SettingsMenu {
               <option value="name" ${!customTeams && !defaultTeams && !settings.usePlayerImages ? "selected" : ""}>Name and number only</option>
             </select>
           </label>
-          <p class="hint">Use PNG in Formation to change one team. Choosing a preset replaces your team choices.</p>
+          <p class="hint">A preset replaces individual team choices.</p>
           <label class="check"><input type="checkbox" id="team-emblems" ${settings.useTeamEmblems ? "checked" : ""}/> Team emblem PNGs</label>
-          <p class="hint">Off shows club initials in team colours.</p>
           <label>Camera view
             <select id="view">
               ${VIEW_ORDER
@@ -445,12 +422,13 @@ export class SettingsMenu {
             <span class="settings-range-value" data-club-glow-diff>${clampClubNameGlowDiffusion(settings.clubNameGlowDiffusion)}</span>
           </label>
           <label class="check"><input id="club-name-invert" type="checkbox" ${settings.clubNameInvertColors ? "checked" : ""}/> Invert stadium &amp; team name colours</label>
+          <h3>Selected player · outer ring</h3>
+          ${selectionPicker("selectionColor","P1",settings.selectionColor,"#41e6ff")}
+          ${selectionPicker("selectionColorP2","P2",settings.selectionColorP2,"#ffb648")}
           <label class="check"><input id="ring-energy" type="checkbox" ${settings.ringEnergy !== false ? "checked" : ""}/> Energy inside player ring</label>
           <label class="check"><input id="ring-power" type="checkbox" ${settings.ringPower !== false ? "checked" : ""}/> Pass and shot power inside player ring</label>
-          <p class="hint">Power replaces energy while charging. Shots turn red above 50%.</p>
           <label class="check"><input id="ball-ring" type="checkbox" ${settings.ballGoldRing ? "checked" : ""}/> Gold ring around the ball</label>
           <label class="check"><input id="formation-overlays" type="checkbox" ${settings.formationOverlays ? "checked" : ""}/> Info overlays</label>
-          <p class="hint">When on, hover buttons and controls for help tips, and pitch or substitute counters for player names. Off by default.</p>
           <label class="settings-range">Football size
             <input id="ball-scale" type="range" min="100" max="225" step="5" value="${Math.round(clampBallScalePercent(settings.ballScale))}" />
             <span class="settings-range-value" data-ball-scale>${Math.round(clampBallScalePercent(settings.ballScale))}%</span>
@@ -463,7 +441,7 @@ export class SettingsMenu {
         ${teamVisualSection("Away HUD & pitch", "away", settings)}
         <section class="settings-section">
           <h3>Advertising boards</h3>
-          <p class="hint">Unedited boards use each stadium’s colours and local messages. Custom boards appear at every ground.</p>
+          <p class="hint">Custom boards appear at every ground.</p>
           <label class="check"><input type="checkbox" data-ad-digital ${this.ads[0]?.digital !== false ? "checked" : ""} /> Rotate digital boards</label>
           <div class="ad-edit">
             ${this.ads
@@ -482,9 +460,7 @@ export class SettingsMenu {
         return `
         <section class="settings-section settings-section-lab">
           <h3>Match Simulation Lab</h3>
-          <p class="hint">Run automated AI-v-AI matches for gameplay analysis.</p>
           <label class="check"><input id="classicSim" type="checkbox" ${settings.includeClassicInSimulations ? "checked" : ""}/> Include Classic Teams in random simulations</label>
-          <p class="hint">Default OFF. Fixed Classic fixtures still work when Classics are excluded from random pools.</p>
           <label class="check"><input id="aiTel" type="checkbox" ${settings.aiAnalysisTelemetry ? "checked" : ""}/> AI analysis telemetry</label>
           <button type="button" class="settings-lab-btn" data-act="sim-lab">Open Match Simulation Lab</button>
         </section>
@@ -500,9 +476,21 @@ export class SettingsMenu {
 
   private bindPaintHandlers(_settings: SavedSettings): void {
     const root = this.contentRoot;
+    const mode=root.querySelector("#local-count");
+    const team=root.querySelector("#local-side legend");
+    if(mode && team) {
+      const update=()=>{team.textContent=mode.querySelector('[value="coop"]:checked') ? "Shared team" : "Player 1 team";};
+      mode.addEventListener("change",update);
+      update();
+    }
     const time = root.querySelector<HTMLSelectElement>("#tod");
     const weather = root.querySelector<HTMLSelectElement>("#weather");
     if (time && weather) bindTimeWeatherSelects(time,weather);
+    root.querySelectorAll<HTMLElement>(".selection-colour").forEach(row=>{
+      const picker=row.querySelector<HTMLInputElement>('input[type="color"]')!;
+      const toggle=row.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+      picker.addEventListener("input",()=>{ toggle.checked=true; });
+    });
     const title = root.querySelector<HTMLInputElement>("#menu-title");
     if (title) {
       title.value = cleanMenuTitle(_settings.menuTitle);
@@ -715,17 +703,17 @@ export class SettingsMenu {
     const images = root.querySelector<HTMLSelectElement>("#player-images");
     const mirror = root.querySelector<HTMLInputElement>("#mirror-touch-controls");
     if (mirror) out.mirrorTouchControls = mirror.checked;
-    const count = root.querySelector<HTMLSelectElement>("#local-count");
+    const count = root.querySelector<HTMLInputElement>("#local-count :checked");
     if (count) out.local = normalizeLocal({
       players:count.value==="1" ? 1 : 2, coop:count.value==="coop",
       devices:root.querySelector<HTMLSelectElement>("#local-devices")!.value as Layout,
-      firstSide:root.querySelector<HTMLSelectElement>("#local-side")!.value==="away"?"away":"home",
+      firstSide:root.querySelector<HTMLInputElement>("#local-side :checked")!.value==="away"?"away":"home",
       secondManual:root.querySelector<HTMLInputElement>("#local-manual")!.checked,
       secondRuns:root.querySelector<HTMLInputElement>("#local-runs")!.checked,
       secondSubs:root.querySelector<HTMLInputElement>("#local-subs")!.checked,
       secondSwitch:root.querySelector<HTMLSelectElement>("#local-switch")!.value as SavedSettings["switchMode"],
     });
-    const side = root.querySelector<HTMLSelectElement>("#player-side")?.value;
+    const side = root.querySelector<HTMLInputElement>("#player-side :checked")?.value;
     if (side === "home" || side === "away") out.simulationSide = side;
     const runs = root.querySelector<HTMLInputElement>("#user-own-runs");
     if (runs) out.userOwnRuns = runs.checked;
@@ -785,6 +773,10 @@ export class SettingsMenu {
     if (classicSim) out.includeClassicInSimulations = classicSim.checked;
     const form = root.querySelector("#form") as HTMLInputElement | null;
     if (form) out.formationDebug = form.checked;
+    for(const key of ["selectionColor","selectionColorP2"] as const) {
+      const enabled=root.querySelector<HTMLInputElement>("#"+key+"-enabled");
+      if(enabled) out[key]=enabled.checked ? readColor(root,key,"#ffffff") : "";
+    }
     if (root.querySelector("#home-ring")) {
       out.ringEnergy = root.querySelector<HTMLInputElement>("#ring-energy")!.checked;
       out.ringPower = root.querySelector<HTMLInputElement>("#ring-power")!.checked;
@@ -901,13 +893,10 @@ function teamVisualSection(label: string, side: "home" | "away", settings: Saved
         <div class="settings-team">
           <label class="check"><input id="${side}-ring" type="checkbox" ${ring ? "checked" : ""}/> Team ring on HUD player</label>
           <label class="check"><input id="${side}-all-rings" type="checkbox" ${allRings ? "checked" : ""}/> Outer ring on every ${side} player</label>
-          <p class="hint">Shows each player’s energy and switches to power when you charge a pass or shot. Uses the meter settings above.</p>
           <label class="check"><input id="${side}-ring-custom" type="checkbox" ${custom ? "checked" : ""}/> Custom outer ring colour</label>
           <label>Outer ring colour <input type="color" id="${side}-ring-color" value="${custom ? color : "#ffffff"}"/></label>
-          <p class="hint">Turn off custom colour to use the team’s primary colour.</p>
           <label class="check"><input id="${side}-portraits" type="checkbox" ${portraits ? "checked" : ""}/> Show markers under players</label>
           <label class="check"><input id="${side}-portrait-upright" type="checkbox" ${upright ? "checked" : ""}/> Upright markers</label>
-          <p class="hint">Off = flat on the pitch (best for bird's-eye). On = standing upright.</p>
           <label class="settings-range">Marker opacity
             <input id="${side}-portrait-opacity" type="range" min="0" max="100" step="1" value="${opacity}" />
             <span class="settings-range-value">${opacity}%</span>
@@ -917,8 +906,6 @@ function teamVisualSection(label: string, side: "home" | "away", settings: Saved
             <span class="settings-range-value">${scale}%</span>
           </label>
           <label class="check"><input id="${side}-hide" type="checkbox" ${hide ? "checked" : ""}/> Hide 3D players (markers only)</label>
-          <p class="hint">Hides the kit models so only each player's marker shows. Shortcut: ${codeLabel(mergeKeyBindings(settings.keyBindings)[side === "home" ? "homePlayers" : "awayPlayers"])}.</p>
-          <p class="hint" style="margin-top:12px">Unit lines link players in each line (sorted across the pitch).</p>
           ${unitLineRow(side, "def", "Defence", settings)}
           ${unitLineRow(side, "mid", "Midfield", settings)}
           ${unitLineRow(side, "att", "Attack", settings)}
@@ -959,4 +946,19 @@ function unitLineRow(
             <input id="${side}-line-${kind}" type="checkbox" ${show ? "checked" : ""}/> ${label} line
             <input id="${side}-line-${kind}-color" type="color" value="${toHex(color)}" title="${label} line colour" />
           </label>`;
+}
+
+function sidePicker(group:string,id:string,title:string,selected:string,fixture?:{home:string;away:string}) {
+  return `<fieldset class="side-picker" id="${id}"><legend>${title}</legend>
+    <div>${(["home","away"] as const).map(side=>`
+      <label><input type="radio" name="${group}-${id}" value="${side}" ${side===selected?"checked":""}>
+        <span><b>${side==="home"?"Home":"Away"}</b>${fixture?`<small>${escapeAttr(fixture[side])}</small>`:""}</span>
+      </label>`).join("")}</div></fieldset>`;
+}
+
+function selectionPicker(id:string,player:string,value:string,fallback:string) {
+  return `<div class="selection-colour">
+    <label class="check"><input type="checkbox" id="${id}-enabled" ${value?"checked":""}>${player} custom colour</label>
+    <input type="color" aria-label="${player} selection ring colour" id="${id}" value="${toHex(value || fallback)}">
+  </div>`;
 }

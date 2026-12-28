@@ -7031,7 +7031,7 @@ table .portrait { width: 36px; height: 36px; margin: 0; }
   .match-zones span { font-size:10px; }
 }
 
-.settings-section:has(#local-count option[value="1"]:checked) .local-options,
+.settings-section:has(#local-count input[value="1"]:checked) .local-options,
 .local-options:not(:has(#local-devices option[value="shared"]:checked)) .local-keys {display:none}
 .hud-card[data-seat]::after {
   content:attr(data-seat);position:absolute;top:1px;left:1px;color:#021514;
@@ -7051,7 +7051,7 @@ table .portrait { width: 36px; height: 36px; margin: 0; }
 }
 .versus-panel button:nth-last-child(2) {background:#ffb767}
 .versus-panel button:last-child {background:#dae7eb}
-.settings-section:has(#local-count option[value="coop"]:checked) .versus-only { display:none; }
+.settings-section:has(#local-count input[value="coop"]:checked) .versus-only { display:none; }
 
 /* Private Soccer uses a separate screen so the main menu countdown is inactive. */
 .online-entry, .online-room a {
@@ -7120,3 +7120,37 @@ table .portrait { width: 36px; height: 36px; margin: 0; }
 .online-result button { margin:10px 3px 0; background:var(--green); color:var(--paper); border:0; padding:12px; cursor:pointer; }
 .online-card summary { cursor:pointer; color:var(--gold); font-size:14px; margin:12px 0; }
 .online-card details[open] { padding-bottom:12px; }
+
+/* Side selection stays visible while comparing the two clubs. */
+.settings-section .side-picker {
+  border: 0; min-width: 0; margin: 10px 0 14px; padding: 0;
+}
+.side-picker legend { padding: 0; margin-bottom: 6px; font-weight: 600; }
+.side-picker > div { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 6px; }
+.settings-section .side-picker label {
+  position: relative; display: flex; cursor: pointer; margin: 0; padding: 0;
+}
+.side-picker input { position: absolute; opacity: 0; inset: 0; cursor: pointer; }
+.side-picker span {
+  display: grid; align-content: center; text-align: center; gap: 2px;
+  width: 100%; min-height: 44px; padding: 5px; box-sizing: border-box;
+  border: 1px solid #ffffff45; background: #08181099; color: #d5e0d7;
+}
+.side-picker b { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; }
+.side-picker small { font-size: 12px; line-height: 1.15; overflow-wrap: anywhere; }
+.side-picker input:checked + span {
+  border-color: var(--gold); color: white; background: #07542f;
+  box-shadow: inset 0 -3px var(--gold);
+}
+.side-picker input:checked + span b::before { content: "◆ "; color: var(--gold); }
+.side-picker input:focus-visible + span { outline: 2px solid white; outline-offset: 1px; }
+.side-picker label:hover span { border-color: var(--gold); }
+.selection-colour { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.selection-colour input[type=color] { width: 54px; height: 32px; cursor: pointer; padding: 2px; }
+
+#local-count > div { grid-template-columns: repeat(3,minmax(0,1fr)); }
+.side-picker input[type=radio] { width: 100%; height: 100%; margin: 0; padding: 0; }
+@media (max-width: 760px) {
+  .side-picker b { font-size: 11px; letter-spacing: .025em; }
+  .side-picker small { font-size: 10px; }
+}

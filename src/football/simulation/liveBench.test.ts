@@ -4959,6 +4959,26 @@ describe("watching a live fixture", () => {
     } finally {m.dispose();}
   });
 
+  it("moves the selected colour to the next player without recolouring team rims",async()=>{
+    const m=await watchFixture();
+    try {
+      m.startPlay();
+      const [a,b]=m.home.players.slice(2,4);
+      Object.assign(m,{autoplay:false,controlled:a,selectionColor:"#b011fc",homeRingColor:"#228833",homeAllRings:true});
+      const mesh=(p:typeof a,name:string)=>p.mesh!.getObjectByName(name) as THREE.Mesh<THREE.RingGeometry,THREE.MeshBasicMaterial>;
+      m["syncVisuals"](1/60);
+      expect(mesh(a,"controlMarker").material.color.getHex()).toBe(0xb011fc);
+      expect(mesh(a,"hudMarker").material.color.getHex()).toBe(0x228833);
+      m.controlled=b;
+      m["syncVisuals"](1/60);
+      expect(mesh(a,"controlMarker").visible).toBe(false);
+      expect(mesh(b,"controlMarker").material.color.getHex()).toBe(0xb011fc);
+      m.selectionColor="";
+      m["syncVisuals"](1/60);
+      expect(mesh(b,"controlMarker").material.color.getHex()).toBe(0x228833);
+    } finally {m.dispose();}
+  });
+
   it("shows both team rims and energy rings in simulation with different counter sizes",async()=>{
     const m=await watchFixture();
     try {

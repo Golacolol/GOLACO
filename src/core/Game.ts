@@ -676,6 +676,7 @@ export class Game {
         stadium?.ads.applyRecords(ads);
         this.menuStadium?.ads.applyRecords(ads);
       }
+      if (this.soccer) this.soccer.setSelectionColors(next);
       this.applyGraphics();
       applyTitleFont(this.save.data.settings.titleFont);
       applyClubNameAppearance(this.save.data.settings);
@@ -683,6 +684,8 @@ export class Game {
       if (this.match) {
         this.match.ringEnergy = this.save.data.settings.ringEnergy;
         this.match.ringPower = this.save.data.settings.ringPower;
+        this.match.selectionColor = next.selectionColor;
+        this.match.selectionColorP2 = next.selectionColorP2;
         this.match.homeRingColor = this.save.data.settings.homeRingColor;
         this.match.awayRingColor = this.save.data.settings.awayRingColor;
         this.match.homeHudRing = this.save.data.settings.homeHudRing;
@@ -2104,6 +2107,8 @@ export class Game {
         teamControl: this.teamControl,
         ringEnergy: saved.ringEnergy,
         ringPower: saved.ringPower,
+        selectionColor: saved.selectionColor,
+        selectionColorP2: saved.selectionColorP2,
         homeRingColor: saved.homeRingColor,
         awayRingColor: saved.awayRingColor,
         homeHudRing: saved.homeHudRing,
@@ -2992,6 +2997,8 @@ export class Game {
         graphicsPreset: saved.graphicsPreset,
         ringEnergy: saved.ringEnergy,
         ringPower: saved.ringPower,
+        selectionColor: saved.selectionColor,
+        selectionColorP2: saved.selectionColorP2,
         homeRingColor: saved.homeRingColor,
         awayRingColor: saved.awayRingColor,
         homeHudRing: saved.homeHudRing,

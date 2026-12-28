@@ -73,6 +73,8 @@ export interface SavedSettings extends MatchNotifications {
   keyBindings: KeyBindings;
   ringEnergy: boolean;
   ringPower: boolean;
+  selectionColor: string;
+  selectionColorP2: string;
   homeRingColor: string;
   awayRingColor: string;
   homeHudRing: boolean;
@@ -223,6 +225,8 @@ export const DEFAULT_SETTINGS: SavedSettings = {
   keyBindings: { ...DEFAULT_KEY_BINDINGS },
   ringEnergy: true,
   ringPower: true,
+  selectionColor: "",
+  selectionColorP2: "",
   homeRingColor: "",
   awayRingColor: "",
   homeHudRing: false,

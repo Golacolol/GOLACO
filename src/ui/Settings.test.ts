@@ -133,9 +133,9 @@ it("saves the mirrored touch layout and restores it in the embedded controls pan
 it("defaults to Home and keeps a new simulation side across tabs", () => {
   const menu = new SettingsMenu(document.createElement("div"));
   menu.render(DEFAULT_SETTINGS, [], { section: "player" });
-  const side = menu.root.querySelector<HTMLSelectElement>("#player-side")!;
+  const side = menu.root.querySelector<HTMLInputElement>("#player-side :checked")!;
   expect(side.value).toBe("home");
-  side.value = "away";
+  menu.root.querySelector<HTMLInputElement>('#player-side [value="away"]')!.click();
   menu.root.querySelector<HTMLButtonElement>('[data-options-tab="controls"]')!.click();
   expect(menu.root.querySelector("#player-side")).toBeNull();
   expect(menu.read().simulationSide).toBe("away");
@@ -234,28 +234,27 @@ it("round trips local Versus without changing the simulator side",()=>{
   const menu=new SettingsMenu(document.createElement("div"));
   menu.render(DEFAULT_SETTINGS,[],{section:"player"});
   const pick=(id:string)=>menu.root.querySelector<HTMLSelectElement>("#local-"+id)!;
-  pick("count").value="2";
+  menu.root.querySelector<HTMLInputElement>('#local-count [value="2"]')!.click();
   pick("devices").value="shared";
-  pick("side").value="away";
+  menu.root.querySelector<HTMLInputElement>('#local-side [value="away"]')!.click();
   pick("switch").value="role";
   expect(menu.read()).toMatchObject({local:{players:2,devices:"shared",firstSide:"away",secondSwitch:"role"},simulationSide:"home"});
   menu.render({...DEFAULT_SETTINGS,...menu.read()},[],{section:"player"});
-  expect(pick("side").value).toBe("away");
+  expect(menu.root.querySelector<HTMLInputElement>("#local-side :checked")!.value).toBe("away");
   expect(pick("devices").value).toBe("shared");
 });
 
 it("saves co-op on the away team and clears it when returning to Versus or solo",()=>{
   const menu=new SettingsMenu(document.createElement("div"));
   menu.render(DEFAULT_SETTINGS,[],{section:"player"});
-  const select=(id:string)=>menu.root.querySelector<HTMLSelectElement>("#local-"+id)!;
-  select("count").value="coop";
-  select("side").value="away";
+  menu.root.querySelector<HTMLInputElement>('#local-count [value="coop"]')!.click();
+  menu.root.querySelector<HTMLInputElement>('#local-side [value="away"]')!.click();
   expect(menu.read().local).toMatchObject({players:2,coop:true,firstSide:"away"});
   menu.render({...DEFAULT_SETTINGS,...menu.read()},[],{section:"player"});
-  expect(select("count").value).toBe("coop");
-  select("count").value="2";
+  expect(menu.root.querySelector<HTMLInputElement>("#local-count :checked")!.value).toBe("coop");
+  menu.root.querySelector<HTMLInputElement>('#local-count [value="2"]')!.click();
   expect(menu.read().local).toMatchObject({players:2,coop:false});
-  select("count").value="1";
+  menu.root.querySelector<HTMLInputElement>('#local-count [value="1"]')!.click();
   expect(menu.read().local).toMatchObject({players:1,coop:false});
 });
 
@@ -274,4 +273,27 @@ it("keeps the shared club font when changing teams rebuilds Display",()=>{
   expect(saved.clubNameFont).toBe("spacegrotesk");
   expect(render().value).toBe("spacegrotesk");
   expect(document.documentElement.style.getPropertyValue("--club-name-font")).toContain("Space Grotesk");
+});
+
+it("offers the live teams side by side and escapes club names",()=>{
+  const menu=new SettingsMenu(document.createElement("div"));
+  menu.render(DEFAULT_SETTINGS,[],{section:"player",liveFixture:{home:"Argyle",away:"A & B <United>",simulation:true}});
+  const field=menu.root.querySelector("#player-side")!;
+  expect(field.textContent).toContain("A & B <United>");
+  expect(field.querySelectorAll("input[type=radio]")).toHaveLength(2);
+  field.querySelectorAll("label")[1]!.click();
+  expect(menu.read().simulationSide).toBe("away");
+});
+
+it("keeps selection colours separate from team rims and restores auto colour",()=>{
+  const menu=new SettingsMenu(document.createElement("div"));
+  menu.render(DEFAULT_SETTINGS,[],{section:"display"});
+  const input=(id:string)=>menu.root.querySelector<HTMLInputElement>("#"+id)!;
+  input("selectionColor").value="#123456";
+  input("selectionColor").dispatchEvent(new Event("input"));
+  input("selectionColorP2-enabled").click();
+  expect(menu.read()).toMatchObject({selectionColor:"#123456",selectionColorP2:"#ffb648",homeRingColor:"",awayRingColor:""});
+  menu.render({...DEFAULT_SETTINGS,...menu.read()},[],{section:"display"});
+  input("selectionColor-enabled").click();
+  expect(menu.read().selectionColor).toBe("");
 });
