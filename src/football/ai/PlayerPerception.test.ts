@@ -8,7 +8,7 @@ import { centralCutback, deepReset, flankOutlet, wideCarry, wideRelease, crossin
 import { diagonalAim, farSideOffer, switchOption } from "./SwitchPlay";
 import { buildUpDelay, midfieldPocket, midfieldDwell, playmaker } from "./Midfield";
 import { receiveStance } from "./ReceiveModel";
-import { secondWave, centralSupport, boxApproach, boxTargetScore, crossDelivery } from "./BoxMovement";
+import { holdBoxSupport, secondWave, centralSupport, boxApproach, boxTargetScore, crossDelivery } from "./BoxMovement";
 import { passingLaneQuality } from "./PassingAI";
 import { aerialDeliveryVector, passKickVector } from "../ball/PassModel";
 import { kickBall, shapeFlight, stepBall } from "../ball/BallPhysics";
@@ -1452,8 +1452,9 @@ it.each(["home","away"] as const)("sends one fresh %s midfielder to a free pocke
 
 it.each(["home","away"] as const)("times the %s run at box entry and finds the trailer on the move",side=>{
   const d=side==="home"?1:-1;
-  const p=player("wing",36*d,11*d,90,"RW",side), q=player("eight",26*d,0,86,"CM",side);
+  const p=player("wing",36*d,11*d,90,"RW",side), q=player("eight",32*d,0,86,"CM",side);
   p.vx=6*d;
+  q.vx=5*d;
   const nine=player("nine",40*d,2*d,85,"ST",side);
   expect(secondWave(p,[q],[p,q,nine],[],42)).toBeUndefined();
   expect(secondWave(p,[q],[p,q],[],36)).toBeUndefined();
@@ -1461,6 +1462,9 @@ it.each(["home","away"] as const)("times the %s run at box entry and finds the t
   expect(wave?.runner).toBe(q);
   expect(wave!.x*d).toBeLessThanOrEqual(38);
   p.z=0;
+  q.x=26*d;
+  expect(secondWave(p,[q],[p,q],[],39)).toBeUndefined();
+  q.x=32*d;
   const lateral=secondWave(p,[q],[p,q],[],39);
   expect(Math.abs(lateral!.z)).toBe(5);
   p.z=11*d;
@@ -1469,4 +1473,20 @@ it.each(["home","away"] as const)("times the %s run at box entry and finds the t
   q.x=36.8*d;
   expect(centralCutback(p,[p,q],[],[],.5,.1)).toBe(q);
   expect(centralCutback(p,[p,q],[],[],.5,.95)).toBeUndefined();
+});
+
+it.each(["home","away"] as const)("keeps a %s trailer available without crowding the carrier or crossing the line",side=>{
+  const d=side==="home"?1:-1;
+  const p=player("wing",42*d,10*d,85,"RW",side);
+  const q=player("eight",36.2*d,1*d,83,"CM",side);
+  const hold=()=>holdBoxSupport(q,p,40,[p,q],[]);
+  const target=hold()!;
+  expect(target.x*d).toBeGreaterThan(36);
+  expect(target.x*d).toBeLessThan(40);
+  expect(p.distTo(target.x,target.z)).toBeGreaterThanOrEqual(4);
+  const marker=player("marker",target.x,target.z,80,"CB",side==="home"?"away":"home");
+  expect(holdBoxSupport(q,p,40,[p,q],[marker])).toBeUndefined();
+  expect(holdBoxSupport(q,p,36,[p,q],[])).toBeUndefined();
+  p.x=31*d;
+  expect(hold()).toBeUndefined();
 });

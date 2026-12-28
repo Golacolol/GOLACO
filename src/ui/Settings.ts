@@ -289,7 +289,7 @@ export class SettingsMenu {
         return `
         <section class="settings-section">
           <h3>Player Settings</h3>
-          ${this.embedded ? '<a class="online-entry" href="?online=1">Online · Football &amp; Soccer</a>' : ""}
+          ${this.embedded ? '<a class="online-entry" href="?online=1">Online multiplayer · Versus or Co-op</a>' : ""}
           <fieldset class="side-picker" id="local-count"><legend>Quick Match · Football &amp; Soccer</legend>
             <div>${[["1","Solo"],["2","Versus"],["coop","Co-op"]].map(([value,label])=>`
               <label><input type="radio" name="${this.group}-local-count" value="${value}" ${value===(settings.local.coop?"coop":String(settings.local.players))?"checked":""}>

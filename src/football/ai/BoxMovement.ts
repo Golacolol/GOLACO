@@ -237,6 +237,12 @@ function wavePocket(carrier:Player, options:Player[], team:Player[], rivals:Play
     const read=awareness(q);
     for(const z of lanes) {
       const distance=q.distTo(x,z);
+      // A quick finish needs a runner already travelling into the lane.
+      // Project one second of progress and leave room for a final stride.
+      if(trailing) {
+        const closing=((x-q.x)*q.vx+(z-q.z)*q.vz)/Math.max(.1,distance);
+        if(distance>4+read+clamp(closing,0,7)) continue;
+      }
       if(distance>(trailing ? 13 : 10)+4*read || carrier.distTo(x,z)<4 ||
           team.some(p=>p!==q && p!==carrier && !p.sentOff && p.distTo(x,z)<3.4)) continue;
       let space=5;
@@ -248,4 +254,20 @@ function wavePocket(carrier:Player, options:Player[], team:Player[], rivals:Play
     }
   }
   return choice;
+}
+
+/** Stay available for the pull-back when the original run ends and
+ * formation duties would immediately take the runner out of the box. */
+export function holdBoxSupport(p:Player, carrier:Player, line:number, team:Player[], rivals:Player[]) {
+  const dir=carrier.attackSign, edge=HALF_LENGTH-16.5;
+  if(p===carrier || p.giveAndGoTimer || p.stumble || p.energy.value<.25 ||
+      carrier.x*dir<edge || Math.abs(carrier.z)>20 || p.x*dir<edge || Math.abs(p.z)>9) return;
+  const depth=Math.min(line-1,clamp(p.x*dir,edge+1.8,42));
+  if(depth<edge+.6) return;
+  const x=depth*dir;
+  const side=Math.sign(p.z-carrier.z) || 1;
+  const z=clamp(Math.abs(p.z-carrier.z)<4 ? carrier.z+side*4.5 : p.z,-6,6);
+  if(carrier.distTo(x,z)<4 || team.some(q=>q!==p && q!==carrier && !q.sentOff && q.distTo(x,z)<3) ||
+      rivals.some(q=>!q.sentOff && q.distTo(x,z)<1.6)) return;
+  return {x,z};
 }

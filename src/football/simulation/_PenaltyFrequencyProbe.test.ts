@@ -57,7 +57,7 @@ describe("penalty frequency probe", () => {
     const db = await GameDatabase.load(save);
     const scene = new THREE.Scene();
     const camera = new MatchCamera(1);
-    const counts = {technical:0, secondWave:0, supportedShots:0, supported:0, entries:0, contested:0, boxSlides:0, boxPullsOrCharges:0,
+    const counts = {technical:0, waveShots:0, retained:0, secondWave:0, supportedShots:0, supported:0, entries:0, contested:0, boxSlides:0, boxPullsOrCharges:0,
       shots:0, boxShots:0, centralShots:0, openCentral:0, distant:0};
 
     // Count the first outcome of each non-penalty SHOT. A parry followed
@@ -226,6 +226,8 @@ describe("penalty frequency probe", () => {
           let contested = false;
           // Keep the instant-of-entry count intact. Separately track the first
           // new teammate to join the original carrier before release, within 2 s.
+          // Track the first arrival until the same carrier shoots or loses control.
+          let arrival: {carrier:string; runner:string} | undefined;
           let wave: { carrier:string; until:number; initial:Set<string> } | undefined;
           // Follow the actual attempt, not an arbitrary time window that can
           // credit a rebound or a goal from the next attack to the penalty.
@@ -281,6 +283,13 @@ describe("penalty frequency probe", () => {
             if (distance >= 22) counts.distant++;
             if (inPenaltyArea(match.ball.x, match.ball.z, p.side==="home"?"away":"home", match.endsFlipped)) {
               counts.boxShots++;
+              if (arrival?.carrier===p.id) {
+                counts.waveShots++;
+                const runner=match[p.side].players.find(q=>q.id===arrival?.runner);
+                if(runner && !runner.sentOff && inPenaltyArea(runner.x,runner.z,p.side==="home"?"away":"home",match.endsFlipped))
+                  counts.retained++;
+                arrival=undefined;
+              }
               if (match[p.side].players.some(q=>q!==p && !q.sentOff && !q.isGK &&
                   inPenaltyArea(q.x,q.z,p.side==="home"?"away":"home",match.endsFlipped))) {
                 counts.supportedShots++;
@@ -309,6 +318,7 @@ describe("penalty frequency probe", () => {
             steps += 1;
             if (flight && match["passTargetId"]!==flight.id) flight=undefined;
             const p = match.possessing;
+            if (!p || p.id!==arrival?.carrier) arrival=undefined;
             if (!p || p.id!==wave?.carrier || steps>wave.until) wave=undefined;
             if (match.state !== FootballState.AUTOPLAY && match.state !== FootballState.PLAYING) entry = undefined;
             else if (p && inPenaltyArea(p.x,p.z,p.side==="home"?"away":"home",match.endsFlipped)) {
@@ -320,17 +330,21 @@ describe("penalty frequency probe", () => {
                     inPenaltyArea(q.x,q.z,p.side==="home"?"away":"home",match.endsFlipped)).map(q=>q.id));
                 if (initial.size) counts.supported++;
                 wave={carrier:p.id,until:steps+2/step,initial};
-              } else if (wave && match[p.side].players.some(q=>q!==p && !q.sentOff && !q.isGK &&
-                  !wave!.initial.has(q.id) && inPenaltyArea(q.x,q.z,p.side==="home"?"away":"home",match.endsFlipped))) {
-                counts.secondWave++;
-                wave=undefined;
+              } else if (wave) {
+                const runner=match[p.side].players.find(q=>q!==p && !q.sentOff && !q.isGK &&
+                  !wave!.initial.has(q.id) && inPenaltyArea(q.x,q.z,p.side==="home"?"away":"home",match.endsFlipped));
+                if(runner) {
+                  counts.secondWave++;
+                  arrival={carrier:p.id,runner:runner.id};
+                  wave=undefined;
+                }
               }
               if (!contested && match["opponentsOf"](p).some(q=>!q.isGK && !q.sentOff && q.distTo(p.x,p.z)<2)) {
                 contested=true;
                 counts.contested++;
               }
             } else if (p || Math.abs(match.ball.x)<HALF_LENGTH-16.5) entry=undefined;
-            if (!entry) wave=undefined;
+            if (!entry) { wave=undefined; arrival=undefined; }
             if (match.state === FootballState.PENALTY && lastState !== FootballState.PENALTY) {
               penalties += 1;
             }
@@ -382,6 +396,8 @@ describe("penalty frequency probe", () => {
     // eslint-disable-next-line no-console
     console.log("PENALTY_PROBE", JSON.stringify(report));
     expect(counts.shots).toBeGreaterThan(0);
+    expect(counts.retained).toBeLessThanOrEqual(counts.waveShots);
+    expect(counts.waveShots).toBeLessThanOrEqual(counts.secondWave);
     expect(counts.secondWave).toBeLessThanOrEqual(counts.entries);
     expect(counts.supportedShots).toBeLessThanOrEqual(counts.boxShots);
     expect(penGoals).toBeLessThanOrEqual(taken);

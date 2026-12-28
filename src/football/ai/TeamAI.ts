@@ -3,7 +3,7 @@ import { farSideOffer } from "./SwitchPlay";
 import { midfieldPocket } from "./Midfield";
 import { buildUpShape, openBody } from "./BuildUp";
 import { organiseLine } from "./BackLine";
-import { boxApproach, centralSupport, secondWave } from "./BoxMovement";
+import { holdBoxSupport, boxApproach, centralSupport, secondWave } from "./BoxMovement";
 import { pressingArc, recoveryLane, regainOutletRun, transitionRead, turnoverPress } from "./Transition";
 import { readDummy } from "../players/SkillMove";
 import { watchBall } from "../players/DefensiveFootwork";
@@ -1135,6 +1135,12 @@ export function updateTeamAI(
       target={x:wave.x,z:wave.z};
       boxLane=true;
       boxRun=true;
+    }
+    if (openPlay && onBall && !inFlightAttack && !boxLane && !breakForward && !thirdRun &&
+        p.x*attackSign>=HALF_LENGTH-16.5 && target.x*attackSign<HALF_LENGTH-16.5 &&
+        canCover(p) && ["CM","AM","CF"].includes(classifyFootballRole(p))) {
+      const hold=holdBoxSupport(p,onBall,legalDepth,us,them);
+      if (hold) { target=hold; boxLane=true; }
     }
     if (p===arriving && intended && !breakForward && !thirdRun) {
       const read=stat01(p.attrs.attackingAwareness??p.attrs.vision);

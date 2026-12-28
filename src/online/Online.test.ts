@@ -7,11 +7,15 @@ import { VERSION, type Frame } from "./protocol";
 
 afterEach(()=>{vi.unstubAllGlobals();vi.useRealTimers();});
 
-it("opens private Soccer from the menu without offering to leave a live game",()=>{
+it("offers online multiplayer alongside local play only from Player settings",()=>{
   const menu=new SettingsMenu(document.createElement("div"));
   const embedHost=document.createElement("div");
   menu.render(DEFAULT_SETTINGS,[],{section:"player",embedHost});
   expect(embedHost.querySelector(".online-entry")?.getAttribute("href")).toBe("?online=1");
+  expect(embedHost.querySelector(".online-entry")?.textContent).toContain("Online multiplayer");
+  expect(embedHost.querySelector<HTMLInputElement>("#local-count input:checked")?.value).toBe("1");
+  menu.render(DEFAULT_SETTINGS,[],{section:"gameplay",embedHost});
+  expect(embedHost.querySelector(".online-entry")).toBeNull();
   menu.render(DEFAULT_SETTINGS,[],{section:"player"});
   expect(menu.root.querySelector(".online-entry")).toBeNull();
 });
