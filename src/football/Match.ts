@@ -1,9 +1,9 @@
 import { CoopPair } from "./controls/CoopPair";
 import { opposite, type LocalOptions } from "./controls/LocalPlayers";
-import { bylineTarget, penetrationTarget, flightContact, redirectChance, redirectPace, redirectReach } from "./ai/ChanceCreation";
+import { bylineTarget, centralRelease, penetrationTarget, flightContact, redirectChance, redirectPace, redirectReach } from "./ai/ChanceCreation";
 import { placedCurl, driveWindow, shootingWindow, finishHeight, finishChoice, finishingPoise, reboundFinish, sellFinish } from "./ai/Finishing";
 import { matchdaySquad } from "../data/MatchdaySquads";
-import { flankOutlet, wideCarry, wideRelease, crossingWindow, takeOn, wingExit, wingZone } from "./ai/WingPlay";
+import { deepReset, flankOutlet, wideCarry, wideRelease, crossingWindow, takeOn, wingExit, wingZone } from "./ai/WingPlay";
 import { diagonalAim, switchOption } from "./ai/SwitchPlay";
 import { buildUpDelay, centralMidfielder, midfieldDwell } from "./ai/Midfield";
 import { pressExit } from "./ai/BuildUp";
@@ -3800,7 +3800,12 @@ export class Match {
         passer.runTargetX = goalX - attackDir;
         passer.runTargetZ = 0;
       }
-      if (duel.carry) return;
+      // Keep carrying unless a real tap-in is available. A keeper
+      // drifting towards the near post alone must not force an early shot.
+      if (duel.carry && !(duel.committed && this.teamOf(passer).players.some(q=>
+          q!==passer && !q.isGK && !q.sentOff && !q.prone && !q.sliding &&
+          offsideDepthM(q,this.ball.x,this.opponentsOf(passer))<=1e-6 &&
+          tapInAvailable(passer,boxMeeting(passer,q,false),duel.keeper)))) return;
     }
     // Look upfield while settling a midfield pass. Use the first few
     // strides to take free ground even when planning a lateral release.
@@ -3820,6 +3825,25 @@ export class Match {
         passer.runTargetX = passer.x + forward;
         passer.runTargetZ = passer.z + offset;
         break;
+      }
+    }
+    // An onside diagonal can close between regular decision beats.
+    // The passer must have scanned, settled and seen a clear route.
+    if (!duel && !readyShot && this.ball.y<.7 && !gkCloseEarly &&
+        (this.state===FootballState.AUTOPLAY || this.state===FootballState.PLAYING) &&
+        decision.action!=="SHOT" && decision.action!=="CROSS" &&
+        !(play?.receiver===passer && decision.passTarget===play.runner)) {
+      const release=centralRelease(passer,this.teamOf(passer).players,this.opponentsOf(passer),
+        this.ball.x,this.possessionTime,this.pressure);
+      if (release) {
+        const kick=new InputIntent();
+        kick.through=true;
+        kick.passHold=idealPassHold01("through",passer.distTo(release.x,release.z),
+          {pressure:this.pressure,composure:passer.attrs.composure});
+        this.aiAct=0;
+        this.lastDecision={...decision,action:"THROUGH",passTarget:release.runner,passType:"through"};
+        this.executePass(passer,release.runner,kick,"through",normalize2(release.x-passer.x,release.z-passer.z),release);
+        return;
       }
     }
     this.aiAct += dt;
@@ -4169,6 +4193,14 @@ export class Match {
         boxPass=true;
       }
     }
+    // A late fallback can still select a deep return after the first scan.
+    // Reconsider the carry, direct shot or a short square ball first.
+    if (passTarget && (action==="PASS" || action==="CROSS" || action==="LONG_PASS") &&
+        (passer.x-passTarget.x)*attackDir>4 && deepReset(passer,boxMeeting(passer,passTarget,action==="CROSS")) &&
+        (clearChance.laneClear || openRun || boxMustFinish)) {
+      action=openRun && !boxMustFinish && !gkClose ? "RUN" : "SHOT";
+      passTarget=null;
+    }
     const shooting = action === "SHOT" || action === "LONG_SHOT";
     const wideDelivery = !duel && (shooting || action === "CROSS" || boxMustFinish) &&
       goalDepth < 17 && Math.abs(passer.z) > 7 && Math.abs(passer.z) < 23;
@@ -4193,6 +4225,7 @@ export class Match {
           if (!wideDelivery && !square) return {p, score:-p.distTo(goalX,0),
             lane:passingLaneQuality(passer,p.x,p.z,opponents), space:Infinity};
           const {meet,score,space}=boxTargetScore(passer,p,opponents,false);
+          if (deepReset(passer,meet)) return {p,score:0,lane:0,space};
           const lane=passingLaneQuality(passer,meet.x,meet.z,opponents,meet.time);
           if (square) {
             const chance=clearChanceOpportunity(p,opponents);
@@ -4329,7 +4362,7 @@ export class Match {
       const settle=inBox && action==="SHOT" ? .18*(1-aiAim.bodyAlignment)+
         .12*(.7-stat01(passer.attrs.composure))+.08*passer.stumbleWeight : 0;
       if (!takeOpening && this.possessionTime < minShotHold+settle && !boxMustFinish && !mustTakeChance) {
-        if (passTarget && decision.scores.passScore >= 0.28) action = "PASS";
+        if (passTarget && decision.scores.passScore >= 0.28 && !deepReset(passer,passTarget)) action = "PASS";
         else {
           action = decision.scores.runScore >= 0.1 ? "RUN" : "HOLD";
           return;
@@ -4725,7 +4758,7 @@ export class Match {
     return { x: attack, z: 0 };
   }
 
-  private executePass(passer: Player, target: Player | null, intent: InputIntent, passType: PassType, dir: { x: number; z: number }): void {
+  private executePass(passer: Player, target: Player | null, intent: InputIntent, passType: PassType, dir: { x: number; z: number }, planned?: {x:number;z:number}): void {
     const openingKick = this.state === FootballState.KICK_OFF;
     if (target?.isGK && !passer.isGK && intent.quickPass !== -1) target = null;
     const hold01 = clamp(holdPowerCurve(intent.passHold, 1.1), 0.12, 1);
@@ -4811,9 +4844,10 @@ export class Match {
     }
     if ((delivery === "through" || delivery === "chip") && target) {
       const extraLead = !this.autoplay && passer === this.controlled ? throughLead(intent) : 0;
-      const space = throughBallAim(passer, target, this.opponentsOf(passer), extraLead);
+      const space = planned ?? throughBallAim(passer, target, this.opponentsOf(passer), extraLead);
       destX = space.x;
       destZ = space.z;
+      if (planned) distance=passer.distTo(destX,destZ);
     }
     if (meeting) {
       destX=meeting.x;

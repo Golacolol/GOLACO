@@ -93,6 +93,15 @@ export function wingExit(p:Player, move:WingMove) {
   return normalize2((move.x-p.x)*(move.outside ? .88 : 1),move.z-p.z);
 }
 
+/** Near goal, keep the cutback inside finishing range. Use the
+ * projected meeting point so a midfielder arriving at pace still qualifies. */
+export function deepReset(p:Player,meet:{x:number;z:number}) {
+  const depth=(p.oppGoalX()-p.x)*p.attackSign;
+  const retreat=(p.x-meet.x)*p.attackSign;
+  return depth>0 && depth<18 && Math.abs(p.z)<=12 && retreat>6 &&
+    (Math.abs(meet.z)>7 || Math.hypot(depth+retreat,meet.z)>15);
+}
+
 export function crossingWindow(p:Player, us:Player[], them:Player[], forbidden:string[]) {
   if (p.x*p.attackSign<25 || Math.abs(p.z)<10) return;
   let best=1.9-.7*stat01(p.attrs.vision), target:Player|undefined;
@@ -100,6 +109,7 @@ export function crossingWindow(p:Player, us:Player[], them:Player[], forbidden:s
     if (q===p || q.sentOff || q.prone || q.sliding || q.isGK || forbidden.includes(q.id) ||
         q.x*p.attackSign<29 || Math.abs(q.z)>11 || offsideDepthM(q,p.x,them)>0) continue;
     const {meet,space,score}=boxTargetScore(p,q,them,true);
+    if (deepReset(p,meet)) continue;
     const dir=normalize2(meet.x-p.x,meet.z-p.z);
     const aerial=stat01(.55*(q.attrs.heading??q.attrs.finishing)+.45*(q.attrs.jumping??q.attrs.strength));
     // A running target can attack a marked shoulder. Keep the first
@@ -138,6 +148,7 @@ export function wideRelease(p:Player, us:Player[], them:Player[], forbidden:stri
           (p.x-q.x)*p.attackSign<1 || p.distTo(q.x,q.z)>=22) continue;
       const {meet,space,score}=boxTargetScore(p,q,them,false);
       // A moving trailer can meet a pass behind the first rank of defenders.
+      if (deepReset(p,meet)) continue;
       const retreat=(p.x-meet.x)*p.attackSign;
       if (retreat<(insideChannel && !acute && Math.abs(p.z)<10 ? 2 : 0) || Math.abs(meet.z)>=Math.abs(p.z)-1) continue;
       const central=clamp((meet.x*p.attackSign-34)/6,0,1)*(1-Math.abs(meet.z)/9);

@@ -1,10 +1,10 @@
-import { redirectReach, bylineTarget, flightContact, penetrationTarget, redirectChance } from "./ChanceCreation";
+import { centralRelease, redirectReach, bylineTarget, flightContact, penetrationTarget, redirectChance } from "./ChanceCreation";
 import { placedCurl, driveWindow, reboundFinish, finishHeight, finishChoice, shootingWindow } from "./Finishing";
 import { boxCarry, breakaway, exposedFinish } from "./BoxCarry";
 import { coordinateRuns, runTarget } from "./OffBallRuns";
 import { settleContact } from "../players/PlayerMovement";
 import { matchPlan, playStyleProfile } from "./PlayStyle";
-import { flankOutlet, wideCarry, wideRelease, crossingWindow, takeOn } from "./WingPlay";
+import { deepReset, flankOutlet, wideCarry, wideRelease, crossingWindow, takeOn } from "./WingPlay";
 import { diagonalAim, farSideOffer, switchOption } from "./SwitchPlay";
 import { buildUpDelay, midfieldPocket, midfieldDwell, playmaker } from "./Midfield";
 import { receiveStance } from "./ReceiveModel";
@@ -1354,4 +1354,52 @@ it("continues a forward drive only when the next touch stays clear",()=>{
   expect(boxCarry(p,[],1)?.x).toBeGreaterThan(p.x+4);
   const marker=player("marker",p.x+1,0,85,"CB","away");
   expect(boxCarry(p,[marker],1)).toBeNull();
+});
+
+it.each(["home","away"] as const)("leads a %s runner between the centre backs despite a deeper full-back",side=>{
+  const dir=side==="home"?1:-1, other=side==="home"?"away":"home";
+  const mid=player("mid",23*dir,2,90,"CM",side), nine=player("nine",33*dir,1,88,"ST",side);
+  const cover=player("cover",41*dir,15,80,"RB",other), keeper=player("keeper",50*dir,0,80,"GK",other);
+  mid.facing=nine.facing=dir*Math.PI/2;
+  nine.vx=6*dir;
+  const release=()=>centralRelease(mid,[mid,nine],[cover,keeper],mid.x,.6,.2);
+  const ball=release()!;
+  expect(ball.runner).toBe(nine);
+  expect(ball.x*dir).toBeGreaterThan(36);
+  expect(ball.x*dir).toBeLessThan(cover.x*dir);
+  expect(Math.abs(ball.z)).toBeLessThan(7);
+  cover.x=31*dir;
+  expect(release()).toBeUndefined();
+  cover.x=41*dir;
+  keeper.x=ball.x+2*dir;
+  expect(release()).toBeUndefined();
+  keeper.x=50*dir;
+  const screen=player("screen",28*dir,1.5,80,"CB",other);
+  expect(centralRelease(mid,[mid,nine],[screen,cover,keeper],mid.x,.6,.2)).toBeUndefined();
+  nine.vx=0;
+  expect(release()).toBeUndefined();
+});
+
+it.each(["home","away"] as const)("weights a diagonal for a level %s runner but rejects a ball straight into feet",side=>{
+  const dir=side==="home"?1:-1, other=side==="home"?"away":"home";
+  const mid=player("mid",34*dir,11,88,"RW",side), nine=player("nine",34*dir,1,88,"ST",side);
+  const cover=player("cover",37*dir,-9,80,"RB",other), keeper=player("keeper",50*dir,0,80,"GK",other);
+  mid.facing=Math.atan2(5*dir,-10);
+  nine.facing=dir*Math.PI/2;
+  nine.vx=6*dir;
+  const release=()=>centralRelease(mid,[mid,nine],[cover,keeper],mid.x,.6,.2);
+  const aim=release()!;
+  expect(aim.runner).toBe(nine);
+  expect(aim.x*dir).toBeGreaterThan(37);
+  expect(Math.abs(aim.z)).toBeLessThan(7);
+  mid.z=2;
+  expect(release()).toBeUndefined();
+});
+
+it.each(["home","away"] as const)("avoids a long %s reset near goal but preserves a short square ball and pull-back",side=>{
+  const dir=side==="home"?1:-1;
+  const p=player("wing",46*dir,10,85,"RW",side);
+  expect(deepReset(p,{x:30*dir,z:-8})).toBe(true);
+  expect(deepReset(p,{x:39*dir,z:1})).toBe(false);
+  expect(deepReset(p,{x:46*dir,z:-3})).toBe(false);
 });

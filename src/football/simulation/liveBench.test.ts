@@ -3937,6 +3937,31 @@ describe("watching a live fixture", () => {
     } finally { m.dispose(); }
   }));
 
+  it.each(["home","away"] as const)("chooses a %s tap-in across a near-post keeper, never the deep return",async side=>{
+    const m=await watchFixture();
+    try {
+      m.startPlay();
+      m.autoplay=true;
+      m.state=FootballState.AUTOPLAY;
+      m["clearOwner"]();
+      const p=m[side].players.find(q=>q.slot.includes("ST"))!;
+      const [runner,deep]=m[side].players.filter(q=>q!==p && !q.isGK);
+      const k=m[side==="home"?"away":"home"].gk();
+      const dir=p.attackSign, goal=p.oppGoalX();
+      for(const q of m.allPlayers()) Object.assign(q,{x:0,z:22,vx:0,vz:0});
+      Object.assign(p,{x:goal-9*dir,z:6,facing:Math.PI,firstTouchTimer:0});
+      Object.assign(runner,{x:p.x,z:-4});
+      Object.assign(deep,{x:p.x-13*dir,z:0});
+      Object.assign(k,{x:goal-2.4*dir,z:2.5});
+      m.ball.reset(p.x+.4*dir,p.z);
+      m.possessing=p;
+      m.possessionTime=1;
+      m["thinkAttack"](p,.4);
+      expect(m.passTargetId).toBe(runner.id);
+      expect(m.stats.shortPasses).toBe(1);
+    } finally { m.dispose(); }
+  });
+
   it("squares a breakaway for a tap-in once the keeper commits", async () => {
     const m = await watchFixture();
     try {
