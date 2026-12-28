@@ -111,7 +111,10 @@ export function breakaway(p: Player, opponents: Player[], age: number) {
   const carry = depth > range && gap > cushion &&
     (!exposed || depth > 20) && (depth > 18 || age < 4.4);
   // Only invite a square pass once the keeper has actually closed this angle.
-  const committed = !exposed && depth - gap > 2.5 && gap-rush*.25 < 5.5 &&
+  // A keeper shading the near post can leave an open net across goal
+  // even before rushing out. The receiver still has to beat the keeper.
+  const coversNearPost=Math.abs(p.z)>3.5 && keeper.z*p.z>0 && Math.abs(keeper.z)>1.2;
+  const committed = !exposed && ((depth-gap>2.5 && gap-rush*.25<5.5) || coversNearPost) &&
     depth < 14 && age > .78 - .4 * stat01(p.attrs.vision);
   return { carry, committed, keeper };
 }

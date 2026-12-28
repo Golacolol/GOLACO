@@ -1,9 +1,9 @@
 import { CoopPair } from "./controls/CoopPair";
 import { opposite, type LocalOptions } from "./controls/LocalPlayers";
-import { bylineTarget, penetrationTarget, flightContact, redirectChance, redirectPace, redirectReach } from "./ai/ChanceCreation";
+import { bylineTarget, centralRelease, penetrationTarget, flightContact, redirectChance, redirectPace, redirectReach } from "./ai/ChanceCreation";
 import { placedCurl, driveWindow, shootingWindow, finishHeight, finishChoice, finishingPoise, reboundFinish, sellFinish } from "./ai/Finishing";
 import { matchdaySquad } from "../data/MatchdaySquads";
-import { flankOutlet, wideCarry, wideRelease, crossingWindow, takeOn, wingExit, wingZone } from "./ai/WingPlay";
+import { centralCutback, deepReset, flankOutlet, wideCarry, wideRelease, crossingWindow, takeOn, wingExit, wingZone } from "./ai/WingPlay";
 import { diagonalAim, switchOption } from "./ai/SwitchPlay";
 import { buildUpDelay, centralMidfielder, midfieldDwell } from "./ai/Midfield";
 import { pressExit } from "./ai/BuildUp";
@@ -95,7 +95,7 @@ import {
   type SetPieceContext,
   type SetPieceKind,
 } from "./ai/SetPieceAI";
-import { Ball, recordTouch } from "./ball/Ball";
+import { Ball, recordRestartTouch } from "./ball/Ball";
 import { clampBallSoft, motionCopy, headerKick, hitGoalFrame, inGoal, kickBall, outOfPitch, stepBall, stepScoredBall, shapeFlight } from "./ball/BallPhysics";
 import {
   aiAftertouchStrengthMul,
@@ -3806,7 +3806,12 @@ export class Match {
         passer.runTargetX = goalX - attackDir;
         passer.runTargetZ = 0;
       }
-      if (duel.carry) return;
+      // Keep carrying unless a real tap-in is available. A keeper
+      // drifting towards the near post alone must not force an early shot.
+      if (duel.carry && !(duel.committed && this.teamOf(passer).players.some(q=>
+          q!==passer && !q.isGK && !q.sentOff && !q.prone && !q.sliding &&
+          offsideDepthM(q,this.ball.x,this.opponentsOf(passer))<=1e-6 &&
+          tapInAvailable(passer,boxMeeting(passer,q,false),duel.keeper)))) return;
     }
     // Look upfield while settling a midfield pass. Use the first few
     // strides to take free ground even when planning a lateral release.
@@ -3826,6 +3831,42 @@ export class Match {
         passer.runTargetX = passer.x + forward;
         passer.runTargetZ = passer.z + offset;
         break;
+      }
+    }
+    // An onside diagonal can close between regular decision beats.
+    // The passer must have scanned, settled and seen a clear route.
+    if (!duel && !readyShot && this.ball.y<.7 && !gkCloseEarly &&
+        (this.state===FootballState.AUTOPLAY || this.state===FootballState.PLAYING) &&
+        decision.action!=="SHOT" && decision.action!=="CROSS" &&
+        !(play?.receiver===passer && decision.passTarget===play.runner)) {
+      const release=centralRelease(passer,this.teamOf(passer).players,this.opponentsOf(passer),
+        this.ball.x,this.possessionTime,this.pressure);
+      if (release) {
+        const kick=new InputIntent();
+        kick.through=true;
+        kick.passHold=idealPassHold01("through",passer.distTo(release.x,release.z),
+          {pressure:this.pressure,composure:passer.attrs.composure});
+        this.aiAct=0;
+        this.lastDecision={...decision,action:"THROUGH",passTarget:release.runner,passType:"through"};
+        this.executePass(passer,release.runner,kick,"through",normalize2(release.x-passer.x,release.z-passer.z),release);
+        return;
+      }
+    }
+    // Protect the through-ball scan above and established finishing windows.
+    if (!duel && !readyShot && !gkCloseEarly && goalDepth<15 && Math.abs(passer.z)>=8 &&
+        this.ball.y<.65 && decision.action!=="THROUGH" && decision.action!=="SHOT" &&
+        play?.receiver!==passer && (this.state===FootballState.AUTOPLAY || this.state===FootballState.PLAYING)) {
+      const runner=centralCutback(passer,this.teamOf(passer).players,this.opponentsOf(passer),
+        this.passForbidIds(passer),this.possessionTime,this.pressure);
+      if (runner) {
+        const meet=boxMeeting(passer,runner,false);
+        const kick=new InputIntent();
+        kick.passHold=idealPassHold01("short",passer.distTo(meet.x,meet.z),
+          {pressure:this.pressure,composure:passer.attrs.composure});
+        this.aiAct=0;
+        this.lastDecision={...decision,action:"PASS",passTarget:runner,passType:"short"};
+        this.executePass(passer,runner,kick,"short",normalize2(meet.x-passer.x,meet.z-passer.z));
+        return;
       }
     }
     this.aiAct += dt;
@@ -4175,6 +4216,14 @@ export class Match {
         boxPass=true;
       }
     }
+    // A late fallback can still select a deep return after the first scan.
+    // Reconsider the carry, direct shot or a short square ball first.
+    if (passTarget && (action==="PASS" || action==="CROSS" || action==="LONG_PASS") &&
+        (passer.x-passTarget.x)*attackDir>4 && deepReset(passer,boxMeeting(passer,passTarget,action==="CROSS")) &&
+        (clearChance.laneClear || openRun || boxMustFinish)) {
+      action=openRun && !boxMustFinish && !gkClose ? "RUN" : "SHOT";
+      passTarget=null;
+    }
     const shooting = action === "SHOT" || action === "LONG_SHOT";
     const wideDelivery = !duel && (shooting || action === "CROSS" || boxMustFinish) &&
       goalDepth < 17 && Math.abs(passer.z) > 7 && Math.abs(passer.z) < 23;
@@ -4182,7 +4231,9 @@ export class Match {
       (!clearChance.laneClear || distGoal > 18);
     // A striker can still square the ball after the box shot deadline.
     // Compare actual shooting lanes, including when the keeper commits.
-    const square = duel ? duel.committed && visible === undefined :
+    // From an angle, compare a genuine open-net pass even when a sliver
+    // of the far post is visible. Preserve a clear central finish.
+    const square = duel ? duel.committed && (visible === undefined || Math.abs(passer.z)>5) :
       (isStriker(passer) || (shooting && inBox && !clearChance.laneClear && visible===undefined)) && !wideDelivery && distGoal<23 && distGoal>4 &&
       this.possessionTime > .38-.22*stat01(passer.attrs.vision) &&
       (!clearChance.laneClear || gkClose || Math.abs(passer.z)>3 || this.pressure>.48);
@@ -4199,6 +4250,7 @@ export class Match {
           if (!wideDelivery && !square) return {p, score:-p.distTo(goalX,0),
             lane:passingLaneQuality(passer,p.x,p.z,opponents), space:Infinity};
           const {meet,score,space}=boxTargetScore(passer,p,opponents,false);
+          if (deepReset(passer,meet)) return {p,score:0,lane:0,space};
           const lane=passingLaneQuality(passer,meet.x,meet.z,opponents,meet.time);
           if (square) {
             const chance=clearChanceOpportunity(p,opponents);
@@ -4335,7 +4387,7 @@ export class Match {
       const settle=inBox && action==="SHOT" ? .18*(1-aiAim.bodyAlignment)+
         .12*(.7-stat01(passer.attrs.composure))+.08*passer.stumbleWeight : 0;
       if (!takeOpening && this.possessionTime < minShotHold+settle && !boxMustFinish && !mustTakeChance) {
-        if (passTarget && decision.scores.passScore >= 0.28) action = "PASS";
+        if (passTarget && decision.scores.passScore >= 0.28 && !deepReset(passer,passTarget)) action = "PASS";
         else {
           action = decision.scores.runScore >= 0.1 ? "RUN" : "HOLD";
           return;
@@ -4731,7 +4783,7 @@ export class Match {
     return { x: attack, z: 0 };
   }
 
-  private executePass(passer: Player, target: Player | null, intent: InputIntent, passType: PassType, dir: { x: number; z: number }): void {
+  private executePass(passer: Player, target: Player | null, intent: InputIntent, passType: PassType, dir: { x: number; z: number }, planned?: {x:number;z:number}): void {
     const openingKick = this.state === FootballState.KICK_OFF;
     if (target?.isGK && !passer.isGK && intent.quickPass !== -1) target = null;
     const hold01 = clamp(holdPowerCurve(intent.passHold, 1.1), 0.12, 1);
@@ -4817,9 +4869,10 @@ export class Match {
     }
     if ((delivery === "through" || delivery === "chip") && target) {
       const extraLead = !this.autoplay && passer === this.controlled ? throughLead(intent) : 0;
-      const space = throughBallAim(passer, target, this.opponentsOf(passer), extraLead);
+      const space = planned ?? throughBallAim(passer, target, this.opponentsOf(passer), extraLead);
       destX = space.x;
       destZ = space.z;
+      if (planned) distance=passer.distTo(destX,destZ);
     }
     if (meeting) {
       destX=meeting.x;
@@ -5582,7 +5635,7 @@ export class Match {
       this.toast("TACKLE");
       return;
     }
-    if (outcome === "KNOCKED_LOOSE" || outcome === "DEFLECTION") recordTouch(this.ball,defender);
+    if (outcome === "KNOCKED_LOOSE" || outcome === "DEFLECTION") recordRestartTouch(this.ball,defender);
     if (outcome === "KNOCKED_LOOSE") {
       this.stats.successfulTackles += 1;
       this.figures[defender.side].tackles++;
@@ -6397,10 +6450,10 @@ export class Match {
       if (outOfPitch(this.ball)) this.spotResetT = Math.max(this.spotResetT, 0.85);
       return;
     }
-    if (this.indirectTaker && this.ball.lastTouchId !== this.indirectTaker) this.indirectTaker = null;
+    if (this.indirectTaker && this.ball.restartTouchId !== this.indirectTaker) this.indirectTaker = null;
     if (this.indirectTaker && (inGoal(this.ball,"away") || inGoal(this.ball,"home"))) {
       const exit = this.ball.x > 0 ? "away-line" : "home-line";
-      this.beginRestart(planRestart(exit, this.ball.lastTouchSide, this.ball.x, this.ball.z, this.endsFlipped));
+      this.beginRestart(planRestart(exit, this.ball.restartSide, this.ball.x, this.ball.z, this.endsFlipped));
       return;
     }
     if (inGoal(this.ball, "away")) {
@@ -6420,7 +6473,7 @@ export class Match {
     // A dead ball ends the final attack. Leave it out for the whistle
     // rather than starting a throw-in or goal-kick retrieval sequence.
     if (this.clock.halfTimeDue || this.clock.fullTime) return;
-    this.beginRestart(planRestart(out, this.ball.lastTouchSide, this.ball.x, this.ball.z, this.endsFlipped));
+    this.beginRestart(planRestart(out, this.ball.restartSide, this.ball.x, this.ball.z, this.endsFlipped));
   }
 
   private beginRestart(plan: RestartPlan): void {
@@ -6449,7 +6502,7 @@ export class Match {
     this.restartSpot = { x: plan.ballX, z: plan.ballZ };
     this.ballState = "restart";
 
-    if (plan.type === "CORNER" && this.ball.parriedBy === this.ball.lastTouchId) {
+    if (plan.type === "CORNER" && this.ball.parriedBy === this.ball.restartTouchId) {
       const defence = plan.takingSide === "home" ? this.away : this.home;
       const keeper = defence.gk();
       if (keeper.id === this.ball.parriedBy) {

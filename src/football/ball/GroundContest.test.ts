@@ -338,7 +338,7 @@ it.each([-1,1])("uses the reachable boot and recovers faster with better techniq
     const p=make("d","home",0,0,{balance:rating,tackling:rating,reactions:rating,agility:rating});
     p.facing=0;
     expect(tryDefenderDisturbance(ball,carrier,[p],1,()=>0)).not.toBe("none");
-    expect(ball).toMatchObject({lastTouchId:p.id,lastTouchSide:p.side});
+    expect(ball).toMatchObject({restartTouchId:p.id,restartSide:p.side,lastTouchId:null,lastTouchSide:null});
     expect(p.kickSwingRight).toBe(side>0);
     expect(p.pokeAcross).toBeCloseTo(side*.3);
     return p.pokeTimer;
@@ -371,10 +371,13 @@ describe("close dribbling",()=>{
     p.ballControlLockout=.2;
     const opts={dt:1/60,pressure:0,rng:()=>.5};
     stepDribble(b,p,opts);
-    expect(b).toMatchObject({lastTouchSide:"away",lastTouchId:"defender"});
+    expect(b).toMatchObject({restartSide:"away",lastTouchSide:"away",lastTouchId:"defender"});
     p.ballControlLockout=0;
     stepDribble(b,p,opts);
-    expect(b).toMatchObject({lastTouchSide:p.side,lastTouchId:p.id});
+    expect(b).toMatchObject({restartTouchId:p.id,restartSide:p.side,lastTouchSide:"away",lastTouchId:"defender"});
+    // Even a pass by the previous side supersedes the intervening poke.
+    b.lastTouchSide="away";
+    expect(b.restartSide).toBe("away");
   });
   it("lets the ball keep its line between contacts even when the hips turn",()=>{
     const {p,b}=carrier();

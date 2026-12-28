@@ -1,3 +1,5 @@
+import { offsideLineX } from "../rules/Offside";
+import { HALF_LENGTH } from "../constants";
 import { clamp, stat01 } from "../../core/math";
 import type { Player } from "../players/Player";
 import type { Ball } from "../ball/Ball";
@@ -99,4 +101,46 @@ export function bylineTarget(p:Player,team:Player[],them:Player[],age:number,pre
       them.some(d=>!d.sentOff && !d.prone && (d.x-p.x)*dir>0 && (d.x-p.x)*dir<6 &&
         Math.abs(d.z+.32*d.vz-p.z)<3.4)) return;
   return {x,z};
+}
+
+/** Play a runner into a central pocket. A deep covering full-back can
+ * keep the run legal even when the pass need not beat that player. */
+export function centralRelease(p:Player, team:Player[], rivals:Player[], ballX:number, age:number, pressure:number) {
+  const dir=p.attackSign, depth=p.x*dir;
+  const read=stat01(.6*p.attrs.vision+.4*p.attrs.passing);
+  if(depth<12 || depth>38 || Math.abs(p.z)>20 || p.isGK || p.bodyTouch || p.stumble ||
+      p.firstTouchTimer>.09 || p.kickTimer || p.skillMove || pressure>.6 || age<.46-.32*read) return;
+  const limit=Math.max(ballX*dir,offsideLineX(rivals,dir)*dir);
+  let best=-Infinity, choice;
+  for(const q of team) {
+    const start=q.x*dir, speed=q.vx*dir;
+    if(q===p || q.sentOff || q.isGK || q.prone || q.sliding || q.getUpTimer || q.slideRecoverTimer ||
+        q.stumble || q.energy.value<.2 || start>limit+1e-6 || start<27 || start-depth< -3 ||
+        Math.abs(q.z)>10 || speed<1.5 || p.distTo(q.x,q.z)>25) continue;
+    // A level runner can cross the line while a diagonal is travelling.
+    // Require separation so a near-side teammate cannot take it to feet.
+    if(start-depth<3 && (Math.abs(q.z-p.z)<4 || speed<3)) continue;
+    // A trailing midfielder needs a longer diagonal and enough closing
+    // speed to overtake the carrier before the pass arrives.
+    if(start<depth-1 && (speed<4.5 || speed-p.vx*dir<1 || Math.abs(q.z-p.z)<7)) continue;
+    // Project the receiver for the travel time of a ground through pass.
+    const time=clamp(.22+p.distTo(q.x+dir*speed*.8,q.z)/15,.48,1.55);
+    const lead=Math.min(10,(speed+Math.max(0,7-speed)*.6*stat01(q.attrs.acceleration??q.attrs.pace))*time);
+    const x=dir*Math.min(HALF_LENGTH-8,start+lead);
+    if(x*dir<HALF_LENGTH-15 || x*dir-depth<3 || x*dir-start<1.8) continue;
+    // Close a diagonal towards goal if the runner can still reach it.
+    const path=q.z+q.vz*time*.75;
+    for(const shift of [0,-1.6,1.6,-Math.sign(path)*3]) {
+      const z=path+shift;
+      if(Math.abs(z)>7 || Math.abs(z-q.z)>time*4 || q.distTo(x,z)>time*7.8) continue;
+      const facing=bodyAlignment(p.facing,x-p.x,z-p.z);
+      if(facing<.72-.18*read || bodyAlignment(q.facing,x-q.x,z-q.z)<.5) continue;
+      const lane=passingLaneQuality(p,x,z,rivals,Math.min(.75,time));
+      if(lane<.68-.16*read || rivals.some(o=>!o.sentOff &&
+          Math.hypot(x-o.x-o.vx*.5,z-o.z-o.vz*.5)<(o.isGK ? 4.5+.65*time : 2.2))) continue;
+      const score=lane+.5*facing-.055*Math.abs(z)-.1*Math.abs(shift)+.05*speed;
+      if(score>best) { best=score; choice={runner:q,x,z}; }
+    }
+  }
+  return choice;
 }
