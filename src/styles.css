@@ -523,7 +523,8 @@ html, body, #app { margin: 0; height: 100%; overflow: hidden; background: #04110
   max-width: 100%;
   min-width: 0;
   min-height: 0;
-  flex: 1 1 auto;
+  /* Let the ticker take spare height below the final fixture margin. */
+  flex: 0 1 auto;
   /* Main screen: both columns must fit — no bottom / side scrollbars. */
   overflow: hidden;
   box-sizing: border-box;
@@ -1307,8 +1308,8 @@ html.club-name-glow-off .club-line {
   grid-template-columns: auto auto minmax(0,1fr) auto;
   width: 100%;
   align-items: center;
-  flex: 0 0 auto;
-  margin-top: 10px;
+  flex: 1 0 auto;
+  margin: 0;
   color: var(--paper);
   font-size: 13px;
   font-weight: 600;
@@ -6625,10 +6626,15 @@ table .portrait { width: 36px; height: 36px; margin: 0; }
     white-space: nowrap;
     text-overflow: ellipsis;
   }
+  .menu-screen .menu-hero {
+    --panel-gap: clamp(2px, 1dvh, 5px);
+    row-gap: var(--panel-gap);
+  }
   .menu-screen .menu-hero-stack {
+    flex: 1 1 auto;
     display: grid;
     grid-template-rows: auto auto repeat(4, minmax(0, 1fr));
-    row-gap: clamp(2px, 1dvh, 5px);
+    row-gap: var(--panel-gap);
     --menu-space: 0px;
   }
   .menu-screen .menu-hero-stack > .menu-fixture {
@@ -6638,8 +6644,8 @@ table .portrait { width: 36px; height: 36px; margin: 0; }
     margin: 0;
   }
   .menu-screen .menu-hero .sim-timer {
+    flex: 0 0 auto;
     align-self: center;
-    margin-top: 3px;
     padding-block: 2px;
     max-width: 100%;
   }
