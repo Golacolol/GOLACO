@@ -3,7 +3,7 @@ import { farSideOffer } from "./SwitchPlay";
 import { midfieldPocket } from "./Midfield";
 import { buildUpShape, openBody } from "./BuildUp";
 import { organiseLine } from "./BackLine";
-import { boxApproach, centralSupport } from "./BoxMovement";
+import { boxApproach, centralSupport, secondWave } from "./BoxMovement";
 import { pressingArc, recoveryLane, regainOutletRun, transitionRead, turnoverPress } from "./Transition";
 import { readDummy } from "../players/SkillMove";
 import { watchBall } from "../players/DefensiveFootwork";
@@ -516,6 +516,9 @@ export function updateTeamAI(
     .sort((a,b)=>a.distTo(39*attackSign,0)-b.distTo(39*attackSign,0))[0] : undefined;
   const centreRunner=wideAttack ? runners.find(q=>q!==nearRunner && q!==farRunner && q!==trailer &&
     classifyFootballRole(q)==="CF") : undefined;
+  const wave=openPlay && onBall && onBall.x*attackSign>37 && !inFlightAttack
+    ? secondWave(onBall,us.filter(q=>canCover(q) && q!==leadingRunner && q!==nearRunner && q!==farRunner &&
+        ["CM","AM"].includes(classifyFootballRole(q))),us,them,legalDepth) : undefined;
   for (const p of us) {
     if (skipIds.has(p.id) || p.celebrating || p.sentOff || p.sliding || p.slideRecoverTimer > 0) continue;
     if (p.isGK) {
@@ -1127,6 +1130,11 @@ export function updateTeamAI(
         boxLane=true;
         boxRun=support.burst;
       }
+    }
+    if (wave?.runner===p && !breakForward && !thirdRun) {
+      target={x:wave.x,z:wave.z};
+      boxLane=true;
+      boxRun=true;
     }
     if (p===arriving && intended && !breakForward && !thirdRun) {
       const read=stat01(p.attrs.attackingAwareness??p.attrs.vision);

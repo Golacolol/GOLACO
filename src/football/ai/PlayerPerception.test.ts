@@ -8,7 +8,7 @@ import { centralCutback, deepReset, flankOutlet, wideCarry, wideRelease, crossin
 import { diagonalAim, farSideOffer, switchOption } from "./SwitchPlay";
 import { buildUpDelay, midfieldPocket, midfieldDwell, playmaker } from "./Midfield";
 import { receiveStance } from "./ReceiveModel";
-import { centralSupport, boxApproach, boxTargetScore, crossDelivery } from "./BoxMovement";
+import { secondWave, centralSupport, boxApproach, boxTargetScore, crossDelivery } from "./BoxMovement";
 import { passingLaneQuality } from "./PassingAI";
 import { aerialDeliveryVector, passKickVector } from "../ball/PassModel";
 import { kickBall, shapeFlight, stepBall } from "../ball/BallPhysics";
@@ -1432,4 +1432,20 @@ it.each(["home","away"] as const)("spots a central %s cutback but respects a clo
   k.x=51*dir;
   q.x=34*dir;
   expect(pass()).toBeUndefined();
+});
+
+it.each(["home","away"] as const)("sends one fresh %s midfielder to a free pocket behind the carrier",side=>{
+  const dir=side==="home"?1:-1, other=side==="home"?"away":"home";
+  const p=player("wing",44*dir,11*dir,90,"RW",side), q=player("eight",33*dir,0,86,"CM",side);
+  const cb=player("marker",40*dir,0,80,"CB",other), cf=player("nine",41*dir,3*dir,80,"ST",side);
+  const wave=()=>secondWave(p,[q],[p,q,cf],[cb],44);
+  expect(wave()?.runner).toBe(q);
+  expect(wave()!.x*dir).toBeGreaterThan(36);
+  expect(wave()!.x*dir).toBeLessThan(44);
+  expect(wave()!.z*dir).toBe(-3);
+  q.giveAndGoTimer=.5;
+  expect(wave()).toBeUndefined();
+  q.giveAndGoTimer=0;
+  q.energy.value=.2;
+  expect(wave()).toBeUndefined();
 });

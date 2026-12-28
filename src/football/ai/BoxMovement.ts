@@ -208,3 +208,33 @@ export function centralSupport(p:Player,carrier:Player,side:number,late:boolean,
   return {x,z,weight:ready,burst:ready>.48-.16*drive && p.energy.value>.3 &&
     (x-p.x)*dir>(trackingBall ? 1 : 3) && (carrier.vx*dir>1 || depth>31 || (depth>23 && catchUp>.45))};
 }
+
+/** Find a reachable second run once the carrier has entered the box.
+ * Leave the centre forward and the holding players in their own lanes. */
+export function secondWave(carrier:Player, options:Player[], team:Player[], rivals:Player[], line:number) {
+  const dir=carrier.attackSign;
+  const depth=carrier.x*dir;
+  if(depth<HALF_LENGTH-16.5 || Math.abs(carrier.z)>20 || carrier.isGK) return;
+  const x=dir*Math.min(line-1,depth-2.6,40.5);
+  if(x*dir<HALF_LENGTH-16 || team.some(q=>q!==carrier && !q.sentOff && !q.isGK &&
+      Math.abs(q.z)<2 && q.x*dir>=HALF_LENGTH-16.5 && q.x*dir<=x*dir+1)) return;
+  const side=Math.sign(carrier.z || carrier.vz || 1);
+  let best=-Infinity, choice;
+  for(const q of options) {
+    if(q===carrier || q.energy.value<.32 || q.giveAndGoTimer || q.stumble || q.x*dir>=x*dir ||
+        q.x*dir<25 || q.vx*dir< -1) continue;
+    const read=awareness(q);
+    for(const z of [-3*side,0,3*side]) {
+      const distance=q.distTo(x,z);
+      if(distance>10+4*read || carrier.distTo(x,z)<4 ||
+          team.some(p=>p!==q && p!==carrier && !p.sentOff && p.distTo(x,z)<3.4)) continue;
+      let space=5;
+      for(const o of rivals) if(!o.sentOff)
+        space=Math.min(space,Math.hypot(x-o.x-o.vx*.45,z-o.z-o.vz*.45));
+      if(space<1.8) continue;
+      const score=space+read-.25*distance-.12*Math.abs(z);
+      if(score>best) { best=score; choice={runner:q,x,z}; }
+    }
+  }
+  return choice;
+}
