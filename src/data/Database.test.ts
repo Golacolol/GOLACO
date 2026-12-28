@@ -117,3 +117,21 @@ it("loads the Mansfield XI, captain and seven named subs over the old Plymouth d
   expect(new Set(squad.map(p=>p.shirtNumber)).size).toBe(33);
   expect(squad[0].player.appearance?.fullName).toBe("Murphy Cooper");
 });
+
+it("refreshes the old Liverpool XI, preserves custom tactics and reloads team specialists", async () => {
+  const save = new SaveManager(true);
+  const id = "liverpool_current";
+  const original = await GameDatabase.load(save);
+  const squad = original.getSquad(id);
+  const player = (number: number) => squad.find(s => s.shirtNumber === number)!.player.id;
+  const slots = ["GK","RB","RCB","LCB","LB","RCM","CM","LCM","RW","ST","LW"];
+  const starters = [1,4,5,6,33,7,8,10,9,29,18].map((n, i) => ({ playerId: player(n), slot: slots[i] }));
+  save.data.teamTactics[id] = { selection: "4-3-3", formation: "4-3-3", starters };
+  save.data.setPiecesByTeam = { [id]: { penalty: player(9), freeKick: player(8) } };
+  const fresh = await GameDatabase.load(save);
+  expect(fresh.getLineup(undefined, id).formation).toBe("4-2-3-1");
+  expect(fresh.setPiecesByTeam[id]).toEqual({ penalty: player(9), freeKick: player(8) });
+  save.data.teamTactics[id] = { selection: "USER", formation: "4-3-3", starters };
+  const custom = await GameDatabase.load(save);
+  expect(custom.getLineup(undefined, id).starters).toEqual(starters);
+});

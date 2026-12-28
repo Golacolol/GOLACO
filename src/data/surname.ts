@@ -3,6 +3,7 @@
  * ("van der Sar", "Del Piero", "de Boer", "Di Livio", …).
  */
 const SURNAME_PARTICLES = new Set([
+  "mac",
   "van",
   "von",
   "der",
@@ -61,11 +62,11 @@ export function surnameTokens(tokens: string[]): string {
 }
 
 // Older database snapshots shortened e.g. "Marco van Basten" to "Basten".
-// Only repair suffixes of a Dutch surname, preserving unrelated nicknames.
-export function restoreDutchName(name:string, display:string) {
+// Only repair known compound surname suffixes, preserving unrelated nicknames.
+export function restoreCompoundSurname(name:string, display:string) {
   const parts=name.trim().split(/\s+/);
   const surname=surnameTokens(parts);
-  if (!/^(van|de|den|der|ten|ter) /i.test(surname)) return display;
+  if (!/^(mac|van|de|den|der|ten|ter) /i.test(surname)) return display;
   const shortened=display.replace(/^[A-Z]\.\s*/i,"").toLowerCase();
   return surname.toLowerCase().endsWith(" "+shortened) ? surname : display;
 }

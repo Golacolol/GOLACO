@@ -2,7 +2,7 @@
 import { expect,it,vi } from "vitest";
 import { GameDatabase } from "../core/Database";
 import { SaveManager } from "../core/SaveManager";
-import { restoreDutchName } from "../data/surname";
+import { restoreCompoundSurname } from "../data/surname";
 import { kitSurnameFromName } from "./Portrait";
 import { lookStatus,startStudio } from "./AppearanceStudio";
 import { sampledTone,studioPhoto } from "./StudioPhoto";
@@ -33,14 +33,18 @@ it("checks every squad and reports remaining look coverage",async()=>{
 });
 
 it("restores missing prefixes without replacing unrelated shirt names",async()=>{
-  expect(restoreDutchName("Edwin van der Sar","Sar")).toBe("van der Sar");
-  expect(restoreDutchName("Virgil van Dijk","Virgil")).toBe("Virgil");
+  expect(restoreCompoundSurname("Edwin van der Sar","Sar")).toBe("van der Sar");
+  expect(restoreCompoundSurname("Virgil van Dijk","Virgil")).toBe("Virgil");
   expect(kitSurnameFromName("John van 't Schip")).toBe("VAN 'T SCHIP");
   const save=new SaveManager(true);
   const original=await GameDatabase.load(save);
   const marco=original.getSquad("classic_milan_1988_89").find(s=>s.player.name==="Marco van Basten")!.player;
-  save.data.players=[{...marco,displayName:"Basten",appearance:{...marco.appearance,skinTone:.5}}];
+  const alexis=original.getSquad("liverpool_current").find(s=>s.player.name==="Alexis Mac Allister")!.player;
+  expect(kitSurnameFromName(alexis.displayName)).toBe("MAC ALLISTER");
+  expect(restoreCompoundSurname(alexis.name,"Alexis")).toBe("Alexis");
+  save.data.players=[{...alexis,displayName:"A. Allister"},{...marco,displayName:"Basten",appearance:{...marco.appearance,skinTone:.5}}];
   const db=await GameDatabase.load(save);
+  expect(db.getPlayer(alexis.id).displayName).toBe("Mac Allister");
   const restored=db.players.get(marco.id)!;
   expect(kitSurnameFromName(restored.displayName)).toBe("VAN BASTEN");
   expect(restored.appearance?.skinTone).toBe(.91);

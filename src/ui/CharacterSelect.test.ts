@@ -733,6 +733,7 @@ describe("character select", () => {
       makePlayer("bcm", "B. Mid", "CM", 15),
       makePlayer("bgk", "B. Keeper", "GK", 13),
       makePlayer("bcb", "B. Centre", "CB", 19),
+      makePlayer("bgk2", "C. Keeper", "GK", 12),
     ];
     view.setSquad("Argyle Fans", starters, "#007A3D", {
       formation: "4-4-2",
@@ -741,7 +742,7 @@ describe("character select", () => {
     });
     view.render();
     const benchNums = [...view.root.querySelectorAll(".bench-card .kit-marker-num")].map((el) => el.textContent);
-    expect(benchNums).toEqual(["13.", "15.", "19.", "32."]);
+    expect(benchNums).toEqual(["13.", "15.", "19.", "32.", "12."]);
   });
 
   it("omits pitch/bench name tooltips unless info overlays are on", () => {
@@ -1100,6 +1101,9 @@ describe("kitSurnameFromName", () => {
   it("keeps compound surnames with particles", () => {
     expect(kitSurnameFromName("van der Sar")).toBe("VAN DER SAR");
     expect(kitSurnameFromName("Edwin van der Sar")).toBe("VAN DER SAR");
+    expect(kitSurnameFromName("Alexis Mac Allister")).toBe("MAC ALLISTER");
+    expect(kitCaptionSurname("A. Mac Allister")).toBe("MAC ALLISTER");
+    expect(kitInitialSurnameLabel("A. Mac Allister", "Alexis Mac Allister")).toBe("A. MAC ALLISTER");
     expect(kitSurnameFromName("Del Piero")).toBe("DEL PIERO");
     expect(kitSurnameFromName("Alessandro Del Piero")).toBe("DEL PIERO");
     expect(kitSurnameFromName("F. de Boer")).toBe("DE BOER");
@@ -1363,4 +1367,28 @@ it("persists captain overrides across reloads and clears them on reset", () => {
   } finally {
     vi.unstubAllGlobals();
   }
+});
+
+it("assigns and clears P and F independently by club without moving the selected counter", () => {
+  const view = new CharacterSelect(document.createElement("div"));
+  const open = (id: string) => {
+    view.setSquad("Club", squad(), "#007A3D", { team: { id }, starterSlots: ["GK", "CAM", "ST"] });
+    view.setControlMode("TEAM");
+    view.selectPlayerId("p2");
+    view.render();
+  };
+  open("first");
+  const click = (key: string) => view.root.querySelector<HTMLButtonElement>(`[data-set-piece="${key}"]`)!.click();
+  const before = view.getEditedLineup();
+  expect(view.root.querySelector("[data-char=captain] + [data-set-piece=penalty] + [data-set-piece=freeKick]")).toBeTruthy();
+  click("penalty");
+  click("freeKick");
+  expect(view.root.querySelector(".pitch-token[data-duties=PF]")?.getAttribute("data-id")).toBe("p2");
+  expect(view.getEditedLineup()).toEqual(before);
+  open("second");
+  expect(view.root.querySelector("[data-set-piece=penalty]")?.getAttribute("aria-pressed")).toBe("false");
+  click("freeKick");
+  open("first");
+  click("freeKick");
+  expect(view.setPiecesByTeam).toEqual({ first: { penalty: "p2" }, second: { freeKick: "p2" } });
 });

@@ -1,3 +1,4 @@
+import { refreshedEnglishClub, refreshSavedXI } from "../data/refreshSavedXI";
 import { calibrateLeagueOne, restoreUneditedSkills } from "../data/LeagueOneRatings";
 import { shortEraName } from "../data/classicTeams/era";
 import { weatherAllowedAt } from "../football/environment/Environment";
@@ -12,7 +13,7 @@ import type {
   TeamRecord,
 } from "../data/schema";
 import { resolvePlayerRatings } from "../football/players/PlayerStats";
-import type { SaveManager } from "./SaveManager";
+import type { SaveManager, SetPieceChoices } from "./SaveManager";
 import { DEFAULT_TEAM_ID } from "../football/constants";
 import { applyMiTeamToDb } from "../football/miteam/MiTeam";
 import {
@@ -39,7 +40,7 @@ import { CLASSIC_TEAM_DEFINITIONS, buildClassicTeamArtifacts } from "../data/cla
 import { buildEnglishLeagueFixtures, nextFixtureForTeam, todayIso } from "../data/leagueSchedule";
 import { applyTacticsToLineup, type TeamTacticsSave } from "../football/teams/TeamTactics";
 import { loadAssetPackManifest, resolvePlayerPortraitUrl } from "../data/AssetPack";
-import { restoreDutchName } from "../data/surname";
+import { restoreCompoundSurname } from "../data/surname";
 import { seasonTeam, seasonPlayer, mergeSavedPlayer, mergeSavedTeam } from "../data/SeasonDetails";
 import playersData from "../../public/data/players.json";
 import teamsData from "../../public/data/teams.json";
@@ -59,6 +60,7 @@ export interface SquadPlayer {
 }
 
 export class GameDatabase {
+  setPiecesByTeam: SetPieceChoices = {};
   players = new Map<string, PlayerRecord>();
   teams = new Map<string, TeamRecord>();
   memberships: TeamMembership[] = [];
@@ -111,7 +113,7 @@ export class GameDatabase {
       if (entry) Object.assign(entry, {shirtNumber:saved.shirtNumber, shirtPrint:saved.shirtPrint});
     }
     for (const player of db.players.values()) {
-      player.displayName = restoreDutchName(player.name, player.displayName || player.name);
+      player.displayName = restoreCompoundSurname(player.name, player.displayName || player.name);
     }
     await db.applyAssetPack();
     for (const team of db.teams.values()) {
@@ -269,6 +271,7 @@ export class GameDatabase {
   }
 
   private applySave(save: SaveManager): void {
+    this.setPiecesByTeam = structuredClone(save.data.setPiecesByTeam ?? {});
     const originals = new Map((playersData as PlayerRecord[]).map(p => [p.id, p]));
     const clubs = new Map((teamsData as TeamRecord[]).map(t => [t.id, t]));
     for (const p of save.data.players as PlayerRecord[]) {
@@ -289,6 +292,7 @@ export class GameDatabase {
       const old = clubs.get(t.id);
       const current = this.teams.get(t.id);
       const merged = old && current ? mergeSavedTeam(old, current, t) : { ...current, ...t };
+      if (current && refreshedEnglishClub(t.id)) merged.defaultFormation = current.defaultFormation;
       // Older classic saves stored plain shirts. Preserve edited kits.
       const kit = t.defaultKit, original = current?.defaultKit;
       if (!old && t.id.startsWith("classic_") && original?.pattern && kit &&
@@ -302,6 +306,14 @@ export class GameDatabase {
       for (const raw of save.data.memberships as TeamMembership[]) {
         if (!raw?.playerId || !raw?.teamId) continue;
         const i = this.memberships.findIndex((m) => m.teamId === raw.teamId && m.playerId === raw.playerId);
+        if (refreshedEnglishClub(raw.teamId)) {
+          // Shirt edits survive a refresh. Do not reintroduce departed players or stale roles.
+          if (i >= 0) {
+            const current = this.memberships[i];
+            this.memberships[i] = { ...current, ...raw, squadRole: current.squadRole, captain: current.captain };
+          }
+          continue;
+        }
         if (raw.teamId === DEFAULT_TEAM_ID && raw.playerId.startsWith("player_arg_")) {
           // Old saves copied the entire squad, including departures and former shirt numbers.
           if (i < 0) continue;
@@ -335,6 +347,10 @@ export class GameDatabase {
         argyle.selection = argyle.formation = "3-4-1-2";
         argyle.starters = latest.starters.map(s => ({...s}));
       }
+    }
+    for (const [id, tactics] of Object.entries(save.data.teamTactics ?? {})) {
+      if (!refreshedEnglishClub(id) || !tactics?.starters?.length) continue;
+      refreshSavedXI(tactics, this.getLineup(undefined, id), new Set(this.membershipsForTeam(id).map(m => m.playerId)));
     }
     this.scrubStaleArgyleFansTactics(save);
     this.applyTeamTactics(save.data.teamTactics ?? {});

@@ -55,7 +55,7 @@
       "numberColor": "#FFFFFF"
     },
     "defaultStadiumId": "oakwell",
-    "defaultFormation": "4-4-2",
+    "defaultFormation": "4-2-3-1",
     "league": "LEAGUE_ONE",
     "awayKit": {
       "shirt": "#FFFFFF",
@@ -254,7 +254,7 @@
       "numberColor": "#111111"
     },
     "defaultStadiumId": "gtech_community_stadium",
-    "defaultFormation": "4-3-3",
+    "defaultFormation": "4-2-3-1",
     "league": "PREMIER_LEAGUE",
     "awayKit": {
       "shirt": "#FFB81C",
@@ -518,7 +518,7 @@
       "numberColor": "#111111"
     },
     "defaultStadiumId": "portman_road",
-    "defaultFormation": "4-2-3-1",
+    "defaultFormation": "4-3-3",
     "league": "PREMIER_LEAGUE",
     "awayKit": {
       "shirt": "#FFFFFF",
@@ -551,7 +551,7 @@
       "numberColor": "#111111"
     },
     "defaultStadiumId": "elland_road",
-    "defaultFormation": "4-2-3-1",
+    "defaultFormation": "3-4-2-1",
     "league": "PREMIER_LEAGUE",
     "awayKit": {
       "shirt": "#1D428A",
@@ -584,7 +584,7 @@
       "numberColor": "#111111"
     },
     "defaultStadiumId": "anfield",
-    "defaultFormation": "4-3-3",
+    "defaultFormation": "4-2-3-1",
     "league": "PREMIER_LEAGUE",
     "awayKit": {
       "shirt": "#FFFFFF",
@@ -617,7 +617,7 @@
       "numberColor": "#111111"
     },
     "defaultStadiumId": "etihad_stadium",
-    "defaultFormation": "4-3-3",
+    "defaultFormation": "4-2-3-1",
     "league": "PREMIER_LEAGUE",
     "awayKit": {
       "shirt": "#FFFFFF",
@@ -683,7 +683,7 @@
       "numberColor": "#111111"
     },
     "defaultStadiumId": "st_james_park",
-    "defaultFormation": "4-3-3",
+    "defaultFormation": "4-2-3-1",
     "league": "PREMIER_LEAGUE",
     "awayKit": {
       "shirt": "#FFFFFF",
@@ -716,7 +716,7 @@
       "numberColor": "#111111"
     },
     "defaultStadiumId": "city_ground",
-    "defaultFormation": "4-2-3-1",
+    "defaultFormation": "3-4-2-1",
     "league": "PREMIER_LEAGUE",
     "awayKit": {
       "shirt": "#FFFFFF",
@@ -749,7 +749,7 @@
       "numberColor": "#111111"
     },
     "defaultStadiumId": "stadium_of_light",
-    "defaultFormation": "4-2-3-1",
+    "defaultFormation": "3-5-2",
     "league": "PREMIER_LEAGUE",
     "awayKit": {
       "shirt": "#FFFFFF",
@@ -782,7 +782,7 @@
       "numberColor": "#111111"
     },
     "defaultStadiumId": "tottenham_hotspur_stadium",
-    "defaultFormation": "4-3-3",
+    "defaultFormation": "4-2-3-1",
     "league": "PREMIER_LEAGUE",
     "awayKit": {
       "shirt": "#132257",
@@ -914,7 +914,7 @@
       "numberColor": "#111111"
     },
     "defaultStadiumId": "ashton_gate",
-    "defaultFormation": "4-2-3-1",
+    "defaultFormation": "4-4-2",
     "league": "CHAMPIONSHIP",
     "awayKit": {
       "shirt": "#FFFFFF",
@@ -947,7 +947,7 @@
       "numberColor": "#111111"
     },
     "defaultStadiumId": "turf_moor",
-    "defaultFormation": "4-2-3-1",
+    "defaultFormation": "3-4-3",
     "league": "CHAMPIONSHIP",
     "awayKit": {
       "shirt": "#99D6EA",
@@ -980,7 +980,7 @@
       "numberColor": "#111111"
     },
     "defaultStadiumId": "cardiff_city_stadium",
-    "defaultFormation": "4-2-3-1",
+    "defaultFormation": "4-1-4-1",
     "league": "CHAMPIONSHIP",
     "awayKit": {
       "shirt": "#FFFFFF",
@@ -1046,7 +1046,7 @@
       "numberColor": "#111111"
     },
     "defaultStadiumId": "pride_park",
-    "defaultFormation": "4-2-3-1",
+    "defaultFormation": "3-4-3",
     "league": "CHAMPIONSHIP",
     "awayKit": {
       "shirt": "#000000",
@@ -1145,7 +1145,7 @@
       "numberColor": "#111111"
     },
     "defaultStadiumId": "the_den",
-    "defaultFormation": "4-4-2",
+    "defaultFormation": "4-2-3-1",
     "league": "CHAMPIONSHIP",
     "awayKit": {
       "shirt": "#FFFFFF",
@@ -1244,7 +1244,7 @@
       "numberColor": "#111111"
     },
     "defaultStadiumId": "deepdale",
-    "defaultFormation": "4-2-3-1",
+    "defaultFormation": "3-4-2-1",
     "league": "CHAMPIONSHIP",
     "awayKit": {
       "shirt": "#241F20",
@@ -1277,7 +1277,7 @@
       "numberColor": "#111111"
     },
     "defaultStadiumId": "loftus_road",
-    "defaultFormation": "4-2-3-1",
+    "defaultFormation": "4-4-2",
     "league": "CHAMPIONSHIP",
     "awayKit": {
       "shirt": "#FFFFFF",
@@ -1310,7 +1310,7 @@
       "numberColor": "#111111"
     },
     "defaultStadiumId": "bramall_lane",
-    "defaultFormation": "4-2-3-1",
+    "defaultFormation": "5-3-2",
     "league": "CHAMPIONSHIP",
     "awayKit": {
       "shirt": "#FFFFFF",
@@ -1343,7 +1343,7 @@
       "numberColor": "#111111"
     },
     "defaultStadiumId": "bet365_stadium",
-    "defaultFormation": "4-2-3-1",
+    "defaultFormation": "3-4-3",
     "league": "CHAMPIONSHIP",
     "awayKit": {
       "shirt": "#FFFFFF",
@@ -1409,7 +1409,7 @@
       "numberColor": "#111111"
     },
     "defaultStadiumId": "vicarage_road",
-    "defaultFormation": "4-2-3-1",
+    "defaultFormation": "5-4-1",
     "league": "CHAMPIONSHIP",
     "awayKit": {
       "shirt": "#000000",
@@ -1541,7 +1541,7 @@
       "numberColor": "#111111"
     },
     "defaultStadiumId": "racecourse_ground",
-    "defaultFormation": "4-2-3-1",
+    "defaultFormation": "5-3-2",
     "league": "CHAMPIONSHIP",
     "awayKit": {
       "shirt": "#FFFFFF",
@@ -1607,7 +1607,7 @@
       "numberColor": "#111111"
     },
     "defaultStadiumId": "plough_lane",
-    "defaultFormation": "4-4-2",
+    "defaultFormation": "5-3-2",
     "league": "LEAGUE_ONE",
     "awayKit": {
       "shirt": "#FFD100",
@@ -1640,7 +1640,7 @@
       "numberColor": "#111111"
     },
     "defaultStadiumId": "bloomfield_road",
-    "defaultFormation": "4-4-2",
+    "defaultFormation": "4-1-3-2",
     "league": "LEAGUE_ONE",
     "awayKit": {
       "shirt": "#FFFFFF",
@@ -1673,7 +1673,7 @@
       "numberColor": "#111111"
     },
     "defaultStadiumId": "valley_parade",
-    "defaultFormation": "4-2-3-1",
+    "defaultFormation": "5-4-1",
     "league": "LEAGUE_ONE",
     "awayKit": {
       "shirt": "#F5A100",
@@ -1706,7 +1706,7 @@
       "numberColor": "#111111"
     },
     "defaultStadiumId": "hayes_lane",
-    "defaultFormation": "4-4-2",
+    "defaultFormation": "3-4-2-1",
     "league": "LEAGUE_ONE",
     "awayKit": {
       "shirt": "#C8102E",
@@ -1739,7 +1739,7 @@
       "numberColor": "#111111"
     },
     "defaultStadiumId": "prow_pilsner_stadium",
-    "defaultFormation": "4-2-3-1",
+    "defaultFormation": "3-5-1-1",
     "league": "LEAGUE_ONE",
     "awayKit": {
       "shirt": "#000000",
@@ -1772,7 +1772,7 @@
       "numberColor": "#111111"
     },
     "defaultStadiumId": "abbey_stadium",
-    "defaultFormation": "4-2-3-1",
+    "defaultFormation": "3-4-2-1",
     "league": "LEAGUE_ONE",
     "awayKit": {
       "shirt": "#000000",
@@ -1805,7 +1805,7 @@
       "numberColor": "#111111"
     },
     "defaultStadiumId": "ecopower_stadium",
-    "defaultFormation": "4-2-3-1",
+    "defaultFormation": "3-4-2-1",
     "league": "LEAGUE_ONE",
     "awayKit": {
       "shirt": "#FFFFFF",
@@ -1838,7 +1838,7 @@
       "numberColor": "#111111"
     },
     "defaultStadiumId": "kirklees_stadium",
-    "defaultFormation": "4-2-3-1",
+    "defaultFormation": "4-4-2",
     "league": "LEAGUE_ONE",
     "awayKit": {
       "shirt": "#FFFFFF",
@@ -1871,7 +1871,7 @@
       "numberColor": "#111111"
     },
     "defaultStadiumId": "king_power_stadium",
-    "defaultFormation": "4-2-3-1",
+    "defaultFormation": "3-4-2-1",
     "league": "LEAGUE_ONE",
     "awayKit": {
       "shirt": "#FFFFFF",
@@ -1904,7 +1904,7 @@
       "numberColor": "#111111"
     },
     "defaultStadiumId": "brisbane_road",
-    "defaultFormation": "4-2-3-1",
+    "defaultFormation": "3-4-2-1",
     "league": "LEAGUE_ONE",
     "awayKit": {
       "shirt": "#FFFFFF",
@@ -1970,7 +1970,7 @@
       "numberColor": "#111111"
     },
     "defaultStadiumId": "field_mill",
-    "defaultFormation": "4-4-2",
+    "defaultFormation": "3-1-4-2",
     "league": "LEAGUE_ONE",
     "awayKit": {
       "shirt": "#000000",
@@ -2003,7 +2003,7 @@
       "numberColor": "#111111"
     },
     "defaultStadiumId": "stadium_mk",
-    "defaultFormation": "4-2-3-1",
+    "defaultFormation": "3-1-4-2",
     "league": "LEAGUE_ONE",
     "awayKit": {
       "shirt": "#E21A23",
@@ -2036,7 +2036,7 @@
       "numberColor": "#111111"
     },
     "defaultStadiumId": "meadow_lane",
-    "defaultFormation": "4-2-3-1",
+    "defaultFormation": "3-4-2-1",
     "league": "LEAGUE_ONE",
     "awayKit": {
       "shirt": "#FFFFFF",
@@ -2201,7 +2201,7 @@
       "numberColor": "#111111"
     },
     "defaultStadiumId": "broadhall_way",
-    "defaultFormation": "4-4-2",
+    "defaultFormation": "3-4-2-1",
     "league": "LEAGUE_ONE",
     "awayKit": {
       "shirt": "#FFFFFF",
@@ -2234,7 +2234,7 @@
       "numberColor": "#111111"
     },
     "defaultStadiumId": "edgeley_park",
-    "defaultFormation": "4-2-3-1",
+    "defaultFormation": "3-4-2-1",
     "league": "LEAGUE_ONE",
     "awayKit": {
       "shirt": "#FFFFFF",
@@ -2267,7 +2267,7 @@
       "numberColor": "#111111"
     },
     "defaultStadiumId": "dw_stadium",
-    "defaultFormation": "4-2-3-1",
+    "defaultFormation": "3-4-2-1",
     "league": "LEAGUE_ONE",
     "awayKit": {
       "shirt": "#0033A0",
@@ -2300,7 +2300,7 @@
       "numberColor": "#111111"
     },
     "defaultStadiumId": "adams_park",
-    "defaultFormation": "4-2-3-1",
+    "defaultFormation": "3-4-2-1",
     "league": "LEAGUE_ONE",
     "awayKit": {
       "shirt": "#002B5C",

@@ -82,7 +82,7 @@ import {
 } from "./ai/AttackingDecision";
 import { matchPlan, isPlayStyleId, resolvePlayStyle, type PlayStyleId, type PlayStyleProfile } from "./ai/PlayStyle";
 import { decisionTelemetry } from "./ai/DecisionTelemetry";
-import { decideFreeKick, routineFreeKick } from "./ai/FreeKickDecision";
+import { decideFreeKick, FREE_KICK_POLICY, routineFreeKick } from "./ai/FreeKickDecision";
 import { kickOffPositions, AI_CELEBRATION_SECONDS, chooseKickOffReceiver, KICK_OFF_PASS_DELAY, USER_CELEBRATION_MAX } from "./ai/KickOff";
 import { extraPass, Partnerships, planCombination, canReturn, combinationOutlet, combinationLead, RUN_WINDOW, releaseDelay, type Combination } from "./ai/CombinationPlay";
 import { receiveStance, planReceiveRun, receiveIsAerialOwned } from "./ai/ReceiveModel";
@@ -6615,6 +6615,12 @@ export class Match {
     this.placeRestartReady(plan);
   }
 
+  private nominatedTaker(plan: RestartPlan, role: "penalty" | "freeKick"): Player | undefined {
+    const team = plan.takingSide === "home" ? this.home : this.away;
+    const id = this.db.setPiecesByTeam?.[team.record.id]?.[role];
+    return team.players.find(p => p.id === id && !p.sentOff && !p.isGK && !p.celebrating);
+  }
+
   private freeKickTaker(plan: RestartPlan): Player {
     const {takingSide,ballX,ballZ} = plan;
     const players = this.allPlayers();
@@ -6622,6 +6628,11 @@ export class Match {
     const distance = (p:Player) => p.distTo(ballX,ballZ);
     if (eligible.length && routineFreeKick(eligible[0].oppGoalX(),ballX,ballZ)) {
       return eligible.sort((a,b)=>distance(a)-distance(b))[0];
+    }
+    if (!plan.indirect && eligible.length && Math.abs(ballZ) <= FREE_KICK_POLICY.centralZ &&
+        Math.hypot(eligible[0].oppGoalX() - ballX, ballZ) <= FREE_KICK_POLICY.shootingRangeDist) {
+      const specialist = this.nominatedTaker(plan, "freeKick");
+      if (specialist) return specialist;
     }
     const nearby = eligible.filter(p=>distance(p)<12);
     return selectSetPieceTaker(nearby.length ? nearby : players,takingSide,ballX,ballZ);
@@ -6646,7 +6657,7 @@ export class Match {
       plan.type === "GOAL_KICK" ? (plan.takingSide === "home" ? this.home.gk() : this.away.gk()) :
       plan.type === "FREE_KICK" ? this.freeKickTaker(plan) :
       plan.type === "PENALTY"
-        ? selectSetPieceTaker(this.allPlayers(), plan.takingSide, plan.ballX, plan.ballZ)
+        ? this.nominatedTaker(plan, "penalty") ?? selectSetPieceTaker(this.allPlayers(), plan.takingSide, plan.ballX, plan.ballZ)
         : autoSelectPlayer(this.allPlayers(), plan.takingSide, plan.ballX, plan.ballZ);
     taker.throwCollection=undefined;
     taker.jumpTimer = taker.slideTimer = taker.slideRecoverTimer = taker.kickTimer = taker.throwTimer = taker.y = 0;

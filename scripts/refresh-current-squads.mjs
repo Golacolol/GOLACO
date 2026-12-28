@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * Refresh current (non-classic) club squads from Wikipedia 2026–27 season pages.
- * Rewrites squad strings in scripts/english-clubs.mjs, then you run:
+ * Supplement current (non-classic) club squads from Wikipedia 2026–27 season pages.
+ * Review transfers and missing numbers manually. Rewrites squad strings in scripts/english-clubs.mjs, then you run:
  *   npm run data:leagues
  *
  * Skips plymouth_argyle_current (hand-authored sacred XI).
@@ -119,25 +119,12 @@ const WIKI_PAGE = {
   wycombe_wanderers_current: "Wycombe_Wanderers_F.C._season",
 };
 
-/** Manual overrides when Wikipedia is thin / wrong (authoritative club lists). */
-const MANUAL = {
-  bristol_city_current: {
-    formation: "4-2-3-1",
-    squad:
-      "1 GK Sam Tickle;2 RB Lisav Eissat;16 CB Rob Dickie;5 CB Rob Atkinson;3 LB Cameron Pring;4* DM Adam Randell;12 DM Jason Knight;17 RW Jed Wallace;10 AM Scott Twine;7 LW Yu Hirakawa;9 ST Lorent Tolaj;40 GK Brad Collins;19 RB George Tanner;15 CB Luke McNally;38 CB Noah Eile;6 CM Max Bird;8 CM Joe Williams;14 AM Tomi Horvat;11 ST Sam Bell;18 ST Emil Riis;20 ST Sam Greenwood;27 CM Gibson Yah",
-  },
-  huddersfield_town_current: {
-    formation: "4-2-3-1",
-    squad:
-      "1 GK Matty Young;22 RB Ilias Bronkhorst;12 CB Radinio Balker;15 CB Ibane Bowat;19 LB Bali Mumba;4* DM Ryan Ledson;8 DM Archie Collins;30 RW Derensili Sanches Fernandes;10 AM Marcus Harness;11 LW Ashley Fletcher;9 ST Joe Taylor;31 GK Jak Alnwick;2 RB Lasse Sorensen;3 CB Murray Wallace;5 CB Joe Low;6 CB Jack Whatmough;23 LB Sean Roughan;16 CM Herbie Kane;20 CM Cameron Humphreys;18 CM David Kasumu;25 ST Bojan Radulovic;7 RB Lynden Gooch",
-  },
-};
-
 function cleanName(raw) {
   let s = raw
     .replace(/'''''|''''|'''|''/g, "")
     .replace(/\[\[[^\]|]*\|([^\]]+)\]\]/g, "$1")
     .replace(/\[\[([^\]]+)\]\]/g, "$1")
+    .replace(/[\[\]]/g, "")
     .replace(/<[^>]+>/g, "")
     .replace(/\{\{[^}]+\}\}/g, "")
     .replace(/\s+/g, " ")
@@ -250,7 +237,6 @@ function parseWikiPlayers(wikitext) {
   for (const fn of parsers) {
     const got = fn(wikitext);
     if (got.length > best.length) best = got;
-    if (got.length >= 11 && fn !== parseFsPlayers) return got;
   }
   // Prefer appearance-based tables; Fs club-page list is last resort.
   if (best.length >= 11) return best;
@@ -286,8 +272,8 @@ async function fetchWikiTitle(title) {
 }
 
 async function fetchWiki(pageSuffix, clubId) {
-  // Prefer 2026–27; fall back to 2025–26; then club article current squad.
-  const titles = [`2026–27_${pageSuffix}`, `2025–26_${pageSuffix}`];
+  // Do not bring back last season’s departures.
+  const titles = [`2026–27_${pageSuffix}`];
   if (WIKI_CLUB[clubId]) titles.push(WIKI_CLUB[clubId]);
   let lastErr = null;
   for (const title of titles) {
@@ -304,166 +290,22 @@ async function fetchWiki(pageSuffix, clubId) {
   throw lastErr || new Error("fetch failed");
 }
 
-function detailedPos(band, roleHint) {
-  if (band === "GK") return "GK";
-  if (band === "FW") return "ST";
-  if (band === "DF") {
-    if (roleHint === "RB") return "RB";
-    if (roleHint === "LB") return "LB";
-    return "CB";
+// Appearance tables do not identify a player's side or formation slot.
+// Preserve the curated XI, captain, reserve order and specialist roles.
+function buildSquadString(players, club) {
+  const rows = club.squad.split(";");
+  const numbers = new Set(rows.map(row => parseInt(row, 10)));
+  const key = name => name.normalize("NFD").toLowerCase().replace(/[^a-z0-9]/g, "");
+  const names = new Set(rows.map(row => key(row.split(" ").slice(2).join(" "))));
+  for (const { no, band, name } of players) {
+    const pos = { GK: "GK", DF: "CB", MF: "CM", FW: "ST" }[band];
+    if (!pos || !Number.isInteger(no) || no < 1 || no > 99 || !name || /[{};"|]/.test(name)) continue;
+    if (numbers.has(no) || names.has(key(name))) continue;
+    rows.push(`${no} ${pos} ${name}`);
+    numbers.add(no);
+    names.add(key(name));
   }
-  if (band === "MF") {
-    if (roleHint === "DM") return "DM";
-    if (roleHint === "AM") return "AM";
-    if (roleHint === "RW") return "RW";
-    if (roleHint === "LW") return "LW";
-    if (roleHint === "RM") return "RM";
-    if (roleHint === "LM") return "LM";
-    return "CM";
-  }
-  return "CM";
-}
-
-function buildSquadString(players, formation) {
-  const gks = players.filter((p) => p.band === "GK").sort((a, b) => b.apps - a.apps || a.no - b.no);
-  const dfs = players.filter((p) => p.band === "DF").sort((a, b) => b.apps - a.apps || a.no - b.no);
-  const mfs = players.filter((p) => p.band === "MF").sort((a, b) => b.apps - a.apps || a.no - b.no);
-  const fws = players.filter((p) => p.band === "FW").sort((a, b) => b.apps - a.apps || a.no - b.no);
-
-  /** @type {{no:number,pos:string,name:string,captain?:boolean}[]} */
-  const xi = [];
-  const used = new Set();
-  const take = (list, n) => {
-    const got = [];
-    for (const p of list) {
-      if (used.has(p.no)) continue;
-      got.push(p);
-      used.add(p.no);
-      if (got.length >= n) break;
-    }
-    return got;
-  };
-
-  const gk = take(gks, 1)[0];
-  if (!gk) throw new Error("no GK");
-  xi.push({ no: gk.no, pos: "GK", name: gk.name });
-
-  const back = take(dfs, 4);
-  while (back.length < 4) {
-    const filler = take(mfs, 1)[0];
-    if (!filler) break;
-    back.push({ ...filler, band: "DF" });
-  }
-  // Sort back four by shirt for RB/CB/CB/LB heuristic
-  back.sort((a, b) => a.no - b.no);
-  const rb = back[0];
-  const rcb = back[1] || back[0];
-  const lcb = back[2] || back[1] || back[0];
-  const lb = back[3] || back[2] || back[0];
-  xi.push({ no: rb.no, pos: "RB", name: rb.name });
-  xi.push({ no: rcb.no, pos: "CB", name: rcb.name });
-  xi.push({ no: lcb.no, pos: "CB", name: lcb.name });
-  xi.push({ no: lb.no, pos: "LB", name: lb.name });
-
-  if (formation === "4-4-2") {
-    const mids = take(mfs, 4);
-    while (mids.length < 4) {
-      const f = take(fws, 1)[0];
-      if (!f) break;
-      mids.push(f);
-    }
-    const roles = ["RM", "CM", "CM", "LM"];
-    mids.forEach((p, i) => xi.push({ no: p.no, pos: roles[i], name: p.name }));
-    const strikers = take(fws, 2);
-    while (strikers.length < 2) {
-      const f = take(mfs, 1)[0];
-      if (!f) break;
-      strikers.push(f);
-    }
-    strikers.forEach((p) => xi.push({ no: p.no, pos: "ST", name: p.name }));
-  } else if (formation === "4-3-3") {
-    const mids = take(mfs, 3);
-    mids.forEach((p, i) => xi.push({ no: p.no, pos: i === 1 ? "CM" : "CM", name: p.name }));
-    const wings = take([...mfs, ...fws].filter((p) => !used.has(p.no)).sort((a, b) => b.apps - a.apps), 2);
-    const st = take(fws, 1)[0] || take(mfs, 1)[0];
-    xi.push({ no: wings[0]?.no ?? 7, pos: "RW", name: wings[0]?.name ?? "Unknown" });
-    if (st) xi.push({ no: st.no, pos: "ST", name: st.name });
-    xi.push({ no: wings[1]?.no ?? 11, pos: "LW", name: wings[1]?.name ?? "Unknown" });
-  } else if (formation === "3-4-2-1") {
-    // Rebuild: drop RB/LB style — keep 3 CBs already partially wrong; rebuild simply from apps
-    xi.length = 0;
-    used.clear();
-    const g = take(gks, 1)[0];
-    xi.push({ no: g.no, pos: "GK", name: g.name });
-    const cbs = take(dfs, 3);
-    cbs.forEach((p) => xi.push({ no: p.no, pos: "CB", name: p.name }));
-    const wide = take(dfs, 2);
-    const mids = take(mfs, 4);
-    xi.push({ no: (wide[0] || mids[0]).no, pos: "RM", name: (wide[0] || mids[0]).name });
-    xi.push({ no: mids[0].no, pos: "CM", name: mids[0].name });
-    xi.push({ no: mids[1].no, pos: "CM", name: mids[1].name });
-    xi.push({ no: (wide[1] || mids[2]).no, pos: "LM", name: (wide[1] || mids[2]).name });
-    const ams = take(mfs, 2);
-    ams.forEach((p) => xi.push({ no: p.no, pos: "AM", name: p.name }));
-    const st = take(fws, 1)[0];
-    if (st) xi.push({ no: st.no, pos: "ST", name: st.name });
-  } else {
-    // 4-2-3-1 default
-    const dms = take(mfs, 2);
-    while (dms.length < 2) {
-      const f = take(dfs, 1)[0];
-      if (!f) break;
-      dms.push(f);
-    }
-    dms.forEach((p) => xi.push({ no: p.no, pos: "DM", name: p.name }));
-    const pool = () =>
-      [...mfs, ...fws].filter((p) => !used.has(p.no)).sort((a, b) => b.apps - a.apps || a.no - b.no);
-    const pick = (preferFw = false) => {
-      const list = preferFw
-        ? [...fws, ...mfs].filter((p) => !used.has(p.no)).sort((a, b) => b.apps - a.apps || a.no - b.no)
-        : pool();
-      const p = list[0];
-      if (!p) return null;
-      used.add(p.no);
-      return p;
-    };
-    const ram = pick(false);
-    const cam = pick(false);
-    const lam = pick(false);
-    const st = pick(true);
-    if (ram) xi.push({ no: ram.no, pos: "RW", name: ram.name });
-    if (cam) xi.push({ no: cam.no, pos: "AM", name: cam.name });
-    if (lam) xi.push({ no: lam.no, pos: "LW", name: lam.name });
-    if (st) xi.push({ no: st.no, pos: "ST", name: st.name });
-  }
-
-  // Captain: most apps among outfield XI
-  let capIdx = 1;
-  let best = -1;
-  for (let i = 1; i < Math.min(11, xi.length); i++) {
-    const p = players.find((x) => x.no === xi[i].no);
-    const a = p?.apps ?? 0;
-    if (a > best) {
-      best = a;
-      capIdx = i;
-    }
-  }
-  xi[capIdx].captain = true;
-
-  // Bench to ~18
-  const bench = [];
-  for (const p of [...gks, ...dfs, ...mfs, ...fws]) {
-    if (used.has(p.no)) continue;
-    const pos = detailedPos(p.band, p.band === "MF" ? "CM" : p.band === "DF" ? "CB" : undefined);
-    bench.push({ no: p.no, pos, name: p.name });
-    used.add(p.no);
-    if (xi.length + bench.length >= 18) break;
-  }
-
-  const rows = [...xi.slice(0, 11), ...bench];
-  return rows
-    .map((r, i) => `${r.no}${r.captain ? "*" : ""} ${r.pos} ${r.name}`)
-    .join(";");
+  return rows.join(";");
 }
 
 function replaceSquadInSource(source, clubId, newSquad) {
@@ -497,24 +339,12 @@ async function main() {
 
   for (const club of targets) {
     try {
-      let squad;
-      let sourceTag;
-      if (MANUAL[club.id]) {
-        squad = MANUAL[club.id].squad;
-        sourceTag = "manual";
-      } else {
-        const page = WIKI_PAGE[club.id];
-        if (!page) throw new Error("no wiki mapping");
-        const fetched = await fetchWiki(page, club.id);
-        squad = buildSquadString(fetched.players, club.formation);
-        const tag = fetched.title.includes("2025")
-          ? "wiki25"
-          : fetched.title.includes("F.C.") && !fetched.title.includes("–")
-            ? "club"
-            : "wiki";
-        sourceTag = `${tag}:${fetched.players.length}`;
-        await sleep(1800);
-      }
+      const page = WIKI_PAGE[club.id];
+      if (!page) throw new Error("no wiki mapping");
+      const fetched = await fetchWiki(page, club.id);
+      const squad = buildSquadString(fetched.players, club);
+      const sourceTag = fetched.title;
+      await sleep(1800);
 
       // sanity: 11+ rows
       const rows = squad.split(";").filter(Boolean);

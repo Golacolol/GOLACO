@@ -795,6 +795,29 @@ describe("watching a live fixture", () => {
       fixture,matchLevel,preferredPlayerId:"",userSide:"home",autoplay:true,gameplayMode:"REAL",graphicsPreset:"LOW",
     },new EventBus());
   }
+  it("honours team specialists for penalties and direct shots only, with an active fallback", async () => {
+    const m = await watchFixture();
+    try {
+      for (const team of [m.home, m.away]) {
+        const [penalty, direct] = team.players.filter(p => !p.isGK);
+        const takingSide = team.side;
+        m["db"].setPiecesByTeam[team.record.id] = { penalty: penalty.id, freeKick: direct.id };
+        const ballX = direct.oppGoalX() - 22 * direct.attackSign;
+        const plan = { type: "FREE_KICK" as const, takingSide, ballX, ballZ: 2 };
+        expect(m["freeKickTaker"](plan)).toBe(direct);
+        m["placeRestartReady"]({ ...plan, type: "PENALTY", ballX: ballX + 11 * direct.attackSign, ballZ: 0 });
+        expect(m.ball.ownerId).toBe(penalty.id);
+        penalty.x = penalty.z = 0;
+        direct.x = ballX;
+        expect(m["freeKickTaker"]({ ...plan, ballX: 0, ballZ: 0 })).toBe(penalty);
+        direct.sentOff = true;
+        expect(m["freeKickTaker"](plan)).not.toBe(direct);
+        m["db"].setPiecesByTeam[team.record.id].penalty = "unavailable";
+        m["placeRestartReady"]({ ...plan, type: "PENALTY" });
+        expect(team.players.some(p => !p.sentOff && p.id === m.ball.ownerId)).toBe(true);
+      }
+    } finally { m.dispose(); }
+  });
   it("co-op keeps the passer with P1 and gives only P2 the receiver's shot",async()=>{
     const m=await watchFixture();
     try {

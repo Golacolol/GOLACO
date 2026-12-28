@@ -15,6 +15,15 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const dataDir = path.join(root, "public", "data");
 
 const SLOTS = {
+  "3-4-1-2": ["GK", "RCB", "CB", "LCB", "RWB", "RCM", "LCM", "LWB", "CAM", "RST", "LST"],
+  "3-5-2": ["GK", "RCB", "CB", "LCB", "RM", "RCM", "CDM", "LCM", "LM", "RST", "LST"],
+  "5-3-2": ["GK", "RWB", "RCB", "CB", "LCB", "LWB", "RCM", "CM", "LCM", "RST", "LST"],
+  "4-1-4-1": ["GK", "RB", "RCB", "LCB", "LB", "CDM", "RM", "RCM", "LCM", "LM", "ST"],
+  "3-4-3": ["GK", "RCB", "CB", "LCB", "RM", "RCM", "LCM", "LM", "RW", "ST", "LW"],
+  "3-1-4-2": ["GK", "RCB", "CB", "LCB", "CDM", "RM", "RCM", "LCM", "LM", "RST", "LST"],
+  "3-5-1-1": ["GK", "RCB", "CB", "LCB", "RM", "RCM", "CDM", "LCM", "LM", "CAM", "ST"],
+  "4-1-3-2": ["GK", "RB", "RCB", "LCB", "LB", "CDM", "RM", "CM", "LM", "RST", "LST"],
+  "5-4-1": ["GK", "RWB", "RCB", "CB", "LCB", "LWB", "RM", "RCM", "LCM", "LM", "ST"],
   "4-3-3": ["GK", "RB", "RCB", "LCB", "LB", "RCM", "CM", "LCM", "RW", "ST", "LW"],
   "4-2-3-1": ["GK", "RB", "RCB", "LCB", "LB", "RDM", "LDM", "RAM", "CAM", "LAM", "ST"],
   "4-4-2": ["GK", "RB", "RCB", "LCB", "LB", "RM", "RCM", "LCM", "LM", "RST", "LST"],
@@ -39,7 +48,8 @@ function hash(s) {
 
 function displayName(full) {
   const parts = full.trim().split(/\s+/);
-  const last = parts.slice(1).join(" ") || parts[0];
+  if (parts.length === 1) return full;
+  const last = parts.slice(1).join(" ");
   return `${parts[0][0]}. ${last}`;
 }
 
@@ -231,7 +241,9 @@ function buildClub(c) {
   rows.forEach((row, i) => {
     const starter = i < 11;
     const overall = Math.max(50, Math.min(93, tier + (starter ? 3 : -2) + (row.number === 9 || row.number === 10 || row.number === 7 ? 4 : 0) + ((hash(row.name) % 5) - 2)));
-    const id = `player_${c.slug}_${slugName(row.name)}_${row.number}`;
+    // Keep established IDs used by saves and historical match sheets.
+    const slug = c.slug === "oxford" && row.name === "Gatlin O'Donkor" ? "gatlin_odonkor" : slugName(row.name);
+    const id = `player_${c.slug}_${slug}_${row.number}`;
     const seed = hash(id);
     players.push({
       id,
@@ -269,12 +281,13 @@ function saveJson(name, value) {
 
 function main() {
   if (ALL_CLUBS.length < 106) throw new Error(`Expected 107 generated clubs, got ${ALL_CLUBS.length}`);
-  const built = ALL_CLUBS.map(buildClub);
+  const built = (process.argv.includes("--english") ? CLUBS : ALL_CLUBS).map(buildClub);
   const teams = loadJson("teams.json");
   const players = loadJson("players.json");
   const memberships = loadJson("teamMemberships.json");
   const lineups = loadJson("lineups.json");
   const stadiums = loadJson("stadiums.json");
+  const originalStadiumCount = stadiums.length;
 
   const argyle = teams.find((t) => t.id === "plymouth_argyle_current");
   if (argyle) argyle.league = "LEAGUE_ONE";
@@ -282,7 +295,7 @@ function main() {
   if (barnsley) Object.assign(barnsley,{ league:"LEAGUE_ONE", defaultStadiumId:"oakwell" });
 
   const existingTeamIds = new Set(teams.map((t) => t.id));
-  const existingPlayerIds = new Set(players.map((p) => p.id));
+  const byPlayer = new Map(players.map(p => [p.id, p]));
   const existingStadIds = new Set(stadiums.map((s) => s.id));
   const existingLineupTeams = new Set(lineups.map((l) => l.teamId));
 
@@ -293,20 +306,31 @@ function main() {
     } else {
       const t = teams.find((x) => x.id === b.team.id);
       t.league = b.team.league;
+      t.defaultFormation = b.lineup.formation;
     }
     if (!existingStadIds.has(b.stadium.id)) {
       stadiums.push(b.stadium);
       existingStadIds.add(b.stadium.id);
     }
     for (const p of b.players) {
-      if (!existingPlayerIds.has(p.id)) {
+      const existing = byPlayer.get(p.id);
+      if (!existing) {
         players.push(p);
-        existingPlayerIds.add(p.id);
+        byPlayer.set(p.id, p);
+      } else if (["PREMIER_LEAGUE", "CHAMPIONSHIP", "LEAGUE_ONE"].includes(b.team.league)) {
+        // Keep edited physical details and artwork when correcting imported roles.
+        if (existing.primaryPosition !== p.primaryPosition) {
+          const { appearance, heightCm, preferredFoot, ...football } = p;
+          Object.assign(existing, football);
+        }
+        existing.name = p.name;
+        existing.displayName = p.displayName;
       }
     }
-    const nextMem = memberships.filter((m) => m.teamId !== b.team.id);
-    memberships.length = 0;
-    memberships.push(...nextMem, ...b.memberships);
+    const first = memberships.findIndex(m => m.teamId === b.team.id);
+    const retained = memberships.filter(m => m.teamId !== b.team.id);
+    retained.splice(first < 0 ? retained.length : first, 0, ...b.memberships);
+    memberships.splice(0, memberships.length, ...retained);
     const li = lineups.findIndex((l) => l.teamId === b.team.id);
     if (li >= 0) lineups[li] = b.lineup;
     else if (!existingLineupTeams.has(b.team.id)) lineups.push(b.lineup);
@@ -316,7 +340,7 @@ function main() {
   saveJson("players.json", players);
   saveJson("teamMemberships.json", memberships);
   saveJson("lineups.json", lineups);
-  saveJson("stadiums.json", stadiums);
+  if (stadiums.length !== originalStadiumCount) saveJson("stadiums.json", stadiums);
   console.log(`Wrote ${built.length} generated clubs. Teams now ${teams.length}, players ${players.length}.`);
 }
 

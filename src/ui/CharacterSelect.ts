@@ -1,3 +1,5 @@
+import type { SetPieceChoices } from "../core/SaveManager";
+import { orderedBench } from "../data/MatchdaySquads";
 import { formationCaptains } from "../data/clubCaptains";
 import { soccerLineup } from "../football/soccer/SoccerLineup";
 import { isTableLayout, TABLE_FORMATS, type TableLayoutId } from "../football/table/TableLayouts";
@@ -714,6 +716,8 @@ export class CharacterSelect {
   private chalkMode = false;
   captainByTeam: Record<string, string> = {};
   onCaptainChange?: () => void;
+  setPiecesByTeam: SetPieceChoices = {};
+  onSetPieceChange?: () => void;
   onPlayerImagesChange?: (enabled: boolean, teamId: string) => void;
   /** Normalized 0–1 stroke polylines relative to the pitch box. */
   private chalkStrokes: { x: number; y: number }[][] = [];
@@ -761,13 +765,25 @@ export class CharacterSelect {
       this.onRosterContextMenu(e);
     });
     this.root.addEventListener("click", (e) => {
+      const role = (e.target as HTMLElement).closest<HTMLElement>("[data-set-piece]")?.dataset.setPiece;
+      if (role === "penalty" || role === "freeKick") {
+        e.stopPropagation();
+        const selected = this.current().player;
+        if (selected.primaryPosition === "GK") return;
+        const choices = this.setPiecesByTeam[this.teamId] ??= {};
+        if (choices[role] === selected.id) delete choices[role];
+        else choices[role] = selected.id;
+        this.onSetPieceChange?.();
+        this.updateFormationRoles();
+        return;
+      }
       if ((e.target as HTMLElement).closest("[data-char='captain']")) {
         e.stopPropagation();
         const id = this.current().player.id;
         if (this.captainByTeam[this.teamId] === id) delete this.captainByTeam[this.teamId];
         else this.captainByTeam[this.teamId] = id;
         this.onCaptainChange?.();
-        this.updateCaptain();
+        this.updateFormationRoles();
         return;
       }
       const png = (e.target as HTMLElement).closest<HTMLElement>("[data-char='png']");
@@ -1670,12 +1686,23 @@ export class CharacterSelect {
     }
   }
 
-  private updateCaptain(): void {
+  private updateFormationRoles(): void {
     const button = this.root.querySelector<HTMLButtonElement>("[data-char='captain']");
     if (!button) return;
     const choice = this.captainByTeam[this.teamId];
     const { preferred, onPitch } = formationCaptains(this.teamId, this.xi.map(row => row.player), this.bench, choice);
     const selected = this.current().player;
+    const choices = this.setPiecesByTeam[this.teamId];
+    for (const role of ["penalty", "freeKick"] as const) {
+      const chip = this.root.querySelector<HTMLButtonElement>(`[data-set-piece="${role}"]`)!;
+      const assigned = choices?.[role] === selected.id;
+      const label = role === "penalty" ? "penalty" : "direct free-kick";
+      chip.disabled = selected.primaryPosition === "GK";
+      chip.classList.toggle("on", assigned);
+      chip.setAttribute("aria-pressed", String(assigned));
+      chip.title = assigned ? `Restore automatic ${label} taker` : `Make ${selected.name} the ${label} taker`;
+      chip.setAttribute("aria-label", chip.title);
+    }
     const active = selected.id === preferred;
     button.disabled = active && selected.id !== choice;
     button.classList.toggle("on", active);
@@ -1688,7 +1715,10 @@ export class CharacterSelect {
       const role = id === preferred ? "Captain" : id === onPitch ? "Acting captain" : "";
       token.classList.toggle("captain", !!role);
       const name = token.dataset.name ?? "";
-      const label = role ? name + " · " + role : name;
+      const penalty = id && id === choices?.penalty;
+      const freeKick = id && id === choices?.freeKick;
+      token.dataset.duties = (penalty ? "P" : "") + (freeKick ? "F" : "");
+      const label = [name, role, penalty && "Penalty taker", freeKick && "Direct free-kick taker"].filter(Boolean).join(" · ");
       token.setAttribute("aria-label", label);
       if (this.showOverlays) token.title = label;
     }
@@ -1713,7 +1743,7 @@ export class CharacterSelect {
     const selected = this.current();
     const selectedId = selected.player.id;
 
-    this.updateCaptain();
+    this.updateFormationRoles();
     for (const row of this.root.querySelectorAll<HTMLElement>(".roster-row[data-id]")) {
       row.classList.toggle("on", row.getAttribute("data-id") === selectedId);
     }
@@ -2527,7 +2557,9 @@ export class CharacterSelect {
                 ? ""
                 : `<button type="button" class="formation-chip chalk-chip ${this.chalkMode ? "on" : ""}" data-char="chalk"${titleAttr("Chalk — draw on the pitch. Right-click to wipe.")} aria-pressed="${this.chalkMode ? "true" : "false"}">Chalk</button>
                   <button type="button" class="formation-chip ${playerImagesFor(this.teamId) ? "on" : ""}" data-char="png" aria-pressed="${playerImagesFor(this.teamId)}" aria-label="PNG player images"${titleAttr("Toggle player PNGs or names and shirt numbers")}>PNG</button>
-                  <button type="button" class="formation-chip captain-chip" data-char="captain" aria-label="Make captain">C</button>`
+                  <button type="button" class="formation-chip captain-chip" data-char="captain" aria-label="Make captain">C</button>
+                  <button type="button" class="formation-chip" data-char="penalty" data-set-piece="penalty">P</button>
+                  <button type="button" class="formation-chip" data-char="free-kick" data-set-piece="freeKick">F</button>`
             }
             ${isSoccerFormation(this.formation)
               ? '<button type="button" class="formation-chip" data-char="best-seven" title="Pick the strongest seven by position and reset their positions">Best 7</button>'
@@ -2612,7 +2644,7 @@ export class CharacterSelect {
       ${this.squadEditDialogHtml()}
     `;
     if (!overlayMode) {
-      this.updateCaptain();
+      this.updateFormationRoles();
       this.paintChalkCanvas();
     }
   }
@@ -3274,15 +3306,7 @@ export class CharacterSelect {
           p.shirtNumber,
         ];
       }
-      // Keep the named substitutes together before the rest of the squad.
-      if (p.membership?.matchdayBenchOrder) return [1, -1, p.membership.matchdayBenchOrder, 0];
-      // Remaining goalkeepers first, then outfield players by shirt number.
-      return [
-        1,
-        p.player.primaryPosition === "GK" ? 0 : 1,
-        p.shirtNumber,
-        0,
-      ];
+      return [1, 0, 0, p.shirtNumber];
     };
 
     const byLine = (a: SquadPlayer, b: SquadPlayer) => {
@@ -3294,8 +3318,8 @@ export class CharacterSelect {
       return 0;
     };
 
-    this.bench = [...this.bench].sort(byLine);
-    this.players = [...this.xi.map((x) => x.player), ...this.bench].sort(byLine);
+    this.bench = orderedBench(this.bench);
+    this.players = [...this.xi.map(x => x.player).sort(byLine), ...this.bench];
     const next = curId ? this.players.findIndex((p) => p.player.id === curId) : -1;
     this.index = next >= 0 ? next : 0;
   }

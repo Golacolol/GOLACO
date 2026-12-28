@@ -9,6 +9,10 @@ export type FormationName =
   | "5-3-2"
   | "4-1-4-1"
   | "4-5-1"
+  | "5-4-1"
+  | "4-1-3-2"
+  | "3-5-1-1"
+  | "3-1-4-2"
   | "3-4-3";
 
 /** Special formation select value — restores the team's saved custom tactics. */
@@ -152,6 +156,58 @@ const FORMATIONS: Record<FormationName, FormationSlot[]> = {
     { id: "LM", role: "MID", x: 0.5, z: -0.38 },
     { id: "ST", role: "FWD", x: 0.84, z: 0 },
   ],
+  "5-4-1": [
+    { id: "GK", role: "GK", x: 0.07, z: 0 },
+    { id: "RWB", role: "DEF", x: 0.28, z: 0.42 },
+    { id: "RCB", role: "DEF", x: 0.18, z: 0.2 },
+    { id: "CB", role: "DEF", x: 0.15, z: 0 },
+    { id: "LCB", role: "DEF", x: 0.18, z: -0.2 },
+    { id: "LWB", role: "DEF", x: 0.28, z: -0.42 },
+    { id: "RM", role: "MID", x: 0.47, z: 0.4 },
+    { id: "RCM", role: "MID", x: 0.47, z: 0.14 },
+    { id: "LCM", role: "MID", x: 0.47, z: -0.14 },
+    { id: "LM", role: "MID", x: 0.47, z: -0.4 },
+    { id: "ST", role: "FWD", x: 0.84, z: 0 },
+  ],
+  "4-1-3-2": [
+    { id: "GK", role: "GK", x: 0.07, z: 0 },
+    { id: "RB", role: "DEF", x: 0.22, z: 0.38 },
+    { id: "RCB", role: "DEF", x: 0.18, z: 0.13 },
+    { id: "LCB", role: "DEF", x: 0.18, z: -0.13 },
+    { id: "LB", role: "DEF", x: 0.22, z: -0.38 },
+    { id: "CDM", role: "MID", x: 0.38, z: 0 },
+    { id: "RM", role: "MID", x: 0.53, z: 0.4 },
+    { id: "CM", role: "MID", x: 0.53, z: 0 },
+    { id: "LM", role: "MID", x: 0.53, z: -0.4 },
+    { id: "RST", role: "FWD", x: 0.82, z: 0.14 },
+    { id: "LST", role: "FWD", x: 0.82, z: -0.14 },
+  ],
+  "3-5-1-1": [
+    { id: "GK", role: "GK", x: 0.07, z: 0 },
+    { id: "RCB", role: "DEF", x: 0.2, z: 0.22 },
+    { id: "CB", role: "DEF", x: 0.16, z: 0 },
+    { id: "LCB", role: "DEF", x: 0.2, z: -0.22 },
+    { id: "RM", role: "MID", x: 0.53, z: 0.4 },
+    { id: "RCM", role: "MID", x: 0.53, z: 0.14 },
+    { id: "CDM", role: "MID", x: 0.38, z: 0 },
+    { id: "LCM", role: "MID", x: 0.53, z: -0.14 },
+    { id: "LM", role: "MID", x: 0.53, z: -0.4 },
+    { id: "CAM", role: "MID", x: 0.66, z: 0 },
+    { id: "ST", role: "FWD", x: 0.84, z: 0 },
+  ],
+  "3-1-4-2": [
+    { id: "GK", role: "GK", x: 0.07, z: 0 },
+    { id: "RCB", role: "DEF", x: 0.2, z: 0.22 },
+    { id: "CB", role: "DEF", x: 0.16, z: 0 },
+    { id: "LCB", role: "DEF", x: 0.2, z: -0.22 },
+    { id: "CDM", role: "MID", x: 0.38, z: 0 },
+    { id: "RM", role: "MID", x: 0.53, z: 0.4 },
+    { id: "RCM", role: "MID", x: 0.53, z: 0.14 },
+    { id: "LCM", role: "MID", x: 0.53, z: -0.14 },
+    { id: "LM", role: "MID", x: 0.53, z: -0.4 },
+    { id: "RST", role: "FWD", x: 0.82, z: 0.14 },
+    { id: "LST", role: "FWD", x: 0.82, z: -0.14 },
+  ],
   "3-4-3": [
     { id: "GK", role: "GK", x: 0.07, z: 0 },
     { id: "RCB", role: "DEF", x: 0.2, z: 0.22 },
@@ -202,6 +258,10 @@ export const FORMATION_NAMES: FormationName[] = [
   "5-3-2",
   "4-1-4-1",
   "4-5-1",
+  "5-4-1",
+  "4-1-3-2",
+  "3-5-1-1",
+  "3-1-4-2",
   "3-4-3",
 ];
 

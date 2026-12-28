@@ -1,6 +1,17 @@
 import type { SquadPlayer } from "../core/Database";
 import type { FixtureRecord } from "./schema";
 
+/** Show one reserve keeper, all outfield options, then any additional keepers.
+ * Named matchday order takes precedence over the club's depth order. */
+export function orderedBench(reserves: SquadPlayer[]): SquadPlayer[] {
+  const priority = (p: SquadPlayer) => p.membership?.matchdayBenchOrder ?? Number.MAX_SAFE_INTEGER;
+  const keepers = reserves.filter(p => p.player.primaryPosition === "GK")
+    .sort((a, b) => priority(a) - priority(b));
+  const outfield = reserves.filter(p => p.player.primaryPosition !== "GK")
+    .sort((a, b) => priority(a) - priority(b) || a.shirtNumber - b.shirtNumber);
+  return [...keepers.slice(0, 1), ...outfield, ...keepers.slice(1)];
+}
+
 // Provisional Boxing Day squads based on the 19 Dec league team sheets at
 // Wimbledon and Home Park. Keep reserves available in the club database.
 // Match on stable player IDs so shirt edits cannot change eligibility.

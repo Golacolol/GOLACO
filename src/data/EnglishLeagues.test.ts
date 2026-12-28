@@ -1,3 +1,4 @@
+import { getFormation, isFormationName } from "../football/teams/Formation";
 import { describe, expect, it } from "vitest";
 import teamsJson from "../../public/data/teams.json";
 import lineupsJson from "../../public/data/lineups.json";
@@ -21,7 +22,7 @@ describe("English league database", () => {
     expect(count("SERIE_A")).toBe(20);
   });
 
-  it("gives each league club a named 18-player squad with unique shirt numbers and an XI", () => {
+  it("gives each league club a named squad with unique shirt numbers and an XI", () => {
     const leagueTeams = teams.filter((t) => t.league && t.teamType === "CURRENT_TEAM");
     for (const team of leagueTeams) {
 
@@ -35,6 +36,27 @@ describe("English league database", () => {
       for (const slot of lineup!.starters) {
         expect(squad.some((m) => m.playerId === slot.playerId), `${team.id} ${slot.playerId}`).toBe(true);
         expect(players.some((p) => p.id === slot.playerId), slot.playerId).toBe(true);
+      }
+    }
+  });
+
+  it("keeps deep English squads and maps every starter to a real slot", () => {
+    const english = teams.filter(t => ["PREMIER_LEAGUE", "CHAMPIONSHIP", "LEAGUE_ONE"].includes(t.league ?? ""));
+    expect(english).toHaveLength(68);
+    for (const team of english) {
+      const squad = memberships.filter(m => m.teamId === team.id && !m.to);
+      expect(squad.length, team.id).toBeGreaterThanOrEqual(22);
+      const lineup = lineups.find(l => l.teamId === team.id)!;
+      expect(isFormationName(lineup.formation), team.id).toBe(true);
+      expect(lineup.formation, team.id).toBe(team.defaultFormation);
+      expect(new Set(lineup.starters.map(x => x.playerId)).size).toBe(11);
+      expect(lineup.starters.map(x => x.slot), team.id).toEqual(getFormation(lineup.formation).map(s => s.id));
+      const roster = squad.map(m => players.find(p => p.id === m.playerId)!);
+      expect(roster.filter(p => p.primaryPosition === "GK").length, team.id).toBeGreaterThanOrEqual(2);
+      for (const p of roster) expect(p.name).not.toMatch(/\[\[|\{\{|Unknown/);
+      if (team.id === "liverpool_current") {
+        expect(lineup.formation).toBe("4-2-3-1");
+        expect(lineup.starters.find(x => x.slot === "LCB")?.playerId).toContain("van_dijk");
       }
     }
   });

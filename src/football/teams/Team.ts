@@ -1,3 +1,4 @@
+import { orderedBench } from "../../data/MatchdaySquads";
 import type { LineupRecord, TeamKit, TeamRecord } from "../../data/schema";
 import type { SquadPlayer } from "../../core/Database";
 import { HALF_LENGTH, HALF_WIDTH } from "../constants";
@@ -40,7 +41,7 @@ export class Team {
       this.players.push(p);
     });
     const onIds = new Set(this.players.map((p) => p.id));
-    this.bench = this.roster.filter((s) => !onIds.has(s.player.id));
+    this.bench = orderedBench(this.roster.filter((s) => !onIds.has(s.player.id)));
   }
 
   makePlayer(sp: SquadPlayer, slot: string): Player {
@@ -83,7 +84,7 @@ export class Team {
     next.anchorZ = off.anchorZ;
     next.facing = off.facing;
     this.players[offIdx] = next;
-    this.bench = this.bench.filter((s) => s.player.id !== onId);
+    this.bench = orderedBench(this.bench.filter((s) => s.player.id !== onId));
     // Subbed-off players leave the match — do not return them to the bench.
     this.subbedOffIds.add(offId);
     this.subsUsed += 1;

@@ -53,18 +53,18 @@
   {
     "id": "barnsley_xi",
     "teamId": "barnsley_current",
-    "formation": "4-4-2",
+    "formation": "4-2-3-1",
     "starters": [
       {
-        "playerId": "player_barnsley_rogan_ravenhill_25",
+        "playerId": "player_barnsley_cieran_slicker_1",
         "slot": "GK"
       },
       {
-        "playerId": "player_barnsley_arley_kay_2",
+        "playerId": "player_barnsley_sam_gale_4",
         "slot": "RB"
       },
       {
-        "playerId": "player_barnsley_sam_gale_4",
+        "playerId": "player_barnsley_isaac_smith_15",
         "slot": "RCB"
       },
       {
@@ -72,32 +72,32 @@
         "slot": "LCB"
       },
       {
-        "playerId": "player_barnsley_tyrese_noslin_11",
+        "playerId": "player_barnsley_jubril_okedina_12",
         "slot": "LB"
       },
       {
+        "playerId": "player_barnsley_patrick_kelly_22",
+        "slot": "RDM"
+      },
+      {
         "playerId": "player_barnsley_cameron_mcgeehan_8",
-        "slot": "RM"
-      },
-      {
-        "playerId": "player_barnsley_jonathan_bland_30",
-        "slot": "RCM"
-      },
-      {
-        "playerId": "player_barnsley_luca_connell_48",
-        "slot": "LCM"
-      },
-      {
-        "playerId": "player_barnsley_vimal_yoganathan_45",
-        "slot": "LM"
-      },
-      {
-        "playerId": "player_barnsley_reyes_cleary_19",
-        "slot": "RST"
+        "slot": "LDM"
       },
       {
         "playerId": "player_barnsley_makenzie_kirk_9",
-        "slot": "LST"
+        "slot": "RAM"
+      },
+      {
+        "playerId": "player_barnsley_vimal_yoganathan_45",
+        "slot": "CAM"
+      },
+      {
+        "playerId": "player_barnsley_luke_alker_36",
+        "slot": "LAM"
+      },
+      {
+        "playerId": "player_barnsley_ben_toure_10",
+        "slot": "ST"
       }
     ]
   },
@@ -213,19 +213,19 @@
         "slot": "GK"
       },
       {
-        "playerId": "player_arsenal_william_saliba_2",
+        "playerId": "player_arsenal_jurrien_timber_12",
         "slot": "RB"
       },
       {
-        "playerId": "player_arsenal_cristhian_mosquera_3",
+        "playerId": "player_arsenal_william_saliba_2",
         "slot": "RCB"
       },
       {
-        "playerId": "player_arsenal_ben_white_4",
+        "playerId": "player_arsenal_gabriel_magalhaes_6",
         "slot": "LCB"
       },
       {
-        "playerId": "player_arsenal_piero_hincapie_5",
+        "playerId": "player_arsenal_riccardo_calafiori_33",
         "slot": "LB"
       },
       {
@@ -233,11 +233,11 @@
         "slot": "RCM"
       },
       {
-        "playerId": "player_arsenal_eberechi_eze_10",
+        "playerId": "player_arsenal_martin_zubimendi_36",
         "slot": "CM"
       },
       {
-        "playerId": "player_arsenal_mikel_merino_23",
+        "playerId": "player_arsenal_declan_rice_41",
         "slot": "LCM"
       },
       {
@@ -245,11 +245,11 @@
         "slot": "RW"
       },
       {
-        "playerId": "player_arsenal_christos_tzolis_17",
+        "playerId": "player_arsenal_viktor_gyokeres_14",
         "slot": "ST"
       },
       {
-        "playerId": "player_arsenal_viktor_gyokeres_14",
+        "playerId": "player_arsenal_christos_tzolis_17",
         "slot": "LW"
       }
     ]
@@ -268,7 +268,7 @@
         "slot": "RB"
       },
       {
-        "playerId": "player_aston_villa_tyrone_mings_5",
+        "playerId": "player_aston_villa_taylor_harwood_bellis_4",
         "slot": "RCB"
       },
       {
@@ -276,31 +276,31 @@
         "slot": "LCB"
       },
       {
-        "playerId": "player_aston_villa_aaron_wan_bissaka_29",
+        "playerId": "player_aston_villa_ian_maatsen_22",
         "slot": "LB"
       },
       {
-        "playerId": "player_aston_villa_john_mcginn_7",
+        "playerId": "player_aston_villa_boubacar_kamara_8",
         "slot": "RDM"
       },
       {
-        "playerId": "player_aston_villa_ross_barkley_6",
+        "playerId": "player_aston_villa_leon_goretzka_27",
         "slot": "LDM"
       },
       {
-        "playerId": "player_aston_villa_george_hemmings_53",
+        "playerId": "player_aston_villa_john_mcginn_7",
         "slot": "RAM"
       },
       {
-        "playerId": "player_aston_villa_johan_manzambi_44",
+        "playerId": "player_aston_villa_emiliano_buendia_10",
         "slot": "CAM"
       },
       {
-        "playerId": "player_aston_villa_tammy_abraham_18",
+        "playerId": "player_aston_villa_alejandro_garnacho_17",
         "slot": "LAM"
       },
       {
-        "playerId": "player_aston_villa_ibrahim_mbaye_19",
+        "playerId": "player_aston_villa_nicolas_jackson_11",
         "slot": "ST"
       }
     ]
@@ -311,47 +311,47 @@
     "formation": "4-2-3-1",
     "starters": [
       {
-        "playerId": "player_bournemouth_or_e_petrovic_1",
+        "playerId": "player_bournemouth_djordje_petrovic_1",
         "slot": "GK"
       },
       {
-        "playerId": "player_bournemouth_adrien_truffert_3",
+        "playerId": "player_bournemouth_adam_smith_15",
         "slot": "RB"
       },
       {
-        "playerId": "player_bournemouth_julio_soler_6",
+        "playerId": "player_bournemouth_bafode_diakite_18",
         "slot": "RCB"
       },
       {
-        "playerId": "player_bournemouth_bafode_diakite_18",
+        "playerId": "player_bournemouth_james_hill_5",
         "slot": "LCB"
       },
       {
-        "playerId": "player_bournemouth_juanlu_sanchez_24",
+        "playerId": "player_bournemouth_adrien_truffert_3",
         "slot": "LB"
       },
       {
-        "playerId": "player_bournemouth_marcus_tavernier_16",
+        "playerId": "player_bournemouth_tyler_adams_12",
         "slot": "RDM"
       },
       {
-        "playerId": "player_bournemouth_tyler_adams_12",
+        "playerId": "player_bournemouth_alex_scott_8",
         "slot": "LDM"
       },
       {
-        "playerId": "player_bournemouth_justin_kluivert_19",
+        "playerId": "player_bournemouth_rayan_37",
         "slot": "RAM"
       },
       {
-        "playerId": "player_bournemouth_ryan_christie_10",
+        "playerId": "player_bournemouth_justin_kluivert_19",
         "slot": "CAM"
       },
       {
-        "playerId": "player_bournemouth_ben_gannon_doak_11",
+        "playerId": "player_bournemouth_marcus_tavernier_16",
         "slot": "LAM"
       },
       {
-        "playerId": "player_bournemouth_daniel_jebbison_29",
+        "playerId": "player_bournemouth_evanilson_9",
         "slot": "ST"
       }
     ]
@@ -359,18 +359,18 @@
   {
     "id": "brentford_xi",
     "teamId": "brentford_current",
-    "formation": "4-3-3",
+    "formation": "4-2-3-1",
     "starters": [
       {
         "playerId": "player_brentford_caoimhin_kelleher_1",
         "slot": "GK"
       },
       {
-        "playerId": "player_brentford_aaron_hickey_2",
+        "playerId": "player_brentford_michael_kayode_33",
         "slot": "RB"
       },
       {
-        "playerId": "player_brentford_rico_henry_3",
+        "playerId": "player_brentford_nathan_collins_22",
         "slot": "RCB"
       },
       {
@@ -378,32 +378,32 @@
         "slot": "LCB"
       },
       {
-        "playerId": "player_brentford_kristoffer_ajer_20",
+        "playerId": "player_brentford_rico_henry_3",
         "slot": "LB"
       },
       {
-        "playerId": "player_brentford_yehor_yarmolyuk_6",
-        "slot": "RCM"
-      },
-      {
         "playerId": "player_brentford_mathias_jensen_8",
-        "slot": "CM"
+        "slot": "RDM"
       },
       {
-        "playerId": "player_brentford_josh_dasilva_10",
-        "slot": "LCM"
+        "playerId": "player_brentford_vitaly_janelt_27",
+        "slot": "LDM"
       },
       {
-        "playerId": "player_brentford_kevin_schade_7",
-        "slot": "RW"
+        "playerId": "player_brentford_mikkel_damsgaard_24",
+        "slot": "RAM"
       },
       {
         "playerId": "player_brentford_dango_ouattara_11",
-        "slot": "ST"
+        "slot": "CAM"
       },
       {
         "playerId": "player_brentford_igor_thiago_9",
-        "slot": "LW"
+        "slot": "LAM"
+      },
+      {
+        "playerId": "player_brentford_kevin_schade_7",
+        "slot": "ST"
       }
     ]
   },
@@ -417,43 +417,43 @@
         "slot": "GK"
       },
       {
-        "playerId": "player_brighton_olivier_boscagli_21",
+        "playerId": "player_brighton_ferdi_kad_oglu_24",
         "slot": "RB"
       },
       {
-        "playerId": "player_brighton_ferdi_kad_oglu_24",
+        "playerId": "player_brighton_lewis_dunk_5",
         "slot": "RCB"
       },
       {
-        "playerId": "player_brighton_maxim_de_cuyper_29",
+        "playerId": "player_brighton_olivier_boscagli_21",
         "slot": "LCB"
       },
       {
-        "playerId": "player_brighton_luka_vuskovic_44",
+        "playerId": "player_brighton_maxim_de_cuyper_29",
         "slot": "LB"
       },
       {
-        "playerId": "player_brighton_pascal_gro_13",
+        "playerId": "player_brighton_mats_wieffer_27",
         "slot": "RDM"
       },
       {
-        "playerId": "player_brighton_yasin_ayari_26",
+        "playerId": "player_brighton_pascal_gro_13",
         "slot": "LDM"
       },
       {
-        "playerId": "player_brighton_charalampos_kostoulas_19",
+        "playerId": "player_brighton_yankuba_minteh_11",
         "slot": "RAM"
       },
       {
-        "playerId": "player_brighton_malick_yalcouye_35",
+        "playerId": "player_brighton_georginio_rutter_10",
         "slot": "CAM"
       },
       {
-        "playerId": "player_brighton_chema_andres_14",
+        "playerId": "player_brighton_kaoru_mitoma_7",
         "slot": "LAM"
       },
       {
-        "playerId": "player_brighton_georginio_rutter_10",
+        "playerId": "player_brighton_promise_david_12",
         "slot": "ST"
       }
     ]
@@ -468,7 +468,7 @@
         "slot": "GK"
       },
       {
-        "playerId": "player_chelsea_marco_palestra_2",
+        "playerId": "player_chelsea_reece_james_24",
         "slot": "RB"
       },
       {
@@ -476,19 +476,19 @@
         "slot": "RCB"
       },
       {
-        "playerId": "player_chelsea_maxence_lacroix_5",
+        "playerId": "player_chelsea_levi_colwill_6",
         "slot": "LCB"
       },
       {
-        "playerId": "player_chelsea_levi_colwill_6",
+        "playerId": "player_chelsea_jorrel_hato_21",
         "slot": "LB"
       },
       {
-        "playerId": "player_chelsea_valentin_barco_4",
+        "playerId": "player_chelsea_moises_caicedo_25",
         "slot": "RDM"
       },
       {
-        "playerId": "player_chelsea_cole_palmer_10",
+        "playerId": "player_chelsea_romeo_lavia_45",
         "slot": "LDM"
       },
       {
@@ -496,15 +496,15 @@
         "slot": "RAM"
       },
       {
-        "playerId": "player_chelsea_joao_pedro_9",
+        "playerId": "player_chelsea_cole_palmer_10",
         "slot": "CAM"
       },
       {
-        "playerId": "player_chelsea_jamie_gittens_11",
+        "playerId": "player_chelsea_morgan_rogers_17",
         "slot": "LAM"
       },
       {
-        "playerId": "player_chelsea_jordan_henderson_14",
+        "playerId": "player_chelsea_joao_pedro_9",
         "slot": "ST"
       }
     ]
@@ -515,47 +515,47 @@
     "formation": "3-4-2-1",
     "starters": [
       {
-        "playerId": "player_coventry_oliver_dovin_1",
+        "playerId": "player_coventry_carl_rushworth_19",
         "slot": "GK"
       },
       {
-        "playerId": "player_coventry_ethan_pinnock_2",
+        "playerId": "player_coventry_bobby_thomas_4",
         "slot": "RCB"
       },
       {
-        "playerId": "player_coventry_jay_dasilva_3",
+        "playerId": "player_coventry_ethan_pinnock_2",
         "slot": "CB"
       },
       {
-        "playerId": "player_coventry_bobby_thomas_4",
+        "playerId": "player_coventry_luke_woolfenden_26",
         "slot": "LCB"
       },
       {
-        "playerId": "player_coventry_stephen_mfuni_12",
+        "playerId": "player_coventry_milan_van_ewijk_27",
         "slot": "RM"
       },
       {
-        "playerId": "player_coventry_jack_rudoni_5",
+        "playerId": "player_coventry_matt_grimes_6",
         "slot": "RCM"
       },
       {
-        "playerId": "player_coventry_matt_grimes_6",
+        "playerId": "player_coventry_frank_onyeka_16",
         "slot": "LCM"
       },
       {
-        "playerId": "player_coventry_liam_kitching_15",
+        "playerId": "player_coventry_jay_dasilva_3",
         "slot": "LM"
       },
       {
-        "playerId": "player_coventry_josh_eccles_28",
+        "playerId": "player_coventry_jack_rudoni_5",
         "slot": "RAM"
       },
       {
-        "playerId": "player_coventry_victor_torp_29",
+        "playerId": "player_coventry_ephron_mason_clark_10",
         "slot": "LAM"
       },
       {
-        "playerId": "player_coventry_tatsuhiro_sakamoto_7",
+        "playerId": "player_coventry_haji_wright_11",
         "slot": "ST"
       }
     ]
@@ -570,43 +570,43 @@
         "slot": "GK"
       },
       {
-        "playerId": "player_crystal_palace_tyrick_mitchell_3",
+        "playerId": "player_crystal_palace_chris_richards_26",
         "slot": "RCB"
       },
       {
-        "playerId": "player_crystal_palace_anan_khalaili_25",
+        "playerId": "player_crystal_palace_axel_disasi_5",
         "slot": "CB"
       },
       {
-        "playerId": "player_crystal_palace_jaydee_canvot_6",
+        "playerId": "player_crystal_palace_chadi_riad_4",
         "slot": "LCB"
       },
       {
-        "playerId": "player_crystal_palace_takehiro_tomiyasu_17",
+        "playerId": "player_crystal_palace_oscar_mingueza_30",
         "slot": "RM"
       },
       {
-        "playerId": "player_crystal_palace_daichi_kamada_18",
+        "playerId": "player_crystal_palace_adam_wharton_20",
         "slot": "RCM"
       },
       {
-        "playerId": "player_crystal_palace_adam_wharton_20",
+        "playerId": "player_crystal_palace_quinten_timber_23",
         "slot": "LCM"
       },
       {
-        "playerId": "player_crystal_palace_axel_disasi_5",
+        "playerId": "player_crystal_palace_tyrick_mitchell_3",
         "slot": "LM"
       },
       {
-        "playerId": "player_crystal_palace_will_hughes_19",
+        "playerId": "player_crystal_palace_ismaila_sarr_7",
         "slot": "RAM"
       },
       {
-        "playerId": "player_crystal_palace_j_rgen_strand_larsen_22",
+        "playerId": "player_crystal_palace_yeremy_pino_10",
         "slot": "LAM"
       },
       {
-        "playerId": "player_crystal_palace_walter_benitez_44",
+        "playerId": "player_crystal_palace_jean_philippe_mateta_14",
         "slot": "ST"
       }
     ]
@@ -621,35 +621,35 @@
         "slot": "GK"
       },
       {
-        "playerId": "player_everton_ainsley_maitland_niles_2",
+        "playerId": "player_everton_jake_o_brien_15",
         "slot": "RB"
       },
       {
-        "playerId": "player_everton_jarrad_branthwaite_4",
+        "playerId": "player_everton_james_tarkowski_6",
         "slot": "RCB"
       },
       {
-        "playerId": "player_everton_james_tarkowski_6",
+        "playerId": "player_everton_jarrad_branthwaite_4",
         "slot": "LCB"
       },
       {
-        "playerId": "player_everton_vitaliy_mykolenko_16",
+        "playerId": "player_everton_vitalii_mykolenko_16",
         "slot": "LB"
       },
       {
-        "playerId": "player_everton_kiernan_dewsbury_hall_8",
+        "playerId": "player_everton_james_garner_37",
         "slot": "RDM"
       },
       {
-        "playerId": "player_everton_merlin_rohl_34",
+        "playerId": "player_everton_christian_n_rgaard_23",
         "slot": "LDM"
       },
       {
-        "playerId": "player_everton_tyrique_george_19",
+        "playerId": "player_everton_brennan_johnson_22",
         "slot": "RAM"
       },
       {
-        "playerId": "player_everton_brennan_johnson_22",
+        "playerId": "player_everton_kiernan_dewsbury_hall_8",
         "slot": "CAM"
       },
       {
@@ -657,7 +657,7 @@
         "slot": "LAM"
       },
       {
-        "playerId": "player_everton_hayden_hackney_30",
+        "playerId": "player_everton_thierno_barry_11",
         "slot": "ST"
       }
     ]
@@ -672,15 +672,15 @@
         "slot": "GK"
       },
       {
-        "playerId": "player_fulham_calvin_bassey_3",
+        "playerId": "player_fulham_kenny_tete_2",
         "slot": "RB"
       },
       {
-        "playerId": "player_fulham_timothy_castagne_21",
+        "playerId": "player_fulham_joachim_andersen_5",
         "slot": "RCB"
       },
       {
-        "playerId": "player_fulham_david_affengruber_22",
+        "playerId": "player_fulham_calvin_bassey_3",
         "slot": "LCB"
       },
       {
@@ -692,7 +692,7 @@
         "slot": "RDM"
       },
       {
-        "playerId": "player_fulham_shea_charles_19",
+        "playerId": "player_fulham_cesar_palacios_8",
         "slot": "LDM"
       },
       {
@@ -700,15 +700,15 @@
         "slot": "RAM"
       },
       {
-        "playerId": "player_fulham_alex_iwobi_17",
+        "playerId": "player_fulham_josh_king_24",
         "slot": "CAM"
       },
       {
-        "playerId": "player_fulham_emile_smith_rowe_32",
+        "playerId": "player_fulham_alex_iwobi_17",
         "slot": "LAM"
       },
       {
-        "playerId": "player_fulham_tom_cairney_10",
+        "playerId": "player_fulham_rodrigo_muniz_9",
         "slot": "ST"
       }
     ]
@@ -719,7 +719,7 @@
     "formation": "4-3-3",
     "starters": [
       {
-        "playerId": "player_hull_konstantinos_tzolakis_19",
+        "playerId": "player_hull_jack_butland_1",
         "slot": "GK"
       },
       {
@@ -727,7 +727,7 @@
         "slot": "RB"
       },
       {
-        "playerId": "player_hull_ryan_giles_3",
+        "playerId": "player_hull_charlie_hughes_4",
         "slot": "RCB"
       },
       {
@@ -735,31 +735,31 @@
         "slot": "LCB"
       },
       {
-        "playerId": "player_hull_nobel_mendy_32",
+        "playerId": "player_hull_ryan_giles_3",
         "slot": "LB"
       },
       {
-        "playerId": "player_hull_regan_slater_27",
+        "playerId": "player_hull_matt_crooks_25",
         "slot": "RCM"
       },
       {
-        "playerId": "player_hull_matt_crooks_25",
+        "playerId": "player_hull_hidemasa_morita_5",
         "slot": "CM"
       },
       {
-        "playerId": "player_hull_hidemasa_morita_5",
+        "playerId": "player_hull_regan_slater_27",
         "slot": "LCM"
       },
       {
-        "playerId": "player_hull_oli_mcburnie_9",
+        "playerId": "player_hull_mohamed_belloumi_10",
         "slot": "RW"
       },
       {
-        "playerId": "player_hull_elliot_stroud_21",
+        "playerId": "player_hull_oliver_mcburnie_9",
         "slot": "ST"
       },
       {
-        "playerId": "player_hull_mohamed_belloumi_10",
+        "playerId": "player_hull_sorba_thomas_7",
         "slot": "LW"
       }
     ]
@@ -767,7 +767,7 @@
   {
     "id": "ipswich_xi",
     "teamId": "ipswich_town_current",
-    "formation": "4-2-3-1",
+    "formation": "4-3-3",
     "starters": [
       {
         "playerId": "player_ipswich_alex_palmer_1",
@@ -778,90 +778,90 @@
         "slot": "RB"
       },
       {
-        "playerId": "player_ipswich_leif_davis_3",
+        "playerId": "player_ipswich_dara_o_shea_26",
         "slot": "RCB"
       },
       {
-        "playerId": "player_ipswich_cedric_kipre_4",
+        "playerId": "player_ipswich_jacob_greaves_24",
         "slot": "LCB"
       },
       {
-        "playerId": "player_ipswich_issa_diop_6",
+        "playerId": "player_ipswich_leif_davis_3",
         "slot": "LB"
       },
       {
+        "playerId": "player_ipswich_exequiel_palacios_25",
+        "slot": "RCM"
+      },
+      {
         "playerId": "player_ipswich_azor_matusiwa_5",
-        "slot": "RDM"
-      },
-      {
-        "playerId": "player_ipswich_florentino_luis_12",
-        "slot": "LDM"
-      },
-      {
-        "playerId": "player_ipswich_abdul_fatawu_7",
-        "slot": "RAM"
-      },
-      {
-        "playerId": "player_ipswich_sindre_walle_egeli_8",
-        "slot": "CAM"
-      },
-      {
-        "playerId": "player_ipswich_zian_flemming_9",
-        "slot": "LAM"
+        "slot": "CM"
       },
       {
         "playerId": "player_ipswich_julio_enciso_10",
+        "slot": "LCM"
+      },
+      {
+        "playerId": "player_ipswich_abdul_fatawu_issahaku_7",
+        "slot": "RW"
+      },
+      {
+        "playerId": "player_ipswich_zian_flemming_9",
         "slot": "ST"
+      },
+      {
+        "playerId": "player_ipswich_jaden_philogene_11",
+        "slot": "LW"
       }
     ]
   },
   {
     "id": "leeds_xi",
     "teamId": "leeds_united_current",
-    "formation": "4-2-3-1",
+    "formation": "3-4-2-1",
     "starters": [
       {
         "playerId": "player_leeds_james_trafford_1",
         "slot": "GK"
       },
       {
-        "playerId": "player_leeds_jayden_bogle_2",
-        "slot": "RB"
+        "playerId": "player_leeds_joe_rodon_6",
+        "slot": "RCB"
       },
       {
-        "playerId": "player_leeds_gabriel_gudmundsson_3",
-        "slot": "RCB"
+        "playerId": "player_leeds_jaka_bijol_15",
+        "slot": "CB"
       },
       {
         "playerId": "player_leeds_tarik_muharemovic_5",
         "slot": "LCB"
       },
       {
-        "playerId": "player_leeds_joe_rodon_6",
-        "slot": "LB"
+        "playerId": "player_leeds_jayden_bogle_2",
+        "slot": "RM"
       },
       {
         "playerId": "player_leeds_ethan_ampadu_4",
-        "slot": "RDM"
+        "slot": "RCM"
       },
       {
-        "playerId": "player_leeds_daniel_james_7",
-        "slot": "LDM"
+        "playerId": "player_leeds_anton_stach_18",
+        "slot": "LCM"
       },
       {
-        "playerId": "player_leeds_sean_longstaff_8",
-        "slot": "RAM"
-      },
-      {
-        "playerId": "player_leeds_dominic_calvert_lewin_9",
-        "slot": "CAM"
-      },
-      {
-        "playerId": "player_leeds_harry_wilson_10",
-        "slot": "LAM"
+        "playerId": "player_leeds_gabriel_gudmundsson_3",
+        "slot": "LM"
       },
       {
         "playerId": "player_leeds_brenden_aaronson_11",
+        "slot": "RAM"
+      },
+      {
+        "playerId": "player_leeds_noah_okafor_19",
+        "slot": "LAM"
+      },
+      {
+        "playerId": "player_leeds_dominic_calvert_lewin_9",
         "slot": "ST"
       }
     ]
@@ -869,102 +869,102 @@
   {
     "id": "liverpool_xi",
     "teamId": "liverpool_current",
-    "formation": "4-3-3",
+    "formation": "4-2-3-1",
     "starters": [
       {
         "playerId": "player_liverpool_alisson_becker_1",
         "slot": "GK"
       },
       {
-        "playerId": "player_liverpool_virgil_van_dijk_4",
+        "playerId": "player_liverpool_jeremie_frimpong_30",
         "slot": "RB"
       },
       {
-        "playerId": "player_liverpool_jeremy_jacquet_5",
+        "playerId": "player_liverpool_ronald_araujo_33",
         "slot": "RCB"
       },
       {
-        "playerId": "player_liverpool_milos_kerkez_6",
+        "playerId": "player_liverpool_virgil_van_dijk_4",
         "slot": "LCB"
       },
       {
-        "playerId": "player_liverpool_ronald_araujo_33",
+        "playerId": "player_liverpool_milos_kerkez_6",
         "slot": "LB"
       },
       {
-        "playerId": "player_liverpool_florian_wirtz_7",
-        "slot": "RCM"
-      },
-      {
-        "playerId": "player_liverpool_dominik_szoboszlai_8",
-        "slot": "CM"
+        "playerId": "player_liverpool_ryan_gravenberch_38",
+        "slot": "RDM"
       },
       {
         "playerId": "player_liverpool_alexis_mac_allister_10",
-        "slot": "LCM"
+        "slot": "LDM"
       },
       {
-        "playerId": "player_liverpool_alexander_isak_9",
-        "slot": "RW"
+        "playerId": "player_liverpool_dominik_szoboszlai_8",
+        "slot": "RAM"
+      },
+      {
+        "playerId": "player_liverpool_florian_wirtz_7",
+        "slot": "CAM"
       },
       {
         "playerId": "player_liverpool_bradley_barcola_29",
-        "slot": "ST"
+        "slot": "LAM"
       },
       {
-        "playerId": "player_liverpool_cody_gakpo_18",
-        "slot": "LW"
+        "playerId": "player_liverpool_alexander_isak_9",
+        "slot": "ST"
       }
     ]
   },
   {
     "id": "man_city_xi",
     "teamId": "manchester_city_current",
-    "formation": "4-3-3",
+    "formation": "4-2-3-1",
     "starters": [
       {
         "playerId": "player_man_city_gianluigi_donnarumma_1",
         "slot": "GK"
       },
       {
-        "playerId": "player_man_city_ruben_dias_3",
+        "playerId": "player_man_city_matheus_nunes_27",
         "slot": "RB"
       },
       {
-        "playerId": "player_man_city_marc_guehi_6",
+        "playerId": "player_man_city_ruben_dias_3",
         "slot": "RCB"
       },
       {
-        "playerId": "player_man_city_rayan_ait_nouri_21",
+        "playerId": "player_man_city_marc_guehi_6",
         "slot": "LCB"
       },
       {
-        "playerId": "player_man_city_vitor_reis_22",
+        "playerId": "player_man_city_josko_gvardiol_24",
         "slot": "LB"
       },
       {
         "playerId": "player_man_city_elliot_anderson_5",
-        "slot": "RCM"
+        "slot": "RDM"
       },
       {
         "playerId": "player_man_city_mateo_kovacic_8",
-        "slot": "CM"
+        "slot": "LDM"
       },
       {
-        "playerId": "player_man_city_rayan_cherki_10",
-        "slot": "LCM"
+        "playerId": "player_man_city_antoine_semenyo_42",
+        "slot": "RAM"
       },
       {
-        "playerId": "player_man_city_iliman_ndiaye_7",
-        "slot": "RW"
+        "playerId": "player_man_city_phil_foden_47",
+        "slot": "CAM"
       },
       {
         "playerId": "player_man_city_jeremy_doku_11",
-        "slot": "ST"
+        "slot": "LAM"
       },
       {
         "playerId": "player_man_city_erling_haaland_9",
-        "slot": "LW"
+        "slot": "ST"
       }
     ]
   },
@@ -982,39 +982,39 @@
         "slot": "RB"
       },
       {
-        "playerId": "player_man_utd_noussair_mazraoui_3",
+        "playerId": "player_man_utd_matthijs_de_ligt_4",
         "slot": "RCB"
       },
       {
-        "playerId": "player_man_utd_matthijs_de_ligt_4",
+        "playerId": "player_man_utd_lisandro_martinez_6",
         "slot": "LCB"
       },
       {
-        "playerId": "player_man_utd_harry_maguire_5",
+        "playerId": "player_man_utd_luke_shaw_23",
         "slot": "LB"
       },
       {
-        "playerId": "player_man_utd_mason_mount_7",
+        "playerId": "player_man_utd_carlos_baleba_20",
         "slot": "RDM"
       },
       {
-        "playerId": "player_man_utd_bruno_fernandes_8",
+        "playerId": "player_man_utd_kobbie_mainoo_37",
         "slot": "LDM"
       },
       {
-        "playerId": "player_man_utd_marcus_rashford_9",
+        "playerId": "player_man_utd_bryan_mbeumo_19",
         "slot": "RAM"
       },
       {
-        "playerId": "player_man_utd_matheus_cunha_10",
+        "playerId": "player_man_utd_bruno_fernandes_8",
         "slot": "CAM"
       },
       {
-        "playerId": "player_man_utd_joshua_zirkzee_11",
+        "playerId": "player_man_utd_matheus_cunha_10",
         "slot": "LAM"
       },
       {
-        "playerId": "player_man_utd_amad_diallo_16",
+        "playerId": "player_man_utd_benjamin_sesko_30",
         "slot": "ST"
       }
     ]
@@ -1022,10 +1022,10 @@
   {
     "id": "newcastle_xi",
     "teamId": "newcastle_united_current",
-    "formation": "4-3-3",
+    "formation": "4-2-3-1",
     "starters": [
       {
-        "playerId": "player_newcastle_lukas_hornicek_21",
+        "playerId": "player_newcastle_nick_pope_1",
         "slot": "GK"
       },
       {
@@ -1033,90 +1033,90 @@
         "slot": "RB"
       },
       {
-        "playerId": "player_newcastle_sven_botman_4",
+        "playerId": "player_newcastle_malick_thiaw_12",
         "slot": "RCB"
       },
       {
-        "playerId": "player_newcastle_malick_thiaw_12",
+        "playerId": "player_newcastle_sven_botman_4",
         "slot": "LCB"
       },
       {
-        "playerId": "player_newcastle_amar_dedic_37",
+        "playerId": "player_newcastle_lewis_hall_3",
         "slot": "LB"
       },
       {
-        "playerId": "player_newcastle_lewis_miley_67",
-        "slot": "RCM"
+        "playerId": "player_newcastle_nico_gonzalez_6",
+        "slot": "RDM"
       },
       {
-        "playerId": "player_newcastle_joe_willock_28",
-        "slot": "CM"
+        "playerId": "player_newcastle_jacob_ramsey_41",
+        "slot": "LDM"
       },
       {
-        "playerId": "player_newcastle_jacob_murphy_23",
-        "slot": "LCM"
+        "playerId": "player_newcastle_anthony_elanga_19",
+        "slot": "RAM"
       },
       {
-        "playerId": "player_newcastle_yoane_wissa_9",
-        "slot": "RW"
-      },
-      {
-        "playerId": "player_newcastle_matias_fernandez_pardo_20",
-        "slot": "ST"
+        "playerId": "player_newcastle_joelinton_7",
+        "slot": "CAM"
       },
       {
         "playerId": "player_newcastle_harvey_barnes_11",
-        "slot": "LW"
+        "slot": "LAM"
+      },
+      {
+        "playerId": "player_newcastle_yoane_wissa_9",
+        "slot": "ST"
       }
     ]
   },
   {
     "id": "forest_xi",
     "teamId": "nottingham_forest_current",
-    "formation": "4-2-3-1",
+    "formation": "3-4-2-1",
     "starters": [
       {
-        "playerId": "player_forest_john_victor_12",
+        "playerId": "player_forest_matz_sels_26",
         "slot": "GK"
       },
       {
-        "playerId": "player_forest_ousmane_diomande_2",
-        "slot": "RB"
-      },
-      {
-        "playerId": "player_forest_neco_williams_3",
+        "playerId": "player_forest_nikola_milenkovic_31",
         "slot": "RCB"
       },
       {
-        "playerId": "player_forest_morato_4",
-        "slot": "LCB"
+        "playerId": "player_forest_ousmane_diomande_2",
+        "slot": "CB"
       },
       {
         "playerId": "player_forest_murillo_5",
-        "slot": "LB"
+        "slot": "LCB"
+      },
+      {
+        "playerId": "player_forest_daniel_munoz_27",
+        "slot": "RM"
       },
       {
         "playerId": "player_forest_ibrahim_sangare_6",
-        "slot": "RDM"
+        "slot": "RCM"
       },
       {
-        "playerId": "player_forest_nicolas_dominguez_8",
-        "slot": "LDM"
+        "playerId": "player_forest_xaver_schlager_21",
+        "slot": "LCM"
       },
       {
-        "playerId": "player_forest_callum_hudson_odoi_7",
+        "playerId": "player_forest_luca_netz_25",
+        "slot": "LM"
+      },
+      {
+        "playerId": "player_forest_dan_ndoye_14",
         "slot": "RAM"
-      },
-      {
-        "playerId": "player_forest_chris_wood_9",
-        "slot": "CAM"
       },
       {
         "playerId": "player_forest_morgan_gibbs_white_10",
         "slot": "LAM"
       },
       {
-        "playerId": "player_forest_igor_jesus_11",
+        "playerId": "player_forest_chris_wood_9",
         "slot": "ST"
       }
     ]
@@ -1124,102 +1124,102 @@
   {
     "id": "sunderland_xi",
     "teamId": "sunderland_current",
-    "formation": "4-2-3-1",
+    "formation": "3-5-2",
     "starters": [
       {
         "playerId": "player_sunderland_robin_roefs_22",
         "slot": "GK"
       },
       {
-        "playerId": "player_sunderland_kevin_danso_4",
-        "slot": "RB"
-      },
-      {
-        "playerId": "player_sunderland_thomas_meunier_12",
+        "playerId": "player_sunderland_nordi_mukiele_20",
         "slot": "RCB"
       },
       {
-        "playerId": "player_sunderland_reinildo_mandava_17",
+        "playerId": "player_sunderland_dan_ballard_5",
+        "slot": "CB"
+      },
+      {
+        "playerId": "player_sunderland_omar_alderete_15",
         "slot": "LCB"
       },
       {
-        "playerId": "player_sunderland_nordi_mukiele_20",
-        "slot": "LB"
-      },
-      {
-        "playerId": "player_sunderland_noah_sadiki_27",
-        "slot": "RDM"
+        "playerId": "player_sunderland_trai_hume_32",
+        "slot": "RM"
       },
       {
         "playerId": "player_sunderland_enzo_le_fee_28",
-        "slot": "LDM"
+        "slot": "RCM"
       },
       {
         "playerId": "player_sunderland_granit_xhaka_34",
-        "slot": "RAM"
+        "slot": "CDM"
       },
       {
-        "playerId": "player_sunderland_nilson_angulo_10",
-        "slot": "CAM"
+        "playerId": "player_sunderland_noah_sadiki_27",
+        "slot": "LCM"
+      },
+      {
+        "playerId": "player_sunderland_reinildo_mandava_17",
+        "slot": "LM"
       },
       {
         "playerId": "player_sunderland_brian_brobbey_9",
-        "slot": "LAM"
+        "slot": "RST"
       },
       {
         "playerId": "player_sunderland_wilson_isidor_18",
-        "slot": "ST"
+        "slot": "LST"
       }
     ]
   },
   {
     "id": "spurs_xi",
     "teamId": "tottenham_hotspur_current",
-    "formation": "4-3-3",
+    "formation": "4-2-3-1",
     "starters": [
       {
-        "playerId": "player_spurs_guglielmo_vicario_1",
+        "playerId": "player_spurs_antonin_kinsky_31",
         "slot": "GK"
       },
       {
-        "playerId": "player_spurs_andy_robertson_3",
+        "playerId": "player_spurs_pedro_porro_23",
         "slot": "RB"
       },
       {
-        "playerId": "player_spurs_tosin_adarabioyo_4",
+        "playerId": "player_spurs_jan_paul_van_hecke_6",
         "slot": "RCB"
       },
       {
-        "playerId": "player_spurs_marcos_senesi_5",
+        "playerId": "player_spurs_micky_van_de_ven_37",
         "slot": "LCB"
       },
       {
-        "playerId": "player_spurs_jan_paul_van_hecke_6",
+        "playerId": "player_spurs_destiny_udogie_13",
         "slot": "LB"
       },
       {
-        "playerId": "player_spurs_xavi_simons_7",
-        "slot": "RCM"
+        "playerId": "player_spurs_conor_gallagher_8",
+        "slot": "RDM"
       },
       {
-        "playerId": "player_spurs_conor_gallagher_8",
-        "slot": "CM"
+        "playerId": "player_spurs_sandro_tonali_16",
+        "slot": "LDM"
       },
       {
         "playerId": "player_spurs_james_maddison_10",
-        "slot": "LCM"
+        "slot": "RAM"
       },
       {
-        "playerId": "player_spurs_richarlison_9",
-        "slot": "RW"
+        "playerId": "player_spurs_mohammed_kudus_20",
+        "slot": "CAM"
       },
       {
-        "playerId": "player_spurs_savio_17",
+        "playerId": "player_spurs_dominic_solanke_19",
+        "slot": "LAM"
+      },
+      {
+        "playerId": "player_spurs_omar_marmoush_22",
         "slot": "ST"
-      },
-      {
-        "playerId": "player_spurs_mathys_tel_11",
-        "slot": "LW"
       }
     ]
   },
@@ -1233,43 +1233,43 @@
         "slot": "GK"
       },
       {
-        "playerId": "player_birmingham_ethan_laird_2",
+        "playerId": "player_birmingham_bright_osayi_samuel_26",
         "slot": "RB"
       },
       {
-        "playerId": "player_birmingham_lee_buchanan_3",
+        "playerId": "player_birmingham_christoph_klarer_4",
         "slot": "RCB"
       },
       {
-        "playerId": "player_birmingham_christoph_klarer_4",
+        "playerId": "player_birmingham_dael_fry_23",
         "slot": "LCB"
       },
       {
-        "playerId": "player_birmingham_phil_neumann_5",
+        "playerId": "player_birmingham_alexander_cochrane_20",
         "slot": "LB"
       },
       {
-        "playerId": "player_birmingham_carlos_vicente_7",
+        "playerId": "player_birmingham_tomoki_iwata_24",
         "slot": "RDM"
       },
       {
-        "playerId": "player_birmingham_paik_seung_ho_8",
+        "playerId": "player_birmingham_jhon_solis_14",
         "slot": "LDM"
       },
       {
-        "playerId": "player_birmingham_august_priske_9",
+        "playerId": "player_birmingham_carlos_vicente_7",
         "slot": "RAM"
       },
       {
-        "playerId": "player_birmingham_demarai_gray_10",
+        "playerId": "player_birmingham_jay_stansfield_28",
         "slot": "CAM"
       },
       {
-        "playerId": "player_birmingham_scott_wright_11",
+        "playerId": "player_birmingham_liam_millar_17",
         "slot": "LAM"
       },
       {
-        "playerId": "player_birmingham_marc_leonard_12",
+        "playerId": "player_birmingham_august_priske_9",
         "slot": "ST"
       }
     ]
@@ -1284,43 +1284,43 @@
         "slot": "GK"
       },
       {
-        "playerId": "player_blackburn_ryan_alebiosu_2",
+        "playerId": "player_blackburn_matty_litherland_40",
         "slot": "RB"
       },
       {
-        "playerId": "player_blackburn_yuri_ribeiro_4",
+        "playerId": "player_blackburn_hayden_carter_17",
         "slot": "RCB"
       },
       {
-        "playerId": "player_blackburn_tom_atcheson_6",
+        "playerId": "player_blackburn_sean_mcloughlin_15",
         "slot": "LCB"
       },
       {
-        "playerId": "player_blackburn_hayden_carter_17",
+        "playerId": "player_blackburn_harry_pickering_3",
         "slot": "LB"
       },
       {
-        "playerId": "player_blackburn_todd_cantwell_10",
+        "playerId": "player_blackburn_sam_morsy_8",
         "slot": "RDM"
       },
       {
-        "playerId": "player_blackburn_ryoya_morishita_25",
+        "playerId": "player_blackburn_moussa_baradji_24",
         "slot": "LDM"
       },
       {
-        "playerId": "player_blackburn_dapo_afolayan_21",
+        "playerId": "player_blackburn_jayden_fevrier_11",
         "slot": "RAM"
       },
       {
-        "playerId": "player_blackburn_kristi_montgomery_31",
+        "playerId": "player_blackburn_todd_cantwell_10",
         "slot": "CAM"
       },
       {
-        "playerId": "player_blackburn_sam_morsy_8",
+        "playerId": "player_blackburn_oladapo_afolayan_21",
         "slot": "LAM"
       },
       {
-        "playerId": "player_blackburn_andri_gu_johnsen_9",
+        "playerId": "player_blackburn_yuki_ohashi_23",
         "slot": "ST"
       }
     ]
@@ -1335,15 +1335,15 @@
         "slot": "GK"
       },
       {
-        "playerId": "player_bolton_akin_famewo_14",
+        "playerId": "player_bolton_eoin_toal_18",
         "slot": "RB"
       },
       {
-        "playerId": "player_bolton_eoin_toal_18",
+        "playerId": "player_bolton_chris_forino_joseph_3",
         "slot": "RCB"
       },
       {
-        "playerId": "player_bolton_gaizka_larrazabal_22",
+        "playerId": "player_bolton_lewis_brunt_5",
         "slot": "LCB"
       },
       {
@@ -1351,19 +1351,19 @@
         "slot": "LB"
       },
       {
-        "playerId": "player_bolton_josh_sheehan_8",
+        "playerId": "player_bolton_xavier_simons_4",
         "slot": "RDM"
       },
       {
-        "playerId": "player_bolton_ethan_erhahon_21",
+        "playerId": "player_bolton_josh_sheehan_8",
         "slot": "LDM"
       },
       {
-        "playerId": "player_bolton_sam_dalby_10",
+        "playerId": "player_bolton_luca_stephenson_27",
         "slot": "RAM"
       },
       {
-        "playerId": "player_bolton_thierry_gale_11",
+        "playerId": "player_bolton_ruben_rodrigues_20",
         "slot": "CAM"
       },
       {
@@ -1371,7 +1371,7 @@
         "slot": "LAM"
       },
       {
-        "playerId": "player_bolton_kyliane_dong_7",
+        "playerId": "player_bolton_ryan_hardie_39",
         "slot": "ST"
       }
     ]
@@ -1379,149 +1379,149 @@
   {
     "id": "bristol_city_xi",
     "teamId": "bristol_city_current",
-    "formation": "4-2-3-1",
+    "formation": "4-4-2",
     "starters": [
       {
-        "playerId": "player_bristol_city_sam_tickle_1",
+        "playerId": "player_bristol_city_bradley_collins_40",
         "slot": "GK"
       },
       {
-        "playerId": "player_bristol_city_lisav_eissat_2",
+        "playerId": "player_bristol_city_george_tanner_19",
         "slot": "RB"
       },
       {
-        "playerId": "player_bristol_city_rob_dickie_16",
+        "playerId": "player_bristol_city_noah_eile_38",
         "slot": "RCB"
       },
       {
-        "playerId": "player_bristol_city_rob_atkinson_5",
+        "playerId": "player_bristol_city_luke_mcnally_15",
         "slot": "LCB"
       },
       {
-        "playerId": "player_bristol_city_cameron_pring_3",
+        "playerId": "player_bristol_city_lisav_naif_eissat_2",
         "slot": "LB"
       },
       {
-        "playerId": "player_bristol_city_adam_randell_4",
-        "slot": "RDM"
+        "playerId": "player_bristol_city_tomi_horvat_14",
+        "slot": "RM"
       },
       {
-        "playerId": "player_bristol_city_jason_knight_12",
-        "slot": "LDM"
+        "playerId": "player_bristol_city_gibson_yah_27",
+        "slot": "RCM"
+      },
+      {
+        "playerId": "player_bristol_city_joe_williams_8",
+        "slot": "LCM"
       },
       {
         "playerId": "player_bristol_city_jed_wallace_17",
-        "slot": "RAM"
+        "slot": "LM"
       },
       {
-        "playerId": "player_bristol_city_scott_twine_10",
-        "slot": "CAM"
+        "playerId": "player_bristol_city_dominic_ballard_23",
+        "slot": "RST"
       },
       {
-        "playerId": "player_bristol_city_yu_hirakawa_7",
-        "slot": "LAM"
-      },
-      {
-        "playerId": "player_bristol_city_lorent_tolaj_9",
-        "slot": "ST"
+        "playerId": "player_bristol_city_jason_knight_12",
+        "slot": "LST"
       }
     ]
   },
   {
     "id": "burnley_xi",
     "teamId": "burnley_current",
-    "formation": "4-2-3-1",
+    "formation": "3-4-3",
     "starters": [
       {
         "playerId": "player_burnley_max_wei_1",
         "slot": "GK"
       },
       {
-        "playerId": "player_burnley_kyle_walker_2",
-        "slot": "RB"
-      },
-      {
         "playerId": "player_burnley_max_alleyne_3",
         "slot": "RCB"
       },
       {
-        "playerId": "player_burnley_bashir_humphreys_6",
+        "playerId": "player_burnley_anel_ahmedhodzic_15",
+        "slot": "CB"
+      },
+      {
+        "playerId": "player_burnley_igor_julio_44",
         "slot": "LCB"
       },
       {
         "playerId": "player_burnley_connor_roberts_14",
-        "slot": "LB"
+        "slot": "RM"
       },
       {
-        "playerId": "player_burnley_reo_hatate_5",
-        "slot": "RDM"
+        "playerId": "player_burnley_josh_cullen_24",
+        "slot": "RCM"
       },
       {
         "playerId": "player_burnley_ugo_raghouber_8",
-        "slot": "LDM"
+        "slot": "LCM"
       },
       {
-        "playerId": "player_burnley_jacob_bruun_larsen_7",
-        "slot": "RAM"
+        "playerId": "player_burnley_oliver_sonne_22",
+        "slot": "LM"
+      },
+      {
+        "playerId": "player_burnley_largie_ramazani_19",
+        "slot": "RW"
       },
       {
         "playerId": "player_burnley_jamie_vardy_9",
-        "slot": "CAM"
-      },
-      {
-        "playerId": "player_burnley_marcus_edwards_10",
-        "slot": "LAM"
-      },
-      {
-        "playerId": "player_burnley_zeki_amdouni_11",
         "slot": "ST"
+      },
+      {
+        "playerId": "player_burnley_jaydon_banel_34",
+        "slot": "LW"
       }
     ]
   },
   {
     "id": "cardiff_xi",
     "teamId": "cardiff_city_current",
-    "formation": "4-2-3-1",
+    "formation": "4-1-4-1",
     "starters": [
       {
         "playerId": "player_cardiff_nathan_trott_1",
         "slot": "GK"
       },
       {
-        "playerId": "player_cardiff_joel_bagan_3",
+        "playerId": "player_cardiff_joel_colwill_27",
         "slot": "RB"
       },
       {
-        "playerId": "player_cardiff_gabriel_osho_4",
+        "playerId": "player_cardiff_krystian_bielik_5",
         "slot": "RCB"
       },
       {
-        "playerId": "player_cardiff_krystian_bielik_5",
+        "playerId": "player_cardiff_joel_bagan_3",
         "slot": "LCB"
       },
       {
-        "playerId": "player_cardiff_perry_ng_38",
+        "playerId": "player_cardiff_calum_scanlon_23",
         "slot": "LB"
       },
       {
-        "playerId": "player_cardiff_jack_moylan_8",
-        "slot": "RDM"
-      },
-      {
-        "playerId": "player_cardiff_ollie_tanner_11",
-        "slot": "LDM"
-      },
-      {
-        "playerId": "player_cardiff_chris_willock_16",
-        "slot": "RAM"
-      },
-      {
-        "playerId": "player_cardiff_joel_colwill_27",
-        "slot": "CAM"
+        "playerId": "player_cardiff_david_turnbull_14",
+        "slot": "CDM"
       },
       {
         "playerId": "player_cardiff_cian_ashford_45",
-        "slot": "LAM"
+        "slot": "RM"
+      },
+      {
+        "playerId": "player_cardiff_rubin_colwill_10",
+        "slot": "RCM"
+      },
+      {
+        "playerId": "player_cardiff_jack_moylan_8",
+        "slot": "LCM"
+      },
+      {
+        "playerId": "player_cardiff_chris_willock_16",
+        "slot": "LM"
       },
       {
         "playerId": "player_cardiff_yousef_salech_9",
@@ -1535,7 +1535,7 @@
     "formation": "4-2-3-1",
     "starters": [
       {
-        "playerId": "player_charlton_thomas_kaminski_1",
+        "playerId": "player_charlton_arthur_okonkwo_13",
         "slot": "GK"
       },
       {
@@ -1543,15 +1543,15 @@
         "slot": "RB"
       },
       {
-        "playerId": "player_charlton_josh_edwards_3",
+        "playerId": "player_charlton_lloyd_jones_5",
         "slot": "RCB"
       },
       {
-        "playerId": "player_charlton_reece_burke_4",
+        "playerId": "player_charlton_billy_koumetio_12",
         "slot": "LCB"
       },
       {
-        "playerId": "player_charlton_lloyd_jones_5",
+        "playerId": "player_charlton_joshua_edwards_3",
         "slot": "LB"
       },
       {
@@ -1559,7 +1559,7 @@
         "slot": "RDM"
       },
       {
-        "playerId": "player_charlton_harvey_knibbs_8",
+        "playerId": "player_charlton_joe_rankin_costello_26",
         "slot": "LDM"
       },
       {
@@ -1567,15 +1567,15 @@
         "slot": "RAM"
       },
       {
-        "playerId": "player_charlton_karlan_grant_9",
+        "playerId": "player_charlton_sonny_carey_14",
         "slot": "CAM"
       },
       {
-        "playerId": "player_charlton_miles_leaburn_11",
+        "playerId": "player_charlton_karlan_grant_9",
         "slot": "LAM"
       },
       {
-        "playerId": "player_charlton_sonny_carey_14",
+        "playerId": "player_charlton_matt_godden_24",
         "slot": "ST"
       }
     ]
@@ -1583,51 +1583,51 @@
   {
     "id": "derby_xi",
     "teamId": "derby_county_current",
-    "formation": "4-2-3-1",
+    "formation": "3-4-3",
     "starters": [
       {
-        "playerId": "player_derby_sortname_1",
+        "playerId": "player_derby_jacob_widell_zetterstrom_1",
         "slot": "GK"
       },
       {
-        "playerId": "player_derby_sortname_3",
-        "slot": "RB"
-      },
-      {
-        "playerId": "player_derby_sortname_5",
+        "playerId": "player_derby_dion_sanderson_28",
         "slot": "RCB"
       },
       {
-        "playerId": "player_derby_sortname_6",
+        "playerId": "player_derby_shane_duffy_25",
+        "slot": "CB"
+      },
+      {
+        "playerId": "player_derby_jack_robinson_14",
         "slot": "LCB"
       },
       {
-        "playerId": "player_derby_sortname_18",
-        "slot": "LB"
+        "playerId": "player_derby_ryan_nyambe_24",
+        "slot": "RM"
       },
       {
-        "playerId": "player_derby_sortname_4",
-        "slot": "RDM"
+        "playerId": "player_derby_oscar_fraulo_29",
+        "slot": "RCM"
       },
       {
-        "playerId": "player_derby_sortname_8",
-        "slot": "LDM"
+        "playerId": "player_derby_alex_mowatt_20",
+        "slot": "LCM"
       },
       {
-        "playerId": "player_derby_sortname_9",
-        "slot": "RAM"
+        "playerId": "player_derby_ryan_hedges_26",
+        "slot": "LM"
       },
       {
-        "playerId": "player_derby_sortname_10",
-        "slot": "CAM"
+        "playerId": "player_derby_sammie_szmodics_11",
+        "slot": "RW"
       },
       {
-        "playerId": "player_derby_sortname_11",
-        "slot": "LAM"
-      },
-      {
-        "playerId": "player_derby_sortname_13",
+        "playerId": "player_derby_lars_j_rgen_salvesen_15",
         "slot": "ST"
+      },
+      {
+        "playerId": "player_derby_rhian_brewster_10",
+        "slot": "LW"
       }
     ]
   },
@@ -1641,43 +1641,43 @@
         "slot": "GK"
       },
       {
-        "playerId": "player_lincoln_tendayi_darikwa_2",
+        "playerId": "player_lincoln_daniel_oyegoke_33",
         "slot": "RB"
       },
       {
-        "playerId": "player_lincoln_adam_reach_3",
+        "playerId": "player_lincoln_thomas_hamer_22",
         "slot": "RCB"
       },
       {
-        "playerId": "player_lincoln_andrei_coubis_4",
+        "playerId": "player_lincoln_sonny_bradley_15",
         "slot": "LCB"
       },
       {
-        "playerId": "player_lincoln_adam_jackson_5",
+        "playerId": "player_lincoln_adam_reach_3",
         "slot": "LB"
       },
       {
-        "playerId": "player_lincoln_reeco_hackett_fairchild_7",
+        "playerId": "player_lincoln_ivan_varfolomeev_24",
         "slot": "RDM"
       },
       {
-        "playerId": "player_lincoln_tom_bayliss_8",
+        "playerId": "player_lincoln_andrei_coubis_4",
         "slot": "LDM"
       },
       {
-        "playerId": "player_lincoln_freddie_draper_34",
+        "playerId": "player_lincoln_reeco_hackett_7",
         "slot": "RAM"
       },
       {
-        "playerId": "player_lincoln_mikkel_ladefoged_11",
+        "playerId": "player_lincoln_ben_house_18",
         "slot": "CAM"
       },
       {
-        "playerId": "player_lincoln_rob_street_17",
+        "playerId": "player_lincoln_dom_jefferies_16",
         "slot": "LAM"
       },
       {
-        "playerId": "player_lincoln_ben_house_18",
+        "playerId": "player_lincoln_freddie_draper_34",
         "slot": "ST"
       }
     ]
@@ -1696,7 +1696,7 @@
         "slot": "RB"
       },
       {
-        "playerId": "player_middlesbrough_luke_ayling_12",
+        "playerId": "player_middlesbrough_ashley_phillips_4",
         "slot": "RCB"
       },
       {
@@ -1708,27 +1708,27 @@
         "slot": "LB"
       },
       {
-        "playerId": "player_middlesbrough_aidan_morris_10",
+        "playerId": "player_middlesbrough_sebastian_berhalter_6",
         "slot": "RDM"
       },
       {
-        "playerId": "player_middlesbrough_sebastian_berhalter_6",
+        "playerId": "player_middlesbrough_aidan_morris_10",
         "slot": "LDM"
       },
       {
-        "playerId": "player_middlesbrough_will_lankshear_7",
+        "playerId": "player_middlesbrough_amario_cozier_duberry_11",
         "slot": "RAM"
       },
       {
-        "playerId": "player_middlesbrough_riley_mcgree_8",
+        "playerId": "player_middlesbrough_tommy_conway_9",
         "slot": "CAM"
       },
       {
-        "playerId": "player_middlesbrough_kyle_joseph_22",
+        "playerId": "player_middlesbrough_jeremy_sarmiento_16",
         "slot": "LAM"
       },
       {
-        "playerId": "player_middlesbrough_amario_cozier_duberry_11",
+        "playerId": "player_middlesbrough_leo_castledine_19",
         "slot": "ST"
       }
     ]
@@ -1736,51 +1736,51 @@
   {
     "id": "millwall_xi",
     "teamId": "millwall_current",
-    "formation": "4-4-2",
+    "formation": "4-2-3-1",
     "starters": [
       {
-        "playerId": "player_millwall_max_crocombe_15",
+        "playerId": "player_millwall_lukas_bornh_ft_jensen_1",
         "slot": "GK"
       },
       {
-        "playerId": "player_millwall_jordi_osei_tutu_2",
+        "playerId": "player_millwall_ryan_leonard_18",
         "slot": "RB"
       },
       {
-        "playerId": "player_millwall_zak_sturge_3",
+        "playerId": "player_millwall_tristan_crama_4",
         "slot": "RCB"
       },
       {
-        "playerId": "player_millwall_tristan_crama_4",
+        "playerId": "player_millwall_jake_cooper_5",
         "slot": "LCB"
       },
       {
-        "playerId": "player_millwall_elkan_baggott_12",
+        "playerId": "player_millwall_jordi_osei_tutu_2",
         "slot": "LB"
       },
       {
         "playerId": "player_millwall_jenson_metcalfe_14",
-        "slot": "RM"
-      },
-      {
-        "playerId": "player_millwall_derek_mazou_sacko_49",
-        "slot": "RCM"
+        "slot": "RDM"
       },
       {
         "playerId": "player_millwall_casper_de_norre_24",
-        "slot": "LCM"
+        "slot": "LDM"
       },
       {
-        "playerId": "player_millwall_luke_cundle_25",
-        "slot": "LM"
+        "playerId": "player_millwall_mark_sykes_17",
+        "slot": "RAM"
+      },
+      {
+        "playerId": "player_millwall_mathis_servais_8",
+        "slot": "CAM"
       },
       {
         "playerId": "player_millwall_camiel_neghli_10",
-        "slot": "RST"
+        "slot": "LAM"
       },
       {
-        "playerId": "player_millwall_lyndon_dykes_13",
-        "slot": "LST"
+        "playerId": "player_millwall_tairyk_arconte_7",
+        "slot": "ST"
       }
     ]
   },
@@ -1790,7 +1790,7 @@
     "formation": "4-2-3-1",
     "starters": [
       {
-        "playerId": "player_norwich_vladan_kovacevic_1",
+        "playerId": "player_norwich_daniel_grimshaw_32",
         "slot": "GK"
       },
       {
@@ -1798,39 +1798,39 @@
         "slot": "RB"
       },
       {
-        "playerId": "player_norwich_jakov_medic_5",
+        "playerId": "player_norwich_harry_darling_6",
         "slot": "RCB"
       },
       {
-        "playerId": "player_norwich_harry_darling_6",
+        "playerId": "player_norwich_jose_cordoba_33",
         "slot": "LCB"
       },
       {
-        "playerId": "player_norwich_lucien_mahovo_12",
+        "playerId": "player_norwich_benjamin_chrisene_14",
         "slot": "LB"
       },
       {
-        "playerId": "player_norwich_pelle_mattsson_7",
+        "playerId": "player_norwich_jacob_wright_16",
         "slot": "RDM"
       },
       {
-        "playerId": "player_norwich_liam_gibbs_8",
+        "playerId": "player_norwich_sam_field_26",
         "slot": "LDM"
       },
       {
-        "playerId": "player_norwich_matej_jurasek_10",
+        "playerId": "player_norwich_andre_brooks_11",
         "slot": "RAM"
       },
       {
-        "playerId": "player_norwich_andre_brooks_11",
+        "playerId": "player_norwich_edmond_paris_maghoma_25",
         "slot": "CAM"
       },
       {
-        "playerId": "player_norwich_jacob_wright_16",
+        "playerId": "player_norwich_anthony_musaba_49",
         "slot": "LAM"
       },
       {
-        "playerId": "player_norwich_ante_crnac_17",
+        "playerId": "player_norwich_jovon_makama_24",
         "slot": "ST"
       }
     ]
@@ -1845,23 +1845,23 @@
         "slot": "GK"
       },
       {
-        "playerId": "player_portsmouth_conor_shaughnessy_6",
+        "playerId": "player_portsmouth_terry_devlin_24",
         "slot": "RB"
       },
       {
-        "playerId": "player_portsmouth_zak_swanson_22",
+        "playerId": "player_portsmouth_madiodio_dia_55",
         "slot": "RCB"
       },
       {
-        "playerId": "player_portsmouth_terry_devlin_24",
+        "playerId": "player_portsmouth_regan_poole_5",
         "slot": "LCB"
       },
       {
-        "playerId": "player_portsmouth_ebou_adams_38",
+        "playerId": "player_portsmouth_zak_swanson_22",
         "slot": "LB"
       },
       {
-        "playerId": "player_portsmouth_marlon_pack_7",
+        "playerId": "player_portsmouth_rocco_shein_19",
         "slot": "RDM"
       },
       {
@@ -1869,19 +1869,19 @@
         "slot": "LDM"
       },
       {
-        "playerId": "player_portsmouth_adrian_segecic_10",
+        "playerId": "player_portsmouth_abu_kamara_11",
         "slot": "RAM"
       },
       {
-        "playerId": "player_portsmouth_ryan_kavuma_mcqueen_25",
+        "playerId": "player_portsmouth_odin_bailey_27",
         "slot": "CAM"
       },
       {
-        "playerId": "player_portsmouth_colby_bishop_9",
+        "playerId": "player_portsmouth_tyrese_shade_17",
         "slot": "LAM"
       },
       {
-        "playerId": "player_portsmouth_tyrese_shade_17",
+        "playerId": "player_portsmouth_eoin_kenny_32",
         "slot": "ST"
       }
     ]
@@ -1889,50 +1889,50 @@
   {
     "id": "preston_xi",
     "teamId": "preston_north_end_current",
-    "formation": "4-2-3-1",
+    "formation": "3-4-2-1",
     "starters": [
       {
-        "playerId": "player_preston_daniel_iversen_1",
+        "playerId": "player_preston_lee_nicholls_21",
         "slot": "GK"
       },
       {
-        "playerId": "player_preston_andrija_vukcevic_3",
-        "slot": "RB"
-      },
-      {
-        "playerId": "player_preston_liam_lindsay_6",
+        "playerId": "player_preston_odeluga_offiah_24",
         "slot": "RCB"
       },
       {
-        "playerId": "player_preston_jordan_storey_14",
+        "playerId": "player_preston_lewis_gibson_19",
+        "slot": "CB"
+      },
+      {
+        "playerId": "player_preston_andrew_hughes_16",
         "slot": "LCB"
       },
       {
-        "playerId": "player_preston_odeluga_offiah_24",
-        "slot": "LB"
+        "playerId": "player_preston_stanley_mills_17",
+        "slot": "RM"
+      },
+      {
+        "playerId": "player_preston_brad_potts_44",
+        "slot": "RCM"
+      },
+      {
+        "playerId": "player_preston_jordan_thompson_15",
+        "slot": "LCM"
+      },
+      {
+        "playerId": "player_preston_thierry_small_11",
+        "slot": "LM"
       },
       {
         "playerId": "player_preston_alfie_devine_7",
-        "slot": "RDM"
-      },
-      {
-        "playerId": "player_preston_leo_leroy_27",
-        "slot": "LDM"
-      },
-      {
-        "playerId": "player_preston_callum_lang_10",
         "slot": "RAM"
       },
       {
-        "playerId": "player_preston_delano_burgzorg_37",
-        "slot": "CAM"
-      },
-      {
-        "playerId": "player_preston_jusef_erabi_9",
+        "playerId": "player_preston_andrew_moran_23",
         "slot": "LAM"
       },
       {
-        "playerId": "player_preston_johnny_kenny_38",
+        "playerId": "player_preston_delano_burgzorg_37",
         "slot": "ST"
       }
     ]
@@ -1940,7 +1940,7 @@
   {
     "id": "qpr_xi",
     "teamId": "queens_park_rangers_current",
-    "formation": "4-2-3-1",
+    "formation": "4-4-2",
     "starters": [
       {
         "playerId": "player_qpr_pierce_charles_1",
@@ -1951,142 +1951,142 @@
         "slot": "RB"
       },
       {
-        "playerId": "player_qpr_jake_clarke_salter_6",
+        "playerId": "player_qpr_liam_morrison_4",
         "slot": "RCB"
       },
       {
-        "playerId": "player_qpr_dennis_cirkin_19",
+        "playerId": "player_qpr_ronnie_edwards_5",
         "slot": "LCB"
       },
       {
-        "playerId": "player_qpr_amadou_mbengue_27",
+        "playerId": "player_qpr_tariq_lamptey_48",
         "slot": "LB"
       },
       {
         "playerId": "player_qpr_harvey_vale_20",
-        "slot": "RDM"
-      },
-      {
-        "playerId": "player_qpr_glen_kamara_18",
-        "slot": "LDM"
-      },
-      {
-        "playerId": "player_qpr_kwame_poku_17",
-        "slot": "RAM"
+        "slot": "RM"
       },
       {
         "playerId": "player_qpr_nicolas_madsen_24",
-        "slot": "CAM"
+        "slot": "RCM"
+      },
+      {
+        "playerId": "player_qpr_glen_kamara_18",
+        "slot": "LCM"
+      },
+      {
+        "playerId": "player_qpr_paul_smyth_11",
+        "slot": "LM"
       },
       {
         "playerId": "player_qpr_rumarn_burrell_16",
-        "slot": "LAM"
+        "slot": "RST"
       },
       {
-        "playerId": "player_qpr_alfie_lloyd_15",
-        "slot": "ST"
+        "playerId": "player_qpr_ilias_chair_10",
+        "slot": "LST"
       }
     ]
   },
   {
     "id": "sheffield_utd_xi",
     "teamId": "sheffield_united_current",
-    "formation": "4-2-3-1",
+    "formation": "5-3-2",
     "starters": [
       {
-        "playerId": "player_sheffield_utd_michael_cooper_1",
+        "playerId": "player_sheffield_utd_adam_davies_17",
         "slot": "GK"
       },
       {
-        "playerId": "player_sheffield_utd_sam_mccallum_3",
-        "slot": "RB"
-      },
-      {
         "playerId": "player_sheffield_utd_japhet_tanganga_5",
-        "slot": "RCB"
+        "slot": "RWB"
       },
       {
         "playerId": "player_sheffield_utd_liam_kitching_15",
-        "slot": "LCB"
+        "slot": "RCB"
       },
       {
-        "playerId": "player_sheffield_utd_mark_mcguinness_25",
-        "slot": "LB"
-      },
-      {
-        "playerId": "player_sheffield_utd_sydie_peck_42",
-        "slot": "RDM"
+        "playerId": "player_sheffield_utd_rhys_norrington_davies_30",
+        "slot": "CB"
       },
       {
         "playerId": "player_sheffield_utd_hamza_choudhury_8",
-        "slot": "LDM"
+        "slot": "LCB"
+      },
+      {
+        "playerId": "player_sheffield_utd_harrison_burrows_14",
+        "slot": "LWB"
+      },
+      {
+        "playerId": "player_sheffield_utd_ben_brereton_22",
+        "slot": "RCM"
+      },
+      {
+        "playerId": "player_sheffield_utd_ollie_arblaster_4",
+        "slot": "CM"
+      },
+      {
+        "playerId": "player_sheffield_utd_sydie_peck_42",
+        "slot": "LCM"
       },
       {
         "playerId": "player_sheffield_utd_patrick_bamford_45",
-        "slot": "RAM"
+        "slot": "RST"
       },
       {
-        "playerId": "player_sheffield_utd_ben_brereton_diaz_22",
-        "slot": "CAM"
-      },
-      {
-        "playerId": "player_sheffield_utd_romelle_donovan_11",
-        "slot": "LAM"
-      },
-      {
-        "playerId": "player_sheffield_utd_joe_rothwell_7",
-        "slot": "ST"
+        "playerId": "player_sheffield_utd_jordan_ayew_10",
+        "slot": "LST"
       }
     ]
   },
   {
     "id": "stoke_xi",
     "teamId": "stoke_city_current",
-    "formation": "4-2-3-1",
+    "formation": "3-4-3",
     "starters": [
       {
         "playerId": "player_stoke_viktor_johansson_1",
         "slot": "GK"
       },
       {
-        "playerId": "player_stoke_ben_johnson_2",
-        "slot": "RB"
+        "playerId": "player_stoke_ben_wilmot_16",
+        "slot": "RCB"
       },
       {
-        "playerId": "player_stoke_aaron_cresswell_3",
-        "slot": "RCB"
+        "playerId": "player_stoke_bosun_lawal_18",
+        "slot": "CB"
       },
       {
         "playerId": "player_stoke_luke_graham_5",
         "slot": "LCB"
       },
       {
-        "playerId": "player_stoke_ben_wilmot_16",
-        "slot": "LB"
-      },
-      {
-        "playerId": "player_stoke_ben_pearson_4",
-        "slot": "RDM"
-      },
-      {
-        "playerId": "player_stoke_svante_ingelsson_6",
-        "slot": "LDM"
+        "playerId": "player_stoke_ben_johnson_2",
+        "slot": "RM"
       },
       {
         "playerId": "player_stoke_jack_mcglynn_7",
-        "slot": "RAM"
+        "slot": "RCM"
       },
       {
         "playerId": "player_stoke_ethan_galbraith_8",
-        "slot": "CAM"
+        "slot": "LCM"
       },
       {
-        "playerId": "player_stoke_robert_bozenik_9",
-        "slot": "LAM"
+        "playerId": "player_stoke_luca_bombino_21",
+        "slot": "LM"
       },
       {
-        "playerId": "player_stoke_bae_jun_ho_10",
+        "playerId": "player_stoke_million_manhoef_42",
+        "slot": "RW"
+      },
+      {
+        "playerId": "player_stoke_george_hirst_15",
         "slot": "ST"
+      },
+      {
+        "playerId": "player_stoke_justin_devenny_13",
+        "slot": "LW"
       }
     ]
   },
@@ -2100,11 +2100,11 @@
         "slot": "GK"
       },
       {
-        "playerId": "player_swansea_ben_cabango_5",
+        "playerId": "player_swansea_filip_lissah_26",
         "slot": "RB"
       },
       {
-        "playerId": "player_swansea_josh_tymon_14",
+        "playerId": "player_swansea_ben_cabango_5",
         "slot": "RCB"
       },
       {
@@ -2112,31 +2112,31 @@
         "slot": "LCB"
       },
       {
-        "playerId": "player_swansea_filip_lissah_26",
+        "playerId": "player_swansea_josh_tymon_14",
         "slot": "LB"
       },
       {
-        "playerId": "player_swansea_marko_stamenic_6",
+        "playerId": "player_swansea_elijah_just_8",
         "slot": "RDM"
       },
       {
-        "playerId": "player_swansea_jay_fulton_4",
+        "playerId": "player_swansea_stephen_eustaquio_46",
         "slot": "LDM"
       },
       {
-        "playerId": "player_swansea_moussa_yeo_49",
+        "playerId": "player_swansea_joseph_opoku_30",
         "slot": "RAM"
       },
       {
-        "playerId": "player_swansea_elijah_just_8",
+        "playerId": "player_swansea_melker_widell_7",
         "slot": "CAM"
       },
       {
-        "playerId": "player_swansea_joseph_opoku_30",
+        "playerId": "player_swansea_eom_ji_sung_10",
         "slot": "LAM"
       },
       {
-        "playerId": "player_swansea_adam_idah_33",
+        "playerId": "player_swansea_ross_stewart_31",
         "slot": "ST"
       }
     ]
@@ -2144,7 +2144,7 @@
   {
     "id": "watford_xi",
     "teamId": "watford_current",
-    "formation": "4-2-3-1",
+    "formation": "5-4-1",
     "starters": [
       {
         "playerId": "player_watford_federico_ravaglia_1",
@@ -2152,42 +2152,42 @@
       },
       {
         "playerId": "player_watford_kevin_keben_4",
-        "slot": "RB"
+        "slot": "RWB"
       },
       {
         "playerId": "player_watford_mattie_pollock_6",
         "slot": "RCB"
       },
       {
+        "playerId": "player_watford_branimir_mlacic_29",
+        "slot": "CB"
+      },
+      {
         "playerId": "player_watford_omar_haktab_traore_23",
         "slot": "LCB"
       },
       {
-        "playerId": "player_watford_jordan_zemura_33",
-        "slot": "LB"
-      },
-      {
-        "playerId": "player_watford_hector_kyprianou_5",
-        "slot": "RDM"
-      },
-      {
-        "playerId": "player_watford_amin_nabizada_21",
-        "slot": "LDM"
+        "playerId": "player_watford_edo_kayembe_39",
+        "slot": "LWB"
       },
       {
         "playerId": "player_watford_iker_bravo_17",
-        "slot": "RAM"
+        "slot": "RM"
       },
       {
-        "playerId": "player_watford_othmane_maamma_7",
-        "slot": "CAM"
+        "playerId": "player_watford_edoardo_bove_8",
+        "slot": "RCM"
       },
       {
-        "playerId": "player_watford_edo_kayembe_39",
-        "slot": "LAM"
+        "playerId": "player_watford_hector_kyprianou_5",
+        "slot": "LCM"
       },
       {
-        "playerId": "player_watford_luca_kjerrumgaard_9",
+        "playerId": "player_watford_rocco_vata_11",
+        "slot": "LM"
+      },
+      {
+        "playerId": "player_watford_myron_boadu_10",
         "slot": "ST"
       }
     ]
@@ -2202,43 +2202,43 @@
         "slot": "GK"
       },
       {
-        "playerId": "player_west_brom_chris_mepham_2",
+        "playerId": "player_west_brom_george_campbell_6",
         "slot": "RB"
       },
       {
-        "playerId": "player_west_brom_nat_phillips_3",
+        "playerId": "player_west_brom_chris_mepham_2",
         "slot": "RCB"
       },
       {
-        "playerId": "player_west_brom_callum_styles_4",
+        "playerId": "player_west_brom_nathaniel_phillips_3",
         "slot": "LCB"
       },
       {
-        "playerId": "player_west_brom_nolan_galves_25",
+        "playerId": "player_west_brom_callum_styles_4",
         "slot": "LB"
       },
       {
-        "playerId": "player_west_brom_isaac_price_21",
+        "playerId": "player_west_brom_rabby_nzingoula_20",
         "slot": "RDM"
       },
       {
-        "playerId": "player_west_brom_ousmane_diakite_17",
+        "playerId": "player_west_brom_jayson_molumby_8",
         "slot": "LDM"
       },
       {
-        "playerId": "player_west_brom_jimmy_jay_morgan_11",
+        "playerId": "player_west_brom_harry_whitwell_29",
         "slot": "RAM"
       },
       {
-        "playerId": "player_west_brom_jayson_molumby_8",
+        "playerId": "player_west_brom_felix_horn_myhre_7",
         "slot": "CAM"
       },
       {
-        "playerId": "player_west_brom_harry_whitwell_29",
+        "playerId": "player_west_brom_tammer_bany_23",
         "slot": "LAM"
       },
       {
-        "playerId": "player_west_brom_aune_heggeb_19",
+        "playerId": "player_west_brom_jimmy_jay_morgan_11",
         "slot": "ST"
       }
     ]
@@ -2253,23 +2253,23 @@
         "slot": "GK"
       },
       {
-        "playerId": "player_west_ham_kyle_walker_peters_2",
+        "playerId": "player_west_ham_airidas_golambeckis_58",
         "slot": "RB"
       },
       {
-        "playerId": "player_west_ham_el_hadji_malick_diouf_12",
+        "playerId": "player_west_ham_konstantinos_mavropanos_15",
         "slot": "RCB"
       },
       {
-        "playerId": "player_west_ham_joel_veltman_34",
+        "playerId": "player_west_ham_morato_5",
         "slot": "LCB"
       },
       {
-        "playerId": "player_west_ham_airidas_golambeckis_58",
+        "playerId": "player_west_ham_oliver_scarles_30",
         "slot": "LB"
       },
       {
-        "playerId": "player_west_ham_mohamadou_kante_17",
+        "playerId": "player_west_ham_soungoutou_magassa_27",
         "slot": "RDM"
       },
       {
@@ -2277,19 +2277,19 @@
         "slot": "LDM"
       },
       {
-        "playerId": "player_west_ham_manor_solomon_10",
+        "playerId": "player_west_ham_joshua_ajala_66",
         "slot": "RAM"
       },
       {
-        "playerId": "player_west_ham_taty_castellanos_11",
+        "playerId": "player_west_ham_divine_mukasa_14",
         "slot": "CAM"
       },
       {
-        "playerId": "player_west_ham_divine_mukasa_14",
+        "playerId": "player_west_ham_pablo_19",
         "slot": "LAM"
       },
       {
-        "playerId": "player_west_ham_joel_piroe_9",
+        "playerId": "player_west_ham_valentin_castellanos_11",
         "slot": "ST"
       }
     ]
@@ -2308,23 +2308,23 @@
         "slot": "RB"
       },
       {
-        "playerId": "player_wolves_david_m_ller_wolfe_6",
+        "playerId": "player_wolves_yerson_mosquera_15",
         "slot": "RCB"
       },
       {
-        "playerId": "player_wolves_rodrigo_gomes_21",
+        "playerId": "player_wolves_toti_gomes_24",
         "slot": "LCB"
       },
       {
-        "playerId": "player_wolves_nasser_djiga_34",
+        "playerId": "player_wolves_hugo_bueno_3",
         "slot": "LB"
       },
       {
-        "playerId": "player_wolves_marshall_munetsi_5",
+        "playerId": "player_wolves_tommy_doyle_20",
         "slot": "RDM"
       },
       {
-        "playerId": "player_wolves_fer_lopez_28",
+        "playerId": "player_wolves_andre_7",
         "slot": "LDM"
       },
       {
@@ -2332,15 +2332,15 @@
         "slot": "RAM"
       },
       {
-        "playerId": "player_wolves_jackson_tchatchoua_38",
+        "playerId": "player_wolves_fer_lopez_28",
         "slot": "CAM"
       },
       {
-        "playerId": "player_wolves_raul_jimenez_9",
+        "playerId": "player_wolves_rodrigo_gomes_21",
         "slot": "LAM"
       },
       {
-        "playerId": "player_wolves_jean_ricner_bellegarde_27",
+        "playerId": "player_wolves_adam_armstrong_10",
         "slot": "ST"
       }
     ]
@@ -2348,51 +2348,51 @@
   {
     "id": "wrexham_xi",
     "teamId": "wrexham_current",
-    "formation": "4-2-3-1",
+    "formation": "5-3-2",
     "starters": [
       {
         "playerId": "player_wrexham_anthony_patterson_22",
         "slot": "GK"
       },
       {
-        "playerId": "player_wrexham_callum_doyle_2",
-        "slot": "RB"
+        "playerId": "player_wrexham_max_cleworth_4",
+        "slot": "RWB"
       },
       {
-        "playerId": "player_wrexham_jacques_ekomie_3",
+        "playerId": "player_wrexham_joe_worrall_6",
         "slot": "RCB"
       },
       {
-        "playerId": "player_wrexham_dominic_hyam_5",
+        "playerId": "player_wrexham_callum_doyle_2",
+        "slot": "CB"
+      },
+      {
+        "playerId": "player_wrexham_issa_kabore_12",
         "slot": "LCB"
       },
       {
-        "playerId": "player_wrexham_zak_vyner_26",
-        "slot": "LB"
+        "playerId": "player_wrexham_jacques_ekomie_3",
+        "slot": "LWB"
+      },
+      {
+        "playerId": "player_wrexham_george_dobson_15",
+        "slot": "RCM"
       },
       {
         "playerId": "player_wrexham_benjamin_whiteman_8",
-        "slot": "RDM"
+        "slot": "CM"
       },
       {
-        "playerId": "player_wrexham_callum_o_hare_17",
-        "slot": "LDM"
+        "playerId": "player_wrexham_george_thomason_14",
+        "slot": "LCM"
+      },
+      {
+        "playerId": "player_wrexham_nathan_broadhead_33",
+        "slot": "RST"
       },
       {
         "playerId": "player_wrexham_kieffer_moore_19",
-        "slot": "RAM"
-      },
-      {
-        "playerId": "player_wrexham_oliver_rathbone_20",
-        "slot": "CAM"
-      },
-      {
-        "playerId": "player_wrexham_matty_james_37",
-        "slot": "LAM"
-      },
-      {
-        "playerId": "player_wrexham_josh_windass_10",
-        "slot": "ST"
+        "slot": "LST"
       }
     ]
   },
@@ -2410,27 +2410,27 @@
         "slot": "RB"
       },
       {
-        "playerId": "player_southampton_ryan_manning_3",
+        "playerId": "player_southampton_jack_stephens_5",
         "slot": "RCB"
       },
       {
-        "playerId": "player_southampton_zach_abbott_6",
+        "playerId": "player_southampton_keven_schlotterbeck_13",
         "slot": "LCB"
       },
       {
-        "playerId": "player_southampton_keven_schlotterbeck_13",
+        "playerId": "player_southampton_ryan_manning_3",
         "slot": "LB"
       },
       {
-        "playerId": "player_southampton_james_ward_prowse_30",
+        "playerId": "player_southampton_cameron_bragg_26",
         "slot": "RDM"
       },
       {
-        "playerId": "player_southampton_flynn_downes_4",
+        "playerId": "player_southampton_caspar_jander_8",
         "slot": "LDM"
       },
       {
-        "playerId": "player_southampton_samuel_edozie_23",
+        "playerId": "player_southampton_lewis_dobbin_11",
         "slot": "RAM"
       },
       {
@@ -2442,7 +2442,7 @@
         "slot": "LAM"
       },
       {
-        "playerId": "player_southampton_tom_fellows_18",
+        "playerId": "player_southampton_cyle_larin_9",
         "slot": "ST"
       }
     ]
@@ -2450,50 +2450,50 @@
   {
     "id": "wimbledon_xi",
     "teamId": "afc_wimbledon_current",
-    "formation": "4-4-2",
+    "formation": "5-3-2",
     "starters": [
       {
-        "playerId": "player_wimbledon_nathan_bishop_1",
+        "playerId": "player_wimbledon_josef_bursik_39",
         "slot": "GK"
       },
       {
-        "playerId": "player_wimbledon_steven_sessegnon_2",
-        "slot": "RB"
+        "playerId": "player_wimbledon_isaac_ogundere_33",
+        "slot": "RWB"
+      },
+      {
+        "playerId": "player_wimbledon_freddie_simmonds_15",
+        "slot": "RCB"
       },
       {
         "playerId": "player_wimbledon_steve_seddon_3",
-        "slot": "RCB"
+        "slot": "CB"
       },
       {
         "playerId": "player_wimbledon_andy_yiadom_17",
         "slot": "LCB"
       },
       {
-        "playerId": "player_wimbledon_isaac_ogundere_33",
-        "slot": "LB"
+        "playerId": "player_wimbledon_aron_sasu_29",
+        "slot": "LWB"
       },
       {
-        "playerId": "player_wimbledon_myles_hippolyte_21",
-        "slot": "RM"
-      },
-      {
-        "playerId": "player_wimbledon_ollie_harrison_5",
+        "playerId": "player_wimbledon_zack_nelson_10",
         "slot": "RCM"
       },
       {
-        "playerId": "player_wimbledon_callum_maycock_8",
-        "slot": "LCM"
+        "playerId": "player_wimbledon_ollie_harrison_5",
+        "slot": "CM"
       },
       {
-        "playerId": "player_wimbledon_alistair_smith_12",
-        "slot": "LM"
+        "playerId": "player_wimbledon_harry_cornick_23",
+        "slot": "LCM"
       },
       {
         "playerId": "player_wimbledon_jayden_stockley_9",
         "slot": "RST"
       },
       {
-        "playerId": "player_wimbledon_aron_sasu_29",
+        "playerId": "player_wimbledon_myles_hippolyte_21",
         "slot": "LST"
       }
     ]
@@ -2501,50 +2501,50 @@
   {
     "id": "blackpool_xi",
     "teamId": "blackpool_current",
-    "formation": "4-4-2",
+    "formation": "4-1-3-2",
     "starters": [
       {
         "playerId": "player_blackpool_bailey_peacock_farrell_1",
         "slot": "GK"
       },
       {
-        "playerId": "player_blackpool_zac_ashworth_3",
+        "playerId": "player_blackpool_jordan_williams_28",
         "slot": "RB"
       },
       {
-        "playerId": "player_blackpool_oliver_casey_4",
+        "playerId": "player_blackpool_andy_lyons_2",
         "slot": "RCB"
       },
       {
-        "playerId": "player_blackpool_hayden_coulson_15",
+        "playerId": "player_blackpool_oliver_casey_4",
         "slot": "LCB"
       },
       {
-        "playerId": "player_blackpool_finley_munroe_26",
+        "playerId": "player_blackpool_zac_ashworth_3",
         "slot": "LB"
       },
       {
-        "playerId": "player_blackpool_karoy_anderson_17",
-        "slot": "RM"
-      },
-      {
         "playerId": "player_blackpool_albie_morgan_8",
-        "slot": "RCM"
-      },
-      {
-        "playerId": "player_blackpool_george_honeyman_10",
-        "slot": "LCM"
-      },
-      {
-        "playerId": "player_blackpool_leighton_clarkson_7",
-        "slot": "LM"
+        "slot": "CDM"
       },
       {
         "playerId": "player_blackpool_josh_bowler_11",
+        "slot": "RM"
+      },
+      {
+        "playerId": "player_blackpool_karoy_anderson_17",
+        "slot": "CM"
+      },
+      {
+        "playerId": "player_blackpool_ilmari_niskanen_21",
+        "slot": "LM"
+      },
+      {
+        "playerId": "player_blackpool_tom_bloxham_14",
         "slot": "RST"
       },
       {
-        "playerId": "player_blackpool_dion_charles_19",
+        "playerId": "player_blackpool_jerry_yates_12",
         "slot": "LST"
       }
     ]
@@ -2552,50 +2552,50 @@
   {
     "id": "bradford_xi",
     "teamId": "bradford_city_current",
-    "formation": "4-2-3-1",
+    "formation": "5-4-1",
     "starters": [
       {
-        "playerId": "player_bradford_cameron_dawson_1",
+        "playerId": "player_bradford_jon_mccracken_21",
         "slot": "GK"
       },
       {
-        "playerId": "player_bradford_reece_welch_2",
-        "slot": "RB"
+        "playerId": "player_bradford_matthew_pennington_28",
+        "slot": "RWB"
       },
       {
-        "playerId": "player_bradford_macaulay_gillesphey_5",
+        "playerId": "player_bradford_hayden_matthews_14",
         "slot": "RCB"
       },
       {
-        "playerId": "player_bradford_aden_baldwin_15",
+        "playerId": "player_bradford_macaulay_gillesphey_5",
+        "slot": "CB"
+      },
+      {
+        "playerId": "player_bradford_josh_neufville_7",
         "slot": "LCB"
       },
       {
-        "playerId": "player_bradford_george_pratt_16",
-        "slot": "LB"
+        "playerId": "player_bradford_ibou_touray_3",
+        "slot": "LWB"
       },
       {
-        "playerId": "player_bradford_bobby_pointon_23",
-        "slot": "RDM"
+        "playerId": "player_bradford_will_swan_24",
+        "slot": "RM"
       },
       {
-        "playerId": "player_bradford_antoni_sarcevic_10",
-        "slot": "LDM"
-      },
-      {
-        "playerId": "player_bradford_jake_beesley_9",
-        "slot": "RAM"
+        "playerId": "player_bradford_callum_connolly_6",
+        "slot": "RCM"
       },
       {
         "playerId": "player_bradford_adam_phillips_8",
-        "slot": "CAM"
+        "slot": "LCM"
       },
       {
         "playerId": "player_bradford_stephen_humphrys_11",
-        "slot": "LAM"
+        "slot": "LM"
       },
       {
-        "playerId": "player_bradford_tyreik_wright_17",
+        "playerId": "player_bradford_kayden_jackson_19",
         "slot": "ST"
       }
     ]
@@ -2603,66 +2603,62 @@
   {
     "id": "bromley_xi",
     "teamId": "bromley_current",
-    "formation": "4-4-2",
+    "formation": "3-4-2-1",
     "starters": [
       {
         "playerId": "player_bromley_shamal_george_30",
         "slot": "GK"
       },
       {
-        "playerId": "player_bromley_chanse_headman_2",
-        "slot": "RB"
-      },
-      {
-        "playerId": "player_bromley_omar_sowunmi_5",
+        "playerId": "player_bromley_reece_oxford_39",
         "slot": "RCB"
       },
       {
-        "playerId": "player_bromley_jacob_mendy_17",
+        "playerId": "player_bromley_omar_sowunmi_5",
+        "slot": "CB"
+      },
+      {
+        "playerId": "player_bromley_deon_woodman_15",
         "slot": "LCB"
       },
       {
-        "playerId": "player_bromley_kamarl_grant_21",
-        "slot": "LB"
-      },
-      {
-        "playerId": "player_bromley_kamil_conteh_22",
+        "playerId": "player_bromley_marcus_ifill_12",
         "slot": "RM"
       },
       {
-        "playerId": "player_bromley_will_hondermarck_16",
+        "playerId": "player_bromley_kamil_conteh_22",
         "slot": "RCM"
       },
       {
-        "playerId": "player_bromley_jj_mckiernan_28",
+        "playerId": "player_bromley_george_saville_6",
         "slot": "LCM"
       },
       {
-        "playerId": "player_bromley_george_saville_6",
+        "playerId": "player_bromley_jacob_mendy_17",
         "slot": "LM"
       },
       {
-        "playerId": "player_bromley_mitch_pinnock_11",
-        "slot": "RST"
+        "playerId": "player_bromley_mitchell_pinnock_11",
+        "slot": "RAM"
       },
       {
-        "playerId": "player_bromley_marcus_ifill_12",
-        "slot": "LST"
+        "playerId": "player_bromley_mickel_miller_19",
+        "slot": "LAM"
+      },
+      {
+        "playerId": "player_bromley_nicke_kabamba_14",
+        "slot": "ST"
       }
     ]
   },
   {
     "id": "burton_xi",
     "teamId": "burton_albion_current",
-    "formation": "4-2-3-1",
+    "formation": "3-5-1-1",
     "starters": [
       {
-        "playerId": "player_burton_corey_addai_34",
+        "playerId": "player_burton_kamil_dudek_27",
         "slot": "GK"
-      },
-      {
-        "playerId": "player_burton_jack_armer_3",
-        "slot": "RB"
       },
       {
         "playerId": "player_burton_toby_sibbick_6",
@@ -2670,34 +2666,38 @@
       },
       {
         "playerId": "player_burton_curtis_tilt_16",
+        "slot": "CB"
+      },
+      {
+        "playerId": "player_burton_harvey_araujo_24",
         "slot": "LCB"
       },
       {
-        "playerId": "player_burton_finn_delap_26",
-        "slot": "LB"
+        "playerId": "player_burton_kyran_lofthouse_15",
+        "slot": "RM"
       },
       {
-        "playerId": "player_burton_kegs_chauke_4",
-        "slot": "RDM"
+        "playerId": "player_burton_kgaogelo_chauke_4",
+        "slot": "RCM"
       },
       {
-        "playerId": "player_burton_will_collar_14",
-        "slot": "LDM"
-      },
-      {
-        "playerId": "player_burton_caylan_vickers_18",
-        "slot": "RAM"
-      },
-      {
-        "playerId": "player_burton_raphael_borges_rodrigues_17",
-        "slot": "CAM"
+        "playerId": "player_burton_george_evans_12",
+        "slot": "CDM"
       },
       {
         "playerId": "player_burton_sulyman_krubally_41",
-        "slot": "LAM"
+        "slot": "LCM"
       },
       {
-        "playerId": "player_burton_kain_adom_29",
+        "playerId": "player_burton_emeka_adiele_23",
+        "slot": "LM"
+      },
+      {
+        "playerId": "player_burton_caylan_vickers_18",
+        "slot": "CAM"
+      },
+      {
+        "playerId": "player_burton_gbemi_arubi_9",
         "slot": "ST"
       }
     ]
@@ -2705,50 +2705,50 @@
   {
     "id": "cambridge_xi",
     "teamId": "cambridge_united_current",
-    "formation": "4-2-3-1",
+    "formation": "3-4-2-1",
     "starters": [
       {
         "playerId": "player_cambridge_jake_eastwood_1",
         "slot": "GK"
       },
       {
-        "playerId": "player_cambridge_callum_perry_3",
-        "slot": "RB"
-      },
-      {
         "playerId": "player_cambridge_cathal_heffernan_15",
         "slot": "RCB"
       },
       {
-        "playerId": "player_cambridge_zak_bradshaw_22",
+        "playerId": "player_cambridge_patrick_bauer_5",
+        "slot": "CB"
+      },
+      {
+        "playerId": "player_cambridge_callum_perry_3",
         "slot": "LCB"
       },
       {
-        "playerId": "player_cambridge_mamadou_jobe_23",
-        "slot": "LB"
+        "playerId": "player_cambridge_liam_bennett_2",
+        "slot": "RM"
       },
       {
         "playerId": "player_cambridge_dominic_ball_4",
-        "slot": "RDM"
+        "slot": "RCM"
       },
       {
         "playerId": "player_cambridge_pelly_ruddock_mpanzu_17",
-        "slot": "LDM"
+        "slot": "LCM"
       },
       {
-        "playerId": "player_cambridge_isaac_heath_7",
+        "playerId": "player_cambridge_zak_bradshaw_22",
+        "slot": "LM"
+      },
+      {
+        "playerId": "player_cambridge_ben_knight_10",
         "slot": "RAM"
       },
       {
-        "playerId": "player_cambridge_gassan_ahadme_14",
-        "slot": "CAM"
-      },
-      {
-        "playerId": "player_cambridge_owen_moxon_8",
+        "playerId": "player_cambridge_sullay_kaikai_11",
         "slot": "LAM"
       },
       {
-        "playerId": "player_cambridge_sullay_kaikai_11",
+        "playerId": "player_cambridge_gassan_ahadme_14",
         "slot": "ST"
       }
     ]
@@ -2756,50 +2756,50 @@
   {
     "id": "doncaster_xi",
     "teamId": "doncaster_rovers_current",
-    "formation": "4-2-3-1",
+    "formation": "3-4-2-1",
     "starters": [
       {
         "playerId": "player_doncaster_tommy_simkin_1",
         "slot": "GK"
       },
       {
-        "playerId": "player_doncaster_jay_mcgrath_6",
-        "slot": "RB"
-      },
-      {
-        "playerId": "player_doncaster_neill_byrne_12",
+        "playerId": "player_doncaster_sean_grehan_27",
         "slot": "RCB"
       },
       {
-        "playerId": "player_doncaster_bayley_mccann_25",
+        "playerId": "player_doncaster_matthew_pearson_5",
+        "slot": "CB"
+      },
+      {
+        "playerId": "player_doncaster_james_husband_3",
         "slot": "LCB"
       },
       {
-        "playerId": "player_doncaster_sean_grehan_27",
-        "slot": "LB"
+        "playerId": "player_doncaster_jamie_sterry_2",
+        "slot": "RM"
       },
       {
         "playerId": "player_doncaster_owen_bailey_4",
-        "slot": "RDM"
+        "slot": "RCM"
       },
       {
         "playerId": "player_doncaster_robbie_gotts_22",
-        "slot": "LDM"
+        "slot": "LCM"
       },
       {
-        "playerId": "player_doncaster_alfie_may_10",
+        "playerId": "player_doncaster_jack_senior_23",
+        "slot": "LM"
+      },
+      {
+        "playerId": "player_doncaster_tommi_o_reilly_7",
         "slot": "RAM"
       },
       {
-        "playerId": "player_doncaster_brandon_hanlan_9",
-        "slot": "CAM"
-      },
-      {
-        "playerId": "player_doncaster_isaac_hutchinson_21",
+        "playerId": "player_doncaster_alfie_may_10",
         "slot": "LAM"
       },
       {
-        "playerId": "player_doncaster_leon_ayinde_11",
+        "playerId": "player_doncaster_brandon_hanlan_9",
         "slot": "ST"
       }
     ]
@@ -2807,101 +2807,101 @@
   {
     "id": "huddersfield_xi",
     "teamId": "huddersfield_town_current",
-    "formation": "4-2-3-1",
+    "formation": "4-4-2",
     "starters": [
       {
-        "playerId": "player_huddersfield_matty_young_1",
+        "playerId": "player_huddersfield_matthew_young_1",
         "slot": "GK"
       },
       {
-        "playerId": "player_huddersfield_ilias_bronkhorst_22",
+        "playerId": "player_huddersfield_max_murray_29",
         "slot": "RB"
       },
       {
-        "playerId": "player_huddersfield_radinio_balker_12",
+        "playerId": "player_huddersfield_joseph_low_5",
         "slot": "RCB"
       },
       {
-        "playerId": "player_huddersfield_ibane_bowat_15",
+        "playerId": "player_huddersfield_murray_wallace_3",
         "slot": "LCB"
       },
       {
-        "playerId": "player_huddersfield_bali_mumba_19",
+        "playerId": "player_huddersfield_sean_roughan_23",
         "slot": "LB"
       },
       {
-        "playerId": "player_huddersfield_ryan_ledson_4",
-        "slot": "RDM"
-      },
-      {
-        "playerId": "player_huddersfield_archie_collins_8",
-        "slot": "LDM"
-      },
-      {
         "playerId": "player_huddersfield_derensili_sanches_fernandes_30",
-        "slot": "RAM"
+        "slot": "RM"
       },
       {
-        "playerId": "player_huddersfield_marcus_harness_10",
-        "slot": "CAM"
+        "playerId": "player_huddersfield_ryan_ledson_4",
+        "slot": "RCM"
+      },
+      {
+        "playerId": "player_huddersfield_cameron_humphreys_20",
+        "slot": "LCM"
+      },
+      {
+        "playerId": "player_huddersfield_bali_mumba_19",
+        "slot": "LM"
       },
       {
         "playerId": "player_huddersfield_ashley_fletcher_11",
-        "slot": "LAM"
+        "slot": "RST"
       },
       {
         "playerId": "player_huddersfield_joe_taylor_9",
-        "slot": "ST"
+        "slot": "LST"
       }
     ]
   },
   {
     "id": "leicester_xi",
     "teamId": "leicester_city_current",
-    "formation": "4-2-3-1",
+    "formation": "3-4-2-1",
     "starters": [
       {
         "playerId": "player_leicester_alex_mccarthy_29",
         "slot": "GK"
       },
       {
-        "playerId": "player_leicester_jayden_joseph_2",
-        "slot": "RB"
-      },
-      {
-        "playerId": "player_leicester_caleb_okoli_5",
+        "playerId": "player_leicester_olabade_aluko_32",
         "slot": "RCB"
       },
       {
         "playerId": "player_leicester_harry_souttar_15",
+        "slot": "CB"
+      },
+      {
+        "playerId": "player_leicester_warren_o_hora_16",
         "slot": "LCB"
       },
       {
-        "playerId": "player_leicester_olabade_aluko_32",
-        "slot": "LB"
+        "playerId": "player_leicester_jayden_joseph_2",
+        "slot": "RM"
+      },
+      {
+        "playerId": "player_leicester_john_lundstram_6",
+        "slot": "RCM"
       },
       {
         "playerId": "player_leicester_sammy_braybrooke_36",
-        "slot": "RDM"
+        "slot": "LCM"
       },
       {
-        "playerId": "player_leicester_will_alves_37",
-        "slot": "LDM"
+        "playerId": "player_leicester_harry_howell_20",
+        "slot": "LM"
       },
       {
-        "playerId": "player_leicester_liam_cullen_11",
+        "playerId": "player_leicester_conor_chaplin_8",
         "slot": "RAM"
       },
       {
-        "playerId": "player_leicester_bobby_de_cordova_reid_14",
-        "slot": "CAM"
-      },
-      {
-        "playerId": "player_leicester_wes_burns_7",
+        "playerId": "player_leicester_kamari_doyle_27",
         "slot": "LAM"
       },
       {
-        "playerId": "player_leicester_emil_riis_17",
+        "playerId": "player_leicester_liam_cullen_11",
         "slot": "ST"
       }
     ]
@@ -2909,50 +2909,50 @@
   {
     "id": "leyton_orient_xi",
     "teamId": "leyton_orient_current",
-    "formation": "4-2-3-1",
+    "formation": "3-4-2-1",
     "starters": [
       {
-        "playerId": "player_leyton_orient_noah_phillips_13",
+        "playerId": "player_leyton_orient_nathan_baxter_1",
         "slot": "GK"
-      },
-      {
-        "playerId": "player_leyton_orient_fin_stevens_2",
-        "slot": "RB"
       },
       {
         "playerId": "player_leyton_orient_joseph_olowu_5",
         "slot": "RCB"
       },
       {
-        "playerId": "player_leyton_orient_will_forrester_6",
+        "playerId": "player_leyton_orient_rarmani_edmonds_green_4",
+        "slot": "CB"
+      },
+      {
+        "playerId": "player_leyton_orient_alfie_gilchrist_12",
         "slot": "LCB"
       },
       {
-        "playerId": "player_leyton_orient_phil_chinedu_34",
-        "slot": "LB"
+        "playerId": "player_leyton_orient_fin_stevens_2",
+        "slot": "RM"
+      },
+      {
+        "playerId": "player_leyton_orient_alex_gilbert_20",
+        "slot": "RCM"
       },
       {
         "playerId": "player_leyton_orient_idris_el_mizouni_8",
-        "slot": "RDM"
+        "slot": "LCM"
       },
       {
-        "playerId": "player_leyton_orient_isaac_hayden_14",
-        "slot": "LDM"
+        "playerId": "player_leyton_orient_somto_boniface_19",
+        "slot": "LM"
       },
       {
-        "playerId": "player_leyton_orient_jaze_kabia_9",
+        "playerId": "player_leyton_orient_armando_dobra_17",
         "slot": "RAM"
       },
       {
-        "playerId": "player_leyton_orient_yusuf_akhamrich_22",
-        "slot": "CAM"
-      },
-      {
-        "playerId": "player_leyton_orient_tony_springett_27",
+        "playerId": "player_leyton_orient_aaron_connolly_10",
         "slot": "LAM"
       },
       {
-        "playerId": "player_leyton_orient_charlie_wellens_25",
+        "playerId": "player_leyton_orient_jaze_kabia_9",
         "slot": "ST"
       }
     ]
@@ -2967,43 +2967,43 @@
         "slot": "GK"
       },
       {
-        "playerId": "player_luton_hakeem_odoffin_2",
+        "playerId": "player_luton_isaiah_jones_25",
         "slot": "RB"
       },
       {
-        "playerId": "player_luton_harry_fox_22",
+        "playerId": "player_luton_mads_juel_andersen_5",
         "slot": "RCB"
       },
       {
-        "playerId": "player_luton_benny_benagr_31",
+        "playerId": "player_luton_george_johnston_6",
         "slot": "LCB"
       },
       {
-        "playerId": "player_luton_harrison_ashby_33",
+        "playerId": "player_luton_joseph_johnson_12",
         "slot": "LB"
       },
       {
-        "playerId": "player_luton_kasey_palmer_45",
+        "playerId": "player_luton_daniel_gore_16",
         "slot": "RDM"
       },
       {
-        "playerId": "player_luton_jamie_donley_10",
+        "playerId": "player_luton_liam_walsh_8",
         "slot": "LDM"
       },
       {
-        "playerId": "player_luton_nahki_wells_21",
+        "playerId": "player_luton_jake_richards_7",
         "slot": "RAM"
       },
       {
-        "playerId": "player_luton_callum_marshall_9",
+        "playerId": "player_luton_jordan_clark_18",
         "slot": "CAM"
       },
       {
-        "playerId": "player_luton_emilio_lawrence_11",
+        "playerId": "player_luton_callum_marshall_9",
         "slot": "LAM"
       },
       {
-        "playerId": "player_luton_gideon_kodua_30",
+        "playerId": "player_luton_nahki_wells_21",
         "slot": "ST"
       }
     ]
@@ -3011,50 +3011,50 @@
   {
     "id": "mansfield_xi",
     "teamId": "mansfield_town_current",
-    "formation": "4-4-2",
+    "formation": "3-1-4-2",
     "starters": [
       {
         "playerId": "player_mansfield_liam_roberts_1",
         "slot": "GK"
       },
       {
-        "playerId": "player_mansfield_stephen_mclaughlin_3",
-        "slot": "RB"
-      },
-      {
-        "playerId": "player_mansfield_elliott_hewitt_4",
+        "playerId": "player_mansfield_adedeji_oshilaja_23",
         "slot": "RCB"
       },
       {
-        "playerId": "player_mansfield_frazer_blake_tracy_20",
+        "playerId": "player_mansfield_ryan_sweeney_5",
+        "slot": "CB"
+      },
+      {
+        "playerId": "player_mansfield_baily_cargill_6",
         "slot": "LCB"
       },
       {
-        "playerId": "player_mansfield_deji_oshilaja_23",
-        "slot": "LB"
-      },
-      {
         "playerId": "player_mansfield_louis_reed_25",
-        "slot": "RM"
+        "slot": "CDM"
       },
       {
         "playerId": "player_mansfield_nathan_moriah_welsh_22",
+        "slot": "RM"
+      },
+      {
+        "playerId": "player_mansfield_jonathan_russell_13",
         "slot": "RCM"
       },
       {
-        "playerId": "player_mansfield_regan_hendry_24",
+        "playerId": "player_mansfield_george_abbott_33",
         "slot": "LCM"
       },
       {
-        "playerId": "player_mansfield_george_maris_10",
+        "playerId": "player_mansfield_stephen_mclaughlin_3",
         "slot": "LM"
       },
       {
-        "playerId": "player_mansfield_rhys_oates_18",
+        "playerId": "player_mansfield_lucas_akins_7",
         "slot": "RST"
       },
       {
-        "playerId": "player_mansfield_lucas_akins_7",
+        "playerId": "player_mansfield_michael_smith_14",
         "slot": "LST"
       }
     ]
@@ -3062,101 +3062,101 @@
   {
     "id": "mk_dons_xi",
     "teamId": "mk_dons_current",
-    "formation": "4-2-3-1",
+    "formation": "3-1-4-2",
     "starters": [
       {
-        "playerId": "player_mk_dons_craig_macgillivray_1",
+        "playerId": "player_mk_dons_will_dennis_23",
         "slot": "GK"
       },
       {
-        "playerId": "player_mk_dons_gethin_jones_2",
-        "slot": "RB"
-      },
-      {
-        "playerId": "player_mk_dons_cohen_bramall_15",
+        "playerId": "player_mk_dons_marvin_ekpiteta_21",
         "slot": "RCB"
       },
       {
-        "playerId": "player_mk_dons_ryan_barnett_19",
+        "playerId": "player_mk_dons_curtis_nelson_35",
+        "slot": "CB"
+      },
+      {
+        "playerId": "player_mk_dons_jack_sanders_32",
         "slot": "LCB"
       },
       {
-        "playerId": "player_mk_dons_marvin_ekpiteta_21",
-        "slot": "LB"
-      },
-      {
-        "playerId": "player_mk_dons_ben_wiles_26",
-        "slot": "RDM"
-      },
-      {
-        "playerId": "player_mk_dons_alex_gilbey_8",
-        "slot": "LDM"
-      },
-      {
-        "playerId": "player_mk_dons_callum_paterson_13",
-        "slot": "RAM"
+        "playerId": "player_mk_dons_daniel_barlaser_4",
+        "slot": "CDM"
       },
       {
         "playerId": "player_mk_dons_samuel_silvera_17",
-        "slot": "CAM"
+        "slot": "RM"
       },
       {
-        "playerId": "player_mk_dons_ibrahim_fullah_22",
-        "slot": "LAM"
+        "playerId": "player_mk_dons_ryan_wintle_24",
+        "slot": "RCM"
       },
       {
-        "playerId": "player_mk_dons_jay_matete_28",
-        "slot": "ST"
+        "playerId": "player_mk_dons_ben_wiles_26",
+        "slot": "LCM"
+      },
+      {
+        "playerId": "player_mk_dons_cohen_bramall_15",
+        "slot": "LM"
+      },
+      {
+        "playerId": "player_mk_dons_aaron_collins_10",
+        "slot": "RST"
+      },
+      {
+        "playerId": "player_mk_dons_callum_paterson_13",
+        "slot": "LST"
       }
     ]
   },
   {
     "id": "notts_county_xi",
     "teamId": "notts_county_current",
-    "formation": "4-2-3-1",
+    "formation": "3-4-2-1",
     "starters": [
       {
         "playerId": "player_notts_county_james_belshaw_1",
         "slot": "GK"
       },
       {
-        "playerId": "player_notts_county_jacob_bedeau_4",
-        "slot": "RB"
-      },
-      {
-        "playerId": "player_notts_county_lucas_ness_12",
+        "playerId": "player_notts_county_james_gibbons_2",
         "slot": "RCB"
       },
       {
-        "playerId": "player_notts_county_nick_tsaroulla_25",
+        "playerId": "player_notts_county_lucas_ness_12",
+        "slot": "CB"
+      },
+      {
+        "playerId": "player_notts_county_jacob_bedeau_4",
         "slot": "LCB"
       },
       {
+        "playerId": "player_notts_county_nicholas_tsaroulla_25",
+        "slot": "RM"
+      },
+      {
+        "playerId": "player_notts_county_max_sanders_6",
+        "slot": "RCM"
+      },
+      {
+        "playerId": "player_notts_county_dean_campbell_16",
+        "slot": "LCM"
+      },
+      {
         "playerId": "player_notts_county_ishe_samuels_smith_26",
-        "slot": "LB"
-      },
-      {
-        "playerId": "player_notts_county_ollie_cooper_8",
-        "slot": "RDM"
-      },
-      {
-        "playerId": "player_notts_county_darius_lipsiuc_14",
-        "slot": "LDM"
+        "slot": "LM"
       },
       {
         "playerId": "player_notts_county_rory_finneran_27",
         "slot": "RAM"
       },
       {
-        "playerId": "player_notts_county_luka_smyth_19",
-        "slot": "CAM"
-      },
-      {
-        "playerId": "player_notts_county_hindolo_mustapha_42",
+        "playerId": "player_notts_county_conor_grant_11",
         "slot": "LAM"
       },
       {
-        "playerId": "player_notts_county_max_sanders_6",
+        "playerId": "player_notts_county_luka_smyth_19",
         "slot": "ST"
       }
     ]
@@ -3222,7 +3222,7 @@
         "slot": "GK"
       },
       {
-        "playerId": "player_peterborough_carl_johnston_2",
+        "playerId": "player_peterborough_james_dornelly_33",
         "slot": "RB"
       },
       {
@@ -3230,35 +3230,35 @@
         "slot": "RCB"
       },
       {
-        "playerId": "player_peterborough_harley_mills_14",
+        "playerId": "player_peterborough_lucca_mendonca_18",
         "slot": "LCB"
       },
       {
-        "playerId": "player_peterborough_david_okagbue_26",
+        "playerId": "player_peterborough_harley_mills_14",
         "slot": "LB"
       },
       {
-        "playerId": "player_peterborough_brandon_khela_8",
+        "playerId": "player_peterborough_harrison_martin_jones_7",
         "slot": "RDM"
       },
       {
-        "playerId": "player_peterborough_harry_ashfield_45",
+        "playerId": "player_peterborough_ben_woods_16",
         "slot": "LDM"
       },
       {
-        "playerId": "player_peterborough_bolu_shofowoke_19",
+        "playerId": "player_peterborough_boluwatife_shofowoke_19",
         "slot": "RAM"
       },
       {
-        "playerId": "player_peterborough_owura_edwards_11",
+        "playerId": "player_peterborough_harry_ashfield_45",
         "slot": "CAM"
       },
       {
-        "playerId": "player_peterborough_danny_ormerod_27",
+        "playerId": "player_peterborough_owura_edwards_11",
         "slot": "LAM"
       },
       {
-        "playerId": "player_peterborough_chris_conn_clarke_20",
+        "playerId": "player_peterborough_harry_leonard_9",
         "slot": "ST"
       }
     ]
@@ -3277,23 +3277,23 @@
         "slot": "RB"
       },
       {
-        "playerId": "player_reading_haydon_roberts_5",
+        "playerId": "player_reading_paudie_o_connor_15",
         "slot": "RCB"
       },
       {
-        "playerId": "player_reading_paudie_o_connor_15",
+        "playerId": "player_reading_jeriel_dorsett_3",
         "slot": "LCB"
       },
       {
-        "playerId": "player_reading_benn_ward_16",
+        "playerId": "player_reading_paddy_lane_32",
         "slot": "LB"
       },
       {
-        "playerId": "player_reading_lewis_wing_10",
+        "playerId": "player_reading_liam_fraser_6",
         "slot": "RDM"
       },
       {
-        "playerId": "player_reading_andy_rinomhota_4",
+        "playerId": "player_reading_lewis_wing_10",
         "slot": "LDM"
       },
       {
@@ -3301,15 +3301,15 @@
         "slot": "RAM"
       },
       {
-        "playerId": "player_reading_paddy_lane_32",
+        "playerId": "player_reading_george_earthy_17",
         "slot": "CAM"
       },
       {
-        "playerId": "player_reading_jack_marriott_7",
+        "playerId": "player_reading_charlie_savage_8",
         "slot": "LAM"
       },
       {
-        "playerId": "player_reading_josh_stokes_28",
+        "playerId": "player_reading_jacob_brown_18",
         "slot": "ST"
       }
     ]
@@ -3324,43 +3324,43 @@
         "slot": "GK"
       },
       {
-        "playerId": "player_sheffield_wed_liam_palmer_2",
+        "playerId": "player_sheffield_wed_jaden_heskey_18",
         "slot": "RB"
       },
       {
-        "playerId": "player_sheffield_wed_max_lowe_3",
+        "playerId": "player_sheffield_wed_ricardo_santos_4",
         "slot": "RCB"
       },
       {
-        "playerId": "player_sheffield_wed_yan_valery_7",
+        "playerId": "player_sheffield_wed_sil_swinkels_26",
         "slot": "LCB"
       },
       {
-        "playerId": "player_sheffield_wed_gabriel_otegbayo_22",
+        "playerId": "player_sheffield_wed_reece_james_33",
         "slot": "LB"
       },
       {
-        "playerId": "player_sheffield_wed_callum_slattery_8",
+        "playerId": "player_sheffield_wed_barry_bannan_10",
         "slot": "RDM"
       },
       {
-        "playerId": "player_sheffield_wed_barry_bannan_10",
+        "playerId": "player_sheffield_wed_billy_mitchell_16",
         "slot": "LDM"
       },
       {
-        "playerId": "player_sheffield_wed_jamal_lowe_9",
+        "playerId": "player_sheffield_wed_kieran_morrison_20",
         "slot": "RAM"
       },
       {
-        "playerId": "player_sheffield_wed_louie_barry_11",
+        "playerId": "player_sheffield_wed_callum_slattery_8",
         "slot": "CAM"
       },
       {
-        "playerId": "player_sheffield_wed_davis_keillor_dunn_50",
+        "playerId": "player_sheffield_wed_jordi_liongola_23",
         "slot": "LAM"
       },
       {
-        "playerId": "player_sheffield_wed_harry_gray_24",
+        "playerId": "player_sheffield_wed_mason_burstow_48",
         "slot": "ST"
       }
     ]
@@ -3368,101 +3368,101 @@
   {
     "id": "stevenage_xi",
     "teamId": "stevenage_current",
-    "formation": "4-4-2",
+    "formation": "3-4-2-1",
     "starters": [
       {
         "playerId": "player_stevenage_tommy_setford_1",
         "slot": "GK"
       },
       {
-        "playerId": "player_stevenage_luther_james_wildin_2",
-        "slot": "RB"
+        "playerId": "player_stevenage_terence_vancooten_15",
+        "slot": "RCB"
       },
       {
         "playerId": "player_stevenage_carl_piergianni_5",
-        "slot": "RCB"
+        "slot": "CB"
       },
       {
         "playerId": "player_stevenage_lewis_freestone_6",
         "slot": "LCB"
       },
       {
-        "playerId": "player_stevenage_terence_vancooten_15",
-        "slot": "LB"
-      },
-      {
-        "playerId": "player_stevenage_louis_thompson_23",
+        "playerId": "player_stevenage_jasper_pattenden_17",
         "slot": "RM"
       },
       {
-        "playerId": "player_stevenage_phoenix_patterson_44",
+        "playerId": "player_stevenage_daniel_phillips_8",
         "slot": "RCM"
       },
       {
-        "playerId": "player_stevenage_jordan_houghton_4",
+        "playerId": "player_stevenage_louis_thompson_23",
         "slot": "LCM"
       },
       {
-        "playerId": "player_stevenage_terry_taylor_7",
+        "playerId": "player_stevenage_phoenix_patterson_44",
         "slot": "LM"
       },
       {
-        "playerId": "player_stevenage_josh_magennis_9",
-        "slot": "RST"
+        "playerId": "player_stevenage_wanya_marcal_25",
+        "slot": "RAM"
       },
       {
-        "playerId": "player_stevenage_olly_sanderson_18",
-        "slot": "LST"
+        "playerId": "player_stevenage_oliver_sanderson_18",
+        "slot": "LAM"
+      },
+      {
+        "playerId": "player_stevenage_josh_magennis_9",
+        "slot": "ST"
       }
     ]
   },
   {
     "id": "stockport_xi",
     "teamId": "stockport_county_current",
-    "formation": "4-2-3-1",
+    "formation": "3-4-2-1",
     "starters": [
       {
         "playerId": "player_stockport_oliver_whatmuff_1",
         "slot": "GK"
       },
       {
-        "playerId": "player_stockport_ethan_pye_5",
-        "slot": "RB"
-      },
-      {
-        "playerId": "player_stockport_eoghan_o_connell_6",
+        "playerId": "player_stockport_kyron_gordon_24",
         "slot": "RCB"
       },
       {
-        "playerId": "player_stockport_kyron_gordon_24",
+        "playerId": "player_stockport_eoghan_o_connell_6",
+        "slot": "CB"
+      },
+      {
+        "playerId": "player_stockport_ethan_pye_5",
         "slot": "LCB"
       },
       {
-        "playerId": "player_stockport_mamadou_jobe_25",
-        "slot": "LB"
+        "playerId": "player_stockport_ben_osborn_23",
+        "slot": "RM"
       },
       {
         "playerId": "player_stockport_lewis_bate_4",
-        "slot": "RDM"
+        "slot": "RCM"
       },
       {
-        "playerId": "player_stockport_oliver_norwood_10",
-        "slot": "LDM"
-      },
-      {
-        "playerId": "player_stockport_kyle_wootton_19",
-        "slot": "RAM"
+        "playerId": "player_stockport_harry_wood_16",
+        "slot": "LCM"
       },
       {
         "playerId": "player_stockport_ryan_glover_15",
-        "slot": "CAM"
+        "slot": "LM"
       },
       {
-        "playerId": "player_stockport_ben_osborn_23",
+        "playerId": "player_stockport_ethan_ennis_30",
+        "slot": "RAM"
+      },
+      {
+        "playerId": "player_stockport_jack_diamond_7",
         "slot": "LAM"
       },
       {
-        "playerId": "player_stockport_jason_adigun_20",
+        "playerId": "player_stockport_kyle_wootton_19",
         "slot": "ST"
       }
     ]
@@ -3470,50 +3470,50 @@
   {
     "id": "wigan_xi",
     "teamId": "wigan_athletic_current",
-    "formation": "4-2-3-1",
+    "formation": "3-4-2-1",
     "starters": [
       {
         "playerId": "player_wigan_joe_whitworth_41",
         "slot": "GK"
       },
       {
-        "playerId": "player_wigan_jeremiah_chilokoa_mullen_4",
-        "slot": "RB"
-      },
-      {
-        "playerId": "player_wigan_finley_burns_5",
+        "playerId": "player_wigan_max_power_8",
         "slot": "RCB"
       },
       {
-        "playerId": "player_wigan_jon_mellish_22",
+        "playerId": "player_wigan_james_carragher_23",
+        "slot": "CB"
+      },
+      {
+        "playerId": "player_wigan_finley_burns_5",
         "slot": "LCB"
       },
       {
-        "playerId": "player_wigan_james_carragher_23",
-        "slot": "LB"
+        "playerId": "player_wigan_jensen_weir_6",
+        "slot": "RM"
       },
       {
-        "playerId": "player_wigan_jensen_weir_6",
-        "slot": "RDM"
+        "playerId": "player_wigan_charlie_gray_18",
+        "slot": "RCM"
+      },
+      {
+        "playerId": "player_wigan_jon_mellish_22",
+        "slot": "LCM"
       },
       {
         "playerId": "player_wigan_fraser_murray_7",
-        "slot": "LDM"
+        "slot": "LM"
       },
       {
-        "playerId": "player_wigan_sonny_perkins_9",
+        "playerId": "player_wigan_bradley_burrowes_27",
         "slot": "RAM"
       },
       {
-        "playerId": "player_wigan_reggie_walsh_10",
-        "slot": "CAM"
-      },
-      {
-        "playerId": "player_wigan_dara_costelloe_11",
+        "playerId": "player_wigan_akeel_higgins_17",
         "slot": "LAM"
       },
       {
-        "playerId": "player_wigan_akeel_higgins_17",
+        "playerId": "player_wigan_sonny_perkins_9",
         "slot": "ST"
       }
     ]
@@ -3521,46 +3521,46 @@
   {
     "id": "wycombe_xi",
     "teamId": "wycombe_wanderers_current",
-    "formation": "4-2-3-1",
+    "formation": "3-4-2-1",
     "starters": [
       {
-        "playerId": "player_wycombe_conor_hazard_23",
+        "playerId": "player_wycombe_joe_wildsmith_33",
         "slot": "GK"
       },
       {
-        "playerId": "player_wycombe_jack_grimmer_2",
-        "slot": "RB"
-      },
-      {
-        "playerId": "player_wycombe_daniel_harvie_3",
+        "playerId": "player_wycombe_dan_casey_17",
         "slot": "RCB"
       },
       {
-        "playerId": "player_wycombe_steve_cook_27",
-        "slot": "LCB"
+        "playerId": "player_wycombe_connor_taylor_26",
+        "slot": "CB"
       },
       {
         "playerId": "player_wycombe_anders_hagelskj_r_45",
-        "slot": "LB"
+        "slot": "LCB"
       },
       {
         "playerId": "player_wycombe_fred_onyedinma_44",
-        "slot": "RDM"
+        "slot": "RM"
       },
       {
         "playerId": "player_wycombe_josh_scowen_4",
-        "slot": "LDM"
+        "slot": "RCM"
       },
       {
         "playerId": "player_wycombe_caolan_boyd_munce_8",
-        "slot": "RAM"
+        "slot": "LCM"
       },
       {
-        "playerId": "player_wycombe_cauley_woodrow_12",
-        "slot": "CAM"
+        "playerId": "player_wycombe_daniel_harvie_3",
+        "slot": "LM"
       },
       {
         "playerId": "player_wycombe_aaron_morley_5",
+        "slot": "RAM"
+      },
+      {
+        "playerId": "player_wycombe_malik_mothersille_29",
         "slot": "LAM"
       },
       {

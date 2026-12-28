@@ -3410,7 +3410,23 @@ select.formation-chip.formation-select option {
 .pitch-token:active { cursor: grabbing; }
 .pitch-token.dragging { opacity: 0.45; }
 .pitch-slot.on { z-index: 4; }
-/* Reclaim the width of C from the gaps and neighbouring chip padding. */
+/* Role chips share the existing toolbar. Keep badges inside each counter. */
+.char-select [data-duties] .kit-marker { position: relative; }
+.char-select [data-duties]:not([data-duties=""]) .kit-marker::after {
+  content: var(--duties);
+  position: absolute;
+  top: 0;
+  right: 0;
+  padding: 1px 3px;
+  border-radius: 4px;
+  background: #ffda55;
+  color: #14251e;
+  font: 800 10px/1.1 system-ui;
+  pointer-events: none;
+}
+.char-select [data-duties="P"] { --duties: "P"; }
+.char-select [data-duties="F"] { --duties: "F"; }
+.char-select [data-duties="PF"] { --duties: "PF"; }
 .char-select .formation-toolbar:has(.captain-chip) { column-gap: 3px; }
 .char-select .formation-toolbar:has(.captain-chip) > button.formation-chip {
   padding-inline: 5px;

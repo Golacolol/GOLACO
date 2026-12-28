@@ -130,7 +130,10 @@ export interface SavedSettings extends MatchNotifications {
   extraMatchSounds: boolean;
 }
 
+export type SetPieceChoices = Record<string, { penalty?: string; freeKick?: string }>;
+
 export interface SaveData {
+  setPiecesByTeam?: SetPieceChoices;
   captainByTeam?: Record<string, string>;
   settings: SavedSettings;
   teams: unknown[];

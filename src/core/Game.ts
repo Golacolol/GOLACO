@@ -220,6 +220,11 @@ export class Game {
     this.chars = new CharacterSelect(this.ui);
     this.chars.onKitRendered = models => this.refreshKitPanelPreview(models);
     this.chars.captainByTeam = { ...this.save.data.captainByTeam };
+    this.chars.setPiecesByTeam = this.db.setPiecesByTeam;
+    this.chars.onSetPieceChange = () => {
+      this.save.data.setPiecesByTeam = this.db.setPiecesByTeam;
+      this.save.save();
+    };
     this.chars.onCaptainChange = () => {
       this.save.data.captainByTeam = { ...this.chars.captainByTeam };
       this.save.save();
@@ -619,6 +624,7 @@ export class Game {
       if (act === "reset") {
         this.save.resetDefaults();
         this.chars.captainByTeam = {};
+        this.chars.setPiecesByTeam = this.db.setPiecesByTeam = {};
         applyImageSettings(this.save.data.settings);
         this.touch.setMirrored(this.save.data.settings.mirrorTouchControls);
         this.input.keyboard.setBindings(this.save.data.settings.keyBindings);
