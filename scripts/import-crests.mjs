@@ -447,6 +447,8 @@ function collectClassicTeamIds() {
       else if (ent.name.endsWith(".ts")) {
         const text = fs.readFileSync(p, "utf8");
         for (const m of text.matchAll(/teamId:\s*"([^"]+)"/g)) ids.add(m[1]);
+        // Compact expansion teams build their classic_ prefix at runtime.
+        for (const m of text.matchAll(/\bclassic\(\s*"([a-z0-9_]+_\d{4}(?:_\d{2})?)"/g)) ids.add(`classic_${m[1]}`);
         for (const m of text.matchAll(/id:\s*"([a-z0-9_]+_\d{4}_\d{2})"/g)) ids.add(`classic_${m[1]}`);
       }
     }
