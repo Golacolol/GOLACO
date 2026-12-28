@@ -119,7 +119,13 @@ export function applyTitleFont(id: string | undefined): void {
 }
 
 export function applyClubNameFont(id: string | undefined): void {
-  document.documentElement.style.setProperty("--club-name-font", clubNameFontFamily(id));
+  const root=document.documentElement;
+  const family=clubNameFontFamily(id);
+  const changed=root.style.getPropertyValue("--club-name-font")!==family;
+  if(changed) root.style.setProperty("--club-name-font",family);
+  document.querySelectorAll<HTMLElement>(".club-line").forEach(line=>{
+    if(changed || !line.style.fontSize) fitClubLine(line);
+  });
 }
 
 export function clampClubNameGlowDiffusion(value: number | undefined): number {
@@ -149,4 +155,43 @@ export function applyClubNameAppearance(settings: ClubNameAppearance): void {
   root.style.setProperty("--club-name-glow-4", `${(8 + d * 32).toFixed(1)}px`);
   root.style.setProperty("--club-name-glow-a3", `${Math.round((0.4 + d * 0.4) * 100)}%`);
   root.style.setProperty("--club-name-glow-a4", `${Math.round((0.18 + d * 0.4) * 100)}%`);
+}
+
+/** Measure both names at their intrinsic width, including the separator and
+ * gaps. A shared size keeps the baseline and proportions consistent. */
+const waitingForFont=new WeakSet<HTMLElement>();
+export function fitClubLine(line:HTMLElement):void {
+  const meta=line.closest<HTMLElement>(".club-meta");
+  if(!meta) return;
+  const crest=meta.querySelector<HTMLElement>(".club-crest");
+  const width=meta.clientWidth || meta.closest<HTMLElement>(".menu-hero-stack")?.clientWidth || 0;
+  const gap=parseFloat(getComputedStyle(meta).columnGap);
+  const available=width-(crest ? (crest.offsetWidth || 52)+(Number.isFinite(gap)?gap:12) : 0)-4;
+  if(available<=0) return;
+  const max=Math.min(44,(crest?.offsetHeight || 52)/1.15);
+  line.style.transform="";
+  line.style.letterSpacing="";
+  line.style.textOverflow="clip";
+  line.style.fontSize=max+"px";
+  const measure=()=>Math.max(line.scrollWidth,line.offsetWidth);
+  const natural=measure();
+  if(!natural) return;
+  const size=Math.min(max,Math.max(12,max*available/natural));
+  line.style.fontSize=size.toFixed(2)+"px";
+  if(natural<available) {
+    const count=Array.from(line.textContent || "").length;
+    const tracking=parseFloat(getComputedStyle(line).letterSpacing)||0;
+    line.style.letterSpacing=Math.min(.17*size,tracking+(available-natural)/Math.max(1,count))+"px";
+  }
+  // Correct rounding and compress exceptionally long pairs only as needed.
+  const actual=measure();
+  if(actual>0) line.style.transform="scaleX("+Math.min(1.15,available/actual)+")";
+  const fonts=document.fonts;
+  if(fonts?.status==="loading" && !waitingForFont.has(line)) {
+    waitingForFont.add(line);
+    void fonts.ready.then(()=>{
+      waitingForFont.delete(line);
+      if(line.isConnected) fitClubLine(line);
+    });
+  }
 }

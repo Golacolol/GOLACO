@@ -49,3 +49,22 @@ describe("TitleFonts", () => {
     expect(clampClubNameGlowDiffusion(-4)).toBe(0);
   });
 });
+
+it("refits both labels on a live font change and grows back after a long club",()=>{
+  const host=document.createElement("div");
+  host.className="club-meta";
+  document.body.append(host);
+  host.innerHTML='<span class="club-crest"></span><span class="club-line"><span class="club-ground">Plough Lane</span> · <span class="club-team">AFC Wimbledon</span></span>';
+  const line=host.querySelector<HTMLElement>(".club-line")!;
+  Object.defineProperty(host,"clientWidth",{value:533});
+  Object.defineProperty(line,"scrollWidth",{get:()=>parseFloat(line.style.fontSize)*
+    (document.documentElement.style.getPropertyValue("--club-name-font").includes("Space Grotesk")?18:11)});
+  applyClubNameAppearance({clubNameFont:"oswald"});
+  const initial=parseFloat(line.style.fontSize);
+  applyClubNameAppearance({clubNameFont:"spacegrotesk"});
+  expect(parseFloat(line.style.fontSize)).toBeLessThan(initial);
+  expect(line.scrollWidth).toBeLessThanOrEqual(470);
+  applyClubNameAppearance({clubNameFont:"oswald"});
+  expect(parseFloat(line.style.fontSize)).toBe(initial);
+  host.remove();
+});

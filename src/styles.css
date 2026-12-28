@@ -611,9 +611,9 @@ html, body, #app { margin: 0; height: 100%; overflow: hidden; background: #04110
   display: flex;
   align-items: baseline;
   gap: 0.4em;
-  flex: 1 1 auto;
-  min-width: 0;
-  max-width: 100%;
+  flex: none;
+  width: max-content;
+  transform-origin: left center;
   font-family: var(--club-name-font, "Oswald", "Arial Narrow", sans-serif);
   font-weight: 500;
   font-size: clamp(18px, 4.4vw, 34px);
@@ -628,15 +628,15 @@ html, body, #app { margin: 0; height: 100%; overflow: hidden; background: #04110
     0 0 var(--club-name-glow-3, 10px) color-mix(in srgb, var(--club-name-glow-color) var(--club-name-glow-a3, 70%), transparent),
     0 0 var(--club-name-glow-4, 16px) color-mix(in srgb, var(--club-name-glow-color) var(--club-name-glow-a4, 40%), transparent);
   white-space: nowrap;
-  overflow: hidden;
+  overflow: visible;
   text-overflow: clip;
 }
 .club-ground,
 .club-team {
   min-width: 0;
-  overflow: hidden;
+  overflow: visible;
   text-overflow: clip;
-  flex: 0 1 auto;
+  flex: none;
   white-space: nowrap;
 }
 .club-sep {

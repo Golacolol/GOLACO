@@ -237,6 +237,12 @@ export class Game {
     this.pause = new PauseMenu(this.ui);
     this.settings = new SettingsMenu(this.ui, this.mobile);
     this.touch.bindingKey = () => this.settings.isListening;
+    // Changing clubs rebuilds the embedded Display panel from saved settings.
+    // Commit this global preference without saving unrelated draft controls.
+    this.settings.onClubNameFontChange = font => {
+      this.save.data.settings.clubNameFont = font;
+      this.save.save();
+    };
     this.settings.onSectionChange = (section) => {
       if (this.menu.panel === "options") this.menu.optionsSection = section;
     };
