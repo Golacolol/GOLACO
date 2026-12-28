@@ -178,7 +178,7 @@ export function crossDelivery(wing:Player, runner:Player, opponents:Player[], pr
 
 /** Attack opposite shoulders during a central carry. Keep the middle free
  * for the carrier and stagger the second arrival for a square pass. */
-export function centralSupport(p:Player,carrier:Player,side:number,late:boolean,line:number) {
+export function centralSupport(p:Player,carrier:Player,side:number,late:boolean,line:number,markers:Player[]=[]) {
   const dir=carrier.attackSign;
   const read=awareness(p);
   const depth=carrier.x*dir;
@@ -204,7 +204,32 @@ export function centralSupport(p:Player,carrier:Player,side:number,late:boolean,
   // Check inside the cutback lane, staying clear of the dribbler.
   const narrow=clamp((depth-27)/10,0,1)*read;
   const lane=side*((late?7-arrive:5)-1.65*narrow)+.32*carrier.z;
-  const z=side*Math.max(side*lane,side*carrier.z+3.2);
+  const separation=side*carrier.z+3.2;
+  let z=side*Math.max(side*lane,separation);
+  // Check off the marker's shoulder without crossing the carrier's path.
+  // Compare the return lane as well as the arrival point, avoiding small
+  // changes of direction when two pockets are equally good.
+  if (depth>28 && ready>.65 && markers.length && (x-p.x)*dir>-1) {
+    const room=(end:number)=>{
+      const dx=x-carrier.x,dz=end-carrier.z;
+      let space=3.5;
+      for (const q of markers) {
+        if (q.sentOff || q.isGK) continue;
+        const rx=q.x+.38*q.vx-carrier.x, rz=q.z+.38*q.vz-carrier.z;
+        const t=clamp((rx*dx+rz*dz)/(dx*dx+dz*dz),.25,1);
+        space=Math.min(space,Math.hypot(rx-t*dx,rz-t*dz));
+      }
+      return space;
+    };
+    let best=room(z)+.55;
+    const base=z;
+    for(const shift of [-2.4,2.4]) {
+      const option=base+side*shift*read;
+      if (side*option<Math.max(2,separation) || Math.abs(option)>6.8) continue;
+      const score=room(option)-.1*(Math.abs(option-p.z)-Math.abs(base-p.z));
+      if(score>best) { best=score; z=option; }
+    }
+  }
   return {x,z,weight:ready,burst:ready>.48-.16*drive && p.energy.value>.3 &&
     (x-p.x)*dir>(trackingBall ? 1 : 3) && (carrier.vx*dir>1 || depth>31 || (depth>23 && catchUp>.45))};
 }

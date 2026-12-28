@@ -534,8 +534,18 @@ export function throughBallAim(
   }
   const lane=staged ? run.z : mate.desiredZ || mate.z;
   // A runner travelling parallel to the line will turn into the gap on release.
-  const z = mate.z + mate.vz*horizon*(staged ? .38 : .72) +
+  let z = mate.z + mate.vz*horizon*(staged ? .38 : .72) +
     clamp(lane-mate.z,-5,5)*(staged ? .48 : .28);
+  // Continue an inward diagonal towards goal only if the runner can
+  // reach it and the pass does not cross a better protected channel.
+  if (breaking && x*fwd>33 && speed>2 && Math.abs(z)>4 && Math.abs(z)<13 &&
+      mate.vz*Math.sign(z)<-.6 && Math.sign(z)===Math.sign(mate.z)) {
+    const inside=z-Math.sign(z)*Math.min(2.4, .42*Math.abs(mate.vz)*horizon+read);
+    if (Math.abs(inside-mate.z)<horizon*5 &&
+        passingLaneQuality(passer,x,inside,opponents,.55)>=Math.max(.65,passingLaneQuality(passer,x,z,opponents,.55)) &&
+        !opponents.some(q=>!q.sentOff && Math.hypot(x-q.x-.45*q.vx,inside-q.z-.45*q.vz)<(q.isGK?4.5:2)))
+      z=inside;
+  }
   return { x: clamp(x, -HALF_LENGTH + 2, HALF_LENGTH - 2), z: clampInboundZ(z, 2.5) };
 }
 

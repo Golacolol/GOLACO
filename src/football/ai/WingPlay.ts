@@ -141,7 +141,9 @@ export function wideRelease(p:Player, us:Player[], them:Player[], forbidden:stri
       const retreat=(p.x-meet.x)*p.attackSign;
       if (retreat<(insideChannel && !acute && Math.abs(p.z)<10 ? 2 : 0) || Math.abs(meet.z)>=Math.abs(p.z)-1) continue;
       const central=clamp((meet.x*p.attackSign-34)/6,0,1)*(1-Math.abs(meet.z)/9);
-      const value=score+(acute ? .32*read : 0)+.65*central*read;
+      // Prefer a pull-back with a clear next shot over a crowded first post.
+      const finish=passingLaneQuality(q,p.oppGoalX(),0,them,.35);
+      const value=score+(acute ? .32*read : 0)+(.65+.5*finish)*central*read;
       // An arriving midfielder can meet a pull-back before the marker
       // recovers. Keep the passing lane check at the projected contact.
       const arriving=clamp(q.vx*p.attackSign/5,0,1)*read*central;

@@ -1056,3 +1056,21 @@ it.each(["home","away"] as const)("keeps a second %s runner going during a cross
   tick([far.id]);
   expect(far.desiredZ).not.toBe(-4);
 });
+
+it.each(["home","away"] as const)("anticipates a %s wide receiver's advance without sending the holding player",side=>{
+  const dir=side==="home"?1:-1;
+  const passer=make("pass",19*dir,1,"CM",side);
+  const wing=make("wing",27*dir,12,"RW",side);
+  wing.vx=5*dir;
+  const late=make("eight",24*dir,3,"CM",side);
+  const hold=make("six",23*dir,-1,"DM",side);
+  const b=Object.assign(new Ball(),{x:22*dir,z:6,vx:15*dir,lastTouchId:passer.id,lastTouchSide:side});
+  const tick=(offside:string[])=>updateTeamAI([passer,wing,late,hold],side,b,null,1/60,new Set([wing.id]),
+    {activeDelivery:true,receiverId:wing.id,offsideAtRelease:new Set(offside)});
+  tick([]);
+  expect(late.desiredX*dir).toBeGreaterThan(36);
+  expect(late.desiredZ).toBeCloseTo(1.8);
+  expect(hold.desiredX*dir).toBeLessThan(36);
+  tick([late.id]);
+  expect(late.desiredZ).not.toBeCloseTo(1.8);
+});

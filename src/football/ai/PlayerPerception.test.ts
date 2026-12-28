@@ -9,7 +9,7 @@ import { diagonalAim, farSideOffer, switchOption } from "./SwitchPlay";
 import { buildUpDelay, midfieldPocket, midfieldDwell, playmaker } from "./Midfield";
 import { receiveStance } from "./ReceiveModel";
 import { centralSupport, boxApproach, boxTargetScore, crossDelivery } from "./BoxMovement";
-import { passingLaneQuality } from "./PassingAI";
+import { throughBallAim, passingLaneQuality } from "./PassingAI";
 import { aerialDeliveryVector, passKickVector } from "../ball/PassModel";
 import { kickBall, shapeFlight, stepBall } from "../ball/BallPhysics";
 import { clearanceContact, rescueWindow, shotBlock } from "../players/EmergencyDefence";
@@ -1354,4 +1354,48 @@ it("continues a forward drive only when the next touch stays clear",()=>{
   expect(boxCarry(p,[],1)?.x).toBeGreaterThan(p.x+4);
   const marker=player("marker",p.x+1,0,85,"CB","away");
   expect(boxCarry(p,[marker],1)).toBeNull();
+});
+
+it.each([-1,1])("checks away from a projected marker without crowding the carrier on flank %i",side=>{
+  const carrier=player("carrier",35,0,90);
+  const runner=player("runner",32,side*4,90,"ST");
+  const run=centralSupport(runner,carrier,side,false,43);
+  const marker=player("cover",run.x,run.z+side*1.52,70,"CB","away");
+  marker.vz=-side*4;
+  const checked=centralSupport(runner,carrier,side,false,43,[marker]);
+  expect(checked.x).toBe(run.x);
+  expect(checked.x).toBeLessThan(43);
+  expect(checked.z*side).toBeGreaterThan(run.z*side+1);
+  marker.sentOff=true;
+  expect(centralSupport(runner,carrier,side,false,43,[marker])).toEqual(run);
+});
+
+it.each([-1,1])("continues a diagonal on flank %i only when the inside lane is free",side=>{
+  const passer=player("passer",20,side*11,90);
+  const runner=player("runner",31,side*9,90,"RW");
+  runner.vx=6;
+  runner.vz=-2*side;
+  runner.desiredZ=runner.z;
+  passer.facing=runner.facing=Math.PI/2;
+  const keeper=player("keeper",51,0,70,"GK","away");
+  const back=player("back",33,-side*5,70,"CB","away");
+  const open=throughBallAim(passer,runner,[keeper,back]);
+  expect(open.x).toBeGreaterThan(33);
+  expect(open.z*side).toBeLessThan(7);
+  const cover=player("cover",open.x,open.z,70,"CB","away");
+  const checked=throughBallAim(passer,runner,[keeper,back,cover]);
+  expect(checked.z*side).toBeGreaterThan(open.z*side+1);
+});
+
+it.each([-1,1])("prefers a cutback with a clear shot from flank %i",side=>{
+  const wing=player("wing",46,14*side,92,"RW");
+  const near=player("near",40,3*side,90,"AM");
+  const far=player("far",40,-3*side,88,"AM");
+  for(const p of [near,far]) p.facing=Math.atan2(wing.x-p.x,wing.z-p.z);
+  wing.facing=Math.atan2(-6,-wing.z);
+  const cover=player("cover",45,side*1.8,80,"CB","away");
+  const choose=()=>wideRelease(wing,[wing,near,far],[cover],[],1,.2,.4);
+  expect(choose()?.target.id).toBe(far.id);
+  cover.z*=-1;
+  expect(choose()?.target.id).toBe(near.id);
 });

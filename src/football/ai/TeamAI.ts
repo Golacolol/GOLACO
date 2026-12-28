@@ -509,8 +509,10 @@ export function updateTeamAI(
 
   // Send one midfielder behind the first wave, keeping the holding
   // player back and leaving the original receiver and markers alone.
-  const lateArrival=intended && (extras?.fromZ!==undefined || intended.x*attackSign>29) ? us.filter(q=>q!==intended &&
-    q!==arriving && q.id!==ball.lastTouchId && canCover(q) && !extras?.offsideAtRelease?.has(q.id) &&
+  // Anticipate a pass to a forward already driving into the final third.
+  const lateArrival=intended && (extras?.fromZ!==undefined ||
+    intended.x*attackSign+.65*Math.max(0,intended.vx*attackSign)>29) ? us.filter(q=>q!==intended &&
+    q!==arriving && !skipIds.has(q.id) && q.id!==ball.lastTouchId && canCover(q) && !extras?.offsideAtRelease?.has(q.id) &&
     q.x*attackSign>21 && q.energy.value>.25 && !q.giveAndGoTimer &&
     ["CM","AM"].includes(classifyFootballRole(q)))
     .sort((a,b)=>a.distTo(39*attackSign,0)-b.distTo(39*attackSign,0))[0] : undefined;
@@ -1114,10 +1116,11 @@ export function updateTeamAI(
     }
     if (onBall && (p===leadingRunner || p===supportRunner) && !breakForward && !thirdRun && !p.giveAndGoTimer) {
       const late=p===supportRunner;
-      const support=centralSupport(p,onBall,late ? -shoulder : shoulder,late,legalDepth);
+      const support=centralSupport(p,onBall,late ? -shoulder : shoulder,late,legalDepth,them);
       // As the winger moves between the two systems, keep one runner
       // committed instead of blending back towards the formation anchor.
-      const priority=ball.x*attackSign>26 && support.burst && !late;
+      const priority=ball.x*attackSign>26 && support.burst &&
+        (!late || (ball.x*attackSign>30 && (support.x-p.x)*attackSign>5));
       const weight=boxLane ? 0 : (priority ? 1 : 1-width*width)*support.weight;
       target.x+=(support.x-target.x)*weight;
       target.z+=(support.z-target.z)*weight;
@@ -1139,8 +1142,11 @@ export function updateTeamAI(
     }
     if (p===lateArrival && intended && !breakForward && !thirdRun) {
       const read=stat01(.6*(p.attrs.attackingAwareness??p.attrs.vision)+.4*(p.attrs.reactions??p.attrs.composure));
-      const side=Math.sign(extras?.fromZ || attackSign);
-      target={x:attackSign*(37+4*read),z:side*(intended.z*side>0?-1.6:1.6)};
+      // Occupy the return lane behind the receiver, away from the far-post run.
+      const side=Math.sign(intended.z || extras?.fromZ || attackSign);
+      const lane=extras?.fromZ!==undefined ? -side*1.6 :
+        Math.abs(intended.z)>6 ? side*1.8 : -side*2.6;
+      target={x:attackSign*(37+4*read),z:lane};
       boxLane=true;
       boxRun=read>.5 && p.energy.value>.35;
     }
