@@ -1,3 +1,4 @@
+import { formationCaptains } from "../data/clubCaptains";
 import { soccerLineup } from "../football/soccer/SoccerLineup";
 import { isTableLayout, TABLE_FORMATS, type TableLayoutId } from "../football/table/TableLayouts";
 import { appearanceFields, readAppearance } from "./AppearanceFields";
@@ -711,6 +712,8 @@ export class CharacterSelect {
   showOverlays = false;
   /** Formation chalk board — draw thick lines on the pitch under player counters. */
   private chalkMode = false;
+  captainByTeam: Record<string, string> = {};
+  onCaptainChange?: () => void;
   onPlayerImagesChange?: (enabled: boolean, teamId: string) => void;
   /** Normalized 0–1 stroke polylines relative to the pitch box. */
   private chalkStrokes: { x: number; y: number }[][] = [];
@@ -758,6 +761,15 @@ export class CharacterSelect {
       this.onRosterContextMenu(e);
     });
     this.root.addEventListener("click", (e) => {
+      if ((e.target as HTMLElement).closest("[data-char='captain']")) {
+        e.stopPropagation();
+        const id = this.current().player.id;
+        if (this.captainByTeam[this.teamId] === id) delete this.captainByTeam[this.teamId];
+        else this.captainByTeam[this.teamId] = id;
+        this.onCaptainChange?.();
+        this.updateCaptain();
+        return;
+      }
       const png = (e.target as HTMLElement).closest<HTMLElement>("[data-char='png']");
       if (png && this.root.contains(png)) {
         e.stopPropagation();
@@ -1658,6 +1670,30 @@ export class CharacterSelect {
     }
   }
 
+  private updateCaptain(): void {
+    const button = this.root.querySelector<HTMLButtonElement>("[data-char='captain']");
+    if (!button) return;
+    const choice = this.captainByTeam[this.teamId];
+    const { preferred, onPitch } = formationCaptains(this.teamId, this.xi.map(row => row.player), this.bench, choice);
+    const selected = this.current().player;
+    const active = selected.id === preferred;
+    button.disabled = active && selected.id !== choice;
+    button.classList.toggle("on", active);
+    button.setAttribute("aria-pressed", String(active));
+    button.title = selected.id === choice ? "Restore default captain"
+      : active ? selected.name + " is captain" : "Make " + selected.name + " captain";
+    button.setAttribute("aria-label", button.title);
+    for (const token of this.root.querySelectorAll<HTMLElement>(".pitch-token, .bench-card")) {
+      const id = token.dataset.id;
+      const role = id === preferred ? "Captain" : id === onPitch ? "Acting captain" : "";
+      token.classList.toggle("captain", !!role);
+      const name = token.dataset.name ?? "";
+      const label = role ? name + " · " + role : name;
+      token.setAttribute("aria-label", label);
+      if (this.showOverlays) token.title = label;
+    }
+  }
+
   /**
    * Update selection highlight + roster card only.
    * Preserves squad-list scroll and avoids re-creating pitch/bench kit PNGs.
@@ -1677,6 +1713,7 @@ export class CharacterSelect {
     const selected = this.current();
     const selectedId = selected.player.id;
 
+    this.updateCaptain();
     for (const row of this.root.querySelectorAll<HTMLElement>(".roster-row[data-id]")) {
       row.classList.toggle("on", row.getAttribute("data-id") === selectedId);
     }
@@ -2458,7 +2495,7 @@ export class CharacterSelect {
                   const tip = this.showOverlays ? name : "";
                   const look = this.clubLookFor(p.player.id);
                   return `<div class="pitch-slot ${on}" data-slot="${slot.id}" data-player-id="${p.player.id}" style="--slot-left:${pos.left}%; --slot-bottom:${pos.bottom}%">
-                  <button type="button" class="pitch-token ${on}" data-char="pick" data-id="${p.player.id}" data-player-id="${p.player.id}" data-from-slot="${slot.id}" aria-label="${name}"${tip ? ` title="${tip}"` : ""}>
+                  <button type="button" class="pitch-token ${on}" data-char="pick" data-id="${p.player.id}" data-player-id="${p.player.id}" data-from-slot="${slot.id}" data-name="${name}" aria-label="${name}"${tip ? ` title="${tip}"` : ""}>
                     ${kitMarkerHtml(p.player, p.shirtNumber, { teamId: this.teamId,
                       ...kitMarkerColors(p.player.primaryPosition, look.teamColor, look.teamSecondaryColor),
                     })}
@@ -2489,7 +2526,8 @@ export class CharacterSelect {
               overlayMode
                 ? ""
                 : `<button type="button" class="formation-chip chalk-chip ${this.chalkMode ? "on" : ""}" data-char="chalk"${titleAttr("Chalk — draw on the pitch. Right-click to wipe.")} aria-pressed="${this.chalkMode ? "true" : "false"}">Chalk</button>
-                  <button type="button" class="formation-chip ${playerImagesFor(this.teamId) ? "on" : ""}" data-char="png" aria-pressed="${playerImagesFor(this.teamId)}" aria-label="PNG player images"${titleAttr("Toggle player PNGs or names and shirt numbers")}>PNG</button>`
+                  <button type="button" class="formation-chip ${playerImagesFor(this.teamId) ? "on" : ""}" data-char="png" aria-pressed="${playerImagesFor(this.teamId)}" aria-label="PNG player images"${titleAttr("Toggle player PNGs or names and shirt numbers")}>PNG</button>
+                  <button type="button" class="formation-chip captain-chip" data-char="captain" aria-label="Make captain">C</button>`
             }
             ${isSoccerFormation(this.formation)
               ? '<button type="button" class="formation-chip" data-char="best-seven" title="Pick the strongest seven by position and reset their positions">Best 7</button>'
@@ -2558,7 +2596,7 @@ export class CharacterSelect {
                   const name = escapeHtml(p.player.name);
                   const nameTip = this.showOverlays ? ` title="${name}"` : "";
                   const look = this.clubLookFor(p.player.id);
-                  return `<button type="button" class="bench-card ${active}" draggable="true" data-player-id="${p.player.id}" data-from-slot="" data-char="pick" data-id="${p.player.id}" aria-label="${name}"${nameTip}>
+                  return `<button type="button" class="bench-card ${active}" draggable="true" data-player-id="${p.player.id}" data-from-slot="" data-char="pick" data-id="${p.player.id}" data-name="${name}" aria-label="${name}"${nameTip}>
                     ${kitMarkerHtml(p.player, p.shirtNumber, { teamId: this.teamId,
                       ...kitMarkerColors(p.player.primaryPosition, look.teamColor, look.teamSecondaryColor),
                       className: "kit-marker-bench",
@@ -2573,7 +2611,10 @@ export class CharacterSelect {
       </div>
       ${this.squadEditDialogHtml()}
     `;
-    if (!overlayMode) this.paintChalkCanvas();
+    if (!overlayMode) {
+      this.updateCaptain();
+      this.paintChalkCanvas();
+    }
   }
 
   toggleChalkMode(): void {

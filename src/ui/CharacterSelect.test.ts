@@ -20,7 +20,7 @@ import {
   setPlayerImages,
   applyImageSettings,
 } from "./Portrait";
-import { DEFAULT_SETTINGS } from "../core/SaveManager";
+import { DEFAULT_SETTINGS, SaveManager } from "../core/SaveManager";
 import type { SquadPlayer } from "../core/Database";
 import type { PlayerRecord } from "../data/schema";
 
@@ -1302,4 +1302,65 @@ describe("kitMarkerHtml", () => {
     expect(html).toContain(">9.<");
     expect(html).toContain(">HARDIE</span>");
   });
+});
+
+it("shows the captain on the bench, transfers the ring on substitution and saves choices by club", () => {
+  const view = new CharacterSelect(document.createElement("div"));
+  const starters = squad();
+  starters[1].membership.captain = true;
+  const joe = makePlayer("player_arg_edwards", "J. Edwards", "CM", 8);
+  const open = (id: string) => {
+    view.setSquad("Argyle", starters, "#007A3D", {
+      team: { id }, starterSlots: ["GK", "CAM", "ST"], roster: [...starters, joe],
+    });
+    view.setControlMode("TEAM");
+    view.render();
+  };
+  const button = () => view.root.querySelector<HTMLButtonElement>('[data-char="png"] + [data-char="captain"]')!;
+  const ring = () => {
+    const tokens = view.root.querySelectorAll<HTMLElement>(".pitch-token.captain");
+    expect(tokens).toHaveLength(1);
+    return tokens[0].dataset.id;
+  };
+  const choose = (id: string) => {
+    view.selectPlayerId(id);
+    view.refreshTeamSelection();
+    button().click();
+  };
+  const saved = vi.fn();
+  view.onCaptainChange = saved;
+  open("plymouth_argyle_current");
+  expect(ring()).toBe("p1");
+  expect(view.root.querySelector(".bench-card.captain")?.getAttribute("aria-label")).toContain("Edwards");
+  view.placePlayerOnSlot(joe.player.id, view.xi.find(row => row.player.player.id === "p1")!.slot);
+  view.render();
+  expect(ring()).toBe(joe.player.id);
+  const before = view.getEditedLineup();
+  choose("gk");
+  expect(saved).toHaveBeenCalledOnce();
+  expect(ring()).toBe("gk");
+  expect(view.getEditedLineup()).toEqual(before);
+  open("another_club");
+  expect(ring()).toBe("p1");
+  open("plymouth_argyle_current");
+  expect(ring()).toBe("gk");
+  choose("gk");
+  expect(ring()).toBe("p1");
+  expect(view.captainByTeam).toEqual({});
+});
+
+it("persists captain overrides across reloads and clears them on reset", () => {
+  const storage = new Map<string, string>();
+  vi.stubGlobal("localStorage", { getItem: storage.get.bind(storage), setItem: storage.set.bind(storage) });
+  try {
+    const save = new SaveManager();
+    save.data.captainByTeam = { plymouth_argyle_current: "player_arg_curtis" };
+    save.save();
+    const reloaded = new SaveManager();
+    expect(reloaded.data.captainByTeam).toEqual(save.data.captainByTeam);
+    reloaded.resetDefaults();
+    expect(new SaveManager().data.captainByTeam).toBeUndefined();
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });

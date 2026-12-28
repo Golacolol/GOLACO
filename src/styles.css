@@ -3405,20 +3405,35 @@ select.formation-chip.formation-select option {
   user-select: none;
   -webkit-user-select: none;
   border-radius: 12px;
-  transition: transform 0.12s ease, box-shadow 0.12s ease;
 }
 .pitch-token:active { cursor: grabbing; }
 .pitch-token.dragging { opacity: 0.45; }
-.pitch-token.on,
-.pitch-slot.on .pitch-token {
-  transform: translateY(-2px) scale(1.06);
-  z-index: 4;
+.pitch-slot.on { z-index: 4; }
+/* Reclaim the width of C from the gaps and neighbouring chip padding. */
+.char-select .formation-toolbar:has(.captain-chip) { column-gap: 3px; }
+.char-select .formation-toolbar:has(.captain-chip) > button.formation-chip {
+  padding-inline: 5px;
+}
+.formation-toolbar .captain-chip {
+  color: #ffda55;
+  border-color: #ffda55;
+  font-weight: 800;
+}
+.formation-toolbar .captain-chip:disabled { cursor: default; opacity: 1; }
+.team-pitch .pitch-token.captain .portrait,
+.team-bench .bench-card.captain .portrait {
+  outline: 2px solid #ffda35;
+  outline-offset: 1px;
+}
+.team-bench .bench-card.captain .portrait {
+  outline-style: dashed;
+  outline-offset: -2px;
 }
 .pitch-token.on .portrait,
 .pitch-slot.on .pitch-token .portrait {
-  border-color: var(--gold);
+  border-color: #77ffcf;
   box-shadow:
-    0 0 0 2px rgba(197, 165, 114, 0.85),
+    0 0 12px rgba(72, 255, 179, 0.65),
     0 8px 18px rgba(0, 0, 0, 0.5);
 }
 .spot-pick-hint {

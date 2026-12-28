@@ -129,6 +129,7 @@ export interface SavedSettings extends MatchNotifications {
 }
 
 export interface SaveData {
+  captainByTeam?: Record<string, string>;
   settings: SavedSettings;
   teams: unknown[];
   players: unknown[];
