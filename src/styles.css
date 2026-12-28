@@ -3421,6 +3421,11 @@ select.formation-chip.formation-select option {
   font-weight: 800;
 }
 .formation-toolbar .captain-chip:disabled { cursor: default; opacity: 1; }
+/* The disc starts at the top of the marker. Leave room for the
+   captain's outer ring without resizing the disc or its caption. */
+.char-panel-team .team-pitch .pitch-token.captain .kit-marker {
+  overflow: visible;
+}
 .team-pitch .pitch-token.captain .portrait,
 .team-bench .bench-card.captain .portrait {
   outline: 2px solid #ffda35;
@@ -6473,7 +6478,7 @@ table .portrait { width: 36px; height: 36px; margin: 0; }
 .touch-actions button[data-action="slide"] { font-size: calc(var(--key) * .23); }
 
 .team-pitch.compact-counters .pitch-slot {
-  --edge: calc(var(--counter-disc) / 2 + 2px);
+  --edge: calc(var(--counter-disc) / 2 + 3px);
   left: clamp(var(--edge), var(--slot-left), 100% - var(--edge));
   bottom: min(var(--slot-bottom), 100% - var(--counter-disc) - 5px);
   min-height: var(--counter-disc);
