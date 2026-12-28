@@ -7102,3 +7102,19 @@ table .portrait { width: 36px; height: 36px; margin: 0; }
 .online-card [data-copy] { color: var(--gold); letter-spacing: .17em; background: transparent; user-select: all; }
 .online-card [data-status] { color: var(--gold); }
 .online-pause { position:absolute; top: max(4px,env(safe-area-inset-top)); right: 10px; width:auto; z-index: 100; }
+.online-result {
+  position: absolute;
+  top: max(12px,env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  background: #07140deb;
+  border-left: 3px solid var(--gold);
+  text-align: center;
+  padding: 12px 22px;
+  color: var(--paper);
+  font: clamp(17px,3vw,24px) var(--title-font);
+  white-space: nowrap;
+  z-index: 90;
+}
+.online-result strong { display:block; color:var(--gold); font:700 13px sans-serif; text-transform:uppercase; letter-spacing:.12em; }
+.online-result button { margin:10px 3px 0; background:var(--green); color:var(--paper); border:0; padding:12px; cursor:pointer; }

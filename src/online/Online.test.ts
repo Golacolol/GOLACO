@@ -42,7 +42,7 @@ it.each(["create","join"])("waits for a deliberate %s and sends only room detail
   expect(connections).toHaveLength(1);
   connections[0].onopen!();
   expect(JSON.parse(sent[0])).toEqual({type:action,version:VERSION,...(action==="join"?
-    {code:"AB12CD34EF56"}:{plan:{home:"plymouth_argyle_current",away:"barnsley_current",coop:true,seconds:180}})});
+    {code:"AB12CD34EF56"}:{plan:{sport:"football",home:"plymouth_argyle_current",away:"barnsley_current",coop:true,seconds:180}})});
   window.dispatchEvent(new Event("pagehide"));
 });
 

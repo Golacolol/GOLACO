@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: golaco-rooms
+    runtime: node
+    region: frankfurt
+    plan: free
+    autoDeployTrigger: "off"
+    buildCommand: npm ci --include=dev && npm run online:check
+    startCommand: node online.local/server.mjs
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: ONLINE_HOST
+        value: "0.0.0.0"
+      - key: ONLINE_ORIGINS
+        value: "https://golaco.lol"
+      - key: ONLINE_ROOMS
+        value: "2"

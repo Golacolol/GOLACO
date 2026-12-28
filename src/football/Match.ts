@@ -240,6 +240,7 @@ import {
 } from "./environment/Environment";
 
 export interface MatchOptions {
+  headless?: boolean;
   fixture: FixtureRecord;
   preferredPlayerId?: string;
   userSide: "home" | "away";
@@ -288,9 +289,11 @@ export class Match {
   ball = new Ball();
   clock: MatchClock;
   camera: MatchCamera;
-  stadium: Stadium;
+  private readonly headless:boolean;
+  private readonly venueId:string;
+  stadium!: Stadium;
   private openingCrests?: OpeningCrests;
-  officials: MatchOfficials;
+  officials!: MatchOfficials;
   homeScore = 0;
   awayScore = 0;
   controlled: Player;
@@ -586,6 +589,8 @@ export class Match {
     options: MatchOptions,
     private events: EventBus,
   ) {
+    this.headless=!!options.headless;
+    this.venueId=options.fixture.venueId;
     this.scene = scene;
     this.camera = camera;
     this.db = db;
@@ -620,11 +625,13 @@ export class Match {
     this.awayPlayStyle = resolvePlayStyle(awayTeam, this.away.players, awayLine.playStyle ?? null);
     this.clock = new MatchClock(fixture.durationSeconds);
     const stadium = db.getStadium(fixture.venueId);
-    this.stadium = new Stadium(scene, stadium, db.advertising, homeTeam.primaryColor, awayTeam.primaryColor, this.env, {
-      home: kits.home,
-      away: kits.away,
-    },{home:this.home,away:this.away});
-    this.stadium.applyEnvironment(this.env, options.graphicsPreset ?? "HIGH");
+    if (!this.headless) {
+      this.stadium = new Stadium(scene, stadium, db.advertising, homeTeam.primaryColor, awayTeam.primaryColor, this.env, {
+        home: kits.home,
+        away: kits.away,
+      },{home:this.home,away:this.away});
+      this.stadium.applyEnvironment(this.env, options.graphicsPreset ?? "HIGH");
+    }
     this.ball.setContrast(this.env.highContrastBall);
     this.preferredPlayerId = this.userTeam().players.find(p => p.id === options.preferredPlayerId)?.id
       ?? this.userTeam().players.find(p => !p.isGK)!.id;
@@ -654,9 +661,11 @@ export class Match {
     this.scene.add(this.sceneRoot);
     this.sceneRoot.add(this.ball.mesh,this.shadows.mesh);
     this.sceneRoot.add(this.ball.goldRing);
-    this.spawnPlayers(homeSquad, awaySquad);
-    this.officials = new MatchOfficials();
-    this.sceneRoot.add(this.officials.group);
+    if (!this.headless) {
+      this.spawnPlayers(homeSquad, awaySquad);
+      this.officials = new MatchOfficials();
+      this.sceneRoot.add(this.officials.group);
+    }
     this.shotMarker = new THREE.Mesh(
       new THREE.RingGeometry(0.18, 0.28, 20),
       new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, side: THREE.DoubleSide }),
@@ -1355,7 +1364,7 @@ export class Match {
     this.clock.update(dt, this.state);
     this.announceInjuryTime();
     this.tickSubAnnouncements(dt);
-    this.thinkAiSubstitutions(dt);
+    if (!this.headless) this.thinkAiSubstitutions(dt);
     if (this.clock.halfTimeDue && this.state !== FootballState.GOAL_CELEBRATION && !isRestartState(this.state) && this.state !== FootballState.HALF_TIME) {
       if (this.canBlowPeriodWhistle(dt)) {
         this.state = FootballState.HALF_TIME;
@@ -1372,8 +1381,8 @@ export class Match {
         this.periodWhistleGrace = 0;
         const homeWin = this.homeScore > this.awayScore;
         const draw = this.homeScore === this.awayScore;
-        this.stadium.crowd.setReaction("HOME", homeWin || draw ? "cheer" : "down", homeWin ? 1 : draw ? 0.4 : 0.2);
-        this.stadium.crowd.setReaction("AWAY", !homeWin && !draw ? "cheer" : draw ? "cheer" : "down", !homeWin && !draw ? 1 : draw ? 0.4 : 0.2);
+        this.stadium?.crowd.setReaction("HOME", homeWin || draw ? "cheer" : "down", homeWin ? 1 : draw ? 0.4 : 0.2);
+        this.stadium?.crowd.setReaction("AWAY", !homeWin && !draw ? "cheer" : draw ? "cheer" : "down", !homeWin && !draw ? 1 : draw ? 0.4 : 0.2);
         this.events.emit("FULL_TIME", { home: this.homeScore, away: this.awayScore });
       }
     }
@@ -1978,8 +1987,8 @@ export class Match {
       if (wasShot) {
         this.events.emit("SAVE", { keeperId: this.home.gk().id });
         this.toast("SAVE");
-        this.stadium.crowd.setReaction("HOME", "cheer", 0.78);
-        this.stadium.crowd.setReaction("AWAY", "down", 0.35);
+        this.stadium?.crowd.setReaction("HOME", "cheer", 0.78);
+        this.stadium?.crowd.setReaction("AWAY", "down", 0.35);
       }
     }
     if (awaySave === "hold" && this.possessing !== this.away.gk()) {
@@ -1991,8 +2000,8 @@ export class Match {
       if (wasShot) {
         this.events.emit("SAVE", { keeperId: this.away.gk().id });
         this.toast("SAVE");
-        this.stadium.crowd.setReaction("AWAY", "cheer", 0.78);
-        this.stadium.crowd.setReaction("HOME", "down", 0.35);
+        this.stadium?.crowd.setReaction("AWAY", "cheer", 0.78);
+        this.stadium?.crowd.setReaction("HOME", "down", 0.35);
       }
     }
     if (homeSave === "clear" || awaySave === "clear") {
@@ -2010,8 +2019,8 @@ export class Match {
       });
       this.releaseDelivery();
       this.toast("SAVE");
-      this.stadium.crowd.setReaction(homeSave === "parry" ? "HOME" : "AWAY", "cheer", 0.72);
-      this.stadium.crowd.setReaction(homeSave === "parry" ? "AWAY" : "HOME", "down", 0.28);
+      this.stadium?.crowd.setReaction(homeSave === "parry" ? "HOME" : "AWAY", "cheer", 0.72);
+      this.stadium?.crowd.setReaction(homeSave === "parry" ? "AWAY" : "HOME", "down", 0.28);
     }
     const liveDuel = this.state === FootballState.PLAYING || this.state === FootballState.AUTOPLAY;
     if (liveDuel && this.possessing && !this.advantage) {
@@ -2388,7 +2397,7 @@ export class Match {
     this.stats.shots++;
     if (striker.distTo(striker.oppGoalX(),0)>23) this.stats.longShots++;
     this.events.emit("SHOT",{playerId:striker.id,power:shot.speed*power});
-    this.stadium.crowd.setReaction(striker.side==="home"?"HOME":"AWAY","cheer",.67);
+    this.stadium?.crowd.setReaction(striker.side==="home"?"HOME":"AWAY","cheer",.67);
     return true;
   }
 
@@ -5174,8 +5183,8 @@ export class Match {
     if (distGoal > 23) this.stats.longShots += 1;
     this.events.emit("SHOT", { playerId: passer.id, power });
     this.shootCharge = 0;
-    this.stadium.crowd.setReaction(passer.side === "home" ? "HOME" : "AWAY", "cheer", distGoal < 18 ? .67 : .35);
-    this.stadium.crowd.setReaction(passer.side === "home" ? "AWAY" : "HOME", "down", .18);
+    this.stadium?.crowd.setReaction(passer.side === "home" ? "HOME" : "AWAY", "cheer", distGoal < 18 ? .67 : .35);
+    this.stadium?.crowd.setReaction(passer.side === "home" ? "AWAY" : "HOME", "down", .18);
     this.ball.lastTouchId = passer.id;
     this.ball.lastTouchSide = passer.side;
     // Keep prior passer as assist candidate; cleared on turnover / new pass.
@@ -6628,7 +6637,7 @@ export class Match {
         // back across the paint after hitting the advertising boards.
         const result=stepEndLine(ball,dt,this.tuning.ballFrictionMultiplier,this.env.windZ);
         if (result==="cleared") {
-          const source=this.stadium.crowd.returnSource(
+          const source=this.returnSource(
             clamp(ball.x+.45*ball.vx,-HALF_LENGTH+3,HALF_LENGTH-3),prep.pickZ,false);
           prep.retrieval=planBallReturn(ball,source,prep.pickX,prep.pickZ);
           ball.vx=ball.vy=ball.vz=0;
@@ -6724,7 +6733,7 @@ export class Match {
         const result = prep.clearedBoards ? "cleared" : stepEndLine(ball,dt,friction,this.env.windZ);
         if (result==="cleared") {
           prep.clearedBoards = true;
-          const source = this.stadium.crowd.returnSource(prep.exitX,ball.z,true);
+          const source = this.returnSource(prep.exitX,ball.z,true);
           const remaining = Math.abs(source.x)-Math.abs(ball.x);
           if (remaining > Math.max(.45,Math.abs(ball.vx)*.09) &&
               Math.abs(ball.vx)>.25 && prep.t<3) return;
@@ -7766,8 +7775,8 @@ export class Match {
       aiSide: ai ? aiCurveSide(targetZ, this.ball.z, { dirX: dx / dist, dirZ: dz / dist }) : null,
     });
     this.events.emit("SHOT", { playerId: taker.id, power });
-    this.stadium.crowd.setReaction("HOME", "cheer", 0.42);
-    this.stadium.crowd.setReaction("AWAY", "cheer", 0.36);
+    this.stadium?.crowd.setReaction("HOME", "cheer", 0.42);
+    this.stadium?.crowd.setReaction("AWAY", "cheer", 0.36);
   }
 
   private resumePlay(): void {
@@ -7813,7 +7822,7 @@ export class Match {
       homeScore: this.homeScore,
       awayScore: this.awayScore,
       shotType: this.incomingShot ? this.shotKind : "open",
-      venueId: this.stadium.record.id,
+      venueId: this.venueId,
     });
     this.lastGoal = ev;
     this.goals.push(ev);
@@ -7857,8 +7866,8 @@ export class Match {
       }
     }
     const levels = goalCrowdLevels(team);
-    this.stadium.crowd.setReaction("HOME", team === "home" ? "cheer" : "down", levels.home);
-    this.stadium.crowd.setReaction("AWAY", team === "away" ? "cheer" : "down", levels.away);
+    this.stadium?.crowd.setReaction("HOME", team === "home" ? "cheer" : "down", levels.home);
+    this.stadium?.crowd.setReaction("AWAY", team === "away" ? "cheer" : "down", levels.away);
     this.events.emit("GOAL", { scoringTeam: team, scorerId: scorer.id });
     this.events.emit("CROWD_REACT", { section: team === "home" ? "HOME" : "AWAY", intensity: 1, mood: "cheer" });
     this.clearOwner();
@@ -7867,7 +7876,7 @@ export class Match {
   private advanceGoalBall(dt: number): void {
     if (this.celebrationLeader?.celebrationKind === "retrieve" && this.celebrationLeader.celebrationPoseTime > 0) return;
     const impact = stepScoredBall(this.ball, dt);
-    if (impact > 0) this.stadium.hitNet(this.ball.x, this.ball.y, this.ball.z, impact);
+    if (impact > 0) this.stadium?.hitNet(this.ball.x, this.ball.y, this.ball.z, impact);
   }
 
   private gatherCelebrationPack(scorer: Player): void {
@@ -8012,8 +8021,8 @@ export class Match {
   private endCelebration(): void {
     this.celebrationLeader = null;
     clearCelebration(this.allPlayers());
-    this.stadium.crowd.setReaction("HOME", "idle", 0.25);
-    this.stadium.crowd.setReaction("AWAY", "idle", 0.25);
+    this.stadium?.crowd.setReaction("HOME", "idle", 0.25);
+    this.stadium?.crowd.setReaction("AWAY", "idle", 0.25);
     this.manualCelebration = this.celebrationSteered = false;
     // Apply queued subs on the kick-off restart (not mid-celebration) so the
     // change and HUD card appear when play resumes.
@@ -8091,7 +8100,7 @@ export class Match {
       this.releaseDelivery();
       this.ball.vx = this.ball.vy = this.ball.vz = 0;
       this.ball.y = BALL_RADIUS;
-      this.tunnelExit = this.stadium.group.getObjectByName("Players' tunnel")
+      this.tunnelExit = this.stadium?.group.getObjectByName("Players' tunnel")
         ?.getWorldPosition(new THREE.Vector3()) ?? new THREE.Vector3(0,0,-HALF_WIDTH-5);
     }
     this.walkOffTime += dt;
@@ -8317,7 +8326,27 @@ export class Match {
     return this.teamOf(p) === this.home ? this.away.players : this.home.players;
   }
 
+  private returnSource(x:number,z:number,end:boolean) {
+    if (!this.headless) return this.stadium.crowd.returnSource(x,z,end);
+    // Same pitchside attendant position as an uncovered stand.
+    return {x:end?Math.sign(x)*(HALF_LENGTH+5):x, y:1.74,
+      z:end?z:Math.sign(z)*(HALF_WIDTH+5), pose:(_amount:number)=>{}};
+  }
+
+  // Only the room service advances the clock, AI and physics.
+  renderRemote(dt:number,focus:Player,other:Player|undefined,input:InputIntent) {
+    if (this.duel && other) this.duel.choices[opposite(this.userSide)]=other;
+    if (input.cycleView) this.camera.setViewMode(nextView(this.camera.viewMode));
+    if (supportsViewZoom(this.camera.viewMode))
+      this.camera.adjustZoom(input.zoomDelta+dt*1.15*(Number(input.zoomIn)-Number(input.zoomOut)));
+    this.camera.update(dt,this.ball,focus,this.state);
+    this.syncVisuals(dt);
+    this.poseFrame(1);
+    this.drawScoreboard();
+  }
+
   private syncVisuals(dt: number, strideAdvanced = false): void {
+    if (this.headless) return;
     if (this.openingCrests?.fade(dt)) {
       this.openingCrests.dispose();
       this.openingCrests = undefined;
@@ -8392,7 +8421,7 @@ export class Match {
       p.prevZ = p.z;
       p.prevFacing = p.facing;
     }
-    for (const p of this.officials.players()) {
+    for (const p of this.officials?.players() ?? []) {
       p.prevX = p.x;
       p.prevY = p.y;
       p.prevZ = p.z;
@@ -8432,7 +8461,7 @@ export class Match {
       }
       poseGroundMarkers(p.mesh, this.camera.camera.position);
     }
-    for (const p of this.officials.players()) {
+    for (const p of this.officials?.players() ?? []) {
       if (!p.mesh) continue;
       p.mesh.position.x = lerp(p.prevX, p.x, t);
       p.mesh.position.y = lerp(p.prevY, p.y, t);
@@ -8452,7 +8481,7 @@ export class Match {
   }
 
   private drawScoreboard(): void {
-    this.stadium.scoreboard.draw({
+    this.stadium?.scoreboard.draw({
       homeAbbr: this.home.record.abbreviation,
       awayAbbr: this.away.record.abbreviation,
       homeName: this.home.record.name,
@@ -8514,7 +8543,7 @@ export class Match {
     disposeStudioFigure(this.sceneRoot);
     this.shadows.dispose();
     this.scene.remove(this.sceneRoot);
-    this.stadium.dispose();
+    this.stadium?.dispose();
   }
 }
 

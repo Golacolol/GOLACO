@@ -1,3 +1,4 @@
+import { Football } from "./Football";
 import type { GameDatabase } from "../core/Database";
 import { SoccerEngine } from "../football/soccer/SoccerEngine";
 import { soccerLineup } from "../football/soccer/SoccerLineup";
@@ -24,14 +25,14 @@ function makeEngine(db:GameDatabase,plan:MatchPlan) {
 
 class Room {
   readonly members:Member[]=[];
-  readonly engine:SoccerEngine;
+  readonly engine:SoccerEngine|Football;
   readonly roster:string[];
   epoch=0;
   tick=0;
   running=false;
   ended=false;
   constructor(db:GameDatabase, readonly plan:MatchPlan, readonly code:string,readonly created:number) {
-    this.engine=makeEngine(db,plan);
+    this.engine=plan.sport==="football"?new Football(db,plan):makeEngine(db,plan);
     this.roster=this.engine.players.map(p=>p.id);
   }
   send(message:object) {for(const m of this.members) m.peer?.send(message);}
@@ -71,7 +72,9 @@ class Room {
     if(msg.type==="input" && this.running) m.commands.accept(msg,now);
   }
   broadcast(){
-    this.send(snapshot(this.engine,this.tick,this.epoch,this.members.map(m=>m.commands.ack)));
+    const ack=this.members.map(m=>m.commands.ack);
+    this.send(this.engine instanceof Football ? this.engine.snapshot(this.tick,this.epoch,ack)
+      : snapshot(this.engine,this.tick,this.epoch,ack));
   }
   step(now:number) {
     if(now-this.created>30*60_000 || (this.members.length<2 && now-this.created>300_000) ||
@@ -113,9 +116,9 @@ export class Rooms {
         let target:Room|undefined;
         if(msg.type==="create") {
           if(this.rooms.size>=this.limit || !validPlan(this.db,msg.plan)) return reject("Room unavailable");
-          const {home,away,seconds,coop}=msg.plan;
+          const {home,away,seconds,coop,sport}=msg.plan;
           const code=secret().slice(0,12).toUpperCase();
-          target=new Room(this.db,{home,away,seconds,coop},code,now);
+          target=new Room(this.db,{home,away,seconds,coop,sport},code,now);
           this.rooms.set(code,target);
         } else if(msg.type==="join" || msg.type==="resume") {
           if(msg.type==="resume" && !msg.token) return reject("Invalid seat");

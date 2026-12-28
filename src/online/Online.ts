@@ -4,7 +4,9 @@ import { SaveManager } from "../core/SaveManager";
 import { InputManager } from "../football/controls/InputManager";
 import { TouchControls } from "../football/controls/TouchControls";
 import { SoccerMatch } from "../football/soccer/SoccerMatch";
-import { controls, displayFrame, fixture, validPlan, VERSION, type Frame, type MatchPlan, type Seat } from "./protocol";
+import { FootballView } from "./FootballView";
+import type { FootballFrame } from "./Football";
+import { EDGE_MASK, controls, displayFrame, fixture, validPlan, VERSION, type Frame, type MatchPlan, type Seat } from "./protocol";
 
 export function endpoint(value:string) {
   const url=new URL(value);
@@ -14,20 +16,24 @@ export function endpoint(value:string) {
   return url.href;
 }
 
+type State=Frame|FootballFrame;
 export class Frames {
-  previous?:Frame;
-  latest?:Frame;
+  previous?:State;
+  latest?:State;
   received=0;
-  push(frame:Frame,now:number) {
+  push(frame:State,now:number) {
     if(this.latest && (frame.epoch<this.latest.epoch ||
         (frame.epoch===this.latest.epoch && frame.tick<=this.latest.tick))) return;
     this.previous=this.latest?.epoch===frame.epoch ? this.latest : frame;
     this.latest=frame;
     this.received=now;
   }
-  paint(match:SoccerMatch,now:number) {
-    if(this.latest && this.previous)
-      displayFrame(match.engine,this.previous,this.latest,Math.max(0,Math.min(1,(now-this.received)/50)));
+  paint(match:SoccerMatch|FootballView,now:number) {
+    const a=this.previous,b=this.latest;
+    if(!a || !b) return;
+    const t=Math.max(0,Math.min(1,(now-this.received)/50));
+    if("sport" in a && "sport" in b && match instanceof FootballView) match.engine.display(a,b,t);
+    else if(!("sport" in a) && !("sport" in b) && match instanceof SoccerMatch) displayFrame(match.engine,a,b,t);
   }
 }
 
@@ -38,12 +44,13 @@ export async function startOnline(canvas:HTMLCanvasElement,ui:HTMLElement) {
   ui.innerHTML=`<section class="online-room">
     <div class="online-card">
       <header>GOLAÇO · ONLINE TRIAL</header>
-      <h1>Private Soccer</h1>
+      <h1>Private friendly</h1>
       <div data-setup>
-        <p>Seven a side · Two devices · No league or record changes</p>
+        <p>Two devices · No league or record changes</p>
         <label>Room service<input data-url type="url" placeholder="wss://…/online" autocomplete="off"></label>
         <p data-note>Use the same trusted room service on both devices.</p>
         <div class="online-fields">
+          <label>Game<select data-sport><option value="football">Football · 11 v 11</option><option value="soccer">Soccer · 7 v 7</option></select></label>
           <label>Home · P1<select data-home></select></label>
           <label>Away<select data-away></select></label>
           <label>Play<select data-mode><option value="versus">Versus</option><option value="coop">Co-op · Home</option></select></label>
@@ -81,7 +88,7 @@ export async function startOnline(canvas:HTMLCanvasElement,ui:HTMLElement) {
   const status=(text:string)=>{el("status").textContent=text;};
   let socket:WebSocket|undefined, plan:MatchPlan, seat:Seat, code="",token="",address="";
   let epoch=0,seq=0,running=false,finished=false,stopped=false,until=0,lastPacket=0;
-  let match:SoccerMatch|undefined,input:InputManager|undefined,touch:TouchControls|undefined;
+  let match:SoccerMatch|FootballView|undefined,input:InputManager|undefined,touch:TouchControls|undefined;
   let renderer:THREE.WebGLRenderer;
   const frames=new Frames();
   const scene=new THREE.Scene();
@@ -120,7 +127,7 @@ export async function startOnline(canvas:HTMLCanvasElement,ui:HTMLElement) {
       renderer.toneMapping=THREE.ACESFilmicToneMapping;
       renderer.shadowMap.enabled=prefs.graphicsPreset!=="LOW";
       renderer.shadowMap.type=THREE.PCFSoftShadowMap;
-      match=new SoccerMatch(scene,ui,db,fixture(db,plan),{...prefs,matchLevel:"NORMAL",soccerWalls:true},
+      match=plan.sport==="football"?new FootballView(scene,ui,db,plan,prefs,seat):new SoccerMatch(scene,ui,db,fixture(db,plan),{...prefs,matchLevel:"NORMAL",soccerWalls:true},
         "home",false,new Map(),"auto",{homeChoice:"auto",awayChoice:"auto"},plan.coop);
       renderer.toneMappingExposure=match.env.exposure;
       match.onMenu=()=>location.assign("?");
@@ -138,7 +145,7 @@ export async function startOnline(canvas:HTMLCanvasElement,ui:HTMLElement) {
     el("setup").hidden=true;
     el("wait").hidden=false;
     el("fixture").textContent=db.getTeam(plan.home).name+" v "+db.getTeam(plan.away).name;
-    el("seat").textContent=(plan.coop?"Co-op":"Versus")+" · "+plan.seconds/60+" min · "+
+    el("seat").textContent=(plan.sport==="football"?"Football · ":"Soccer · ")+(plan.coop?"Co-op":"Versus")+" · "+plan.seconds/60+" min · "+
       (seat===0?"P1 · Home · Cyan":"P2 · "+(plan.coop?"Home":"Away")+" · Orange");
     el("copy").textContent=code;
     el("help").textContent="Both players must be ready. Use your usual controls."+
@@ -166,6 +173,8 @@ export async function startOnline(canvas:HTMLCanvasElement,ui:HTMLElement) {
         input.keyboard.setBindings(prefs.keyBindings);
       }
     } else if(msg.type==="state" && running && msg.epoch===epoch) {
+      if(msg.players?.length!==match.engine.players.length || (msg.sport==="football")!==(match instanceof FootballView))
+        throw Error("Incompatible snapshot");
       frames.push(msg,lastPacket);
     }
   }
@@ -181,12 +190,12 @@ export async function startOnline(canvas:HTMLCanvasElement,ui:HTMLElement) {
     };
     ws.onclose=e=>{
       if(stopped || finished || socket!==ws) return;
-      if(e.code===4000 || e.code===1013) return stop(e.reason || "Room closed");
       if(!token) {
         socket=undefined;
-        status("Could not connect. Check the room service address.");
+        status(e.reason || "Could not connect. Check the room service address.");
         return;
       }
+      if(e.code===4000 || e.code===1013) return stop(e.reason || "Room closed");
       showLobby();
       until ||= performance.now()+25000;
       if(performance.now()>=until) return stop("Connection lost. Start a new room.");
@@ -201,8 +210,8 @@ export async function startOnline(canvas:HTMLCanvasElement,ui:HTMLElement) {
     if(!join && home.value===away.value) return status("Choose two different teams.");
     try {
       address=endpoint(service.value.trim());
-      status("Connecting…");
-      connect(join?{type:"join",code:invite}:{type:"create",plan:{home:home.value,away:away.value,
+      status("Connecting… An idle service may take a minute to start.");
+      connect(join?{type:"join",code:invite}:{type:"create",plan:{sport:el<HTMLSelectElement>("sport").value,home:home.value,away:away.value,
         coop:el<HTMLSelectElement>("mode").value==="coop",seconds:Number(el<HTMLSelectElement>("length").value)}});
     } catch {status("Enter a valid secure room service address.");}
   }
@@ -219,7 +228,7 @@ export async function startOnline(canvas:HTMLCanvasElement,ui:HTMLElement) {
   document.addEventListener("visibilitychange",()=>{if(document.hidden) send({type:"pause",epoch});});
   setInterval(()=>{
     if(!socket || stopped || finished) return;
-    if(performance.now()-lastPacket>10000) socket.close();
+    if(performance.now()-lastPacket>(token?10000:90000)) socket.close();
     else if(!running) send({type:"ping",epoch});
   },2000);
   let last=performance.now(),sent=-Infinity;
@@ -232,12 +241,14 @@ export async function startOnline(canvas:HTMLCanvasElement,ui:HTMLElement) {
     const e=match.engine;
     frames.paint(match,now);
     const touchScreen=matchMedia("(pointer: coarse)").matches;
+    const football=match instanceof FootballView?match.engine:undefined;
+    touch.setTapContext(football?.phase==="GOAL_CELEBRATION"?"goal":football?.collecting?"collection":null);
     touch.sync(e.phase!=="full",seat===1 && !plan.coop?e.attacking:!e.attacking,true,
-      !touchScreen,touchScreen,null,e.duel?"duel":"play");
-    const intent=input.update(dt,touch);
+      !touchScreen,touchScreen,null,match instanceof SoccerMatch?(match.engine.duel?"duel":"play"):null);
+    const intent=input.update(dt,touch,football?.collecting);
     if(intent.pause) send({type:"pause",epoch});
     const packet=controls(intent,seq+1,epoch);
-    if((now-sent>=1000/30 || packet.bits>=32 || packet.quick) && socket && socket.bufferedAmount<8192) {
+    if((now-sent>=1000/30 || (packet.bits & EDGE_MASK)!==0 || packet.quick) && socket && socket.bufferedAmount<8192) {
       send(packet);seq++;sent=now;
     }
     match.renderOnline(dt,intent);

@@ -2,6 +2,7 @@ import { beforeAll, expect, it } from "vitest";
 import { GameDatabase } from "../core/Database";
 import { SaveManager } from "../core/SaveManager";
 import { InputIntent } from "../football/controls/InputIntent";
+import { Football } from "./Football";
 import { Rooms, type Peer } from "./Room";
 import { controls, Commands, displayFrame, VERSION, type Frame } from "./protocol";
 
@@ -31,12 +32,14 @@ function pair(coop=false) {
   rooms.step(0);
   expect(room.tick).toBe(0);
   guest.send({type:"ready",epoch:0});
-  return {rooms,host,guest,room};
+  if(room.engine instanceof Football) throw Error("Expected Soccer");
+  return {rooms,host,guest,room,engine:room.engine};
 }
 it.each([false,true])("routes two independent players into the same match (co-op %s)",coop=>{
   const {rooms,host,guest,room}=pair(coop);
   expect(guest.welcome.seat).toBe(1);
   const e=room.engine;
+  if(e instanceof Football) throw Error("Expected Soccer");
   const p2=e.coop?.runner??e.secondControlled!;
   expect(p2.side).toBe(coop?"home":"away");
   expect(p2).not.toBe(e.selected);
@@ -58,6 +61,7 @@ it.each([false,true])("routes two independent players into the same match (co-op
 it("rejects forged scores, a third player, stale sessions and a mismatched build",()=>{
   const {rooms,host,guest,room}=pair();
   guest.send({type:"state",epoch:0,score:{home:1,away:99}});
+  if(room.engine instanceof Football) throw Error("Expected Soccer");
   expect(room.engine.score.away).toBe(0);
   const intruder=client(rooms);
   intruder.send({type:"join",code:host.welcome.code});
@@ -107,6 +111,7 @@ it("uses a pass once, holds movement briefly and discards invalid input",()=>{
 it.each([30,80,150])("resolves a co-op Quick Forward pass under %i ms simulated RTT and jitter",rtt=>{
   const {host,guest,room,rooms}=pair(true);
   const e=room.engine;
+  if(e instanceof Football) throw Error("Expected Soccer");
   const target=e.coop!.runner;
   const one=new InputIntent();
   one.skip=true;
@@ -114,7 +119,7 @@ it.each([30,80,150])("resolves a co-op Quick Forward pass under %i ms simulated 
   rooms.step(0);
   const tap=controls(Object.assign(new InputIntent(),{quickPass:1}),2,0);
   let sent=false;
-  const replica=pair(true).room.engine;
+  const replica=pair(true).engine;
   const pending:{due:number;frame:Frame}[]=[];
   let last=0;
   for(let i=1;i<80;i++){
@@ -142,6 +147,7 @@ it.each([30,80,150])("resolves a co-op Quick Forward pass under %i ms simulated 
 it.each([false,true])("delivers the final score even when one player exits immediately (co-op %s)",coop=>{
   const {rooms,host,guest,room}=pair(coop);
   const e=room.engine;
+  if(e instanceof Football) throw Error("Expected Soccer");
   e.phase="play";e.half=2;e.elapsed=plan.seconds;e.score.home=2;
   rooms.step(16);
   expect(host.state.phase).toBe("full");
@@ -166,7 +172,8 @@ it("reclaims a silent connection and ignores late packets from the old socket",(
 it("replicates the half-time switch and the shootout on a draw",()=>{
   const {rooms,room,guest,host}=pair();
   const e=room.engine;
-  const replica=pair().room.engine;
+  if(e instanceof Football) throw Error("Expected Soccer");
+  const replica=pair().engine;
   e.phase="play";e.elapsed=90;
   for(let i=0;i<3;i++) rooms.step(16*i);
   expect(guest.state.phase).toBe("half");
@@ -184,6 +191,7 @@ it("replicates the half-time switch and the shootout on a draw",()=>{
 });
 it.each([false,true])("keeps both clients in sync for three minutes of open play (co-op %s)",coop=>{
   const {rooms,host,guest,room}=pair(coop);
+  if(room.engine instanceof Football) throw Error("Expected Soccer");
   let bytes=0,frames=0;
   const one=new InputIntent(),two=new InputIntent();
   for(let i=1;i<=12000 && room.engine.elapsed<180;i++){
