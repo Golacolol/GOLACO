@@ -338,6 +338,7 @@ it.each([-1,1])("uses the reachable boot and recovers faster with better techniq
     const p=make("d","home",0,0,{balance:rating,tackling:rating,reactions:rating,agility:rating});
     p.facing=0;
     expect(tryDefenderDisturbance(ball,carrier,[p],1,()=>0)).not.toBe("none");
+    expect(ball).toMatchObject({lastTouchId:p.id,lastTouchSide:p.side});
     expect(p.kickSwingRight).toBe(side>0);
     expect(p.pokeAcross).toBeCloseTo(side*.3);
     return p.pokeTimer;
@@ -364,6 +365,17 @@ describe("close dribbling",()=>{
     const b=Object.assign(new Ball(),{z:.39,vz:3});
     return {p,b};
   }
+  it("keeps the defender as last touch until the carrier touches the ball again",()=>{
+    const {p,b}=carrier();
+    Object.assign(b,{lastTouchSide:"away",lastTouchId:"defender"});
+    p.ballControlLockout=.2;
+    const opts={dt:1/60,pressure:0,rng:()=>.5};
+    stepDribble(b,p,opts);
+    expect(b).toMatchObject({lastTouchSide:"away",lastTouchId:"defender"});
+    p.ballControlLockout=0;
+    stepDribble(b,p,opts);
+    expect(b).toMatchObject({lastTouchSide:p.side,lastTouchId:p.id});
+  });
   it("lets the ball keep its line between contacts even when the hips turn",()=>{
     const {p,b}=carrier();
     p.touchTimer=.09;

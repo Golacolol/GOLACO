@@ -185,11 +185,11 @@ it("starts the simulator from the score or clock while the arrows only browse",a
   try {
     game["bindUi"]();
     const click=(selector:string)=>strip.querySelector<HTMLElement>(selector)!.click();
-    const initial=strip.querySelector<HTMLElement>(".score-line")!.title;
+    const initial=strip.querySelector<HTMLElement>(".score-line")!.textContent;
     click('[aria-label="Next score"]');
-    expect(strip.querySelector<HTMLElement>(".score-line")!.title).not.toBe(initial);
+    expect(strip.querySelector<HTMLElement>(".score-line")!.textContent).not.toBe(initial);
     click('[aria-label="Previous score"]');
-    expect(strip.querySelector<HTMLElement>(".score-line")!.title).toBe(initial);
+    expect(strip.querySelector<HTMLElement>(".score-line")!.textContent).toBe(initial);
     expect(startSimulator).not.toHaveBeenCalled();
     click(".score-line strong");
     expect(startSimulator).toHaveBeenCalledTimes(1);

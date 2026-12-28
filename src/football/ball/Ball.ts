@@ -11,6 +11,12 @@ export function clampBallScale(n: number): number {
   return Math.min(MAX_BALL_SCALE, Math.max(MIN_BALL_SCALE, n));
 }
 
+/** Contact can change the next restart without transferring possession. */
+export function recordTouch(ball:Ball, player:{id:string;side:"home"|"away"}):void {
+  ball.lastTouchId=player.id;
+  ball.lastTouchSide=player.side;
+}
+
 export class Ball {
   mesh: THREE.Mesh;
   private readonly rollAxis = new THREE.Vector3();

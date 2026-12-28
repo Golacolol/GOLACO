@@ -43,6 +43,8 @@ it("shows dated results from the official data while offline", async()=>{
   document.body.innerHTML = scoreStrip;
   const el = document.querySelector<HTMLElement>(".score-tracker")!;
   tracker.mount(el,new Map(clubs.map(t=>[t.id,t as import("../data/schema").TeamRecord])));
+  expect(el.querySelector("[title]")).toBeNull();
+  expect(el.querySelectorAll('[data-id="sim"][aria-label="Start next simulation"]')).toHaveLength(2);
   expect(el.textContent).toContain("· FT");
   expect(el.querySelector("strong")?.textContent).toMatch(/^\d+ – \d+$/);
   expect(el.querySelector(".score-line > span")?.getAttribute("data-name")).toBeTruthy();

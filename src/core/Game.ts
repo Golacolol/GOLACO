@@ -138,6 +138,8 @@ export class Game {
   private preview: THREE.Group | null = null;
   private kitPreview = new KitPanelPreview();
   private menuNav = 0;
+  // Held gameplay input can persist across Back. Only menu activity renews this deadline.
+  private menuSimAt = 0;
   private frames = 0;
   private fps = 60;
   private fpsT = 0;
@@ -259,6 +261,7 @@ export class Game {
       if (e.pointerType !== "touch") this.onPitchPointer(e);
     });
     window.addEventListener("keydown", (e) => {
+      if (!e.repeat) this.resetMenuIdleTimer();
       if (e.code !== "Escape") return;
       if (this.settings.isListening) return;
       if (this.dismissOverlay()) {
@@ -346,6 +349,7 @@ export class Game {
       const btn = (e.target as HTMLElement).closest("button");
       if (!btn) return;
       this.audio.ui();
+      this.resetMenuIdleTimer();
       this.input.lastInputAt = performance.now();
       const act = btn.getAttribute("data-act");
       const id = btn.getAttribute("data-id");
@@ -817,10 +821,6 @@ export class Game {
     this.simBannerPlayT = 0;
     this.fixtureSim = false;
     this.watchSim = false;
-    // Always restart the 60s simulator idle clock when landing on the main menu —
-    // time spent in formation / play-next must not immediately auto-start a match.
-    this.input.lastInputAt = performance.now();
-    this.menu.attract = false;
     this.audio.stopStadiumAmbience();
     this.clearMatch();
     this.debug.el.hidden = true;
@@ -841,7 +841,7 @@ export class Game {
     this.menu.setPanel("menu", false);
     this.menu.unlockTeamSelect();
     this.paintMainMenu();
-    this.input.lastInputAt = performance.now();
+    this.resetMenuIdleTimer();
     this.matchCard.hide();
   }
 
@@ -883,7 +883,7 @@ export class Game {
   /** Any main-menu option tweak restarts the Simulator 60s idle clock. */
   private resetMenuIdleTimer(): void {
     if (this.appState !== AppState.MAIN_MENU) return;
-    this.input.lastInputAt = performance.now();
+    this.menuSimAt = performance.now() + AUTOPLAY_IDLE_SECONDS * 1000;
     this.menu.attract = false;
   }
 
@@ -2723,19 +2723,21 @@ export class Game {
     if (this.appState === AppState.MAIN_MENU) {
       this.camera.preMatch(performance.now() / 1000);
       this.menuStadium?.update(dt, this.camera.camera.position);
-      this.menu.updateScores(this.menu.panel==="menu" ? AUTOPLAY_IDLE_SECONDS-this.input.idleSeconds() : null);
       const listed = this.listedFixture();
       this.menu.setKickOffCountdown(kickOffRemainingSeconds(listed.date, listed.time || DEFAULT_KICK_OFF_TIME));
       if (this.menu.panel !== "menu") {
         // Sub-panels (league / options / etc.) pause the simulator idle clock.
-        this.input.lastInputAt = performance.now();
-        this.menu.attract = false;
+        this.resetMenuIdleTimer();
+        this.menu.updateScores(null);
       } else {
         this.handleMenuNav(intent.moveZ, () => {
+          this.resetMenuIdleTimer();
           this.menu.move(intent.moveZ < 0 ? -1 : 1);
         });
         if (intent.pass || intent.skip) this.menuAction(this.menu.currentId());
-        const left = Math.max(0, AUTOPLAY_IDLE_SECONDS - this.input.idleSeconds());
+        if (this.appState !== AppState.MAIN_MENU || this.menu.panel !== "menu") return;
+        const left = Math.max(0, (this.menuSimAt - performance.now()) / 1000);
+        this.menu.updateScores(left);
         this.menu.attract = left < 8;
         if (left <= 0) this.menuAction("sim");
       }
@@ -2747,7 +2749,6 @@ export class Game {
         this.kitPreview.tick(dt);
         return;
       }
-      // Formation / Play Next Fixture: freeze idle so Back can't instantly auto-sim.
       this.input.lastInputAt = performance.now();
       if (this.miteam.root.classList.contains("open")) {
         if (intent.pause) this.goMenu();

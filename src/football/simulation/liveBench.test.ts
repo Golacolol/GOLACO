@@ -4583,6 +4583,34 @@ describe("watching a live fixture", () => {
     } finally { m.dispose(); }
   });
 
+  it.each([
+    ["home",1,"KNOCKED_LOOSE",true],["away",-1,"KNOCKED_LOOSE",false],
+    ["home",-1,"DEFLECTION",false],["away",1,"DEFLECTION",true],
+    ["home",1,"MISS",true],["away",-1,"RETAIN",true],
+  ] as const)("awards the throw after a %s stretch at touchline %s (%s, held %s)",async(side,sign,outcome,held)=>{
+    const m=await watchFixture();
+    try {
+      m.startPlay();
+      m.state=FootballState.PLAYING;
+      const other=side==="home"?"away":"home";
+      const defender=m[side].players[3],carrier=m[other].players[7];
+      Object.assign(defender,{x:0,z:sign*(HALF_WIDTH-1),slideDirX:0,slideDirZ:sign,slideStyle:"stretch"});
+      Object.assign(carrier,{x:1,z:sign*(HALF_WIDTH-.2)});
+      m["takePossession"](carrier);
+      if(!held) m["makeLoose"](carrier);
+      Object.assign(m.ball,{x:0,z:sign*(HALF_WIDTH-.05),y:.11,vz:sign*6});
+      m["applySlideOutcome"](defender,held?carrier:null,outcome);
+      const touched=outcome==="KNOCKED_LOOSE" || outcome==="DEFLECTION";
+      const awarded=touched?other:side;
+      m.ball.z=sign*(HALF_WIDTH+.3);
+      m["checkRestarts"]();
+      expect(m.state).toBe(FootballState.THROW_IN);
+      expect(m.restartSide).toBe(awarded);
+      expect(m[awarded].players.map(p=>p.id)).toContain(m["restartPrep"]?.takerId);
+      expect(m.ball.lastTouchId).toBe(touched?defender.id:carrier.id);
+    } finally { m.dispose(); }
+  });
+
   it.each([.1,.73,1])("distinguishes a trip, a brush and ball-only contact at offset %s",async z=>{
     const m=await watchFixture();
     try {

@@ -95,7 +95,7 @@ import {
   type SetPieceContext,
   type SetPieceKind,
 } from "./ai/SetPieceAI";
-import { Ball } from "./ball/Ball";
+import { Ball, recordTouch } from "./ball/Ball";
 import { clampBallSoft, motionCopy, headerKick, hitGoalFrame, inGoal, kickBall, outOfPitch, stepBall, stepScoredBall, shapeFlight } from "./ball/BallPhysics";
 import {
   aiAftertouchStrengthMul,
@@ -5576,6 +5576,7 @@ export class Match {
       this.toast("TACKLE");
       return;
     }
+    if (outcome === "KNOCKED_LOOSE" || outcome === "DEFLECTION") recordTouch(this.ball,defender);
     if (outcome === "KNOCKED_LOOSE") {
       this.stats.successfulTackles += 1;
       this.figures[defender.side].tackles++;

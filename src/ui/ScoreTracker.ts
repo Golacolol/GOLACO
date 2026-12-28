@@ -118,9 +118,9 @@ export function bundledScores(teams: Map<string,TeamRecord>) {
 }
 
 export const scoreStrip = `<div class="sim-timer score-tracker" role="group" aria-label="Football scores">
-  <button type="button" data-id="sim" class="sim-clock" title="Start next simulation" aria-label="Start next simulation"><b>SIM</b><time role="timer">1:00</time></button>
+  <button type="button" data-id="sim" class="sim-clock" aria-label="Start next simulation"><b>SIM</b><time role="timer">1:00</time></button>
   <button type="button" class="score-nav" aria-label="Previous score">‹</button>
-  <button type="button" data-id="sim" class="score-window" title="Start next simulation" aria-label="Start next simulation"><span class="score-track"></span></button>
+  <button type="button" data-id="sim" class="score-window" aria-label="Start next simulation"><span class="score-track"></span></button>
   <button type="button" class="score-nav" aria-label="Next score">›</button>
 </div>`;
 
@@ -244,7 +244,6 @@ export class ScoreTracker {
     line.classList.toggle("live",s.live);
     line.classList.toggle("selected-club",!!this.team && involves(s,this.team));
     line.dataset.league=s.league;
-    line.title=[s.league,status,s.home,s.score,s.away].join(" ");
     line.innerHTML="<small></small><span></span><strong></strong><span></span>";
     line.querySelector("small")!.textContent=this.reduced ? status : s.league+" · "+status;
     line.querySelector("strong")!.textContent=s.score;
