@@ -258,3 +258,20 @@ it("saves co-op on the away team and clears it when returning to Versus or solo"
   select("count").value="1";
   expect(menu.read().local).toMatchObject({players:1,coop:false});
 });
+
+it("keeps the shared club font when changing teams rebuilds Display",()=>{
+  const saved={...DEFAULT_SETTINGS};
+  const menu=new SettingsMenu(document.createElement("div"));
+  menu.onClubNameFontChange=font=>{saved.clubNameFont=font;};
+  const host=document.createElement("div");
+  const render=()=>{
+    menu.render(saved,[],{section:"display",embedHost:host});
+    return host.querySelector<HTMLSelectElement>("#club-name-font")!;
+  };
+  const select=render();
+  select.value="spacegrotesk";
+  select.dispatchEvent(new Event("change"));
+  expect(saved.clubNameFont).toBe("spacegrotesk");
+  expect(render().value).toBe("spacegrotesk");
+  expect(document.documentElement.style.getPropertyValue("--club-name-font")).toContain("Space Grotesk");
+});

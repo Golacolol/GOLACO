@@ -84,6 +84,7 @@ export class SettingsMenu {
   /** Where the active Options UI is painted (overlay card or menu embed host). */
   private contentRoot: HTMLElement;
   private embedded = false;
+  onClubNameFontChange?: (font:string)=>void;
   /** Fired when the active Options tab changes (embed or overlay). */
   onSectionChange: ((section: OptionsSection) => void) | null = null;
 
@@ -390,7 +391,7 @@ export class SettingsMenu {
           <p class="hint">Shown on the main and pause menus. Clear the field and save to restore the original title.</p>
           <label>Title font
             <select id="title-font">
-              ${TITLE_FONTS.map((f) => `<option value="${f.id}" ${settings.titleFont === f.id ? "selected" : ""} style="font-family:${f.family}">${f.label}</option>`).join("")}
+              ${TITLE_FONTS.map((f) => `<option value="${f.id}" ${settings.titleFont === f.id ? "selected" : ""} style="font-family:${f.family.replace(/"/g,"&quot;")}">${f.label}</option>`).join("")}
             </select>
           </label>
           <label>Graphics
@@ -435,7 +436,7 @@ export class SettingsMenu {
           </label>
           <label>Stadium &amp; team name font
             <select id="club-name-font">
-              ${TITLE_FONTS.map((f) => `<option value="${f.id}" ${settings.clubNameFont === f.id ? "selected" : ""} style="font-family:${f.family}">${f.label}</option>`).join("")}
+              ${TITLE_FONTS.map((f) => `<option value="${f.id}" ${settings.clubNameFont === f.id ? "selected" : ""} style="font-family:${f.family.replace(/"/g,"&quot;")}">${f.label}</option>`).join("")}
             </select>
           </label>
           <label class="check"><input id="club-name-glow" type="checkbox" ${settings.clubNameGlow !== false ? "checked" : ""}/> Stadium &amp; team name glow</label>
@@ -520,7 +521,11 @@ export class SettingsMenu {
         clubNameInvertColors: (root.querySelector("#club-name-invert") as HTMLInputElement)?.checked ?? DEFAULT_CLUB_NAME_INVERT_COLORS,
       });
     };
-    root.querySelector("#club-name-font")?.addEventListener("change", syncClubNameAppearance);
+    root.querySelector<HTMLSelectElement>("#club-name-font")?.addEventListener("change", event=>{
+      const font=(event.currentTarget as HTMLSelectElement).value;
+      syncClubNameAppearance();
+      this.onClubNameFontChange?.(font);
+    });
     root.querySelector("#club-name-glow")?.addEventListener("change", syncClubNameAppearance);
     root.querySelector("#club-name-invert")?.addEventListener("change", syncClubNameAppearance);
     const glowDiff = root.querySelector<HTMLInputElement>("#club-name-glow-diffusion");

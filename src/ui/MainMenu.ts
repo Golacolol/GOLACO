@@ -1,3 +1,4 @@
+import { fitClubLine } from "./TitleFonts";
 import { ScoreTracker, scoreStrip } from "./ScoreTracker";
 import { shortEraName } from "../data/classicTeams/era";
 import { matchOptionLabel } from "./MatchOptionLabel";
@@ -1359,24 +1360,7 @@ export function fitMenuLabels(root: HTMLElement): void {
   if (h1) fitGameTitle(h1, h1.clientWidth || stack?.clientWidth || root.clientWidth);
 
   const line = root.querySelector<HTMLElement>(".club-line");
-  if (line) {
-    const meta = line.closest<HTMLElement>(".club-meta");
-    const crest = meta?.querySelector<HTMLElement>(".club-crest");
-    const gap = meta ? parseFloat(getComputedStyle(meta).columnGap) || 12 : 12;
-    const stackW = stack?.clientWidth || root.clientWidth || 0;
-    // Crest may still be 0×0 before the image lays out — reserve the authored 52px slot.
-    const crestW = crest ? (crest.offsetWidth || 52) : 0;
-    const metaBudget =
-      stackW > 0
-        ? Math.max(24, stackW - crestW - gap)
-        : meta
-          ? Math.max(24, meta.clientWidth - crestW - gap)
-          : line.clientWidth || 0;
-    line.style.fontSize = "";
-    line.style.letterSpacing = "";
-    const basePx = parseFloat(getComputedStyle(line).fontSize) || 20;
-    fitNowrapToWidth(line, metaBudget, { minPx: 10, basePx });
-  }
+  if (line) fitClubLine(line);
 
   fitTeamDialLabels(root);
   fitFixtureMatchLabels(root);
