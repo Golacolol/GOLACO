@@ -3853,12 +3853,12 @@ export class Match {
       }
     }
     // Protect the through-ball scan above and established finishing windows.
-    if (!duel && !readyShot && !gkCloseEarly && goalDepth<15 && Math.abs(passer.z)>=8 &&
+    if (!duel && !readyShot && !gkCloseEarly && goalDepth<=16.5 && Math.abs(passer.z)>=7 &&
         this.ball.y<.65 && decision.action!=="THROUGH" && decision.action!=="SHOT" &&
         play?.receiver!==passer && (this.state===FootballState.AUTOPLAY || this.state===FootballState.PLAYING)) {
       const runner=centralCutback(passer,this.teamOf(passer).players,this.opponentsOf(passer),
         this.passForbidIds(passer),this.possessionTime,this.pressure);
-      if (runner) {
+      if (runner && offsideDepthM(runner,this.ball.x,this.opponentsOf(passer))<=1e-6) {
         const meet=boxMeeting(passer,runner,false);
         const kick=new InputIntent();
         kick.passHold=idealPassHold01("short",passer.distTo(meet.x,meet.z),

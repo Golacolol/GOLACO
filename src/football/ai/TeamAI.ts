@@ -516,8 +516,8 @@ export function updateTeamAI(
     .sort((a,b)=>a.distTo(39*attackSign,0)-b.distTo(39*attackSign,0))[0] : undefined;
   const centreRunner=wideAttack ? runners.find(q=>q!==nearRunner && q!==farRunner && q!==trailer &&
     classifyFootballRole(q)==="CF") : undefined;
-  const wave=openPlay && onBall && onBall.x*attackSign>37 && !inFlightAttack
-    ? secondWave(onBall,us.filter(q=>canCover(q) && q!==leadingRunner && q!==nearRunner && q!==farRunner &&
+  const wave=openPlay && onBall && onBall.x*attackSign>=HALF_LENGTH-16.5 && !inFlightAttack
+    ? secondWave(onBall,us.filter(q=>q!==onBall && canCover(q) && q!==leadingRunner && q!==nearRunner && q!==farRunner &&
         ["CM","AM"].includes(classifyFootballRole(q))),us,them,legalDepth) : undefined;
   for (const p of us) {
     if (skipIds.has(p.id) || p.celebrating || p.sentOff || p.sliding || p.slideRecoverTimer > 0) continue;

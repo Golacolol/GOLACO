@@ -1817,8 +1817,12 @@ describe("watching a live fixture", () => {
         expect(m.stats.shots).toBe(1);
         expect(m.ball.lastTouchId).toBe(receiver.id);
         expect(receiver.x).toBeGreaterThan(-2);
-        expect(m.ball.x).toBeGreaterThan(receiver.x);
         expect(receiver.hasBall).toBe(false);
+        // Contact can be alongside the running foot on the strike frame.
+        // Check separation after the ball has had one physics step to travel.
+        expect(m.ball.vx).toBeGreaterThan(receiver.vx);
+        m.update(1/60,new InputIntent());
+        expect(m.ball.x).toBeGreaterThan(receiver.x);
       } finally { m.dispose(); }
     });
   });

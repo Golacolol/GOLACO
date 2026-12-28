@@ -1449,3 +1449,24 @@ it.each(["home","away"] as const)("sends one fresh %s midfielder to a free pocke
   q.energy.value=.2;
   expect(wave()).toBeUndefined();
 });
+
+it.each(["home","away"] as const)("times the %s run at box entry and finds the trailer on the move",side=>{
+  const d=side==="home"?1:-1;
+  const p=player("wing",36*d,11*d,90,"RW",side), q=player("eight",26*d,0,86,"CM",side);
+  p.vx=6*d;
+  const nine=player("nine",40*d,2*d,85,"ST",side);
+  expect(secondWave(p,[q],[p,q,nine],[],42)).toBeUndefined();
+  expect(secondWave(p,[q],[p,q],[],36)).toBeUndefined();
+  const wave=secondWave(p,[q],[p,q],[],39);
+  expect(wave?.runner).toBe(q);
+  expect(wave!.x*d).toBeLessThanOrEqual(38);
+  p.z=0;
+  const lateral=secondWave(p,[q],[p,q],[],39);
+  expect(Math.abs(lateral!.z)).toBe(5);
+  p.z=11*d;
+  p.x=39*d;
+  p.facing=Math.atan2(d,0);
+  q.x=36.8*d;
+  expect(centralCutback(p,[p,q],[],[],.5,.1)).toBe(q);
+  expect(centralCutback(p,[p,q],[],[],.5,.95)).toBeUndefined();
+});

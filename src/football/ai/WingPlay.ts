@@ -130,8 +130,8 @@ export function centralCutback(p:Player, us:Player[], them:Player[], forbidden:s
     age:number, pressure:number) {
   const dir=p.attackSign, depth=p.x*dir;
   const read=stat01(.6*p.attrs.vision+.4*p.attrs.passing);
-  if(depth<38 || Math.abs(p.z)<8 || Math.abs(p.z)>20 || p.firstTouchTimer>.09 ||
-      p.kickTimer || p.bodyTouch || p.stumble || p.skillMove || pressure>.72 || age<.48-.29*read) return;
+  if(depth<37 || Math.abs(p.z)<7 || Math.abs(p.z)>20 || p.firstTouchTimer>.09 ||
+      p.kickTimer || p.bodyTouch || p.stumble || p.skillMove || pressure>.72 || age<.4-.25*read) return;
   let best=-Infinity, target;
   for(const q of us) {
     if(q===p || q.sentOff || q.isGK || q.prone || q.sliding || q.getUpTimer || q.slideRecoverTimer ||
@@ -139,10 +139,14 @@ export function centralCutback(p:Player, us:Player[], them:Player[], forbidden:s
         depth-q.x*dir<1 || p.distTo(q.x,q.z)>=22) continue;
     const {meet,space,score}=boxTargetScore(p,q,them,false);
     const retreat=depth-meet.x*dir;
-    if(retreat<.6 || deepReset(p,meet) || meet.x*dir<HALF_LENGTH-15 || Math.abs(meet.z)>6 ||
-        space<2 || bodyAlignment(p.facing,meet.x-p.x,meet.z-p.z)<.62-.22*read) continue;
+    if(retreat<.6 || deepReset(p,meet) || meet.x*dir<HALF_LENGTH-16.5 || Math.abs(meet.z)>6 ||
+        space<2) continue;
     const lane=passingLaneQuality(p,meet.x,meet.z,them,meet.time);
     if(lane<.77-.18*read) continue;
+    // A winger running towards the byline can open up for a trailing
+    // runner if the passing lane and the receiver are both clear.
+    const open=space>=3 && lane>=.85;
+    if(bodyAlignment(p.facing,meet.x-p.x,meet.z-p.z)<(open ? .46 : .62)-.22*read) continue;
     // The general passing lane test excludes keepers. Check the keeper
     // at the point in the flight where they could intercept the pull-back.
     const keeper=them.find(o=>o.isGK && !o.sentOff);
