@@ -168,3 +168,32 @@ it("starts with both presentation options off and saves them independently", () 
   expect(settings).toMatchObject({replaysEnabled:false,broadcastEnabled:true});
   expect(save.save).toHaveBeenCalledTimes(3);
 });
+
+it("starts the simulator from the score or clock while the arrows only browse",async()=>{
+  const {ScoreTracker,scoreStrip}=await import("../ui/ScoreTracker");
+  const {default:clubs}=await import("../../public/data/teams.json");
+  const ui=document.createElement("div");
+  ui.innerHTML=scoreStrip;
+  const tracker=new ScoreTracker();
+  const strip=ui.querySelector<HTMLElement>(".score-tracker")!;
+  tracker.mount(strip,new Map(clubs.map(t=>[t.id,t as import("../data/schema").TeamRecord])));
+  const startSimulator=vi.fn();
+  const game:Game=Object.assign(Object.create(Game.prototype),{
+    ui,appState:AppState.MAIN_MENU,menu:{lockTeamSelect:vi.fn()},audio:{ui:vi.fn()},input:{},
+    listedFixture:()=>({}),tryLaunchQueuedMiTeamFixture:()=>false,startSimulator,
+  });
+  try {
+    game["bindUi"]();
+    const click=(selector:string)=>strip.querySelector<HTMLElement>(selector)!.click();
+    const initial=strip.querySelector<HTMLElement>(".score-line")!.title;
+    click('[aria-label="Next score"]');
+    expect(strip.querySelector<HTMLElement>(".score-line")!.title).not.toBe(initial);
+    click('[aria-label="Previous score"]');
+    expect(strip.querySelector<HTMLElement>(".score-line")!.title).toBe(initial);
+    expect(startSimulator).not.toHaveBeenCalled();
+    click(".score-line strong");
+    expect(startSimulator).toHaveBeenCalledTimes(1);
+    click(".sim-clock time");
+    expect(startSimulator).toHaveBeenCalledTimes(2);
+  } finally {tracker.dispose();}
+});

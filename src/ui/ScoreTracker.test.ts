@@ -27,9 +27,9 @@ it("prioritises live scores, supports browsing and drops stale clocks after a fa
     tracker.mount(el,new Map());
     tracker.tick(0);
     await vi.waitFor(()=>expect(el.textContent).toContain("LIVE 64'"));
-    el.querySelectorAll("button")[1].click();
+    el.querySelectorAll<HTMLButtonElement>(".score-nav")[1].click();
     expect(el.textContent).toContain("20 Dec · FT");
-    el.querySelectorAll("button")[0].click();
+    el.querySelectorAll<HTMLButtonElement>(".score-nav")[0].click();
     expect(el.textContent).toContain("LIVE");
     tracker.tick(61000);
     expect(el.textContent).not.toContain("LIVE");
@@ -45,7 +45,7 @@ it("shows dated results from the official data while offline", async()=>{
   tracker.mount(el,new Map(clubs.map(t=>[t.id,t as import("../data/schema").TeamRecord])));
   expect(el.textContent).toContain("· FT");
   expect(el.querySelector("strong")?.textContent).toMatch(/^\d+ – \d+$/);
-  expect(el.querySelector("span")?.dataset.name).toBeTruthy();
+  expect(el.querySelector(".score-line > span")?.getAttribute("data-name")).toBeTruthy();
   tracker.dispose();
 });
 

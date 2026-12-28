@@ -118,10 +118,10 @@ export function bundledScores(teams: Map<string,TeamRecord>) {
 }
 
 export const scoreStrip = `<div class="sim-timer score-tracker" role="group" aria-label="Football scores">
-  <div class="sim-clock" role="timer" aria-label="Simulator starts in"><b>SIM</b><time>1:00</time></div>
-  <button type="button" aria-label="Previous score">‹</button>
-  <div class="score-window"><div class="score-track"></div></div>
-  <button type="button" aria-label="Next score">›</button>
+  <button type="button" data-id="sim" class="sim-clock" title="Start next simulation" aria-label="Start next simulation"><b>SIM</b><time role="timer">1:00</time></button>
+  <button type="button" class="score-nav" aria-label="Previous score">‹</button>
+  <button type="button" data-id="sim" class="score-window" title="Start next simulation" aria-label="Start next simulation"><span class="score-track"></span></button>
+  <button type="button" class="score-nav" aria-label="Next score">›</button>
 </div>`;
 
 export class ScoreTracker {
@@ -150,7 +150,11 @@ export class ScoreTracker {
     if (this.team?.id!==team?.id) this.index=0;
     this.team=team;
     this.scores=orderedScores(this.feed,this.offline,team);
-    strip.querySelectorAll("button").forEach((btn,i) => btn.onclick = () => this.advance(i ? 1 : -1));
+    // Native button activation must not also select the highlighted menu row.
+    strip.onkeydown = event => {
+      if (event.key==="Enter" || event.key===" ") event.stopPropagation();
+    };
+    strip.querySelectorAll<HTMLButtonElement>(".score-nav").forEach((btn,i) => btn.onclick = () => this.advance(i ? 1 : -1));
     this.paint();
   }
 
@@ -173,6 +177,7 @@ export class ScoreTracker {
       this.seconds=sec;
       const time=this.strip.querySelector("time")!;
       time.textContent=sec<0 ? "Ⅱ" : Math.floor(sec/60)+":"+String(sec%60).padStart(2,"0");
+      time.parentElement!.ariaLabel=sec<0 ? "Start next simulation" : "Start next simulation, automatic start in "+sec+" seconds";
       time.parentElement!.classList.toggle("urgent",sec>=0 && sec<=10);
     }
     if (now >= this.refreshAt && !this.controller) {
@@ -229,7 +234,7 @@ export class ScoreTracker {
 
   private line(index:number) {
     const s=this.scores[index%this.scores.length];
-    const line=document.createElement("div");
+    const line=document.createElement("span");
     line.className="score-line";
     if (!s) {
       line.textContent="Scores unavailable";

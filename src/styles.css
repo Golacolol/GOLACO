@@ -930,6 +930,10 @@ html.club-name-glow-off .club-line {
 }
 .eyebrow { color: var(--gold); letter-spacing: 0.08em; font-size: 12px; }
 .menu-hero .sub { opacity: 0.78; margin: 12px 0 18px; max-width: 28ch; }
+.menu-fixture, .sim-timer {
+  border-left: 3px solid var(--gold);
+  background: rgba(7,20,13,0.45);
+}
 .menu-fixture {
   display: flex;
   flex-wrap: wrap;
@@ -940,8 +944,6 @@ html.club-name-glow-off .club-line {
   padding: 8px 12px;
   min-height: 62px;
   width: 100%;
-  border-left: 3px solid var(--gold);
-  background: rgba(7,20,13,0.45);
 }
 .menu-fixture .vs { opacity: 0.55; font-size: 12px; letter-spacing: 0.2em; }
 .menu-fixture.menu-fixture-labeled {
@@ -1307,55 +1309,50 @@ html.club-name-glow-off .club-line {
   align-items: center;
   flex: 0 0 auto;
   margin-top: 10px;
-  color: #f6cf7c;
-  font: bold 13px/1.25 ui-monospace, Menlo, monospace;
-  background: radial-gradient(#23403777 .65px,transparent .85px) 0 0 / 3px 3px, #040c0a;
-  border: 1px solid #a68d56;
-  box-shadow: inset 0 0 5px #000;
-  border-radius: 6px;
-  pointer-events: auto;
-  padding: 0 3px;
-}
-.sim-clock {
-  display: flex;
-  gap: .4em;
-  align-items: center;
-  padding: .55em .65em;
+  color: var(--paper);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.25;
   font-variant-numeric: tabular-nums;
-  color: #abf8c6;
-  border-right: 1px solid #a68d5670;
+  pointer-events: auto;
 }
-.sim-clock b { font-size: .78em; color: var(--gold); letter-spacing: .08em; }
-.sim-clock time { min-width: 4ch; text-align:center; }
-.sim-clock.urgent time { color: #ff9666; }
 .score-tracker button {
-  width: 1.4em;
-  padding: 0;
+  min-width: 0;
   height: 100%;
-  font: bold 1.35em/1 sans-serif;
-  border: none;
-  background: none;
-  color: var(--gold);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
   cursor: pointer;
+  touch-action: manipulation;
 }
-.score-tracker button:hover { color: white; }
-.score-window { overflow:hidden; mask-image:linear-gradient(90deg,transparent,#000 5px,#000 calc(100% - 5px),transparent); }
+.score-tracker button:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
+.score-tracker:has([data-id="sim"]:is(:hover,:focus-visible)) {
+  background: linear-gradient(90deg, rgba(0,122,61,.55), rgba(0,122,61,.22));
+}
+.score-tracker .sim-clock {
+  display: flex;
+  gap: .45em;
+  align-items: center;
+  padding: .6em 12px;
+  border-right: 1px solid rgba(197,165,114,.35);
+}
+.sim-clock b { font-size: .83em; color: var(--gold); letter-spacing: .08em; }
+.sim-clock b::before { content:""; display:inline-block; margin-right:.4em; border: .36em solid transparent; border-left: .55em solid currentColor; border-right:0; }
+.sim-clock time { min-width: 4ch; text-align:center; }
+.sim-clock.urgent time { color: var(--gold); }
+.score-tracker .score-nav { width: 1.5em; color:var(--gold); font-size:1.35em; }
+.score-nav:hover { color: var(--paper); }
+.score-window { overflow:hidden; text-align:left; }
 .score-track,.score-line { display:flex; align-items:center; }
 .score-track { will-change:transform; }
-.score-line {
-  flex:none;
-  white-space:nowrap;
-  gap:.75em;
-  padding:0 .6em;
-  color:#fff7dc;
-  text-transform:uppercase;
-  letter-spacing:.04em;
-}
-.score-line::after { content:"◆"; color:#a68d56; margin-left:.45em; font-size:.75em; }
-.score-line small { color:#e2c384; }
-.score-line.selected-club span { color:#abf8c6; }
-.score-line.live small { color:#80f9af; }
-.score-line strong { color:#ffcc54; font-size:1.15em; text-shadow:0 0 5px #ffa80066; }
+.score-line { flex:none; white-space:nowrap; gap:.7em; padding:0 .6em; }
+.score-line::after { content:"•"; color:var(--gold); margin-left:.45em; }
+.score-line small { font-size:.88em; font-weight:500; opacity:.75; }
+.score-line.selected-club span { font-weight: 750; }
+.score-line.live small,.score-line strong { color:var(--gold); opacity:1; }
+.score-line strong { font-size:1.1em; }
 @media (prefers-reduced-motion: reduce) {
   .score-line { width:100%; justify-content:space-between; gap:2px; }
   .score-line span { font-size:0; }
@@ -1363,8 +1360,8 @@ html.club-name-glow-off .club-line {
   .score-line::after { display:none; }
 }
 @media (max-height:540px) {
-  .sim-clock { padding:.2em .4em; }
-  .score-tracker button { width:1.1em; }
+  .score-tracker .sim-clock { padding:.25em .45em; }
+  .score-tracker .score-nav { width:1.35em; }
 }
 .menu-shell .menu-list {
   min-width: 0;
