@@ -3962,6 +3962,27 @@ describe("watching a live fixture", () => {
     } finally { m.dispose(); }
   });
 
+  it.each(["home","away"] as const)("distinguishes a %s deflection from a controlled regain",async side=>{
+    const m=await watchFixture();
+    try {
+      m.startPlay();
+      m.state=FootballState.AUTOPLAY;
+      const carrier=m.home.players[8], defender=m.away.players[3];
+      m["clearOwner"]();
+      Object.assign(carrier,{x:12,z:1});
+      Object.assign(defender,{x:13,z:1});
+      m.ball.reset(12,1);
+      m["takePossession"](carrier);
+      m["applySlideOutcome"](defender,carrier,"KNOCKED_LOOSE");
+      expect(m.ball.lastTouchId).toBe(defender.id);
+      expect(m.ball.beforeDeflection?.id).toBe(carrier.id);
+      m.ball.vx=m.ball.vz=m.ball.vy=0;
+      m["takePossession"](side==="home" ? carrier : defender);
+      expect(m["regainFrom"]).toBe(side==="home" ? null : carrier);
+      expect(m.ball.beforeDeflection).toBeUndefined();
+    } finally { m.dispose(); }
+  });
+
   it("squares a breakaway for a tap-in once the keeper commits", async () => {
     const m = await watchFixture();
     try {

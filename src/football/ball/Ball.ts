@@ -17,6 +17,14 @@ export function recordTouch(ball:Ball, player:{id:string;side:"home"|"away"}):vo
   ball.lastTouchSide=player.side;
 }
 
+/** A stretched contact decides the restart but is not a controlled
+ * possession or an intentional pass back to the goalkeeper. */
+export function recordDeflection(ball:Ball, player:{id:string;side:"home"|"away"}):void {
+  const prior=ball.beforeDeflection ?? {id:ball.lastTouchId,side:ball.lastTouchSide};
+  recordTouch(ball,player);
+  ball.beforeDeflection=prior;
+}
+
 export class Ball {
   mesh: THREE.Mesh;
   private readonly rollAxis = new THREE.Vector3();
@@ -37,7 +45,13 @@ export class Ball {
   prevY = BALL_RADIUS;
   prevZ = 0;
   ownerId: string | null = null;
-  lastTouchId: string | null = null;
+  beforeDeflection?: {id:string|null;side:"home"|"away"|null};
+  private touchId: string | null = null;
+  get lastTouchId() { return this.touchId; }
+  set lastTouchId(id:string|null) {
+    this.touchId=id;
+    this.beforeDeflection=undefined;
+  }
   /** A loose save may roll behind long after the keeper has recovered. */
   parriedBy: string | null = null;
   /** Attacker who collected a parry, valid only for this possession. */
@@ -113,6 +127,7 @@ export class Ball {
   }
 
   reset(x = 0, z = 0): void {
+    this.beforeDeflection=undefined;
     this.x = x;
     this.z = z;
     this.y = BALL_RADIUS;

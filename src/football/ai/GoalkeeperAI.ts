@@ -167,8 +167,10 @@ export function goalkeeperTarget(gk: Player, ball: Ball, reactionMul = 1, opts?:
   const inBox = inPenaltyArea(ball.x, ball.z, gk.side, endsFlipped);
   const inSix = inSixYardArea(ball.x, ball.z, gk.side, endsFlipped);
   const loose = !ball.ownerId;
-  const opponentBall = !!ball.ownerId && ball.lastTouchSide !== gk.side;
-  const teammateTouch = !!ball.lastTouchId && ball.lastTouchSide === gk.side && ball.lastTouchId !== gk.id;
+  // A defensive nick is not a deliberate back-pass or a change of carrier.
+  const playSide=ball.beforeDeflection ? ball.beforeDeflection.side : ball.lastTouchSide;
+  const opponentBall = !!ball.ownerId && playSide !== gk.side;
+  const teammateTouch = !!ball.lastTouchId && playSide === gk.side && ball.lastTouchId !== gk.id;
   const distBall = gk.distTo(ball.x, ball.z);
 
   // Penalty / spot: plant on the line. Only shuffle laterally once the shot is live.
@@ -191,7 +193,7 @@ export function goalkeeperTarget(gk: Player, ball: Ball, reactionMul = 1, opts?:
   }
 
   if (opts?.manualCharge && !opts.incomingShot && !opts.corner && !opts.setPieceHold &&
-      (opponentBall || (loose && (!shotComing || opts.sweepPass) && ball.lastTouchSide !== gk.side))) {
+      (opponentBall || (loose && (!shotComing || opts.sweepPass) && playSide !== gk.side))) {
     return { x: clampBoxX(ball.x + .12 * ball.vx), z: clamp(ball.z + .12 * ball.vz, -19.5, 19.5), rush: true };
   }
 
@@ -388,7 +390,7 @@ export function goalkeeperTarget(gk: Player, ball: Ball, reactionMul = 1, opts?:
   }
 
   if (opts?.sweepPass && loose && !opts.steering && !opts.incomingShot && !opts.setPieceHold &&
-      !opts.cross && !opts.corner && !gk.keeperGrounded && ball.lastTouchSide!==gk.side &&
+      !opts.cross && !opts.corner && !gk.keeperGrounded && playSide!==gk.side &&
       ball.vx*gk.attackSign<-.5 && liveDepth>2 && liveDepth<42) {
     const point=sweepPoint(gk,ball,opts.sweepPass,opts.opponents ?? [],opts.defenders ?? [],reactionMul);
     if (point) return point;
@@ -402,7 +404,7 @@ export function goalkeeperTarget(gk: Player, ball: Ball, reactionMul = 1, opts?:
   // Race a loose pass to the top of the box only with a clear head start.
   // Never cross the handling boundary or abandon goal for a controlled touch.
   if (loose && !opts?.incomingShot && !opts?.setPieceHold && !teammateTouch &&
-      ball.lastTouchSide && ball.lastTouchSide!==gk.side && opts?.opponents &&
+      playSide && playSide!==gk.side && opts?.opponents &&
       liveDepth>9 && liveDepth<24 && Math.abs(ball.z)<12 && ball.y<1.25 &&
       ball.vy<2 && speed<18 && ball.vx*gk.attackSign<1 && !gk.keeperGrounded) {
     const flight=motionCopy(ball);
@@ -431,7 +433,7 @@ export function goalkeeperTarget(gk: Player, ball: Ball, reactionMul = 1, opts?:
   // A distant pass between midfielders is not a breakaway. Stay available
   // to sweep without sprinting to the edge for every change of possession.
   if (loose && !opts?.incomingShot && liveDepth>=24 && ballDepth>18 &&
-      ball.lastTouchSide!==gk.side && opts?.opponents) {
+      playSide!==gk.side && opts?.opponents) {
     const central=clamp(1-Math.abs(readZ)/18,0,1);
     const threat=clamp((44-liveDepth)/20,0,1);
     const stand=keeperAngleStand(readX,readZ,goalX,gk.attackSign,
@@ -470,7 +472,7 @@ export function goalkeeperTarget(gk: Player, ball: Ball, reactionMul = 1, opts?:
   // but stay inside the penalty area unless the striker is clear from a long way out.
   // Wide/byline balls must not drag the keeper to the corner flag.
   const throughThreat =
-    (opponentBall || (loose && ball.lastTouchSide !== gk.side && towardGoal)) &&
+    (opponentBall || (loose && playSide !== gk.side && towardGoal)) &&
     ballDepth > 2.5 &&
     ballDepth < 44 &&
     Math.abs(readZ) < 24 &&
@@ -1113,7 +1115,9 @@ export function updateGoalkeeper(
   else gk.sweepRead={runnerId:pass.runnerId,age:dt,committed:false};
   if (!gk.keeperGrounded) gk.keeperReset = Math.max(0,gk.keeperReset-dt);
   const tracking = !!opts?.incomingShot && !ball.ownerId && ball.vx * gk.attackSign < -4;
-  const carrier=ball.ownerId && ball.lastTouchSide!==gk.side
+  // A defensive nick is not a deliberate back-pass or a change of carrier.
+  const playSide=ball.beforeDeflection ? ball.beforeDeflection.side : ball.lastTouchSide;
+  const carrier=ball.ownerId && playSide!==gk.side
     ? opts?.opponents?.find(p=>p.id===ball.ownerId) : undefined;
   const prep=gk.keeperPreparation;
   const releaseReady=tracking && prep?.attacker===ball.lastTouchId ? prep.ready : 0;
@@ -1138,7 +1142,7 @@ export function updateGoalkeeper(
   const reflexesPre = (gk.attrs.gkReflexes ?? gk.attrs.composure) / 100;
   const diving = (gk.attrs.gkDiving ?? gk.attrs.jumping ?? 62) / 100;
   const drive=!ball.ownerId && ball.vx*gk.attackSign < -.5 && (opts?.incomingShot ||
-    (!opts?.cross && !opts?.corner && ball.lastTouchSide!==gk.side && ball.vx*gk.attackSign < -8));
+    (!opts?.cross && !opts?.corner && playSide!==gk.side && ball.vx*gk.attackSign < -8));
   if (drive && reflexBlock(gk,ball,dt,reflexesPre,opts?.opponents)) return "parry";
   // Read a follow-up during the rise. Only the shot launch below may
   // interrupt recovery, never ordinary movement or a standing catch.
@@ -1195,7 +1199,7 @@ export function updateGoalkeeper(
   // A rush to cut the angle is finished once the keeper reaches cover.
   // Keep chasing a loose ball and honour explicit charge commands.
   const holdPlant = !!opts?.holdLine || !!opts?.setPieceHold;
-  const covering=!!ball.ownerId && ball.lastTouchSide!==gk.side && !opts?.manualCharge;
+  const covering=!!ball.ownerId && playSide!==gk.side && !opts?.manualCharge;
   if (covering && gap<1.25 && !aim.intercept) aim.rush=false;
   // Lower the hips and spread the arms when the attacker is within a
   // stride of shooting. Keep that shape briefly as the ball is struck.
@@ -1203,7 +1207,7 @@ export function updateGoalkeeper(
     ? clamp((4.8+.45*gk.style.keeperSpring-gk.distTo(ball.x,ball.z))/2.5,0,1)*(1-feet.strain) : 0;
   gk.keeperSpread+=(spread-gk.keeperSpread)*(1-Math.exp(-dt*(tracking ? 5 : 8+7*reflexesPre)));
   if (!tracking) {
-    const square=!aim.rush && !gk.keeperGrounded && !gk.claimJump && ball.lastTouchSide!==gk.side
+    const square=!aim.rush && !gk.keeperGrounded && !gk.claimJump && playSide!==gk.side
       ? feet.alert*clamp(1-gap/1.45,0,1)*clamp(1-gk.speed/3,0,1)*(1-feet.strain) : 0;
     const rate=square>gk.keeperSet ? 4+5*feet.positioning+3*feet.balance : 18;
     gk.keeperSet+=(square-gk.keeperSet)*(1-Math.exp(-dt*rate));
@@ -1402,7 +1406,7 @@ export function updateGoalkeeper(
   const inSix = inSixYardArea(ball.x, ball.z, gk.side, endsFlipped);
   const shotThreat =
     !!opts?.incomingShot || (!opts?.corner && !opts?.cross && speed > 8 && Math.sign(ball.vx) === -gk.attackSign);
-  const teammateTouch = !!ball.lastTouchId && ball.lastTouchId !== gk.id && ball.lastTouchSide === gk.side;
+  const teammateTouch = !!ball.lastTouchId && ball.lastTouchId !== gk.id && playSide === gk.side;
   // Back-passes / teammate releases outside the six: leave them for the feet.
   // Inside the six the keeper may smother a bobble.
   if (teammateTouch && !inSix && !opts?.incomingShot) return null;
@@ -1504,7 +1508,7 @@ export function updateGoalkeeper(
   if (!aerial && (opts?.cross || opts?.corner) && !opts.incomingShot && ball.y>1.55 &&
       Math.hypot(claimDist,ball.y-1.55*span)>1.24+.32*diving) return null;
 
-  const canSmother = loose || ball.lastTouchSide !== gk.side || speed > 3.5;
+  const canSmother = loose || playSide !== gk.side || speed > 3.5;
   if (!canSmother && ball.ownerId && ball.ownerId !== gk.id) return null;
 
   // Dive only on a real stretch / live shot — re-arming every frame looked like constant jumping.

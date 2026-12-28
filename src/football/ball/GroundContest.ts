@@ -2,7 +2,7 @@ import { looseBallRead } from "../players/LooseBallRead";
 import { challengeStep, pokeTiming, standingTackle } from "../players/DefensiveFootwork";
 import { ballProtection } from "../players/Shield";
 import { clamp, normalize2, stat01 } from "../../core/math";
-import { recordTouch, type Ball } from "./Ball";
+import { recordDeflection, type Ball } from "./Ball";
 import type { Player } from "../players/Player";
 import { tacklingStat } from "../players/TackleModel";
 import { dashCarryRisk01 } from "./DribbleModel";
@@ -226,7 +226,7 @@ export function tryDefenderDisturbance(
   const impulse = force * (3.2 + best.weight * 3.4 + clamp(def.speed * 0.4, 0, 2.6)) * clamp(disturbMul, 0.65, 1.35);
   // Preserve some existing motion — defender changes pattern, does not reset it.
   const keep = clamp(0.28 + ballSpeed * 0.03, 0.22, 0.48);
-  recordTouch(ball,def);
+  recordDeflection(ball,def);
   ball.vx = ball.vx * keep + dir.x * impulse;
   ball.vz = ball.vz * keep + dir.z * impulse;
   ball.vy = Math.max(ball.vy, 0.35 + rng() * 0.55);

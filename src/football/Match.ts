@@ -95,7 +95,7 @@ import {
   type SetPieceContext,
   type SetPieceKind,
 } from "./ai/SetPieceAI";
-import { Ball, recordTouch } from "./ball/Ball";
+import { Ball, recordDeflection } from "./ball/Ball";
 import { clampBallSoft, motionCopy, headerKick, hitGoalFrame, inGoal, kickBall, outOfPitch, stepBall, stepScoredBall, shapeFlight } from "./ball/BallPhysics";
 import {
   aiAftertouchStrengthMul,
@@ -3091,7 +3091,10 @@ export class Match {
     }
     if (this.offsidePassIds.size) this.clearOffsidePhase();
     const prev = this.possessing;
-    const lastCarrier = prev ?? this.playerById(this.ball.lastTouchId ?? "");
+    // Recovering your own deflected dribble is not a turnover. Treat
+    // the previous carrier, not the poking boot, as the player dispossessed.
+    const previousId=this.ball.beforeDeflection ? this.ball.beforeDeflection.id : this.ball.lastTouchId;
+    const lastCarrier = prev ?? this.playerById(previousId ?? "");
     if ((prev && prev.side !== player.side) || (from && from.side !== player.side) || caught) {
       this.lastPassFrom = null;
       this.recentPassIds = [];
@@ -5340,7 +5343,9 @@ export class Match {
     if (!this.possessing && !this.incomingShot) {
       const speed = Math.hypot(this.ball.vx, this.ball.vz);
       if (speed < 5.5) return;
-      const lastSide = this.ball.lastTouchSide;
+      // Only the team defending the original play should attempt
+      // an interception slide. A deflection is not a pass by the defender.
+      const lastSide = this.ball.beforeDeflection ? this.ball.beforeDeflection.side : this.ball.lastTouchSide;
       if (!lastSide) return;
       const defendingSide: "home" | "away" = lastSide === "home" ? "away" : "home";
       // User-controlled side in a live match still chooses their own slides.
@@ -5610,7 +5615,7 @@ export class Match {
       this.toast("TACKLE");
       return;
     }
-    if (outcome === "KNOCKED_LOOSE" || outcome === "DEFLECTION") recordTouch(this.ball,defender);
+    if (outcome === "KNOCKED_LOOSE" || outcome === "DEFLECTION") recordDeflection(this.ball,defender);
     if (outcome === "KNOCKED_LOOSE") {
       this.stats.successfulTackles += 1;
       this.figures[defender.side].tackles++;

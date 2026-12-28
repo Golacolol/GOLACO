@@ -2,7 +2,7 @@ import { movePlayer } from "../players/PlayerMovement";
 import { describe, expect, it } from "vitest";
 import { Player } from "../players/Player";
 import type { PlayerAttributes } from "../../data/schema";
-import { Ball } from "./Ball";
+import { Ball, recordDeflection, recordTouch } from "./Ball";
 import {
   facingDelta,
   groundContestWeight,
@@ -478,4 +478,22 @@ it.each([30,60,120])("carries a following pass farther in space than under press
   expect(open).toBeCloseTo(travel(0,-1));
   expect(open).toBeGreaterThan(travel(.95,1));
   expect(open).toBeLessThan(1.5);
+});
+
+it("keeps the last controlled play through multiple deflections until a new touch or reset",()=>{
+  const ball=new Ball();
+  const striker=make("nine","home",0,0);
+  const defender=make("back","away",1,0);
+  const cover=make("cover","away",2,0);
+  recordTouch(ball,striker);
+  recordDeflection(ball,defender);
+  recordDeflection(ball,cover);
+  expect(ball.beforeDeflection).toEqual({id:striker.id,side:striker.side});
+  expect(ball.lastTouchId).toBe(cover.id);
+  expect(ball.lastTouchSide).toBe("away");
+  recordTouch(ball,cover);
+  expect(ball.beforeDeflection).toBeUndefined();
+  recordDeflection(ball,striker);
+  ball.reset();
+  expect(ball.beforeDeflection).toBeUndefined();
 });
