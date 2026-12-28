@@ -130,17 +130,17 @@ export function centralCutback(p:Player, us:Player[], them:Player[], forbidden:s
     age:number, pressure:number) {
   const dir=p.attackSign, depth=p.x*dir;
   const read=stat01(.6*p.attrs.vision+.4*p.attrs.passing);
-  if(depth<38 || Math.abs(p.z)<=6 || Math.abs(p.z)>20 || p.firstTouchTimer>.09 ||
-      p.kickTimer || p.bodyTouch || p.stumble || p.skillMove || pressure>.8 || age<.36-.24*read) return;
+  if(depth<38 || Math.abs(p.z)<8 || Math.abs(p.z)>20 || p.firstTouchTimer>.09 ||
+      p.kickTimer || p.bodyTouch || p.stumble || p.skillMove || pressure>.72 || age<.48-.29*read) return;
   let best=-Infinity, target;
   for(const q of us) {
     if(q===p || q.sentOff || q.isGK || q.prone || q.sliding || q.getUpTimer || q.slideRecoverTimer ||
-        q.stumble || (forbidden.includes(q.id) && (q.vx*dir<2 || age<.55)) || Math.abs(q.z)>=7 || q.x*dir<32 ||
+        q.stumble || forbidden.includes(q.id) || Math.abs(q.z)>=7 || q.x*dir<32 ||
         depth-q.x*dir<1 || p.distTo(q.x,q.z)>=22) continue;
     const {meet,space,score}=boxTargetScore(p,q,them,false);
     const retreat=depth-meet.x*dir;
-    if(retreat<.6 || deepReset(p,meet) || meet.x*dir<HALF_LENGTH-15 || Math.abs(meet.z)>Math.min(6,Math.abs(p.z)-2) ||
-        space<1.75 || bodyAlignment(p.facing,meet.x-p.x,meet.z-p.z)<.42-.22*read) continue;
+    if(retreat<.6 || deepReset(p,meet) || meet.x*dir<HALF_LENGTH-15 || Math.abs(meet.z)>6 ||
+        space<2 || bodyAlignment(p.facing,meet.x-p.x,meet.z-p.z)<.62-.22*read) continue;
     const lane=passingLaneQuality(p,meet.x,meet.z,them,meet.time);
     if(lane<.77-.18*read) continue;
     // The general passing lane test excludes keepers. Check the keeper

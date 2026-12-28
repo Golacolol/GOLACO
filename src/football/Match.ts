@@ -3853,10 +3853,8 @@ export class Match {
       }
     }
     // Protect the through-ball scan above and established finishing windows.
-    const tightAngle=Math.abs(passer.z)>goalDepth && Math.abs(passer.z)>6;
-    if (!duel && !gkCloseEarly && goalDepth<15 && Math.abs(passer.z)>6 &&
-        (tightAngle || (!readyShot && decision.action!=="SHOT")) &&
-        this.ball.y<.65 && decision.action!=="THROUGH" &&
+    if (!duel && !readyShot && !gkCloseEarly && goalDepth<15 && Math.abs(passer.z)>=8 &&
+        this.ball.y<.65 && decision.action!=="THROUGH" && decision.action!=="SHOT" &&
         play?.receiver!==passer && (this.state===FootballState.AUTOPLAY || this.state===FootballState.PLAYING)) {
       const runner=centralCutback(passer,this.teamOf(passer).players,this.opponentsOf(passer),
         this.passForbidIds(passer),this.possessionTime,this.pressure);
