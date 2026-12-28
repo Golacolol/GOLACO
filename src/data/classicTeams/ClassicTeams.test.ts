@@ -36,19 +36,19 @@ describe("Classic Teams V4 expansion", () => {
     expect(shortEraName("Italy — 1994")).toBe("Italy '94");
   });
 
-  it("defines exactly 125 classic teams", () => {
-    expect(CLASSIC_TEAM_DEFINITIONS).toHaveLength(125);
+  it("defines exactly 128 classic teams", () => {
+    expect(CLASSIC_TEAM_DEFINITIONS).toHaveLength(128);
   });
 
-  it("makes all twelve additional sides playable with complete squads and venues", async()=>{
+  it("makes all fifteen additional sides playable with complete squads and venues", async()=>{
     const db=await GameDatabase.load(new SaveManager());
     const italy=db.getTeam("classic_italy_1994");
     expect(italy.name).toBe("Italy '94");
     expect(scoreEra(italy)).toBe("94");
     expect(buildMenuTeamOptions([italy])[0]?.label).toBe("Italy");
     expect(db.getTeam("classic_manutd_1998_99").name).toContain(" 98/99");
-    expect(CLASSIC_EXPANSION).toHaveLength(12);
-    expect(new Set(CLASSIC_TEAM_DEFINITIONS.map(d=>d.teamId)).size).toBe(125);
+    expect(CLASSIC_EXPANSION).toHaveLength(15);
+    expect(new Set(CLASSIC_TEAM_DEFINITIONS.map(d=>d.teamId)).size).toBe(128);
     for(const def of CLASSIC_EXPANSION){
       const team=db.getTeam(def.teamId);
       expect(db.getStadium(team.defaultStadiumId).id).toBe(def.stadiumId);
@@ -59,6 +59,23 @@ describe("Classic Teams V4 expansion", () => {
       expect(squad.filter(row=>row.membership.captain)).toHaveLength(1);
       expect(new Set(db.getLineup(undefined,team.id).starters.map(r=>r.playerId)).size).toBe(11);
       if(def.teamCategory==="INTERNATIONAL") expect(squad).toHaveLength(22);
+    }
+  });
+
+  it("keeps Liverpool eras distinct at Anfield with their European final captains", async () => {
+    const db = await GameDatabase.load(new SaveManager());
+    for (const [era, label, captain, formation] of [
+      ["1976_77", "76/77", "Emlyn Hughes", "4-4-2"],
+      ["1983_84", "83/84", "Graeme Souness", "4-4-2"],
+      ["2018_21", "18/21", "Jordan Henderson", "4-3-3"],
+    ] as const) {
+      const team = db.getTeam("classic_liverpool_" + era);
+      expect(team.name).toBe("Liverpool " + label);
+      expect(scoreEra(team)).toBe(label);
+      expect(team.defaultStadiumId).toBe("anfield");
+      const lineup = db.getLineup(undefined, team.id);
+      expect(lineup.formation).toBe(formation);
+      expect(db.getStartingSquad(lineup).filter(p => p.membership.captain).map(p => p.player.name)).toEqual([captain]);
     }
   });
 
@@ -375,7 +392,7 @@ describe("Match Simulation Lab pools", () => {
     const save = new SaveManager();
     const db = await GameDatabase.load(save);
     const classicPool = eligibleTeamPool(db, { includeCurrentTeams: false, includeClassicTeams: true });
-    expect(classicPool.length).toBe(125);
+    expect(classicPool.length).toBe(128);
     expect(classicPool.every((t) => isClassicTeamId(t.id))).toBe(true);
     expect(resolveSimulationMode({
       matchCount: 1,
