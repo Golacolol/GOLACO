@@ -16,7 +16,7 @@ import { applyPlayerCardFlip, nextPlayerCardFlipY, playerCardFlipSideFromClientX
 type PlayerDisplay = Pick<Match,"home"|"away"|"possessing"|"autoplay"|"userSide"|
   "allPlayers"|"shootCharge"|"passMeterFor"> & {
     ball: {x:number;z:number}; controlled: Player | null; untimed?: boolean;
-  } & Partial<Pick<Match,"receiveShotPower"|"shotFading"|"secondControlled"|"firstSide">>;
+  } & Partial<Pick<Match,"receiveShotPower"|"shotFading"|"secondControlled"|"firstSide"|"coop">>;
 
 export class MatchHUD {
   readonly root: HTMLElement;
@@ -166,8 +166,8 @@ export class MatchHUD {
     if (!sheet.hidden && !sheet.classList.contains("fade-out")) {
       return this.setSheetUntil(side, performance.now());
     }
-    const team = this.sheetMatch?.[side];
     const player = this.sheetFocus?.[side];
+    const team = this.sheetMatch?.[player?.side ?? side];
     const sp = team?.roster.find(entry => entry.player.id === player?.id);
     if (!team || !sp) return;
     const record = team.record;
@@ -280,7 +280,12 @@ export class MatchHUD {
       focus[match.userSide] = match.controlled;
     }
     if (match.secondControlled) focus[match.secondControlled.side]=match.secondControlled;
-    if (match.firstSide) {
+    if (match.coop && match.controlled) {
+      focus.home=match.coop.p2Leads ? match.coop.runner : match.controlled;
+      focus.away=match.coop.p2Leads ? match.controlled : match.coop.runner;
+      this.homeEl.dataset.seat="P1";
+      this.awayEl.dataset.seat="P2";
+    } else if (match.firstSide) {
       this.homeEl.dataset.seat=match.firstSide==="home"?"P1":"P2";
       this.awayEl.dataset.seat=match.firstSide==="away"?"P1":"P2";
     }
@@ -420,9 +425,9 @@ export class MatchHUD {
     const mapZ = (z: number) => 52 + z * 92 / width;
     for (const p of match.allPlayers()) {
       const x = mapX(p.x), y = mapZ(p.z);
-      if (p === match.controlled || p===match.secondControlled) {
+      if (p === match.controlled || p===match.secondControlled || p===match.coop?.runner) {
         circle(x, y, 4.7);
-        ctx.strokeStyle = match.firstSide ? (p.side===match.firstSide?"#41e6ff":"#ffb648") : "#ffda74";
+        ctx.strokeStyle = match.coop ? (match.coop.seat(p)==="P1"?"#41e6ff":"#ffb648") : match.firstSide ? (p.side===match.firstSide?"#41e6ff":"#ffb648") : "#ffda74";
         ctx.lineWidth = 1.2;
         ctx.stroke();
       }

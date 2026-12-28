@@ -1,3 +1,4 @@
+import { CoopPair } from "./controls/CoopPair";
 import { opposite, type LocalOptions } from "./controls/LocalPlayers";
 import { bylineTarget, penetrationTarget, flightContact, redirectChance, redirectPace, redirectReach } from "./ai/ChanceCreation";
 import { placedCurl, driveWindow, shootingWindow, finishHeight, finishChoice, finishingPoise, reboundFinish, sellFinish } from "./ai/Finishing";
@@ -884,7 +885,9 @@ export class Match {
     const vis = this.createMatchVisual(team, result.on);
     result.on.mesh = vis.group;
     this.sceneRoot.add(vis.group);
+    if (this.coop?.runner===off) this.coop.runner=result.on;
     if (this.controlled === off) this.controlled = result.on;
+    this.coop?.sync(this.controlled,this.userTeam().players);
     if (this.duel?.choices[off.side]===off) this.duel.choices[off.side]=result.on;
     if (this.preferredPlayerId === off.id) this.preferredPlayerId = result.on.id;
     this.pushSubAnnouncement(side, result.off, result.on);
@@ -1074,7 +1077,7 @@ export class Match {
   }
 
   selectUserSide(side: "home" | "away"): void {
-    if (this.duel || side === this.userSide || this.practice === "spot") return;
+    if (this.coop || this.duel || side === this.userSide || this.practice === "spot") return;
     this.releaseManualControl();
     this.userSide = side;
     if (!this.autoSubs) this.cancelAutoSubs();
@@ -1113,14 +1116,28 @@ export class Match {
     p1: Pick<Match,"manualSwap"|"switchMode"|"userOwnRuns"|"autoSubs">;
     inputs: Record<Player["side"],InputIntent>;
   };
-  get firstSide() { return this.duel?.first.firstSide; }
+  coop?: CoopPair;
+  private cooperative?: {
+    options:LocalOptions;
+    p1: Pick<Match,"manualSwap"|"switchMode"|"userOwnRuns"|"autoSubs">;
+    support:InputIntent;
+  };
+  get firstSide() { return this.coop ? this.userSide : this.duel?.first.firstSide; }
   get secondControlled() {
     return this.duel?.choices[opposite(this.userSide)];
   }
 
-  enableVersus(options:LocalOptions, p1:Pick<Match,"manualSwap"|"switchMode"|"userOwnRuns"|"autoSubs">) {
+  enableLocal(options:LocalOptions, p1:Pick<Match,"manualSwap"|"switchMode"|"userOwnRuns"|"autoSubs">) {
     if (this.autoplay || this.practice==="spot") return;
     this.teamControl=true;
+    if (options.coop) {
+      this.selectUserSide(options.firstSide);
+      this.coop=new CoopPair();
+      this.cooperative={options,p1,support:new InputIntent()};
+      this.autoSubs=p1.autoSubs;
+      this.coop.sync(this.controlled,this.userTeam().players);
+      return;
+    }
     this.duel={
       first:options, p1, locks:{home:0,away:0}, pressing:{home:false,away:false},
       choices:{home:autoSelectPlayer(this.home.players,"home",this.ball.x,this.ball.z),
@@ -1153,6 +1170,49 @@ export class Match {
     this.userOwnRuns=first ? d.p1.userOwnRuns : d.first.secondRuns;
     this.pressingWithPass=d.pressing[side];
     d.pressing[side]=false;
+  }
+
+  updateCoop(dt:number,p1:InputIntent,p2:InputIntent) {
+    const pair=this.coop!, state=this.cooperative!;
+    const team=this.userTeam().players;
+    const ticks=Math.round(dt*60);
+    const n=ticks>=2 && ticks<=3 && Math.abs(dt*60-ticks)<1e-7 ? ticks : 1;
+    const inputs=[p1,p2].map(input=>Object.assign(new InputIntent(),input));
+    for (let i=0;i<n;i++) {
+      pair.sync(this.controlled,team);
+      const lead=inputs[Number(pair.p2Leads)];
+      state.support=inputs[Number(!pair.p2Leads)];
+      this.manualSwap=pair.p2Leads ? state.options.secondManual : state.p1.manualSwap;
+      this.userOwnRuns=pair.p2Leads ? state.options.secondRuns : state.p1.userOwnRuns;
+      this.switchMode=pair.p2Leads ? state.options.secondSwitch : state.p1.switchMode;
+      const shared=Object.assign(new InputIntent(),lead,{
+        cycleView:lead.cycleView || state.support.cycleView,cycleTrack:lead.cycleTrack || state.support.cycleTrack,
+        keeperCharge:lead.keeperCharge || state.support.keeperCharge,
+      });
+      this.tickFootball(dt/n,shared);
+      pair.sync(this.controlled,team);
+      if (this.state===FootballState.FULL_TIME) break;
+      if (i+1<n) for (const input of inputs) {
+        const {keeperCharge,throughHeld,shouldersHeld}=input;
+        input.resetEdges();
+        Object.assign(input,{keeperCharge,throughHeld,shouldersHeld});
+      }
+    }
+  }
+
+  private moveSupport(dt:number, skip:Set<string>) {
+    const pair=this.coop!, state=this.cooperative!, input=state.support;
+    pair.switchRunner(this.userTeam().players,this.controlled,this.ball,input,
+      pair.p2Leads ? state.p1.switchMode : state.options.secondSwitch);
+    const p=pair.runner;
+    if (!p || p===this.controlled) return;
+    skip.add(p.id);
+    if (p.sliding || p.slideRecoverTimer>0 || p.prone || p.isGK) return;
+    const defending=(this.possessing?.side ?? this.ball.lastTouchSide)!==this.userSide;
+    if (defending && (input.tackle || input.shoot)) this.beginSlideChallenge(p,true);
+    if (p.sliding) return;
+    if (defending && input.passHeld) this.driveUserPress(p,dt,this.moveExtras());
+    else this.controlUserPlayer(p,input,dt,this.moveExtras());
   }
 
   updateVersus(dt:number, home:InputIntent, away:InputIntent) {
@@ -1509,10 +1569,10 @@ export class Match {
     }
     // Swap uses the ball position before auto-selection or movement changes the current player.
     // The gamepad's left shoulder doubles as a back pass while carrying the ball.
-    if (!(this.duel && this.possessing===this.controlled) && intent.switchPlayer && !(intent.quickPass && this.possessing === this.controlled) &&
+    if (!((this.duel || this.coop) && this.possessing===this.controlled) && intent.switchPlayer && !(intent.quickPass && this.possessing === this.controlled) &&
         !this.autoplay && this.state === FootballState.PLAYING) {
       if (intent.quickPass) intent = Object.assign(new InputIntent(), intent, { quickPass: 0 });
-      this.controlled = cyclePlayer(this.allPlayers(), this.userSide, this.controlled, this.ball.x, this.ball.z,
+      this.controlled = cyclePlayer(this.allPlayers().filter(p=>p!==this.coop?.runner), this.userSide, this.controlled, this.ball.x, this.ball.z,
         intent.switchDirection, this.switchMode);
       this.switchLock = this.teamControl ? 1.35 : 0;
       this.events.emit("PLAYER_SELECTED", { playerId: this.controlled.id });
@@ -1652,6 +1712,10 @@ export class Match {
       this.looseAge=this.looseTouch===this.ball.lastTouchId ? this.looseAge+dt : 0;
       this.looseTouch=this.ball.lastTouchId;
     }
+    if (this.coop && !kickOff) {
+      this.coop.sync(this.controlled,this.userTeam().players);
+      this.moveSupport(dt,skip);
+    }
     if (this.duel && !kickOff) {
       this.moveDefender(dt);
       if (this.fall) return;
@@ -1661,6 +1725,13 @@ export class Match {
       // A winning tackle cannot also release a shot with the other controller.
       this.useBallSide(this.possessing.side);
       intent=new InputIntent();
+    }
+    if (this.coop && this.controlled===this.coop.runner) {
+      // A runner winning the ball never inherits the other seat's held kick.
+      this.releaseManualControl();
+      this.coop.sync(this.controlled,this.userTeam().players);
+      intent=new InputIntent();
+      this.pressingWithPass=this.cooperative!.support.passHeld;
     }
     const contact = this.contactKick;
     this.contactKick = undefined;
@@ -2015,7 +2086,9 @@ export class Match {
           : 0;
       // GroundContest checks the line to the ball separately for each defender.
       // The shoulder blocking one marker cannot protect an exposed second side.
-      const challenger = defender && (defence?.standingTackle || defence?.passHeld) ? defender : intent.standingTackle && primaryPresser ? primaryPresser : idlePress;
+      const support=this.cooperative?.support;
+      const challenger = this.coop && (support?.standingTackle || support?.passHeld) && this.possessing?.side!==this.userSide
+        ? this.coop.runner : defender && (defence?.standingTackle || defence?.passHeld) ? defender : intent.standingTackle && primaryPresser ? primaryPresser : idlePress;
       const challenge = challenger && challenger.side !== this.possessing.side &&
         challenger.distTo(this.ball.x, this.ball.z) < 1.85 ? challenger : null;
       const secureNeed = challenge || this.charging === this.possessing ? .2 : dash > .35 ? .45 : .78;
@@ -3284,7 +3357,9 @@ export class Match {
       passer.x*passer.attackSign>24 && Math.abs(passer.z)>8 && inward>.25
       ? choosePassTarget(passer,this.teamOf(passer).players,this.opponentsOf(passer),this.ball,
           intent.moveX,intent.moveZ,"cross") : null;
-    const target = service ?? quickPassTarget(passer, this.teamOf(passer).players, this.opponentsOf(passer),
+    const partner=this.coop && intent.quickPass===1 && passer===this.controlled && !passer.isGK &&
+      this.state===FootballState.PLAYING ? this.coop.runner : undefined;
+    const target = partner ?? service ?? quickPassTarget(passer, this.teamOf(passer).players, this.opponentsOf(passer),
       this.ball.x, intent.quickPass, intent.moveZ, loftRange(intent));
     if (!target && intent.loftedPass) {
       this.executePass(passer, null, intent, "long", normalize2(passer.attackSign, intent.moveZ));
@@ -3297,7 +3372,7 @@ export class Match {
     const dir = normalize2(target.x - passer.x, target.z - passer.z);
     this.passTargetId = target.id;
     this.passVector = dir;
-    this.executePass(passer, target, intent, service ? "cross" : intent.loftedPass ? "long" : "short", dir);
+    this.executePass(passer, target, intent, service && !partner ? "cross" : intent.loftedPass ? "long" : "short", dir);
     if (this.autoplay) this.toast(`${passer.displayName} → ${target.displayName}`);
     return true;
   }
@@ -4918,7 +4993,10 @@ export class Match {
       this.controlled = target;
       this.switchLock = 0;
       this.queuedKick = null;
-      this.userReceive = new UserReceive(target, this.userOwnRuns);
+      const partnerRuns=this.cooperative && target===this.coop?.runner
+        ? (this.coop.p2Leads ? this.cooperative.p1.userOwnRuns : this.cooperative.options.secondRuns)
+        : this.userOwnRuns;
+      this.userReceive = new UserReceive(target, partnerRuns);
     } else if (
       target &&
       target.side === this.userSide && (!this.controllingKeeper || passer === this.controlled) &&
@@ -5263,7 +5341,7 @@ export class Match {
 
   /** User / AI commits to a slide toward the ball (and carrier if present). */
   private beginSlideChallenge(defender: Player, timed: boolean, rescue=false): void {
-    if (!timed && defender===this.secondControlled) return;
+    if (!timed && (defender===this.secondControlled || defender===this.coop?.runner)) return;
     if (defender.isGK || defender.sentOff || defender.sliding || defender.prone || defender.getUpTimer>0 ||
         defender.pokeTimer>0 || defender.jumpTimer>0 || this.ball.y > .72 ||
         this.possessing?.isGK || this.state === FootballState.KICK_OFF) return;
@@ -7995,7 +8073,8 @@ export class Match {
       return;
     }
     if (!takingOver && (this.manualSwap || this.time < this.nextAutoSwap)) return;
-    const pick = selectLivePlayer(this.userTeam().players, this.controlled, this.ball,
+    const available=this.userTeam().players;
+    const pick = selectLivePlayer(this.coop ? available.filter(p=>p!==this.coop!.runner) : available, this.controlled, this.ball,
       this.possessing, this.incomingAerial || this.ball.y > 1.25);
     if (pick !== this.controlled) {
       this.controlled = pick;
@@ -8270,8 +8349,8 @@ export class Match {
       }
       updateFootballAnimation(p, dt, this.time, strideAdvanced);
       if (p.mesh) updateFigureDetail(p.mesh, this.camera.camera.position);
-      const controlled = !this.autoplay && (p === this.controlled || p===this.secondControlled);
-      const ringColor=this.duel && controlled ? (p.side===this.firstSide?0x41e6ff:0xffb648) : p.side==="home" ? homeColor : awayColor;
+      const controlled = !this.autoplay && (p === this.controlled || p===this.secondControlled || p===this.coop?.runner);
+      const ringColor=this.coop && controlled ? (this.coop.seat(p)==="P1"?0x41e6ff:0xffb648) : this.duel && controlled ? (p.side===this.firstSide?0x41e6ff:0xffb648) : p.side==="home" ? homeColor : awayColor;
       setControlledMarker(p, controlled && !p.prone, ringColor);
       // The energy ring needs a matching outer rim on both HUD players,
       // even when only one side has enabled the additional team highlight.

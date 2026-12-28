@@ -195,6 +195,36 @@ describe("60 Hz match regression", () => {
     } finally {m.dispose();}
   });
 
+  it("co-op Soccer splits movement and keeps the two seats on a pass and a shootout",async()=>{
+    const save=new SaveManager(),db=await GameDatabase.load(save);
+    const fixture=buildLabFixture(db,"classic_arsenal_2003_04","classic_chelsea_2004_05",180,"manual");
+    const match=new SoccerMatch(new THREE.Scene(),document.createElement("div"),db,fixture,save.data.settings,
+      "home",false,undefined,"auto",{homeChoice:"home",awayChoice:"away"},true);
+    try {
+      const e=match.engine, idle=new InputIntent();
+      match.update(1/60,Object.assign(new InputIntent(),{skip:true}),idle);
+      const passer=e.selected,runner=e.coop!.runner;
+      const z=runner.z;
+      match.update(1/60,Object.assign(new InputIntent(),{moveZ:-1}),Object.assign(new InputIntent(),{moveZ:1}));
+      expect(runner.z).toBeGreaterThan(z);
+      expect(passer.z).toBeLessThan(0);
+      match.update(1/60,Object.assign(new InputIntent(),{quickPass:1}),idle);
+      expect(e.coop!.p2Leads).toBe(true);
+      expect(e.coop!.runner.id).toBe(passer.id);
+      e["take"](runner);
+      const pass=Object.assign(new InputIntent(),{pass:true,passHold:.25});
+      match.update(1/60,pass,idle);
+      expect(e.owner?.id).toBe(runner.id);
+      match.update(1/60,idle,pass);
+      expect(e.owner?.id).not.toBe(runner.id);
+      e.startDuel("away");
+      expect(e.selected.isGK).toBe(true);
+      expect(e.selected.side).toBe("home");
+      expect(e.coop!.runner.side).toBe("home");
+      expect(e.versus).toBe(false);
+    } finally {match.dispose();}
+  });
+
   it("local versus gives Soccer's home kick-off to P2 and the away keeper to P1",async()=>{
     const save=new SaveManager(),db=await GameDatabase.load(save);
     const fixture=buildLabFixture(db,"classic_arsenal_2003_04","classic_chelsea_2004_05",180,"manual");
@@ -765,12 +795,98 @@ describe("watching a live fixture", () => {
       fixture,matchLevel,preferredPlayerId:"",userSide:"home",autoplay:true,gameplayMode:"REAL",graphicsPreset:"LOW",
     },new EventBus());
   }
+  it("co-op keeps the passer with P1 and gives only P2 the receiver's shot",async()=>{
+    const m=await watchFixture();
+    try {
+      m.autoplay=false;
+      m.enableLocal({...localDefaults,players:2,coop:true,secondManual:true},
+        {manualSwap:true,userOwnRuns:false,switchMode:"nearest",autoSubs:true});
+      m.startPlay();
+      const idle=new InputIntent(), pass=Object.assign(new InputIntent(),{pass:true,passHold:.25});
+      m.updateCoop(1/60,idle,pass);
+      expect(m.state).toBe(FootballState.KICK_OFF);
+      const passer=m.controlled,runner=m.coop!.runner;
+      expect(passer.side).toBe("home");
+      expect(runner.side).toBe("home");
+      expect(runner.id).not.toBe(passer.id);
+      m.state=FootballState.PLAYING;
+      m.updateCoop(1/60,Object.assign(new InputIntent(),{quickPass:1}),idle);
+      expect(m.ball.lastTouchId).toBe(passer.id);
+      m.updateCoop(1/60,idle,idle);
+      expect(m.controlled.id).toBe(runner.id);
+      expect(m.coop!.runner.id).toBe(passer.id);
+      expect(m.coop!.p2Leads).toBe(true);
+      const hud=new MatchHUD(document.createElement("div"));
+      hud["updatePlayers"](m);
+      expect(hud["sheetFocus"]?.home?.id).toBe(passer.id);
+      expect(hud["sheetFocus"]?.away?.id).toBe(runner.id);
+      hud.root.querySelector<HTMLElement>('[data-seat="P2"]')!.click();
+      expect(hud.root.querySelector('[data-sheet="away"] .player-card')).toBeTruthy();
+      hud.dispose();
+      m.ball.x=runner.x; m.ball.z=runner.z; m.ball.vx=m.ball.vz=0;
+      m["takePossession"](runner);
+      const shoot=Object.assign(new InputIntent(),{shootPressed:true,shootHeld:true,shootHold:.35});
+      m.updateCoop(1/60,shoot,idle);
+      expect(m.shootCharge).toBe(0);
+      m.updateCoop(1/60,idle,shoot);
+      expect([m.state,m.possessing?.id,m.controlled.id,m.coop!.p2Leads]).toEqual([FootballState.PLAYING,runner.id,runner.id,true]);
+      expect(m.shootCharge).toBeGreaterThan(0);
+      m.updateCoop(1/60,Object.assign(new InputIntent(),{switchPlayer:true}),idle);
+      expect(m.coop!.runner.id).not.toBe(passer.id);
+      expect(m.coop!.runner.id).not.toBe(m.controlled.id);
+    } finally {m.dispose();}
+  });
+
+  it("co-op replaces a substituted runner and reassigns a dismissed one",async()=>{
+    const m=await watchFixture();
+    try {
+      m.autoplay=false;
+      m.enableLocal({...localDefaults,players:2,coop:true},
+        {manualSwap:true,userOwnRuns:false,switchMode:"nearest",autoSubs:false});
+      m.startPlay();
+      const partner=m.coop!.runner;
+      const reserve=m.home.bench.find(s=>s.player.primaryPosition!=="GK")!;
+      expect(m.substitute(partner.id,reserve.player.id)).toBe(true);
+      expect(m.coop!.runner.id).toBe(reserve.player.id);
+      m.coop!.runner.sentOff=true;
+      m.updateCoop(1/60,new InputIntent(),new InputIntent());
+      expect(m.coop!.runner.sentOff).toBe(false);
+      expect(m.coop!.runner.id).not.toBe(m.controlled.id);
+    } finally {m.dispose();}
+  });
+
+  it.each(["home","away"] as const)("co-op plays two halves on %s against the CPU",async firstSide=>{
+    const m=await watchFixture();
+    try {
+      m.autoplay=false;
+      m.clock.duration=10;
+      m.enableLocal({...localDefaults,players:2,coop:true,firstSide},
+        {manualSwap:false,userOwnRuns:false,switchMode:"nearest",autoSubs:false});
+      m.startPlay();
+      const command=(dir:number,i:number)=>Object.assign(new InputIntent(),{
+        moveZ:dir,pass:i%19===0,passHold:.2,skipCollection:true,switchPlayer:i%73===30,
+      });
+      await withSeededMathRandom(137,()=>{
+        for(let i=0;i<2800 && m.state!==FootballState.FULL_TIME;i++) {
+          m.updateCoop(1/30,command(1,i),command(-1,i+4));
+          const runner=m.coop!.runner;
+          if (runner===m.controlled || runner.side!==firstSide || m.controlled.side!==firstSide)
+            throw Error("Co-op control crossed teams or selected the same player");
+        }
+      });
+      expect(m.state).toBe(FootballState.FULL_TIME);
+      expect(m.userSide).toBe(firstSide);
+      expect(m["allowsSubs"](firstSide)).toBe(false);
+      expect(m["allowsSubs"](firstSide==="home"?"away":"home")).toBe(true);
+    } finally {m.dispose();}
+  },30000);
+
   it("local versus completes both halves with the same player seats",async()=>{
     const m=await watchFixture();
     try {
       m.autoplay=false;
       m.clock.duration=12;
-      m.enableVersus({...localDefaults,players:2,firstSide:"away"},
+      m.enableLocal({...localDefaults,players:2,firstSide:"away"},
         {manualSwap:false,userOwnRuns:false,switchMode:"nearest",autoSubs:true});
       m.startPlay();
       const kicks=new Set<string>();
@@ -795,7 +911,7 @@ describe("watching a live fixture", () => {
     const m=await watchFixture();
     try {
       m.autoplay=false;
-      m.enableVersus({...localDefaults,players:2,firstSide:"away",secondManual:true,secondSubs:false},
+      m.enableLocal({...localDefaults,players:2,firstSide:"away",secondManual:true,secondSubs:false},
         {manualSwap:true,userOwnRuns:false,switchMode:"nearest",autoSubs:true});
       m.startPlay();
       const idle=new InputIntent(),pass=Object.assign(new InputIntent(),{pass:true,passHold:.25});

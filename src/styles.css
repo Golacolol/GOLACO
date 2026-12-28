@@ -7028,3 +7028,4 @@ table .portrait { width: 36px; height: 36px; margin: 0; }
 }
 .versus-panel button:nth-last-child(2) {background:#ffb767}
 .versus-panel button:last-child {background:#dae7eb}
+.settings-section:has(#local-count option[value="coop"]:checked) .versus-only { display:none; }

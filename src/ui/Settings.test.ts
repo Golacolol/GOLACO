@@ -243,3 +243,18 @@ it("round trips local Versus without changing the simulator side",()=>{
   expect(pick("side").value).toBe("away");
   expect(pick("devices").value).toBe("shared");
 });
+
+it("saves co-op on the away team and clears it when returning to Versus or solo",()=>{
+  const menu=new SettingsMenu(document.createElement("div"));
+  menu.render(DEFAULT_SETTINGS,[],{section:"player"});
+  const select=(id:string)=>menu.root.querySelector<HTMLSelectElement>("#local-"+id)!;
+  select("count").value="coop";
+  select("side").value="away";
+  expect(menu.read().local).toMatchObject({players:2,coop:true,firstSide:"away"});
+  menu.render({...DEFAULT_SETTINGS,...menu.read()},[],{section:"player"});
+  expect(select("count").value).toBe("coop");
+  select("count").value="2";
+  expect(menu.read().local).toMatchObject({players:2,coop:false});
+  select("count").value="1";
+  expect(menu.read().local).toMatchObject({players:1,coop:false});
+});

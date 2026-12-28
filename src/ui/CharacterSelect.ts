@@ -644,6 +644,7 @@ export class CharacterSelect {
    * Game rebuilds the away draft when `onOppositionChange` fires.
    */
   quickMatch = false;
+  localCoop=false;
   localFirst?: FormationSide;
   localKits: Record<FormationSide,KitChoice> = {home:"auto",away:"auto"};
   oppositionOptions: { id: string; label: string }[] = [];
@@ -914,6 +915,7 @@ export class CharacterSelect {
       userMatchTeam?: TeamRecord | null;
       quickMatch?: boolean;
       localFirst?: FormationSide;
+      localCoop?: boolean;
       oppositionOptions?: { id: string; label: string }[];
       oppositionTeamId?: string;
     },
@@ -928,6 +930,7 @@ export class CharacterSelect {
     this.kitChoice = options?.kitChoice ?? "auto";
     this.quickMatch = !!options?.quickMatch;
     this.localFirst=options?.localFirst;
+    this.localCoop=!!this.localFirst && !!options?.localCoop;
     if (this.localFirst) this.localKits={home:this.kitChoice,away:"auto"};
     this.oppositionOptions = options?.oppositionOptions ? [...options.oppositionOptions] : [];
     this.oppositionTeamId = options?.oppositionTeamId ?? sides.away.team?.id ?? "";
@@ -974,6 +977,12 @@ export class CharacterSelect {
     }
     if (this.formationSide === "away") this.applySideDraft(away);
     else if (this.sideDrafts.home) this.applySideDraft(this.sideDrafts.home);
+  }
+
+  private seatLabel(side:FormationSide) {
+    if (!this.localFirst) return "";
+    if (this.localCoop) return side===this.localFirst ? "P1+2 " : "CPU ";
+    return side===this.localFirst ? "P1 " : "P2 ";
   }
 
   canSwitchFormationSide(): boolean {
@@ -2154,8 +2163,8 @@ export class CharacterSelect {
             <button type="button" class="formation-chip miteam-chip on" data-char="mode-miteam" aria-pressed="true"${titleAttr("MiTeam name, emblem, and colours")}>MITEAM</button>
             ${
               this.canSwitchFormationSide()
-                ? `<button type="button" class="formation-chip form-side-chip ${this.formationSide === "home" ? "on" : ""}" data-char="form-side" data-side="home" aria-pressed="${this.formationSide === "home" ? "true" : "false"}">${this.localFirst ? (this.localFirst==="home" ? "P1 " : "P2 ") : ""}HOME</button>
-            <button type="button" class="formation-chip form-side-chip ${this.formationSide === "away" ? "on" : ""}" data-char="form-side" data-side="away" aria-pressed="${this.formationSide === "away" ? "true" : "false"}">${this.localFirst ? (this.localFirst==="away" ? "P1 " : "P2 ") : ""}AWAY</button>`
+                ? `<button type="button" class="formation-chip form-side-chip ${this.formationSide === "home" ? "on" : ""}" data-char="form-side" data-side="home" aria-pressed="${this.formationSide === "home" ? "true" : "false"}">${this.seatLabel("home")}HOME</button>
+            <button type="button" class="formation-chip form-side-chip ${this.formationSide === "away" ? "on" : ""}" data-char="form-side" data-side="away" aria-pressed="${this.formationSide === "away" ? "true" : "false"}">${this.seatLabel("away")}AWAY</button>`
                 : ""
             }
           </div>
@@ -2471,8 +2480,8 @@ export class CharacterSelect {
             }
             ${
               this.canSwitchFormationSide()
-                ? `<button type="button" class="formation-chip form-side-chip ${this.formationSide === "home" ? "on" : ""}" data-char="form-side" data-side="home" aria-pressed="${this.formationSide === "home" ? "true" : "false"}">${this.localFirst ? (this.localFirst==="home" ? "P1 " : "P2 ") : ""}HOME</button>
-            <button type="button" class="formation-chip form-side-chip ${this.formationSide === "away" ? "on" : ""}" data-char="form-side" data-side="away" aria-pressed="${this.formationSide === "away" ? "true" : "false"}">${this.localFirst ? (this.localFirst==="away" ? "P1 " : "P2 ") : ""}AWAY</button>`
+                ? `<button type="button" class="formation-chip form-side-chip ${this.formationSide === "home" ? "on" : ""}" data-char="form-side" data-side="home" aria-pressed="${this.formationSide === "home" ? "true" : "false"}">${this.seatLabel("home")}HOME</button>
+            <button type="button" class="formation-chip form-side-chip ${this.formationSide === "away" ? "on" : ""}" data-char="form-side" data-side="away" aria-pressed="${this.formationSide === "away" ? "true" : "false"}">${this.seatLabel("away")}AWAY</button>`
                 : ""
             }
             ${this.quickMatch && this.formationSide === "away" ? oppositionPicker : ""}
@@ -2935,7 +2944,7 @@ export class CharacterSelect {
       </div>
     `;
     }
-    const startLabel = this.localFirst ? "START 2P" : mode === "PLAYER" ? "START AS PLAYER" : "START AS TEAM";
+    const startLabel = this.localFirst ? (this.localCoop ? "START CO-OP" : "START 2P") : mode === "PLAYER" ? "START AS PLAYER" : "START AS TEAM";
     return `
       <div class="char-modes">
         <button type="button" data-char="mode-player" class="${mode === "PLAYER" ? "on" : ""}">PLAYER SELECT</button>

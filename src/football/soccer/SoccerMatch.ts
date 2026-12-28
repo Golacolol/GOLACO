@@ -48,7 +48,8 @@ export class SoccerMatch {
   get homeScore(){return this.engine.score.home;}
   get awayScore(){return this.engine.score.away;}
   get goals(){return this.engine.goals;}
-  get firstSide(){return this.engine.versus ? this.engine.user : undefined;}
+  get coop(){return this.engine.coop;}
+  get firstSide(){return this.engine.versus || this.coop ? this.engine.user : undefined;}
   get secondControlled(){return this.engine.secondControlled;}
   get controlled(){return this.engine.selected;}
   get possessing(){return this.engine.owner;}
@@ -61,7 +62,7 @@ export class SoccerMatch {
   private finish = document.createElement("div");
 
   constructor(scene:THREE.Scene, ui:HTMLElement, db:GameDatabase, fixture:FixtureRecord,
-    settings:SavedSettings, user:Side, simulation:boolean, lineups=new Map<string,SoccerLineup>(), choice:KitChoice="auto", pair?:{homeChoice:KitChoice;awayChoice:KitChoice}) {
+    settings:SavedSettings, user:Side, simulation:boolean, lineups=new Map<string,SoccerLineup>(), choice:KitChoice="auto", pair?:{homeChoice:KitChoice;awayChoice:KitChoice},coop=false) {
     const home=db.getTeam(fixture.homeTeamId), away=db.getTeam(fixture.awayTeamId);
     const kits=resolveMatchKits(home,away,pair ?? (user==="home"?{homeChoice:choice}:{awayChoice:choice}));
     const lineup=(side:Side)=>{
@@ -73,7 +74,7 @@ export class SoccerMatch {
     };
     this.teams={home:lineup("home"),away:lineup("away")};
     this.engine=new SoccerEngine({home:this.teams.home.players,away:this.teams.away.players},user,
-      fixture.durationSeconds,simulation,settings.matchLevel,fixture.venueId,!!pair);
+      fixture.durationSeconds,simulation,settings.matchLevel,fixture.venueId,!!pair && !coop,coop);
     this.kickOffTime=fixture.time || "15:00";
     this.clock={duration:fixture.durationSeconds, display:()=>{
       const e=this.engine;
@@ -183,8 +184,8 @@ export class SoccerMatch {
     for (const p of e.players) {
       updatePlayerAnimation(p,dt,this.time);
       updateFigureDetail(p.mesh!,localCamera);
-      setControlledMarker(p,(p===e.selected || p===e.secondControlled) && !e.control.automatic,
-        e.versus ? (p.side===e.user ? 0x41e6ff : 0xffb648) : 0xffeb55);
+      setControlledMarker(p,(p===e.selected || p===e.secondControlled || (p===e.coop?.runner && !e.duel)) && !e.control.automatic,
+        e.coop ? (e.coop.seat(p)==="P1"?0x41e6ff:0xffb648) : e.versus ? (p.side===e.user ? 0x41e6ff : 0xffb648) : 0xffeb55);
     }
     b.syncMesh(dt);
     this.shadows.update(e.players,b);

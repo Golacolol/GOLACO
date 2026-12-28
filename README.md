@@ -4,6 +4,10 @@ Browser-based Three.js football game. Play at [golaco.lol](https://golaco.lol).
 
 Player names and ratings are gameplay data, not official licensed likenesses or ratings.
 
+## Local multiplayer
+
+In **Player Settings**, select **2 Players · Co-op** to share a team against the computer or **2 Players · Versus** to play against each other. Choose a controller layout and open Football or Soccer Quick Match. See [multiplayer controls and online development plan](MULTIPLAYER.md).
+
 ## Run (dev server)
 
 ```bash

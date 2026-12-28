@@ -608,6 +608,12 @@ describe("character select", () => {
     expect(view.root.textContent).toContain("P2 HOME");
     expect(view.root.textContent).toContain("P1 AWAY");
     expect(view.root.textContent).toContain("START 2P");
+    view.setDualFormationSides({home:side("HOM"),away:side("AWY")},"home",
+      {quickMatch:true,localFirst:"away",localCoop:true});
+    view.render();
+    expect(view.root.textContent).toContain("CPU HOME");
+    expect(view.root.textContent).toContain("P1+2 AWAY");
+    expect(view.root.textContent).toContain("START CO-OP");
   });
 
   it("Quick Match shows an AWAY opposition dropdown", () => {

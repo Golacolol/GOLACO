@@ -12,6 +12,7 @@ export const layouts = {
 export type Layout = keyof typeof layouts;
 export interface LocalOptions {
   players: 1 | 2;
+  coop: boolean;
   devices: Layout;
   firstSide: Side;
   secondManual: boolean;
@@ -20,11 +21,12 @@ export interface LocalOptions {
   secondSwitch: "nearest" | "position" | "role";
 }
 export const localDefaults: LocalOptions = {
-  players:1, devices:"mixed", firstSide:"home", secondManual:false, secondRuns:false,
+  players:1, coop:false, devices:"mixed", firstSide:"home", secondManual:false, secondRuns:false,
   secondSubs:true, secondSwitch:"nearest",
 };
 export function normalizeLocal(raw?: Partial<LocalOptions>): LocalOptions {
   return {
+    coop:raw?.players===2 && raw.coop===true,
     players:raw?.players===2 ? 2 : 1,
     devices:raw?.devices && Object.hasOwn(layouts,raw.devices) ? raw.devices : "mixed",
     firstSide:raw?.firstSide==="away" ? "away" : "home",

@@ -31,3 +31,20 @@ it("waits for both sides, freezes on controller loss and requires fresh readines
   } finally {game["endLocal"]();vi.unstubAllGlobals();}
   expect(ui.childElementCount).toBe(0);
 });
+
+it("co-op shows both players on the chosen side and waits for both confirmations",()=>{
+  const ui=document.createElement("div");
+  const local=new LocalPlayers({...localDefaults,players:2,coop:true,devices:"shared",firstSide:"away"},DEFAULT_KEY_BINDINGS);
+  const game:Game=Object.assign(Object.create(Game.prototype),{ui,local,ready:[false,false]});
+  const gate=()=>game["localGate"](1/60,false);
+  try {
+    expect(gate()).toBe(true);
+    expect(ui.textContent).toContain("LOCAL CO-OP");
+    expect(ui.textContent).toContain("P1 · AWAY");
+    expect(ui.textContent).toContain("P2 · AWAY");
+    ui.querySelector("button")!.click();
+    expect(gate()).toBe(true);
+    ui.querySelectorAll("button")[1].click();
+    expect(gate()).toBe(false);
+  } finally {game["endLocal"]();}
+});

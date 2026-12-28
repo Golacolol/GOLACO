@@ -292,17 +292,17 @@ export class SettingsMenu {
         <section class="settings-section">
           <h3>Player Settings</h3>
           <label>Quick Match · Football & Soccer
-            <select id="local-count"><option value="1">1 Player</option><option value="2" ${settings.local.players===2?"selected":""}>2 Players · Versus</option></select>
+            <select id="local-count"><option value="1">1 Player</option><option value="2" ${settings.local.players===2 && !settings.local.coop?"selected":""}>2 Players · Versus</option><option value="coop" ${settings.local.coop?"selected":""}>2 Players · Co-op</option></select>
           </label>
           <div class="local-options">
             <label>Controllers<select id="local-devices">${Object.entries(layouts).map(([key,label])=>`<option value="${key}" ${settings.local.devices===key?"selected":""}>${label}</option>`).join("")}</select></label>
-            <label>Player 1<select id="local-side"><option value="home">Home · P2 Away</option><option value="away" ${settings.local.firstSide==="away"?"selected":""}>Away · P2 Home</option></select></label>
-            <p class="hint">Choose both teams in Quick Match. Each side has its own formation and kit. Controller changes take effect next match.</p>
+            <label>Team<select id="local-side"><option value="home">Home</option><option value="away" ${settings.local.firstSide==="away"?"selected":""}>Away</option></select></label>
+            <p class="hint">Versus puts P2 on the opposite team. Co-op puts both players on the chosen team against the computer. Changes apply next match.</p>
             <p class="hint local-keys">${sharedHelp}</p>
             <h3>Player 2 · Football</h3>
             <label class="check"><input type="checkbox" id="local-manual" ${settings.local.secondManual?"checked":""}> Manual Swap</label>
             <label class="check"><input type="checkbox" id="local-runs" ${settings.local.secondRuns?"checked":""}> User Own Runs</label>
-            <label class="check"><input type="checkbox" id="local-subs" ${settings.local.secondSubs?"checked":""}> Auto Subs</label>
+            <label class="check versus-only"><input type="checkbox" id="local-subs" ${settings.local.secondSubs?"checked":""}> Auto Subs</label>
             <label>Switching<select id="local-switch">${["nearest","position","role"].map(k=>`<option value="${k}" ${settings.local.secondSwitch===k?"selected":""}>${k}</option>`).join("")}</select></label>
             <h3>Player 1 · Football</h3>
           </div>
@@ -711,7 +711,7 @@ export class SettingsMenu {
     if (mirror) out.mirrorTouchControls = mirror.checked;
     const count = root.querySelector<HTMLSelectElement>("#local-count");
     if (count) out.local = normalizeLocal({
-      players:count.value==="2" ? 2 : 1,
+      players:count.value==="1" ? 1 : 2, coop:count.value==="coop",
       devices:root.querySelector<HTMLSelectElement>("#local-devices")!.value as Layout,
       firstSide:root.querySelector<HTMLSelectElement>("#local-side")!.value==="away"?"away":"home",
       secondManual:root.querySelector<HTMLInputElement>("#local-manual")!.checked,

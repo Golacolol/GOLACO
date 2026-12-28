@@ -756,7 +756,7 @@ export class Game {
       this.localPanel=undefined;
       return false;
     }
-    const {firstSide,devices}=local.options;
+    const {firstSide,devices,coop}=local.options;
     const panel=this.localPanel ??= document.createElement("div");
     const key=[full,missing,...this.ready].join("-");
     if (panel.dataset.state!==key) {
@@ -764,13 +764,14 @@ export class Game {
       panel.dataset.state=key;
       panel.classList.toggle("finished",full);
       panel.innerHTML=full ? '<button data-replay>Rematch</button>' :
-        '<strong>LOCAL VERSUS · '+layouts[devices]+'</strong>'+
+         '<strong>LOCAL '+(coop?'CO-OP':'VERSUS')+' · '+layouts[devices]+'</strong>'+
         (missing ? '<p>Connect '+missing+' gamepad'+(missing===1?'':'s')+' and press a button to join.</p>' :
+        (coop ? '<p>Quick Forward passes to your partner in open play. Use RB, Loft or Long on touch, or '+(devices==="shared" ? 'K for P1 and 9 for P2' : 'your Quick Forward key')+'.</p>' : '')+
         (devices==="shared" ? '<p>'+sharedHelp+'</p>' : '')+
         '<p>Press pass or tap to get ready</p>');
       if (!missing && !full) this.ready.forEach((ready,i)=>{
         const button=document.createElement("button");
-        button.textContent='P'+(i+1)+' · '+(i?opposite(firstSide):firstSide).toUpperCase()+(ready?' ✓':' · Ready');
+        button.textContent='P'+(i+1)+' · '+(i && !coop?opposite(firstSide):firstSide).toUpperCase()+(ready?' ✓':' · Ready');
         button.onclick=()=>{this.ready[i]=true;};
         panel.append(button);
       });
@@ -1116,7 +1117,7 @@ export class Game {
     this.soccer = new SoccerMatch(this.scene,this.ui,this.db,
       {...fixture,durationSeconds:clampMatchDuration(saved.matchDuration)},saved,
       this.local?.options.firstSide ?? this.userSideFor(fixture),simulation,this.soccerLineups,
-      simulation ? "auto" : this.chars.kitChoice,this.localKits);
+      simulation ? "auto" : this.chars.kitChoice,this.localKits,this.local?.options.coop);
     this.soccer.engine.onSound = (event,side) => {
       if (event==="goal") this.audio.goal(side==="home"?"HOME":"AWAY");
       else if (event==="save") this.audio.crowdReaction("applause");
@@ -1845,6 +1846,7 @@ export class Game {
           kitChoice: this.save.data.settings.menuKitChoice === "away" ? "away" : "home",
           userMatchTeam: team,
           quickMatch,
+          localCoop:this.save.data.settings.local.coop,
           localFirst:quickMatch && this.save.data.settings.local.players===2 &&
             ["REAL","ARCADE"].includes(this.save.data.settings.gameplayMode) ? this.save.data.settings.local.firstSide : undefined,
           oppositionOptions: oppOpts,
@@ -2115,7 +2117,7 @@ export class Game {
       },
       this.events,
     );
-    if (this.local) this.match.enableVersus(this.local.options,{
+    if (this.local) this.match.enableLocal(this.local.options,{
       manualSwap:!!saved.manualSwap,userOwnRuns:!!saved.userOwnRuns,autoSubs:saved.autoSubs!==false,
       switchMode:saved.switchMode ?? "nearest",
     });
@@ -2683,13 +2685,13 @@ export class Game {
       !!live && (live.state === FootballState.KICK_OFF ? live.kickoffSide :
         live.restartSide ?? live.ball.lastTouchSide) !== (live.firstSide ?? live.userSide),
       !!live && !live.autoplay, !touchControls, touchControls || this.touchDevice,
-      live?.state === FootballState.PLAYING && !live.autoplay && live.possessing === live.controlled &&
+      live?.state === FootballState.PLAYING && !live.autoplay && live.possessing === live.controlled && !live.coop?.p2Leads &&
         !live.controlled.isGK && !live.controlled.sliding && !live.controlled.slideRecoverTimer ? live.controlled : null);
     const pair=this.local?.poll(dt,this.touch,!!live?.canSkipCollection);
     const intent = pair?.p1 ?? this.input.update(dt, this.touch, !!this.match?.canSkipCollection &&
       (this.appState === AppState.MATCH || this.appState === AppState.ATTRACT));
     if (pair && this.local) {
-      if (pair.p1.pause || pair.p2.pause) this.pauseSide=pair.p2.pause ? opposite(this.local.options.firstSide) : this.local.options.firstSide;
+      if (pair.p1.pause || pair.p2.pause) this.pauseSide=pair.p2.pause && !this.local.options.coop ? opposite(this.local.options.firstSide) : this.local.options.firstSide;
       intent.pause ||= pair.p2.pause;
       if (!live && !soccer) {
         intent.moveZ ||= pair.p2.moveZ;
@@ -2817,7 +2819,8 @@ export class Game {
       }
       if (intent.anyGameplay) void this.audio.retryStadiumIfNeeded();
       const previous = this.match.state;
-      if (pair) this.match.updateVersus(dt,pair.home,pair.away);
+      if (pair && this.local?.options.coop) this.match.updateCoop(dt,pair.p1,pair.p2);
+      else if (pair) this.match.updateVersus(dt,pair.home,pair.away);
       else this.match.update(dt, intent);
       this.presentation.afterUpdate(this.match, previous, dt);
       if (this.presentation.active) {

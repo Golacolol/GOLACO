@@ -1,3 +1,4 @@
+import { CoopPair } from "../controls/CoopPair";
 import { clamp } from "../../core/math";
 import type { InputIntent } from "../controls/InputIntent";
 import type { GoalEvent } from "../GoalEvent";
@@ -35,6 +36,7 @@ export class SoccerEngine {
   owner: Player | null = null;
   selected: Player;
   secondControlled?: Player;
+  readonly coop?: CoopPair;
   private secondBurst = 0;
   side: Side = "home";
   lastGoal = false;
@@ -60,7 +62,8 @@ export class SoccerEngine {
   onSound?: (event:"kick"|"goal"|"whistle"|"save",side:Side)=>void;
 
   constructor(readonly teams: Record<Side,Player[]>, readonly user: Side,
-    readonly duration: number, simulation: boolean, level: MatchLevel, private readonly venueId = "", readonly versus = false) {
+    readonly duration: number, simulation: boolean, level: MatchLevel, private readonly venueId = "", readonly versus = false, coop = false) {
+    if (coop && !simulation) this.coop=new CoopPair();
     this.players = [...teams.home,...teams.away];
     this.control = new SimulationControl(simulation);
     this.selected = teams[user][6];
@@ -80,6 +83,7 @@ export class SoccerEngine {
         p.hasBall=true;
         this.ball.ownerId=this.ball.lastTouchId=p.id;
       }
+      if (this.coop && prev===this.coop.runner) this.coop.runner=p;
       if (prev===this.secondControlled) this.secondControlled=p;
       if (prev===this.selected) this.selected=p;
       if (prev===this.receiver) this.receiver=p;
@@ -87,6 +91,7 @@ export class SoccerEngine {
       if (prev===this.keeper) this.keeper=p;
     });
     this.teams[side]=next;
+    this.coop?.sync(this.selected,this.teams[this.user]);
     this.players.splice(side==="home"?0:7,7,...next);
   }
 
@@ -126,6 +131,7 @@ export class SoccerEngine {
     });
     this.selected = this.teams[this.user][6];
     if (this.versus) this.secondControlled=this.teams[other(this.user)][6];
+    if (this.coop) { this.coop.p2Leads=false; this.coop.runner=this.teams[this.user][5]; }
     this.secondBurst=0;
     this.take(this.teams[side][6]);
     this.ball.reset(0,0);
@@ -149,6 +155,7 @@ export class SoccerEngine {
     this.destination = undefined;
     if (p.side===this.user) this.selected = p;
     else if (this.versus) this.secondControlled=p;
+    this.coop?.sync(this.selected,this.teams[this.user]);
   }
 
   startDuel(side:Side, player?:Player) {
@@ -169,6 +176,7 @@ export class SoccerEngine {
     this.ball.reset();
     this.take(this.taker);
     this.selected = side===this.user ? this.taker : this.keeper;
+    this.coop?.sync(this.selected,this.teams[this.user]);
     if (this.versus) this.secondControlled=side===this.user ? this.keeper : this.taker;
     this.onSound?.("whistle",side);
   }
@@ -318,6 +326,7 @@ export class SoccerEngine {
     this.bend = shot && (this.versus || p.side===this.user) && !this.control.automatic ? .52 : 0;
     if (target?.side===this.user) this.selected = target;
     else if (this.versus && target) this.secondControlled=target;
+    this.coop?.sync(this.selected,this.teams[this.user]);
     this.onSound?.("kick",p.side);
   }
 
@@ -346,8 +355,9 @@ export class SoccerEngine {
         this.kick(p,true,Math.max(.14,this.charge),input.independentAim?input.aimY:input.moveZ,undefined,false,input.creativeShot||input.chip);
       } else if (!duel && (input.pass || input.through || input.cross || input.quickPass)) {
         const power=clamp(input.passHold/.85,0,1);
-        const long=input.loftedPass||input.cross||input.quickPass>0;
-        const q=this.outlet(p,input.moveX,input.moveZ,long?"long":input.through?"through":input.quickPass<0?"back":"short",power);
+        const partner=this.coop && input.quickPass===1 && !p.isGK ? this.coop.runner : undefined;
+        const long=input.loftedPass||input.cross||(!partner && input.quickPass>0);
+        const q=partner ?? this.outlet(p,input.moveX,input.moveZ,long?"long":input.through?"through":input.quickPass<0?"back":"short",power);
         if(q) this.kick(p,false,power,0,q,input.through,long);
       }
       return;
@@ -441,9 +451,9 @@ export class SoccerEngine {
     } else this.take(this.teams[other(scoring)][0],true);
   }
 
-  private closest(side:Side,exclude?:Player) {
+  private closest(side:Side,exclude?:Player,reserved?:Player) {
     const b=this.ball;
-    return this.teams[side].slice(1).filter(p=>p!==exclude)
+    return this.teams[side].slice(1).filter(p=>p!==exclude && p!==reserved)
       .sort((a,c)=>a.distTo(b.x,b.z)-c.distTo(b.x,b.z))[0];
   }
 
@@ -484,12 +494,20 @@ export class SoccerEngine {
     this.burst-=dt;
     this.secondBurst-=dt;
     const paired=this.versus && rival;
+    const coop=this.coop;
+    const one=input;
+    const support=coop?.p2Leads ? one : rival;
+    if (coop && rival) {
+      if (coop.p2Leads) input=rival;
+      if (!this.duel) coop.switchRunner(this.teams[this.user],this.selected,b,support!,"nearest");
+    }
     const awayUser=other(this.user);
     if (paired && !this.duel && this.owner?.side!==awayUser && paired.switchPlayer)
       this.secondControlled=this.closest(awayUser,this.secondControlled);
     const auto=this.control.automatic;
     if (!auto && !this.duel && this.owner?.side!==this.user && input.switchPlayer)
-      this.selected=this.closest(this.user,this.selected);
+      this.selected=this.closest(this.user,this.selected,coop?.runner);
+    coop?.sync(this.selected,this.teams[this.user]);
     for (const p of this.players) {
       p.kickTimer=Math.max(0,p.kickTimer-dt);
       p.slideTimer=Math.max(0,p.slideTimer-dt);
@@ -501,24 +519,27 @@ export class SoccerEngine {
     else this.flight(dt,command(this.ball.lastTouchSide ?? this.user));
     if (!this.active) return;
     for (const side of ["home","away"] as const) {
-      const input=command(side);
+      const teamInput=command(side);
       const keeper=this.teams[side][0];
-      if (keeper!==this.owner && (!this.duel || keeper===this.keeper)) this.goalie(keeper,dt,input,!auto && (this.versus || side===this.user));
+      if (keeper!==this.owner && (!this.duel || keeper===this.keeper)) this.goalie(keeper,dt,teamInput,!auto && (this.versus || side===this.user));
       if (!this.active) return;
       if (this.duel) continue;
       const chase = this.closest(side);
-      const pressing = (this.versus || side===this.user) && !auto && input.doublePressHeld;
+      const pressing = (this.versus || side===this.user) && !auto && teamInput.doublePressHeld;
       const second = pressing ? this.closest(side,chase) : null;
       for (const p of this.teams[side]) {
         if (p.isGK || p===this.owner) continue;
-        const manual = !auto && (this.selected===p || this.secondControlled===p);
+        const runner=coop?.runner===p;
+        const input=coop && rival && side===this.user ? (coop.seat(p)==="P2" ? rival : one) : teamInput;
+        const manual = !auto && (this.selected===p || this.secondControlled===p || runner);
+        const secondSeat=coop ? coop.seat(p)==="P2" : side!==this.user;
         const defending = (this.owner?.side ?? this.receiver?.side)!==side;
         const speed = manual ? (input.sprint?12:9) : 9*(this.versus || side===this.user?1:this.difficulty);
-        if (!this.handling && manual && input.tackle && (side===this.user ? this.burst : this.secondBurst)<=0 && defending) {
+        if (!this.handling && manual && input.tackle && (secondSeat ? this.secondBurst : this.burst)<=0 && defending) {
           const d=p.distTo(b.x,b.z)||1;
           p.slideDirX=(b.x-p.x)/d; p.slideDirZ=(b.z-p.z)/d;
           p.slideTimer=p.slideDuration=.35; p.sliding=true;
-          if (side===this.user) this.burst=.95; else this.secondBurst=.95;
+          if (secondSeat) this.secondBurst=.95; else this.burst=.95;
         }
         if (this.handling && defending) {
           if(manual && Math.hypot(input.moveX,input.moveZ)>.12) this.move(p,input.moveX,input.moveZ,speed,dt);
