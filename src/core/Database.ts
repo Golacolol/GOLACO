@@ -1,4 +1,4 @@
-import { refreshedEnglishClub, refreshSavedXI } from "../data/refreshSavedXI";
+import { refreshedLeagueClub, refreshSavedXI } from "../data/refreshSavedXI";
 import { calibrateLeagueOne, restoreUneditedSkills } from "../data/LeagueOneRatings";
 import { shortEraName } from "../data/classicTeams/era";
 import { weatherAllowedAt } from "../football/environment/Environment";
@@ -292,7 +292,7 @@ export class GameDatabase {
       const old = clubs.get(t.id);
       const current = this.teams.get(t.id);
       const merged = old && current ? mergeSavedTeam(old, current, t) : { ...current, ...t };
-      if (current && refreshedEnglishClub(t.id)) merged.defaultFormation = current.defaultFormation;
+      if (current && refreshedLeagueClub(t.id)) merged.defaultFormation = current.defaultFormation;
       // Older classic saves stored plain shirts. Preserve edited kits.
       const kit = t.defaultKit, original = current?.defaultKit;
       if (!old && t.id.startsWith("classic_") && original?.pattern && kit &&
@@ -306,11 +306,13 @@ export class GameDatabase {
       for (const raw of save.data.memberships as TeamMembership[]) {
         if (!raw?.playerId || !raw?.teamId) continue;
         const i = this.memberships.findIndex((m) => m.teamId === raw.teamId && m.playerId === raw.playerId);
-        if (refreshedEnglishClub(raw.teamId)) {
+        if (refreshedLeagueClub(raw.teamId)) {
           // Shirt edits survive a refresh. Do not reintroduce departed players or stale roles.
           if (i >= 0) {
             const current = this.memberships[i];
-            this.memberships[i] = { ...current, ...raw, squadRole: current.squadRole, captain: current.captain };
+            const oldNumber = raw.playerId.endsWith("_" + raw.shirtNumber) && !raw.shirtPrint;
+            this.memberships[i] = { ...current, ...raw, squadRole: current.squadRole, captain: current.captain,
+              shirtNumber: oldNumber ? current.shirtNumber : raw.shirtNumber };
           }
           continue;
         }
@@ -349,7 +351,7 @@ export class GameDatabase {
       }
     }
     for (const [id, tactics] of Object.entries(save.data.teamTactics ?? {})) {
-      if (!refreshedEnglishClub(id) || !tactics?.starters?.length) continue;
+      if (!refreshedLeagueClub(id) || !tactics?.starters?.length) continue;
       refreshSavedXI(tactics, this.getLineup(undefined, id), new Set(this.membershipsForTeam(id).map(m => m.playerId)));
     }
     this.scrubStaleArgyleFansTactics(save);

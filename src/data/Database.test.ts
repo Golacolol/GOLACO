@@ -135,3 +135,22 @@ it("refreshes the old Liverpool XI, preserves custom tactics and reloads team sp
   const custom = await GameDatabase.load(save);
   expect(custom.getLineup(undefined, id).starters).toEqual(starters);
 });
+
+it("keeps a Serie A specialist through a renumbering without restoring a departed teammate", async () => {
+  const save = new SaveManager(true);
+  const teamId = "cagliari_current";
+  const playerId = "player_cagliari_alessandro_deiola_10";
+  save.data.memberships = [
+    { teamId, playerId, shirtNumber: 10, squadRole: "BENCH" },
+    { teamId, playerId: "player_cagliari_simone_scuffet_1", shirtNumber: 1, squadRole: "FIRST_TEAM" },
+  ];
+  save.data.setPiecesByTeam = { [teamId]: { freeKick: playerId } };
+  const db = await GameDatabase.load(save);
+  const squad = db.getSquad(teamId);
+  const taker = squad.find(p => p.player.id === db.setPiecesByTeam[teamId].freeKick)!;
+  expect(taker.shirtNumber).toBe(14);
+  expect(taker.player.primaryPosition).toBe("CM");
+  expect(taker.player.secondaryPositions).toContain("CB");
+  expect(taker.membership.captain).toBe(true);
+  expect(squad.filter(p => p.shirtNumber === 1).map(p => p.player.name)).toEqual(["Elia Caprile"]);
+});

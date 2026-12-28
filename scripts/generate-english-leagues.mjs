@@ -63,11 +63,11 @@ function slugName(full) {
 }
 
 function parseRow(row) {
-  const m = row.trim().match(/^(\d+)(\*)?\s+([A-Z]{2,3})\s+(.+)$/);
+  const m = row.trim().match(/^(\d+)(\*)?\s+([A-Z]{2,3}(?:\/[A-Z]{2,3})*)\s+(.+)$/);
   if (!m) throw new Error(`Bad squad row: ${row}`);
-  const pos = m[3];
-  if (!POS.has(pos)) throw new Error(`Unknown position ${pos} in ${row}`);
-  return { number: Number(m[1]), captain: m[2] === "*", pos, name: m[4].trim() };
+  const [pos, ...secondaryPositions] = m[3].split("/");
+  if (![pos, ...secondaryPositions].every(role => POS.has(role))) throw new Error(`Unknown position in ${row}`);
+  return { number: Number(m[1]), captain: m[2] === "*", pos, secondaryPositions, name: m[4].trim() };
 }
 
 function attrsFor(pos, overall, seed) {
@@ -200,7 +200,7 @@ function gkKit(primary) {
   return { shirt: pick, shorts: "#111111", socks: pick, trim: "#111111", numberColor: "#111111" };
 }
 
-function buildClub(c) {
+function buildClub(c, existingIds) {
   const rows = c.squad.split(";").map(parseRow);
   const numbers = new Set();
   for (const r of rows) {
@@ -243,14 +243,15 @@ function buildClub(c) {
     const overall = Math.max(50, Math.min(93, tier + (starter ? 3 : -2) + (row.number === 9 || row.number === 10 || row.number === 7 ? 4 : 0) + ((hash(row.name) % 5) - 2)));
     // Keep established IDs used by saves and historical match sheets.
     const slug = c.slug === "oxford" && row.name === "Gatlin O'Donkor" ? "gatlin_odonkor" : slugName(row.name);
-    const id = `player_${c.slug}_${slug}_${row.number}`;
+    // Changing shirt number must not orphan an appearance, captain or set-piece preference.
+    const id = existingIds.get(teamId + ":" + row.name) ?? `player_${c.slug}_${slug}_${row.number}`;
     const seed = hash(id);
     players.push({
       id,
       name: row.name,
       displayName: displayName(row.name),
       primaryPosition: row.pos,
-      secondaryPositions: [],
+      secondaryPositions: row.secondaryPositions,
       ...attrsFor(row.pos, overall, seed),
       preferredFoot: seed % 7 === 0 ? "L" : "R",
       heightCm: row.pos === "GK" ? 188 + (seed % 8) : 176 + (seed % 14),
@@ -281,7 +282,8 @@ function saveJson(name, value) {
 
 function main() {
   if (ALL_CLUBS.length < 106) throw new Error(`Expected 107 generated clubs, got ${ALL_CLUBS.length}`);
-  const built = (process.argv.includes("--english") ? CLUBS : ALL_CLUBS).map(buildClub);
+  const selected = process.argv.includes("--english") ? CLUBS :
+    process.argv.includes("--european") ? EUROPEAN_CLUBS : ALL_CLUBS;
   const teams = loadJson("teams.json");
   const players = loadJson("players.json");
   const memberships = loadJson("teamMemberships.json");
@@ -296,6 +298,9 @@ function main() {
 
   const existingTeamIds = new Set(teams.map((t) => t.id));
   const byPlayer = new Map(players.map(p => [p.id, p]));
+  const existingIds = new Map(memberships.filter(m => !m.to).map(m =>
+    [m.teamId + ":" + byPlayer.get(m.playerId)?.name, m.playerId]));
+  const built = selected.map(club => buildClub(club, existingIds));
   const existingStadIds = new Set(stadiums.map((s) => s.id));
   const existingLineupTeams = new Set(lineups.map((l) => l.teamId));
 
@@ -317,11 +322,14 @@ function main() {
       if (!existing) {
         players.push(p);
         byPlayer.set(p.id, p);
-      } else if (["PREMIER_LEAGUE", "CHAMPIONSHIP", "LEAGUE_ONE"].includes(b.team.league)) {
+      } else {
         // Keep edited physical details and artwork when correcting imported roles.
         if (existing.primaryPosition !== p.primaryPosition) {
           const { appearance, heightCm, preferredFoot, ...football } = p;
           Object.assign(existing, football);
+        }
+        if (b.team.league === "LA_LIGA" || b.team.league === "SERIE_A") {
+          existing.secondaryPositions = p.secondaryPositions;
         }
         existing.name = p.name;
         existing.displayName = p.displayName;

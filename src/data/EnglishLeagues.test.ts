@@ -40,10 +40,10 @@ describe("English league database", () => {
     }
   });
 
-  it("keeps deep English squads and maps every starter to a real slot", () => {
-    const english = teams.filter(t => ["PREMIER_LEAGUE", "CHAMPIONSHIP", "LEAGUE_ONE"].includes(t.league ?? ""));
-    expect(english).toHaveLength(68);
-    for (const team of english) {
+  it("keeps deep squads across all five leagues and maps every starter to a real slot", () => {
+    const leagueTeams = teams.filter(t => t.teamType === "CURRENT_TEAM" && t.league);
+    expect(leagueTeams).toHaveLength(108);
+    for (const team of leagueTeams) {
       const squad = memberships.filter(m => m.teamId === team.id && !m.to);
       expect(squad.length, team.id).toBeGreaterThanOrEqual(22);
       const lineup = lineups.find(l => l.teamId === team.id)!;
@@ -54,6 +54,13 @@ describe("English league database", () => {
       const roster = squad.map(m => players.find(p => p.id === m.playerId)!);
       expect(roster.filter(p => p.primaryPosition === "GK").length, team.id).toBeGreaterThanOrEqual(2);
       for (const p of roster) expect(p.name).not.toMatch(/\[\[|\{\{|Unknown/);
+      if (team.league === "LA_LIGA" || team.league === "SERIE_A") {
+        expect(roster.length, team.id).toBeGreaterThanOrEqual(25);
+        expect(roster[11].primaryPosition).toBe("GK");
+        expect(roster.slice(0, 11).map(p => p.id)).toEqual(lineup.starters.map(s => s.playerId));
+        expect(squad.filter(m => m.captain)).toHaveLength(1);
+        expect(new Set(roster.map(p => p.name)).size).toBe(roster.length);
+      }
       if (team.id === "liverpool_current") {
         expect(lineup.formation).toBe("4-2-3-1");
         expect(lineup.starters.find(x => x.slot === "LCB")?.playerId).toContain("van_dijk");

@@ -3579,7 +3579,7 @@
         "slot": "GK"
       },
       {
-        "playerId": "player_athletic_oscar_de_marcos_18",
+        "playerId": "player_athletic_hugo_rincon_15",
         "slot": "RB"
       },
       {
@@ -3587,7 +3587,7 @@
         "slot": "RCB"
       },
       {
-        "playerId": "player_athletic_aitor_paredes_4",
+        "playerId": "player_athletic_aymeric_laporte_14",
         "slot": "LCB"
       },
       {
@@ -3599,11 +3599,11 @@
         "slot": "RDM"
       },
       {
-        "playerId": "player_athletic_benat_prados_24",
+        "playerId": "player_athletic_benat_gerenabarrena_24",
         "slot": "LDM"
       },
       {
-        "playerId": "player_athletic_alex_berenguer_7",
+        "playerId": "player_athletic_robert_navarro_23",
         "slot": "RAM"
       },
       {
@@ -3615,7 +3615,7 @@
         "slot": "LAM"
       },
       {
-        "playerId": "player_athletic_gorka_guruzeta_9",
+        "playerId": "player_athletic_inaki_williams_11",
         "slot": "ST"
       }
     ]
@@ -3623,204 +3623,204 @@
   {
     "id": "osasuna_xi",
     "teamId": "osasuna_current",
-    "formation": "4-3-3",
+    "formation": "4-2-3-1",
     "starters": [
       {
         "playerId": "player_osasuna_sergio_herrera_1",
         "slot": "GK"
       },
       {
-        "playerId": "player_osasuna_nacho_vidal_2",
+        "playerId": "player_osasuna_valentin_rosier_19",
         "slot": "RB"
       },
       {
-        "playerId": "player_osasuna_david_garcia_5",
+        "playerId": "player_osasuna_catena_24",
         "slot": "RCB"
       },
       {
-        "playerId": "player_osasuna_catena_24",
+        "playerId": "player_osasuna_flavien_boyomo_22",
         "slot": "LCB"
       },
       {
-        "playerId": "player_osasuna_juan_cruz_3",
+        "playerId": "player_osasuna_diego_rico_15",
         "slot": "LB"
       },
       {
-        "playerId": "player_osasuna_lucas_torro_6",
-        "slot": "RCM"
-      },
-      {
         "playerId": "player_osasuna_jon_moncayola_7",
-        "slot": "CM"
+        "slot": "RDM"
       },
       {
-        "playerId": "player_osasuna_aimar_oroz_10",
-        "slot": "LCM"
+        "playerId": "player_osasuna_moi_gomez_12",
+        "slot": "LDM"
       },
       {
         "playerId": "player_osasuna_ruben_garcia_11",
-        "slot": "RW"
+        "slot": "RAM"
+      },
+      {
+        "playerId": "player_osasuna_aimar_oroz_10",
+        "slot": "CAM"
+      },
+      {
+        "playerId": "player_osasuna_raul_moro_18",
+        "slot": "LAM"
       },
       {
         "playerId": "player_osasuna_ante_budimir_9",
         "slot": "ST"
-      },
-      {
-        "playerId": "player_osasuna_moi_gomez_12",
-        "slot": "LW"
       }
     ]
   },
   {
     "id": "atletico_xi",
     "teamId": "atletico_current",
-    "formation": "4-4-2",
+    "formation": "4-3-3",
     "starters": [
       {
         "playerId": "player_atletico_jan_oblak_13",
         "slot": "GK"
       },
       {
-        "playerId": "player_atletico_nahuel_molina_16",
+        "playerId": "player_atletico_marcos_llorente_14",
         "slot": "RB"
       },
       {
-        "playerId": "player_atletico_jose_maria_gimenez_2",
+        "playerId": "player_atletico_cristian_romero_21",
         "slot": "RCB"
       },
       {
-        "playerId": "player_atletico_stefan_savic_15",
+        "playerId": "player_atletico_david_hancko_17",
         "slot": "LCB"
       },
       {
-        "playerId": "player_atletico_cesar_azpilicueta_3",
+        "playerId": "player_atletico_alejandro_grimaldo_22",
         "slot": "LB"
       },
       {
-        "playerId": "player_atletico_marcos_llorente_14",
-        "slot": "RM"
-      },
-      {
-        "playerId": "player_atletico_koke_6",
+        "playerId": "player_atletico_pablo_barrios_8",
         "slot": "RCM"
       },
       {
-        "playerId": "player_atletico_rodrigo_de_paul_5",
+        "playerId": "player_atletico_koke_6",
+        "slot": "CM"
+      },
+      {
+        "playerId": "player_atletico_johnny_cardoso_5",
         "slot": "LCM"
       },
       {
-        "playerId": "player_atletico_samuel_lino_22",
-        "slot": "LM"
+        "playerId": "player_atletico_giuliano_simeone_20",
+        "slot": "RW"
       },
       {
-        "playerId": "player_atletico_antoine_griezmann_7",
-        "slot": "RST"
+        "playerId": "player_atletico_lee_kang_in_7",
+        "slot": "ST"
       },
       {
-        "playerId": "player_atletico_julian_alvarez_19",
-        "slot": "LST"
+        "playerId": "player_atletico_arnau_ortiz_16",
+        "slot": "LW"
       }
     ]
   },
   {
     "id": "alaves_xi",
     "teamId": "alaves_current",
-    "formation": "4-2-3-1",
+    "formation": "3-5-2",
     "starters": [
       {
-        "playerId": "player_alaves_antonio_sivera_1",
+        "playerId": "player_alaves_adrian_rodriguez_13",
         "slot": "GK"
       },
       {
         "playerId": "player_alaves_nahuel_tenaglia_14",
-        "slot": "RB"
-      },
-      {
-        "playerId": "player_alaves_abdel_abqar_5",
         "slot": "RCB"
       },
       {
-        "playerId": "player_alaves_santiago_mourino_2",
+        "playerId": "player_alaves_ville_koski_16",
+        "slot": "CB"
+      },
+      {
+        "playerId": "player_alaves_jonny_otto_17",
         "slot": "LCB"
       },
       {
-        "playerId": "player_alaves_manu_sanchez_3",
-        "slot": "LB"
+        "playerId": "player_alaves_angel_perez_7",
+        "slot": "RM"
       },
       {
-        "playerId": "player_alaves_ander_guevara_6",
-        "slot": "RDM"
+        "playerId": "player_alaves_pablo_ibanez_19",
+        "slot": "RCM"
       },
       {
         "playerId": "player_alaves_antonio_blanco_8",
-        "slot": "LDM"
+        "slot": "CDM"
       },
       {
-        "playerId": "player_alaves_carlos_vicente_7",
-        "slot": "RAM"
+        "playerId": "player_alaves_denis_suarez_4",
+        "slot": "LCM"
       },
       {
-        "playerId": "player_alaves_joan_jordan_10",
-        "slot": "CAM"
+        "playerId": "player_alaves_abderrahman_rebbach_21",
+        "slot": "LM"
       },
       {
-        "playerId": "player_alaves_carlos_martin_11",
-        "slot": "LAM"
+        "playerId": "player_alaves_toni_martinez_17",
+        "slot": "RST"
       },
       {
-        "playerId": "player_alaves_kike_garcia_15",
-        "slot": "ST"
+        "playerId": "player_alaves_lucas_boye_15",
+        "slot": "LST"
       }
     ]
   },
   {
     "id": "elche_xi",
     "teamId": "elche_current",
-    "formation": "4-2-3-1",
+    "formation": "4-3-3",
     "starters": [
       {
-        "playerId": "player_elche_miguel_san_roman_1",
+        "playerId": "player_elche_matias_dituro_1",
         "slot": "GK"
       },
       {
-        "playerId": "player_elche_mario_gaspar_2",
+        "playerId": "player_elche_buba_sangare_2",
         "slot": "RB"
       },
       {
-        "playerId": "player_elche_pedro_bigas_5",
+        "playerId": "player_elche_victor_chust_23",
         "slot": "RCB"
       },
       {
-        "playerId": "player_elche_diego_gonzalez_4",
+        "playerId": "player_elche_pedro_bigas_5",
         "slot": "LCB"
       },
       {
-        "playerId": "player_elche_jose_salinas_3",
+        "playerId": "player_elche_roy_revivo_3",
         "slot": "LB"
       },
       {
-        "playerId": "player_elche_nicolas_fernandez_mercau_6",
-        "slot": "RDM"
+        "playerId": "player_elche_javi_morcillo_47",
+        "slot": "RCM"
       },
       {
-        "playerId": "player_elche_raul_guti_8",
-        "slot": "LDM"
+        "playerId": "player_elche_marc_aguado_8",
+        "slot": "CM"
       },
       {
-        "playerId": "player_elche_mourad_el_ghezouani_7",
-        "slot": "RAM"
+        "playerId": "player_elche_martim_neto_16",
+        "slot": "LCM"
       },
       {
-        "playerId": "player_elche_oscar_plano_10",
-        "slot": "CAM"
+        "playerId": "player_elche_tete_morente_20",
+        "slot": "RW"
+      },
+      {
+        "playerId": "player_elche_fer_nino_14",
+        "slot": "ST"
       },
       {
         "playerId": "player_elche_german_valera_11",
-        "slot": "LAM"
-      },
-      {
-        "playerId": "player_elche_jose_manuel_copete_9",
-        "slot": "ST"
+        "slot": "LW"
       }
     ]
   },
@@ -3830,7 +3830,7 @@
     "formation": "4-3-3",
     "starters": [
       {
-        "playerId": "player_barcelona_marc_andre_ter_stegen_1",
+        "playerId": "player_barcelona_joan_garcia_1",
         "slot": "GK"
       },
       {
@@ -3838,39 +3838,39 @@
         "slot": "RB"
       },
       {
-        "playerId": "player_barcelona_ronald_araujo_4",
+        "playerId": "player_barcelona_pau_cubarsi_2",
         "slot": "RCB"
       },
       {
-        "playerId": "player_barcelona_inigo_martinez_5",
+        "playerId": "player_barcelona_eric_garcia_24",
         "slot": "LCB"
       },
       {
-        "playerId": "player_barcelona_alejandro_balde_3",
+        "playerId": "player_barcelona_gerard_martin_18",
         "slot": "LB"
       },
       {
-        "playerId": "player_barcelona_marc_casado_17",
+        "playerId": "player_barcelona_fermin_lopez_16",
         "slot": "RCM"
       },
       {
-        "playerId": "player_barcelona_pedri_8",
+        "playerId": "player_barcelona_rodri_16",
         "slot": "CM"
       },
       {
-        "playerId": "player_barcelona_frenkie_de_jong_21",
+        "playerId": "player_barcelona_dani_olmo_20",
         "slot": "LCM"
       },
       {
-        "playerId": "player_barcelona_raphinha_11",
+        "playerId": "player_barcelona_karim_adeyemi_14",
         "slot": "RW"
       },
       {
-        "playerId": "player_barcelona_robert_lewandowski_9",
+        "playerId": "player_barcelona_raphinha_11",
         "slot": "ST"
       },
       {
-        "playerId": "player_barcelona_lamine_yamal_7",
+        "playerId": "player_barcelona_anthony_gordon_17",
         "slot": "LW"
       }
     ]
@@ -3885,43 +3885,43 @@
         "slot": "GK"
       },
       {
-        "playerId": "player_getafe_djene_2",
+        "playerId": "player_getafe_daniel_carvajal_14",
         "slot": "RB"
       },
       {
-        "playerId": "player_getafe_omar_alderete_15",
+        "playerId": "player_getafe_djene_2",
         "slot": "RCB"
       },
       {
-        "playerId": "player_getafe_juan_berrocal_4",
+        "playerId": "player_getafe_zaid_abner_romero_24",
         "slot": "LCB"
       },
       {
-        "playerId": "player_getafe_diego_rico_16",
+        "playerId": "player_getafe_johan_mojica_22",
         "slot": "LB"
       },
       {
-        "playerId": "player_getafe_luis_milla_5",
+        "playerId": "player_getafe_andres_garcia_21",
         "slot": "RM"
       },
       {
-        "playerId": "player_getafe_mauro_arambarri_8",
+        "playerId": "player_getafe_sebastian_boselli_15",
         "slot": "RCM"
       },
       {
-        "playerId": "player_getafe_yellu_santiago_6",
+        "playerId": "player_getafe_nemanja_gudelj_8",
         "slot": "LCM"
       },
       {
-        "playerId": "player_getafe_carles_alena_17",
+        "playerId": "player_getafe_mario_martin_6",
         "slot": "LM"
       },
       {
-        "playerId": "player_getafe_borja_mayoral_9",
+        "playerId": "player_getafe_martin_satriano_10",
         "slot": "RST"
       },
       {
-        "playerId": "player_getafe_bertug_y_ld_r_m_19",
+        "playerId": "player_getafe_ivan_azon_20",
         "slot": "LST"
       }
     ]
@@ -3929,50 +3929,50 @@
   {
     "id": "levante_xi",
     "teamId": "levante_current",
-    "formation": "4-2-3-1",
+    "formation": "4-1-4-1",
     "starters": [
       {
-        "playerId": "player_levante_andres_fernandez_1",
+        "playerId": "player_levante_mathew_ryan_13",
         "slot": "GK"
       },
       {
-        "playerId": "player_levante_andres_garcia_2",
+        "playerId": "player_levante_nacho_perez_29",
         "slot": "RB"
       },
       {
-        "playerId": "player_levante_adrian_de_la_fuente_5",
+        "playerId": "player_levante_aissa_mandi_2",
         "slot": "RCB"
       },
       {
-        "playerId": "player_levante_unai_elgezabal_4",
+        "playerId": "player_levante_adrian_de_la_fuente_5",
         "slot": "LCB"
       },
       {
-        "playerId": "player_levante_manu_sanchez_3",
+        "playerId": "player_levante_marc_santos_33",
         "slot": "LB"
       },
       {
-        "playerId": "player_levante_oriol_rey_6",
-        "slot": "RDM"
-      },
-      {
-        "playerId": "player_levante_pablo_martinez_8",
-        "slot": "LDM"
-      },
-      {
-        "playerId": "player_levante_carlos_alvarez_7",
-        "slot": "RAM"
-      },
-      {
-        "playerId": "player_levante_jose_luis_morales_10",
-        "slot": "CAM"
-      },
-      {
-        "playerId": "player_levante_brugui_11",
-        "slot": "LAM"
+        "playerId": "player_levante_jon_olasagasti_8",
+        "slot": "CDM"
       },
       {
         "playerId": "player_levante_roger_brugue_9",
+        "slot": "RM"
+      },
+      {
+        "playerId": "player_levante_hugo_sotelo_5",
+        "slot": "RCM"
+      },
+      {
+        "playerId": "player_levante_enzo_bardeli_18",
+        "slot": "LCM"
+      },
+      {
+        "playerId": "player_levante_ivan_romero_18",
+        "slot": "LM"
+      },
+      {
+        "playerId": "player_levante_petar_ratkov_10",
         "slot": "ST"
       }
     ]
@@ -3980,101 +3980,101 @@
   {
     "id": "malaga_xi",
     "teamId": "malaga_current",
-    "formation": "4-2-3-1",
+    "formation": "4-4-2",
     "starters": [
       {
         "playerId": "player_malaga_alfonso_herrero_1",
         "slot": "GK"
       },
       {
-        "playerId": "player_malaga_einar_galilea_2",
+        "playerId": "player_malaga_diego_murillo_4",
         "slot": "RB"
       },
       {
-        "playerId": "player_malaga_nelson_monte_5",
+        "playerId": "player_malaga_fernando_calero_20",
         "slot": "RCB"
       },
       {
-        "playerId": "player_malaga_diego_murillo_4",
+        "playerId": "player_malaga_angel_recio_15",
         "slot": "LCB"
       },
       {
-        "playerId": "player_malaga_carlos_dominguez_3",
+        "playerId": "player_malaga_oscar_gonzalez_26",
         "slot": "LB"
       },
       {
-        "playerId": "player_malaga_manu_molina_6",
-        "slot": "RDM"
+        "playerId": "player_malaga_david_larrubia_17",
+        "slot": "RM"
       },
       {
-        "playerId": "player_malaga_juanpe_8",
-        "slot": "LDM"
+        "playerId": "player_malaga_rafa_rodriguez_14",
+        "slot": "RCM"
       },
       {
-        "playerId": "player_malaga_antonito_cordero_7",
-        "slot": "RAM"
+        "playerId": "player_malaga_pablo_martinez_18",
+        "slot": "LCM"
       },
       {
-        "playerId": "player_malaga_dioni_10",
-        "slot": "CAM"
+        "playerId": "player_malaga_joaquin_munoz_11",
+        "slot": "LM"
       },
       {
-        "playerId": "player_malaga_chupete_11",
-        "slot": "LAM"
+        "playerId": "player_malaga_chupe_9",
+        "slot": "RST"
       },
       {
-        "playerId": "player_malaga_haitam_abaida_9",
-        "slot": "ST"
+        "playerId": "player_malaga_adrian_nino_21",
+        "slot": "LST"
       }
     ]
   },
   {
     "id": "celta_xi",
     "teamId": "celta_current",
-    "formation": "4-3-3",
+    "formation": "3-4-3",
     "starters": [
       {
-        "playerId": "player_celta_vicente_guaita_13",
+        "playerId": "player_celta_ionut_radu_13",
         "slot": "GK"
       },
       {
-        "playerId": "player_celta_oscar_mingueza_3",
-        "slot": "RB"
-      },
-      {
-        "playerId": "player_celta_carl_starfelt_2",
+        "playerId": "player_celta_javi_rodriguez_20",
         "slot": "RCB"
       },
       {
-        "playerId": "player_celta_carlos_dominguez_24",
+        "playerId": "player_celta_carl_starfelt_2",
+        "slot": "CB"
+      },
+      {
+        "playerId": "player_celta_yoel_lago_18",
         "slot": "LCB"
       },
       {
-        "playerId": "player_celta_marcos_alonso_20",
-        "slot": "LB"
+        "playerId": "player_celta_javi_rueda_17",
+        "slot": "RM"
       },
       {
-        "playerId": "player_celta_jailson_16",
+        "playerId": "player_celta_hugo_burcio_30",
         "slot": "RCM"
-      },
-      {
-        "playerId": "player_celta_fran_beltran_8",
-        "slot": "CM"
       },
       {
         "playerId": "player_celta_ilaix_moriba_6",
         "slot": "LCM"
       },
       {
-        "playerId": "player_celta_alfon_gonzalez_12",
+        "playerId": "player_celta_sergio_carreira_5",
+        "slot": "LM"
+      },
+      {
+        "playerId": "player_celta_hugo_alvarez_23",
         "slot": "RW"
       },
       {
-        "playerId": "player_celta_iago_aspas_10",
+        "playerId": "player_celta_pablo_duran_11",
         "slot": "ST"
       },
       {
-        "playerId": "player_celta_jonathan_bamba_17",
+        "playerId": "player_celta_angel_arcos_31",
         "slot": "LW"
       }
     ]
@@ -4082,101 +4082,101 @@
   {
     "id": "deportivo_xi",
     "teamId": "deportivo_current",
-    "formation": "4-2-3-1",
+    "formation": "4-4-2",
     "starters": [
       {
-        "playerId": "player_deportivo_german_parreno_1",
+        "playerId": "player_deportivo_leo_roman_13",
         "slot": "GK"
       },
       {
-        "playerId": "player_deportivo_ximo_navarro_2",
+        "playerId": "player_deportivo_adria_altimira_2",
         "slot": "RB"
       },
       {
-        "playerId": "player_deportivo_pablo_vazquez_5",
+        "playerId": "player_deportivo_lucas_noubi_4",
         "slot": "RCB"
       },
       {
-        "playerId": "player_deportivo_pablo_martinez_4",
+        "playerId": "player_deportivo_miguel_loureiro_15",
         "slot": "LCB"
       },
       {
-        "playerId": "player_deportivo_rafel_obrador_3",
+        "playerId": "player_deportivo_giacomo_quagliata_12",
         "slot": "LB"
       },
       {
-        "playerId": "player_deportivo_diego_villares_6",
-        "slot": "RDM"
-      },
-      {
-        "playerId": "player_deportivo_jose_angel_jurado_8",
-        "slot": "LDM"
-      },
-      {
-        "playerId": "player_deportivo_yeremay_hernandez_7",
-        "slot": "RAM"
-      },
-      {
-        "playerId": "player_deportivo_lucas_perez_10",
-        "slot": "CAM"
-      },
-      {
         "playerId": "player_deportivo_david_mella_11",
-        "slot": "LAM"
+        "slot": "RM"
       },
       {
-        "playerId": "player_deportivo_zakaria_eddahchouri_9",
-        "slot": "ST"
+        "playerId": "player_deportivo_mario_soriano_19",
+        "slot": "RCM"
+      },
+      {
+        "playerId": "player_deportivo_lorenzo_amatucci_16",
+        "slot": "LCM"
+      },
+      {
+        "playerId": "player_deportivo_diego_villares_6",
+        "slot": "LM"
+      },
+      {
+        "playerId": "player_deportivo_pierre_emerick_aubameyang_7",
+        "slot": "RST"
+      },
+      {
+        "playerId": "player_deportivo_bil_nsongo_32",
+        "slot": "LST"
       }
     ]
   },
   {
     "id": "espanyol_xi",
     "teamId": "espanyol_current",
-    "formation": "4-2-3-1",
+    "formation": "3-4-2-1",
     "starters": [
       {
-        "playerId": "player_espanyol_joan_garcia_1",
+        "playerId": "player_espanyol_angel_fortuno_13",
         "slot": "GK"
       },
       {
-        "playerId": "player_espanyol_omar_el_hilali_2",
-        "slot": "RB"
-      },
-      {
-        "playerId": "player_espanyol_fernando_calero_5",
+        "playerId": "player_espanyol_clemens_riedel_5",
         "slot": "RCB"
       },
       {
-        "playerId": "player_espanyol_carlos_romero_14",
+        "playerId": "player_espanyol_vanja_drkusic_16",
+        "slot": "CB"
+      },
+      {
+        "playerId": "player_espanyol_quilindschy_hartman_3",
         "slot": "LCB"
       },
       {
-        "playerId": "player_espanyol_brian_olivan_3",
-        "slot": "LB"
-      },
-      {
-        "playerId": "player_espanyol_jose_gragera_6",
-        "slot": "RDM"
+        "playerId": "player_espanyol_omar_el_hilali_2",
+        "slot": "RM"
       },
       {
         "playerId": "player_espanyol_pol_lozano_8",
-        "slot": "LDM"
+        "slot": "RCM"
       },
       {
-        "playerId": "player_espanyol_javi_puado_7",
+        "playerId": "player_espanyol_edu_exposito_17",
+        "slot": "LCM"
+      },
+      {
+        "playerId": "player_espanyol_roger_hinojo_21",
+        "slot": "LM"
+      },
+      {
+        "playerId": "player_espanyol_javi_hernandez_28",
         "slot": "RAM"
       },
       {
-        "playerId": "player_espanyol_alejo_veliz_10",
-        "slot": "CAM"
-      },
-      {
-        "playerId": "player_espanyol_jofre_carreras_11",
+        "playerId": "player_espanyol_bryan_zaragoza_15",
         "slot": "LAM"
       },
       {
-        "playerId": "player_espanyol_walid_cheddira_9",
+        "playerId": "player_espanyol_roberto_fernandez_9",
         "slot": "ST"
       }
     ]
@@ -4184,10 +4184,10 @@
   {
     "id": "rayo_xi",
     "teamId": "rayo_current",
-    "formation": "4-2-3-1",
+    "formation": "4-3-3",
     "starters": [
       {
-        "playerId": "player_rayo_dani_cardenas_1",
+        "playerId": "player_rayo_emil_audero_25",
         "slot": "GK"
       },
       {
@@ -4195,7 +4195,7 @@
         "slot": "RB"
       },
       {
-        "playerId": "player_rayo_florian_lejeune_5",
+        "playerId": "player_rayo_mujaid_sadick_15",
         "slot": "RCB"
       },
       {
@@ -4203,32 +4203,32 @@
         "slot": "LCB"
       },
       {
-        "playerId": "player_rayo_alfonso_espino_3",
+        "playerId": "player_rayo_adria_pedrosa_17",
         "slot": "LB"
       },
       {
+        "playerId": "player_rayo_isi_palazon_7",
+        "slot": "RCM"
+      },
+      {
         "playerId": "player_rayo_oscar_valentin_6",
-        "slot": "RDM"
+        "slot": "CM"
       },
       {
         "playerId": "player_rayo_unai_lopez_17",
-        "slot": "LDM"
+        "slot": "LCM"
       },
       {
-        "playerId": "player_rayo_isi_palazon_7",
-        "slot": "RAM"
+        "playerId": "player_rayo_jorge_de_frutos_19",
+        "slot": "RW"
       },
       {
-        "playerId": "player_rayo_james_rodriguez_10",
-        "slot": "CAM"
+        "playerId": "player_rayo_sergio_camello_18",
+        "slot": "ST"
       },
       {
         "playerId": "player_rayo_alvaro_garcia_11",
-        "slot": "LAM"
-      },
-      {
-        "playerId": "player_rayo_raul_de_tomas_9",
-        "slot": "ST"
+        "slot": "LW"
       }
     ]
   },
@@ -4238,7 +4238,7 @@
     "formation": "4-2-3-1",
     "starters": [
       {
-        "playerId": "player_betis_rui_silva_13",
+        "playerId": "player_betis_alvaro_valles_1",
         "slot": "GK"
       },
       {
@@ -4246,7 +4246,7 @@
         "slot": "RB"
       },
       {
-        "playerId": "player_betis_diego_llorente_3",
+        "playerId": "player_betis_marc_bartra_15",
         "slot": "RCB"
       },
       {
@@ -4254,11 +4254,11 @@
         "slot": "LCB"
       },
       {
-        "playerId": "player_betis_ricardo_rodriguez_12",
+        "playerId": "player_betis_junior_firpo_23",
         "slot": "LB"
       },
       {
-        "playerId": "player_betis_johnny_cardoso_4",
+        "playerId": "player_betis_nelson_deossa_18",
         "slot": "RDM"
       },
       {
@@ -4266,7 +4266,7 @@
         "slot": "LDM"
       },
       {
-        "playerId": "player_betis_abde_ezzalzouli_7",
+        "playerId": "player_betis_aitor_ruibal_24",
         "slot": "RAM"
       },
       {
@@ -4274,11 +4274,11 @@
         "slot": "CAM"
       },
       {
-        "playerId": "player_betis_assane_diao_11",
+        "playerId": "player_betis_abde_ezzalzouli_7",
         "slot": "LAM"
       },
       {
-        "playerId": "player_betis_chimy_avila_9",
+        "playerId": "player_betis_juan_hernandez_9",
         "slot": "ST"
       }
     ]
@@ -4286,18 +4286,18 @@
   {
     "id": "realmadrid_xi",
     "teamId": "realmadrid_current",
-    "formation": "4-3-3",
+    "formation": "4-2-3-1",
     "starters": [
       {
         "playerId": "player_realmadrid_thibaut_courtois_1",
         "slot": "GK"
       },
       {
-        "playerId": "player_realmadrid_dani_carvajal_2",
+        "playerId": "player_realmadrid_federico_valverde_8",
         "slot": "RB"
       },
       {
-        "playerId": "player_realmadrid_eder_militao_3",
+        "playerId": "player_realmadrid_ibrahima_konate_16",
         "slot": "RCB"
       },
       {
@@ -4305,32 +4305,32 @@
         "slot": "LCB"
       },
       {
-        "playerId": "player_realmadrid_david_alaba_4",
+        "playerId": "player_realmadrid_marc_cucurella_17",
         "slot": "LB"
       },
       {
-        "playerId": "player_realmadrid_federico_valverde_8",
-        "slot": "RCM"
+        "playerId": "player_realmadrid_eduardo_camavinga_6",
+        "slot": "RDM"
       },
       {
         "playerId": "player_realmadrid_aurelien_tchouameni_14",
-        "slot": "CM"
+        "slot": "LDM"
+      },
+      {
+        "playerId": "player_realmadrid_arda_guler_17",
+        "slot": "RAM"
       },
       {
         "playerId": "player_realmadrid_jude_bellingham_5",
-        "slot": "LCM"
+        "slot": "CAM"
       },
       {
-        "playerId": "player_realmadrid_rodrygo_11",
-        "slot": "RW"
-      },
-      {
-        "playerId": "player_realmadrid_vinicius_junior_7",
-        "slot": "ST"
+        "playerId": "player_realmadrid_yan_diomande_25",
+        "slot": "LAM"
       },
       {
         "playerId": "player_realmadrid_kylian_mbappe_9",
-        "slot": "LW"
+        "slot": "ST"
       }
     ]
   },
@@ -4340,47 +4340,47 @@
     "formation": "4-2-3-1",
     "starters": [
       {
-        "playerId": "player_racing_jokin_ezkieta_1",
+        "playerId": "player_racing_julen_agirrezabala_13",
         "slot": "GK"
       },
       {
-        "playerId": "player_racing_alvaro_mantilla_2",
+        "playerId": "player_racing_jorge_salinas_17",
         "slot": "RB"
       },
       {
-        "playerId": "player_racing_manu_hernando_5",
+        "playerId": "player_racing_pedro_felipe_22",
         "slot": "RCB"
       },
       {
-        "playerId": "player_racing_inigo_sainz_maza_4",
+        "playerId": "player_racing_facundo_gonzalez_16",
         "slot": "LCB"
       },
       {
-        "playerId": "player_racing_saul_garcia_3",
+        "playerId": "player_racing_jeanuel_belocian_24",
         "slot": "LB"
       },
       {
-        "playerId": "player_racing_inigo_vicente_6",
+        "playerId": "player_racing_ivan_martin_23",
         "slot": "RDM"
       },
       {
-        "playerId": "player_racing_maguette_gueye_8",
+        "playerId": "player_racing_andre_almeida_8",
         "slot": "LDM"
       },
       {
-        "playerId": "player_racing_andres_martin_7",
+        "playerId": "player_racing_iker_luque_19",
         "slot": "RAM"
       },
       {
-        "playerId": "player_racing_lago_junior_10",
+        "playerId": "player_racing_sergio_canales_20",
         "slot": "CAM"
       },
       {
-        "playerId": "player_racing_juan_carlos_arana_11",
+        "playerId": "player_racing_inigo_vicente_6",
         "slot": "LAM"
       },
       {
-        "playerId": "player_racing_peque_fernandez_9",
+        "playerId": "player_racing_yassir_zabiri_21",
         "slot": "ST"
       }
     ]
@@ -4388,51 +4388,51 @@
   {
     "id": "realsociedad_xi",
     "teamId": "realsociedad_current",
-    "formation": "4-3-3",
+    "formation": "4-4-2",
     "starters": [
       {
         "playerId": "player_realsociedad_alex_remiro_1",
         "slot": "GK"
       },
       {
-        "playerId": "player_realsociedad_aritz_elustondo_6",
+        "playerId": "player_realsociedad_hector_fort_22",
         "slot": "RB"
       },
       {
-        "playerId": "player_realsociedad_igor_zubeldia_5",
+        "playerId": "player_realsociedad_jon_martin_6",
         "slot": "RCB"
       },
       {
-        "playerId": "player_realsociedad_jon_pacheco_20",
+        "playerId": "player_realsociedad_mamadou_sarr_19",
         "slot": "LCB"
       },
       {
-        "playerId": "player_realsociedad_aihen_munoz_3",
+        "playerId": "player_realsociedad_sergio_gomez_17",
         "slot": "LB"
       },
       {
-        "playerId": "player_realsociedad_martin_zubimendi_4",
+        "playerId": "player_realsociedad_takefusa_kubo_7",
+        "slot": "RM"
+      },
+      {
+        "playerId": "player_realsociedad_jon_gorrotxategi_4",
         "slot": "RCM"
       },
       {
         "playerId": "player_realsociedad_benat_turrientes_8",
-        "slot": "CM"
-      },
-      {
-        "playerId": "player_realsociedad_mikel_oyarzabal_10",
         "slot": "LCM"
       },
       {
-        "playerId": "player_realsociedad_ander_barrenetxea_11",
-        "slot": "RW"
+        "playerId": "player_realsociedad_goncalo_guedes_11",
+        "slot": "LM"
       },
       {
-        "playerId": "player_realsociedad_takefusa_kubo_7",
-        "slot": "ST"
+        "playerId": "player_realsociedad_mikel_oyarzabal_10",
+        "slot": "RST"
       },
       {
         "playerId": "player_realsociedad_luka_sucic_14",
-        "slot": "LW"
+        "slot": "LST"
       }
     ]
   },
@@ -4442,47 +4442,47 @@
     "formation": "4-2-3-1",
     "starters": [
       {
-        "playerId": "player_sevilla_rjan_nyland_1",
+        "playerId": "player_sevilla_odysseas_vlachodimos_1",
         "slot": "GK"
       },
       {
-        "playerId": "player_sevilla_jesus_navas_16",
+        "playerId": "player_sevilla_juan_iglesias_2",
         "slot": "RB"
       },
       {
-        "playerId": "player_sevilla_loic_bade_4",
+        "playerId": "player_sevilla_andres_lopez_5",
         "slot": "RCB"
       },
       {
-        "playerId": "player_sevilla_tanguy_nianzou_22",
+        "playerId": "player_sevilla_kike_salas_5",
         "slot": "LCB"
       },
       {
-        "playerId": "player_sevilla_adria_pedrosa_3",
+        "playerId": "player_sevilla_gabriel_suazo_17",
         "slot": "LB"
       },
       {
-        "playerId": "player_sevilla_lucien_agoume_6",
+        "playerId": "player_sevilla_youssouf_fofana_24",
         "slot": "RDM"
       },
       {
-        "playerId": "player_sevilla_nemanja_gudelj_18",
+        "playerId": "player_sevilla_lucien_agoume_6",
         "slot": "LDM"
       },
       {
-        "playerId": "player_sevilla_dodi_lukebakio_7",
+        "playerId": "player_sevilla_ruben_vargas_11",
         "slot": "RAM"
       },
       {
-        "playerId": "player_sevilla_suso_10",
+        "playerId": "player_sevilla_jon_guridi_18",
         "slot": "CAM"
       },
       {
-        "playerId": "player_sevilla_isaac_romero_11",
+        "playerId": "player_sevilla_felix_correia_20",
         "slot": "LAM"
       },
       {
-        "playerId": "player_sevilla_chidera_ejuke_9",
+        "playerId": "player_sevilla_robbie_ure_9",
         "slot": "ST"
       }
     ]
@@ -4497,43 +4497,43 @@
         "slot": "GK"
       },
       {
-        "playerId": "player_valencia_thierry_correia_2",
+        "playerId": "player_valencia_pablo_maffeo_24",
         "slot": "RB"
       },
       {
-        "playerId": "player_valencia_cristhian_mosquera_3",
+        "playerId": "player_valencia_cesar_tarrega_5",
         "slot": "RCB"
       },
       {
-        "playerId": "player_valencia_cenk_ozkacar_5",
+        "playerId": "player_valencia_jose_copete_3",
         "slot": "LCB"
       },
       {
-        "playerId": "player_valencia_jesus_vazquez_21",
+        "playerId": "player_valencia_jose_gaya_14",
         "slot": "LB"
       },
       {
-        "playerId": "player_valencia_javi_guerra_8",
+        "playerId": "player_valencia_filip_ugrinic_23",
         "slot": "RDM"
       },
       {
-        "playerId": "player_valencia_pepelu_6",
+        "playerId": "player_valencia_guido_rodriguez_2",
         "slot": "LDM"
       },
       {
-        "playerId": "player_valencia_sergri_barrenetxea_7",
+        "playerId": "player_valencia_luis_rioja_11",
         "slot": "RAM"
       },
       {
-        "playerId": "player_valencia_andre_almeida_10",
+        "playerId": "player_valencia_javi_guerra_8",
         "slot": "CAM"
       },
       {
-        "playerId": "player_valencia_diego_lopez_11",
+        "playerId": "player_valencia_arnaut_danjuma_7",
         "slot": "LAM"
       },
       {
-        "playerId": "player_valencia_hugo_duro_9",
+        "playerId": "player_valencia_umar_sadiq_6",
         "slot": "ST"
       }
     ]
@@ -4548,27 +4548,27 @@
         "slot": "GK"
       },
       {
-        "playerId": "player_villarreal_kiko_femenia_2",
+        "playerId": "player_villarreal_alex_freeman_3",
         "slot": "RB"
       },
       {
-        "playerId": "player_villarreal_raul_albiol_3",
+        "playerId": "player_villarreal_santiago_mourino_15",
         "slot": "RCB"
       },
       {
-        "playerId": "player_villarreal_juan_foyth_5",
+        "playerId": "player_villarreal_logan_costa_15",
         "slot": "LCB"
       },
       {
-        "playerId": "player_villarreal_alfonso_pedraza_24",
+        "playerId": "player_villarreal_sergi_cardona_23",
         "slot": "LB"
       },
       {
-        "playerId": "player_villarreal_pape_gueye_17",
+        "playerId": "player_villarreal_nicolas_pepe_19",
         "slot": "RM"
       },
       {
-        "playerId": "player_villarreal_dani_parejo_8",
+        "playerId": "player_villarreal_pape_gueye_17",
         "slot": "RCM"
       },
       {
@@ -4576,15 +4576,15 @@
         "slot": "LCM"
       },
       {
-        "playerId": "player_villarreal_alex_baena_16",
+        "playerId": "player_villarreal_carlos_romero_20",
         "slot": "LM"
       },
       {
-        "playerId": "player_villarreal_gerard_moreno_7",
+        "playerId": "player_villarreal_alberto_moleiro_10",
         "slot": "RST"
       },
       {
-        "playerId": "player_villarreal_ayoze_perez_9",
+        "playerId": "player_villarreal_georges_mikautadze_9",
         "slot": "LST"
       }
     ]
@@ -4592,50 +4592,50 @@
   {
     "id": "milan_xi",
     "teamId": "milan_current",
-    "formation": "4-2-3-1",
+    "formation": "3-4-2-1",
     "starters": [
       {
         "playerId": "player_milan_mike_maignan_16",
         "slot": "GK"
       },
       {
-        "playerId": "player_milan_davide_calabria_2",
-        "slot": "RB"
-      },
-      {
-        "playerId": "player_milan_fikayo_tomori_23",
+        "playerId": "player_milan_mario_gila_34",
         "slot": "RCB"
       },
       {
-        "playerId": "player_milan_matteo_gabbia_46",
+        "playerId": "player_milan_koni_de_winter_5",
+        "slot": "CB"
+      },
+      {
+        "playerId": "player_milan_strahinja_pavlovic_31",
         "slot": "LCB"
       },
       {
-        "playerId": "player_milan_theo_hernandez_19",
-        "slot": "LB"
+        "playerId": "player_milan_diego_moreira_22",
+        "slot": "RM"
       },
       {
-        "playerId": "player_milan_tijjani_reijnders_14",
-        "slot": "RDM"
+        "playerId": "player_milan_yunus_musah_11",
+        "slot": "RCM"
       },
       {
-        "playerId": "player_milan_ruben_loftus_cheek_8",
-        "slot": "LDM"
+        "playerId": "player_milan_luka_modric_14",
+        "slot": "LCM"
+      },
+      {
+        "playerId": "player_milan_davide_bartesaghi_33",
+        "slot": "LM"
       },
       {
         "playerId": "player_milan_christian_pulisic_10",
         "slot": "RAM"
       },
       {
-        "playerId": "player_milan_yunus_musah_11",
-        "slot": "CAM"
-      },
-      {
-        "playerId": "player_milan_rafael_leao_7",
+        "playerId": "player_milan_alphadjo_cisse_70",
         "slot": "LAM"
       },
       {
-        "playerId": "player_milan_alvaro_morata_9",
+        "playerId": "player_milan_goncalo_ramos_9",
         "slot": "ST"
       }
     ]
@@ -4643,50 +4643,50 @@
   {
     "id": "monza_xi",
     "teamId": "monza_current",
-    "formation": "3-4-2-1",
+    "formation": "3-5-1-1",
     "starters": [
       {
-        "playerId": "player_monza_stefano_turati_30",
+        "playerId": "player_monza_demba_thiam_20",
         "slot": "GK"
       },
       {
-        "playerId": "player_monza_armando_izzo_4",
+        "playerId": "player_monza_eddy_kouadio_60",
         "slot": "RCB"
       },
       {
-        "playerId": "player_monza_pablo_mari_5",
+        "playerId": "player_monza_jan_ziolkowski_4",
         "slot": "CB"
       },
       {
-        "playerId": "player_monza_pedro_pereira_13",
+        "playerId": "player_monza_andrea_carboni_44",
         "slot": "LCB"
       },
       {
-        "playerId": "player_monza_samuele_birindelli_19",
+        "playerId": "player_monza_idrissa_toure_27",
         "slot": "RM"
       },
       {
-        "playerId": "player_monza_roberto_gagliardini_6",
+        "playerId": "player_monza_ebenezer_akinsanmiro_14",
         "slot": "RCM"
+      },
+      {
+        "playerId": "player_monza_leonardo_colombo_21",
+        "slot": "CDM"
       },
       {
         "playerId": "player_monza_matteo_pessina_32",
         "slot": "LCM"
       },
       {
-        "playerId": "player_monza_georgios_kyriakopoulos_77",
+        "playerId": "player_monza_ricardo_mangas_7",
         "slot": "LM"
       },
       {
-        "playerId": "player_monza_andrea_colpani_10",
-        "slot": "RAM"
+        "playerId": "player_monza_jay_robinson_46",
+        "slot": "CAM"
       },
       {
-        "playerId": "player_monza_daniel_maldini_11",
-        "slot": "LAM"
-      },
-      {
-        "playerId": "player_monza_dany_mota_47",
+        "playerId": "player_monza_gustavo_varela_9",
         "slot": "ST"
       }
     ]
@@ -4694,7 +4694,7 @@
   {
     "id": "fiorentina_xi",
     "teamId": "fiorentina_current",
-    "formation": "4-2-3-1",
+    "formation": "4-3-3",
     "starters": [
       {
         "playerId": "player_fiorentina_david_de_gea_1",
@@ -4705,90 +4705,90 @@
         "slot": "RB"
       },
       {
-        "playerId": "player_fiorentina_lucas_martinez_quarta_4",
+        "playerId": "player_fiorentina_radu_dragusin_3",
         "slot": "RCB"
       },
       {
-        "playerId": "player_fiorentina_luca_ranieri_5",
+        "playerId": "player_fiorentina_viery_33",
         "slot": "LCB"
       },
       {
-        "playerId": "player_fiorentina_cristiano_biraghi_3",
+        "playerId": "player_fiorentina_alex_jimenez_20",
         "slot": "LB"
       },
       {
-        "playerId": "player_fiorentina_rolando_mandragora_6",
-        "slot": "RDM"
+        "playerId": "player_fiorentina_marco_brescianini_4",
+        "slot": "RCM"
       },
       {
-        "playerId": "player_fiorentina_danilo_cataldi_8",
-        "slot": "LDM"
+        "playerId": "player_fiorentina_christ_inao_oulai_42",
+        "slot": "CM"
       },
       {
-        "playerId": "player_fiorentina_riccardo_sottil_7",
-        "slot": "RAM"
+        "playerId": "player_fiorentina_arthur_atta_14",
+        "slot": "LCM"
       },
       {
-        "playerId": "player_fiorentina_albert_gu_mundsson_10",
-        "slot": "CAM"
+        "playerId": "player_fiorentina_wilfried_gnonto_29",
+        "slot": "RW"
       },
       {
-        "playerId": "player_fiorentina_christian_kouame_11",
-        "slot": "LAM"
-      },
-      {
-        "playerId": "player_fiorentina_moise_kean_9",
+        "playerId": "player_fiorentina_mateo_pellegrino_32",
         "slot": "ST"
+      },
+      {
+        "playerId": "player_fiorentina_pote_28",
+        "slot": "LW"
       }
     ]
   },
   {
     "id": "roma_xi",
     "teamId": "roma_current",
-    "formation": "4-2-3-1",
+    "formation": "3-4-2-1",
     "starters": [
       {
         "playerId": "player_roma_mile_svilar_99",
         "slot": "GK"
       },
       {
-        "playerId": "player_roma_devyne_rensch_2",
-        "slot": "RB"
-      },
-      {
-        "playerId": "player_roma_evan_ndicka_5",
+        "playerId": "player_roma_leonardo_balerdi_26",
         "slot": "RCB"
       },
       {
-        "playerId": "player_roma_gianluca_mancini_23",
+        "playerId": "player_roma_evan_ndicka_5",
+        "slot": "CB"
+      },
+      {
+        "playerId": "player_roma_mario_hermoso_22",
         "slot": "LCB"
       },
       {
-        "playerId": "player_roma_angelino_3",
-        "slot": "LB"
+        "playerId": "player_roma_emanuele_lulli_77",
+        "slot": "RM"
       },
       {
         "playerId": "player_roma_bryan_cristante_4",
-        "slot": "RDM"
+        "slot": "RCM"
       },
       {
-        "playerId": "player_roma_leandro_paredes_16",
-        "slot": "LDM"
+        "playerId": "player_roma_marten_de_roon_15",
+        "slot": "LCM"
+      },
+      {
+        "playerId": "player_roma_devyne_rensch_2",
+        "slot": "LM"
       },
       {
         "playerId": "player_roma_paulo_dybala_7",
         "slot": "RAM"
       },
       {
-        "playerId": "player_roma_lorenzo_pellegrini_10",
-        "slot": "CAM"
-      },
-      {
         "playerId": "player_roma_matias_soule_11",
         "slot": "LAM"
       },
       {
-        "playerId": "player_roma_artem_dovbyk_9",
+        "playerId": "player_roma_donyell_malen_14",
         "slot": "ST"
       }
     ]
@@ -4796,50 +4796,50 @@
   {
     "id": "atalanta_xi",
     "teamId": "atalanta_current",
-    "formation": "3-4-2-1",
+    "formation": "4-2-3-1",
     "starters": [
       {
-        "playerId": "player_atalanta_marco_carnesecchi_29",
+        "playerId": "player_atalanta_marco_sportiello_57",
         "slot": "GK"
       },
       {
-        "playerId": "player_atalanta_isak_hien_4",
+        "playerId": "player_atalanta_raoul_bellanova_2",
+        "slot": "RB"
+      },
+      {
+        "playerId": "player_atalanta_thomas_kristensen_31",
         "slot": "RCB"
       },
       {
-        "playerId": "player_atalanta_berat_djimsiti_19",
-        "slot": "CB"
-      },
-      {
-        "playerId": "player_atalanta_sead_kolasinac_23",
+        "playerId": "player_atalanta_giorgio_scalvini_42",
         "slot": "LCB"
       },
       {
         "playerId": "player_atalanta_davide_zappacosta_77",
-        "slot": "RM"
+        "slot": "LB"
+      },
+      {
+        "playerId": "player_atalanta_franck_kessie_19",
+        "slot": "RDM"
       },
       {
         "playerId": "player_atalanta_mario_pasalic_8",
-        "slot": "RCM"
+        "slot": "LDM"
       },
       {
-        "playerId": "player_atalanta_ederson_13",
-        "slot": "LCM"
-      },
-      {
-        "playerId": "player_atalanta_matteo_ruggeri_22",
-        "slot": "LM"
-      },
-      {
-        "playerId": "player_atalanta_ademola_lookman_7",
+        "playerId": "player_atalanta_eljif_elmas_99",
         "slot": "RAM"
       },
       {
         "playerId": "player_atalanta_charles_de_ketelaere_11",
+        "slot": "CAM"
+      },
+      {
+        "playerId": "player_atalanta_nicola_zalewski_59",
         "slot": "LAM"
       },
       {
-        "playerId": "player_atalanta_mateo_retegui_17",
+        "playerId": "player_atalanta_nikola_krstovic_90",
         "slot": "ST"
       }
     ]
@@ -4847,102 +4847,102 @@
   {
     "id": "bologna_xi",
     "teamId": "bologna_current",
-    "formation": "4-2-3-1",
+    "formation": "3-4-3",
     "starters": [
       {
         "playerId": "player_bologna_ukasz_skorupski_1",
         "slot": "GK"
       },
       {
-        "playerId": "player_bologna_lorenzo_de_silvestri_2",
-        "slot": "RB"
-      },
-      {
-        "playerId": "player_bologna_sam_beukema_5",
+        "playerId": "player_bologna_matteo_darmian_36",
         "slot": "RCB"
       },
       {
-        "playerId": "player_bologna_jhon_lucumi_26",
+        "playerId": "player_bologna_nicolo_casale_16",
+        "slot": "CB"
+      },
+      {
+        "playerId": "player_bologna_arthur_theate_3",
         "slot": "LCB"
       },
       {
+        "playerId": "player_bologna_nadir_zortea_20",
+        "slot": "RM"
+      },
+      {
+        "playerId": "player_bologna_oussama_el_azzouzi_17",
+        "slot": "RCM"
+      },
+      {
+        "playerId": "player_bologna_nikola_moro_6",
+        "slot": "LCM"
+      },
+      {
         "playerId": "player_bologna_juan_miranda_22",
-        "slot": "LB"
+        "slot": "LM"
       },
       {
-        "playerId": "player_bologna_remo_freuler_8",
-        "slot": "RDM"
+        "playerId": "player_bologna_samuel_mbangula_11",
+        "slot": "RW"
       },
       {
-        "playerId": "player_bologna_michel_aebischer_6",
-        "slot": "LDM"
-      },
-      {
-        "playerId": "player_bologna_riccardo_orsolini_7",
-        "slot": "RAM"
-      },
-      {
-        "playerId": "player_bologna_lewis_ferguson_10",
-        "slot": "CAM"
-      },
-      {
-        "playerId": "player_bologna_dan_ndoye_11",
-        "slot": "LAM"
-      },
-      {
-        "playerId": "player_bologna_thijs_dallinga_9",
+        "playerId": "player_bologna_jens_odgaard_19",
         "slot": "ST"
+      },
+      {
+        "playerId": "player_bologna_nicolo_cambiaghi_28",
+        "slot": "LW"
       }
     ]
   },
   {
     "id": "cagliari_xi",
     "teamId": "cagliari_current",
-    "formation": "4-3-3",
+    "formation": "3-5-2",
     "starters": [
       {
-        "playerId": "player_cagliari_simone_scuffet_1",
+        "playerId": "player_cagliari_elia_caprile_1",
         "slot": "GK"
       },
       {
-        "playerId": "player_cagliari_gabriele_zappa_2",
-        "slot": "RB"
-      },
-      {
-        "playerId": "player_cagliari_yerry_mina_4",
+        "playerId": "player_cagliari_ze_pedro_2",
         "slot": "RCB"
       },
       {
-        "playerId": "player_cagliari_adam_obert_26",
+        "playerId": "player_cagliari_yerry_mina_4",
+        "slot": "CB"
+      },
+      {
+        "playerId": "player_cagliari_juan_rodriguez_15",
         "slot": "LCB"
       },
       {
-        "playerId": "player_cagliari_adam_diakite_3",
-        "slot": "LB"
+        "playerId": "player_cagliari_yukinari_sugawara_28",
+        "slot": "RM"
       },
       {
         "playerId": "player_cagliari_michel_adopo_8",
         "slot": "RCM"
       },
       {
-        "playerId": "player_cagliari_antoine_makoumbou_6",
-        "slot": "CM"
+        "playerId": "player_cagliari_harry_winks_6",
+        "slot": "CDM"
       },
       {
         "playerId": "player_cagliari_alessandro_deiola_10",
         "slot": "LCM"
       },
       {
-        "playerId": "player_cagliari_zito_luvumbo_7",
-        "slot": "RW"
+        "playerId": "player_cagliari_adam_obert_26",
+        "slot": "LM"
       },
       {
-        "playerId": "player_cagliari_roberto_piccoli_9",
-        "slot": "ST"
+        "playerId": "player_cagliari_m_bala_nzola_18",
+        "slot": "RST"
       },
       {
-        "playerId": "player_cagliari_gianluca_gaetano_11",
-        "slot": "LW"
+        "playerId": "player_cagliari_daniel_maldini_70",
+        "slot": "LST"
       }
     ]
   },
@@ -4952,15 +4952,15 @@
     "formation": "4-2-3-1",
     "starters": [
       {
-        "playerId": "player_como_pepe_reina_1",
+        "playerId": "player_como_jean_butez_1",
         "slot": "GK"
       },
       {
-        "playerId": "player_como_ignace_van_der_brempt_2",
+        "playerId": "player_como_trevoh_chalobah_99",
         "slot": "RB"
       },
       {
-        "playerId": "player_como_alberto_dossena_5",
+        "playerId": "player_como_jacobo_ramon_4",
         "slot": "RCB"
       },
       {
@@ -4976,11 +4976,11 @@
         "slot": "RDM"
       },
       {
-        "playerId": "player_como_luca_mazzitelli_4",
+        "playerId": "player_como_lucas_da_cunha_7",
         "slot": "LDM"
       },
       {
-        "playerId": "player_como_gabriel_strefezza_7",
+        "playerId": "player_como_assane_diao_11",
         "slot": "RAM"
       },
       {
@@ -4988,11 +4988,11 @@
         "slot": "CAM"
       },
       {
-        "playerId": "player_como_patrick_cutrone_11",
+        "playerId": "player_como_maxence_caqueret_8",
         "slot": "LAM"
       },
       {
-        "playerId": "player_como_andrea_belotti_9",
+        "playerId": "player_como_anastasios_douvikas_18",
         "slot": "ST"
       }
     ]
@@ -5000,26 +5000,26 @@
   {
     "id": "inter_xi",
     "teamId": "inter_current",
-    "formation": "3-4-2-1",
+    "formation": "3-5-2",
     "starters": [
       {
-        "playerId": "player_inter_yann_sommer_1",
+        "playerId": "player_inter_ivan_provedel_49",
         "slot": "GK"
       },
       {
-        "playerId": "player_inter_stefan_de_vrij_6",
+        "playerId": "player_inter_benjamin_pavard_5",
         "slot": "RCB"
       },
       {
-        "playerId": "player_inter_francesco_acerbi_15",
+        "playerId": "player_inter_manuel_akanji_25",
         "slot": "CB"
       },
       {
-        "playerId": "player_inter_alessandro_bastoni_95",
+        "playerId": "player_inter_yann_aurel_bisseck_31",
         "slot": "LCB"
       },
       {
-        "playerId": "player_inter_denzel_dumfries_2",
+        "playerId": "player_inter_djed_spence_99",
         "slot": "RM"
       },
       {
@@ -5027,7 +5027,11 @@
         "slot": "RCM"
       },
       {
-        "playerId": "player_inter_hakan_calhanoglu_20",
+        "playerId": "player_inter_aleksandar_stankovic_5",
+        "slot": "CDM"
+      },
+      {
+        "playerId": "player_inter_henrikh_mkhitaryan_22",
         "slot": "LCM"
       },
       {
@@ -5035,117 +5039,113 @@
         "slot": "LM"
       },
       {
+        "playerId": "player_inter_francesco_pio_esposito_94",
+        "slot": "RST"
+      },
+      {
         "playerId": "player_inter_lautaro_martinez_10",
-        "slot": "RAM"
-      },
-      {
-        "playerId": "player_inter_marcus_thuram_9",
-        "slot": "LAM"
-      },
-      {
-        "playerId": "player_inter_piotr_zielinski_8",
-        "slot": "ST"
+        "slot": "LST"
       }
     ]
   },
   {
     "id": "frosinone_xi",
     "teamId": "frosinone_current",
-    "formation": "4-3-3",
+    "formation": "4-2-3-1",
     "starters": [
       {
-        "playerId": "player_frosinone_michele_cerofolini_1",
+        "playerId": "player_frosinone_lorenzo_palmisani_22",
         "slot": "GK"
       },
       {
-        "playerId": "player_frosinone_anthony_oyono_2",
+        "playerId": "player_frosinone_anthony_oyono_3",
         "slot": "RB"
       },
       {
-        "playerId": "player_frosinone_simone_romagnoli_5",
+        "playerId": "player_frosinone_gabriele_calvani_3",
         "slot": "RCB"
       },
       {
-        "playerId": "player_frosinone_riccardo_marchizza_6",
+        "playerId": "player_frosinone_giorgio_cittadini_2",
         "slot": "LCB"
       },
       {
-        "playerId": "player_frosinone_anthony_oyono_3",
+        "playerId": "player_frosinone_gabriele_bracaglia_79",
         "slot": "LB"
       },
       {
-        "playerId": "player_frosinone_luca_mazzitelli_8",
-        "slot": "RCM"
+        "playerId": "player_frosinone_patrizio_masini_73",
+        "slot": "RDM"
       },
       {
-        "playerId": "player_frosinone_enzo_barrenechea_4",
-        "slot": "CM"
+        "playerId": "player_frosinone_giacomo_calo_14",
+        "slot": "LDM"
       },
       {
-        "playerId": "player_frosinone_marco_brescianini_10",
-        "slot": "LCM"
+        "playerId": "player_frosinone_fares_ghedjemis_7",
+        "slot": "RAM"
       },
       {
-        "playerId": "player_frosinone_giuseppe_caso_7",
-        "slot": "RW"
+        "playerId": "player_frosinone_romano_schmid_10",
+        "slot": "CAM"
       },
       {
-        "playerId": "player_frosinone_walid_cheddira_9",
+        "playerId": "player_frosinone_giorgi_kvernadze_17",
+        "slot": "LAM"
+      },
+      {
+        "playerId": "player_frosinone_tomas_bobcek_89",
         "slot": "ST"
-      },
-      {
-        "playerId": "player_frosinone_kaio_jorge_11",
-        "slot": "LW"
       }
     ]
   },
   {
     "id": "genoa_xi",
     "teamId": "genoa_current",
-    "formation": "4-2-3-1",
+    "formation": "3-4-2-1",
     "starters": [
       {
-        "playerId": "player_genoa_nicola_leali_1",
+        "playerId": "player_genoa_justin_bijlow_1",
         "slot": "GK"
       },
       {
-        "playerId": "player_genoa_stefano_sabelli_2",
-        "slot": "RB"
-      },
-      {
-        "playerId": "player_genoa_koni_de_winter_5",
+        "playerId": "player_genoa_kingsley_ehizibue_3",
         "slot": "RCB"
       },
       {
-        "playerId": "player_genoa_alessandro_vogliacco_4",
+        "playerId": "player_genoa_alessandro_marcandalli_27",
+        "slot": "CB"
+      },
+      {
+        "playerId": "player_genoa_johan_vasquez_22",
         "slot": "LCB"
       },
       {
-        "playerId": "player_genoa_aaron_martin_3",
-        "slot": "LB"
+        "playerId": "player_genoa_mikael_egill_ellertsson_77",
+        "slot": "RM"
       },
       {
         "playerId": "player_genoa_morten_frendrup_8",
-        "slot": "RDM"
+        "slot": "RCM"
       },
       {
-        "playerId": "player_genoa_milan_badelj_6",
-        "slot": "LDM"
+        "playerId": "player_genoa_djibril_sow_97",
+        "slot": "LCM"
       },
       {
-        "playerId": "player_genoa_albert_gu_mundsson_7",
+        "playerId": "player_genoa_mario_mitaj_2",
+        "slot": "LM"
+      },
+      {
+        "playerId": "player_genoa_junior_messias_10",
         "slot": "RAM"
       },
       {
-        "playerId": "player_genoa_fabio_miretti_10",
-        "slot": "CAM"
-      },
-      {
-        "playerId": "player_genoa_vitinha_11",
+        "playerId": "player_genoa_hamed_traore_25",
         "slot": "LAM"
       },
       {
-        "playerId": "player_genoa_andrea_pinamonti_9",
+        "playerId": "player_genoa_milutin_osmajic_18",
         "slot": "ST"
       }
     ]
@@ -5153,50 +5153,50 @@
   {
     "id": "juventus_xi",
     "teamId": "juventus_current",
-    "formation": "4-2-3-1",
+    "formation": "3-4-2-1",
     "starters": [
       {
-        "playerId": "player_juventus_michele_di_gregorio_1",
+        "playerId": "player_juventus_guglielmo_vicario_25",
         "slot": "GK"
       },
       {
-        "playerId": "player_juventus_nicolo_savona_2",
-        "slot": "RB"
-      },
-      {
-        "playerId": "player_juventus_bremer_3",
+        "playerId": "player_juventus_pierre_kalulu_15",
         "slot": "RCB"
       },
       {
-        "playerId": "player_juventus_federico_gatti_4",
+        "playerId": "player_juventus_bremer_3",
+        "slot": "CB"
+      },
+      {
+        "playerId": "player_juventus_jhon_lucumi_26",
         "slot": "LCB"
       },
       {
-        "playerId": "player_juventus_andrea_cambiaso_6",
-        "slot": "LB"
+        "playerId": "player_juventus_zeki_celik_2",
+        "slot": "RM"
       },
       {
-        "playerId": "player_juventus_manuel_locatelli_5",
-        "slot": "RDM"
+        "playerId": "player_juventus_weston_mckennie_14",
+        "slot": "RCM"
       },
       {
         "playerId": "player_juventus_teun_koopmeiners_8",
-        "slot": "LDM"
+        "slot": "LCM"
       },
       {
-        "playerId": "player_juventus_francisco_conceicao_7",
+        "playerId": "player_juventus_andrea_cambiaso_6",
+        "slot": "LM"
+      },
+      {
+        "playerId": "player_juventus_nico_gonzalez_19",
         "slot": "RAM"
       },
       {
-        "playerId": "player_juventus_kenan_y_ld_z_10",
-        "slot": "CAM"
-      },
-      {
-        "playerId": "player_juventus_timothy_weah_11",
+        "playerId": "player_juventus_randal_kolo_muani_9",
         "slot": "LAM"
       },
       {
-        "playerId": "player_juventus_dusan_vlahovic_9",
+        "playerId": "player_juventus_nick_woltemade_27",
         "slot": "ST"
       }
     ]
@@ -5204,51 +5204,51 @@
   {
     "id": "parma_xi",
     "teamId": "parma_current",
-    "formation": "4-2-3-1",
+    "formation": "3-5-2",
     "starters": [
       {
-        "playerId": "player_parma_zion_suzuki_1",
+        "playerId": "player_parma_giovanni_daffara_30",
         "slot": "GK"
       },
       {
         "playerId": "player_parma_enrico_delprato_2",
-        "slot": "RB"
-      },
-      {
-        "playerId": "player_parma_lautaro_valenti_5",
         "slot": "RCB"
       },
       {
-        "playerId": "player_parma_yordan_osorio_4",
+        "playerId": "player_parma_mariano_troilo_37",
+        "slot": "CB"
+      },
+      {
+        "playerId": "player_parma_abdoulaye_ndiaye_3",
         "slot": "LCB"
       },
       {
-        "playerId": "player_parma_alessandro_circati_3",
-        "slot": "LB"
+        "playerId": "player_parma_pontus_almqvist_11",
+        "slot": "RM"
       },
       {
         "playerId": "player_parma_adrian_bernabe_6",
-        "slot": "RDM"
+        "slot": "RCM"
       },
       {
-        "playerId": "player_parma_simon_sohm_8",
-        "slot": "LDM"
+        "playerId": "player_parma_hans_nicolussi_caviglia_41",
+        "slot": "CDM"
       },
       {
-        "playerId": "player_parma_dennis_man_7",
-        "slot": "RAM"
+        "playerId": "player_parma_mandela_keita_16",
+        "slot": "LCM"
       },
       {
-        "playerId": "player_parma_hernani_10",
-        "slot": "CAM"
+        "playerId": "player_parma_emanuele_valeri_14",
+        "slot": "LM"
       },
       {
-        "playerId": "player_parma_ange_yoan_bonny_11",
-        "slot": "LAM"
+        "playerId": "player_parma_nesta_elphege_23",
+        "slot": "RST"
       },
       {
-        "playerId": "player_parma_mateo_pellegrino_9",
-        "slot": "ST"
+        "playerId": "player_parma_simone_lontani_76",
+        "slot": "LST"
       }
     ]
   },
@@ -5262,15 +5262,15 @@
         "slot": "GK"
       },
       {
-        "playerId": "player_lazio_manuel_lazzari_2",
+        "playerId": "player_lazio_romano_floriani_15",
         "slot": "RB"
       },
       {
-        "playerId": "player_lazio_alessio_romagnoli_13",
+        "playerId": "player_lazio_diogo_leite_2",
         "slot": "RCB"
       },
       {
-        "playerId": "player_lazio_patric_4",
+        "playerId": "player_lazio_oliver_provstgaard_25",
         "slot": "LCB"
       },
       {
@@ -5278,15 +5278,15 @@
         "slot": "LB"
       },
       {
-        "playerId": "player_lazio_nicolo_rovella_6",
+        "playerId": "player_lazio_fisayo_dele_bashiru_14",
         "slot": "RCM"
       },
       {
-        "playerId": "player_lazio_matteo_guendouzi_8",
+        "playerId": "player_lazio_reda_belahyane_21",
         "slot": "CM"
       },
       {
-        "playerId": "player_lazio_luis_alberto_10",
+        "playerId": "player_lazio_nicolo_rovella_6",
         "slot": "LCM"
       },
       {
@@ -5294,11 +5294,11 @@
         "slot": "RW"
       },
       {
-        "playerId": "player_lazio_valentin_castellanos_9",
+        "playerId": "player_lazio_tijjani_noslin_14",
         "slot": "ST"
       },
       {
-        "playerId": "player_lazio_pedro_11",
+        "playerId": "player_lazio_mattia_zaccagni_10",
         "slot": "LW"
       }
     ]
@@ -5306,230 +5306,230 @@
   {
     "id": "napoli_xi",
     "teamId": "napoli_current",
-    "formation": "4-3-3",
+    "formation": "3-4-2-1",
     "starters": [
       {
-        "playerId": "player_napoli_alex_meret_1",
+        "playerId": "player_napoli_vanja_milinkovic_savic_32",
         "slot": "GK"
       },
       {
-        "playerId": "player_napoli_giovanni_di_lorenzo_22",
-        "slot": "RB"
-      },
-      {
-        "playerId": "player_napoli_juan_jesus_5",
+        "playerId": "player_napoli_rafa_marin_17",
         "slot": "RCB"
       },
       {
-        "playerId": "player_napoli_amir_rrahmani_13",
+        "playerId": "player_napoli_benoit_badiashile_5",
+        "slot": "CB"
+      },
+      {
+        "playerId": "player_napoli_mathias_olivera_6",
         "slot": "LCB"
       },
       {
-        "playerId": "player_napoli_leonardo_spinazzola_3",
-        "slot": "LB"
+        "playerId": "player_napoli_giovanni_di_lorenzo_22",
+        "slot": "RM"
       },
       {
-        "playerId": "player_napoli_stanislav_lobotka_4",
+        "playerId": "player_napoli_billy_gilmour_16",
         "slot": "RCM"
       },
       {
         "playerId": "player_napoli_scott_mctominay_8",
-        "slot": "CM"
-      },
-      {
-        "playerId": "player_napoli_khvicha_kvaratskhelia_10",
         "slot": "LCM"
       },
       {
+        "playerId": "player_napoli_costantino_favasuli_2",
+        "slot": "LM"
+      },
+      {
         "playerId": "player_napoli_matteo_politano_7",
-        "slot": "RW"
+        "slot": "RAM"
       },
       {
-        "playerId": "player_napoli_romelu_lukaku_9",
+        "playerId": "player_napoli_noa_lang_70",
+        "slot": "LAM"
+      },
+      {
+        "playerId": "player_napoli_rasmus_h_jlund_19",
         "slot": "ST"
-      },
-      {
-        "playerId": "player_napoli_giacomo_raspadori_11",
-        "slot": "LW"
       }
     ]
   },
   {
     "id": "torino_xi",
     "teamId": "torino_current",
-    "formation": "3-4-2-1",
+    "formation": "3-5-2",
     "starters": [
       {
-        "playerId": "player_torino_vanja_milinkovic_savic_1",
+        "playerId": "player_torino_lucas_perri_20",
         "slot": "GK"
       },
       {
-        "playerId": "player_torino_guillermo_maripan_4",
+        "playerId": "player_torino_saul_coco_23",
         "slot": "RCB"
       },
       {
-        "playerId": "player_torino_adam_masina_5",
+        "playerId": "player_torino_ardian_ismajli_44",
         "slot": "CB"
       },
       {
-        "playerId": "player_torino_adrien_tameze_3",
+        "playerId": "player_torino_nathan_patterson_2",
         "slot": "LCB"
       },
       {
-        "playerId": "player_torino_raoul_bellanova_19",
+        "playerId": "player_torino_gaetano_oristanio_11",
         "slot": "RM"
       },
       {
-        "playerId": "player_torino_samuele_ricci_8",
+        "playerId": "player_torino_cesare_casadei_10",
         "slot": "RCM"
       },
       {
-        "playerId": "player_torino_ivan_ilic_6",
+        "playerId": "player_torino_rolando_mandragora_8",
+        "slot": "CDM"
+      },
+      {
+        "playerId": "player_torino_daniel_braganca_21",
         "slot": "LCM"
       },
       {
-        "playerId": "player_torino_valentino_lazaro_13",
+        "playerId": "player_torino_gvidas_gineitis_16",
         "slot": "LM"
       },
       {
-        "playerId": "player_torino_nikola_vlasic_7",
-        "slot": "RAM"
-      },
-      {
-        "playerId": "player_torino_cesare_casadei_10",
-        "slot": "LAM"
-      },
-      {
         "playerId": "player_torino_che_adams_9",
-        "slot": "ST"
+        "slot": "RST"
+      },
+      {
+        "playerId": "player_torino_giovanni_simeone_18",
+        "slot": "LST"
       }
     ]
   },
   {
     "id": "lecce_xi",
     "teamId": "lecce_current",
-    "formation": "4-3-3",
+    "formation": "5-3-2",
     "starters": [
       {
         "playerId": "player_lecce_wladimiro_falcone_1",
         "slot": "GK"
       },
       {
-        "playerId": "player_lecce_frederic_guilbert_2",
-        "slot": "RB"
-      },
-      {
-        "playerId": "player_lecce_federico_baschirotto_5",
-        "slot": "RCB"
+        "playerId": "player_lecce_danilo_veiga_17",
+        "slot": "RWB"
       },
       {
         "playerId": "player_lecce_kialonda_gaspar_6",
+        "slot": "RCB"
+      },
+      {
+        "playerId": "player_lecce_jamil_siebert_5",
+        "slot": "CB"
+      },
+      {
+        "playerId": "player_lecce_ali_dembele_2",
         "slot": "LCB"
       },
       {
-        "playerId": "player_lecce_patrick_dorgu_3",
-        "slot": "LB"
-      },
-      {
-        "playerId": "player_lecce_ylber_ramadani_8",
-        "slot": "RCM"
+        "playerId": "player_lecce_antonino_gallo_16",
+        "slot": "LWB"
       },
       {
         "playerId": "player_lecce_lassana_coulibaly_4",
+        "slot": "RCM"
+      },
+      {
+        "playerId": "player_lecce_oumar_ngom_79",
         "slot": "CM"
       },
       {
-        "playerId": "player_lecce_mohamed_kaba_10",
+        "playerId": "player_lecce_youssef_maleh_14",
         "slot": "LCM"
       },
       {
-        "playerId": "player_lecce_santiago_pierotti_7",
-        "slot": "RW"
+        "playerId": "player_lecce_willem_geubbels_69",
+        "slot": "RST"
       },
       {
-        "playerId": "player_lecce_nikola_krstovic_9",
-        "slot": "ST"
-      },
-      {
-        "playerId": "player_lecce_tete_morente_11",
-        "slot": "LW"
+        "playerId": "player_lecce_amar_fatah_7",
+        "slot": "LST"
       }
     ]
   },
   {
     "id": "sassuolo_xi",
     "teamId": "sassuolo_current",
-    "formation": "4-2-3-1",
+    "formation": "4-3-3",
     "starters": [
       {
-        "playerId": "player_sassuolo_andrea_consigli_1",
+        "playerId": "player_sassuolo_arijanet_muric_49",
         "slot": "GK"
       },
       {
-        "playerId": "player_sassuolo_josh_doig_2",
+        "playerId": "player_sassuolo_ignace_van_der_brempt_20",
         "slot": "RB"
       },
       {
-        "playerId": "player_sassuolo_martin_erlic_5",
+        "playerId": "player_sassuolo_jay_idzes_21",
         "slot": "RCB"
       },
       {
-        "playerId": "player_sassuolo_mattia_viti_4",
+        "playerId": "player_sassuolo_duje_caleta_car_15",
         "slot": "LCB"
       },
       {
-        "playerId": "player_sassuolo_ruan_tressoldi_3",
+        "playerId": "player_sassuolo_rafael_obrador_33",
         "slot": "LB"
       },
       {
-        "playerId": "player_sassuolo_uros_racic_6",
-        "slot": "RDM"
+        "playerId": "player_sassuolo_ibrahim_sulemana_55",
+        "slot": "RCM"
+      },
+      {
+        "playerId": "player_sassuolo_nemanja_matic_18",
+        "slot": "CM"
       },
       {
         "playerId": "player_sassuolo_kristian_thorstvedt_8",
-        "slot": "LDM"
+        "slot": "LCM"
       },
       {
         "playerId": "player_sassuolo_domenico_berardi_7",
-        "slot": "RAM"
+        "slot": "RW"
       },
       {
-        "playerId": "player_sassuolo_nedim_bajrami_10",
-        "slot": "CAM"
+        "playerId": "player_sassuolo_sebastiano_esposito_94",
+        "slot": "ST"
       },
       {
         "playerId": "player_sassuolo_armand_lauriente_11",
-        "slot": "LAM"
-      },
-      {
-        "playerId": "player_sassuolo_andrea_pinamonti_9",
-        "slot": "ST"
+        "slot": "LW"
       }
     ]
   },
   {
     "id": "udinese_xi",
     "teamId": "udinese_current",
-    "formation": "3-4-2-1",
+    "formation": "3-5-2",
     "starters": [
       {
         "playerId": "player_udinese_maduka_okoye_1",
         "slot": "GK"
       },
       {
-        "playerId": "player_udinese_jaka_bijol_5",
+        "playerId": "player_udinese_matteo_palma_16",
         "slot": "RCB"
       },
       {
-        "playerId": "player_udinese_nehuen_perez_4",
+        "playerId": "player_udinese_christian_kabasele_2",
         "slot": "CB"
       },
       {
-        "playerId": "player_udinese_thomas_kristensen_3",
+        "playerId": "player_udinese_oumar_solet_28",
         "slot": "LCB"
       },
       {
-        "playerId": "player_udinese_kingsley_ehizibue_19",
+        "playerId": "player_udinese_james_abankwah_14",
         "slot": "RM"
       },
       {
@@ -5538,6 +5538,10 @@
       },
       {
         "playerId": "player_udinese_jesper_karlstrom_6",
+        "slot": "CDM"
+      },
+      {
+        "playerId": "player_udinese_jurgen_ekkelenkamp_32",
         "slot": "LCM"
       },
       {
@@ -5545,67 +5549,63 @@
         "slot": "LM"
       },
       {
-        "playerId": "player_udinese_florian_thauvin_7",
-        "slot": "RAM"
+        "playerId": "player_udinese_nicolo_zaniolo_10",
+        "slot": "RST"
       },
       {
-        "playerId": "player_udinese_brenner_10",
-        "slot": "LAM"
-      },
-      {
-        "playerId": "player_udinese_lorenzo_lucca_9",
-        "slot": "ST"
+        "playerId": "player_udinese_vakoun_issouf_bayo_15",
+        "slot": "LST"
       }
     ]
   },
   {
     "id": "venezia_xi",
     "teamId": "venezia_current",
-    "formation": "4-3-3",
+    "formation": "3-4-2-1",
     "starters": [
       {
-        "playerId": "player_venezia_jesse_joronen_1",
+        "playerId": "player_venezia_filip_stankovic_13",
         "slot": "GK"
       },
       {
-        "playerId": "player_venezia_ridgeciano_haps_2",
-        "slot": "RB"
-      },
-      {
-        "playerId": "player_venezia_jay_idzes_5",
+        "playerId": "player_venezia_redouane_halhal_25",
         "slot": "RCB"
       },
       {
-        "playerId": "player_venezia_michael_svoboda_4",
+        "playerId": "player_venezia_matias_moreno_2",
+        "slot": "CB"
+      },
+      {
+        "playerId": "player_venezia_juan_jesus_15",
         "slot": "LCB"
       },
       {
-        "playerId": "player_venezia_francesco_zampano_3",
-        "slot": "LB"
+        "playerId": "player_venezia_antoine_hainaut_18",
+        "slot": "RM"
       },
       {
-        "playerId": "player_venezia_tanner_tessmann_6",
+        "playerId": "player_venezia_toma_basic_26",
         "slot": "RCM"
       },
       {
-        "playerId": "player_venezia_hans_nicolussi_caviglia_8",
-        "slot": "CM"
-      },
-      {
-        "playerId": "player_venezia_gianluca_busio_10",
+        "playerId": "player_venezia_matteo_dagasso_30",
         "slot": "LCM"
       },
       {
-        "playerId": "player_venezia_john_yeboah_7",
-        "slot": "RW"
+        "playerId": "player_venezia_ridgeciano_haps_2",
+        "slot": "LM"
       },
       {
-        "playerId": "player_venezia_joel_pohjanpalo_9",
+        "playerId": "player_venezia_toni_fernandez_77",
+        "slot": "RAM"
+      },
+      {
+        "playerId": "player_venezia_gianluca_busio_10",
+        "slot": "LAM"
+      },
+      {
+        "playerId": "player_venezia_akor_adams_45",
         "slot": "ST"
-      },
-      {
-        "playerId": "player_venezia_dennis_johnsen_11",
-        "slot": "LW"
       }
     ]
   }

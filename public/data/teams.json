@@ -2359,7 +2359,7 @@
       "numberColor": "#111111"
     },
     "defaultStadiumId": "el_sadar",
-    "defaultFormation": "4-3-3",
+    "defaultFormation": "4-2-3-1",
     "league": "LA_LIGA"
   },
   {
@@ -2385,7 +2385,7 @@
       "numberColor": "#111111"
     },
     "defaultStadiumId": "civitas_metropolitano",
-    "defaultFormation": "4-4-2",
+    "defaultFormation": "4-3-3",
     "league": "LA_LIGA"
   },
   {
@@ -2411,7 +2411,7 @@
       "numberColor": "#111111"
     },
     "defaultStadiumId": "mendizorroza",
-    "defaultFormation": "4-2-3-1",
+    "defaultFormation": "3-5-2",
     "league": "LA_LIGA"
   },
   {
@@ -2437,7 +2437,7 @@
       "numberColor": "#111111"
     },
     "defaultStadiumId": "martinez_valero",
-    "defaultFormation": "4-2-3-1",
+    "defaultFormation": "4-3-3",
     "league": "LA_LIGA"
   },
   {
@@ -2515,7 +2515,7 @@
       "numberColor": "#111111"
     },
     "defaultStadiumId": "ciutat_de_valencia",
-    "defaultFormation": "4-2-3-1",
+    "defaultFormation": "4-1-4-1",
     "league": "LA_LIGA"
   },
   {
@@ -2541,7 +2541,7 @@
       "numberColor": "#111111"
     },
     "defaultStadiumId": "la_rosaleda",
-    "defaultFormation": "4-2-3-1",
+    "defaultFormation": "4-4-2",
     "league": "LA_LIGA"
   },
   {
@@ -2567,7 +2567,7 @@
       "numberColor": "#111111"
     },
     "defaultStadiumId": "balaidos",
-    "defaultFormation": "4-3-3",
+    "defaultFormation": "3-4-3",
     "league": "LA_LIGA"
   },
   {
@@ -2593,7 +2593,7 @@
       "numberColor": "#111111"
     },
     "defaultStadiumId": "riazor",
-    "defaultFormation": "4-2-3-1",
+    "defaultFormation": "4-4-2",
     "league": "LA_LIGA"
   },
   {
@@ -2619,7 +2619,7 @@
       "numberColor": "#111111"
     },
     "defaultStadiumId": "rcde_stadium",
-    "defaultFormation": "4-2-3-1",
+    "defaultFormation": "3-4-2-1",
     "league": "LA_LIGA"
   },
   {
@@ -2645,7 +2645,7 @@
       "numberColor": "#111111"
     },
     "defaultStadiumId": "vallecas",
-    "defaultFormation": "4-2-3-1",
+    "defaultFormation": "4-3-3",
     "league": "LA_LIGA"
   },
   {
@@ -2697,7 +2697,7 @@
       "numberColor": "#111111"
     },
     "defaultStadiumId": "santiago_bernabeu",
-    "defaultFormation": "4-3-3",
+    "defaultFormation": "4-2-3-1",
     "league": "LA_LIGA"
   },
   {
@@ -2749,7 +2749,7 @@
       "numberColor": "#111111"
     },
     "defaultStadiumId": "anoeta",
-    "defaultFormation": "4-3-3",
+    "defaultFormation": "4-4-2",
     "league": "LA_LIGA"
   },
   {
@@ -2853,7 +2853,7 @@
       "numberColor": "#111111"
     },
     "defaultStadiumId": "san_siro",
-    "defaultFormation": "4-2-3-1",
+    "defaultFormation": "3-4-2-1",
     "league": "SERIE_A"
   },
   {
@@ -2879,7 +2879,7 @@
       "numberColor": "#111111"
     },
     "defaultStadiumId": "brianteo",
-    "defaultFormation": "3-4-2-1",
+    "defaultFormation": "3-5-1-1",
     "league": "SERIE_A"
   },
   {
@@ -2905,7 +2905,7 @@
       "numberColor": "#111111"
     },
     "defaultStadiumId": "stadio_artemio_franchi",
-    "defaultFormation": "4-2-3-1",
+    "defaultFormation": "4-3-3",
     "league": "SERIE_A"
   },
   {
@@ -2931,7 +2931,7 @@
       "numberColor": "#111111"
     },
     "defaultStadiumId": "stadio_olimpico",
-    "defaultFormation": "4-2-3-1",
+    "defaultFormation": "3-4-2-1",
     "league": "SERIE_A"
   },
   {
@@ -2957,7 +2957,7 @@
       "numberColor": "#111111"
     },
     "defaultStadiumId": "gewiss_stadium",
-    "defaultFormation": "3-4-2-1",
+    "defaultFormation": "4-2-3-1",
     "league": "SERIE_A"
   },
   {
@@ -2983,7 +2983,7 @@
       "numberColor": "#111111"
     },
     "defaultStadiumId": "renato_dall_ara",
-    "defaultFormation": "4-2-3-1",
+    "defaultFormation": "3-4-3",
     "league": "SERIE_A"
   },
   {
@@ -3009,7 +3009,7 @@
       "numberColor": "#111111"
     },
     "defaultStadiumId": "unica_stadium",
-    "defaultFormation": "4-3-3",
+    "defaultFormation": "3-5-2",
     "league": "SERIE_A"
   },
   {
@@ -3061,7 +3061,7 @@
       "numberColor": "#111111"
     },
     "defaultStadiumId": "san_siro",
-    "defaultFormation": "3-4-2-1",
+    "defaultFormation": "3-5-2",
     "league": "SERIE_A"
   },
   {
@@ -3087,7 +3087,7 @@
       "numberColor": "#111111"
     },
     "defaultStadiumId": "benito_stirpe",
-    "defaultFormation": "4-3-3",
+    "defaultFormation": "4-2-3-1",
     "league": "SERIE_A"
   },
   {
@@ -3113,7 +3113,7 @@
       "numberColor": "#111111"
     },
     "defaultStadiumId": "luigi_ferraris",
-    "defaultFormation": "4-2-3-1",
+    "defaultFormation": "3-4-2-1",
     "league": "SERIE_A"
   },
   {
@@ -3139,7 +3139,7 @@
       "numberColor": "#111111"
     },
     "defaultStadiumId": "juventus_stadium",
-    "defaultFormation": "4-2-3-1",
+    "defaultFormation": "3-4-2-1",
     "league": "SERIE_A"
   },
   {
@@ -3165,7 +3165,7 @@
       "numberColor": "#111111"
     },
     "defaultStadiumId": "stadio_tardini",
-    "defaultFormation": "4-2-3-1",
+    "defaultFormation": "3-5-2",
     "league": "SERIE_A"
   },
   {
@@ -3217,7 +3217,7 @@
       "numberColor": "#111111"
     },
     "defaultStadiumId": "stadio_san_paolo",
-    "defaultFormation": "4-3-3",
+    "defaultFormation": "3-4-2-1",
     "league": "SERIE_A"
   },
   {
@@ -3243,7 +3243,7 @@
       "numberColor": "#111111"
     },
     "defaultStadiumId": "olimpico_grande_torino",
-    "defaultFormation": "3-4-2-1",
+    "defaultFormation": "3-5-2",
     "league": "SERIE_A"
   },
   {
@@ -3269,7 +3269,7 @@
       "numberColor": "#111111"
     },
     "defaultStadiumId": "via_del_mare",
-    "defaultFormation": "4-3-3",
+    "defaultFormation": "5-3-2",
     "league": "SERIE_A"
   },
   {
@@ -3295,7 +3295,7 @@
       "numberColor": "#111111"
     },
     "defaultStadiumId": "mapi_stadium",
-    "defaultFormation": "4-2-3-1",
+    "defaultFormation": "4-3-3",
     "league": "SERIE_A"
   },
   {
@@ -3321,7 +3321,7 @@
       "numberColor": "#111111"
     },
     "defaultStadiumId": "friuli",
-    "defaultFormation": "3-4-2-1",
+    "defaultFormation": "3-5-2",
     "league": "SERIE_A"
   },
   {
@@ -3347,7 +3347,7 @@
       "numberColor": "#111111"
     },
     "defaultStadiumId": "pier_luigi_penzo",
-    "defaultFormation": "4-3-3",
+    "defaultFormation": "3-4-2-1",
     "league": "SERIE_A"
   }
 ]
