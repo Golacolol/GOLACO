@@ -129,11 +129,11 @@ it.each(["TABLE","FLICK"])("enables automatic takeover only on the %s simulator 
   const game:Game=Object.assign(Object.create(Game.prototype),{
     menu:{hide:vi.fn()},audio:{prepareStadiumAmbience:vi.fn()},
     save:{data:{settings:{gameplayMode:mode,matchDuration:300,defaultTeamId:"two"}}},
-    db:{teams:new Map([["one",{}],["two",{}]]),nextFixture:()=>fixture},chars:{},
+    db:{teams:new Map([["one",{}],["two",{}]]),getTeam:()=>({defaultStadiumId:"two_ground"}),nextFixture:()=>fixture},chars:{},
     beginTableMatch:launch,beginFlickMatch:launch,
   });
   game["startSimulator"]();
-  expect(game["pendingFixture"]).toEqual(fixture);
+  expect(game["pendingFixture"]).toEqual({...fixture,venueId:"two_ground"});
   const cfg=expect.objectContaining({humanSide:"away"});
   expect(launch).toHaveBeenCalledWith(cfg,true);
   game["launchTableOrFlick"]();
