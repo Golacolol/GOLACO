@@ -1,3 +1,4 @@
+import { namedVenue } from "../../data/venueNames";
 import { profiles } from "./StandProfiles";
 import { groundCorners } from "./GroundCorners";
 import { floodlights } from "./Floodlights";
@@ -81,6 +82,10 @@ export class Stadium {
     teams?: {home: Team; away: Team},
     host = teams?.home.record,
   ) {
+    if (teams?.away.record.defaultStadiumId === record.id && teams.home.record.defaultStadiumId !== record.id) {
+      host = teams.away.record;
+    }
+    record = namedVenue(record, host?.id);
     this.record = record;
     this.precip = new Precipitation(record.pitchLength, record.pitchWidth);
     this.club = new THREE.Color(grounds[record.id]?.seats ??

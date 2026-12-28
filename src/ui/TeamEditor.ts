@@ -1,3 +1,4 @@
+import { FORMATION_NAMES } from "../football/teams/Formation";
 import type { GameDatabase } from "../core/Database";
 import type { TeamRecord } from "../data/schema";
 import { portraitHtml } from "./Portrait";
@@ -43,7 +44,7 @@ export class TeamEditor {
                 <input data-team="${t.id}" data-field="primaryColor" type="color" value="${t.primaryColor}" />
                 <input data-team="${t.id}" data-field="secondaryColor" type="color" value="${t.secondaryColor}" />
                 <select data-team="${t.id}" data-field="defaultFormation">
-                  ${["4-2-3-1", "4-3-3", "4-4-2", "4-4-2-W", "3-4-2-1"].map((f) => `<option ${t.defaultFormation === f ? "selected" : ""}>${f}</option>`).join("")}
+                  ${FORMATION_NAMES.map((f) => `<option ${t.defaultFormation === f ? "selected" : ""}>${f}</option>`).join("")}
                 </select>
               </header>
               <div class="squad-mini">

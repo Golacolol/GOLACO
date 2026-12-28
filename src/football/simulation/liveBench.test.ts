@@ -118,7 +118,7 @@ describe("60 Hz match regression", () => {
     ["olympiastadion_munich","Athletics track"],["signal_iduna_park","Dortmund yellow pylons"],
     ["san_siro","San Siro red roof truss"],["stadio_olimpico","Olimpico tension canopy"],
     ["stadio_delle_alpi","Delle Alpi suspended roof"],
-    ["camp_nou","Camp Nou balconies"],["santiago_bernabeu","Bernabéu video ring"],
+    ["la_cartuja","La Cartuja roof ring"],["camp_nou","Camp Nou balconies"],["santiago_bernabeu","Bernabéu video ring"],
   ])("shares venue geometry across Flickball, Foosball and Soccer at %s",async (id,feature)=>{
       const save=new SaveManager(),db=await GameDatabase.load(save);
       const fixture=buildLabFixture(db,"classic_arsenal_2003_04","classic_chelsea_2004_05",180,"manual");
@@ -801,6 +801,11 @@ describe("watching a live fixture", () => {
       for (const team of [m.home, m.away]) {
         const [penalty, direct] = team.players.filter(p => !p.isGK);
         const takingSide = team.side;
+        const expected = takingSide === "home" ? "_henry" : "_lampard";
+        const restart = { type: "FREE_KICK" as const, takingSide, ballX: 0, ballZ: 0 };
+        for (const role of ["penalty", "freeKick"] as const) {
+          expect(m["nominatedTaker"](restart, role)?.id.endsWith(expected)).toBe(true);
+        }
         m["db"].setPiecesByTeam[team.record.id] = { penalty: penalty.id, freeKick: direct.id };
         const ballX = direct.oppGoalX() - 22 * direct.attackSign;
         const plan = { type: "FREE_KICK" as const, takingSide, ballX, ballZ: 2 };

@@ -1,3 +1,4 @@
+import { refreshEra } from "./eraLineup";
 import { getFormation, type FormationName } from "../../football/teams/Formation";
 import type { PositionCode } from "../schema";
 import { buildFromCompact, type ClassicRole } from "./rosterFactory";
@@ -426,4 +427,4 @@ export const CLASSIC_EXPANSION = [
       [19, "Pleun Strik", "CB", 80],
       [22, "Harry Vos", "LB", 77],
     ]),
-];
+].map(refreshEra);

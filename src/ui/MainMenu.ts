@@ -1,3 +1,4 @@
+import { namedVenue } from "../data/venueNames";
 import { fitClubLine } from "./TitleFonts";
 import { ScoreTracker, scoreStrip } from "./ScoreTracker";
 import { shortEraName } from "../data/classicTeams/era";
@@ -186,7 +187,7 @@ export class MainMenu {
           <div class="menu-hero-stack">
             <h1><span class="title-line"></span></h1>
             <div class="club-wrap">
-              ${clubHeader(club.team,club.homeGround.name)}
+              ${clubHeader(club.team,namedVenue(club.homeGround, club.team.id).name)}
             </div>
             <div class="menu-fixture team-select-fixture">
               <span class="tod-row team-dials${showEra ? " has-era" : ""} has-kit">
@@ -314,7 +315,7 @@ export class MainMenu {
       const active=club.venueOverride ?? club.matchGround.id;
       venues.delete(active==="stadio_luigi_ferraris" ? "luigi_ferraris" : "stadio_luigi_ferraris");
     }
-    this.bindMatchDials([...venues.values()],club.matchGround.id,club.venueOverride);
+    this.bindMatchDials([...venues.values()].map(v => namedVenue(v, club.team.id)),club.matchGround.id,club.venueOverride);
     // Preview the same selection as the dial while the heavier stadium
     // change waits for the finger to lift and momentum to settle.
     this.previewClub=id=>{
@@ -322,7 +323,8 @@ export class MainMenu {
       const wrap=this.root.querySelector<HTMLElement>(".club-wrap");
       if (!team || !wrap) return;
       this.scores.selectTeam(team);
-      wrap.innerHTML=clubHeader(team,db.stadiums.get(team.defaultStadiumId)?.name ?? "");
+      const ground = db.stadiums.get(team.defaultStadiumId);
+      wrap.innerHTML=clubHeader(team,ground ? namedVenue(ground, team.id).name : "");
       scheduleFitMenuLabels(this.root);
     };
     if (this.pendingTeamId) this.previewClub(this.pendingTeamId);

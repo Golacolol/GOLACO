@@ -2,7 +2,7 @@ import { scoreEra, shortEraName } from "./era";
 import { CLASSIC_EXPANSION } from "./classicExpansion";
 import { kitCaptionSurname, kitInitialSurnameLabel } from "../../ui/Portrait";
 import { describe, expect, it } from "vitest";
-import { CLASSIC_TEAM_DEFINITIONS, CLASSIC_V1_KEYS, CLASSIC_GK_KEYS, buildClassicTeamArtifacts } from "../classicTeams";
+import { classicTaker, CLASSIC_TEAM_DEFINITIONS, CLASSIC_V1_KEYS, CLASSIC_GK_KEYS, buildClassicTeamArtifacts } from "../classicTeams";
 import { CLASSIC_V4_DEFINITIONS } from "./v4Expansion";
 import { getFormation } from "../../football/teams/Formation";
 import { resolveAttributesDetailed, deriveOverall, validatePlayerAttributes } from "../../football/players/PlayerStats";
@@ -34,6 +34,36 @@ describe("Classic Teams V4 expansion", () => {
     expect(shortEraName("Celtic '66/67 Lisbon Lions")).toBe("Celtic 66/67");
     expect(shortEraName("Real Madrid — 2002/2003 Galácticos")).toBe("Real Madrid 02/03");
     expect(shortEraName("Italy — 1994")).toBe("Italy '94");
+  });
+
+  it("resolves every era's captain and both set pieces to active starters", () => {
+    for (const team of CLASSIC_TEAM_DEFINITIONS) {
+      const { teamId, players, xi, bench } = team;
+      expect(xi.filter(p => p.captain), teamId).toHaveLength(1);
+      expect(xi.map(p => p.slot), teamId).toEqual(getFormation(team.formation).map(s => s.id));
+      expect(new Set([...xi, ...bench].map(p => p.id)).size, teamId).toBe(players.length);
+      expect(new Set(players.map(p => p.name)).size, teamId).toBe(players.length);
+      expect(players.some(p => / (Jr|Sub|Era|Mid)$/.test(p.name)), teamId).toBe(false);
+      const keepers = players.filter(p => p.primaryPosition === "GK").map(p => p.id);
+      expect(xi.filter(p => keepers.includes(p.id)).map(p => p.slot), teamId).toEqual(["GK"]);
+      for (const role of ["penalty", "freeKick"] as const) {
+        expect(xi.slice(1).map(p => p.id), teamId).toContain(classicTaker(teamId, role));
+      }
+    }
+    expect(classicTaker(DEFAULT_TEAM_ID, "penalty")).toBeUndefined();
+  });
+
+  it("refreshes copied Milan tactics while retaining edited formations", async () => {
+    const save = new SaveManager();
+    const id = "classic_milan_2004_05";
+    const team = CLASSIC_TEAM_DEFINITIONS.find(t => t.teamId === id)!;
+    const starters = getFormation("4-3-3").map((slot, i) => ({ slot: slot.id, playerId: team.xi[i].id }));
+    save.data.teamTactics = { [id]: { formation: "4-3-3", selection: "4-3-3", starters } };
+    const db = await GameDatabase.load(save);
+    expect(db.getLineup(undefined, id).formation).toBe("4-3-1-2");
+    expect(classicTaker(id, "freeKick")).toBe(team.playerPrefix + "_pirlo");
+    save.data.teamTactics[id] = { formation: "4-3-3", selection: "USER", starters };
+    expect((await GameDatabase.load(save)).getLineup(undefined, id).formation).toBe("4-3-3");
   });
 
   it("defines exactly 128 classic teams", () => {

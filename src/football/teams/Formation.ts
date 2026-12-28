@@ -1,6 +1,7 @@
 export type FormationName =
   | "4-2-3-1"
   | "4-3-3"
+  | "4-3-1-2"
   | "4-4-2"
   | "3-4-1-2"
   | "3-4-2-1"
@@ -51,6 +52,19 @@ const FORMATIONS: Record<FormationName, FormationSlot[]> = {
     { id: "RW", role: "FWD", x: 0.78, z: 0.3 },
     { id: "ST", role: "FWD", x: 0.84, z: 0 },
     { id: "LW", role: "FWD", x: 0.78, z: -0.3 },
+  ],
+  "4-3-1-2": [
+    { id: "GK", role: "GK", x: 0.07, z: 0 },
+    { id: "RB", role: "DEF", x: 0.22, z: 0.38 },
+    { id: "RCB", role: "DEF", x: 0.18, z: 0.13 },
+    { id: "LCB", role: "DEF", x: 0.18, z: -0.13 },
+    { id: "LB", role: "DEF", x: 0.22, z: -0.38 },
+    { id: "RCM", role: "MID", x: 0.43, z: 0.22 },
+    { id: "CM", role: "MID", x: 0.43, z: 0 },
+    { id: "LCM", role: "MID", x: 0.43, z: -0.22 },
+    { id: "CAM", role: "MID", x: 0.63, z: 0 },
+    { id: "RST", role: "FWD", x: 0.82, z: 0.15 },
+    { id: "LST", role: "FWD", x: 0.82, z: -0.15 },
   ],
   "4-4-2": [
     { id: "GK", role: "GK", x: 0.07, z: 0 },
@@ -249,6 +263,7 @@ export function isFormationName(name: string): name is FormationName {
 
 export const FORMATION_NAMES: FormationName[] = [
   "4-4-2-W",
+  "4-3-1-2",
   "4-4-2",
   "4-3-3",
   "4-2-3-1",

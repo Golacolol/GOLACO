@@ -1,3 +1,4 @@
+import { preferredTaker } from "../data/setPieceTakers";
 import { CoopPair } from "./controls/CoopPair";
 import { opposite, type LocalOptions } from "./controls/LocalPlayers";
 import { bylineTarget, centralRelease, penetrationTarget, flightContact, redirectChance, redirectPace, redirectReach } from "./ai/ChanceCreation";
@@ -6618,7 +6619,9 @@ export class Match {
   private nominatedTaker(plan: RestartPlan, role: "penalty" | "freeKick"): Player | undefined {
     const team = plan.takingSide === "home" ? this.home : this.away;
     const id = this.db.setPiecesByTeam?.[team.record.id]?.[role];
-    return team.players.find(p => p.id === id && !p.sentOff && !p.isGK && !p.celebrating);
+    const key = preferredTaker(team.record.id, role, id, candidate =>
+      team.players.some(p => p.id === candidate && !p.sentOff && !p.isGK && !p.celebrating));
+    return key ? team.players.find(p => p.id === key) : undefined;
   }
 
   private freeKickTaker(plan: RestartPlan): Player {

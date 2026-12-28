@@ -1,3 +1,4 @@
+import { getClassicTeamDefinition } from "./classicTeams";
 import type { TeamTacticsSave } from "../football/teams/TeamTactics";
 import type { LineupRecord } from "./schema";
 import { getFormation } from "../football/teams/Formation";
@@ -5,6 +6,59 @@ import { getFormation } from "../football/teams/Formation";
 // Old saves could copy the entire automatic XI into team tactics. Match the
 // original shape, slots and shirt-number suffixes before replacing a default.
 const previousXI: Record<string, string> = {
+  classic_juventus_1995_96: "4-2-3-1 peruzzi ferrara carrera vierchowod pessotto deschamps conte sousa vialli delpiero ravanelli",
+  classic_milan_2004_05: "4-3-3 dida cafu stam nesta maldini gattuso pirlo seedorf kaka shevchenko crespo",
+  classic_inter_1997_98: "4-4-2 pagliuca bergomi west colonnese zanetti djorkaeff simeone winter moriero ronaldo zamorano",
+  classic_mancity_2018_19: "4-3-3 ederson walker stones laporte zinchenko fernandinho debruyne dsilva sterling aguero sane",
+  classic_plymouth_argyle_2003_04: "4-4-2 larrieu worrell coughlan aljofree capaldi norris wotton friio adams evans keith",
+  classic_plymouth_argyle_2016_17: "4-3-3 mccormick miller bradley songoo sawyer carey fox threlkeld jervis taylor slew",
+  classic_aston_villa_1995_96: "4-4-2 bosnich charles mcgrath ehiogu wright draper townsend taylor southgate yorke milosevic",
+  classic_brazil_2002: "3-4-2-1 marcos lucio roquejunior edmilson cafu gilbertosilva kleberson robertocarlos ronaldinho rivaldo ronaldo",
+  classic_france_2000: "4-2-3-1 barthez thuram blanc desailly lizarazu deschamps vieira djorkaeff zidane henry trezeguet",
+  classic_spain_2010: "4-3-3 casillas ramos pique puyol capdevila busquets alonso xavi pedro villa iniesta",
+  classic_argentina_1986: "3-4-2-1 pumpido brown ruggeri cuciuffo giusti batista enrique olarticoechea maradona valdano burruchaga",
+  classic_realmadrid_2016_17: "4-3-3 navas carvajal ramos varane marcelo casemiro modric kroos isco benzema ronaldo",
+  classic_liverpool_1995_96: "4-4-2 james rjones wright scales bjornebye mcateer redknapp barnes mcmanaman fowler collymore",
+  classic_tottenham_1990_91: "4-4-2 thorstvedt vandenhauwe sedgley mabbutt edinburgh allen gascoigne howells samways lineker walsh",
+  classic_chelsea_1996_97: "4-4-2 kharine petrescu leboeuf clarke sinclair burley wise dimatteo newton hughes zola",
+  classic_liverpool_2004_05: "4-4-2 jerzy_dudek steve_finnan jamie_carragher sami_hyypia john_arne_riise luis_garcia xabi_alonso steven_gerrard harry_kewell milan_baros djibril_cisse",
+  classic_arsenal_1997_98: "4-4-2 david_seaman lee_dixon tony_adams martin_keown nigel_winterburn ray_parlour patrick_vieira emmanuel_petit marc_overmars dennis_bergkamp nicolas_anelka",
+  classic_mancity_2011_12: "4-4-2 joe_hart pablo_zabaleta vincent_kompany joleon_lescott gael_clichy david_silva yaya_toure gareth_barry samir_nasri sergio_aguero carlos_tevez",
+  classic_leeds_1991_92: "4-4-2 john_lukic mel_sterland chris_fairclough chris_whyte tony_dorigo rod_wallace gary_speed david_batty gary_mcallister lee_chapman gordon_strachan",
+  classic_astonvilla_1981_82: "4-4-2 nigel_spink gary_williams allan_evans kenny_swain eamonn_deacy tony_morley gordon_cowans dennis_mortimer gary_shaw peter_withe des_bremner",
+  classic_dortmund_1996_97: "4-4-2 stefan_klos stefan_reuter matthias_sammer jurgen_kohler paul_lambert andreas_moller paulo_sousa karl_heinz_riedle lars_ricken stephane_chapuisat michael_zorc",
+  classic_porto_2003_04: "4-4-2 vitor_baia paulo_ferreira ricardo_carvalho jorge_costa nuno_valente maniche costinha deco carlos_alberto derlei benni_mccarthy",
+  classic_bayern_1998_99: "4-4-2 oliver_kahn markus_babbel lothar_matthaus samuel_kuffour bixente_lizarazu mehmet_scholl stefan_effenberg jens_jeremies hasan_salihamidzic giovane_elber carsten_jancker",
+  classic_milan_1988_89: "4-4-2 giovanni_galli mauro_tassotti franco_baresi alessandro_costacurta paolo_maldini roberto_donadoni carlo_ancelotti frank_rijkaard ruud_gullit marco_van_basten angelo_colombo",
+  classic_inter_1988_89: "4-4-2 walter_zenga giuseppe_bergomi riccardo_ferri giuseppe_baresi andreas_brehme nicola_berti lothar_matthaus gianfranco_matteoli alessandro_bianchi aldo_serena ramon_diaz",
+  classic_juventus_1982_83: "4-4-2 dino_zoff claudio_gentile gaetano_scirea sergio_brio antonio_cabrini zbigniew_boniek marco_tardelli michel_platini paolo_rossi roberto_bettega giuseppe_furino",
+  classic_realmadrid_2013_14: "4-4-2 iker_casillas dani_carvajal sergio_ramos pepe marcelo angel_di_maria luka_modric xabi_alonso gareth_bale karim_benzema cristiano_ronaldo",
+  classic_ajax_1971_72: "4-4-2 heinz_stuy wim_suurbier horst_blankenburg barry_hulshoff ruud_krol johnny_rep johan_neeskens arie_haan piet_keizer johan_cruyff gerrie_muhren",
+  classic_marseille_1992_93: "4-4-2 fabien_barthez bernard_casoni basile_boli marcel_desailly eric_di_meco abedi_pele didier_deschamps franck_sauzee rudi_voller alen_boksic jean_philippe_durand",
+  classic_psg_2015_16: "4-4-2 kevin_trapp serge_aurier thiago_silva david_luiz maxwell angel_di_maria marco_verratti thiago_motta blaise_matuidi zlatan_ibrahimovic edinson_cavani",
+  classic_redstar_1990_91: "4-4-2 stevan_stojanovic ilija_najdoski miodrag_belodedici vladimir_jugovic robert_prosinecki sinisa_mihajlovic dejan_savicevic darko_pancev refik_sabanadzovic slobodan_marovic dragisa_binic",
+  classic_boca_2000: "4-4-2 oscar_cordoba hugo_ibarra jorge_bermudez walter_samuel rodolfo_arruabarrena sebastian_battaglia mauricio_serna juan_roman_riquelme marcelo_delgado martin_palermo guillermo_barros_schelotto",
+  classic_flamengo_1981: "4-4-2 raul_plassmann leandro marinho mozer junior andrade adilio zico tita nunes lico",
+  classic_germany_2014: "4-4-2 manuel_neuer philipp_lahm mats_hummels jerome_boateng benedikt_howedes thomas_muller bastian_schweinsteiger toni_kroos mesut_ozil miroslav_klose andre_schurrle",
+  classic_italy_1982: "4-4-2 dino_zoff claudio_gentile gaetano_scirea giuseppe_bergomi antonio_cabrini bruno_conti marco_tardelli giancarlo_antognoni franco_causio paolo_rossi francesco_graziani",
+  classic_italy_2006: "4-4-2 gianluigi_buffon fabio_grosso fabio_cannavaro marco_materazzi gianluca_zambrotta mauro_camoranesi andrea_pirlo gennaro_gattuso simone_perrotta francesco_totti luca_toni",
+  classic_netherlands_1988: "4-4-2 hans_van_breukelen berry_van_aerle ronald_koeman frank_rijkaard adri_van_tiggelen arnold_muhren jan_wouters erwin_koeman gerald_vanenburg ruud_gullit marco_van_basten",
+  classic_netherlands_2010: "4-4-2 maarten_stekelenburg gregory_van_der_wiel john_heitinga joris_mathijsen giovanni_van_bronckhorst dirk_kuyt mark_van_bommel nigel_de_jong wesley_sneijder robin_van_persie arjen_robben",
+  classic_croatia_1998: "4-4-2 drazen_ladic slaven_bilic robert_jarni zvonimir_soldo igor_stimac robert_prosinecki zvonimir_boban aljosa_asanovic davor_suker goran_vlaovic mario_stanic",
+  classic_greece_2004: "4-4-2 antonis_nikopolidis giourkas_seitaridis traianos_dellas michalis_kapsis takis_fyssas theodoros_zagorakis angelos_basinas kostas_katsouranis stelios_giannakopoulos angelos_charisteas vassilis_tsiartas",
+  classic_france_1998: "4-4-2 fabien_barthez lilian_thuram marcel_desailly laurent_blanc bixente_lizarazu youri_djorkaeff didier_deschamps emmanuel_petit zinedine_zidane stephane_guivarc_h thierry_henry",
+  classic_argentina_2022: "4-4-2 emiliano_martinez nahuel_molina cristian_romero nicolas_otamendi marcos_acuna angel_di_maria rodrigo_de_paul enzo_fernandez alexis_mac_allister lionel_messi julian_alvarez",
+  classic_england_1966: "4-4-2 gordon_banks george_cohen jack_charlton bobby_moore ray_wilson alan_ball nobby_stiles bobby_charlton martin_peters roger_hunt geoff_hurst",
+  classic_sampdoria_1990_91: "4-4-2 gianluca_pagliuca moreno_mannini pietro_vierchowod marco_lanna luca_pellegrini attilio_lombardo fausto_pari srecko_katanec ivano_bonetti gianluca_vialli roberto_mancini",
+  classic_parma_1992_93: "4-4-2 marco_ballotta antonio_benarrivo lorenzo_minotti georges_grun alberto_di_chiara gabriele_pin daniele_zoratto marco_osio tomas_brolin faustino_asprilla alessandro_melli",
+  classic_torino_1991_92: "4-4-2 luca_marchegiani roberto_policano roberto_cravero enrico_annoni giorgio_venturin gianluigi_lentini enzo_scifo rafael_martin_vazquez giorgio_bresciani walter_casagrande christian_vieri",
+  classic_ipswich_1980_81: "4-4-2 paul_cooper george_burley terry_butcher russell_osman mick_mills frans_thijssen arnold_muhren john_wark alan_brazil paul_mariner eric_gates",
+  classic_liverpool_1997_98: "4-4-2 david_james_1 rob_jones_2 bj_rn_tore_kvarme_3 phil_babb_6 stig_inge_bj_rnebye_20 jason_mcateer_4 paul_ince_17 jamie_redknapp_11 steve_mcmanaman_7 michael_owen_18 robbie_fowler_9",
+  classic_italy_1994: "4-4-2 gianluca_pagliuca_1 roberto_mussi_8 alessandro_costacurta_4 franco_baresi_6 paolo_maldini_5 nicola_berti_14 demetrio_albertini_11 dino_baggio_13 roberto_donadoni_16 roberto_baggio_10 daniele_massaro_19",
+  classic_argentina_1994: "4-3-3 luis_islas_12 roberto_sensini_4 fernando_caceres_13 oscar_ruggeri_6 jose_chamot_3 diego_simeone_14 fernando_redondo_5 diego_maradona_10 claudio_caniggia_7 gabriel_batistuta_9 abel_balbo_19",
+  classic_romania_1994: "4-2-3-1 florin_prunea_1 dan_petrescu_2 miodrag_belodedici_4 daniel_prodan_3 tibor_selymes_13 ioan_lupescu_5 gheorghe_popescu_6 dorinel_munteanu_7 gheorghe_hagi_10 ilie_dumitrescu_11 florin_raducioiu_9",
+  classic_nigeria_1994: "4-4-2 peter_rufai_1 augustine_eguavoen_2 uche_okechukwu_5 chidi_nwanu_6 ben_iroha_3 finidi_george_7 sunday_oliseh_15 jay_jay_okocha_10 emmanuel_amunike_11 daniel_amokachi_14 rashidi_yekini_9",
+  classic_england_1990: "3-5-2 peter_shilton_1 des_walker_5 mark_wright_14 terry_butcher_6 paul_parker_12 david_platt_17 steve_mcmahon_16 paul_gascoigne_19 stuart_pearce_3 gary_lineker_10 peter_beardsley_9",
   barnsley_current: "4-4-2 25 2 4 6 11 8 30 48 45 19 9",
   arsenal_current: "4-3-3 1 2 3 4 5 8 10 23 7 17 14",
   aston_villa_current: "4-2-3-1 1 2 5 14 29 7 6 53 44 18 19",
@@ -115,14 +169,16 @@ const previousXI: Record<string, string> = {
 };
 
 export function refreshedLeagueClub(id: string): boolean {
-  return Object.hasOwn(previousXI, id);
+  return !id.startsWith("classic_") && Object.hasOwn(previousXI, id);
 }
 
 export function refreshSavedXI(tactics: TeamTacticsSave, lineup: LineupRecord, available: Set<string>): void {
   const missing = (row: { playerId: string }) => !available.has(row.playerId);
   if (tactics.user?.starters.some(missing)) delete tactics.user;
   const slots = getFormation(tactics.formation);
-  const signature = tactics.formation + " " + tactics.starters.map(s => s.playerId.split("_").pop()).join(" ");
+  const prefix = lineup.teamId.startsWith("classic_") ? getClassicTeamDefinition(lineup.teamId)?.playerPrefix : undefined;
+  const signature = tactics.formation + " " + tactics.starters.map(s =>
+    prefix ? s.playerId.slice(prefix.length + 1) : s.playerId.split("_").pop()).join(" ");
   const copiedDefault = tactics.selection === tactics.formation && signature === previousXI[lineup.teamId] &&
     tactics.starters.every((s, i) => s.slot === slots[i]?.id && !s.offsetX && !s.offsetZ);
   if (copiedDefault || tactics.starters.some(missing)) {

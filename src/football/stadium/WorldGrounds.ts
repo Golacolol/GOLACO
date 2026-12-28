@@ -24,6 +24,7 @@ export const worldGrounds:Record<string,Ground>={
   balaidos:venue(0x68b6df,0x27548b,"wave",7,18,"Balaídos waves","MARCADOR","GOL"),
   rcde_stadium:venue(0x295eae,0x163675,"halo",3,16,"Cornellà ring","GOL NORD","GOL SUD"),
   vallecas:venue(0xcb3437,0x392c30,"posts",2,10,"Vallecas roof lights","RAYO","VALLECAS"),
+  la_cartuja:venue(0xb72e32,0xe8e7dd,"halo",5,24,"La Cartuja roof ring","GOL NORTE","GOL SUR"),
   benito_villamarin:venue(0x198452,0x095039,"gallery",6,16,"Villamarín gallery","GOL NORTE","GOL SUR"),
   el_sardinero:venue(0x1a755c,0x124938,"arch",5,12,"Santander arches","PREFERENCIA NORTE","PREFERENCIA SUR"),
   anoeta:venue(0x3979b6,0x154a84,"bow",6,18,"Anoeta curved frames","GOL NORTE","GOL SUR"),

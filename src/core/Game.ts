@@ -884,8 +884,8 @@ export class Game {
       return this.db.friendlyVs(clubId, this.menuOppositionId);
     }
     const fixture = this.db.nextFixture(clubId, true);
-    // In casual play the Plymouth sides use their own grounds even on an away date.
-    if (!this.save.data.settings.leagueProgression && (clubId===DEFAULT_TEAM_ID || clubId==="argyle_fans_xi")) {
+    // In casual play preview and play at the selected club’s ground even on an away date.
+    if (!this.save.data.settings.leagueProgression) {
       return {...fixture,venueId:this.db.getTeam(clubId).defaultStadiumId};
     }
     return fixture;
@@ -1363,8 +1363,9 @@ export class Game {
   private buildMenuWorld(): void {
     this.clearWorld();
     const f = this.listedFixture();
-    const home = this.db.getTeam(f.homeTeamId);
-    const away = this.db.getTeam(f.awayTeamId);
+    const previewAway = !this.save.data.settings.leagueProgression && f.awayTeamId === this.defaultClubId();
+    const home = this.db.getTeam(previewAway ? f.awayTeamId : f.homeTeamId);
+    const away = this.db.getTeam(previewAway ? f.homeTeamId : f.awayTeamId);
     const kits = resolveMatchKits(home, away);
     this.menuStadium = new Stadium(
       this.scene,

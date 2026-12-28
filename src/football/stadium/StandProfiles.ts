@@ -89,6 +89,7 @@ export const profiles:Partial<Record<string,Bowl>>={
   riazor:ground(s(13,10),s(13,10),s(20),s(18)),
   rcde_stadium:ground(s(14,12),s(14,12),s(14,12),s(14,12)),
   vallecas:ground(s(15),s(13),s(14),s(4)),
+  la_cartuja:ground(s(15,8,10),s(15,8,10),s(15,8,10),s(15,8,10)),
   benito_villamarin:ground(s(14,10),s(14,10,10),s(14,10,10),s(14,10,10)),
   el_sardinero:ground(s(12,8),s(12,8),s(12,8),s(12,8)),
   anoeta:ground(s(14,13),s(14,13),s(14,13),s(14,13)),

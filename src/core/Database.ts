@@ -36,7 +36,7 @@ import {
   ARGYLE_FANS_PLAYERS,
   ARGYLE_FANS_TEAM_ID,
 } from "../data/argyleFansXi";
-import { CLASSIC_TEAM_DEFINITIONS, buildClassicTeamArtifacts } from "../data/classicTeams";
+import { CLASSIC_TEAM_DEFINITIONS, buildClassicTeamArtifacts, getClassicTeamDefinition } from "../data/classicTeams";
 import { buildEnglishLeagueFixtures, nextFixtureForTeam, todayIso } from "../data/leagueSchedule";
 import { applyTacticsToLineup, type TeamTacticsSave } from "../football/teams/TeamTactics";
 import { loadAssetPackManifest, resolvePlayerPortraitUrl } from "../data/AssetPack";
@@ -279,7 +279,9 @@ export class GameDatabase {
       const old = originals.get(p.id);
       const current = this.players.get(p.id);
       const merged = old && current ? mergeSavedPlayer(old, current, p) : { ...current, ...p };
-      if (!old && current && current.name === p.name && p.id.startsWith("classic_")) {
+      if (!old && current && p.id.startsWith("classic_")) {
+        // Former placeholder positions can even turn an outfielder into a keeper.
+        if (p.primaryPosition !== current.primaryPosition) Object.assign(merged, current);
         merged.appearance = { ...current.appearance, ...p.appearance };
         if (!p.appearance?.customLook && p.appearance?.skinTone === .5)
           merged.appearance.skinTone = current.appearance?.skinTone;
@@ -292,7 +294,9 @@ export class GameDatabase {
       const old = clubs.get(t.id);
       const current = this.teams.get(t.id);
       const merged = old && current ? mergeSavedTeam(old, current, t) : { ...current, ...t };
-      if (current && refreshedLeagueClub(t.id)) merged.defaultFormation = current.defaultFormation;
+      if (current && (refreshedLeagueClub(t.id) || getClassicTeamDefinition(t.id))) merged.defaultFormation = current.defaultFormation;
+      // Stadium choice is a menu override. Saved kits may carry obsolete home grounds.
+      if (current) merged.defaultStadiumId = current.defaultStadiumId;
       // Older classic saves stored plain shirts. Preserve edited kits.
       const kit = t.defaultKit, original = current?.defaultKit;
       if (!old && t.id.startsWith("classic_") && original?.pattern && kit &&
@@ -306,6 +310,18 @@ export class GameDatabase {
       for (const raw of save.data.memberships as TeamMembership[]) {
         if (!raw?.playerId || !raw?.teamId) continue;
         const i = this.memberships.findIndex((m) => m.teamId === raw.teamId && m.playerId === raw.playerId);
+        if (getClassicTeamDefinition(raw.teamId)) {
+          // Saved copies of the old squads include departed players, positional
+          // shirt numbers and an automatic captain. Keep explicit kit edits.
+          if (i >= 0) {
+            const current = this.memberships[i];
+            const taken = this.memberships.some(m => m.teamId === raw.teamId &&
+              m.playerId !== raw.playerId && m.shirtNumber === raw.shirtNumber);
+            this.memberships[i] = { ...current, ...raw, captain: current.captain, squadRole: current.squadRole,
+              shirtNumber: taken ? current.shirtNumber : raw.shirtNumber };
+          }
+          continue;
+        }
         if (refreshedLeagueClub(raw.teamId)) {
           // Shirt edits survive a refresh. Do not reintroduce departed players or stale roles.
           if (i >= 0) {
@@ -351,7 +367,7 @@ export class GameDatabase {
       }
     }
     for (const [id, tactics] of Object.entries(save.data.teamTactics ?? {})) {
-      if (!refreshedLeagueClub(id) || !tactics?.starters?.length) continue;
+      if (!tactics?.starters?.length || !(refreshedLeagueClub(id) || getClassicTeamDefinition(id))) continue;
       refreshSavedXI(tactics, this.getLineup(undefined, id), new Set(this.membershipsForTeam(id).map(m => m.playerId)));
     }
     this.scrubStaleArgyleFansTactics(save);

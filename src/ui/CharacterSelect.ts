@@ -1,3 +1,4 @@
+import { preferredTaker } from "../data/setPieceTakers";
 import type { SetPieceChoices } from "../core/SaveManager";
 import { orderedBench } from "../data/MatchdaySquads";
 import { formationCaptains } from "../data/clubCaptains";
@@ -771,7 +772,7 @@ export class CharacterSelect {
         const selected = this.current().player;
         if (selected.primaryPosition === "GK") return;
         const choices = this.setPiecesByTeam[this.teamId] ??= {};
-        if (choices[role] === selected.id) delete choices[role];
+        if (choices[role] === selected.id || preferredTaker(this.teamId, role) === selected.id) delete choices[role];
         else choices[role] = selected.id;
         this.onSetPieceChange?.();
         this.updateFormationRoles();
@@ -1693,14 +1694,21 @@ export class CharacterSelect {
     const { preferred, onPitch } = formationCaptains(this.teamId, this.xi.map(row => row.player), this.bench, choice);
     const selected = this.current().player;
     const choices = this.setPiecesByTeam[this.teamId];
+    const inSquad = (id: string) => this.xi.some(row => row.player.player.id === id) ||
+      this.bench.some(p => p.player.id === id);
+    const assignedIds = {
+      penalty: preferredTaker(this.teamId, "penalty", choices?.penalty, inSquad),
+      freeKick: preferredTaker(this.teamId, "freeKick", choices?.freeKick, inSquad),
+    };
     for (const role of ["penalty", "freeKick"] as const) {
       const chip = this.root.querySelector<HTMLButtonElement>(`[data-set-piece="${role}"]`)!;
-      const assigned = choices?.[role] === selected.id;
+      const assigned = assignedIds[role] === selected.id;
       const label = role === "penalty" ? "penalty" : "direct free-kick";
-      chip.disabled = selected.primaryPosition === "GK";
+      chip.disabled = selected.primaryPosition === "GK" || (assigned && !choices?.[role]);
       chip.classList.toggle("on", assigned);
       chip.setAttribute("aria-pressed", String(assigned));
-      chip.title = assigned ? `Restore automatic ${label} taker` : `Make ${selected.name} the ${label} taker`;
+      chip.title = chip.disabled && assigned ? `${selected.name} is the default ${label} taker`
+        : assigned ? `Restore automatic ${label} taker` : `Make ${selected.name} the ${label} taker`;
       chip.setAttribute("aria-label", chip.title);
     }
     const active = selected.id === preferred;
@@ -1715,8 +1723,8 @@ export class CharacterSelect {
       const role = id === preferred ? "Captain" : id === onPitch ? "Acting captain" : "";
       token.classList.toggle("captain", !!role);
       const name = token.dataset.name ?? "";
-      const penalty = id && id === choices?.penalty;
-      const freeKick = id && id === choices?.freeKick;
+      const penalty = id && id === assignedIds.penalty;
+      const freeKick = id && id === assignedIds.freeKick;
       token.dataset.duties = (penalty ? "P" : "") + (freeKick ? "F" : "");
       const label = [name, role, penalty && "Penalty taker", freeKick && "Direct free-kick taker"].filter(Boolean).join(" · ");
       token.setAttribute("aria-label", label);

@@ -1392,3 +1392,24 @@ it("assigns and clears P and F independently by club without moving the selected
   click("freeKick");
   expect(view.setPiecesByTeam).toEqual({ first: { penalty: "p2" }, second: { freeKick: "p2" } });
 });
+
+it("shows default duties and restores them independently after a manual selection", () => {
+  const view = new CharacterSelect(document.createElement("div"));
+  const players = [
+    makePlayer("keeper", "Keeper", "GK", 1),
+    makePlayer("player_arsenal_declan_rice_41", "Declan Rice", "CM", 41),
+    makePlayer("player_arsenal_bukayo_saka_7", "Bukayo Saka", "RW", 7),
+  ];
+  view.setSquad("Arsenal", players, "#ff0000", { team: { id: "arsenal_current" }, starterSlots: ["GK", "CM", "RW"] });
+  view.setControlMode("TEAM");
+  view.selectPlayerId(players[1].player.id);
+  view.render();
+  const duties = () => view.root.querySelector(".pitch-token[data-id=player_arsenal_declan_rice_41]")?.getAttribute("data-duties");
+  const penalty = view.root.querySelector<HTMLButtonElement>("[data-set-piece=penalty]")!;
+  expect(duties()).toBe("F");
+  penalty.click();
+  expect(duties()).toBe("PF");
+  penalty.click();
+  expect(duties()).toBe("F");
+  expect(view.root.querySelector(".pitch-token[data-duties=P]")?.getAttribute("data-id")).toBe(players[2].player.id);
+});

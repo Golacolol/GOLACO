@@ -46,3 +46,29 @@ it("uses change strips for tabletop clashes and honours the selected club's kit"
   settings.defaultTeamId="one";
   expect(game["tabletopKits"](fixture,false,"away").home.shirt).toBe("#ffff00");
 });
+
+it("uses every selected club's registered stadium for casual away dates", async () => {
+  const { GameDatabase } = await import("./Database");
+  const { SaveManager } = await import("./SaveManager");
+  const { namedVenue } = await import("../data/venueNames");
+  const db = await GameDatabase.load(new SaveManager());
+  const settings = { defaultTeamId: "", leagueProgression: false };
+  const game: Game = Object.assign(Object.create(Game.prototype), { db, save: { data: { settings } } });
+  const teams = [...db.teams.values()].filter(t => t.teamType === "CURRENT_TEAM");
+  expect(teams).toHaveLength(108);
+  for (const team of teams) {
+    const other = teams.find(t => t.defaultStadiumId !== team.defaultStadiumId)!;
+    const away = Object.freeze(db.friendlyVs(other.id, team.id));
+    db.nextFixture = () => away;
+    settings.defaultTeamId = team.id;
+    settings.leagueProgression = false;
+    const id = game["listedFixture"]().venueId;
+    expect(db.getStadium(id).id, team.name).toBe(team.defaultStadiumId);
+    settings.leagueProgression = true;
+    expect(game["listedFixture"]().venueId, team.name).toBe(other.defaultStadiumId);
+  }
+  expect(db.getTeam("barcelona_current").defaultStadiumId).toBe("camp_nou");
+  expect(namedVenue(db.getStadium("camp_nou"), "barcelona_current").name).toBe("Spotify Camp Nou");
+  expect(namedVenue(db.getStadium("camp_nou"), "classic_barcelona_2010_11").name).toBe("Camp Nou");
+  expect(db.getTeam("betis_current").defaultStadiumId).toBe("la_cartuja");
+});
