@@ -1,6 +1,6 @@
 /** @vitest-environment jsdom */
 /**
- * Penalty frequency / conversion probe.
+ * Set VITE_PROBE_FRESH=1 for the independent 24-fixture panel.
  * VITE_PROBE_MATCHES=24 npm test -- _PenaltyFrequencyProbe
  */
 import { beforeAll, describe, expect, it } from "vitest";
@@ -80,12 +80,17 @@ describe("penalty frequency probe", () => {
     const duration = 180;
 
     const teams = [...db.teams.values()].filter((t) => t.teamType === "CURRENT_TEAM");
+    const fresh=import.meta.env.VITE_PROBE_FRESH==="1";
+    // Use 48 different clubs, excluding every club in the original 24.
+    const original=new Set(Array.from({length:24},(_,i)=>[teams[i]!.id,teams[(i*3+7)%teams.length]!.id]).flat());
+    const pool=teams.filter(t=>!original.has(t.id));
+    if(fresh) expect(pool.length).toBeGreaterThanOrEqual(2*matchCount);
     for (let m = 0; m < matchCount; m++) {
       const events = new EventBus();
-      const before = {...counts, penalties, goals};
-      const seed = 137 + m * 4099;
-      const home = teams[m % teams.length]!;
-      const away = teams[(m * 3 + 7) % teams.length]!;
+      const before = {...counts, penalties, penGoals, goals};
+      const seed = (fresh ? 262137 : 137) + m * 4099;
+      const home = fresh ? pool[2*m]! : teams[m % teams.length]!;
+      const away = fresh ? pool[2*m+1]! : teams[(m * 3 + 7) % teams.length]!;
       const fixture = buildLabFixture(db, home.id, away.id, duration, `pen_${m}`);
       const match = await withSeededMathRandom(seed+10000, () => new Match(
         scene,
@@ -373,10 +378,10 @@ describe("penalty frequency probe", () => {
           expect(match.state).toBe(FootballState.FULL_TIME);
           goals += match.homeScore + match.awayScore;
           if (import.meta.env.VITE_PROBE_MATCHES) {
-            const totals = {...counts, penalties, goals};
+            const totals = {...counts, penalties, penGoals, goals};
             const metrics = Object.fromEntries((Object.keys(totals) as (keyof typeof totals)[])
               .map(key=>[key, totals[key]-before[key]]));
-            console.log("CHANCE_FIXTURE",JSON.stringify({seed,home:home.id,away:away.id,homeGoals:match.homeScore,awayGoals:match.awayScore,...metrics}));
+            console.log("CHANCE_FIXTURE",JSON.stringify({seed,home:home.id,away:away.id,homeName:home.name,awayName:away.name,homeGoals:match.homeScore,awayGoals:match.awayScore,...metrics}));
           }
         });
       } finally { match.dispose(); }

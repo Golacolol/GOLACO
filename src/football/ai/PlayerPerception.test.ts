@@ -1456,6 +1456,14 @@ it.each(["home","away"] as const)("times the %s run at box entry and finds the t
   p.vx=6*d;
   q.vx=5*d;
   const nine=player("nine",40*d,2*d,85,"ST",side);
+  const layered=secondWave(p,[q],[p,q,nine],[],42);
+  expect(layered?.runner).toBe(q);
+  expect(nine.distTo(layered!.x,layered!.z)).toBeGreaterThanOrEqual(3.4);
+  q.vx=0;
+  expect(secondWave(p,[q],[p,q,nine],[],42)).toBeUndefined();
+  q.vx=5*d;
+  nine.x=38*d;
+  nine.z=0;
   expect(secondWave(p,[q],[p,q,nine],[],42)).toBeUndefined();
   expect(secondWave(p,[q],[p,q],[],36)).toBeUndefined();
   const wave=secondWave(p,[q],[p,q],[],39);

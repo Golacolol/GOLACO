@@ -516,9 +516,17 @@ export function updateTeamAI(
     .sort((a,b)=>a.distTo(39*attackSign,0)-b.distTo(39*attackSign,0))[0] : undefined;
   const centreRunner=wideAttack ? runners.find(q=>q!==nearRunner && q!==farRunner && q!==trailer &&
     classifyFootballRole(q)==="CF") : undefined;
-  const wave=openPlay && onBall && onBall.x*attackSign>=HALF_LENGTH-16.5 && !inFlightAttack
+  let wave=openPlay && onBall && onBall.x*attackSign>=HALF_LENGTH-16.5 && !inFlightAttack
     ? secondWave(onBall,us.filter(q=>q!==onBall && canCover(q) && q!==leadingRunner && q!==nearRunner && q!==farRunner &&
         ["CM","AM"].includes(classifyFootballRole(q))),us,them,legalDepth) : undefined;
+  // A tucked-in winger already running beyond midfield can cover the
+  // empty channel if neither central midfielder can reach it.
+  if (!wave && openPlay && onBall && !inFlightAttack && onBall.x*attackSign>=HALF_LENGTH-16.5) {
+    const tucked=runners.filter(q=>q!==leadingRunner && q!==nearRunner && q!==farRunner &&
+      q.x*attackSign>=29 && q.x*attackSign<HALF_LENGTH-16.5 && q.vx*attackSign>2 &&
+      Math.abs(q.z)<12 && ["W","WM"].includes(classifyFootballRole(q)));
+    if(tucked.length) wave=secondWave(onBall,tucked,us,them,legalDepth);
+  }
   for (const p of us) {
     if (skipIds.has(p.id) || p.celebrating || p.sentOff || p.sliding || p.slideRecoverTimer > 0) continue;
     if (p.isGK) {
@@ -1129,6 +1137,19 @@ export function updateTeamAI(
       if (weight>.5 || (support.burst && weight>(late ? .42 : .32))) {
         boxLane=true;
         boxRun=support.burst;
+      }
+    }
+    // Keep a moving trailer committed for the last few metres when
+    // the carrier cuts inside and the wide support blend fades out.
+    if (!wave && openPlay && onBall && !inFlightAttack && !breakForward && !thirdRun &&
+        p===trailer && !p.giveAndGoTimer && p.energy.value>.32 && p.vx*attackSign>2 &&
+        p.x*attackSign>=30 && p.x*attackSign<HALF_LENGTH-16.5 && Math.abs(p.z)<9 &&
+        onBall.x*attackSign>=HALF_LENGTH-16.5 && target.x*attackSign<HALF_LENGTH-16.5) {
+      const lane=boxApproach(p,onBall,"late",legalDepth,them);
+      if(lane.x*attackSign>=HALF_LENGTH-16 && onBall.distTo(lane.x,lane.z)>4 &&
+          !us.some(q=>q!==p && !q.sentOff && q.distTo(lane.x,lane.z)<3.4) &&
+          !them.some(q=>!q.sentOff && q.distTo(lane.x,lane.z)<1.8)) {
+        target={x:lane.x,z:lane.z}; boxLane=true; boxRun=true;
       }
     }
     if (wave?.runner===p && !breakForward && !thirdRun) {

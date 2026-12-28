@@ -1056,3 +1056,27 @@ it.each(["home","away"] as const)("keeps a second %s runner going during a cross
   tick([far.id]);
   expect(far.desiredZ).not.toBe(-4);
 });
+
+it.each(["home","away"] as const)("uses an arriving %s winger only when midfield cannot fill the second wave",side=>{
+  const d=side==="home"?1:-1, other=side==="home"?"away":"home";
+  const attack=(midfield:boolean)=>{
+    const carrier=make("carrier",37*d,0,"ST",side);
+    const nine=make("nine",43*d,2*d,"ST",side);
+    const wing=make("wing",33*d,5*d,"RW",side);
+    const mid=make("eight",32*d,-5*d,"CM",side);
+    const back=make("back",45*d,0,"CB",other);
+    const keeper=make("keeper",51*d,0,"GK",other);
+    wing.vx=mid.vx=5*d;
+    carrier.hasBall=true;
+    const ball=Object.assign(new Ball(),{x:carrier.x,z:0,ownerId:carrier.id});
+    updateTeamAI([carrier,nine,wing,back,keeper,...(midfield?[mid]:[])],side,ball,side,1/60,new Set([carrier.id]));
+    return {wing,mid};
+  };
+  const {wing}=attack(false);
+  expect(wing.desiredX*d).toBeCloseTo(38);
+  expect(wing.desiredZ*d).toBeCloseTo(5);
+  const staffed=attack(true);
+  expect(staffed.mid.desiredX*d).toBeCloseTo(38);
+  expect(staffed.mid.desiredZ*d).toBeCloseTo(-5);
+  expect(staffed.wing.desiredX*d).not.toBeCloseTo(38);
+});

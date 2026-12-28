@@ -227,8 +227,14 @@ export function secondWave(carrier:Player, options:Player[], team:Player[], riva
   // Keep an established run. When a carrier has no central option,
   // let a nearby midfielder arrive just inside the box on the next touch.
   const normal=wavePocket(carrier,options,team,rivals,line,false);
-  if(normal || team.some(q=>q!==carrier && !q.sentOff && !q.isGK &&
-      Math.abs(q.z)<=7 && q.x*dir>=HALF_LENGTH-16.5)) return normal;
+  if(normal) return normal;
+  if(team.some(q=>q!==carrier && !q.sentOff && !q.isGK &&
+      Math.abs(q.z)<=7 && q.x*dir>=HALF_LENGTH-16.5)) {
+    // A forward already near goal can leave room for one arriving
+    // midfielder. Keep the first run clear and preserve a passing angle.
+    const arriving=options.filter(q=>q.x*dir>=30 && q.x*dir<HALF_LENGTH-16.5 && q.vx*dir>2);
+    return wavePocket(carrier,arriving,team,rivals,line,true);
+  }
   return wavePocket(carrier,options,team,rivals,line,true);
 }
 
