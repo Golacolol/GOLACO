@@ -21,8 +21,9 @@ for(let m=0;m<24;m++){
     return new Team(t,{...db.getLineup(undefined,t.id),...soccerLineup(pool)},side,pool,pool).players;
   };
   const e=await withSeededMathRandom(seed+10000,()=>new SoccerEngine({home:build("home"),away:build("away")},"home",180,true,"NORMAL"));
-  const stats={goals:0,shots:0,central:0,open:0,supported:0,passes:0,complete:0,through:0,received:0,cutbacks:0,cutbacksReceived:0,saves:0,homeFrames:0,awayFrames:0};
+  const stats={goals:0,shots:0,central:0,open:0,supported:0,lateSupport:0,passes:0,complete:0,through:0,received:0,cutbacks:0,cutbacksReceived:0,saves:0,homeFrames:0,awayFrames:0};
   // Observe actual releases and first touches, including those within the same tick.
+  const entered=new Map<Player,number>();
   const hooks=e as unknown as {
     kick:(p:Player,shot:boolean,power:number,aim:number,q?:Player,through?:boolean,loft?:boolean)=>void;
     take:(p:Player,caught?:boolean)=>void;
@@ -38,7 +39,9 @@ for(let m=0;m<24;m++){
         stats.central++;
         if(!e.players.some(r=>r.side!==p.side&&!r.isGK&&r.distTo(p.x,p.z)<3))stats.open++;
       }
-      if(e.teams[p.side].some(r=>r!==p&&central(r)))stats.supported++;
+      const support=e.teams[p.side].filter(r=>r!==p&&central(r));
+      if(support.length)stats.supported++;
+      if(support.some(r=>r.slot.endsWith("M") && e.elapsed-(entered.get(r)??-10)<1.5))stats.lateSupport++;
     }else if(q){
       stats.passes++;
       if(through)stats.through++;
@@ -59,7 +62,11 @@ for(let m=0;m<24;m++){
   };
   e.onSound=event=>{if(event==="save")stats.saves++};
   await withSeededMathRandom(seed,()=>{
-    for(let i=0;i<240*hz && !e.shootout && e.phase!=="full";i++){
+    for(let i=0;i<420*hz && !e.shootout && e.phase!=="full";i++){
+      for(const r of e.players){
+        if(e.phase!=="play" || !central(r))entered.delete(r);
+        else if(!entered.has(r))entered.set(r,e.elapsed);
+      }
       if(e.phase!=="play")pending=undefined;
       else if(e.owner)stats[e.owner.side==="home"?"homeFrames":"awayFrames"]++;
       e.update(1/hz,input);

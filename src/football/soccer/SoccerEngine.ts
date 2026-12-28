@@ -1,3 +1,4 @@
+import { attackingPass, placeShot, runLane } from "./ArcadeAttack";
 import { CoopPair } from "../controls/CoopPair";
 import { clamp } from "../../core/math";
 import type { InputIntent } from "../controls/InputIntent";
@@ -279,6 +280,14 @@ export class SoccerEngine {
     const depth=b.x*dir, wide=Math.abs(a.z)>7, striker=a.x>10;
     let x=a.x*.74+(defending?-6:5)+depth*.53;
     let z=a.z*dir*(defending?.78:1)+b.z*(defending?.34:.12);
+    const carrier=this.owner ?? this.receiver;
+    if (!defending && carrier && !carrier.isGK && !this.handling && depth> -10) {
+      const run=runLane(p,carrier,depth,END);
+      if(run) {
+        this.go(p,run.x,run.z,9.2,dt);
+        return;
+      }
+    }
     if (!defending) {
       if (wide && a.x>-10) {
         // Overlap on the near wing, arrive at the far post on a deep cross.
@@ -298,14 +307,18 @@ export class SoccerEngine {
       x=Math.min(16,a.x*.64+4);
       z=a.z*dir*.88;
     }
+    if(defending && depth< -10 && a.x< -10) {
+      x=Math.max(-29,Math.min(x,depth-4));
+      z=clamp(z*.68+b.z*.12,-10,10);
+    }
     this.go(p,clamp(x,-30,29)*dir,clamp(z,-SIDE+2,SIDE-2),7.8,dt);
   }
 
-  private kick(p:Player, shot:boolean, power:number, aim:number, target?:Player, through=false, loft=false) {
+  private kick(p:Player, shot:boolean, power:number, aim:number, target?:Player, through=false, loft=false, meeting?:{x:number;z:number}) {
     const b = this.ball, dir = p.attackSign;
     const lead=target ? clamp(p.distTo(target.x,target.z)/32,.12,.62) : 0;
-    const x = target ? clamp(target.x+target.vx*lead+(through?dir*(3+power*7):0),-END+1,END-1) : dir*END;
-    const z = target ? clamp(target.z+target.vz*lead,-SIDE+1,SIDE-1) : clamp(aim,-1,1)*(GOAL_WIDTH/2-.4);
+    const x = meeting ? meeting.x : target ? clamp(target.x+target.vx*lead+(through?dir*(3+power*7):0),-END+1,END-1) : dir*END;
+    const z = meeting ? meeting.z : target ? clamp(target.z+target.vz*lead,-SIDE+1,SIDE-1) : clamp(aim,-1,1)*(GOAL_WIDTH/2-.4);
     const d = Math.hypot(x-b.x,z-b.z) || 1;
     const speed = shot ? (19+power*20)*(.88+p.attrs.shotPower*.0016) : (loft ? 24 : 14) + power*8 + Math.min(11,d*.4);
     if (target) this.deliveries++;
@@ -340,7 +353,7 @@ export class SoccerEngine {
       this.move(p,input.moveX,input.moveZ,input.sprint?11.6:8.8,dt);
     } else {
       const lane=duel ? Math.sin(this.kickNumber*2.41+this.half)*8 :
-        Math.abs(p.z)>7 ? Math.sign(p.z)*12 : (this.deliveries%2?1:-1)*8;
+        Math.abs(p.z)>8 && END-p.x*dir>7 ? Math.sign(p.z)*11 : Math.sign(p.z)*1.6;
       if(p.isGK) this.go(p,dir*(-END+4),0,4,dt);
       else this.go(p,dir*(END-1),lane,duel?10:8,dt);
     }
@@ -364,12 +377,33 @@ export class SoccerEngine {
     }
     const distance = END-p.x*dir;
     const underPressure = this.teams[other(p.side)].some(r=>r.distTo(p.x,p.z)<3);
-    const release = 13 + Math.sin(this.kickNumber*1.72)*3;
-    if (!p.isGK && (distance < (duel ? release : 16) && (duel || Math.abs(p.z)<10) || (duel && underPressure))) {
-      const placement = Math.sin(++this.kickNumber*2.39);
-      const aim = duel ? -Math.sign(p.z || dir)*(.78+.21*placement) : placement*.96;
-      this.kick(p,true,.55+Math.abs(aim)*.38,aim);
-    } else if (!duel && (this.hold > (p.isGK ? 1.15 : 1.65) || (!p.isGK && this.hold>.36 && underPressure) || (distance<13 && this.hold>.25))) {
+    if(duel){
+      if(distance<13+Math.sin(this.kickNumber*1.72)*3 || underPressure) {
+        const aim=-Math.sign(p.z || dir)*(.78+.21*Math.sin(++this.kickNumber*2.39));
+        this.kick(p,true,.55+Math.abs(aim)*.38,aim);
+      }
+      return;
+    }
+    const opponents=this.teams[other(p.side)];
+    // Step closer when clear. A good finisher can hit an earlier shot before a marker closes.
+    const range=11.7+(p.attrs.finishing-70)*.035+(underPressure?1.75:0);
+    if(!p.isGK && distance<range && Math.abs(p.z)<6.6){
+      const aim=placeShot(p,opponents,END,Math.sin(this.elapsed*5+p.z*.9+p.vx));
+      this.kick(p,true,.55+Math.min(1,Math.abs(aim))*.38,aim);
+      return;
+    }
+    // Don't recycle a clear breakaway just because the usual pass timer expired.
+    if(!p.isGK && distance<16 && Math.abs(p.z)<6 && !underPressure &&
+      !opponents.some(r=>!r.isGK && (r.x-p.x)*dir>0 && Math.abs(r.z-p.z)<3)) return;
+    if(!p.isGK && this.hold>.32){
+      const pass=attackingPass(p,this.teams[p.side],opponents,END);
+      if(pass){
+        this.kick(p,false,pass.power,0,pass.q,pass.through,false,pass.point);
+        return;
+      }
+    }
+    if(this.hold > (p.isGK ? 1.15 : 1.65) || (!p.isGK && this.hold>.36 && underPressure) ||
+       (distance<7 && this.hold>.6)){
       const q=this.outlet(p,0,0,"auto");
       if(q) this.kick(p,false,.48,0,q,false,p.distTo(q.x,q.z)>21);
     }
@@ -384,8 +418,11 @@ export class SoccerEngine {
     } else {
       const rush = !manual && this.duel && !this.shot && depth<15+3*Math.cos(this.kickNumber*2.7) && depth>2;
       const arrival = b.vx*dir < -1 ? clamp((p.x-b.x)/b.vx,0,.16) : 0;
+      const cover=this.shot && !this.duel ? clamp((p.attrs.gkReflexes??70)/100,.4,.95) : 0;
       const lane = clamp((b.z+b.vz*arrival)*(this.shot?1:.5),-3.3,3.3);
-      this.go(p,dir*(-END+(rush?Math.min(9,depth*.64):1.25)),lane,rush?9:6.6,dt);
+      const stepOut=!this.duel && this.owner && this.owner.side!==p.side && depth<13 && Math.abs(b.z)<8
+        ? clamp((13-depth)*.24,0,1.8) : 0;
+      this.go(p,dir*(-END+(rush?Math.min(9,depth*.64):1.25+stepOut)),lane,rush?9:6.6+cover*3,dt);
     }
     p.facing = Math.atan2(b.x-p.x,b.z-p.z);
     if (!this.owner && this.receiver===p && p.distTo(b.x,b.z)<1.3 && b.y<1.3) {
@@ -398,7 +435,10 @@ export class SoccerEngine {
     if (this.duel) this.resolveDuel(false);
     else if (this.shot && Math.abs(b.z-p.z)>.72) {
       b.vx = dir*12;
-      b.vz = Math.sign(b.z-p.z)*14;
+      // Stronger keepers steer parries wider. The chasing players still
+      // compete for the rebound in open play.
+      b.vz = Math.sign(b.z-p.z)*(9+(p.attrs.gkHandling??70)*.07);
+      b.lastTouchId = p.id;
       b.vy = 3;
       b.lastTouchSide = p.side;
       this.shot = false;
