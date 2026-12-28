@@ -3852,9 +3852,11 @@ export class Match {
         return;
       }
     }
-    // Protect the through-ball scan above and established finishing windows.
+    // Compare a clear central pull-back with a speculative shot from
+    // outside the goal angle. Never displace an established shot window.
+    const acuteShot=Math.abs(passer.z)>goalDepth && Math.abs(passer.z)>=8;
     if (!duel && !readyShot && !gkCloseEarly && goalDepth<=16.5 && Math.abs(passer.z)>=7 &&
-        this.ball.y<.65 && decision.action!=="THROUGH" && decision.action!=="SHOT" &&
+        this.ball.y<.65 && decision.action!=="THROUGH" && (decision.action!=="SHOT" || acuteShot) &&
         play?.receiver!==passer && (this.state===FootballState.AUTOPLAY || this.state===FootballState.PLAYING)) {
       const runner=centralCutback(passer,this.teamOf(passer).players,this.opponentsOf(passer),
         this.passForbidIds(passer),this.possessionTime,this.pressure);

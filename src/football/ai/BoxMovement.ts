@@ -31,7 +31,10 @@ export function boxApproach(p:Player,wing:Player,lane:BoxLane,line:number,marker
   const depth=late ? 33+release*(5+3*timing)-byline*.8 :
     lane==="near" ? 44.5+2.5*commit : lane==="far" ? 43+2.6*commit*release : 42-2.6*byline;
   const buffer=.42+clamp(p.vx*dir,0,8)*(.29-.2*timing)+(1-read)*.8;
-  const x=dir*Math.min(line-buffer,depth-(1-release)*(late?0:4)-(1-cue)*1.65);
+  // As the winger approaches the byline, bring the late runner
+  // closer to the penalty spot without crossing the offside line.
+  const checkIn=late ? byline*timing*2.8 : 0;
+  const x=dir*Math.min(line-buffer,depth+checkIn-(1-release)*(late?0:4)-(1-cue)*1.65);
   let z=side*(late ? -1.1 : lane==="near" ? 1.7+2.4*commit :
     lane==="far" ? -7.3+2*commit*release : -.6+1.6*byline);
   // The trailer can check towards the ball or drift behind a screening midfielder.
@@ -87,7 +90,13 @@ export function boxMeeting(wing:Player,p:Player,cross:boolean,flight?:number) {
     (wing.z-p.z)*Math.cos(p.facing+p.lookYaw))/Math.max(1,distance),0,1);
   const check=cutback ? .6+.4*sight : 1;
   const x=p.x+check*shift(p.vx,p.desiredX-p.x);
-  const z=p.z+check*shift(p.vz,p.desiredZ-p.z);
+  let z=p.z+check*shift(p.vz,p.desiredZ-p.z);
+  // Meet a pull-back on the inside foot when the runner is checking
+  // towards the middle. Limit the adjustment to a reachable stride.
+  if(cutback && Math.abs(p.z)<7 && Math.abs(z)>4 && p.vz*z<=0 &&
+      Math.abs(p.desiredZ)<Math.abs(p.z)) {
+    z-=Math.sign(z)*Math.min(.85,time*1.2,Math.abs(z)-4)*check;
+  }
   return {x:dir*Math.min(x*dir,HALF_LENGTH-(cross?3.2:4.2)),z,time};
 }
 

@@ -57,7 +57,7 @@ describe("penalty frequency probe", () => {
     const db = await GameDatabase.load(save);
     const scene = new THREE.Scene();
     const camera = new MatchCamera(1);
-    const counts = {technical:0, waveShots:0, retained:0, secondWave:0, supportedShots:0, supported:0, entries:0, contested:0, boxSlides:0, boxPullsOrCharges:0,
+    const counts = {technical:0, cutbackShots:0, centralCutbackShots:0, waveShots:0, retained:0, secondWave:0, supportedShots:0, supported:0, entries:0, contested:0, boxSlides:0, boxPullsOrCharges:0,
       shots:0, boxShots:0, centralShots:0, openCentral:0, distant:0};
 
     // Count the first outcome of each non-penalty SHOT. A parry followed
@@ -136,6 +136,7 @@ describe("penalty frequency probe", () => {
             }
             think(p,dt);
           };
+          let cutback: {id:string; until:number} | undefined;
           let flight: {central:boolean;id:string; dir:number; kind:keyof typeof service} | undefined;
           const pass=match["executePass"].bind(match);
           match["executePass"]=(...args)=>{
@@ -155,6 +156,7 @@ describe("penalty frequency probe", () => {
               }
               if (duel && Math.abs(retreat)<=3 && Math.abs(target.z)<=7) audit.duelSquares++;
             }
+            cutback=undefined;
             pass(...args);
             flight=undefined;
             const landing=match["longPassLanding"];
@@ -163,6 +165,9 @@ describe("penalty frequency probe", () => {
               landing.fromZ!==undefined && !landing.cross ? "cutback" : undefined;
             if (!kind) return;
             service[kind].attempts++;
+            if(kind==="cutback" && import.meta.env.VITE_PROBE_MATCHES)
+              console.log("CUTBACK_AIM",JSON.stringify({seed,from:[from.x*dir,from.z],runner:[target.x*dir,target.z],
+                velocity:[target.vx*dir,target.vz],aim:[landing.x*dir,landing.z]}));
             if (landing.x*from.attackSign>=HALF_LENGTH-16.5 && Math.abs(landing.z)<=7)
               service[kind].aimedCentral++;
             const central=landing.x*dir>=HALF_LENGTH-16.5 && Math.abs(landing.z)<=7;
@@ -177,6 +182,11 @@ describe("penalty frequency probe", () => {
             if (flight?.id===id) {
               const counter=service[flight.kind];
               counter.received++;
+              if (flight.kind==="cutback") {
+                cutback={id,until:steps+2/step};
+                if(import.meta.env.VITE_PROBE_MATCHES)
+                  console.log("CUTBACK_CONTACT",JSON.stringify({seed,x:match.ball.x*flight.dir,z:match.ball.z}));
+              }
               if(flight.kind==="through" && flight.central) audit.centralTaken++;
               if (match.ball.x*flight.dir>=HALF_LENGTH-16.5 && Math.abs(match.ball.z)<=7) counter.central++;
             }
@@ -279,6 +289,9 @@ describe("penalty frequency probe", () => {
             resolve("other");
             pending=["all"];
             if(duel) { audit.duelShots++; pending.push("duel"); }
+            const afterCutback=cutback?.id===playerId && steps<=cutback.until;
+            if(afterCutback) counts.cutbackShots++;
+            cutback=undefined;
             counts.shots++;
             if (distance >= 22) counts.distant++;
             if (inPenaltyArea(match.ball.x, match.ball.z, p.side==="home"?"away":"home", match.endsFlipped)) {
@@ -297,6 +310,7 @@ describe("penalty frequency probe", () => {
               }
               if (Math.abs(match.ball.z)>7) pending.push("wideBox");
               if (distance <= 14 && Math.abs(match.ball.z)<=7) {
+                if(afterCutback) counts.centralCutbackShots++;
                 counts.centralShots++;
                 if (!match["opponentsOf"](p).some(q=>!q.sentOff && !q.isGK && q.distTo(p.x,p.z)<2)) {
                   counts.openCentral++;
@@ -318,6 +332,7 @@ describe("penalty frequency probe", () => {
             steps += 1;
             if (flight && match["passTargetId"]!==flight.id) flight=undefined;
             const p = match.possessing;
+            if (cutback && (steps>cutback.until || (p && p.id!==cutback.id))) cutback=undefined;
             if (!p || p.id!==arrival?.carrier) arrival=undefined;
             if (!p || p.id!==wave?.carrier || steps>wave.until) wave=undefined;
             if (match.state !== FootballState.AUTOPLAY && match.state !== FootballState.PLAYING) entry = undefined;
@@ -396,6 +411,8 @@ describe("penalty frequency probe", () => {
     // eslint-disable-next-line no-console
     console.log("PENALTY_PROBE", JSON.stringify(report));
     expect(counts.shots).toBeGreaterThan(0);
+    expect(counts.centralCutbackShots).toBeLessThanOrEqual(counts.cutbackShots);
+    expect(counts.cutbackShots).toBeLessThanOrEqual(service.cutback.received);
     expect(counts.retained).toBeLessThanOrEqual(counts.waveShots);
     expect(counts.waveShots).toBeLessThanOrEqual(counts.secondWave);
     expect(counts.secondWave).toBeLessThanOrEqual(counts.entries);

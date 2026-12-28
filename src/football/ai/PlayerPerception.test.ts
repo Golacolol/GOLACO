@@ -8,7 +8,7 @@ import { centralCutback, deepReset, flankOutlet, wideCarry, wideRelease, crossin
 import { diagonalAim, farSideOffer, switchOption } from "./SwitchPlay";
 import { buildUpDelay, midfieldPocket, midfieldDwell, playmaker } from "./Midfield";
 import { receiveStance } from "./ReceiveModel";
-import { holdBoxSupport, secondWave, centralSupport, boxApproach, boxTargetScore, crossDelivery } from "./BoxMovement";
+import { boxMeeting, holdBoxSupport, secondWave, centralSupport, boxApproach, boxTargetScore, crossDelivery } from "./BoxMovement";
 import { passingLaneQuality } from "./PassingAI";
 import { aerialDeliveryVector, passKickVector } from "../ball/PassModel";
 import { kickBall, shapeFlight, stepBall } from "../ball/BallPhysics";
@@ -1489,4 +1489,39 @@ it.each(["home","away"] as const)("keeps a %s trailer available without crowding
   expect(holdBoxSupport(q,p,36,[p,q],[])).toBeUndefined();
   p.x=31*d;
   expect(hold()).toBeUndefined();
+});
+
+it.each(["home","away"] as const)("brings the %s trailer towards the spot while preserving the offside margin",side=>{
+  const d=side==="home"?1:-1;
+  const wing=player("wing",40*d,14*d,90,"RW",side);
+  const runner=player("ten",36*d,0,90,"AM",side);
+  wing.facing=d>0 ? Math.PI : 0;
+  runner.facing=d>0 ? 0 : Math.PI;
+  const early=boxApproach(runner,wing,"late",48,[]);
+  wing.x=49*d;
+  const late=boxApproach(runner,wing,"late",48,[]);
+  expect((late.x-early.x)*d).toBeGreaterThan(.5);
+  expect(late.x*d).toBeLessThan(boxApproach(runner,wing,"near",48,[]).x*d);
+  expect(boxApproach(runner,wing,"late",40,[]).x*d).toBeLessThan(40);
+});
+
+it.each([-1,1])("leads an inward cutback by at most one stride on flank %i",flank=>{
+  const wing=player("wing",46,14*flank), runner=player("ten",40,6*flank);
+  runner.vz=-flank;
+  runner.desiredZ=5*flank;
+  const inside=boxMeeting(wing,runner,false,.6);
+  const loft=boxMeeting(wing,runner,true,.6);
+  // Isolate the extra lead from the normal velocity projection.
+  runner.vz=0;
+  const checking=boxMeeting(wing,runner,false,1);
+  expect(Math.abs(checking.z-runner.z)).toBeGreaterThan(0);
+  expect(Math.abs(checking.z-runner.z)).toBeLessThanOrEqual(.85+1e-9);
+  runner.vz=-flank;
+  runner.desiredZ=7*flank;
+  const outside=boxMeeting(wing,runner,false,.6);
+  expect((outside.z-inside.z)*flank).toBeGreaterThan(0);
+  expect(Math.abs(inside.z)).toBeGreaterThanOrEqual(4);
+  expect(Math.abs(inside.z-loft.z)).toBeLessThan(.85);
+  runner.vz=0;
+  expect(boxMeeting(wing,runner,false,.6).z).toBe(runner.z);
 });
