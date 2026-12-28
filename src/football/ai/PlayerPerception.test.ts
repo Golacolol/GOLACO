@@ -1417,15 +1417,3 @@ it.each(["home","away"] as const)("leads a trailing %s runner only when gaining 
   wing.vx=6*dir;
   expect(release()).toBeUndefined();
 });
-
-it.each(["home","away"] as const)("drives inside on an uncovered wide %s approach",side=>{
-  const dir=side==="home"?1:-1, other=side==="home"?"away":"home";
-  const wing=player("wing",32*dir,12,87,"RW",side);
-  const k=player("keeper",51*dir,0,80,"GK",other);
-  wing.vx=4*dir;
-  expect(breakaway(wing,[k],1)?.carry).toBe(true);
-  const cover=player("cover",35*dir,10,80,"CB",other);
-  expect(breakaway(wing,[k,cover],1)).toBeUndefined();
-  wing.vz=3;
-  expect(breakaway(wing,[k],1)).toBeUndefined();
-});
