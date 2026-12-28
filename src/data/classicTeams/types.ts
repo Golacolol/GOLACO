@@ -1,3 +1,4 @@
+import { reviewedTone } from "../RosterLooks";
 import type { FormationName } from "../../football/teams/Formation";
 import type { LineupRecord, PlayerRecord, PositionCode, TeamMembership, TeamRecord } from "../schema";
 
@@ -148,7 +149,7 @@ export function buildClassicPlayer(input: ClassicPlayerInput): PlayerRecord {
     reactions: input.reactions,
     jumping: input.jumping,
     appearance: {
-      skinTone: 0.5,
+      skinTone: reviewedTone(input) ?? 0.5,
       hairStyle: "short",
       hairColor: "#1a1410",
       bodyType: input.heightCm >= 188 ? "stocky" : input.heightCm <= 175 ? "lean" : "standard",

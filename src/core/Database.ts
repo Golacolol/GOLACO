@@ -39,6 +39,7 @@ import { CLASSIC_TEAM_DEFINITIONS, buildClassicTeamArtifacts } from "../data/cla
 import { buildEnglishLeagueFixtures, nextFixtureForTeam, todayIso } from "../data/leagueSchedule";
 import { applyTacticsToLineup, type TeamTacticsSave } from "../football/teams/TeamTactics";
 import { loadAssetPackManifest, resolvePlayerPortraitUrl } from "../data/AssetPack";
+import { restoreDutchName } from "../data/surname";
 import { seasonTeam, seasonPlayer, mergeSavedPlayer, mergeSavedTeam } from "../data/SeasonDetails";
 import playersData from "../../public/data/players.json";
 import teamsData from "../../public/data/teams.json";
@@ -108,6 +109,9 @@ export class GameDatabase {
       if (!saved?.shirtPrint) continue;
       const entry = db.memberships.find(m => m.teamId === saved.teamId && m.playerId === saved.playerId && !m.to);
       if (entry) Object.assign(entry, {shirtNumber:saved.shirtNumber, shirtPrint:saved.shirtPrint});
+    }
+    for (const player of db.players.values()) {
+      player.displayName = restoreDutchName(player.name, player.displayName || player.name);
     }
     await db.applyAssetPack();
     for (const team of db.teams.values()) {
@@ -272,6 +276,11 @@ export class GameDatabase {
       const old = originals.get(p.id);
       const current = this.players.get(p.id);
       const merged = old && current ? mergeSavedPlayer(old, current, p) : { ...current, ...p };
+      if (!old && current && current.name === p.name && p.id.startsWith("classic_")) {
+        merged.appearance = { ...current.appearance, ...p.appearance };
+        if (!p.appearance?.customLook && p.appearance?.skinTone === .5)
+          merged.appearance.skinTone = current.appearance?.skinTone;
+      }
       if (old && current) restoreUneditedSkills(old, current, p, merged);
       this.players.set(p.id, merged);
     }

@@ -55,6 +55,17 @@ export function isSurnameParticle(token: string): boolean {
 
 export function surnameTokens(tokens: string[]): string {
   let i=tokens.length-1;
-  while (i>0 && isSurnameParticle(tokens[i-1]!)) i--;
+  while (i>0 && (isSurnameParticle(tokens[i-1]!) ||
+    (/^[’']?t$/i.test(tokens[i-1]!) && /^van$/i.test(tokens[i-2] ?? "")))) i--;
   return tokens.slice(i).join(" ");
+}
+
+// Older database snapshots shortened e.g. "Marco van Basten" to "Basten".
+// Only repair suffixes of a Dutch surname, preserving unrelated nicknames.
+export function restoreDutchName(name:string, display:string) {
+  const parts=name.trim().split(/\s+/);
+  const surname=surnameTokens(parts);
+  if (!/^(van|de|den|der|ten|ter) /i.test(surname)) return display;
+  const shortened=display.replace(/^[A-Z]\.\s*/i,"").toLowerCase();
+  return surname.toLowerCase().endsWith(" "+shortened) ? surname : display;
 }

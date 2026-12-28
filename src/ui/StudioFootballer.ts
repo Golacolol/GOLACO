@@ -1,3 +1,4 @@
+import { fittedShirt } from "../football/players/FittedShirt";
 import { shirtFonts, type ShirtPrint } from "../football/players/ShirtPrint";
 import distanceIndices from "./athlete-distance.json";
 import {athleteShapes,fitHead} from "./Athlete";
@@ -282,7 +283,7 @@ export function applyStudioFigure(rig:PlayerRig,name:string,kit:TeamKit,athlete=
   part(torso,"collar").geometry=shapes.collar;
   part(torso,"neck").position.set(0,.605,.001);
   const jersey=part(torso,"jersey");
-  jersey.geometry=shapes.jersey;
+  jersey.geometry=rig.group.userData.female ? fittedShirt(shapes.jersey) : shapes.jersey;
   surname(jersey,name,kit,print);
   part(torso,"neck").geometry=shapes.neck;
   part(head,"nose").removeFromParent();

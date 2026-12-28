@@ -152,6 +152,7 @@ export class PlayerDatabaseEditor {
           <section class="player-db-card-host" aria-label="Player card">${cardHost}</section>
         </div>
         <div class="row-btns">
+          <a href="?studio" style="color:var(--gold);pointer-events:auto">Appearance Studio</a>
           <button type="button" data-act="save">Save</button>
           <button type="button" data-act="back">Back</button>
         </div>

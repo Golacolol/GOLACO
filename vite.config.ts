@@ -202,6 +202,9 @@ function playerImagesPlugin(): Plugin {
 export default defineConfig(({ command }) => ({
   base: command === "build" ? "./" : "/",
   define: {
+    __STUDIO_PORTRAITS__: JSON.stringify(Object.fromEntries(
+      listImageFiles(path.resolve("public/assets/players")).map(file=>[path.parse(file).name,file])
+    )),
     __CROWD_PHOTOS__: JSON.stringify(crowdPhotoUrls()),
   },
   plugins: [playerImagesPlugin()],

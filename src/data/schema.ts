@@ -49,6 +49,8 @@ export const hairStyles = [
   "side part", "curtains", "slick back", "receding", "afro", "cornrows", "locs", "mullet", "bald",
 ] as const;
 
+export const beardStyles = ["stubble", "moustache", "goatee", "van dyke", "chin strap", "short boxed", "full", "long"] as const;
+
 export interface AppearanceData {
   portraitAsset?: string | null;
   fullBodyAsset?: string | null;
@@ -58,7 +60,8 @@ export interface AppearanceData {
   hairStyle?: typeof hairStyles[number];
   hairVolume?: number;
   headScale?: number;
-  beard?: "stubble" | "full";
+  beard?: typeof beardStyles[number];
+  bodyModel?: "male" | "female";
   hairColor?: string;
   bootStyle?: string;
   sleeveStyle?: "short" | "long";

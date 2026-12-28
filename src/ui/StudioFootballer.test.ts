@@ -253,3 +253,18 @@ it.each([-1,1])("transfers weight away from the swinging boot while preparing on
   updatePlayerAnimation(p,1/60,.12);
   expect(swing.rotation.x).toBeLessThan(support.rotation.x);
 });
+
+it("fits a separate shirt on both rigs and keeps the moustache above the mouth",()=>{
+  const base=figure(), other=figure();
+  other.p.appearance.bodyModel="female";
+  other.p.appearance.beard="moustache";
+  const rig=createPlayerVisual(other.p,other.kit,false);
+  const shirt=(r:typeof rig)=>(r.group.getObjectByName("jersey") as THREE.Mesh).geometry;
+  for(const studio of [false,true]) {
+    if(studio) for(const r of [base.rig,rig]) applyStudioFigure(r,"Player",base.kit);
+    expect(shirt(rig)).not.toBe(shirt(base.rig));
+    expect(shirt(rig).attributes.uv.array).toEqual(shirt(base.rig).attributes.uv.array);
+    expect(rig.group.getObjectByName("moustache")!.position.y).toBeGreaterThan(rig.group.getObjectByName("mouth")!.position.y);
+    expect(rig.group.getObjectByName("jaw")).toBeUndefined();
+  }
+});

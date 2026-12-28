@@ -1,3 +1,4 @@
+import { reviewedTone } from "./RosterLooks";
 import type { AppearanceData, PlayerRecord, TeamKit, TeamRecord } from "./schema";
 import measurements from "./playerMeasurements.json";
 import memberships from "../../public/data/teamMemberships.json";
@@ -50,6 +51,8 @@ export function seasonPlayer(record: PlayerRecord): PlayerRecord {
   }
   if (activeIds.has(p.id) && !Number.isFinite(p.appearance.skinTone)) p.appearance.skinTone = DEFAULT_RENDER_TONE;
   if (!p.appearance.customLook && measurement?.[0] === p.name) Object.assign(p.appearance, portraits[p.id]);
+  const tone = reviewedTone(p);
+  if (!p.appearance.customLook && tone != null) p.appearance.skinTone = tone;
   return p;
 }
 
@@ -66,7 +69,7 @@ export function seasonTeam(t: TeamRecord): TeamRecord {
 export function mergeSavedPlayer(old: PlayerRecord, current: PlayerRecord, saved: PlayerRecord): PlayerRecord {
   const result = { ...current, ...saved, appearance: { ...current.appearance, ...saved.appearance } };
   if (saved.appearance?.customLook && !saved.appearance.beard) delete result.appearance.beard;
-  if (saved.name && saved.name !== old.name) return result;
+  if (saved.name && saved.name !== old.name && saved.name !== current.name) return result;
   if (saved.name === old.name) result.name = current.name;
   if (saved.displayName === old.displayName) result.displayName = current.displayName;
   if (saved.heightCm === old.heightCm) result.heightCm = current.heightCm;

@@ -4,6 +4,7 @@ import { setAssetPackManifestForTests } from "./AssetPack";
 import { CLASSIC_TEAM_DEFINITIONS } from "./classicTeams";
 import { buildClassicTeamArtifacts } from "./classicTeams/types";
 import { it, expect } from "vitest";
+import { reviewedTone } from "./RosterLooks";
 import { seasonPlayer, seasonTeam, mergeSavedPlayer, mergeSavedTeam, portraits } from "./SeasonDetails";
 import teams from "../../public/data/teams.json";
 import players from "../../public/data/players.json";
@@ -51,13 +52,13 @@ it("round trips visual edits independently of the portrait photo", () => {
   const host = document.createElement("div");
   host.innerHTML = appearanceFields({ hairColor:"#abc", skinTone:.34, hairStyle:"waves", beard:"full" });
   const read = () => readAppearance(k=>host.querySelector<HTMLInputElement>(`[data-edit-field="${k}"]`)!.value);
-  expect(read()).toEqual({ customLook:true, hairColor:"#aabbcc", skinTone:.34, hairStyle:"waves", beard:"full" });
+  expect(read()).toEqual({ customLook:true, bodyModel:"male", hairColor:"#aabbcc", skinTone:.34, hairStyle:"waves", beard:"full" });
   host.querySelector<HTMLSelectElement>('[data-edit-field="beard"]')!.value="none";
   expect(read().beard).toBeUndefined();
 });
 
 it("preserves roster tones, repairs legacy presets and honours custom looks", () => {
-  const records = (players as PlayerRecord[]).filter(p => !portraits[p.id] && p.appearance?.skinTone != null);
+  const records = (players as PlayerRecord[]).filter(p => !portraits[p.id] && reviewedTone(seasonPlayer(p)) == null && p.appearance?.skinTone != null);
   expect(records.length).toBeGreaterThan(2000);
   expect(records.every(p => seasonPlayer(p).appearance?.skinTone === p.appearance?.skinTone)).toBe(true);
   const old = records.find(p => p.id === "player_arsenal_kepa_arrizabalaga_13")!;

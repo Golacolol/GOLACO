@@ -41,6 +41,7 @@ export class Player {
     hairVolume: number;
     headScale: number;
     beard?: string;
+    bodyModel?: "male" | "female";
     hairColor: string;
     heightScale: number;
     bodyType: string;
@@ -270,6 +271,7 @@ export class Player {
       hairVolume?: number;
       headScale?: number;
       beard?: string;
+      bodyModel?: "male" | "female";
       hairColor?: string;
       heightScale?: number;
       bodyType?: string;
@@ -303,6 +305,7 @@ export class Player {
     this.appearance = {
       skinTone: init.appearance?.skinTone ?? 0.55,
       beard: init.appearance?.beard,
+      bodyModel: init.appearance?.bodyModel ?? "male",
       hairStyle: init.appearance?.hairStyle ?? "short",
       hairVolume: init.appearance?.hairVolume ?? 1,
       headScale: init.appearance?.headScale ?? 1,

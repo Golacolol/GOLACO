@@ -1,3 +1,4 @@
+import { fittedShirt } from "./FittedShirt";
 import { shieldSet, shoulderBase } from "./Shield";
 import { defensiveStance } from "./DefensiveFootwork";
 import { shirtFonts, type ShirtPrint } from "./ShirtPrint";
@@ -862,14 +863,27 @@ export function createPlayerVisual(player: Player, kit: TeamKit, keeper: boolean
     if (style === "long") part(head, "ponytail", geo.detail, hairMat, 0, -.082, -.112).scale.set(.044,.14,.047);
   }
 
-  if (player.appearance.beard) {
-    const full = player.appearance.beard === "full";
-    const beardMat = std(hairMat.color.clone().lerp(skinMat.color, full ? .12 : .52).getHex());
-    part(head,"chin",geo.detail,beardMat,0,-.099,.051).scale.set(.059,full ? .039 : .027,.044);
+  const beard = player.appearance.beard;
+  if (beard) {
+    const mat = std(hairMat.color.clone().lerp(skinMat.color, beard === "stubble" ? .52 : .1).getHex());
+    const patch = beard === "goatee" || beard === "van dyke";
+    const long = beard === "long";
+    const thick = beard === "full" || long;
+    if (beard !== "moustache") {
+      part(head,"chin",geo.detail,mat,0,long ? -.122 : -.099,patch ? .085 : .055)
+        .scale.set(patch ? .028 : .059,long ? .063 : thick ? .039 : .026,patch ? .021 : .045);
+    }
     for (const side of [-1,1]) {
-      const jaw = part(head,"jaw",geo.detail,beardMat,side*.054,-.076,.046);
-      jaw.scale.set(.024,full ? .055 : .04,.046);
-      jaw.rotation.z = -side*.44;
+      if (!patch && beard !== "moustache") {
+        const jaw = part(head,"jaw",geo.detail,mat,side*.054,-.076,.046);
+        jaw.scale.set(beard==="chin strap" ? .014 : .024,thick ? .055 : .04,.046);
+        jaw.rotation.z = -side*.44;
+      }
+      if (thick || ["short boxed","moustache","van dyke"].includes(beard)) {
+        const lip = part(head,"moustache",geo.detail,mat,side*.016,-.059,.103);
+        lip.scale.set(.019,.0065,.006);
+        lip.rotation.set(0,side*.22,-side*.2);
+      }
     }
   }
 
@@ -1006,6 +1020,19 @@ export function createPlayerVisual(player: Player, kit: TeamKit, keeper: boolean
   };
   group.userData.rig = rig;
   fitStudioRig(rig);
+  if (player.appearance.bodyModel === "female") {
+    group.userData.female = true;
+    const jersey = torso.getObjectByName("jersey") as THREE.Mesh;
+    jersey.geometry = fittedShirt(jersey.geometry);
+    for (const arm of [rig.leftArm,rig.rightArm]) arm.position.x *= .88;
+    for (const leg of [rig.leftLeg,rig.rightLeg]) leg.position.x *= 1.06;
+    bodyRoot.traverse(node=>{
+      const scale = ["shorts","hem","shortsNumber","thigh"].includes(node.name) ? 1.05 :
+        ["neck","sleeve","cuff","upperArm","elbow","forearm","armSkin"].includes(node.name) ? .89 : 1;
+      node.scale.x *= scale;
+      node.scale.z *= scale;
+    });
+  }
   // Shape the clothing and muscle around unchanged joint pivots. Scaling
   // the parent would also stretch the face, feet and ground markers.
   const build = clamp(wide,.82,1.32)-1;
