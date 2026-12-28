@@ -291,6 +291,7 @@ export class SettingsMenu {
         return `
         <section class="settings-section">
           <h3>Player Settings</h3>
+          ${this.embedded ? '<a class="online-entry" href="?online=1">Online Soccer · Private friendly</a>' : ""}
           <label>Quick Match · Football & Soccer
             <select id="local-count"><option value="1">1 Player</option><option value="2" ${settings.local.players===2 && !settings.local.coop?"selected":""}>2 Players · Versus</option><option value="coop" ${settings.local.coop?"selected":""}>2 Players · Co-op</option></select>
           </label>

@@ -12,24 +12,39 @@
 
 In open play use Quick Forward to pass to the other human. On a shared keyboard use **K** for P1 and **9** for P2. On a standard pad use **RB / R1**. On touch use **Loft** in Football or **Long** in Soccer. Normal passing still selects other teammates. A marked receiver can lose the ball and Football offside still applies. Use the switch control to choose another runner. P1's automatic substitution preference applies to the shared Football team.
 
-## Proposed online trial
+## Phases 207–211 · Private online Soccer
 
-Start with one private match between two browsers. Keep the existing game on GitHub Pages. Run a separate secure WebSocket service for short-lived rooms. A Worker with one Durable Object per room is one candidate. The user hosting a friendly would run the simulation, so closing or suspending that tab would interrupt play. Keep results out of leagues, records and ranked competitions.
+The first trial uses seven-a-side Soccer. Eleven-a-side Football stays on gameplay 167–171. Local multiplayer and solo matches still work offline. Online friendlies use the bundled squads, automatic kits, normal difficulty and walls. Results stay outside league tables and records.
 
-1. **Create and join.** Start with Soccer, whose engine is separate from its match view. Use a short-lived invite and a separate reconnect token. Agree on game build, squad version, teams, kits, match length, mode and assigned seats before both players press Ready. Reject incompatible clients. Use bundled rosters for the trial.
-2. **Send controls.** Map the guest's device to a small versioned message carrying a sequence number, stick axes, held actions and button transitions. Authenticate the room and seat, validate ranges and rate, discard duplicate actions, and neutralise stale input. Leave camera, audio and accessibility settings local. The guest cannot set scores or player positions.
-3. **Run one match.** Keep the current 60 Hz game loop on the host. Reuse the local P1/P2 routes for co-op and home/away routes for Versus. Send an initial full state and then trial 20 snapshots per second. Include simulation tick, last processed input, ball, players, seat assignments, possession, clock, score and restart state. Give goals, cards and subs unique event numbers. Avoid serialising the scene, meshes or local saves.
-4. **Render the guest.** Interpolate between recent states and reconcile input feedback against acknowledgements. Drop obsolete snapshots if sending backs up. Do not run a second independent simulation. Test passes, tackles, keeper dives and stoppages under delay and jitter. Make Football the second integration, since its Match class also updates cameras, stadium and visuals.
-5. **Reconnect and finish.** Pause both displays on disconnect, release held actions and allow 30 seconds to reclaim a seat. Restore from a full state. End abandoned rooms without awarding a result. Expire invites and tokens on exit. Require both players to agree to a rematch.
+| Phase | What to try |
+| --- | --- |
+| 207 | Open Player Settings → Online Soccer. Pick two teams, 3, 5 or 10 minutes and a mode. Create a match and share the 12-character code privately. |
+| 208 | Join from a second device using the same service and build. Check the fixture and press Ready on both devices. In Versus, P1 plays home in cyan and P2 plays away in orange. |
+| 209 | In Co-op, both play home against the computer. Use the usual single-player controls on each device. Quick Forward targets the other player. Check that colours follow the players through a pass. |
+| 210 | Check the same score, clock, half-time switch and shootout on both screens. Each device controls its own camera. |
+| 211 | Pause or briefly lose connection. Both players must confirm Ready again. A new friendly needs a new invite. |
 
-### Trial measurements
+### Run the trial
 
-Test at 30, 80 and 150 ms round-trip delay with variable jitter, dropped connections and mobile backgrounding. Record input-to-display delay, queue depth, bytes per match and resync time. Verify that one tap produces one kick, both clients agree on every goal and restart, and neither controller changes sides after reconnection.
+Use Node 22.6 or newer and install dependencies with `npm ci`. Run `npm run online` in one terminal and `npm run dev` in another. Open [the lobby](http://localhost:5173/?online=1) in two visible browser windows. Hiding a match tab requests a pause. The development service defaults to `ws://127.0.0.1:8787/online`, which works only on the same machine.
 
-For capacity planning, an illustrative 1 KiB snapshot at 20 Hz for a 180-second game is about 3.5 MiB from host to relay and another 3.5 MiB from relay to guest, before protocol overhead and control messages. Measure real payloads before choosing a hosting plan. For competitive play, move simulation authority to a headless server and load-test concurrent matches before adding matchmaking.
+For two devices, host the Node process separately from the static game. Build the service with `npm run online:build`. Run `node online.local/server.mjs` with the installed production dependencies behind a TLS proxy that forwards WebSocket upgrades for `/online`. Set `ONLINE_ORIGINS` to the exact allowed game origins, comma-separated, for example `https://golaco.lol`. The server defaults to loopback. Override `ONLINE_HOST` and `PORT` if required. Use one process for the trial because rooms are held in memory.
+
+Set `VITE_ONLINE_URL` to the trusted public WSS URL when building the game or enter it on both devices. No public service is configured by default. Deploy matching game and server builds. Bump the protocol version for incompatible changes. The client also checks roster IDs. No connection opens until Create or Join.
+
+### Synchronisation and limits
+
+The service runs one SoccerEngine per match at 60 Hz. Both browsers submit controls and interpolate full snapshots sent at 20 Hz. There is no client prediction. Each input has a sequence number and pause generation. The service clears stale controls after 250 ms and pauses on two seconds of silence. An unexpected disconnect reserves the seat for 30 seconds. The tab retries for up to 25 seconds with a private token that changes on reconnection. Closing or reloading the tab loses the token. Leaving deliberately ends the friendly. Unused invitations expire after five minutes and rooms expire after 30 minutes.
+
+The initial limits of 32 rooms and 80 connections are safeguards, not measured capacity. Before opening the trial publicly, test concurrent rooms, apply connection limits at the proxy, and measure real device latency, mobile backgrounding, bandwidth and recovery over separate networks. There is no account system, matchmaking, persistent match history or networked match audio.
+
+### Verification
+
+- `npm test -- src/online` checks the lobby, seats, control routing, delayed passes at simulated 30, 80 and 150 ms round trips, stale inputs, score authority, reconnects and match transitions.
+- `npm run online:check` builds the Node service and sends WebSocket handshakes and frames through in-memory streams in both modes. This check opens no port.
+- Before adding eleven-a-side play, separate Football simulation from rendering and cover substitutions, formations, captain changes, cards, offside and restarts with shared-state tests. Keep gameplay 167–171 as the reference.
 
 ### Hosting references
 
 - [GitHub Pages hosting model](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages)
 - [WebSocket browser API](https://developer.mozilla.org/en-US/docs/Web/API/WebSockets_API)
-- [Durable Objects WebSockets](https://developers.cloudflare.com/durable-objects/best-practices/websockets/)

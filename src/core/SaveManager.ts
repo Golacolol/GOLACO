@@ -282,8 +282,8 @@ export const DEFAULT_SETTINGS: SavedSettings = {
 export class SaveManager {
   data: SaveData;
 
-  constructor() {
-    this.data = this.load();
+  constructor(bundledOnly = false) {
+    this.data = bundledOnly ? this.blank() : this.load();
   }
 
   load(): SaveData {

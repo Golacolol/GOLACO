@@ -162,9 +162,19 @@ export class SoccerMatch {
   }
 
   update(dt:number,input:InputIntent,rival?:InputIntent) {
+    this.adjustView(dt,input);
+    this.engine.update(dt,input,rival);
+    this.paint(dt);
+  }
+
+  private adjustView(dt:number,input:InputIntent) {
     if (input.cycleView) this.overhead=!this.overhead;
     this.zoom=THREE.MathUtils.clamp(this.zoom+input.zoomDelta+dt*(Number(input.zoomIn)-Number(input.zoomOut)),.74,1.7);
-    this.engine.update(dt,input,rival);
+  }
+
+  // Network fixtures render received frames without a second simulation.
+  renderOnline(dt:number,input:InputIntent) {
+    this.adjustView(dt,input);
     this.paint(dt);
   }
 

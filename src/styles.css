@@ -7052,3 +7052,53 @@ table .portrait { width: 36px; height: 36px; margin: 0; }
 .versus-panel button:nth-last-child(2) {background:#ffb767}
 .versus-panel button:last-child {background:#dae7eb}
 .settings-section:has(#local-count option[value="coop"]:checked) .versus-only { display:none; }
+
+/* Private Soccer uses a separate screen so the main menu countdown is inactive. */
+.online-entry, .online-room a {
+  display: block;
+  pointer-events: auto;
+  color: var(--gold);
+  padding: 10px 0;
+}
+.online-entry { padding-left: 12px; border-left: 3px solid var(--gold); background: #007a3d44; }
+.online-room {
+  position: absolute;
+  inset: 0;
+  z-index: 150;
+  display: flex;
+  padding: max(14px, env(safe-area-inset-top)) 14px max(14px, env(safe-area-inset-bottom));
+  background: radial-gradient(ellipse at top, #0b492de8, #04110af7);
+  overflow: auto;
+  pointer-events: auto;
+}
+.online-room[hidden], .online-pause[hidden], .online-card [hidden] { display: none; }
+.online-card {
+  margin: auto;
+  width: min(100%, 490px);
+  background: #07140deb;
+  border-left: 3px solid var(--gold);
+  padding: clamp(14px, 4vw, 28px);
+}
+.online-card header { color: var(--gold); font-size: 11px; letter-spacing: .18em; }
+.online-card h1 { margin: 8px 0 16px; font: 30px var(--title-font); }
+.online-card p { font-size: 14px; line-height: 1.4; }
+.online-card label { color: var(--gold); font-size: 13px; }
+.online-fields,.online-join { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
+.online-card :is(input,select,button),.online-pause {
+  background: #112e21;
+  border: 1px solid #c5a57280;
+  color: var(--paper);
+  padding: 10px;
+  width: 100%;
+  min-width: 0;
+  font: inherit;
+  font-size: 15px;
+  min-height: 44px;
+  margin-top: 6px;
+}
+.online-card button,.online-pause { cursor: pointer; background: var(--green); font-weight: 700; }
+.online-card button:disabled { opacity: .6; cursor: default; }
+.online-card [data-create] { margin: 16px 0 6px; }
+.online-card [data-copy] { color: var(--gold); letter-spacing: .17em; background: transparent; user-select: all; }
+.online-card [data-status] { color: var(--gold); }
+.online-pause { position:absolute; top: max(4px,env(safe-area-inset-top)); right: 10px; width:auto; z-index: 100; }

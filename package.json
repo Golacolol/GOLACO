@@ -18,13 +18,18 @@
     "assets:kits": "node scripts/import-kits.mjs",
     "assets:portraits": "node scripts/import-player-portraits.mjs",
     "data:squads": "node scripts/refresh-current-squads.mjs && node scripts/generate-english-leagues.mjs && node scripts/enrich-player-bios.mjs",
-    "assets:classic-crests": "node scripts/refresh-classic-crests.mjs"
+    "assets:classic-crests": "node scripts/refresh-classic-crests.mjs",
+    "online:build": "esbuild scripts/online.mjs --bundle --platform=node --format=esm --target=node22 --external:ws --external:three --define:import.meta.env.BASE_URL='\"/\"' --outfile=online.local/server.mjs",
+    "online": "npm run online:build && node online.local/server.mjs",
+    "online:check": "npm run online:build && node scripts/online-check.mjs"
   },
   "dependencies": {
-    "three": "^0.170.0"
+    "three": "^0.170.0",
+    "ws": "8.21.3"
   },
   "devDependencies": {
     "@types/three": "^0.170.0",
+    "esbuild": "0.25.12",
     "jsdom": "^25.0.1",
     "typescript": "^5.7.2",
     "vite": "^6.0.3",
