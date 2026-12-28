@@ -115,18 +115,22 @@ export function centralRelease(p:Player, team:Player[], rivals:Player[], ballX:n
   for(const q of team) {
     const start=q.x*dir, speed=q.vx*dir;
     if(q===p || q.sentOff || q.isGK || q.prone || q.sliding || q.getUpTimer || q.slideRecoverTimer ||
-        q.stumble || q.energy.value<.2 || start>limit+1e-6 || start<27 || start-depth< -1 ||
+        q.stumble || q.energy.value<.2 || start>limit+1e-6 || start<27 || start-depth< -3 ||
         Math.abs(q.z)>10 || speed<1.5 || p.distTo(q.x,q.z)>25) continue;
     // A level runner can cross the line while a diagonal is travelling.
     // Require separation so a near-side teammate cannot take it to feet.
     if(start-depth<3 && (Math.abs(q.z-p.z)<4 || speed<3)) continue;
+    // A trailing midfielder needs a longer diagonal and enough closing
+    // speed to overtake the carrier before the pass arrives.
+    if(start<depth-1 && (speed<4.5 || speed-p.vx*dir<1 || Math.abs(q.z-p.z)<7)) continue;
     // Project the receiver for the travel time of a ground through pass.
     const time=clamp(.22+p.distTo(q.x+dir*speed*.8,q.z)/15,.48,1.55);
-    const lead=Math.min(8,(speed+Math.max(0,7-speed)*.6*stat01(q.attrs.acceleration??q.attrs.pace))*time);
+    const lead=Math.min(10,(speed+Math.max(0,7-speed)*.6*stat01(q.attrs.acceleration??q.attrs.pace))*time);
     const x=dir*Math.min(HALF_LENGTH-8,start+lead);
     if(x*dir<HALF_LENGTH-15 || x*dir-depth<3 || x*dir-start<1.8) continue;
+    // Close a diagonal towards goal if the runner can still reach it.
     const path=q.z+q.vz*time*.75;
-    for(const shift of [0,-1.6,1.6]) {
+    for(const shift of [0,-1.6,1.6,-Math.sign(path)*3]) {
       const z=path+shift;
       if(Math.abs(z)>7 || Math.abs(z-q.z)>time*4 || q.distTo(x,z)>time*7.8) continue;
       const facing=bodyAlignment(p.facing,x-p.x,z-p.z);

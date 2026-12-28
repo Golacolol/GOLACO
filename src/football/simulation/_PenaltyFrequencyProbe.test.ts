@@ -68,7 +68,7 @@ describe("penalty frequency probe", () => {
     let ballOver105cm=0;
     const deliveries=()=>({attempts:0,aimedCentral:0,received:0,central:0});
     const service={through:deliveries(),cutback:deliveries()};
-    const results = {all:outcomes(), openCentral:outcomes(), wideBox:outcomes(), supported:outcomes()};
+    const results = {all:outcomes(), duel:outcomes(), openCentral:outcomes(), wideBox:outcomes(), supported:outcomes()};
     const audit={shortOfBox:0,wideOfCentre:0,centralTargets:0,centralTaken:0,centralLost:0,
       deepReturns:0,duelReturns:0,uncoveredReturns:0,duelSquares:0,duelShots:0,
       projections:0,offside:0,shortRun:0,behindLine:0,blocked:0,notReady:0,viable:0};
@@ -268,11 +268,15 @@ describe("penalty frequency probe", () => {
           events.on("SHOT", ({playerId}) => {
             receive(playerId);
             const p = match.allPlayers().find(q => q.id === playerId)!;
-            if(breakaway(p,match["opponentsOf"](p),match["possessionTime"])) audit.duelShots++;
+            // Freeze the original approach angle for comparisons across AI revisions.
+            const approach=(p.oppGoalX()-p.x)*p.attackSign;
+            const duel=Math.abs(p.z)<=Math.min(11,2+approach*.72) &&
+              breakaway(p,match["opponentsOf"](p),match["possessionTime"]);
             const depth = HALF_LENGTH - p.attackSign * match.ball.x;
             const distance = Math.hypot(depth, match.ball.z);
             resolve("other");
             pending=["all"];
+            if(duel) { audit.duelShots++; pending.push("duel"); }
             counts.shots++;
             if (distance >= 22) counts.distant++;
             if (inPenaltyArea(match.ball.x, match.ball.z, p.side==="home"?"away":"home", match.endsFlipped)) {
@@ -350,7 +354,7 @@ describe("penalty frequency probe", () => {
     }
 
     for (const [group,total] of [[results.all,counts.shots],[results.openCentral,counts.openCentral],
-      [results.supported,counts.supportedShots]] as const)
+      [results.duel,audit.duelShots],[results.supported,counts.supportedShots]] as const)
       expect(Object.values(group).reduce((a,b)=>a+b,0)).toBe(total);
     for (const counts of Object.values(service)) {
       expect(counts.central).toBeLessThanOrEqual(counts.received);

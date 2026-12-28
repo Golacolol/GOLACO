@@ -1403,3 +1403,29 @@ it.each(["home","away"] as const)("avoids a long %s reset near goal but preserve
   expect(deepReset(p,{x:39*dir,z:1})).toBe(false);
   expect(deepReset(p,{x:46*dir,z:-3})).toBe(false);
 });
+
+it.each(["home","away"] as const)("leads a trailing %s runner only when gaining on the carrier",side=>{
+  const dir=side==="home"?1:-1, other=side==="home"?"away":"home";
+  const wing=player("wing",36*dir,13,87,"RW",side), runner=player("mid",33.5*dir,1,88,"CM",side);
+  const cover=player("cover",34*dir,-9,80,"LB",other), k=player("keeper",50*dir,0,80,"GK",other);
+  wing.facing=Math.atan2(5*dir,-12);
+  runner.facing=dir*Math.PI/2;
+  runner.vx=6*dir;
+  const release=()=>centralRelease(wing,[wing,runner],[cover,k],wing.x,.7,.2);
+  expect(release()?.runner).toBe(runner);
+  expect(release()!.x*dir).toBeGreaterThan(39);
+  wing.vx=6*dir;
+  expect(release()).toBeUndefined();
+});
+
+it.each(["home","away"] as const)("drives inside on an uncovered wide %s approach",side=>{
+  const dir=side==="home"?1:-1, other=side==="home"?"away":"home";
+  const wing=player("wing",32*dir,12,87,"RW",side);
+  const k=player("keeper",51*dir,0,80,"GK",other);
+  wing.vx=4*dir;
+  expect(breakaway(wing,[k],1)?.carry).toBe(true);
+  const cover=player("cover",35*dir,10,80,"CB",other);
+  expect(breakaway(wing,[k,cover],1)).toBeUndefined();
+  wing.vz=3;
+  expect(breakaway(wing,[k],1)).toBeUndefined();
+});

@@ -86,7 +86,12 @@ export function exposedFinish(p:Player, opponents:Player[], age:number) {
 export function breakaway(p: Player, opponents: Player[], age: number) {
   const dir = p.attackSign;
   const depth = (p.oppGoalX() - p.x) * dir;
-  if (depth < 2 || depth > 32 || Math.abs(p.z) > Math.min(11, 2 + depth * .72) ||
+  // Outside the normal shooting angle, recognise a direct run only
+  // while the next stride can narrow the angle without a challenge.
+  const wide=Math.abs(p.z)>Math.min(11,2+depth*.72);
+  if (depth < 2 || depth > 32 || (wide && (depth<12 || depth>25 ||
+      Math.abs(p.z)>13 || p.vx*dir<2 || p.vz*Math.sign(p.z)>1 ||
+      !boxCarry(p,opponents,age))) ||
       p.isGK || p.prone || p.sliding) return;
   const keeper = opponents.find(o => o.isGK && !o.sentOff);
   if (!keeper) return;
@@ -110,6 +115,7 @@ export function breakaway(p: Player, opponents: Player[], age: number) {
   const cushion=5.8+closing*.22+rush*.25;
   const carry = depth > range && gap > cushion &&
     (!exposed || depth > 20) && (depth > 18 || age < 4.4);
+  if (wide && !carry) return;
   // Only invite a square pass once the keeper has actually closed this angle.
   // A keeper shading the near post can leave an open net across goal
   // even before rushing out. The receiver still has to beat the keeper.

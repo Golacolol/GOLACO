@@ -4208,7 +4208,9 @@ export class Match {
       (!clearChance.laneClear || distGoal > 18);
     // A striker can still square the ball after the box shot deadline.
     // Compare actual shooting lanes, including when the keeper commits.
-    const square = duel ? duel.committed && visible === undefined :
+    // From an angle, compare a genuine open-net pass even when a sliver
+    // of the far post is visible. Preserve a clear central finish.
+    const square = duel ? duel.committed && (visible === undefined || Math.abs(passer.z)>5) :
       (isStriker(passer) || (shooting && inBox && !clearChance.laneClear && visible===undefined)) && !wideDelivery && distGoal<23 && distGoal>4 &&
       this.possessionTime > .38-.22*stat01(passer.attrs.vision) &&
       (!clearChance.laneClear || gkClose || Math.abs(passer.z)>3 || this.pressure>.48);
