@@ -42,9 +42,15 @@ Use Node 22.6 or newer and install dependencies with `npm ci`. Run `npm run onli
 
 For two devices, host the Node process separately from the static game. Build the service with `npm run online:build`. Run `node online.local/server.mjs` with the installed production dependencies behind a TLS proxy that forwards WebSocket upgrades for `/online`. Set `ONLINE_ORIGINS` to the exact allowed game origins, comma-separated, for example `https://golaco.lol`. The server defaults to loopback. Override `ONLINE_HOST` and `PORT` if required. Use one process for the trial because rooms are held in memory.
 
-Set `VITE_ONLINE_URL` to the trusted public WSS URL when building the game or enter it on both devices. No public service is configured by default. Deploy matching game and server builds. Bump the protocol version for incompatible changes. The client also checks roster IDs. No connection opens until Create or Join.
+Set `VITE_ONLINE_URL` to the trusted public WSS URL when building the game or enter it on both devices. The production game at golaco.lol defaults to `wss://golaco-rooms.onrender.com/online`. Deploy matching game and server builds. Bump the protocol version for incompatible changes. The client also checks roster IDs. No connection opens until Create, Join or an explicit connection test.
 
-### Hosting trial on Render
+### Phases 217–221 · Hosting trial on Render
+
+The free Frankfurt service was provisioned directly from the public repository with automatic deploys off. Use the existing service for manual server updates. Creating another Blueprint would duplicate the server.
+
+To verify both modes, open [the live lobby](https://golaco.lol/?online=1), expand Room service settings and choose Test 11 v 11 Versus and Co-op. The browser opens two WebSockets and uses normal controls. Each match requires 101 matching snapshots with 22 players, the right team assignments, input acknowledgements from both seats and ball movement. The check uses one room at a time. It does not measure two-device rendering or network latency.
+
+### Recreating the service
 
 The repository contains a [Render Blueprint](render.yaml) for one free Node service in Frankfurt. It does not provision anything until an account owner creates the service. It is intended for a small private test. See [WebSocket support](https://render.com/docs/websocket) and [free instance limitations](https://render.com/docs/free).
 
@@ -52,7 +58,7 @@ The repository contains a [Render Blueprint](render.yaml) for one free Node serv
 2. Check the assigned HTTPS address at `/healthz`. Expect `ok` true and protocol `golaco-216.1`. The allowed game origin is `https://golaco.lol`. Adjust `ONLINE_ORIGINS` if serving a separate preview.
 3. On both devices, enter `wss://<assigned-host>/online`. An idle free instance can take about a minute to wake. Initial connections allow 90 seconds. To prefill the address, set the GitHub Actions repository variable `VITE_ONLINE_URL` and rebuild Pages. This address is public.
 4. Test each mode on broadband and mobile data, including touches, a pass to P2, a dropped connection, a restart and both periods. Check service CPU, memory and outbound bytes during two overlapping games. Do not increase `ONLINE_ROOMS` without testing.
-5. To roll back, clear the URL variable, rebuild the site and stop the service after matches finish. A restart drops all rooms. The earlier Soccer-only build uses a different protocol and needs its matching server.
+5. To roll back, remove the production fallback and clear the URL variable, rebuild the site and stop the service after matches finish. A restart drops all rooms. The earlier Soccer-only build uses a different protocol and needs its matching server.
 
 ### Synchronisation and limits
 

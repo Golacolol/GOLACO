@@ -1,3 +1,4 @@
+import { checkFootball } from "./ConnectionCheck";
 import * as THREE from "three";
 import { GameDatabase } from "../core/Database";
 import { SaveManager } from "../core/SaveManager";
@@ -40,15 +41,18 @@ export class Frames {
 export async function startOnline(canvas:HTMLCanvasElement,ui:HTMLElement) {
   const db=await GameDatabase.load(new SaveManager(true));
   const prefs=new SaveManager().data.settings;
-  const defaultURL=import.meta.env.VITE_ONLINE_URL || (import.meta.env.DEV?"ws://127.0.0.1:8787/online":"");
+  const defaultURL=import.meta.env.VITE_ONLINE_URL || (import.meta.env.DEV?"ws://127.0.0.1:8787/online":
+    location.origin==="https://golaco.lol"?"wss://golaco-rooms.onrender.com/online":"");
   ui.innerHTML=`<section class="online-room">
     <div class="online-card">
       <header>GOLAÇO · ONLINE TRIAL</header>
       <h1>Private friendly</h1>
       <div data-setup>
         <p>Two devices · No league or record changes</p>
+        <details data-options><summary>Room service settings</summary>
         <label>Room service<input data-url type="url" placeholder="wss://…/online" autocomplete="off"></label>
         <p data-note>Use the same trusted room service on both devices.</p>
+        <button data-check>Test 11 v 11 Versus and Co-op</button></details>
         <div class="online-fields">
           <label>Game<select data-sport><option value="football">Football · 11 v 11</option><option value="soccer">Soccer · 7 v 7</option></select></label>
           <label>Home · P1<select data-home></select></label>
@@ -78,6 +82,7 @@ export async function startOnline(canvas:HTMLCanvasElement,ui:HTMLElement) {
   const ready=el<HTMLButtonElement>("ready");
   const service=el<HTMLInputElement>("url");
   service.value=defaultURL;
+  el<HTMLDetailsElement>("options").open=!defaultURL;
   if(!defaultURL) el("note").textContent="No public service configured. Both players need the same private room server.";
   const home=el<HTMLSelectElement>("home"),away=el<HTMLSelectElement>("away");
   for(const team of [...db.teams.values()].sort((a,b)=>a.name.localeCompare(b.name))){
@@ -203,6 +208,24 @@ export async function startOnline(canvas:HTMLCanvasElement,ui:HTMLElement) {
       setTimeout(()=>{if(!stopped) connect({type:"resume",token,code});},1000);
     };
   }
+  const check=el<HTMLButtonElement>("check");
+  check.onclick=async()=>{
+    if(socket || check.disabled) return;
+    let url:string;
+    try { url=endpoint(service.value.trim()); }
+    catch { status("Enter a valid secure room service address.");return; }
+    const actions=[check,el<HTMLButtonElement>("create"),el<HTMLButtonElement>("join"),service];
+    actions.forEach(b=>b.disabled=true);
+    const results:string[]=[];
+    try {
+      for(const coop of [false,true]){
+        status([...results,"Testing "+(coop?"Co-op":"Versus")+"…"].join(" / "));
+        results.push(await checkFootball(url,coop));
+      }
+      status(results.join(" / "));
+    } catch(error){status([...results,String(error)].join(" / "));}
+    finally {actions.forEach(b=>b.disabled=false);}
+  };
   function start(join:boolean) {
     if(socket) return;
     const invite=el<HTMLInputElement>("code").value.replace(/[ -]/g,"").toUpperCase();

@@ -7118,3 +7118,5 @@ table .portrait { width: 36px; height: 36px; margin: 0; }
 }
 .online-result strong { display:block; color:var(--gold); font:700 13px sans-serif; text-transform:uppercase; letter-spacing:.12em; }
 .online-result button { margin:10px 3px 0; background:var(--green); color:var(--paper); border:0; padding:12px; cursor:pointer; }
+.online-card summary { cursor:pointer; color:var(--gold); font-size:14px; margin:12px 0; }
+.online-card details[open] { padding-bottom:12px; }
