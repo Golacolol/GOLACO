@@ -4627,12 +4627,18 @@ describe("watching a live fixture", () => {
       m["applySlideOutcome"](defender,held?carrier:null,outcome);
       const touched=outcome==="KNOCKED_LOOSE" || outcome==="DEFLECTION";
       const awarded=touched?other:side;
+      expect(m.ball.restartTouchId).toBe(touched?defender.id:carrier.id);
+      expect(m.ball.restartSide).toBe(touched?side:other);
+      m["indirectTaker"]=carrier.id;
+      m["checkRestarts"]();
+      expect(m["indirectTaker"]).toBe(touched?null:carrier.id);
+      expect(m.ball.lastTouchSide).toBe(other);
       m.ball.z=sign*(HALF_WIDTH+.3);
       m["checkRestarts"]();
       expect(m.state).toBe(FootballState.THROW_IN);
       expect(m.restartSide).toBe(awarded);
       expect(m[awarded].players.map(p=>p.id)).toContain(m["restartPrep"]?.takerId);
-      expect(m.ball.lastTouchId).toBe(touched?defender.id:carrier.id);
+      expect(m.ball.lastTouchId).toBe(carrier.id);
     } finally { m.dispose(); }
   });
 

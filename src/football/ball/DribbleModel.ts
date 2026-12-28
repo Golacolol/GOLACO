@@ -4,7 +4,7 @@ import { BALL_RADIUS } from "../constants";
 import { clamp, lerp, normalize2, stat01 } from "../../core/math";
 import type { Player } from "../players/Player";
 import { topSpeedFromPace } from "../players/PlayerMovement";
-import { recordTouch, type Ball } from "./Ball";
+import { recordRestartTouch, type Ball } from "./Ball";
 import { facingDelta, overTurnLooseChance } from "./GroundContest";
 
 export type TouchResult = "keep" | "loose";
@@ -146,7 +146,7 @@ function closeCarry(ball:Ball,p:Player,dt:number,pressure:number,rng:()=>number,
     const tx=Math.sin(heading)*radius-dx, tz=Math.cos(heading)*radius-dz;
     const impulse=Math.min(1/duration,(2.7+1.4*quality)/Math.max(.001,Math.hypot(tx,tz)));
     const dragCompensation=duration*1.6/(1-Math.exp(-1.6*duration));
-    recordTouch(ball,p);
+    recordRestartTouch(ball,p);
     ball.vx=(p.vx+tx*impulse)*dragCompensation;
     ball.vz=(p.vz+tz*impulse)*dragCompensation;
     p.touchTimer=duration+(p.touchAge===Infinity || p.touchTimer < -dt ? 0 : p.touchTimer);
@@ -236,7 +236,7 @@ export function stepDribble(ball: Ball, player: Player, pressureOrOpts: number |
     const dx=player.x+tx-ball.x,dz=player.z+tz-ball.z;
     const gain=Math.min(1-Math.exp(-dt*(12+12*skill.quality)),
       (player.speed+4.8)*dt/Math.max(.001,Math.hypot(dx,dz)));
-    recordTouch(ball,player);
+    recordRestartTouch(ball,player);
     ball.vx=dx*gain/Math.max(.0001,dt);
     ball.vz=dz*gain/Math.max(.0001,dt);
     ball.x+=dx*gain;
@@ -289,7 +289,7 @@ export function stepDribble(ball: Ball, player: Player, pressureOrOpts: number |
     const gain=Math.min(8+6*contact.skill,impulse/Math.max(.01,Math.hypot(dx,dz)));
     const response=first ? 1 : 1-Math.exp(-dt*(9+12*contact.skill));
     const residual=first ? .85-.28*contact.cushion-.12*contact.brace : 1-response;
-    recordTouch(ball,player);
+    recordRestartTouch(ball,player);
     ball.vx=ball.vx*residual+(player.vx+dx*gain)*response;
     ball.vz=ball.vz*residual+(player.vz+dz*gain)*response;
     ball.x+=ball.vx*dt;
@@ -313,7 +313,7 @@ export function stepDribble(ball: Ball, player: Player, pressureOrOpts: number |
   if (spill > 0 && rng() < 1 - Math.pow(1 - spill * (0.35 + dash * 0.45), dt * 30)) {
     const away = normalize2(ball.x - player.x + fx * 0.2, ball.z - player.z + fz * 0.2);
     const kick = 1.6 + player.speed * 0.28 + pressure * 1.1;
-    recordTouch(ball,player);
+    recordRestartTouch(ball,player);
     ball.vx = ball.vx * 0.45 + away.x * kick + (rng() - 0.5) * 0.9;
     ball.vz = ball.vz * 0.45 + away.z * kick + (rng() - 0.5) * 0.9;
     ball.vy = Math.max(ball.vy, 0.15);
@@ -403,7 +403,7 @@ export function stepDribble(ball: Ball, player: Player, pressureOrOpts: number |
       const weak=signature.foot && player.stride.contactFoot!==signature.foot;
       const error=weak ? 1+.65*(1-signature.skill) : 1;
       const across = (.14*player.dribbleFoot - bias + scatter*error-lateral)*impulse;
-      recordTouch(ball,player);
+      recordRestartTouch(ball,player);
       ball.vx = stride.x*forward - stride.z*across;
       ball.vz = stride.z*forward + stride.x*across;
       player.stride.pushDuration = duration;
@@ -457,7 +457,7 @@ export function stepDribble(ball: Ball, player: Player, pressureOrOpts: number |
     }
     const intent = player.speed * (0.88 + dash * 0.3);
     const keep = lerp(0.18, 0.1, magnetMul);
-    recordTouch(ball,player);
+    recordRestartTouch(ball,player);
     ball.vx = ball.vx * keep + player.vx * 0.62 + fx * intent * (0.22 + control * 0.1);
     ball.vz = ball.vz * keep + player.vz * 0.62 + fz * intent * (0.22 + control * 0.1);
     ball.vy *= 0.28;

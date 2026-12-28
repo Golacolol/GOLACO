@@ -95,7 +95,7 @@ import {
   type SetPieceContext,
   type SetPieceKind,
 } from "./ai/SetPieceAI";
-import { Ball, recordTouch } from "./ball/Ball";
+import { Ball, recordRestartTouch } from "./ball/Ball";
 import { clampBallSoft, motionCopy, headerKick, hitGoalFrame, inGoal, kickBall, outOfPitch, stepBall, stepScoredBall, shapeFlight } from "./ball/BallPhysics";
 import {
   aiAftertouchStrengthMul,
@@ -5610,7 +5610,7 @@ export class Match {
       this.toast("TACKLE");
       return;
     }
-    if (outcome === "KNOCKED_LOOSE" || outcome === "DEFLECTION") recordTouch(this.ball,defender);
+    if (outcome === "KNOCKED_LOOSE" || outcome === "DEFLECTION") recordRestartTouch(this.ball,defender);
     if (outcome === "KNOCKED_LOOSE") {
       this.stats.successfulTackles += 1;
       this.figures[defender.side].tackles++;
@@ -6425,10 +6425,10 @@ export class Match {
       if (outOfPitch(this.ball)) this.spotResetT = Math.max(this.spotResetT, 0.85);
       return;
     }
-    if (this.indirectTaker && this.ball.lastTouchId !== this.indirectTaker) this.indirectTaker = null;
+    if (this.indirectTaker && this.ball.restartTouchId !== this.indirectTaker) this.indirectTaker = null;
     if (this.indirectTaker && (inGoal(this.ball,"away") || inGoal(this.ball,"home"))) {
       const exit = this.ball.x > 0 ? "away-line" : "home-line";
-      this.beginRestart(planRestart(exit, this.ball.lastTouchSide, this.ball.x, this.ball.z, this.endsFlipped));
+      this.beginRestart(planRestart(exit, this.ball.restartSide, this.ball.x, this.ball.z, this.endsFlipped));
       return;
     }
     if (inGoal(this.ball, "away")) {
@@ -6448,7 +6448,7 @@ export class Match {
     // A dead ball ends the final attack. Leave it out for the whistle
     // rather than starting a throw-in or goal-kick retrieval sequence.
     if (this.clock.halfTimeDue || this.clock.fullTime) return;
-    this.beginRestart(planRestart(out, this.ball.lastTouchSide, this.ball.x, this.ball.z, this.endsFlipped));
+    this.beginRestart(planRestart(out, this.ball.restartSide, this.ball.x, this.ball.z, this.endsFlipped));
   }
 
   private beginRestart(plan: RestartPlan): void {
@@ -6477,7 +6477,7 @@ export class Match {
     this.restartSpot = { x: plan.ballX, z: plan.ballZ };
     this.ballState = "restart";
 
-    if (plan.type === "CORNER" && this.ball.parriedBy === this.ball.lastTouchId) {
+    if (plan.type === "CORNER" && this.ball.parriedBy === this.ball.restartTouchId) {
       const defence = plan.takingSide === "home" ? this.away : this.home;
       const keeper = defence.gk();
       if (keeper.id === this.ball.parriedBy) {

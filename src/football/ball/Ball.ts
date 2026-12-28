@@ -12,9 +12,8 @@ export function clampBallScale(n: number): number {
 }
 
 /** Contact can change the next restart without transferring possession. */
-export function recordTouch(ball:Ball, player:{id:string;side:"home"|"away"}):void {
-  ball.lastTouchId=player.id;
-  ball.lastTouchSide=player.side;
+export function recordRestartTouch(ball:Ball, player:{id:string;side:"home"|"away"}):void {
+  ball.restartContact={id:player.id,side:player.side};
 }
 
 export class Ball {
@@ -42,7 +41,14 @@ export class Ball {
   parriedBy: string | null = null;
   /** Attacker who collected a parry, valid only for this possession. */
   reboundOwnerId: string | null = null;
-  lastTouchSide: "home" | "away" | null = null;
+  restartContact?: {id:string;side:"home"|"away"};
+  get restartSide() { return this.restartContact?.side ?? this.lastTouchSide; }
+  get restartTouchId() { return this.restartContact?.id ?? this.lastTouchId; }
+  // A poke changes the restart without replacing the passer in open play.
+  // Every normal play supersedes any earlier deflection, even on the same side.
+  private playSide: "home"|"away"|null=null;
+  get lastTouchSide(){return this.playSide;}
+  set lastTouchSide(s:"home"|"away"|null){this.playSide=s; this.restartContact=undefined;}
   /** Visual size multiplier (physics radius stays BALL_RADIUS). */
   visualScale = DEFAULT_BALL_SCALE;
 
@@ -113,6 +119,7 @@ export class Ball {
   }
 
   reset(x = 0, z = 0): void {
+    this.restartContact = undefined;
     this.x = x;
     this.z = z;
     this.y = BALL_RADIUS;
