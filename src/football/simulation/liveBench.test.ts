@@ -4729,6 +4729,46 @@ describe("watching a live fixture", () => {
     } finally { match.dispose(); }
   });
 
+  it("keeps both hips aligned when the scoring team jogs back after changing pace",async()=>{
+    const m=await watchFixture();
+    try {
+      m.startPlay();
+      const group=m.home.players.filter(p=>!p.isGK).slice(-4);
+      const yaw=(p:typeof group[number])=>{
+        const r=p.mesh!.userData.rig;
+        return [r.leftLeg.rotation.y,r.rightLeg.rotation.y];
+      };
+      const rest=group.map(yaw);
+      // Include the walk/jog blend before the goal, not just a fresh rig.
+      group.forEach((p,i)=>{
+        p.facing=0;
+        p.vx=0;
+        for(let frame=0;frame<900;frame++){
+          p.vz=2.5+1.4*Math.sin(frame/65+i);
+          p.z+=p.vz/60;
+          updatePlayerAnimation(p,1/60,frame/60);
+        }
+        Object.assign(p,{x:40-i,z:i*3,vz:0});
+      });
+      m.ball.lastTouchId=group[0].id;
+      m["registerGoal"]("home");
+      m.celebrationTime=2.5;
+      const idle=new InputIntent();
+      const running=new Set<string>();
+      const peak=[0,0];
+      for(let i=0;i<135;i++){
+        m.update(1/60,idle);
+        group.forEach((p,index)=>{
+          if(p.celebrating || p.speed<2) return;
+          running.add(p.id);
+          yaw(p).forEach((angle,side)=>{peak[side]=Math.max(peak[side],Math.abs(angle-rest[index][side]));});
+        });
+      }
+      expect(running.size).toBe(group.length);
+      for(const drift of peak) expect(drift).toBeLessThan(.001);
+    } finally {m.dispose();}
+  });
+
   it("moves the scorer, brings defenders back and hands restart to the conceding side", async () => {
     const match = await watchFixture();
     try {

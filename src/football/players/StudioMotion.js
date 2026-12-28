@@ -471,7 +471,13 @@ function locomotion(p,r,dt){
       ankle(r[side+'Calf']).rotation.z=0
     }
     runPose(r,phase*runPeriod,p.speed/rate,lower,style)
+    // Both gaits use the same hip yaw. Quaternion interpolation between
+    // different hip pitches and rolls can introduce a third-axis twist.
+    // Keep that twist out of the next frame's foot-placement calculation.
+    const leftYaw=r.leftLeg.rotation.y, rightYaw=r.rightLeg.rotation.y
     nodes.forEach((n,i)=>n.quaternion.slerp(walk[i],1-blend))
+    r.leftLeg.rotation.y=leftYaw
+    r.rightLeg.rotation.y=rightYaw
     r.bodyRoot.position.lerp(shift,1-blend)
   }
   const burst=fr.smoothstep(p.speed,4,8)
