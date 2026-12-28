@@ -1,3 +1,4 @@
+import { hexColor } from "../../core/math";
 import { MatchHUD } from "../ui/MatchHUD";
 import { MatchCard } from "../../ui/MatchCard";
 import * as THREE from "three";
@@ -59,10 +60,17 @@ export class SoccerMatch {
   get shootCharge(){return this.engine.charge;}
   allPlayers(){return this.engine.players;}
   passMeterFor(p:Team["players"][number]){return p===this.possessing ? this.engine.passCharge : 0;}
+  private p1Color?:number;
+  private p2Color?:number;
+  setSelectionColors(settings:SavedSettings) {
+    this.p1Color=settings.selectionColor ? hexColor(settings.selectionColor) : undefined;
+    this.p2Color=settings.selectionColorP2 ? hexColor(settings.selectionColorP2) : undefined;
+  }
   private finish = document.createElement("div");
 
   constructor(scene:THREE.Scene, ui:HTMLElement, db:GameDatabase, fixture:FixtureRecord,
     settings:SavedSettings, user:Side, simulation:boolean, lineups=new Map<string,SoccerLineup>(), choice:KitChoice="auto", pair?:{homeChoice:KitChoice;awayChoice:KitChoice},coop=false) {
+    this.setSelectionColors(settings);
     const home=db.getTeam(fixture.homeTeamId), away=db.getTeam(fixture.awayTeamId);
     const kits=resolveMatchKits(home,away,pair ?? (user==="home"?{homeChoice:choice}:{awayChoice:choice}));
     const lineup=(side:Side)=>{
@@ -194,8 +202,9 @@ export class SoccerMatch {
     for (const p of e.players) {
       updatePlayerAnimation(p,dt,this.time);
       updateFigureDetail(p.mesh!,localCamera);
+      const second=e.coop ? e.coop.seat(p)==="P2" : e.versus && p.side!==e.user;
       setControlledMarker(p,(p===e.selected || p===e.secondControlled || (p===e.coop?.runner && !e.duel)) && !e.control.automatic,
-        e.coop ? (e.coop.seat(p)==="P1"?0x41e6ff:0xffb648) : e.versus ? (p.side===e.user ? 0x41e6ff : 0xffb648) : 0xffeb55);
+        second ? (this.p2Color ?? 0xffb648) : (this.p1Color ?? (e.coop || e.versus ? 0x41e6ff : 0xffeb55)));
     }
     b.syncMesh(dt);
     this.shadows.update(e.players,b);

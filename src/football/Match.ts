@@ -254,6 +254,8 @@ export interface MatchOptions {
   teamControl?: boolean;
   ringEnergy?: boolean;
   ringPower?: boolean;
+  selectionColor?: string;
+  selectionColorP2?: string;
   homeRingColor?: string;
   awayRingColor?: string;
   homeHudRing?: boolean;
@@ -350,6 +352,8 @@ export class Match {
   showPassDebug = false;
   ringEnergy = true;
   ringPower = true;
+  selectionColor = "";
+  selectionColorP2 = "";
   homeRingColor = "";
   awayRingColor = "";
   homeHudRing = false;
@@ -638,6 +642,8 @@ export class Match {
     this.teamControl = options.autoplay || (options.teamControl ?? false);
     this.ringEnergy = options.ringEnergy ?? true;
     this.ringPower = options.ringPower ?? true;
+    this.selectionColor = options.selectionColor ?? "";
+    this.selectionColorP2 = options.selectionColorP2 ?? "";
     this.homeRingColor = options.homeRingColor ?? "";
     this.awayRingColor = options.awayRingColor ?? "";
     this.homeHudRing = options.homeHudRing ?? false;
@@ -8381,7 +8387,9 @@ export class Match {
       if (p.mesh) updateFigureDetail(p.mesh, this.camera.camera.position);
       const controlled = !this.autoplay && (p === this.controlled || p===this.secondControlled || p===this.coop?.runner);
       const ringColor=this.coop && controlled ? (this.coop.seat(p)==="P1"?0x41e6ff:0xffb648) : this.duel && controlled ? (p.side===this.firstSide?0x41e6ff:0xffb648) : p.side==="home" ? homeColor : awayColor;
-      setControlledMarker(p, controlled && !p.prone, ringColor);
+      const second=controlled && (this.coop ? this.coop.seat(p)==="P2" : this.duel && p.side!==this.firstSide);
+      const custom=second ? this.selectionColorP2 : this.selectionColor;
+      setControlledMarker(p, controlled && !p.prone, controlled && custom ? hexColor(custom) : ringColor);
       // The energy ring needs a matching outer rim on both HUD players,
       // even when only one side has enabled the additional team highlight.
       const allRings=p.side==="home" ? this.homeAllRings : this.awayAllRings;
