@@ -70,3 +70,9 @@ The service defaults to four rooms and 80 connections. The hosting trial limits 
 
 - [GitHub Pages hosting model](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages)
 - [WebSocket browser API](https://developer.mozilla.org/en-US/docs/Web/API/WebSockets_API)
+
+### Testing a provisioned Render service
+
+Run `node scripts/online-check.mjs --live wss://<assigned-host>.onrender.com/online` with the assigned Render hostname. This checks the health response and protocol before creating two short private Football matches in sequence. Two scripted clients send movement and pass inputs. The check compares 101 snapshots in each mode, verifies seat assignments, input acknowledgements and ball movement, then leaves. It prints timing and payload sizes without invite codes or seat tokens. This is a connection check. A full match between physical devices still needs separate verification.
+
+The default `npm run online:check` uses the bundled service in memory and never connects to Render.
