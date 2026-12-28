@@ -3,7 +3,7 @@ import { opposite, type LocalOptions } from "./controls/LocalPlayers";
 import { bylineTarget, centralRelease, penetrationTarget, flightContact, redirectChance, redirectPace, redirectReach } from "./ai/ChanceCreation";
 import { placedCurl, driveWindow, shootingWindow, finishHeight, finishChoice, finishingPoise, reboundFinish, sellFinish } from "./ai/Finishing";
 import { matchdaySquad } from "../data/MatchdaySquads";
-import { deepReset, flankOutlet, wideCarry, wideRelease, crossingWindow, takeOn, wingExit, wingZone } from "./ai/WingPlay";
+import { centralCutback, deepReset, flankOutlet, wideCarry, wideRelease, crossingWindow, takeOn, wingExit, wingZone } from "./ai/WingPlay";
 import { diagonalAim, switchOption } from "./ai/SwitchPlay";
 import { buildUpDelay, centralMidfielder, midfieldDwell } from "./ai/Midfield";
 import { pressExit } from "./ai/BuildUp";
@@ -3843,6 +3843,23 @@ export class Match {
         this.aiAct=0;
         this.lastDecision={...decision,action:"THROUGH",passTarget:release.runner,passType:"through"};
         this.executePass(passer,release.runner,kick,"through",normalize2(release.x-passer.x,release.z-passer.z),release);
+        return;
+      }
+    }
+    // Protect the through-ball scan above and established finishing windows.
+    if (!duel && !readyShot && !gkCloseEarly && goalDepth<15 && Math.abs(passer.z)>=8 &&
+        this.ball.y<.65 && decision.action!=="THROUGH" && decision.action!=="SHOT" &&
+        play?.receiver!==passer && (this.state===FootballState.AUTOPLAY || this.state===FootballState.PLAYING)) {
+      const runner=centralCutback(passer,this.teamOf(passer).players,this.opponentsOf(passer),
+        this.passForbidIds(passer),this.possessionTime,this.pressure);
+      if (runner) {
+        const meet=boxMeeting(passer,runner,false);
+        const kick=new InputIntent();
+        kick.passHold=idealPassHold01("short",passer.distTo(meet.x,meet.z),
+          {pressure:this.pressure,composure:passer.attrs.composure});
+        this.aiAct=0;
+        this.lastDecision={...decision,action:"PASS",passTarget:runner,passType:"short"};
+        this.executePass(passer,runner,kick,"short",normalize2(meet.x-passer.x,meet.z-passer.z));
         return;
       }
     }

@@ -4,7 +4,7 @@ import { boxCarry, breakaway, exposedFinish } from "./BoxCarry";
 import { coordinateRuns, runTarget } from "./OffBallRuns";
 import { settleContact } from "../players/PlayerMovement";
 import { matchPlan, playStyleProfile } from "./PlayStyle";
-import { deepReset, flankOutlet, wideCarry, wideRelease, crossingWindow, takeOn } from "./WingPlay";
+import { centralCutback, deepReset, flankOutlet, wideCarry, wideRelease, crossingWindow, takeOn } from "./WingPlay";
 import { diagonalAim, farSideOffer, switchOption } from "./SwitchPlay";
 import { buildUpDelay, midfieldPocket, midfieldDwell, playmaker } from "./Midfield";
 import { receiveStance } from "./ReceiveModel";
@@ -1416,4 +1416,20 @@ it.each(["home","away"] as const)("leads a trailing %s runner only when gaining 
   expect(release()!.x*dir).toBeGreaterThan(39);
   wing.vx=6*dir;
   expect(release()).toBeUndefined();
+});
+
+it.each(["home","away"] as const)("spots a central %s cutback but respects a closing keeper and screen",side=>{
+  const dir=side==="home"?1:-1, other=side==="home"?"away":"home";
+  const p=player("wing",46*dir,12*dir,90,"RW",side), q=player("ten",41*dir,0,86,"AM",side);
+  const k=player("keeper",51*dir,0,80,"GK",other), cb=player("cover",43.5*dir,6*dir,80,"CB",other);
+  p.facing=Math.atan2(-5*dir,-12*dir);
+  const pass=()=>centralCutback(p,[p,q],[k],[],.6,.2);
+  expect(pass()).toBe(q);
+  expect(centralCutback(p,[p,q],[k],[q.id],.6,.2)).toBeUndefined();
+  expect(centralCutback(p,[p,q],[k,cb],[],.6,.2)).toBeUndefined();
+  k.x=cb.x; k.z=cb.z;
+  expect(pass()).toBeUndefined();
+  k.x=51*dir;
+  q.x=34*dir;
+  expect(pass()).toBeUndefined();
 });

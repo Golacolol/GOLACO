@@ -124,6 +124,39 @@ export function crossingWindow(p:Player, us:Player[], them:Player[], forbidden:s
   return target;
 }
 
+/** Look again between decision beats when a ground pass can reach the
+ * middle before the defence recovers. Never wait for a speculative run. */
+export function centralCutback(p:Player, us:Player[], them:Player[], forbidden:string[],
+    age:number, pressure:number) {
+  const dir=p.attackSign, depth=p.x*dir;
+  const read=stat01(.6*p.attrs.vision+.4*p.attrs.passing);
+  if(depth<38 || Math.abs(p.z)<8 || Math.abs(p.z)>20 || p.firstTouchTimer>.09 ||
+      p.kickTimer || p.bodyTouch || p.stumble || p.skillMove || pressure>.72 || age<.48-.29*read) return;
+  let best=-Infinity, target;
+  for(const q of us) {
+    if(q===p || q.sentOff || q.isGK || q.prone || q.sliding || q.getUpTimer || q.slideRecoverTimer ||
+        q.stumble || forbidden.includes(q.id) || Math.abs(q.z)>=7 || q.x*dir<32 ||
+        depth-q.x*dir<1 || p.distTo(q.x,q.z)>=22) continue;
+    const {meet,space,score}=boxTargetScore(p,q,them,false);
+    const retreat=depth-meet.x*dir;
+    if(retreat<.6 || deepReset(p,meet) || meet.x*dir<HALF_LENGTH-15 || Math.abs(meet.z)>6 ||
+        space<2 || bodyAlignment(p.facing,meet.x-p.x,meet.z-p.z)<.62-.22*read) continue;
+    const lane=passingLaneQuality(p,meet.x,meet.z,them,meet.time);
+    if(lane<.77-.18*read) continue;
+    // The general passing lane test excludes keepers. Check the keeper
+    // at the point in the flight where they could intercept the pull-back.
+    const keeper=them.find(o=>o.isGK && !o.sentOff);
+    if(keeper) {
+      const dx=meet.x-p.x-keeper.vx*meet.time, dz=meet.z-p.z-keeper.vz*meet.time;
+      const t=clamp(((keeper.x-p.x)*dx+(keeper.z-p.z)*dz)/(dx*dx+dz*dz||1),0,1);
+      if(keeper.distTo(p.x+t*dx,p.z+t*dz)<2.2) continue;
+    }
+    const value=score+lane-.06*Math.abs(meet.z);
+    if(value>best) { best=value; target=q; }
+  }
+  return target;
+}
+
 /** Spot the trailer before the winger runs out of pitch. Recheck the lane
  * at release because the screening midfielder may already be stepping in. */
 export function wideRelease(p:Player, us:Player[], them:Player[], forbidden:string[],
