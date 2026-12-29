@@ -4344,6 +4344,9 @@ export class Match {
       gkZ: gk?.z, gkX: gk?.x, gkVx: gk?.vx, gkVz: gk?.vz,
       keeperDown: gk?.keeperGrounded, blockers: this.opponentsOf(passer),
       longShot: action === "LONG_SHOT",
+      longControl:distGoal>=22 && this.ball.y<.55
+        ? stat01(passer.attrs.longShots)*(1-this.pressure)*bodyAlignment(passer.facing,goalX-passer.x,-passer.z)
+        : undefined,
       directness:clamp(passer.technique.drive-passer.technique.placement,-1,1),
       powerBias: action === "LONG_SHOT" ? .68+.14*passer.technique.windup : .5,
       facing: passer.facing,
@@ -4462,10 +4465,7 @@ export class Match {
           fakeBase.aimY=-.85;
         }
         if (action==="LONG_SHOT" && distGoal>=22 && aiAim.bodyAlignment>.65) {
-          // Reuse the original lift draw. A good connection can stay
-          // down, while hurried contact still climbs over the bar.
           const control=stat01(passer.attrs.longShots)*aiAim.bodyAlignment*(1-this.pressure);
-          fakeBase.aimY-=1.55*control*clamp((.96-fakeBase.aimY)/.18,0,1);
           // Leave a margin inside the upright for distance and spin.
           if (!takeOpening) fakeBase.aimX*=1-.28*control;
         }
@@ -5203,6 +5203,16 @@ export class Match {
     const curl=finish==="place" && !manual && !creative && !isHeader && !late
       ? placedCurl(passer,right,aim.x,distGoal,alignment,shotPressure) : 0;
     const targetZ = late ? release.z : (creative?.z ?? aim.x) + result.dx;
+    // A well set instep can punch through a clear lane from distance.
+    // Preserve the manual timing window, placement and special finishes.
+    const rangeStrike=distGoal>=22 && this.ball.y<.55 && !late && !placed && !creative &&
+      (manual ? release && release.effort>=.8 : longShot && !release);
+    const grassDrive=rangeStrike && alignment>.65 && (manual ? driven || aim.y<.55 : intent.aimY<-.5);
+    if (grassDrive) {
+      const quality=stat01(.6*passer.attrs.shotPower+.4*passer.attrs.longShots);
+      const connection=quality*alignment*(1-shotPressure)*(release?.effort ?? 1);
+      result.power*=1+(.11+(manual ? .07 : 0))*connection;
+    }
     // A rising drive can clear the bar, especially off a poor plant.
     const climb=longShot && !manual && distGoal>=22 ?
       clamp((intent.aimY-.55)*2.5,0,1)*(1.05+.65*(1-alignment)+.45*shotPressure) : 0;
@@ -5229,7 +5239,9 @@ export class Match {
     const skim=!curl && !creative && !late && !isHeader && this.ball.y<.42 && aim.y<=.32 &&
       targetY<.7 && distGoal<20 && Math.abs(passer.z)>4 && alignment>.62 &&
       (manual ? intent.independentAim : !!finish && finish!=="lift");
-    const lift = skim ? Math.min(aimedLift,1.55+.85*(1-alignment)+.55*shotPressure) :
+    // A low drive skips off the turf before reaching the keeper.
+    const lift = grassDrive ? clamp(3.6+targetY+1.4*(1-alignment)+shotPressure,2.7,5.4) :
+      skim ? Math.min(aimedLift,1.55+.85*(1-alignment)+.55*shotPressure) :
       creative ? creative.lift ?? aimedLift : release?.kind === "high" ? Math.min(18, Math.max(aimedLift, targetY / flightT + .5*BALL_GRAVITY*flightT))
       : release && (driven || release.effort < .66)
         ? clamp(aimedLift, 0, Math.min(7, power * (.048 + .22*release.effort)))
@@ -5263,11 +5275,11 @@ export class Match {
     // keeper. Compensate only part of the extra downward acceleration.
     const strikeLift=lift+(dip>0 && !driven ? .58*dip*Math.min(1,flightT) : 0);
     kickBall(this.ball, (dx / dist) * power, (dz / dist) * power, strikeLift,
-      driven ? {backspin: .04} : dip>0 ? {backspin:-1.18*dip} : undefined);
+      grassDrive ? {backspin:-.28} : driven ? {backspin: .04} : dip>0 ? {backspin:-1.18*dip} : undefined);
     this.pendingPassFrom = null;
     if (!isHeader) {
       const technique = setup?.quality ?? stat01(passer.attrs.shooting);
-      const spin = curl ? .42+.8*curl : finesse ? finesse.curl*clamp((dist-4)/8,0,1)
+      const spin = grassDrive ? .09*technique : curl ? .42+.8*curl : finesse ? finesse.curl*clamp((dist-4)/8,0,1)
         : (creative ? .12 : placed ? .86 : .62)*technique*clamp((dist-6)/13,0,1);
       shapeFlight(this.ball,(right ? 1 : -1)*spin,dist);
     }
@@ -5279,7 +5291,7 @@ export class Match {
     if (this.stats.shotApexSamples.length > 200) {
       this.stats.shotApexSamples.splice(0, this.stats.shotApexSamples.length - 200);
     }
-    this.incomingAerial = longShot || isHeader || apexApprox >= 1.55;
+    this.incomingAerial = (longShot && !grassDrive) || isHeader || apexApprox >= 1.55;
     {
       const human = !this.autoplay && passer === this.controlled;
       const tech =
@@ -5299,7 +5311,7 @@ export class Match {
       // shapeFlight already compensates for the striking boot's spin.
       // Adding a second scripted bend sent long drives beyond the post.
       if (!human && (finish==="place" || (longShot && distGoal>=22))) this.clearAftertouch();
-      else if (driven) this.aftertouch.liftApplied = true;
+      else if (driven || grassDrive) this.aftertouch.liftApplied = true;
       if (human && this.aftertouch && Math.hypot(intent.aimX, intent.aimY) > .15) {
         this.aftertouch.rightStickOnly = intent.independentAim;
         this.aftertouch.releaseStick = { x: intent.aimX, z: intent.aimY };

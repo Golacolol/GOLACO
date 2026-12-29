@@ -75,10 +75,17 @@ export function aimOnGoal(intentX: number, intentY: number, invertY = false): { 
   };
 }
 
-/**
- * Pick a near/far post aim from shooter vs keeper, plus vertical lift for power/long shots.
- * intentX/Y are in [-1,1] space used by aimOnGoal.
- */
+/** Choose the trajectory before applying strike error. A defender in the
+ * projected low lane discourages a skidding shot. Keep one draw per aim. */
+export function longShotAim(control:number, directness:number, screened:boolean, roll:number) {
+  const low=screened ? 0 : clamp(.12+.48*control+.12*directness,.06,.72);
+  if (roll<low) return -.94+.34*roll/low;
+  const rising=clamp(.43-.31*control+(screened ? .12 : 0),.12,.55);
+  const remaining=(roll-low)/(1-low);
+  if (remaining>1-rising) return .6+.4*(remaining-1+rising)/rising;
+  return -.26+.68*remaining/(1-rising);
+}
+
 export function aiShotAimIntent(opts: {
   shooterZ: number;
   shooterX: number;
@@ -90,6 +97,7 @@ export function aiShotAimIntent(opts: {
   keeperDown?: boolean;
   blockers?: ReadonlyArray<{ x:number; z:number; vx:number; vz:number; isGK:boolean; sentOff:boolean }>;
   longShot?: boolean;
+  longControl?: number;
   powerBias?: number;
   /** A positive value favours an early, straight instep finish. */
   directness?: number;
@@ -113,10 +121,17 @@ export function aiShotAimIntent(opts: {
   let aimX = clamp(postPick * (0.66 + Math.random() * 0.30), -1, 1);
   const dist = Math.abs(opts.goalX - opts.shooterX);
   const power = opts.powerBias ?? (opts.longShot ? 0.85 : 0.45);
-  // Long / powerful efforts climb; close finishes stay lower.
+  const roll=Math.random();
+  const screened=opts.longShot && opts.longControl!=null && opts.blockers?.some(d=>{
+    if(d.isGK || d.sentOff || Math.abs(depth)<1) return false;
+    const t=(d.x-opts.shooterX)/depth;
+    return t>.04 && t<.85 && Math.abs(d.z+d.vz*Math.min(.35,t*dist/30)-
+      (opts.shooterZ+(aimX*3.15-opts.shooterZ)*t))<.95;
+  });
   let aimY = opts.longShot
-    ? clamp(0.35 + power * 0.55 + Math.random() * 0.25, 0.2, 1)
-    : dist < 11 ? -.8 + Math.random() * .64 : dist < 16 ? -0.8 + Math.random() * 1.27 : -0.25 + Math.random() * 0.94;
+    ? opts.longControl!=null ? longShotAim(opts.longControl,opts.directness??0,!!screened,roll)
+      : clamp(0.35 + power * 0.55 + roll * 0.25, 0.2, 1)
+    : dist < 11 ? -.8 + roll * .64 : dist < 16 ? -0.8 + roll * 1.27 : -0.25 + roll * 0.94;
   if (dist > .2 && dist <= 19 && !opts.longShot && opts.gkX != null) {
     // Compare actual shot corridors at the keeper and each blocking leg.
     // A central finish is safer when the keeper has vacated the goal.

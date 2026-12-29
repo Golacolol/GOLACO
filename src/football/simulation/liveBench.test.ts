@@ -5514,6 +5514,46 @@ describe("watching a live fixture", () => {
     } finally {m.dispose();}
   });
 
+  it.each(["home","away"] as const)("drives a 25m %s strike hard and low with a bounce before goal",async side=>{
+    const m=await watchFixture();
+    try {
+      m.startPlay();
+      const p=m[side].players.find(q=>!q.isGK)!;
+      const dir=p.attackSign;
+      Object.assign(p.attrs,{longShots:90,shotPower:94,composure:90});
+      const fire=async(manual:boolean,aimY:number)=>{
+        m.autoplay=!manual;
+        m.state=manual ? FootballState.PLAYING : FootballState.AUTOPLAY;
+        m.controlled=p;
+        m["ballActor"].beginFrame();
+        m["takePossession"](p);
+        Object.assign(p,{x:p.oppGoalX()-25*dir,z:0,facing:dir*Math.PI/2,firstTouchTimer:0,kickTimer:0});
+        m.ball.reset(p.x+.4*dir,0);
+        const input=Object.assign(new InputIntent(),{shootHold:manual ? SHOT_PEAK*.5 : 1.05,aimX:.48,aimY});
+        await withSeededMathRandom(42,()=>m["executeShot"](p,input,!manual,manual));
+        const b=motionCopy(m.ball);
+        const speed=Math.hypot(b.vx,b.vz);
+        let peak=0;
+        for(let i=0;i<120 && b.x*dir<HALF_LENGTH;i++){
+          stepBall(b,1/60);
+          peak=Math.max(peak,b.y);
+        }
+        expect(b.x*dir).toBeGreaterThanOrEqual(HALF_LENGTH);
+        return {peak,speed,bounced:Number.isFinite(b.bounceAge),spin:Math.abs(m.ball.spinY)};
+      };
+      const dip=await fire(false,-.1);
+      const low=await fire(false,-.8);
+      expect(low.speed).toBeGreaterThan(dip.speed+1);
+      expect(low.spin).toBeLessThan(dip.spin);
+      expect(dip.peak).toBeGreaterThan(low.peak+.5);
+      for(const drive of [low,await fire(true,0)]){
+        expect(drive.speed).toBeGreaterThan(28);
+        expect(drive.peak).toBeLessThan(1.15);
+        expect(drive.bounced).toBe(true);
+      }
+    } finally {m.dispose();}
+  });
+
   it.each(["home","away"] as const)("reproduces a rising miss and a goal-bound 25m %s drive",async side=>{
     const m=await watchFixture();
     try {

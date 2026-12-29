@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { computePassError, passKickVector, scorePassCandidate } from "./PassModel";
 import { Ball } from "./Ball";
 import { kickBall, stepBall } from "./BallPhysics";
-import { aimOnGoal, aiShotAimIntent, computeShot } from "./ShotModel";
+import { aimOnGoal, aiShotAimIntent, computeShot, longShotAim } from "./ShotModel";
 
 const attrs = {
   pace: 70,
@@ -176,4 +176,15 @@ it("keeps a finish low past a keeper advancing from either goal",()=>{
     expect(aim.aimX).toBeLessThan(-.65);
     expect(aim.aimY).toBeLessThan(-.6);
   }
+});
+
+it("selects skidding, dipping and rising efforts from distance, avoiding a blocked low lane",()=>{
+  const samples=(control:number,screened:boolean)=>Array.from({length:100},(_,i)=>
+    longShotAim(control,0,screened,(i+.5)/100));
+  const clear=samples(.85,false);
+  const low=(y:number)=>y<-.5;
+  expect(clear.filter(low).length).toBeGreaterThan(samples(.3,false).filter(low).length);
+  expect(clear.some(y=>y>-.3 && y<.5)).toBe(true);
+  expect(clear.some(y=>y>.6)).toBe(true);
+  expect(samples(.85,true).some(low)).toBe(false);
 });
