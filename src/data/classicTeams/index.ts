@@ -1,3 +1,5 @@
+import { CLASSIC_MILAN_1996_97 } from "./teams/milan199697";
+export { CLASSIC_MILAN_1996_97 };
 import { refreshEra } from "./eraLineup";
 import { eraSquads } from "./eraSquads";
 import { CLASSIC_EXPANSION } from "./classicExpansion";
@@ -127,6 +129,7 @@ export const CLASSIC_TEAM_DEFINITIONS: ClassicTeamDefinition[] = [
   CLASSIC_SPAIN_2010,
   CLASSIC_ARGENTINA_1986,
   CLASSIC_MILAN_1993_94,
+  CLASSIC_MILAN_1996_97,
   CLASSIC_LAZIO_1999_00,
   CLASSIC_TOTTENHAM_1994_95,
   CLASSIC_REAL_MADRID_1997_98,

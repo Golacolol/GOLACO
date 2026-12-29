@@ -66,8 +66,8 @@ describe("Classic Teams V4 expansion", () => {
     expect((await GameDatabase.load(save)).getLineup(undefined, id).formation).toBe("4-3-3");
   });
 
-  it("defines exactly 128 classic teams", () => {
-    expect(CLASSIC_TEAM_DEFINITIONS).toHaveLength(128);
+  it("defines exactly 129 classic teams", () => {
+    expect(CLASSIC_TEAM_DEFINITIONS).toHaveLength(129);
   });
 
   it("makes all fifteen additional sides playable with complete squads and venues", async()=>{
@@ -78,7 +78,7 @@ describe("Classic Teams V4 expansion", () => {
     expect(buildMenuTeamOptions([italy])[0]?.label).toBe("Italy");
     expect(db.getTeam("classic_manutd_1998_99").name).toContain(" 98/99");
     expect(CLASSIC_EXPANSION).toHaveLength(15);
-    expect(new Set(CLASSIC_TEAM_DEFINITIONS.map(d=>d.teamId)).size).toBe(128);
+    expect(new Set(CLASSIC_TEAM_DEFINITIONS.map(d=>d.teamId)).size).toBe(129);
     for(const def of CLASSIC_EXPANSION){
       const team=db.getTeam(def.teamId);
       expect(db.getStadium(team.defaultStadiumId).id).toBe(def.stadiumId);
@@ -422,7 +422,7 @@ describe("Match Simulation Lab pools", () => {
     const save = new SaveManager();
     const db = await GameDatabase.load(save);
     const classicPool = eligibleTeamPool(db, { includeCurrentTeams: false, includeClassicTeams: true });
-    expect(classicPool.length).toBe(128);
+    expect(classicPool.length).toBe(129);
     expect(classicPool.every((t) => isClassicTeamId(t.id))).toBe(true);
     expect(resolveSimulationMode({
       matchCount: 1,

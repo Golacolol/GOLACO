@@ -1,3 +1,4 @@
+import { CLASSIC_MILAN_1996_97 as milan } from "./teams/milan199697";
 import type { FormationName } from "../../football/teams/Formation";
 import type { PositionCode } from "../schema";
 
@@ -1017,6 +1018,16 @@ export const eraSquads: Record<string, EraSquad> = {
       ["trobbiani", "Marcelo Trobbiani", 21, "CM"],
       ["zelada", "Héctor Zelada", 22, "GK"],
     ],
+  },
+  [milan.teamId]: {
+    formation: milan.formation,
+    captain: "paolo_maldini_3",
+    penalty: "roberto_baggio_18",
+    freeKick: "demetrio_albertini_4",
+    squad: [...milan.xi, ...milan.bench].map(({id, shirtNumber}) => {
+      const player = milan.players.find(p => p.id === id)!;
+      return [id.slice(milan.playerPrefix.length + 1), player.name, shirtNumber, player.primaryPosition];
+    }),
   },
   classic_milan_1993_94: {
     formation: "4-4-2",

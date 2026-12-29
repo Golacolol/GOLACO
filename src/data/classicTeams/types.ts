@@ -1,6 +1,6 @@
 import { reviewedTone } from "../RosterLooks";
 import type { FormationName } from "../../football/teams/Formation";
-import type { LineupRecord, PlayerRecord, PositionCode, TeamMembership, TeamRecord } from "../schema";
+import type { AppearanceData, LineupRecord, PlayerRecord, PositionCode, TeamMembership, TeamRecord } from "../schema";
 
 /** All outfield V1 capability ratings — must be explicitly authored for Classic Teams. */
 export interface ClassicOutfieldRatings {
@@ -42,6 +42,7 @@ export interface ClassicGkRatings {
 }
 
 export interface ClassicPlayerInput extends ClassicOutfieldRatings {
+  appearance?: AppearanceData;
   id: string;
   name: string;
   displayName: string;
@@ -155,6 +156,7 @@ export function buildClassicPlayer(input: ClassicPlayerInput): PlayerRecord {
       bodyType: input.heightCm >= 188 ? "stocky" : input.heightCm <= 175 ? "lean" : "standard",
       heightScale: input.heightCm >= 190 ? 1.05 : input.heightCm <= 172 ? 0.96 : 1,
       portraitAsset: null,
+      ...input.appearance,
     },
   };
   if (input.gk) {

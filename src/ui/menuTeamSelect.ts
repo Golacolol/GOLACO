@@ -8,6 +8,7 @@ export type MenuTeamGroup =
   | "LEAGUE_ONE"
   | "LA_LIGA"
   | "SERIE_A"
+  | "OTHER_CLUBS"
   | "CLASSIC";
 
 export interface MenuTeamOption {
@@ -33,6 +34,7 @@ const GROUP_ORDER: MenuTeamGroup[] = [
   "LEAGUE_ONE",
   "LA_LIGA",
   "SERIE_A",
+  "OTHER_CLUBS",
   "CLASSIC",
 ];
 
@@ -45,6 +47,7 @@ export const MENU_TEAM_GROUP_LABEL: Record<MenuTeamGroup, string> = {
   LEAGUE_ONE: "League One",
   LA_LIGA: "La Liga",
   SERIE_A: "Serie A",
+  OTHER_CLUBS: "Other Clubs",
   CLASSIC: "Classic",
 };
 
@@ -162,7 +165,7 @@ function groupFor(team: TeamRecord): MenuTeamGroup {
   ) {
     return team.league;
   }
-  return "CLASSIC";
+  return team.teamType === "CURRENT_TEAM" ? "OTHER_CLUBS" : "CLASSIC";
 }
 
 /**

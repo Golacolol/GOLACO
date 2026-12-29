@@ -36,6 +36,7 @@ import {
   ARGYLE_FANS_PLAYERS,
   ARGYLE_FANS_TEAM_ID,
 } from "../data/argyleFansXi";
+import { hellasVerona } from "../data/hellasVerona";
 import { CLASSIC_TEAM_DEFINITIONS, buildClassicTeamArtifacts, getClassicTeamDefinition } from "../data/classicTeams";
 import { buildEnglishLeagueFixtures, nextFixtureForTeam, todayIso } from "../data/leagueSchedule";
 import { applyTacticsToLineup, type TeamTacticsSave } from "../football/teams/TeamTactics";
@@ -101,6 +102,12 @@ export class GameDatabase {
     db.applyArgyleFansXi();
     db.applyArgyle101();
     db.applyClassicTeams();
+    // Register the friendly-only side after building league calendars, before save overrides.
+    const verona = hellasVerona();
+    db.teams.set(verona.team.id, verona.team);
+    for (const player of verona.players) db.players.set(player.id, player);
+    db.memberships.push(...verona.memberships);
+    db.lineups.push(verona.lineup);
     db.applySave(save);
     // Re-assert Argyle classic/fans display names after save — old saves used
     // "101" / "FANSXI" (and variants) that forked the Classics Club dial.

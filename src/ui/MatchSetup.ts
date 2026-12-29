@@ -11,6 +11,7 @@ export const LEAGUE_LABEL: Record<string, string> = {
   LEAGUE_ONE: "League One",
   LA_LIGA: "La Liga",
   SERIE_A: "Serie A",
+  OTHER_CLUBS: "Other Clubs",
   OTHER: "CLASSIC TEAMS",
 };
 
@@ -31,10 +32,12 @@ export function groupedTeamOptionsHtml(teams: TeamRecord[], currentId: string): 
     LEAGUE_ONE: [],
     LA_LIGA: [],
     SERIE_A: [],
+    OTHER_CLUBS: [],
     OTHER: [],
   };
   for (const t of teams) {
-    (groups[t.league ?? "OTHER"] ?? groups.OTHER).push(t);
+    const group = t.league ?? (t.teamType === "CURRENT_TEAM" ? "OTHER_CLUBS" : "OTHER");
+    (groups[group] ?? groups.OTHER).push(t);
   }
   for (const list of Object.values(groups)) list.sort((a, b) => a.name.localeCompare(b.name));
   return Object.entries(groups)

@@ -11,6 +11,11 @@ export type Duty = "penalty" | "freeKick";
 // https://www.sosfanta.com/asta-fantacalcio/serie-a-2026-2027-tiratori-punizioni-corner-specialisti-fantacalcio-asta/
 // Fan XI and the legacy sample have representative in-game assignments.
 const preferences: Record<string, Record<Duty, string[]>> = {
+  // Representative duties for the friendly squad, with backups for rotated XIs.
+  hellas_verona_current: {
+    penalty: ["player_verona_daniel_mosquera_25", "player_verona_abdou_harroui_21", "player_verona_samuele_mulattieri_19"],
+    freeKick: ["player_verona_tomas_suslov_10", "player_verona_abdou_harroui_21", "player_verona_grigoris_kastanos_20"],
+  },
   argyle_fans_xi: {
     penalty: ["player_fan_p_face"],
     freeKick: ["player_fan_s_down"],
