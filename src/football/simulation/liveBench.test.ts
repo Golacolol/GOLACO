@@ -3565,6 +3565,21 @@ describe("watching a live fixture", () => {
     } finally { m.dispose(); }
   });
 
+  it("keeps the chosen practice taker after kick-off selection and a reset",async()=>{
+    const m=await watchFixture();
+    try {
+      m.autoplay=false;
+      const [chosen,other]=m.userTeam().players.filter(p=>!p.isGK);
+      m.preferredPlayerId=chosen.id;
+      m.controlled=other;
+      m.setupSpotKick(HALF_LENGTH-24,3);
+      expect(m.possessing===chosen).toBe(true);
+      m.controlled=other;
+      m.resetSpotKick();
+      expect(m.controlled===chosen && m.possessing===chosen).toBe(true);
+    } finally {m.dispose();}
+  });
+
   it("holds a practice free kick in place until release and uses the live dead-ball strike",async()=>{
     const m=await watchFixture();
     try {

@@ -8365,7 +8365,13 @@ export class Match {
     this.restartPrep=null;
     this.wallHold=0;
     this.clearOwner();
-    const taker = this.controlled;
+    // Kick-off and loose-ball selection may have changed the controlled
+    // player. Practise each attempt with the chosen outfield taker.
+    const team=this.userTeam().players;
+    const taker=team.find(p=>p.id===this.preferredPlayerId && !p.sentOff && !p.isGK)
+      ?? team.find(p=>p===this.controlled && !p.sentOff && !p.isGK)
+      ?? team.find(p=>!p.sentOff && !p.isGK) ?? this.controlled;
+    this.controlled=taker;
     const dir = placed.goalDir;
     this.ball.reset(placed.ballX, placed.ballZ);
     taker.x = placed.ballX - dir * 1.15;
