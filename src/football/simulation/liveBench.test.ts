@@ -3824,6 +3824,28 @@ describe("watching a live fixture", () => {
     } finally { match.dispose(); }
   });
 
+  it.each(["elland_road", "wembley", "san_siro", "plough_lane", "bickland_park", "home_park"])(
+    "mounts stand names clear of the roof and hides them with it at %s", async venue => {
+      const match = await watchFixture(venue);
+      try {
+        const stadium = match.stadium;
+        const signs = stadium["signs"];
+        expect(signs.length).toBeGreaterThanOrEqual(3);
+        if (venue === "elland_road") {
+          expect(signs.map(s => s.name)).toEqual(expect.arrayContaining(["ELLAND ROAD", "DON REVIE STAND", "SOUTH STAND"]));
+        }
+        for (const open of [false, true, false]) {
+          stadium.syncRoofVisibility(new THREE.Vector3(0, 50, 0), true, open);
+          for (const sign of signs) {
+            const roof = sign.parent as THREE.Mesh<THREE.BoxGeometry>;
+            expect(roof.name).toBe("standRoof");
+            expect(roof.visible).toBe(!open);
+            expect(sign.position.z).toBeLessThan(-roof.geometry.parameters.depth / 2);
+          }
+        }
+      } finally { match.dispose(); }
+    });
+
   it.each(["emirates_stadium", "st_andrews"])("restores stands and supporters at %s", async venue => {
     const match = await watchFixture(venue);
     try {

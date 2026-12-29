@@ -384,16 +384,28 @@ export class Stadium {
         roof.name = "standRoof";
         dressCanopy(roof,fasciaMat instanceof THREE.MeshStandardMaterial ? fasciaMat.color : this.club);
         g.add(roof);
-        const fascia = new THREE.Mesh(new THREE.BoxGeometry(w * 0.42, 1.05, 0.22), fasciaMat);
-        fascia.position.set(0, rows * rowRise + 5.2 + extra, -0.55);
-        if (record.id === "home_park") {
-          // The nameboard sits on the front truss and must follow roof cutaways.
-          const sign = standSign(homeStandNames[side], mayflower ? 35 : 26);
-          sign.position.set(0, -sign.geometry.parameters.height / 2, (mayflower ? 2.7 : -2.62) - roof.position.z);
+        // Stand-local -Z faces the pitch. The canopy overhang grows with the
+        // seating depth, so attach each board directly to its own leading edge.
+        const mountSign = (sign: ReturnType<typeof standSign>) => {
+          // Low gantries have lamps above the eaves. Bickland has an amber
+          // bargeboard ahead of the roof. Keep the lettering in front of both.
+          const lip = roof.position.z - roof.geometry.parameters.depth / 2;
+          const front = record.id === "bickland_park" ? -3.65 :
+            spec && spec.roof < 11.3 ? -4.95 : lip;
+          sign.position.set(0, 0, Math.min(front, lip) - roof.position.z - .08);
+          if (record.id !== "home_park") {
+            // Reuse the fascia as a solid backing out to the face of the board.
+            const depth = lip - Math.min(front, lip) + .16;
+            const fascia = new THREE.Mesh(new THREE.BoxGeometry(sign.geometry.parameters.width, sign.geometry.parameters.height, depth), fasciaMat);
+            fascia.position.set(0, 0, sign.position.z + .02 + depth / 2);
+            roof.add(fascia);
+          }
           roof.add(sign);
           this.signs.push(sign);
+        };
+        if (record.id === "home_park") {
+          mountSign(standSign(homeStandNames[side], mayflower ? 35 : 26));
         } else {
-          g.add(fascia);
           const ground=grounds[record.id];
           const endNames=ground?.ends ?? namedEnds[record.id];
           const label=record.id==="st_james_park" && side==="north" ? "MILBURN STAND" :
@@ -406,11 +418,11 @@ export class Stadium {
             const tint = this.club.clone().multiplyScalar(.48);
             const backdrop=ground ? "#" + new THREE.Color(ground.trim).getHexString() :
               endNames ? "#a20920" : "#" + tint.getHexString();
-            const sign = standSign(label, Math.min(w * .39, 32), backdrop);
-            // Mount on the pitch-facing edge of the truss, clear of the fascia.
-            sign.position.set(0, rows * rowRise + extra + (endNames ? 6 : 5.1), record.id==="anfield" ? -5.65 : endNames ? -4.95 : -2.62);
-            this.signs.push(sign);
-            g.add(sign);
+            mountSign(standSign(label, Math.min(w * .39, 32), backdrop));
+          } else {
+            const fascia = new THREE.Mesh(new THREE.BoxGeometry(w * .42, 1.05, .22), fasciaMat);
+            fascia.position.set(0, -.9, -.55 - roof.position.z);
+            roof.add(fascia);
           }
         }
       }
