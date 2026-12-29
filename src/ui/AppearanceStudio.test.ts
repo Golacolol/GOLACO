@@ -28,7 +28,7 @@ it("checks every squad and reports remaining look coverage",async()=>{
     }
   }
   console.info({clubs,total,matched,remaining:total-matched});
-  expect(milan).toBe(5);
+  expect(milan).toBe(6);
   expect(clubs).toBeGreaterThan(230);
 });
 

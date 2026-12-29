@@ -54,6 +54,7 @@ export const profiles:Partial<Record<string,Bowl>>={
 
   // Italy. The two Genoa records share the same ground.
   san_siro:ground(s(14,12,10),s(14,12),s(14,12,10),s(14,12,10)),
+  marcantonio_bentegodi:ground(s(9,8,11),s(9,8,11),s(8,7,10),s(8,7,10)),
   stadio_olimpico:ground(s(31),s(31),s(29),s(29)),
   stadio_delle_alpi:ground(s(12,10,9),s(12,10,9),s(12,10),s(12,10)),
   luigi_ferraris:marassi,

@@ -7,6 +7,7 @@ import type { SquadPlayer } from "../core/Database";
 // Leicester use a match captain (https://www.lcfc.com/media-article/team-news-leicester-city-vs-stevenage-sky-bet-league-one).
 // Keep names for squad refreshes, including captains absent from the bundled squads.
 export const clubCaptains: Record<string, { name: string; id?: string }> = {
+  hellas_verona_current: { name: "Andrias Edmundsson", id: "player_verona_andrias_edmundsson_5" },
   plymouth_argyle_current: { name: "Joe Edwards", id: "player_arg_edwards" },
   barnsley_current: { name: "Cameron McGeehan", id: "player_barnsley_cameron_mcgeehan_8" },
   arsenal_current: { name: "Martin Ødegaard", id: "player_arsenal_martin_degaard_8" },

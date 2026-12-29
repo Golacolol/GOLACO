@@ -11,6 +11,7 @@ const classic = new Map(Object.entries({
   "Giovanni Galli":.88, "Mauro Tassotti":.76, "Franco Baresi":.89, "Alessandro Costacurta":.74,
   "Roberto Donadoni":.83, "Carlo Ancelotti":.88, "Filippo Galli":.87, "Alberigo Evani":.77,
   "Alberico Evani":.77, "Pietro Paolo Virdis":.83, "Daniele Massaro":.84,
+  "Marco Simone":.81, "Roberto Baggio":.83, "George Weah":.12,
   "Sebastiano Rossi":.81, "Demetrio Albertini":.75, "Marcel Desailly":.14,
   "Zvonimir Boban":.89, "Dejan Savićević":.82, "Christian Panucci":.77,
   "Francesco Antonioli":.79, "Aldo Serena":.83, "Diego Fuser":.87,
