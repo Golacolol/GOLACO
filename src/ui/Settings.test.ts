@@ -297,3 +297,82 @@ it("keeps selection colours separate from team rims and restores auto colour",()
   input("selectionColor-enabled").click();
   expect(menu.read().selectionColor).toBe("");
 });
+
+it.each([false, true])("keeps Display edits across pages and teams (embedded %s)", (embedded) => {
+  const menu = new SettingsMenu(document.createElement("div"));
+  const host = embedded ? document.createElement("div") : menu.root;
+  menu.render(DEFAULT_SETTINGS, [{board:1,label:"HOME",color:"#dddddd"}], {
+    section: "display", embedHost: embedded ? host : undefined,
+  });
+  const click = (selector: string) => host.querySelector<HTMLElement>(selector)!.click();
+  const page = (name: string) => {
+    const panels = host.querySelectorAll<HTMLElement>("[data-display-panel]:not([hidden])");
+    expect(panels).toHaveLength(1);
+    expect(panels[0].dataset.displayPanel).toBe(name);
+    expect(host.querySelector('[data-display-page][aria-pressed="true"]')?.getAttribute("data-display-page")).toBe(name);
+  };
+  page("View");
+  click('[data-display-page="Markers"]');
+  page("Markers");
+  const scale = (side: string) => host.querySelector<HTMLInputElement>("#" + side + "-portrait-scale")!;
+  expect(scale("home").closest("[hidden]")).toBeNull();
+  scale("home").value = "125";
+  scale("home").dispatchEvent(new Event("input", { bubbles:true }));
+  expect(scale("home").parentElement!.querySelector(".settings-range-value")!.textContent).toBe("125%");
+  click('[data-display-team="away"]');
+  expect(scale("home").closest("[hidden]")).toBeTruthy();
+  expect(scale("away").closest("[hidden]")).toBeNull();
+  expect(scale("away").value).toBe("155");
+  click('[data-display-page="Rings"]');
+  page("Rings");
+  expect(host.querySelector("#away-all-rings")!.closest("[hidden]")).toBeNull();
+  click("#away-all-rings");
+  for (const name of ["Style", "Boards"]) {
+    click('[data-display-page="' + name + '"]');
+    page(name);
+  }
+  host.querySelector<HTMLInputElement>("[data-ad-label]")!.value = "LOCAL CLUB";
+  click('[data-options-tab="audio"]');
+  click('[data-options-tab="display"]');
+  page("Boards");
+  expect(menu.readAds()[0].label).toBe("LOCAL CLUB");
+  click('[data-display-page="Markers"]');
+  expect(menu.read()).toMatchObject({homePortraitScale:1.25,awayPortraitScale:1.55,awayAllRings:true,homeAllRings:false});
+});
+
+it("keeps the active binding in view and stops listening when leaving Controls", () => {
+  const menu = new SettingsMenu(document.createElement("div"));
+  const host = document.createElement("div");
+  menu.render(DEFAULT_SETTINGS, [], {section:"controls", embedHost:host});
+  const bind = host.querySelector<HTMLButtonElement>('[data-bind="pass"]')!;
+  const press = (code:string) => window.dispatchEvent(new KeyboardEvent("keydown", {code,cancelable:true}));
+  bind.click();
+  expect(press("KeyF")).toBe(false);
+  expect(bind.textContent).toContain("fullscreen");
+  press("KeyJ");
+  expect(menu.read().keyBindings?.pass).toBe("KeyJ");
+  expect(host.contains(bind)).toBe(true);
+  bind.click();
+  host.querySelector<HTMLButtonElement>('[data-options-tab="match"]')!.click();
+  expect(menu.isListening).toBe(false);
+  expect(press("KeyK")).toBe(true);
+  expect(menu.read().keyBindings?.pass).toBe("KeyJ");
+  host.querySelector<HTMLButtonElement>('[data-options-tab="controls"]')!.click();
+  host.querySelector<HTMLButtonElement>('[data-bind="shoot"]')!.click();
+  menu.hide();
+  expect(press("KeyL")).toBe(true);
+});
+
+it("opens the relevant gameplay options and retains edits to collapsed modes", () => {
+  const menu = new SettingsMenu(document.createElement("div"));
+  menu.render({...DEFAULT_SETTINGS,gameplayMode:"TABLE"}, [], {section:"gameplay"});
+  const mode = menu.root.querySelector<HTMLSelectElement>("#gplay")!;
+  const group = (name:string) => menu.root.querySelector<HTMLDetailsElement>(`[data-mode="${name}"]`)!;
+  expect(group("TABLE").open).toBe(true);
+  menu.root.querySelector<HTMLInputElement>("#table-first")!.value="7";
+  mode.value="FLICK";
+  mode.dispatchEvent(new Event("change"));
+  expect(group("TABLE").open).toBe(false);
+  expect(group("FLICK").open).toBe(true);
+  expect(menu.read()).toMatchObject({gameplayMode:"FLICK",tableFirstTo:7});
+});

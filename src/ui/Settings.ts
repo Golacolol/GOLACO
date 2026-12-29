@@ -53,12 +53,12 @@ export type { OptionsSection };
 
 /** Short tab labels + menu-item titles/hints for the Options hub. */
 export const OPTIONS_SECTIONS: { id: OptionsSection; label: string; title: string; hint: string }[] = [
-  { id: "match", label: "Match", title: "Match Settings", hint: "Length, weather and time of day defaults" },
-  { id: "gameplay", label: "Gameplay", title: "Gameplay", hint: "FOOTBALL / SOCCER mode and aim" },
+  { id: "match", label: "Match", title: "Match Settings", hint: "Length, weather and time of day" },
+  { id: "gameplay", label: "Gameplay", title: "Gameplay", hint: "Game mode and aiming" },
   { id: "player", label: "Player", title: "Player Settings", hint: "Team, runs and player switching" },
   { id: "controls", label: "Controls", title: "Controls", hint: "Touch layout and keyboard bindings" },
-  { id: "audio", label: "Audio", title: "Audio", hint: "Master volume and mute" },
-  { id: "display", label: "Display", title: "Display", hint: "Graphics, camera, HUD and boards" },
+  { id: "audio", label: "Audio", title: "Audio", hint: "Volume, crowd and match sounds" },
+  { id: "display", label: "Display", title: "Display", hint: "Camera, markers, rings, style and boards" },
   { id: "notifications", label: "Notifications", title: "Notifications", hint: "Match alerts and feedback" },
   { id: "advanced", label: "Advanced", title: "Advanced", hint: "Simulation Lab and diagnostics" },
 ];
@@ -77,6 +77,7 @@ export class SettingsMenu {
   readonly root: HTMLElement;
   bindings: KeyBindings = { ...DEFAULT_KEY_BINDINGS };
   private listening: BindAction | null = null;
+  private keyListener?: (event: KeyboardEvent) => void;
   private ads: AdvertisingBoardRecord[] = [];
   /** Player-facing Options section (tabs). */
   section: OptionsSection = "match";
@@ -118,12 +119,14 @@ export class SettingsMenu {
       e.preventDefault();
       e.stopPropagation();
       const next = tab.getAttribute("data-options-tab") as OptionsSection | null;
-        if (next && OPTIONS_SECTIONS.some((s) => s.id === next)) {
-          this.captureAdsFromDom();
-          this.section = next;
-          this.onSectionChange?.(next);
-          this.paint(this.snapshotSettings());
-        }
+      if (next && OPTIONS_SECTIONS.some((s) => s.id === next)) {
+        this.stopListening();
+        this.captureAdsFromDom();
+        this.section = next;
+        this.onSectionChange?.(next);
+        this.paint(this.snapshotSettings());
+        this.contentRoot.querySelector<HTMLButtonElement>(`[data-options-tab="${next}"]`)?.focus({preventScroll:true});
+      }
       return;
     }
     const btn = target.closest("[data-bind]") as HTMLElement | null;
@@ -139,9 +142,11 @@ export class SettingsMenu {
     opts?: { embedHost?: HTMLElement; section?: OptionsSection; liveFixture?: SettingsMenu["liveFixture"] },
   ): void {
     this.bindings = mergeKeyBindings(settings.keyBindings);
-    this.listening = null;
+    this.stopListening();
     this.liveFixture = opts?.liveFixture;
     this.pending = {};
+    this.displayPage="View";
+    this.displayTeam="home";
     this.base = { ...settings, keyBindings: { ...mergeKeyBindings(settings.keyBindings) } };
     if (ads.length) this.ads = ads.map((a) => ({ ...a }));
     if (opts?.section && OPTIONS_SECTIONS.some((s) => s.id === opts.section)) {
@@ -161,15 +166,27 @@ export class SettingsMenu {
     this.paint(settings);
   }
 
-  private paint(settings: SavedSettings): void {
-    if (this.embedded) {
-      this.contentRoot.innerHTML = `
+  private navigation(): string {
+    return `
         <nav class="options-tabs" aria-label="Options sections">
           ${OPTIONS_SECTIONS.map(
             (s) =>
-              `<button type="button" class="options-tab ${this.section === s.id ? "on" : ""}" data-options-tab="${s.id}">${s.label}</button>`,
+              `<button type="button" class="options-tab ${this.section === s.id ? "on" : ""}" aria-pressed="${this.section === s.id}" data-options-tab="${s.id}">${s.label}</button>`,
           ).join("")}
         </nav>
+      ${this.section==="display" ? `<nav class="display-pages" aria-label="Display settings">
+        ${["View","Markers","Rings","Style","Boards"].map(name=>
+          `<button type="button" data-display-page="${name}" aria-pressed="${this.displayPage===name}">${name}</button>`).join("")}
+      </nav>` : ""}`;
+  }
+
+  private displayPage="View";
+  private displayTeam="home";
+
+  private paint(settings: SavedSettings): void {
+    if (this.embedded) {
+      this.contentRoot.innerHTML = `
+        ${this.navigation()}
         <div class="options-body options-body-embed">
           ${this.sectionHtml(settings)}
         </div>
@@ -191,12 +208,7 @@ export class SettingsMenu {
           <button type="button" class="settings-save" data-act="save">Save</button>
         </div>
 
-        <nav class="options-tabs" aria-label="Options sections">
-          ${OPTIONS_SECTIONS.map(
-            (s) =>
-              `<button type="button" class="options-tab ${this.section === s.id ? "on" : ""}" data-options-tab="${s.id}">${s.label}</button>`,
-          ).join("")}
-        </nav>
+        ${this.navigation()}
 
         <div class="options-body">
           ${this.sectionHtml(settings)}
@@ -217,7 +229,7 @@ export class SettingsMenu {
         return `
         <section class="settings-section">
           <h3>Match Settings</h3>
-          <label>Match length (seconds, two halves)
+          <label>Match length (seconds)
             <input id="dur" type="number" min="120" max="5400" step="30" value="${settings.matchDuration}" />
           </label>
           <label>Time of day
@@ -243,47 +255,55 @@ export class SettingsMenu {
               <option value="FLICK" ${settings.gameplayMode === "FLICK" ? "selected" : ""}>FLICK</option>
             </select>
           </label>
-          <label>TABLE layout
+          <h3>Aiming &amp; passing</h3>
+          <label class="check"><input id="invertY" type="checkbox" ${settings.invertShotY ? "checked" : ""}/> Invert vertical aim</label>
+          <label class="check"><input id="pass-target" type="checkbox" ${settings.showPassTargetHighlight ? "checked" : ""}/> Highlight pass target</label>
+          <h3>Other modes</h3>
+          <details data-mode="TABLE" ${settings.gameplayMode==="TABLE" ? "open" : ""}>
+            <summary>Table football</summary>
+          <label>Layout
             <select id="table-layout">
               ${Object.entries(TABLE_FORMATS).map(([id,label]) =>
               `<option value="${id}" ${settings.tableLayoutId === id ? "selected" : ""}>${label}</option>`).join("")}
             </select>
           </label>
-          <label>TABLE opponent
+          <label>Opponent
             <select id="table-opp">
               <option value="AI" ${settings.tableOpponent === "AI" ? "selected" : ""}>Computer (AI)</option>
               <option value="HUMAN" ${settings.tableOpponent === "HUMAN" ? "selected" : ""}>Hotseat 2P</option>
             </select>
           </label>
-          <label>TABLE AI difficulty
+          <label>AI difficulty
             <select id="table-diff">
               ${(["EASY", "NORMAL", "HARD", "EXPERT"] as const)
                 .map((d) => `<option value="${d}" ${settings.tableDifficulty === d ? "selected" : ""}>${matchOptionLabel(d)}</option>`)
                 .join("")}
             </select>
           </label>
-          <label>TABLE first to
+          <label>First to
             <input id="table-first" type="number" min="1" max="21" value="${settings.tableFirstTo}"/>
           </label>
-          <label>FLICK opponent
+          </details>
+          <details data-mode="FLICK" ${settings.gameplayMode==="FLICK" ? "open" : ""}>
+            <summary>Flick football</summary>
+          <label>Opponent
             <select id="flick-opp">
               <option value="AI" ${settings.flickOpponent === "AI" ? "selected" : ""}>Computer (AI)</option>
               <option value="HUMAN" ${settings.flickOpponent === "HUMAN" ? "selected" : ""}>Hotseat 2P</option>
             </select>
           </label>
-          <label>FLICK AI difficulty
+          <label>AI difficulty
             <select id="flick-diff">
               ${(["EASY", "NORMAL", "HARD", "EXPERT"] as const)
                 .map((d) => `<option value="${d}" ${settings.flickDifficulty === d ? "selected" : ""}>${matchOptionLabel(d)}</option>`)
                 .join("")}
             </select>
           </label>
-          <label>FLICK first to
+          <label>First to
             <input id="flick-first" type="number" min="1" max="21" value="${settings.flickFirstTo}"/>
           </label>
-          <label class="check"><input id="flick-turns" type="checkbox" ${settings.flickTurnBased !== false ? "checked" : ""}/> FLICK take turns</label>
-          <label class="check"><input id="invertY" type="checkbox" ${settings.invertShotY ? "checked" : ""}/> Invert vertical aim</label>
-          <label class="check"><input id="pass-target" type="checkbox" ${settings.showPassTargetHighlight ? "checked" : ""}/> Highlight pass target</label>
+          <label class="check"><input id="flick-turns" type="checkbox" ${settings.flickTurnBased !== false ? "checked" : ""}/> Take turns</label>
+          </details>
         </section>`;
       case "player":
         return `
@@ -361,8 +381,8 @@ export class SettingsMenu {
           Object.keys(DEFAULT_SETTINGS.playerImagesByTeam).every(id => overrides[id]);
         const customTeams = !defaultTeams && Object.keys(overrides).length > 0;
         return `
-        <section class="settings-section">
-          <h3>Display</h3>
+        <section class="settings-section" data-display-panel="Style">
+          <h3>Main menu</h3>
           <label>Menu title
             <input id="menu-title" type="text" maxlength="${MENU_TITLE_LIMIT}" placeholder="GOLAÇO SOCCER" autocomplete="off" spellcheck="false" />
           </label>
@@ -372,21 +392,26 @@ export class SettingsMenu {
               ${TITLE_FONTS.map((f) => `<option value="${f.id}" ${settings.titleFont === f.id ? "selected" : ""} style="font-family:${f.family.replace(/"/g,"&quot;")}">${f.label}</option>`).join("")}
             </select>
           </label>
+          <h3>Stadium &amp; team names</h3>
+          <label>Font
+            <select id="club-name-font">
+              ${TITLE_FONTS.map((f) => `<option value="${f.id}" ${settings.clubNameFont === f.id ? "selected" : ""} style="font-family:${f.family.replace(/"/g,"&quot;")}">${f.label}</option>`).join("")}
+            </select>
+          </label>
+          <label class="check"><input id="club-name-glow" type="checkbox" ${settings.clubNameGlow !== false ? "checked" : ""}/> Text glow</label>
+          <label class="settings-range">Glow diffusion
+            <input id="club-name-glow-diffusion" type="range" min="0" max="100" step="1" value="${clampClubNameGlowDiffusion(settings.clubNameGlowDiffusion)}" />
+            <span class="settings-range-value" data-club-glow-diff>${clampClubNameGlowDiffusion(settings.clubNameGlowDiffusion)}</span>
+          </label>
+          <label class="check"><input id="club-name-invert" type="checkbox" ${settings.clubNameInvertColors ? "checked" : ""}/> Invert colours</label>
+        </section>
+        <section class="settings-section" data-display-panel="View">
+          <h3>Camera &amp; graphics</h3>
           <label>Graphics
             <select id="gfx">
-              ${["LOW", "MEDIUM", "HIGH", "VERY_HIGH"].map((g) => `<option ${settings.graphicsPreset === g ? "selected" : ""}>${g}</option>`).join("")}
+              ${["LOW", "MEDIUM", "HIGH", "VERY_HIGH"].map((g) => `<option value="${g}" ${settings.graphicsPreset === g ? "selected" : ""}>${g.replace("_"," ")}</option>`).join("")}
             </select>
           </label>
-          <label>Player markers &amp; detail bars
-            <select id="player-images">
-              ${customTeams ? '<option value="custom" selected>Custom team choices</option>' : ""}
-              <option value="fans" ${defaultTeams ? "selected" : ""}>Plymouth Argyle Fans XI only</option>
-              <option value="photo" ${!customTeams && settings.usePlayerImages ? "selected" : ""}>All teams with PNGs</option>
-              <option value="name" ${!customTeams && !defaultTeams && !settings.usePlayerImages ? "selected" : ""}>Name and number only</option>
-            </select>
-          </label>
-          <p class="hint">A preset replaces individual team choices.</p>
-          <label class="check"><input type="checkbox" id="team-emblems" ${settings.useTeamEmblems ? "checked" : ""}/> Team emblem PNGs</label>
           <label>Camera view
             <select id="view">
               ${VIEW_ORDER
@@ -411,22 +436,7 @@ export class SettingsMenu {
             <input id="camera-zoom" type="range" min="70" max="185" step="5" value="${Math.round(clampZoomPercent(settings.cameraZoom))}" />
             <span class="settings-range-value" data-camera-zoom>${Math.round(clampZoomPercent(settings.cameraZoom))}%</span>
           </label>
-          <label>Stadium &amp; team name font
-            <select id="club-name-font">
-              ${TITLE_FONTS.map((f) => `<option value="${f.id}" ${settings.clubNameFont === f.id ? "selected" : ""} style="font-family:${f.family.replace(/"/g,"&quot;")}">${f.label}</option>`).join("")}
-            </select>
-          </label>
-          <label class="check"><input id="club-name-glow" type="checkbox" ${settings.clubNameGlow !== false ? "checked" : ""}/> Stadium &amp; team name glow</label>
-          <label class="settings-range">Glow diffusion
-            <input id="club-name-glow-diffusion" type="range" min="0" max="100" step="1" value="${clampClubNameGlowDiffusion(settings.clubNameGlowDiffusion)}" />
-            <span class="settings-range-value" data-club-glow-diff>${clampClubNameGlowDiffusion(settings.clubNameGlowDiffusion)}</span>
-          </label>
-          <label class="check"><input id="club-name-invert" type="checkbox" ${settings.clubNameInvertColors ? "checked" : ""}/> Invert stadium &amp; team name colours</label>
-          <h3>Selected player · outer ring</h3>
-          ${selectionPicker("selectionColor","P1",settings.selectionColor,"#41e6ff")}
-          ${selectionPicker("selectionColorP2","P2",settings.selectionColorP2,"#ffb648")}
-          <label class="check"><input id="ring-energy" type="checkbox" ${settings.ringEnergy !== false ? "checked" : ""}/> Energy inside player ring</label>
-          <label class="check"><input id="ring-power" type="checkbox" ${settings.ringPower !== false ? "checked" : ""}/> Pass and shot power inside player ring</label>
+          <h3>Pitch &amp; ball</h3>
           <label class="check"><input id="ball-ring" type="checkbox" ${settings.ballGoldRing ? "checked" : ""}/> Gold ring around the ball</label>
           <label class="check"><input id="formation-overlays" type="checkbox" ${settings.formationOverlays ? "checked" : ""}/> Info overlays</label>
           <label class="settings-range">Football size
@@ -437,9 +447,33 @@ export class SettingsMenu {
             <button type="button" data-act="reset-ball-scale">Reset ball size</button>
           </div>
         </section>
-        ${teamVisualSection("Home HUD & pitch", "home", settings)}
-        ${teamVisualSection("Away HUD & pitch", "away", settings)}
-        <section class="settings-section">
+        <section class="settings-section" data-display-panel="Markers">
+          ${teamSwitch("Markers")}
+          ${teamVisualSection("Home", "home", settings)}
+          ${teamVisualSection("Away", "away", settings)}
+          <h3>Images · both teams</h3>
+          <label>Player markers &amp; detail bars
+            <select id="player-images">
+              ${customTeams ? '<option value="custom" selected>Custom team choices</option>' : ""}
+              <option value="fans" ${defaultTeams ? "selected" : ""}>Plymouth Argyle Fans XI only</option>
+              <option value="photo" ${!customTeams && settings.usePlayerImages ? "selected" : ""}>All teams with photos</option>
+              <option value="name" ${!customTeams && !defaultTeams && !settings.usePlayerImages ? "selected" : ""}>Name and number only</option>
+            </select>
+          </label>
+          <p class="hint">A preset replaces individual team choices.</p>
+          <label class="check"><input type="checkbox" id="team-emblems" ${settings.useTeamEmblems ? "checked" : ""}/> Team emblems</label>
+        </section>
+        <section class="settings-section" data-display-panel="Rings">
+          ${teamSwitch("Rings")}
+          ${teamRings("Home","home",settings)}
+          ${teamRings("Away","away",settings)}
+          <h3>Selected player · both teams</h3>
+          ${selectionPicker("selectionColor","P1",settings.selectionColor,"#41e6ff")}
+          ${selectionPicker("selectionColorP2","P2",settings.selectionColorP2,"#ffb648")}
+          <label class="check"><input id="ring-energy" type="checkbox" ${settings.ringEnergy !== false ? "checked" : ""}/> Energy inside player ring</label>
+          <label class="check"><input id="ring-power" type="checkbox" ${settings.ringPower !== false ? "checked" : ""}/> Pass and shot power inside player ring</label>
+        </section>
+        <section class="settings-section" data-display-panel="Boards">
           <h3>Advertising boards</h3>
           <p class="hint">Custom boards appear at every ground.</p>
           <label class="check"><input type="checkbox" data-ad-digital ${this.ads[0]?.digital !== false ? "checked" : ""} /> Rotate digital boards</label>
@@ -448,8 +482,8 @@ export class SettingsMenu {
               .map(
                 (a, i) => `<label class="ad-row">Board ${i + 1}
                   <span>
-                    <input data-ad-label="${i}" maxlength="18" value="${escapeAttr(a.label)}" />
-                    <input data-ad-color="${i}" type="color" value="${toHex(a.color)}" />
+                    <input aria-label="Board ${i+1} text" data-ad-label="${i}" maxlength="18" value="${escapeAttr(a.label)}" />
+                    <input aria-label="Board ${i+1} colour" data-ad-color="${i}" type="color" value="${toHex(a.color)}" />
                   </span>
                 </label>`,
               )
@@ -476,6 +510,38 @@ export class SettingsMenu {
 
   private bindPaintHandlers(_settings: SavedSettings): void {
     const root = this.contentRoot;
+    // Keep all controls mounted so switching display pages preserves edits.
+    const showDisplay = () => {
+      root.querySelectorAll<HTMLElement>("[data-display-panel]").forEach(el=>{
+        el.hidden=el.dataset.displayPanel!==this.displayPage;
+      });
+      root.querySelectorAll<HTMLElement>("[data-team-panel]").forEach(el=>{
+        el.hidden=el.dataset.teamPanel!==this.displayTeam;
+      });
+      root.querySelectorAll<HTMLButtonElement>("[data-display-page],[data-display-team]").forEach(btn=>{
+        btn.setAttribute("aria-pressed", String(btn.dataset.displayPage===this.displayPage ||
+          btn.dataset.displayTeam===this.displayTeam));
+      });
+    };
+    if (this.section==="display") {
+      showDisplay();
+      root.querySelectorAll<HTMLButtonElement>("[data-display-page],[data-display-team]").forEach(btn=>{
+        btn.onclick=e=>{
+          e.stopPropagation();
+          if (btn.dataset.displayPage) {
+            this.displayPage=btn.dataset.displayPage;
+            root.querySelector(".options-body")!.scrollTop=0;
+          } else if (btn.dataset.displayTeam) this.displayTeam=btn.dataset.displayTeam;
+          showDisplay();
+        };
+      });
+    }
+    const gameplay=root.querySelector<HTMLSelectElement>("#gplay");
+    gameplay?.addEventListener("change",()=>{
+      root.querySelectorAll<HTMLDetailsElement>("details[data-mode]").forEach(group=>{
+        group.open=group.dataset.mode===gameplay.value;
+      });
+    });
     const mode=root.querySelector("#local-count");
     const team=root.querySelector("#local-side legend");
     if(mode && team) {
@@ -564,34 +630,42 @@ export class SettingsMenu {
     });
   }
 
+  private stopListening(): void {
+    if (this.keyListener) window.removeEventListener("keydown", this.keyListener, true);
+    this.keyListener = undefined;
+    this.listening = null;
+  }
+
   private startListen(act: BindAction): void {
+    this.stopListening();
     this.listening = act;
-    this.captureAdsFromDom();
-    this.paint(this.snapshotSettings());
-    const onKey = (e: KeyboardEvent) => {
+    // Update the rows in place to preserve scroll and keyboard focus.
+    const refresh = () => {
+      this.contentRoot.querySelectorAll<HTMLButtonElement>("[data-bind]").forEach(button => {
+        const action = button.dataset.bind as BindAction;
+        const active = action === this.listening;
+        button.classList.toggle("listening", active);
+        button.querySelector("strong")!.textContent = active ? "Press a key…" : codeLabel(this.bindings[action]);
+      });
+    };
+    refresh();
+    this.keyListener = (e) => {
       e.preventDefault();
       e.stopPropagation();
       if (e.code === "KeyF") {
-        const label = this.root.querySelector(`[data-bind="${act}"] strong`);
+        const label = this.contentRoot.querySelector(`[data-bind="${act}"] strong`);
         if (label) label.textContent = "F is fullscreen. Try another key";
         return;
       }
-      if (e.code === "Escape" && act !== "pause") {
-        this.listening = null;
-        window.removeEventListener("keydown", onKey, true);
-        this.captureAdsFromDom();
-        this.paint(this.snapshotSettings());
-        return;
+      if (e.code !== "Escape" || act === "pause") {
+        const used = (Object.keys(this.bindings) as BindAction[]).find(k => k !== act && this.bindings[k] === e.code);
+        if (used) this.bindings[used] = this.bindings[act];
+        this.bindings[act] = e.code;
       }
-      const used = (Object.keys(this.bindings) as BindAction[]).find((k) => k !== act && this.bindings[k] === e.code);
-      if (used) this.bindings[used] = this.bindings[act];
-      this.bindings[act] = e.code;
-      this.listening = null;
-      window.removeEventListener("keydown", onKey, true);
-      this.captureAdsFromDom();
-      this.paint(this.snapshotSettings());
+      this.stopListening();
+      refresh();
     };
-    window.addEventListener("keydown", onKey, true);
+    window.addEventListener("keydown", this.keyListener, true);
   }
 
   private snapshotSettings(): SavedSettings {
@@ -819,7 +893,7 @@ export class SettingsMenu {
   }
 
   hide(): void {
-    this.listening = null;
+    this.stopListening();
     this.embedded = false;
     if (this.contentRoot !== this.root) {
       this.contentRoot.onclick = null;
@@ -878,23 +952,36 @@ function readScale(root: HTMLElement, id: string): number {
   return Math.min(5, Math.max(0.4, raw / 100));
 }
 
-function teamVisualSection(label: string, side: "home" | "away", settings: SavedSettings): string {
+function teamSwitch(group: string) {
+  return `<nav class="team-switch" aria-label="${group} team">
+            <button type="button" data-display-team="home">Home</button>
+            <button type="button" data-display-team="away">Away</button>
+          </nav>`;
+}
+
+function teamRings(label: string, side: "home" | "away", settings: SavedSettings): string {
   const color = settings[side==="home" ? "homeRingColor" : "awayRingColor"];
   const custom = /^#[a-f0-9]{6}$/i.test(color);
   const allRings = side === "home" ? settings.homeAllRings : settings.awayAllRings;
   const ring = side === "home" ? settings.homeHudRing : settings.awayHudRing;
+  return `
+        <div class="team-options" data-team-panel="${side}">
+          <h3>${label} rings</h3>
+          <label class="check"><input id="${side}-ring" type="checkbox" ${ring ? "checked" : ""}/> Team ring on HUD player</label>
+          <label class="check"><input id="${side}-all-rings" type="checkbox" ${allRings ? "checked" : ""}/> Outer ring on every ${side} player</label>
+          <label class="check"><input id="${side}-ring-custom" type="checkbox" ${custom ? "checked" : ""}/> Custom outer ring colour</label>
+          <label>Outer ring colour <input type="color" id="${side}-ring-color" value="${custom ? color : "#ffffff"}"/></label>
+        </div>`;
+}
+
+function teamVisualSection(label: string, side: "home" | "away", settings: SavedSettings): string {
   const portraits = side === "home" ? settings.homeShowPortraits : settings.awayShowPortraits;
   const opacity = Math.round((side === "home" ? settings.homePortraitOpacity : settings.awayPortraitOpacity) * 100);
   const scale = Math.round((side === "home" ? settings.homePortraitScale : settings.awayPortraitScale) * 100);
   const upright = side === "home" ? settings.homePortraitUpright : settings.awayPortraitUpright;
   const hide = side === "home" ? settings.homeHidePlayers : settings.awayHidePlayers;
   return `
-        <h3 class="league-head">${label}</h3>
-        <div class="settings-team">
-          <label class="check"><input id="${side}-ring" type="checkbox" ${ring ? "checked" : ""}/> Team ring on HUD player</label>
-          <label class="check"><input id="${side}-all-rings" type="checkbox" ${allRings ? "checked" : ""}/> Outer ring on every ${side} player</label>
-          <label class="check"><input id="${side}-ring-custom" type="checkbox" ${custom ? "checked" : ""}/> Custom outer ring colour</label>
-          <label>Outer ring colour <input type="color" id="${side}-ring-color" value="${custom ? color : "#ffffff"}"/></label>
+        <div class="team-options" data-team-panel="${side}" aria-label="${label} markers">
           <label class="check"><input id="${side}-portraits" type="checkbox" ${portraits ? "checked" : ""}/> Show markers under players</label>
           <label class="check"><input id="${side}-portrait-upright" type="checkbox" ${upright ? "checked" : ""}/> Upright markers</label>
           <label class="settings-range">Marker opacity
@@ -906,6 +993,7 @@ function teamVisualSection(label: string, side: "home" | "away", settings: Saved
             <span class="settings-range-value">${scale}%</span>
           </label>
           <label class="check"><input id="${side}-hide" type="checkbox" ${hide ? "checked" : ""}/> Hide 3D players (markers only)</label>
+          <h3>Formation lines</h3>
           ${unitLineRow(side, "def", "Defence", settings)}
           ${unitLineRow(side, "mid", "Midfield", settings)}
           ${unitLineRow(side, "att", "Attack", settings)}
@@ -944,7 +1032,7 @@ function unitLineRow(
           : settings.awayAttLineColor;
   return `<label class="unit-line-row check">
             <input id="${side}-line-${kind}" type="checkbox" ${show ? "checked" : ""}/> ${label} line
-            <input id="${side}-line-${kind}-color" type="color" value="${toHex(color)}" title="${label} line colour" />
+            <input id="${side}-line-${kind}-color" type="color" value="${toHex(color)}" aria-label="${side} ${label} line colour" title="${label} line colour" />
           </label>`;
 }
 
