@@ -30,3 +30,28 @@ it("tracks planted boots through a turn and drops lifted or hidden feet",()=>{
   expect(shadows.mesh.count).toBe(1);
   shadows.dispose();
 });
+
+it("keeps a SOCCER boot shadow beneath its sole on a scaled stadium pitch",()=>{
+  const shadows=new ContactShadows();
+  const pitch=new THREE.Group(), mesh=new THREE.Group(), boot=new THREE.Group();
+  pitch.scale.set(105/70,105/70,68/44);
+  pitch.rotation.y=.43;
+  pitch.position.set(-4,2,5);
+  pitch.add(mesh,shadows.mesh);
+  mesh.add(boot);
+  mesh.position.set(23,0,-15);
+  mesh.scale.setScalar(1.19);
+  mesh.rotation.y=.74;
+  boot.position.set(.12,.08,.24);
+  mesh.userData.bootPivots=[boot];
+  mesh.userData.rig={bodyRoot:mesh};
+  shadows.update([{mesh} as Player],{mesh:new THREE.Mesh()} as Ball);
+  expect(shadows.mesh.count).toBe(3);
+  const matrix=new THREE.Matrix4();
+  shadows.mesh.getMatrixAt(1,matrix);
+  const mark=new THREE.Vector3().setFromMatrixPosition(matrix).applyMatrix4(shadows.mesh.matrixWorld);
+  const sole=boot.localToWorld(new THREE.Vector3(0,-.08,.067));
+  expect(mark.x).toBeCloseTo(sole.x,4);
+  expect(mark.z).toBeCloseTo(sole.z,4);
+  shadows.dispose();
+});

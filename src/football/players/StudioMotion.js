@@ -358,17 +358,33 @@ function gaitScratch(r){
 export function plantBalanceStep(p,r){
   if(p.balanceStep?.load>0) plantPose(p,r,p.balanceStep,true)
 }
-function plantPose(p,r,step=p.plant,stance=false){
+// The camera renders between simulation ticks. Re-solve the loaded leg
+// against the displayed hips without changing the stride or ball contact.
+export function renderSupport(p,r){
+  const step=p.stride.support
+  if(step?.load===1 && !p.hasBall && !p.isGK && !p.prone && !p.jockeying &&
+      !p.plant && !p.jumpTimer && !p.slideRecoverTimer && !p.sliding &&
+      !p.kickTimer && !p.celebrating && !p.stumble && !p.bodyTouch &&
+      !p.aerialFinish && !p.headerLoad && !p.headerFollow && !p.reflexBlock &&
+      !p.pokeTimer && !p.reachTime && !p.foulReaction && p.gait!=='IDLE'){
+    plantPose(p,r,step,true,true)
+  }
+}
+function plantPose(p,r,step=p.plant,stance=false,render=false){
   if(!step) return
   const side=step.foot<0?'left':'right'
   const leg=r[side+'Leg'],calf=r[side+'Calf'],boot=ankle(calf)
-  const dx=step.x-p.x,dz=step.z-p.z,s=Math.sin(p.facing),c=Math.cos(p.facing)
+  const pos=render ? p.mesh.position : p
+  const yaw=render ? p.mesh.rotation.y : p.facing
+  const dx=step.x-pos.x,dz=step.z-pos.z,s=Math.sin(yaw),c=Math.cos(yaw)
   const across=(dx*c-dz*s)/p.mesh.scale.x-leg.position.x-r.bodyRoot.position.x
   const forward=(dx*s+dz*c)/p.mesh.scale.z
   // Release the heel as the hips pass beyond reach. Never stretch a shin.
   const reach=Math.hypot(across,forward)
   const weight=step.load*(1-fr.smoothstep(reach,.23,.39))
-  if(weight<=0) return
+  // Only solve fully supported poses here. Partial blends would accumulate
+  // if several render frames shared one simulation tick.
+  if(weight<=0 || (render && weight<1)) return
   if(!stance) r.bodyRoot.position.y=fr.lerp(r.bodyRoot.position.y,-.105,weight)
   const down=.89+r.bodyRoot.position.y-.082
   // Solve in the hip's XYZ rotation order, retaining its natural toe-out.

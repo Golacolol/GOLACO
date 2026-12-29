@@ -1,3 +1,4 @@
+import { renderSupport } from "./StudioMotion";
 /** @vitest-environment jsdom */
 import { updateBoxDuels } from "./BoxDuel";
 import { poseKeeperCatch } from "./KeeperMotion";
@@ -1181,4 +1182,28 @@ it.each([-1,1])("braces, kneels and rises after a foul, then gestures on side %i
   expect(side*arm.rotation.z).toBeLessThan(raised-.3);
   pose("check",.37);
   expect(rig.torso.rotation.x).toBeGreaterThan(.3);
+});
+
+it.each([1.4,4.8,7.8])("holds an off-ball boot between simulation ticks at %i m/s",speed=>{
+  const p=kitPlayer(false,"#115544");
+  const rig=p.mesh!.userData.rig;
+  let samples=0;
+  for(let i=0;i<120;i++){
+    p.facing=0;
+    p.z+=speed/60;
+    p.vz=speed;
+    updateFootballAnimation(p,1/60,i/60);
+    const anchor=p.stride.support;
+    if(anchor?.load!==1 || Math.abs(anchor.z-p.z)>.12) continue;
+    const ankle=(anchor.foot>0 ? rig.rightCalf : rig.leftCalf).getObjectByName("ankle");
+    for(const alpha of [.5,.75,1]){
+      p.mesh!.position.z=p.z-(1-alpha)*speed/60;
+      renderSupport(p,rig);
+      const pos=ankle.getWorldPosition(new THREE.Vector3());
+      expect(Math.hypot(pos.x-anchor.x,pos.z-anchor.z)).toBeLessThan(.025);
+      expect(Math.abs(pos.y-.082*p.appearance.heightScale)).toBeLessThan(.015);
+    }
+    samples++;
+  }
+  expect(samples).toBeGreaterThan(8);
 });

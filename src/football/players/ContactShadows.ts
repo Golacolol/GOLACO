@@ -7,6 +7,8 @@ import type { Ball } from "../ball/Ball";
 export class ContactShadows {
   private stamp = new THREE.Object3D();
   private sole = new THREE.Vector3();
+  private worldToPitch = new THREE.Matrix4();
+  private localBoot = new THREE.Matrix4();
   private texture: THREE.DataTexture;
   readonly mesh: THREE.InstancedMesh<THREE.PlaneGeometry,THREE.MeshBasicMaterial>;
 
@@ -29,6 +31,10 @@ export class ContactShadows {
 
   update(players:Player[], ball:Ball) {
     const m = this.stamp;
+    // SOCCER scales the whole small-sided pitch to fit the stadium.
+    // Instances inherit that transform, so work in the shadow mesh's space.
+    this.mesh.updateWorldMatrix(true,false);
+    this.worldToPitch.copy(this.mesh.matrixWorld).invert();
     let i = 0;
     for (const p of players) {
       if (!p.mesh || !p.mesh.visible || p.sentOff || i+3 >= this.mesh.instanceMatrix.count) continue;
@@ -49,10 +55,11 @@ export class ContactShadows {
       for (const boot of boots) {
         if (!boot) continue;
         boot.updateWorldMatrix(true,false);
-        const sole = this.sole.set(0,-.08,.067).applyMatrix4(boot.matrixWorld);
+        this.localBoot.multiplyMatrices(this.worldToPitch,boot.matrixWorld);
+        const sole = this.sole.set(0,-.08,.067).applyMatrix4(this.localBoot);
         const contact = THREE.MathUtils.clamp(1 - Math.max(0,sole.y-.025)/.19,0,1);
         if (contact <= 0) continue;
-        const axis = boot.matrixWorld.elements;
+        const axis = this.localBoot.elements;
         m.position.set(sole.x,.046,sole.z);
         m.rotation.y = Math.atan2(axis[8],axis[10]);
         m.scale.set(.29*contact,1,.51*contact);

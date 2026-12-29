@@ -196,6 +196,7 @@ import { autoSelectPlayer, selectLivePlayer, cyclePlayer, selectSetPieceTaker } 
 import { applyStudioFigure, disposeStudioFigure, updateFigureDetail } from "../ui/StudioFootballer";
 import { createPlayerVisual, poseGroundMarkers, portraitStackIndex, setBodyVisible, setControlledMarker, setMarkerMeter, setHudMarker, setPassTargetMarker, setPortraitDecal } from "./players/PlayerVisual";
 import { poseKeeperCatch } from "./players/KeeperMotion";
+import { renderSupport } from "./players/StudioMotion";
 import { updateFootballAnimation } from "./players/FootballMotion";
 import { computePressure } from "./players/PressureModel";
 import {
@@ -8560,6 +8561,8 @@ export class Match {
         else if (!p.keeperGrounded) p.cornerRally.elapsed += dt;
       }
       updateFootballAnimation(p, dt, this.time, strideAdvanced);
+      // Studio locomotion already moves the pelvis over grounded boots.
+      if(p.mesh) p.mesh.userData.groundedPose=p.mesh.position.y===0 && p.y!==0;
       if (p.mesh) updateFigureDetail(p.mesh, this.camera.camera.position);
       const controlled = !this.autoplay && (p === this.controlled || p===this.secondControlled || p===this.coop?.runner);
       const ringColor=this.coop && controlled ? (this.coop.seat(p)==="P1"?0x41e6ff:0xffb648) : this.duel && controlled ? (p.side===this.firstSide?0x41e6ff:0xffb648) : p.side==="home" ? homeColor : awayColor;
@@ -8626,9 +8629,11 @@ export class Match {
     for (const p of this.allPlayers()) {
       if (!p.mesh) continue;
       p.mesh.position.x = lerp(p.prevX, p.x, t);
-      p.mesh.position.y = lerp(p.prevY, p.y, t);
+      p.mesh.position.y = p.mesh.userData.groundedPose ? 0 : lerp(p.prevY, p.y, t);
       p.mesh.position.z = lerp(p.prevZ, p.z, t);
       p.mesh.rotation.y = lerpAngle(p.prevFacing, p.facing, t);
+      const rig=p.mesh.userData.rig;
+      if(rig && !p.mesh.userData.useSkinned) renderSupport(p,rig);
       // Re-apply after interpolated facing so flat/upright world orientation stays correct.
       const hide = p.side === "home" ? this.homeHidePlayers : this.awayHidePlayers;
       const showPortrait =
