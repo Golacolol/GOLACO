@@ -144,6 +144,23 @@ describe("MainMenu LEAGUE mode button", () => {
     expect(change).toHaveBeenLastCalledWith("stadio_olimpico");
   });
 
+  it("skips empty groups in both directions between Serie A and Classic",()=>{
+    const italy={...team("milan","Milan","MIL"),league:"SERIE_A" as const};
+    const classic={...team("verona","Verona","VER"),league:undefined,teamType:"HISTORIC_TEAM" as const};
+    const menu=paint(false,[italy,classic]);
+    try {
+      menu.unlockTeamSelect();
+      const step=(delta:number,group:string)=>{
+        menu["stepLeague"](delta);
+        expect(menu["teamGroup"]).toBe(group);
+        expect(menu.root.querySelector("[data-league-spin]")?.textContent).not.toContain("Other Clubs");
+      };
+      step(1,"SERIE_A");
+      step(1,"CLASSIC");
+      step(-1,"SERIE_A");
+    } finally {menu.dispose();}
+  });
+
   it("previews the club result and competition while rolling the team and league dials",()=>{
     vi.useFakeTimers();
     const menu=paint(false,clubs.filter(c=>c.league) as TeamRecord[]);

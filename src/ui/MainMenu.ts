@@ -102,6 +102,7 @@ export class MainMenu {
   private teamOptions: MenuTeamOption[] = [];
   private oppositionOptions: MenuTeamOption[] = [];
   private oppositionIndex = 0;
+  private selectableGroups: MenuTeamGroup[] = [];
   private teamGroup: MenuTeamGroup = "LEAGUE_ONE";
   private previewClub?: (id:string)=>void;
   private pendingTeamId: string | null = null;
@@ -166,13 +167,14 @@ export class MainMenu {
     const predState = predictions ?? { weeks: [], totalPoints: 0 };
     this.predictionsViewWeek = clampPredictionViewWeek(this.predictionsViewWeek, predState);
     this.teamOptions = buildMenuTeamOptions(club.teams);
+    this.selectableGroups = MENU_TEAM_GROUPS.filter(group => this.teamOptions.some(t => t.group === group));
     const selected = findTeamOption(this.teamOptions, this.pendingTeamId ?? club.team.id) ?? this.teamOptions[0];
-    if (selected) this.teamGroup = selected.group;
+    this.teamGroup = selected?.group ?? this.selectableGroups[0] ?? "LEAGUE_ONE";
     const clubs = uniqueClubsInGroup(this.teamOptions, this.teamGroup);
     const teamIdx = Math.max(0, clubs.findIndex((t) => t.clubKey === selected?.clubKey));
     const eras = selected ? erasForClub(this.teamOptions, selected.clubKey) : [];
     const eraIdx = Math.max(0, eras.findIndex((t) => t.id === selected?.id));
-    const leagueIdx = Math.max(0, MENU_TEAM_GROUPS.indexOf(this.teamGroup));
+    const leagueIdx = Math.max(0, this.selectableGroups.indexOf(this.teamGroup));
     const leagueDialLabel = MENU_TEAM_GROUP_LABEL[this.teamGroup];
     const showEra = this.teamGroup === "CLASSIC";
     this.oppositionPool = oppositionRollOptions(this.teamOptions, club.team.id);
@@ -193,7 +195,7 @@ export class MainMenu {
               <span class="tod-row team-dials${showEra ? " has-era" : ""} has-kit">
                 <span class="team-dial-field">
                   <span class="team-dial-label">League</span>
-                  ${leagueSpinHtml(leagueIdx, leagueDialLabel)}
+                  ${leagueSpinHtml(leagueIdx, leagueDialLabel, this.selectableGroups)}
                 </span>
                 <span class="team-dial-field">
                   <span class="team-dial-label">Club</span>
@@ -1017,10 +1019,10 @@ export class MainMenu {
   }
 
   private stepLeague(delta: number): void {
-    if (this.teamSelectLocked) return;
-    const curIdx = MENU_TEAM_GROUPS.indexOf(this.teamGroup);
-    const nextIdx = (curIdx + delta + MENU_TEAM_GROUPS.length * 8) % MENU_TEAM_GROUPS.length;
-    const nextGroup = MENU_TEAM_GROUPS[nextIdx]!;
+    if (this.teamSelectLocked || !this.selectableGroups.length) return;
+    const curIdx = this.selectableGroups.indexOf(this.teamGroup);
+    const nextIdx = (curIdx + delta + this.selectableGroups.length * 8) % this.selectableGroups.length;
+    const nextGroup = this.selectableGroups[nextIdx]!;
     const clubs = uniqueClubsInGroup(this.teamOptions, nextGroup);
     if (!clubs.length) return;
     this.teamGroup = nextGroup;
@@ -1056,13 +1058,13 @@ export class MainMenu {
         dials?.querySelector("[data-era-field]")?.remove();
       }
     }
-    if (leagueEl) {
-      const leagueIdx = MENU_TEAM_GROUPS.indexOf(this.teamGroup);
-      const n = MENU_TEAM_GROUPS.length;
+    if (leagueEl && this.selectableGroups.length) {
+      const leagueIdx = this.selectableGroups.indexOf(this.teamGroup);
+      const n = this.selectableGroups.length;
       const i = ((leagueIdx % n) + n) % n;
-      const prev = MENU_TEAM_GROUP_LABEL[MENU_TEAM_GROUPS[(i - 1 + n) % n]!];
+      const prev = MENU_TEAM_GROUP_LABEL[this.selectableGroups[(i - 1 + n) % n]!];
       const center = MENU_TEAM_GROUP_LABEL[this.teamGroup];
-      const next = MENU_TEAM_GROUP_LABEL[MENU_TEAM_GROUPS[(i + 1) % n]!];
+      const next = MENU_TEAM_GROUP_LABEL[this.selectableGroups[(i + 1) % n]!];
       leagueEl.setAttribute("data-league-index", String(i));
       leagueEl.setAttribute("aria-label", `League select ${center}`);
       leagueEl.innerHTML = spinTriplet(prev, center, next);
@@ -1271,11 +1273,12 @@ function paintEraSpin(eraEl: HTMLElement, eras: MenuTeamOption[], eraIdx: number
   eraEl.innerHTML = spinTriplet(prev.eraLabel, cur.eraLabel, next.eraLabel);
 }
 
-function leagueSpinHtml(index: number, centerLabel: string): string {
-  const n = MENU_TEAM_GROUPS.length;
+function leagueSpinHtml(index: number, centerLabel: string, groups: MenuTeamGroup[]): string {
+  if (!groups.length) return "";
+  const n = groups.length;
   const i = ((index % n) + n) % n;
-  const prev = MENU_TEAM_GROUP_LABEL[MENU_TEAM_GROUPS[(i - 1 + n) % n]!];
-  const next = MENU_TEAM_GROUP_LABEL[MENU_TEAM_GROUPS[(i + 1) % n]!];
+  const prev = MENU_TEAM_GROUP_LABEL[groups[(i - 1 + n) % n]!];
+  const next = MENU_TEAM_GROUP_LABEL[groups[(i + 1) % n]!];
   return `<span class="time-spin league-spin" data-league-spin data-league-index="${i}" tabindex="0" role="button" aria-label="League select ${centerLabel}">${spinTriplet(prev, centerLabel, next)}</span>`;
 }
 
