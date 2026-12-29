@@ -55,8 +55,10 @@ it("uses every selected club's registered stadium for casual away dates", async 
   const settings = { defaultTeamId: "", leagueProgression: false };
   const game: Game = Object.assign(Object.create(Game.prototype), { db, save: { data: { settings } } });
   const teams = [...db.teams.values()].filter(t => t.teamType === "CURRENT_TEAM");
-  expect(teams).toHaveLength(109);
-  for (const team of teams) {
+  expect(teams).toHaveLength(108);
+  const verona = db.getTeam("hellas_verona_current");
+  expect(verona.teamType).toBe("HISTORIC_TEAM");
+  for (const team of [...teams, verona]) {
     const other = teams.find(t => t.defaultStadiumId !== team.defaultStadiumId)!;
     const away = Object.freeze(db.friendlyVs(other.id, team.id));
     db.nextFixture = () => away;
