@@ -18,34 +18,18 @@ import {
   type KeyBindings,
 } from "../football/controls/KeyBindings";
 
-const BIND_ORDER: BindAction[] = [
-  "up",
-  "down",
-  "left",
-  "right",
-  "pass",
-  "quickBack",
-  "quickForward",
-  "shoot",
-  "special",
-  "through",
-  "chip",
-  "cross",
-  "tackle",
-  "switch",
-  "sprint",
-  "boost",
-  "jockey",
-  "secondaryPress",
-  "keeperCharge",
-  "view",
-  "track",
-  "homePortraits",
-  "awayPortraits",
-  "homePlayers",
-  "awayPlayers",
-  "pause",
-];
+const CONTROL_GROUPS: Record<string, BindAction[]> = {
+  Attack: ["pass", "shoot", "through", "cross", "chip", "special", "quickBack", "quickForward"],
+  Move: ["up", "down", "left", "right", "sprint", "boost"],
+  Defend: ["tackle", "switch", "jockey", "secondaryPress", "keeperCharge"],
+  View: ["view", "track", "homePortraits", "awayPortraits", "homePlayers", "awayPlayers", "pause"],
+};
+
+function pageButtons(label: string, names: string[]) {
+  return `<nav class="option-pages" aria-label="${label}">
+    ${names.map(name=>`<button type="button" data-page="${name}">${name}</button>`).join("")}
+  </nav>`;
+}
 
 type OptionsSection = "match" | "gameplay" | "player" | "controls" | "audio" | "display" | "notifications" | "advanced";
 
@@ -145,6 +129,7 @@ export class SettingsMenu {
     this.stopListening();
     this.liveFixture = opts?.liveFixture;
     this.pending = {};
+    this.controlPage="Attack";
     this.displayPage="View";
     this.displayTeam="home";
     this.base = { ...settings, keyBindings: { ...mergeKeyBindings(settings.keyBindings) } };
@@ -180,6 +165,7 @@ export class SettingsMenu {
       </nav>` : ""}`;
   }
 
+  private controlPage="Attack";
   private displayPage="View";
   private displayTeam="home";
 
@@ -245,114 +231,123 @@ export class SettingsMenu {
         </section>`;
       case "gameplay":
         return `
-        <section class="settings-section">
-          <h3>Gameplay</h3>
-          <label>Default gameplay mode
+        <section class="settings-section compact-options">
+          <label>Default mode
             <select id="gplay">
               <option value="REAL" ${settings.gameplayMode === "REAL" ? "selected" : ""}>FOOTBALL</option>
               <option value="ARCADE" ${settings.gameplayMode === "ARCADE" ? "selected" : ""}>SOCCER</option>
-              <option value="TABLE" ${settings.gameplayMode === "TABLE" ? "selected" : ""}>TABLE</option>
-              <option value="FLICK" ${settings.gameplayMode === "FLICK" ? "selected" : ""}>FLICK</option>
+              <option value="TABLE" ${settings.gameplayMode === "TABLE" ? "selected" : ""}>FOOSBALL</option>
+              <option value="FLICK" ${settings.gameplayMode === "FLICK" ? "selected" : ""}>FLICKBALL</option>
             </select>
           </label>
-          <h3>Aiming &amp; passing</h3>
-          <label class="check"><input id="invertY" type="checkbox" ${settings.invertShotY ? "checked" : ""}/> Invert vertical aim</label>
-          <label class="check"><input id="pass-target" type="checkbox" ${settings.showPassTargetHighlight ? "checked" : ""}/> Highlight pass target</label>
-          <h3>Other modes</h3>
-          <details data-mode="TABLE" ${settings.gameplayMode==="TABLE" ? "open" : ""}>
-            <summary>Table football</summary>
-          <label>Layout
-            <select id="table-layout">
-              ${Object.entries(TABLE_FORMATS).map(([id,label]) =>
-              `<option value="${id}" ${settings.tableLayoutId === id ? "selected" : ""}>${label}</option>`).join("")}
-            </select>
-          </label>
-          <label>Opponent
-            <select id="table-opp">
-              <option value="AI" ${settings.tableOpponent === "AI" ? "selected" : ""}>Computer (AI)</option>
-              <option value="HUMAN" ${settings.tableOpponent === "HUMAN" ? "selected" : ""}>Hotseat 2P</option>
-            </select>
-          </label>
-          <label>AI difficulty
-            <select id="table-diff">
-              ${(["EASY", "NORMAL", "HARD", "EXPERT"] as const)
-                .map((d) => `<option value="${d}" ${settings.tableDifficulty === d ? "selected" : ""}>${matchOptionLabel(d)}</option>`)
-                .join("")}
-            </select>
-          </label>
-          <label>First to
-            <input id="table-first" type="number" min="1" max="21" value="${settings.tableFirstTo}"/>
-          </label>
-          </details>
-          <details data-mode="FLICK" ${settings.gameplayMode==="FLICK" ? "open" : ""}>
-            <summary>Flick football</summary>
-          <label>Opponent
-            <select id="flick-opp">
-              <option value="AI" ${settings.flickOpponent === "AI" ? "selected" : ""}>Computer (AI)</option>
-              <option value="HUMAN" ${settings.flickOpponent === "HUMAN" ? "selected" : ""}>Hotseat 2P</option>
-            </select>
-          </label>
-          <label>AI difficulty
-            <select id="flick-diff">
-              ${(["EASY", "NORMAL", "HARD", "EXPERT"] as const)
-                .map((d) => `<option value="${d}" ${settings.flickDifficulty === d ? "selected" : ""}>${matchOptionLabel(d)}</option>`)
-                .join("")}
-            </select>
-          </label>
-          <label>First to
-            <input id="flick-first" type="number" min="1" max="21" value="${settings.flickFirstTo}"/>
-          </label>
-          <label class="check"><input id="flick-turns" type="checkbox" ${settings.flickTurnBased !== false ? "checked" : ""}/> Take turns</label>
-          </details>
+          ${pageButtons("Gameplay options", ["Aiming", "Foosball", "Flickball"])}
+          <div data-pane="Aiming">
+            <label class="check"><input id="invertY" type="checkbox" ${settings.invertShotY ? "checked" : ""}/> Invert vertical aim</label>
+            <label class="check"><input id="pass-target" type="checkbox" ${settings.showPassTargetHighlight ? "checked" : ""}/> Highlight pass target</label>
+          </div>
+          <div data-pane="Foosball">
+            <label>Layout
+              <select id="table-layout">
+                ${Object.entries(TABLE_FORMATS).map(([id,label]) =>
+                `<option value="${id}" ${settings.tableLayoutId === id ? "selected" : ""}>${label}</option>`).join("")}
+              </select>
+            </label>
+            <label>Opponent
+              <select id="table-opp">
+                <option value="AI" ${settings.tableOpponent === "AI" ? "selected" : ""}>Computer (AI)</option>
+                <option value="HUMAN" ${settings.tableOpponent === "HUMAN" ? "selected" : ""}>Hotseat 2P</option>
+              </select>
+            </label>
+            <label>AI difficulty
+              <select id="table-diff">
+                ${(["EASY", "NORMAL", "HARD", "EXPERT"] as const)
+                  .map((d) => `<option value="${d}" ${settings.tableDifficulty === d ? "selected" : ""}>${matchOptionLabel(d)}</option>`)
+                  .join("")}
+              </select>
+            </label>
+            <label>First to
+              <input id="table-first" type="number" min="1" max="21" value="${settings.tableFirstTo}"/>
+            </label>
+          </div>
+          <div data-pane="Flickball">
+            <label>Opponent
+              <select id="flick-opp">
+                <option value="AI" ${settings.flickOpponent === "AI" ? "selected" : ""}>Computer (AI)</option>
+                <option value="HUMAN" ${settings.flickOpponent === "HUMAN" ? "selected" : ""}>Hotseat 2P</option>
+              </select>
+            </label>
+            <label>AI difficulty
+              <select id="flick-diff">
+                ${(["EASY", "NORMAL", "HARD", "EXPERT"] as const)
+                  .map((d) => `<option value="${d}" ${settings.flickDifficulty === d ? "selected" : ""}>${matchOptionLabel(d)}</option>`)
+                  .join("")}
+              </select>
+            </label>
+            <label>First to
+              <input id="flick-first" type="number" min="1" max="21" value="${settings.flickFirstTo}"/>
+            </label>
+            <label class="check"><input id="flick-turns" type="checkbox" ${settings.flickTurnBased !== false ? "checked" : ""}/> Take turns</label>
+          </div>
         </section>`;
       case "player":
         return `
-        <section class="settings-section">
-          <h3>Player Settings</h3>
-          ${this.embedded ? '<a class="online-entry" href="?online=1">Online multiplayer · Versus or Co-op</a>' : ""}
-          <fieldset class="side-picker" id="local-count"><legend>Quick Match · Football &amp; Soccer</legend>
+        <section class="settings-section compact-options player-options">
+          <div class="player-heading"><h3>Quick Match</h3>
+            ${this.embedded ? '<a class="online-entry" href="?online=1">Online multiplayer ↗</a>' : ""}
+          </div>
+          <fieldset class="side-picker" id="local-count" aria-label="Quick Match players">
             <div>${[["1","Solo"],["2","Versus"],["coop","Co-op"]].map(([value,label])=>`
               <label><input type="radio" name="${this.group}-local-count" value="${value}" ${value===(settings.local.coop?"coop":String(settings.local.players))?"checked":""}>
-              <span><b>${label}</b><small>${value==="1"?"1 player":"2 players"}</small></span></label>`).join("")}</div>
+              <span><b>${label}</b></span></label>`).join("")}</div>
           </fieldset>
-          <div class="local-options">
+          ${pageButtons("Local player options", ["Setup","Player 1","Player 2"])}
+          <div class="local-options" data-pane="Setup">
             <label>Controllers<select id="local-devices">${Object.entries(layouts).map(([key,label])=>`<option value="${key}" ${settings.local.devices===key?"selected":""}>${label}</option>`).join("")}</select></label>
             ${sidePicker(this.group,"local-side","Player 1 team",settings.local.firstSide)}
-            <p class="hint local-keys">${sharedHelp}</p>
-            <h3>Player 2 · Football</h3>
-            <label class="check"><input type="checkbox" id="local-manual" ${settings.local.secondManual?"checked":""}> Manual Swap</label>
-            <label class="check"><input type="checkbox" id="local-runs" ${settings.local.secondRuns?"checked":""}> User Own Runs</label>
-            <label class="check versus-only"><input type="checkbox" id="local-subs" ${settings.local.secondSubs?"checked":""}> Auto Subs</label>
-            <label>Switching<select id="local-switch">${["nearest","position","role"].map(k=>`<option value="${k}" ${settings.local.secondSwitch===k?"selected":""}>${k}</option>`).join("")}</select></label>
-            <h3>Player 1 · Football</h3>
+            <details class="local-keys"><summary>Shared keyboard guide</summary>
+              <p class="hint">${sharedHelp}</p>
+            </details>
           </div>
-          ${sidePicker(this.group,"player-side",this.liveFixture ? "Team for this match" : "Simulation team",settings.simulationSide ?? "home",this.liveFixture)}
-          <label class="check"><input id="user-own-runs" type="checkbox" ${settings.userOwnRuns ? "checked" : ""}/> User Own Runs</label>
-          <label class="check"><input id="auto-subs" type="checkbox" ${settings.autoSubs !== false ? "checked" : ""}/> Auto Subs</label>
-          <label class="check"><input id="manual-swap" type="checkbox" ${settings.manualSwap ? "checked" : ""}/> Manual Swap</label>
-          <label>Defensive taps on X / Y
-            <select id="switch-mode">
-              <option value="nearest">Nearest to ball</option>
-              <option value="position" ${settings.switchMode === "position" ? "selected" : ""}>Previous / next by position</option>
-              <option value="role" ${settings.switchMode === "role" ? "selected" : ""}>Nearest defence / attack</option>
-            </select>
-          </label>
+          <div data-pane="Player 2">
+            <div class="player-switches">
+              <label class="check"><input type="checkbox" id="local-runs" ${settings.local.secondRuns?"checked":""}> User Own Runs</label>
+              <label class="check versus-only"><input type="checkbox" id="local-subs" ${settings.local.secondSubs?"checked":""}> Auto Subs</label>
+              <label class="check"><input type="checkbox" id="local-manual" ${settings.local.secondManual?"checked":""}> Manual Swap</label>
+            </div>
+            <label>Switching<select id="local-switch">${["nearest","position","role"].map(k=>`<option value="${k}" ${settings.local.secondSwitch===k?"selected":""}>${k[0].toUpperCase()+k.slice(1)}</option>`).join("")}</select></label>
+          </div>
+          <div data-pane="Player 1">
+            ${sidePicker(this.group,"player-side",this.liveFixture ? "Team for this match" : "Simulation team",settings.simulationSide ?? "home",this.liveFixture)}
+            <div class="player-switches">
+              <label class="check"><input id="user-own-runs" type="checkbox" ${settings.userOwnRuns ? "checked" : ""}/> User Own Runs</label>
+              <label class="check"><input id="auto-subs" type="checkbox" ${settings.autoSubs !== false ? "checked" : ""}/> Auto Subs</label>
+              <label class="check"><input id="manual-swap" type="checkbox" ${settings.manualSwap ? "checked" : ""}/> Manual Swap</label>
+            </div>
+            <label>Switching (X / Y)
+              <select id="switch-mode">
+                <option value="nearest">Nearest to ball</option>
+                <option value="position" ${settings.switchMode === "position" ? "selected" : ""}>By position</option>
+                <option value="role" ${settings.switchMode === "role" ? "selected" : ""}>Defence / attack</option>
+              </select>
+            </label>
+          </div>
         </section>`;
       case "controls":
         return `
-        <section class="settings-section">
-          <h3>Controls</h3>
+        <section class="settings-section compact-options controls-options">
           <label class="check"><input id="mirror-touch-controls" type="checkbox" ${settings.mirrorTouchControls ? "checked" : ""}/> Mirror touch controls</label>
+          ${pageButtons("Keyboard controls", Object.keys(CONTROL_GROUPS))}
           <p class="hint">Select a control, then press a key.</p>
-          <div class="bind-grid">
-            ${BIND_ORDER.map((act) => {
+          ${Object.entries(CONTROL_GROUPS).map(([name, actions])=>`
+          <div class="bind-grid" data-pane="${name}">
+            ${actions.map((act) => {
               const listening = this.listening === act;
               return `<button type="button" class="bind-row ${listening ? "listening" : ""}" data-bind="${act}">
                 <span>${BIND_LABELS[act]}</span>
                 <strong>${listening ? "Press a key…" : codeLabel(this.bindings[act])}</strong>
               </button>`;
             }).join("")}
-          </div>
+          </div>`).join("")}
         </section>`;
       case "audio":
         return `
@@ -536,18 +531,39 @@ export class SettingsMenu {
         };
       });
     }
-    const gameplay=root.querySelector<HTMLSelectElement>("#gplay");
-    gameplay?.addEventListener("change",()=>{
-      root.querySelectorAll<HTMLDetailsElement>("details[data-mode]").forEach(group=>{
-        group.open=group.dataset.mode===gameplay.value;
-      });
-    });
-    const mode=root.querySelector("#local-count");
-    const team=root.querySelector("#local-side legend");
-    if(mode && team) {
-      const update=()=>{team.textContent=mode.querySelector('[value="coop"]:checked') ? "Shared team" : "Player 1 team";};
-      mode.addEventListener("change",update);
-      update();
+    const pages=root.querySelector<HTMLElement>(".option-pages");
+    if (pages) {
+      const buttons=pages.querySelectorAll<HTMLButtonElement>("[data-page]");
+      const panels=root.querySelectorAll<HTMLElement>("[data-pane]");
+      const show=(page:string)=>{
+        if (this.section==="controls") {
+          this.controlPage=page;
+          if (this.listening) {
+            this.stopListening();
+            this.refreshBindings();
+          }
+        }
+        buttons.forEach(btn=>btn.setAttribute("aria-pressed",String(btn.dataset.page===page)));
+        panels.forEach(panel=>{panel.hidden=panel.dataset.pane!==page;});
+        root.querySelector(".options-body")!.scrollTop=0;
+      };
+      buttons.forEach(btn=>btn.onclick=()=>show(btn.dataset.page!));
+      const gameplay=root.querySelector<HTMLSelectElement>("#gplay");
+      const mode=root.querySelector("#local-count");
+      if (gameplay) {
+        const update=()=>show(gameplay.value==="TABLE" ? "Foosball" : gameplay.value==="FLICK" ? "Flickball" : "Aiming");
+        gameplay.addEventListener("change",update);
+        update();
+      } else if (mode) {
+        const update=()=>{
+          const value=mode.querySelector<HTMLInputElement>(":checked")!.value;
+          pages.hidden=value==="1";
+          root.querySelector("#local-side legend")!.textContent=value==="coop" ? "Shared team" : "Player 1 team";
+          show(pages.hidden ? "Player 1" : "Setup");
+        };
+        mode.addEventListener("change",update);
+        update();
+      } else show(this.controlPage);
     }
     const time = root.querySelector<HTMLSelectElement>("#tod");
     const weather = root.querySelector<HTMLSelectElement>("#weather");
@@ -636,19 +652,20 @@ export class SettingsMenu {
     this.listening = null;
   }
 
+  private refreshBindings(): void {
+    this.contentRoot.querySelectorAll<HTMLButtonElement>("[data-bind]").forEach(button => {
+      const action = button.dataset.bind as BindAction;
+      const active = action === this.listening;
+      button.classList.toggle("listening", active);
+      button.querySelector("strong")!.textContent = active ? "Press a key…" : codeLabel(this.bindings[action]);
+    });
+  }
+
   private startListen(act: BindAction): void {
     this.stopListening();
     this.listening = act;
     // Update the rows in place to preserve scroll and keyboard focus.
-    const refresh = () => {
-      this.contentRoot.querySelectorAll<HTMLButtonElement>("[data-bind]").forEach(button => {
-        const action = button.dataset.bind as BindAction;
-        const active = action === this.listening;
-        button.classList.toggle("listening", active);
-        button.querySelector("strong")!.textContent = active ? "Press a key…" : codeLabel(this.bindings[action]);
-      });
-    };
-    refresh();
+    this.refreshBindings();
     this.keyListener = (e) => {
       e.preventDefault();
       e.stopPropagation();
@@ -663,7 +680,7 @@ export class SettingsMenu {
         this.bindings[act] = e.code;
       }
       this.stopListening();
-      refresh();
+      this.refreshBindings();
     };
     window.addEventListener("keydown", this.keyListener, true);
   }

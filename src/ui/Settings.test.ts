@@ -1,5 +1,6 @@
 /** @vitest-environment jsdom */
-import { expect, it, vi } from "vitest";
+import { expect, it, vi, onTestFinished } from "vitest";
+import { DEFAULT_KEY_BINDINGS } from "../football/controls/KeyBindings";
 import { SettingsMenu } from "./Settings";
 import { DEFAULT_SETTINGS, SaveManager } from "../core/SaveManager";
 
@@ -363,16 +364,55 @@ it("keeps the active binding in view and stops listening when leaving Controls",
   expect(press("KeyL")).toBe(true);
 });
 
-it("opens the relevant gameplay options and retains edits to collapsed modes", () => {
+it("opens the relevant gameplay options and retains edits to other modes", () => {
   const menu = new SettingsMenu(document.createElement("div"));
   menu.render({...DEFAULT_SETTINGS,gameplayMode:"TABLE"}, [], {section:"gameplay"});
   const mode = menu.root.querySelector<HTMLSelectElement>("#gplay")!;
-  const group = (name:string) => menu.root.querySelector<HTMLDetailsElement>(`[data-mode="${name}"]`)!;
-  expect(group("TABLE").open).toBe(true);
+  const group = (name:string) => menu.root.querySelector<HTMLElement>(`[data-pane="${name}"]`)!;
+  expect(group("Foosball").hidden).toBe(false);
   menu.root.querySelector<HTMLInputElement>("#table-first")!.value="7";
   mode.value="FLICK";
   mode.dispatchEvent(new Event("change"));
-  expect(group("TABLE").open).toBe(false);
-  expect(group("FLICK").open).toBe(true);
+  expect(group("Foosball").hidden).toBe(true);
+  expect(group("Flickball").hidden).toBe(false);
   expect(menu.read()).toMatchObject({gameplayMode:"FLICK",tableFirstTo:7});
+});
+
+it.each([false,true])("keeps compact settings pages independent of saved choices (embedded %s)",embedded=>{
+  const menu=new SettingsMenu(document.createElement("div"));
+  const host=embedded?document.createElement("div"):menu.root;
+  document.body.append(host);
+  onTestFinished(()=>{menu.hide();host.remove();});
+  menu.render(DEFAULT_SETTINGS,[],{embedHost:embedded?host:undefined,section:"gameplay"});
+  const click=(selector:string)=>host.querySelector<HTMLElement>(selector)!.click();
+  const page=(name:string)=>click(`[data-page="${name}"]`);
+  const active=()=>[...host.querySelectorAll<HTMLElement>("[data-pane]:not([hidden])")].map(p=>p.dataset.pane);
+  page("Foosball");
+  expect(active()).toEqual(["Foosball"]);
+  expect(menu.read().gameplayMode).toBe(DEFAULT_SETTINGS.gameplayMode);
+  click('[data-options-tab="player"]');
+  expect(active()).toEqual(["Player 1"]);
+  click('#local-count [value="2"]');
+  expect(active()).toEqual(["Setup"]);
+  page("Player 2");
+  click("#local-manual");
+  page("Player 1");
+  expect(active()).toEqual(["Player 1"]);
+  click('#local-count [value="coop"]');
+  expect(host.querySelector("#local-side legend")!.textContent).toBe("Shared team");
+  expect(menu.read().local?.secondManual).toBe(!DEFAULT_SETTINGS.local.secondManual);
+  click('[data-options-tab="controls"]');
+  const keys=[...host.querySelectorAll<HTMLElement>("[data-bind]")].map(b=>b.dataset.bind);
+  expect(keys.sort()).toEqual(Object.keys(DEFAULT_KEY_BINDINGS).sort());
+  for(const group of ["Attack","Move","Defend","View"]) {
+    page(group);
+    expect(active()).toEqual([group]);
+    const rows=host.querySelectorAll("[data-pane]:not([hidden]) [data-bind]");
+    expect(rows.length).toBeGreaterThan(0);
+    expect(rows.length).toBeLessThanOrEqual(8);
+  }
+  click('[data-bind="pause"]');
+  page("Attack");
+  expect(menu.isListening).toBe(false);
+  expect(host.querySelector(".listening")).toBeNull();
 });
