@@ -2063,17 +2063,7 @@ export class Match {
       }
     }
     for (const p of this.allPlayers()) applyPitchBounds(p);
-    if (follow) {
-      const p = follow.player;
-      const u = clamp((follow.t += dt)/.42,0,1);
-      const stride = u*u*(3-2*u);
-      const dx = -Math.sign(follow.x)*.65, dz = -Math.sign(follow.z)*1.16;
-      p.x = follow.x + dx*stride;
-      p.z = follow.z + dz*stride;
-      p.vx = dx*6*u*(1-u)/.42;
-      p.vz = dz*6*u*(1-u)/.42;
-      if (u >= 1) this.cornerFollowThrough = null;
-    }
+    this.advanceCornerStride(dt);
     if (this.pendingThrowStepIn) {
       const wait = this.pendingThrowStepIn;
       const step = this.playerById(wait.playerId);
@@ -6496,7 +6486,11 @@ export class Match {
     this.incomingShot = false;
     this.clearOffsidePhase();
     this.setPieceDelivery = null;
-    this.cornerFollowThrough = null;
+    // A deflection can send the delivery out before the kicker is back
+    // inside the lines. Finish the stride during the next ball retrieval.
+    if (plan.type !== "THROW_IN" && plan.type !== "GOAL_KICK" && plan.type !== "CORNER") {
+      this.cornerFollowThrough = null;
+    }
     this.throwWindup = undefined;
     this.pendingThrowStepIn = null;
     this.throwInOpen = false;
@@ -6656,6 +6650,7 @@ export class Match {
 
   /** Plant taker + ball at the restart spot (after any collect / throw-back ceremony). */
   private placeRestartReady(plan: RestartPlan): void {
+    this.cornerFollowThrough = null;
     this.restartPrep?.retrieval?.source.pose(0);
     const prepared = this.restartPrep?.takerId ? this.playerById(this.restartPrep.takerId) : null;
     this.restartPrep = null;
@@ -7227,6 +7222,21 @@ export class Match {
     return this.restartPrep?.kind === "goal_kick" || this.restartPrep?.kind === "corner" || this.restartPrep?.kind === "stands_return";
   }
 
+  private advanceCornerStride(dt: number): void {
+    const follow = this.cornerFollowThrough;
+    if (follow) {
+      const p = follow.player;
+      const u = clamp((follow.t += dt)/.42,0,1);
+      const stride = u*u*(3-2*u);
+      const dx = -Math.sign(follow.x)*.65, dz = -Math.sign(follow.z)*1.16;
+      p.x = follow.x + dx*stride;
+      p.z = follow.z + dz*stride;
+      p.vx = dx*6*u*(1-u)/.42;
+      p.vz = dz*6*u*(1-u)/.42;
+      if (u >= 1) this.cornerFollowThrough = null;
+    }
+  }
+
   private stepRestart(dt: number, intent: InputIntent): void {
     // Screen right points towards negative Z when shooting towards the left goal.
     if (this.userFreeKickTaker?.attackSign === -1)
@@ -7241,6 +7251,10 @@ export class Match {
       if (quick && intent.shoot && intent.shootHold < SHOT_CANCEL) {
         this.quickStrike = Object.assign(new InputIntent(),intent);
       }
+      if (this.cornerFollowThrough) {
+        if (this.cornerFollowThrough.player.id === this.restartPrep.takerId) this.cornerFollowThrough = null;
+        else this.advanceCornerStride(dt);
+      }
       this.stepRestartPrep(dt);
       if (!this.restartPrep && this.quickStrike) {
         const strike = this.quickStrike;
@@ -7254,6 +7268,7 @@ export class Match {
       const takerSide = prep?.plan.takingSide ?? this.possessing?.side ?? "home";
       const gk =
         takerSide === "home" ? this.home.gk() : this.away.gk();
+      if (this.cornerFollowThrough) skip.add(this.cornerFollowThrough.player.id);
       if (prep?.kind === "goal_kick") skip.add(gk.id);
       if (prep?.takerId) skip.add(prep.takerId);
       if (prep?.kind === "free_kick") {

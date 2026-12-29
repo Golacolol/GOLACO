@@ -3718,8 +3718,8 @@ describe("watching a live fixture", () => {
     } finally { match.dispose(); }
   });
 
-  it.each([[1,1,60],[1,-1,30],[-1,1,30],[-1,-1,60]])(
-    "approaches corner %i/%i continuously at %i Hz", async (end,flank,hz) => {
+  it.each([[1,1,60,0],[1,-1,30,0],[-1,1,30,0],[-1,-1,60,0],[-1,1,30,5]])(
+    "approaches corner %i/%i continuously at %i Hz (exit frame %i)", async (end,flank,hz,exitFrame) => {
       const match = await watchFixture();
       try {
         match.startPlay();
@@ -3747,6 +3747,11 @@ describe("watching a live fixture", () => {
         expect(taker.z*flank).toBeGreaterThan(HALF_WIDTH);
         match["executeRestart"](input);
         for(let i=0;i<Math.ceil(hz*.42);i++) {
+          if (exitFrame && i===exitFrame) {
+            Object.assign(match.ball,{x:end*(HALF_LENGTH-3),z:flank*(HALF_WIDTH+1),lastTouchSide:taker.side});
+            match["checkRestarts"]();
+            expect(match.state).toBe(FootballState.THROW_IN);
+          }
           const {x,z} = taker;
           tick();
           expect(taker.distTo(x,z)).toBeLessThan(5/hz);
