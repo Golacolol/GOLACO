@@ -548,6 +548,13 @@ export function updateTeamAI(
     const offer = outlets?.get(p);
     const stance = offer && source ? [openBody(p,source,offer.read)] : undefined;
     if (extras?.keeperHold) {
+      // The taker checks their stride facing a held save, never a loose rebound.
+      if(defending && p.shotReaction && p.shotReaction.age<(p.shotReaction.kind==="penalty"?1.16:.48)){
+        movePlayer(p,dt,0,0,false,false,{...moveEx,hasBall:false,pressure:0});
+        const turn=Math.atan2(ball.x-p.x,ball.z-p.z)-p.facing;
+        p.facing+=clamp(Math.atan2(Math.sin(turn),Math.cos(turn)),-6*dt,6*dt);
+        continue;
+      }
       // Own team recycles to outlets; opposition must NOT hunt the keeper.
       let holdX = offer?.x ?? p.anchorX;
       let holdZ = offer?.z ?? p.anchorZ;

@@ -92,3 +92,13 @@ export function distributionBall(r:KeeperRelease) {
   if(r.kind==="roll") return {forward:.32-.56*load+.21*swing,side:.32*swing,y:1.08-.83*swing};
   return {forward:.32-.75*load+.1*swing,side:.3*swing,y:1.08+.6*swing+.28*load};
 }
+
+// Decide once per catch. A side chasing a late goal cannot afford to regroup.
+export function regroupTime(keeper:Player, mates:Player[], length:number, margin:number, progress:number, sample:number) {
+  if (margin<0 && progress>.72) return 0;
+  const deep=mates.filter(p=>!p.isGK && !p.sentOff && p.x*keeper.attackSign<-.49*length).length;
+  const packed=deep>=Math.ceil((mates.length-1)*.5);
+  const protect=margin>0 && progress>.76;
+  if(sample >= (protect ? .82 : packed ? .58 : .19)) return 0;
+  return 2.55+(packed ? .55 : 0)+(protect ? .55 : 0)+sample*.85;
+}

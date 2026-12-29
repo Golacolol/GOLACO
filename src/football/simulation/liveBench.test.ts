@@ -345,7 +345,7 @@ describe("60 Hz match regression", () => {
     const match=new SoccerMatch(new THREE.Scene(),document.createElement("div"),db,fixture,save.data.settings,"home",true);
     try {
       const e=match.engine, input=new InputIntent();
-      let left=0,right=0,play=0,held=0,longest=0,passes=0,received=0,long=0,longReceived=0,shots=0;
+      let left=0,right=0,play=0,held=0,longest=0,quick=0,passes=0,received=0,long=0,longReceived=0,shots=0;
       let target="",loft=false;
       e.onSound=event=>{
         if(event!=="kick") return;
@@ -365,6 +365,7 @@ describe("60 Hz match regression", () => {
         if(e.ball.z<-8) left++;
         if(e.ball.z>8) right++;
         held=e.owner?.isGK ? held+1 : 0;
+        if(held && e["releaseAt"]===1.15) quick=Math.max(quick,held);
         longest=Math.max(held,longest);
       }
       expect(received).toBeGreaterThan(passes*.5);
@@ -372,7 +373,10 @@ describe("60 Hz match regression", () => {
       expect(longReceived).toBeGreaterThan(2);
       expect(e.goals.length).toBe(e.score.home+e.score.away);
       expect(Math.min(left,right)/play).toBeGreaterThan(.07);
-      expect(longest).toBeLessThan(100);
+      expect(quick).toBeGreaterThan(0);
+      expect(quick).toBeLessThan(100);
+      expect(longest).toBeGreaterThan(150);
+      expect(longest).toBeLessThan(270);
       expect(shots).toBeGreaterThan(2);
     } finally {match.dispose();}
   });
@@ -795,6 +799,87 @@ describe("watching a live fixture", () => {
       fixture,matchLevel,preferredPlayerId:"",userSide:"home",autoplay:true,gameplayMode:"REAL",graphicsPreset:"LOW",
     },new EventBus());
   }
+  it("holds a catch while a deep defence pushes out and releases within five seconds plus windup",async()=>{
+    const m=await watchFixture();
+    try {
+      m.startPlay();
+      m.state=FootballState.AUTOPLAY;
+      const k=m.home.gk(), idle=new InputIntent();
+      for(const p of m.home.players) p.x=-39;
+      for(const p of m.away.players) p.x=20;
+      Object.assign(k,{x:-48,z:0});
+      m.ball.reset(k.x,k.z);
+      m["catches"]=1;
+      m["takePossession"](k,false,true);
+      for(let i=0;i<150;i++) m["tickFootball"](1/60,idle);
+      expect(m.possessing).toBe(k);
+      expect(m.ball.y).toBeGreaterThan(.9);
+      expect(m.home.players.some(p=>p.x>-31)).toBe(true);
+      for(let i=0;i<210 && m.possessing===k;i++) m["tickFootball"](1/60,idle);
+      expect(m.possessing).not.toBe(k);
+    } finally {m.dispose();}
+  });
+
+  it.each(["home","away"] as const)("chases a live %s penalty parry before reacting to a corner",async side=>{
+    const m=await watchFixture();
+    try {
+      m.startPlay();
+      const dir=side==="home"?1:-1;
+      const k=side==="home"?m.away.gk():m.home.gk();
+      m.state=FootballState.PENALTY;
+      m["placeRestartReady"]({type:"PENALTY",takingSide:side,ballX:dir*(HALF_LENGTH-11),ballZ:0});
+      const p=m.possessing!, idle=new InputIntent();
+      m["executeRestart"](idle);
+      m["releaseDelivery"]();
+      m["attempt"]!.parried=true;
+      Object.assign(m.ball,{x:dir*48,z:3,y:.4,vx:-dir*3,vz:2,vy:0,parriedBy:k.id,lastTouchId:k.id,lastTouchSide:k.side});
+      for(let i=0;i<12;i++) m["tickFootball"](1/60,idle);
+      expect(p.shotReaction).toBeUndefined();
+      expect(p.vx*dir).toBeGreaterThan(0);
+      expect(p.vz).toBeGreaterThan(0);
+      m["beginRestart"]({type:"CORNER",takingSide:side,ballX:dir*HALF_LENGTH,ballZ:HALF_WIDTH});
+      expect(p.shotReaction?.kind).toBe("penalty");
+    } finally {m.dispose();}
+  });
+
+  it("follows a penalty until a hold, then faces the keeper and reacts",async()=>{
+    const m=await watchFixture();
+    try {
+      m.startPlay();
+      const idle=new InputIntent(), k=m.away.gk();
+      m.state=FootballState.PENALTY;
+      m["placeRestartReady"]({type:"PENALTY",takingSide:"home",ballX:HALF_LENGTH-11,ballZ:0});
+      const p=m.possessing!, x=p.x;
+      m["executeRestart"](idle);
+      for(let i=0;i<9;i++) m["tickFootball"](1/60,idle);
+      expect(p.x).toBeGreaterThan(x);
+      expect(p.shotReaction).toBeUndefined();
+      m["takePossession"](k,false,true);
+      expect(p.shotReaction?.kind).toBe("penalty");
+      for(let i=0;i<20;i++) m["tickFootball"](1/60,idle);
+      expect(Math.sin(p.facing)).toBeGreaterThan(.6);
+      expect(p.vx).toBeGreaterThan(-.2);
+    } finally {m.dispose();}
+  });
+
+  it("remembers a clear square option for a wide shot and resets after the restart",async()=>{
+    const m=await watchFixture();
+    try {
+      m.startPlay();
+      m["clearOwner"]();
+      const [p,q]=m.home.players.filter(o=>!o.isGK);
+      Object.assign(p,{x:42,z:13});
+      Object.assign(q,{x:41,z:0});
+      for(const o of m.away.players) o.x=50;
+      m["startShot"](p);
+      m["beginRestart"]({type:"GOAL_KICK",takingSide:"away",ballX:47,ballZ:0});
+      expect(p.shotReaction?.kind).toBe("wide");
+      expect(q.shotReaction?.kind).toBe("ignored");
+      for(let i=0;i<92;i++) m["tickFootball"](1/60,new InputIntent());
+      expect(q.shotReaction).toBeUndefined();
+    } finally {m.dispose();}
+  });
+
   it("honours team specialists for penalties and direct shots only, with an active fallback", async () => {
     const m = await watchFixture();
     try {
@@ -3563,6 +3648,25 @@ describe("watching a live fixture", () => {
       expect(m.state).not.toBe(FootballState.FREE_KICK);
       expect(m.stats.shots).toBe(0);
     } finally { m.dispose(); }
+  });
+
+  it("lets a saved practice penalty breathe and resets even while the keeper holds it",async()=>{
+    const m=await watchFixture();
+    try {
+      m.autoplay=false;
+      m.setupSpotKick(HALF_LENGTH-11,0);
+      const idle=new InputIntent(), p=m.possessing!, k=m.away.gk();
+      m["executeRestart"](Object.assign(new InputIntent(),{shoot:true,shootHold:.5}));
+      m.ball.reset(k.x,k.z);
+      m["takePossession"](k,false,true);
+      for(let i=0;i<60;i++) m.update(1/60,idle);
+      expect(m.possessing===k).toBe(true);
+      expect(p.shotReaction?.kind).toBe("penalty");
+      for(let i=0;i<63;i++) m.update(1/60,idle);
+      expect(m.state).toBe(FootballState.PENALTY);
+      expect(m.possessing?.side).toBe("home");
+      expect(p.shotReaction).toBeUndefined();
+    } finally {m.dispose();}
   });
 
   it("keeps the chosen practice taker after kick-off selection and a reset",async()=>{

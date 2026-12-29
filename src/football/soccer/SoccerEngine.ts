@@ -1,3 +1,5 @@
+import { advanceReaction, react } from "../players/ShotReaction";
+import { regroupTime } from "../ai/KeeperDistribution";
 import { attackingPass, placeShot, runLane } from "./ArcadeAttack";
 import { CoopPair } from "../controls/CoopPair";
 import { clamp } from "../../core/math";
@@ -47,6 +49,8 @@ export class SoccerEngine {
   passCharge = 0;
   private handling = false;
   private hold = 0;
+  private releaseAt = 1.15;
+  private saves = 0;
   private deliveries = 0;
   // Recent use of each flank, positive towards +Z. Favour the other side
   // when two outlets are similarly open, decaying as play moves on.
@@ -168,6 +172,7 @@ export class SoccerEngine {
     this.receiver = undefined;
     this.destination = undefined;
     for (const p of this.players) {
+      p.shotReaction=undefined;
       p.celebrating=false;
       p.celebrationSlot=-1;
       p.celebrationKind="none";
@@ -200,6 +205,14 @@ export class SoccerEngine {
 
   private take(p:Player, caught=false) {
     this.handling = caught && p.isGK;
+    this.releaseAt=1.15;
+    if(this.handling && this.shot){
+      const shooter=this.players.find(q=>q.id===this.ball.lastTouchId);
+      if(shooter && shooter.side!==p.side) react(shooter,"saved",p.z);
+      const pause=regroupTime(p,this.teams[p.side],END,this.score[p.side]-this.score[other(p.side)],
+        this.elapsed/this.duration,(++this.saves*.61803398875)%1);
+      this.releaseAt=Math.max(this.releaseAt,pause);
+    }
     if (p.isGK) p.keeperAtFeet = !this.handling;
     this.passCharge = 0;
     if (this.owner) this.owner.hasBall = false;
@@ -252,6 +265,13 @@ export class SoccerEngine {
 
   private resolveDuel(goal:boolean) {
     this.lastGoal = goal;
+    if(!goal && this.taker){
+      const p=this.taker;
+      p.vx=p.vz=p.kickTimer=0;
+      p.hasBall=p.sprinting=false;
+      p.facing=Math.atan2(this.ball.x-p.x,this.ball.z-p.z);
+      react(p,"penalty",this.ball.z);
+    }
     if (this.shootout) {
       this.attempts[this.side]++;
       if (goal) this.penalties[this.side]++;
@@ -462,7 +482,7 @@ export class SoccerEngine {
         return;
       }
     }
-    if(this.hold > (p.isGK ? 1.15 : 1.65) || (!p.isGK && this.hold>.36 && underPressure) ||
+    if(this.hold > (p.isGK ? this.releaseAt : 1.65) || (!p.isGK && this.hold>.36 && underPressure) ||
        (distance<7 && this.hold>.6)){
       const q=this.outlet(p,0,0,"auto");
       if(q) this.kick(p,false,.48,0,q,false,p.distTo(q.x,q.z)>21);
@@ -548,7 +568,14 @@ export class SoccerEngine {
     } else if (this.walls) {
       b.x=Math.sign(b.x)*(END-R); b.vx *= -.86;
       this.shot=false; this.bend=0;
-    } else this.take(this.teams[other(scoring)][0],true);
+    } else {
+      if(this.shot){
+        const shooter=this.players.find(p=>p.id===b.lastTouchId);
+        if(shooter) react(shooter,"wide",b.z);
+        this.shot=false;
+      }
+      this.take(this.teams[other(scoring)][0],true);
+    }
   }
 
   private closest(side:Side,exclude?:Player,reserved?:Player) {
@@ -559,6 +586,7 @@ export class SoccerEngine {
 
   update(dt:number,input:InputIntent, rival?:InputIntent) {
     if (this.phase==="full") return;
+    for(const p of this.players) if(p.shotReaction) advanceReaction(p,dt);
     this.control.update(dt,input.anyGameplay);
     const b = this.ball;
     b.prevX=b.x; b.prevZ=b.z;
@@ -646,7 +674,10 @@ export class SoccerEngine {
         }
         if (this.handling && defending) {
           if(manual && Math.hypot(input.moveX,input.moveZ)>.12) this.move(p,input.moveX,input.moveZ,speed,dt);
-          else this.support(p,true,dt);
+          else if(p.shotReaction && p.shotReaction.age<.55){
+            this.move(p,0,0,0,dt);
+            p.facing=Math.atan2(b.x-p.x,b.z-p.z);
+          } else this.support(p,true,dt);
           continue;
         }
         else if (p.sliding) this.move(p,p.slideDirX,p.slideDirZ,16,dt);

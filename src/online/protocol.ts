@@ -74,6 +74,7 @@ export function snapshot(e:SoccerEngine,tick:number,epoch:number,ack:number[]) {
 }
 export function motion(players:Player[],b:Ball) {
   return {
+    reactions:players.some(p=>p.shotReaction) ? players.map(p=>p.shotReaction && {...p.shotReaction}) : undefined,
     ball:[b.x,b.y,b.z,b.vx,b.vy,b.vz].map(round),touch:b.lastTouchSide,
     players:players.map(p=>[p.x,p.z,p.vx,p.vz,p.facing,p.y,p.kickTimer,p.kickDuration,
       p.strikeEffort,p.slideTimer,p.slideDirX,p.slideDirZ,p.diveTimer,p.diveDuration,p.diveDirZ,
@@ -117,6 +118,7 @@ export function applyMotion(players:Player[],ball:Ball,owner:Player|null,a:Motio
     p.strikeKind=end[17]===1?"pass":end[17]===2?"loft":"shot";
     p.saveHeight=end[18]; p.saveSide=end[19]; p.getUpDuration=end[20];
     p.sprinting=!!end[21]; p.keeperAtFeet=!!end[22];
+    p.shotReaction=b.reactions?.[i] ?? undefined;
     p.hasBall=p===owner;
   });
 }

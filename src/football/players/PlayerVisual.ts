@@ -1305,6 +1305,25 @@ export function updatePlayerAnimation(player: Player, dt: number, time: number, 
       fore.rotation.x=lerp(fore.rotation.x,checking ? .8 : .17,weight);
     }
   }
+  const response=player.shotReaction;
+  if(response && !player.hasBall && !player.kickTimer && !player.celebrating && !player.sliding && !player.foulReaction){
+    const {kind,age,side}=response;
+    const penalty=kind==="penalty", ignored=kind==="ignored", wide=kind==="wide";
+    const w=THREE.MathUtils.smoothstep(age,.06,.36)*(1-THREE.MathUtils.smoothstep(age,penalty?1.36:.9,penalty?1.95:1.45));
+    // Keep the legs free to recover. A missed penalty starts with disbelief, then a bowed head.
+    const bow=THREE.MathUtils.smoothstep(age,.55,1.12);
+    rig.head.rotation.x+=w*(ignored ? 0 : wide ? .38 : penalty ? -.25+.83*bow : -.32);
+    rig.head.rotation.y+=w*(ignored ? side*.68 : .24*Math.sin(age*10));
+    rig.torso.rotation.x+=w*(penalty ? .31*bow : wide ? .16 : -.08);
+    for(const sign of [-1,1]){
+      const arm=sign>0 ? rig.rightArm : rig.leftArm;
+      const fore=sign>0 ? rig.rightFore : rig.leftFore;
+      const raise=penalty ? 2.35 : ignored ? (sign===side ? 1.67 : 1.06) : wide ? .41 : 1.05;
+      arm.rotation.z=lerp(arm.rotation.z,sign*raise,w);
+      arm.rotation.x=lerp(arm.rotation.x,penalty ? -.28 : -.52,w);
+      fore.rotation.x=lerp(fore.rotation.x,penalty ? -1.48 : wide ? -.18 : -.85,w);
+    }
+  }
   const reaction=player.foulReaction;
   if (reaction && !player.hasBall && !player.kickTimer) {
     const {age,side}=reaction;

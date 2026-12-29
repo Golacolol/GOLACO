@@ -75,3 +75,19 @@ it("retains shootout pacing but celebrates a match penalty",()=>{
   expect(e.timer).toBe(1.6);
   expect(e.players.some(p=>p.celebrating)).toBe(false);
 });
+
+it("stops a denied duel taker, shows the reaction remotely and clears it at kick-off",()=>{
+  const e=match(), remote=match(), idle=new InputIntent();
+  e.startDuel("home");
+  const p=e.owner!;
+  const before=snapshot(e,0,0,[]);
+  e["kick"](p,true,.8,0);
+  e["resolveDuel"](false);
+  e.update(.6,idle);
+  expect(p.speed).toBe(0);
+  expect(p.shotReaction?.kind).toBe("penalty");
+  displayFrame(remote,before,snapshot(e,36,0,[]),1);
+  expect(remote.players.find(q=>q.id===p.id)?.shotReaction?.age).toBeCloseTo(.6);
+  e.update(1.1,idle);
+  expect(p.shotReaction).toBeUndefined();
+});

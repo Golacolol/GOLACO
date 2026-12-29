@@ -1207,3 +1207,17 @@ it.each([1.4,4.8,7.8])("holds an off-ball boot between simulation ticks at %i m/
   }
   expect(samples).toBeGreaterThan(8);
 });
+
+it("shows a missed penalty with raised arms and a bowed head, distinct from a wide shot",()=>{
+  const pose=(kind:"wide"|"saved"|"ignored"|"penalty",age:number)=>{
+    const p=kitPlayer(false,"#225577");
+    p.shotReaction={kind,age,side:1};
+    updatePlayerAnimation(p,.1,age);
+    const r=p.mesh!.userData.rig;
+    return {arm:r.rightArm.rotation.z,head:r.head.rotation.x};
+  };
+  expect(pose("penalty",1.2).head).toBeGreaterThan(pose("penalty",.4).head+.5);
+  expect(pose("penalty",.5).arm).toBeGreaterThan(pose("ignored",.5).arm);
+  expect(pose("ignored",.5).arm).toBeGreaterThan(pose("saved",.5).arm);
+  expect(pose("wide",.5).head).toBeGreaterThan(pose("saved",.5).head);
+});

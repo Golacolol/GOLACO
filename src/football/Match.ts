@@ -9,7 +9,8 @@ import { centralCutback, deepReset, flankOutlet, wideCarry, wideRelease, crossin
 import { diagonalAim, switchOption } from "./ai/SwitchPlay";
 import { buildUpDelay, centralMidfielder, midfieldDwell } from "./ai/Midfield";
 import { pressExit } from "./ai/BuildUp";
-import { breakAim, counterOutlet, distributionBall, distributionRead, releaseQuality, releaseTime, throwRange, type ReleaseKind } from "./ai/KeeperDistribution";
+import { advanceReaction, openAlternative, react } from "./players/ShotReaction";
+import { regroupTime, breakAim, counterOutlet, distributionBall, distributionRead, releaseQuality, releaseTime, throwRange, type ReleaseKind } from "./ai/KeeperDistribution";
 import { claimBallHeight } from "./ai/KeeperCross";
 import { boxMeeting, boxTargetScore, crossDelivery } from "./ai/BoxMovement";
 import { wantsShield } from "./players/Shield";
@@ -471,11 +472,25 @@ export class Match {
   private incomingAerial = false;
   private incomingShot = false;
   private shotStartedAt = 0;
-  private startShot(shooter: Player): void {
+  private attempt?: { shooter:Player; penalty:boolean; parried?:boolean; alternative?:Player };
+  private holdUntil = 0;
+  private catches = 0;
+  private startShot(shooter: Player, penalty=false): void {
+    this.attempt={shooter,penalty,alternative:this.shotKind==="open"
+      ? openAlternative(shooter,this.teamOf(shooter).players,this.opponentsOf(shooter),shooter.oppGoalX()) : undefined};
     this.figures.shot(shooter.side);
     this.shotStartedAt = this.time;
     this.incomingShot = true;
   }
+  private finishAttempt(saved:boolean, deadBall=false):void {
+    const attempt=this.attempt;
+    this.attempt=undefined;
+    if(!attempt || this.time-this.shotStartedAt>4) return;
+    const {shooter,penalty,alternative}=attempt;
+    react(shooter,penalty ? "penalty" : saved ? "saved" : "wide",this.ball.z);
+    if(alternative && deadBall) react(alternative,"ignored",shooter.z);
+  }
+
   private shotKind: GoalEvent["shotType"] = "open";
   private passDebugLine: THREE.Line;
   private landMarker: THREE.Mesh;
@@ -1329,6 +1344,10 @@ export class Match {
     const urgent = lateMatchEffort(this.clock.elapsed,this.clock.duration,this.homeScore-this.awayScore);
     const live = this.state === FootballState.PLAYING || this.state === FootballState.AUTOPLAY;
     for (const p of players) {
+      if(p.shotReaction){
+        if(!live && this.state!==FootballState.CORNER && this.state!==FootballState.GOAL_KICK) p.shotReaction=undefined;
+        else advanceReaction(p,dt);
+      }
       const reaction=p.foulReaction;
       if (reaction) {
         reaction.age+=dt;
@@ -1666,6 +1685,9 @@ export class Match {
       // Goalkeeper footwork and save contacts share a single movement step below.
       if (manualKeeper || this.controlled.keeperGrounded || this.controlled.sliding || this.controlled.slideRecoverTimer > 0) {
         skip.add(this.controlled.id);
+      } else if (this.attempt?.penalty && this.attempt.shooter===this.controlled && !this.possessing &&
+                 Math.hypot(intent.moveX,intent.moveZ)<.12 && !primaryPresser) {
+        // An idle stick lets the taker follow up. Directional input always takes priority.
       } else if (offsideControlled) {
         skip.add(this.controlled.id);
       } else if (!this.possessing && this.passTargetId === this.controlled.id &&
@@ -1849,6 +1871,19 @@ export class Match {
       this.collectReceiverSkip(homeSkip, awaySkip);
     }
     this.collectOffsideSkip(homeSkip, awaySkip);
+    const taker=this.attempt?.penalty ? this.attempt.shooter : undefined;
+    if(taker && !this.possessing && !taker.prone && !taker.sliding && this.time-this.shotStartedAt<2 &&
+       (this.incomingShot || this.ball.parriedBy)){
+      const skipSide=taker.side==="home" ? homeSkip : awaySkip;
+      if(!skipSide.has(taker.id)){
+        // Follow the strike, then attack a real spill without predicting the save.
+        const b=this.ball, spill=!!b.parriedBy;
+        const x=spill ? b.x+.15*b.vx : taker.oppGoalX()-5*taker.attackSign;
+        const z=spill ? b.z+.15*b.vz : b.z;
+        movePlayer(taker,dt,x-taker.x,z-taker.z,spill,false,this.moveExtras());
+        skipSide.add(taker.id);
+      }
+    }
     this.collectThrowInTakerSkip(homeSkip, awaySkip);
     this.steerThrowInTaker(dt);
     const userSide = this.userSide;
@@ -2045,6 +2080,7 @@ export class Match {
         if (homeSave === "parry") this.figures.resolve("away", "home");
         else this.figures.resolve("home", "away");
       }
+      if (this.incomingShot && this.attempt) this.attempt.parried=true;
       if (this.incomingShot) this.events.emit("SAVE", {
         keeperId: (homeSave==="parry" ? this.home : this.away).gk().id,
       });
@@ -3091,6 +3127,13 @@ export class Match {
 
   private takePossession(player: Player, aerial = false, caught = false, body?: BodyTouch, looseStep=false, intent?: InputIntent): void {
     this.blockedShot=undefined;
+    if(player.isGK && caught){
+      if(this.incomingShot || this.attempt?.parried) this.finishAttempt(true);
+      const diff=this.homeScore-this.awayScore;
+      this.holdUntil=regroupTime(player,this.teamOf(player).players,HALF_LENGTH,player.side==="home"?diff:-diff,
+        this.clock.elapsed/this.clock.duration,(++this.catches*.61803398875)%1);
+    } else this.holdUntil=0;
+    const parried=this.attempt?.parried && player.side!==this.attempt.shooter.side;
     const saveBy=this.ball.parriedBy && this.playerById(this.ball.parriedBy);
     const wonRebound=saveBy && saveBy.side!==player.side && !player.isGK && !caught;
     this.ball.parriedBy = null;
@@ -3207,6 +3250,8 @@ export class Match {
         !isRestartState(this.state) && lastCarrier.distTo(player.x,player.z)<3.2) {
       this.regainFrom = lastCarrier;
     }
+    if(parried) this.finishAttempt(true);
+    this.attempt=undefined;
     this.possessing = player;
     player.touchAge = Infinity;
     player.hasBall = true;
@@ -3434,7 +3479,7 @@ export class Match {
     const userOnBall = !this.autoplay && passer.side === this.userSide && (passer.isGK || passer === this.controlled);
     if (passer.isGK) {
       this.shootCharge = 0;
-      if (passer.keeperGrounded || passer.claimJump) return;
+      if (passer.keeperGrounded || passer.claimJump || (this.practice==="spot" && passer.side!==this.userSide)) return;
       if (passer.distribution) {
         this.advanceKeeperRelease(passer,dt);
         return;
@@ -3442,7 +3487,9 @@ export class Match {
       const runner=!passer.keeperAtFeet && this.possessionTime<1.6
         ? counterOutlet(passer,this.teamOf(passer).players,this.opponentsOf(passer),this.passForbidIds(passer))
         : undefined;
-      passer.counterRunnerId=runner?.id;
+      const regroup=this.possessionTime<this.holdUntil && !passer.keeperAtFeet &&
+        !(runner && runner.vx*passer.attackSign>2.5 && this.clock.elapsed<this.clock.duration*.76);
+      passer.counterRunnerId=regroup ? undefined : runner?.id;
       if (intent.quickPass === -1 && (this.autoplay || userOnBall || passer.side === this.userSide)) {
         const aim={x:0,z:clamp(passer.z,-8,8)};
         if (passer.keeperAtFeet) this.puntKeeper(passer,aim,true);
@@ -3466,6 +3513,12 @@ export class Match {
         return;
       }
       if (userOnBall && this.possessionTime < KEEPER_DISTRIBUTE_MAX) return;
+      if(regroup) {
+        passer.vx=passer.vz=0;
+        passer.runTargetX=passer.x;
+        passer.runTargetZ=passer.z;
+        return;
+      }
       this.thinkKeeperDistribution(passer,runner);
       return;
     }
@@ -6500,7 +6553,10 @@ export class Match {
         this.registerGoal(scorerForWorldGoal("home", this.endsFlipped));
         return;
       }
-      if (outOfPitch(this.ball)) this.spotResetT = Math.max(this.spotResetT, 0.85);
+      if (outOfPitch(this.ball) && this.spotResetT<=0) {
+        this.finishAttempt(!!this.attempt?.parried,true);
+        this.spotResetT=this.spotKick?.kind==="PENALTY" ? 1.95 : 1.45;
+      }
       return;
     }
     if (this.indirectTaker && this.ball.restartTouchId !== this.indirectTaker) this.indirectTaker = null;
@@ -6530,6 +6586,8 @@ export class Match {
   }
 
   private beginRestart(plan: RestartPlan): void {
+    if(plan.type==="CORNER" || plan.type==="GOAL_KICK") this.finishAttempt(!!this.attempt?.parried,true);
+    this.attempt=undefined;
     this.figures.resolve();
     this.transitionOwner=null;
     this.turnoverAge=Infinity;
@@ -7780,7 +7838,7 @@ export class Match {
       this.stats.shots += 1;
       this.shotKind = "setpiece";
       this.assistCandidate = null;
-      this.startShot(taker);
+      this.startShot(taker,true);
       this.incomingAerial = false;
       // Penalties: light aftertouch only (SWOS near/penalty = low spin).
       this.aftertouch = openAftertouch({
@@ -7976,6 +8034,7 @@ export class Match {
   }
 
   private registerGoal(team: "home" | "away"): void {
+    this.attempt=undefined;
     this.advantage = null;
     this.clearOffsidePhase();
     this.setPieceDelivery = null;
@@ -8358,6 +8417,7 @@ export class Match {
     this.clock.running = false;
     this.spotGoal = false;
     this.spotResetT = 0;
+    for(const p of this.allPlayers()) p.shotReaction=undefined;
     const placed = resolveSpotKick(x, z, this.userSide);
     this.spotKick = placed;
     this.restartSpot=placed.kind==="FREE_KICK" ? {x:placed.ballX,z:placed.ballZ} : null;
@@ -8494,7 +8554,8 @@ export class Match {
   }
 
   private tickSpotKick(dt: number): void {
-    if (this.possessing?.isGK && this.possessing.side !== this.userSide) this.spotResetT = Math.max(this.spotResetT, 0.9);
+    if (this.spotResetT<=0 && this.possessing?.isGK && this.possessing.side !== this.userSide)
+      this.spotResetT=this.spotKick?.kind==="PENALTY" ? 1.95 : 1.45;
     if (this.spotResetT <= 0) return;
     this.spotResetT -= dt;
     if (this.spotResetT > 0) return;
