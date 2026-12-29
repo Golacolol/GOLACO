@@ -1,0 +1,77 @@
+import { expect,it } from "vitest";
+import type { PlayerAttributes } from "../../data/schema";
+import { displayFrame,snapshot } from "../../online/protocol";
+import { InputIntent } from "../controls/InputIntent";
+import { Player,type Side } from "../players/Player";
+import { END,SoccerEngine } from "./SoccerEngine";
+
+function match(){
+  const team=(side:Side)=>Array.from({length:7},(_,i)=>{
+    const id=side+i;
+    return new Player({id,displayName:id,name:id,side,shirtNumber:i+1,slot:i?"ST":"GK",
+      position:i?"ST":"GK",overall:78,attrs:{pace:80,stamina:82} as PlayerAttributes});
+  });
+  return new SoccerEngine({home:team("home"),away:team("away")},"home",180,false,"NORMAL");
+}
+
+function score(e:SoccerEngine,own=false){
+  e.phase="play";
+  e.owner=null;
+  const scorer=e.teams[own?"away":"home"][4];
+  scorer.x=END-10;
+  e.ball.reset(END-.08,0);
+  e.ball.vx=18;
+  e.ball.lastTouchId=scorer.id;
+  e["flight"](1/60,new InputIntent());
+  return scorer;
+}
+
+it.each([30,60,120])("celebrates for five seconds before the other side kicks off at %i Hz",hz=>{
+  const e=match(),idle=new InputIntent();
+  e.elapsed=89.99;
+  const scorer=score(e);
+  expect(e.timer).toBe(5);
+  expect(scorer.celebrationSlot).toBe(0);
+  expect(e.players.filter(p=>p.celebrating)).toHaveLength(3);
+  const replica=match();
+  const initial=snapshot(e,0,0,[]);
+  for(let i=1;i<5*hz;i++) e.update(1/hz,idle);
+  expect(e.phase).toBe("goal");
+  expect(e.elapsed).toBe(89.99);
+  expect(scorer.celebrationKind).toBe("arms");
+  expect(Math.abs(scorer.z)).toBeGreaterThan(4);
+  const end=snapshot(e,300,0,[]);
+  displayFrame(replica,initial,end,1);
+  expect(replica.players.filter(p=>p.celebrating)).toHaveLength(3);
+  e.update(1/hz,idle);
+  expect(e.phase).toBe("ready");
+  expect(e.owner?.side).toBe("away");
+  expect(e.players.some(p=>p.celebrating)).toBe(false);
+  displayFrame(replica,end,snapshot(e,301,0,[]),1);
+  expect(replica.players.some(p=>p.celebrating)).toBe(false);
+  e.update(1,idle);
+  e.update(.02,idle);
+  expect(e.phase).toBe("half");
+});
+
+it("lets either player skip and never celebrates with the own-goal scorer",()=>{
+  const e=match();
+  expect(score(e,true).celebrating).toBe(false);
+  e.update(.1,new InputIntent(),Object.assign(new InputIntent(),{skip:true}));
+  expect(e.phase).toBe("ready");
+  expect(e.score.home).toBe(1);
+});
+
+it("retains shootout pacing but celebrates a match penalty",()=>{
+  const e=match();
+  e.startDuel("away");
+  e["resolveDuel"](true);
+  expect(e.timer).toBe(5);
+  e.update(5,new InputIntent());
+  expect(e.owner?.side).toBe("home");
+  e.shootout=true;
+  e.startDuel("home");
+  e["resolveDuel"](true);
+  expect(e.timer).toBe(1.6);
+  expect(e.players.some(p=>p.celebrating)).toBe(false);
+});

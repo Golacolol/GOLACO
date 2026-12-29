@@ -15,7 +15,7 @@ import { createPlayerVisual, setControlledMarker, updatePlayerAnimation } from "
 import { Stadium } from "../stadium/Stadium";
 import { resolveMatchKits } from "../teams/KitClash";
 import { Team } from "../teams/Team";
-import { DUEL_SECONDS, END, SIDE, SoccerEngine } from "./SoccerEngine";
+import { DUEL_SECONDS, END, SIDE, SoccerEngine, GOAL_SECONDS } from "./SoccerEngine";
 
 import { soccerLineup, type SoccerLineup } from "./SoccerLineup";
 
@@ -190,9 +190,12 @@ export class SoccerMatch {
     const e=this.engine, b=e.ball, cam=this.camera;
     this.time+=dt;
     const t=dt===0 ? 1 : 1-Math.exp(-dt*8);
-    this.focus.x+=(b.x*.83-this.focus.x)*t;
-    this.focus.z+=(b.z*.77-this.focus.z)*t;
-    const scale=Math.max(1,1.45/cam.aspect)/this.zoom;
+    const lead=e.celebratingGoal && e.players.find(p=>p.celebrationSlot===0);
+    const close=lead ? THREE.MathUtils.smoothstep(GOAL_SECONDS-e.timer,.12,1.18)*
+      THREE.MathUtils.smoothstep(e.timer,0,.68) : 0;
+    this.focus.x+=((lead ? lead.x : b.x*.83)-this.focus.x)*t;
+    this.focus.z+=((lead ? lead.z : b.z*.77)-this.focus.z)*t;
+    const scale=Math.max(1,1.45/cam.aspect)/this.zoom*(1-.57*close);
     cam.position.set(this.focus.x,(this.overhead?51:39)*scale,this.focus.z+(this.overhead ? .01 : 24)*scale);
     cam.position.multiply(this.group.scale);
     cam.lookAt(this.worldFocus.copy(this.focus).multiply(this.group.scale));
@@ -210,7 +213,7 @@ export class SoccerMatch {
     this.shadows.update(e.players,b);
     const home=this.teams.home.record,away=this.teams.away.record;
     const clock=this.clock.display();
-    const phase=e.phase==="ready"?"kickoff":e.phase==="half"?"half":e.phase==="goal"?"goal":e.phase==="full"?"full":null;
+    const phase=e.phase==="ready"?"kickoff":e.phase==="half"?"half":e.celebratingGoal && e.timer>GOAL_SECONDS-1.15?"goal":e.phase==="full"?"full":null;
     if(phase) {
       if(this.score.root.dataset.phase!==phase || this.score.root.hidden) this.score.show(this,phase);
     } else this.score.compact(this);

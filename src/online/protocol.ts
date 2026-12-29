@@ -66,6 +66,7 @@ export function snapshot(e:SoccerEngine,tick:number,epoch:number,ack:number[]) {
   const b=e.ball;
   return {type:"state",tick,epoch,ack,phase:e.phase,timer:round(e.timer),elapsed:round(e.elapsed),half:e.half,
     score:{...e.score},penalties:{...e.penalties},shootout:e.shootout,side:e.side,lastGoal:e.lastGoal,
+    celebration:e.celebratingGoal ? e.players.map(p=>p.celebrationSlot) : undefined,
     goals:e.goals.map(g=>({...g})),charge:e.charge,passCharge:e.passCharge,
     owner:index(e.owner),selected:index(e.selected),second:index(e.secondControlled),
     runner:index(e.coop?.runner),p2Leads:e.coop?.p2Leads??false,
@@ -92,6 +93,10 @@ export function displayFrame(e:SoccerEngine,a:Frame,b:Frame,t:number) {
   e.secondControlled=e.players[b.second];
   if(e.coop) { e.coop.runner=e.players[b.runner]; e.coop.p2Leads=b.p2Leads; }
   applyMotion(e.players,e.ball,e.owner,a,b,t);
+  if(b.celebration || a.celebration || e.players.some(p=>p.celebrating)){
+    e.players.forEach((p,i)=>p.celebrationSlot=b.celebration?.[i] ?? -1);
+    e.poseCelebration();
+  }
 }
 type Motion=ReturnType<typeof motion>;
 export function applyMotion(players:Player[],ball:Ball,owner:Player|null,a:Motion,b:Motion,t:number) {

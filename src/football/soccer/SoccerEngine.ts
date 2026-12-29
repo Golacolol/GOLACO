@@ -11,6 +11,7 @@ import type { Player, Side } from "../players/Player";
 import type { MatchLevel } from "../gameplay/GameplayTuning";
 
 export const END = 35, SIDE = 22, DUEL_SECONDS = 7;
+export const GOAL_SECONDS=5;
 const R = .21;
 const other = (s: Side): Side => s === "home" ? "away" : "home";
 // Team anchors are in the original stadium coordinates, before the half-time switch.
@@ -104,6 +105,60 @@ export class SoccerEngine {
     return scores.home > scores.away ? "home" : "away";
   }
 
+  private meeting={x:0,z:0};
+
+  get celebratingGoal() {
+    return this.phase==="goal" || (this.phase==="result" && this.lastGoal && !this.shootout);
+  }
+
+  private startCelebration() {
+    this.timer=GOAL_SECONDS;
+    const team=this.teams[this.side];
+    // Never send an own-goal scorer off celebrating with the other team.
+    const lead=team.find(p=>p.id===this.ball.lastTouchId && !p.isGK) ?? this.closest(this.side);
+    const nearby=team.filter(p=>!p.isGK && p!==lead)
+      .sort((a,b)=>a.distTo(lead.x,lead.z)-b.distTo(lead.x,lead.z));
+    this.meeting={x:clamp(lead.x+lead.attackSign*3,-END+4,END-4),
+      z:clamp(lead.z+(lead.z<0?-5:5),-SIDE+3,SIDE-3)};
+    for(const p of this.players){
+      p.vx=p.vz=p.kickTimer=p.slideTimer=0;
+      p.sprinting=p.sliding=false;
+      p.celebrationSlot=p===lead ? 0 : p===nearby[0] ? 1 : p===nearby[1] ? 2 : -1;
+    }
+    this.celebrate(0);
+  }
+
+  private celebrate(dt:number) {
+    for(const p of this.players){
+      if(p.isGK) advanceKeeperPose(p,dt);
+      const slot=p.celebrationSlot;
+      if(slot<0) continue;
+      const x=this.meeting.x-(slot ? 1.4*p.attackSign : 0);
+      const z=this.meeting.z+(slot===1 ? 1.45 : slot===2 ? -1.45 : 0);
+      this.go(p,x,z,slot ? 7.6 : 5.4,dt);
+      if(p.distTo(x,z)<.28) p.facing=Math.atan2(this.meeting.x-p.x-.4*p.attackSign,this.meeting.z-p.z+1);
+    }
+    this.poseCelebration();
+  }
+
+  // Both local and online views use the same goal clock and player slots.
+  poseCelebration() {
+    const age=GOAL_SECONDS-this.timer;
+    for(const p of this.players){
+      const slot=p.celebrationSlot;
+      p.celebrating=this.celebratingGoal && slot>=0;
+      if(!p.celebrating){
+        p.celebrationKind="none";
+        p.celebrationPoseTime=0;
+        continue;
+      }
+      const running=p.speed>.65 || age<.3;
+      p.celebrationPoseTime=running ? 0 : Math.max(.01,age-1.2);
+      p.celebrationKind=running ? "salute" : slot ? "team" :
+        age>2.55 ? "arms" : (this.score[this.side]%2 ? "jump" : "point");
+    }
+  }
+
   private resetPlayers() {
     this.owner = null;
     this.handling=false;
@@ -113,6 +168,10 @@ export class SoccerEngine {
     this.receiver = undefined;
     this.destination = undefined;
     for (const p of this.players) {
+      p.celebrating=false;
+      p.celebrationSlot=-1;
+      p.celebrationKind="none";
+      p.celebrationPoseTime=0;
       p.hasBall = p.sliding = p.sprinting = false;
       p.kickTimer = p.diveTimer = p.getUpTimer = p.slideTimer = p.slideRecoverTimer = 0;
       p.vx = p.vz = p.y = 0;
@@ -198,7 +257,8 @@ export class SoccerEngine {
       if (goal) this.penalties[this.side]++;
     } else if (goal) this.recordGoal(this.side);
     this.phase = "result";
-    this.timer = 1.6;
+    if(goal && !this.shootout) this.startCelebration();
+    else this.timer = 1.6;
     this.onSound?.(goal?"goal":"whistle",this.side);
   }
 
@@ -483,7 +543,7 @@ export class SoccerEngine {
       this.recordGoal(scoring);
       this.side = scoring;
       this.phase="goal";
-      this.timer=1.8;
+      this.startCelebration();
       this.onSound?.("goal",scoring);
     } else if (this.walls) {
       b.x=Math.sign(b.x)*(END-R); b.vx *= -.86;
@@ -504,7 +564,10 @@ export class SoccerEngine {
     b.prevX=b.x; b.prevZ=b.z;
     this.timer-=dt;
     if (!this.active) {
-      if (this.timer>0 && !input.skip && !rival?.skip) return;
+      if (this.timer>1e-8 && !input.skip && !rival?.skip) {
+        if(this.celebratingGoal) this.celebrate(dt);
+        return;
+      }
       if (this.phase==="goal") this.kickoff(other(this.side));
       else if (this.phase==="half") {
         this.half=2;
