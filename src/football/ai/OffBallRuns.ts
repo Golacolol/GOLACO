@@ -15,6 +15,7 @@ export interface SupportRun {
   startX?: number;
   scanIn?: number;
   adjusted?: boolean;
+  outlet?: boolean;
 }
 
 // Score both the receiving pocket and the route to it. Avoid sending two
@@ -121,6 +122,40 @@ function findChannel(us:Player[],them:Player[],carrier:Player,ready:(p:Player)=>
   if (choice) choice.player.supportRun=choice.run;
 }
 
+// During a pressured reception, offer one short diagonal behind the
+// carrier. A forward can still stretch the defence on the same touch.
+function offerReturn(us:Player[],them:Player[],carrier:Player,skip:Set<string>,line:number) {
+  const step=carrier.receiveStep;
+  if (!step || step.checkedSupport || carrier.firstTouchTimer<=0) return;
+  step.checkedSupport=true;
+  const dir=carrier.attackSign, depth=carrier.x*dir;
+  if (depth< -16 || depth>21 || !them.some(o=>!o.sentOff && !o.prone && !o.isGK &&
+      o.distTo(carrier.x,carrier.z)<2.8)) return;
+  const exit=step.exit ?? carrier.reception;
+  let best=3, runner:Player|undefined, lane=0;
+  const x=carrier.x-dir*4;
+  for (const p of us) {
+    if (p===carrier || p.isGK || p.sentOff || p.celebrating || p.prone || p.sliding ||
+        p.slideRecoverTimer || p.getUpTimer || p.stumble || p.energy.value<.3 ||
+        p.x*dir>line || p.giveAndGoTimer>0 || p.followPass || p.supportRun || skip.has(p.id)) continue;
+    const gap=p.distTo(carrier.x,carrier.z);
+    if (gap>=4 && gap<10 && passingLaneQuality(carrier,p.x,p.z,them,.35)>.6 &&
+        them.every(o=>o.sentOff || o.distTo(p.x,p.z)>2.6)) return;
+    // Keep players ahead of the ball and late box runners moving forward.
+    if (gap>16 || (p.x-carrier.x)*dir>0 || p.vx*dir>2.5 ||
+        !["CM","DM"].includes(classifyFootballRole(p))) continue;
+    for (const side of [-1,1]) {
+      const z=carrier.z+side*6;
+      if (Math.abs(z)>HALF_WIDTH-3 || p.distTo(x,z)>8 || blocked(p,x,z,them,.5) ||
+          passingLaneQuality(carrier,x,z,them,.45)<.55) continue;
+      const score=space(carrier,p,x,z,us,them)+runRead(p,carrier) +
+        (exit ? .8*exit.z*side : 0);
+      if (score>best) {best=score;runner=p;lane=z;}
+    }
+  }
+  if (runner) runner.supportRun={kind:"check",carrierId:carrier.id,x,z:lane,remaining:1.45,outlet:true};
+}
+
 /** Hold a choice across strides. Reconsider on a change of possession,
  * a blocked destination, or the end of the short burst. */
 export function coordinateRuns(us:Player[], them:Player[], carrier:Player|null, skipped:Set<string>,
@@ -141,14 +176,15 @@ export function coordinateRuns(us:Player[], them:Player[], carrier:Player|null, 
       rescan(p,run,carrier,us,them,dt);
       if (run.kind==="channel" && blocked(p,run.x,run.z,them,Math.min(.8,run.remaining))) {
         p.supportRun=null;
-      } else active=true;
+      } else if (!run.outlet) active=true;
     }
   }
+  if (carrier && !carrier.isGK) offerReturn(us,them,carrier,skipped,line);
   if (!carrier || carrier.isGK || active || (carrier.runScan-=dt)>0) return;
   carrier.runScan=.44-.24*(.6*carrier.attrs.vision+.4*(carrier.attrs.reactions??carrier.attrs.composure))/100;
   const dir=carrier.attackSign, depth=carrier.x*dir;
   if (depth < -12 || depth>34 || line<depth+5) return;
-  const ready = (p:Player)=>p!==carrier && !p.sentOff && !p.celebrating && !p.sliding && !p.prone && !p.getUpTimer &&
+  const ready = (p:Player)=>p!==carrier && !p.supportRun && !p.sentOff && !p.celebrating && !p.sliding && !p.prone && !p.getUpTimer &&
     p.slideRecoverTimer<=0 && p.stumble<=0 && !skipped.has(p.id) && !p.followPass && p.giveAndGoTimer<=.3 &&
     p.energy.value>.3 && p.x*dir<=line+.2;
   const maxDepth=Math.min(line-1.4,HALF_LENGTH-5);

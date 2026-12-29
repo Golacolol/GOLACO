@@ -40,8 +40,12 @@ export function penetrationTarget(p:Player,team:Player[],them:Player[],ballX:num
 /** Follow the real curl and pace to forehead height. If it is too flat,
  * meet the descending ball at the upper body instead of chasing the bounce. */
 export function flightContact(ball:Ball,runner:Player,friction:number,wind:number) {
-  const b=motionCopy(ball);
   const height=(runner.height||1.82)+.15*stat01(runner.attrs.jumping??runner.attrs.strength);
+  return descendingContact(ball,height,friction,wind);
+}
+
+export function descendingContact(ball:Ball,height:number,friction:number,wind:number) {
+  const b=motionCopy(ball);
   for(let i=0;i<48;i++) {
     const {x,y,z}=b;
     stepBall(b,1/24,friction,wind);
@@ -50,7 +54,7 @@ export function flightContact(ball:Ball,runner:Player,friction:number,wind:numbe
       if (y<height && b.y>1.25) continue;
       const contact=y>=height ? height : 1.25;
       const f=clamp((y-contact)/Math.max(.001,y-b.y),0,1);
-      return {x:x+(b.x-x)*f,z:z+(b.z-z)*f};
+      return {x:x+(b.x-x)*f,z:z+(b.z-z)*f,t:(i+f)/24};
     }
   }
 }

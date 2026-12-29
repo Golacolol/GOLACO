@@ -663,16 +663,15 @@ function controlTexture(): THREE.CanvasTexture {
   return controlMap;
 }
 
-export function poseGroundMarkers(mesh: THREE.Group, camera: THREE.Vector3): void {
+export function poseGroundMarkers(mesh: THREE.Group, _camera: THREE.Vector3): void {
   const ground = mesh.userData.groundMarkers as THREE.Group | undefined;
   if (!ground) return;
   ground.position.y = -mesh.position.y/mesh.scale.y;
   const meter=ground.getObjectByName("markerMeter");
   if (meter?.visible) meter.rotation.y=-mesh.rotation.y;
-  // Keep the marker readable at broadcast distances without covering nearby players.
-  const distance = camera.distanceTo(mesh.position);
-  const zoom = ground.userData.flatCounter ? 1 : 1 + .32 * THREE.MathUtils.smoothstep(distance, 22, 70);
-  const size = (ground.userData.markerSize ?? 1)*zoom;
+  // Counter, ring and meter share the configured world size even when
+  // the portrait is hidden, upright or still loading.
+  const size = ground.userData.markerSize ?? 1;
   ground.scale.set(size/mesh.scale.x,1/mesh.scale.y,size/mesh.scale.z);
 }
 
@@ -1020,6 +1019,8 @@ export function createPlayerVisual(player: Player, kit: TeamKit, keeper: boolean
   };
   group.userData.rig = rig;
   fitStudioRig(rig);
+  // Cache both pivots once, outside the render loop.
+  group.userData.bootPivots = [rig.leftCalf.getObjectByName("ankle"), rig.rightCalf.getObjectByName("ankle")];
   if (player.appearance.bodyModel === "female") {
     group.userData.female = true;
     const jersey = torso.getObjectByName("jersey") as THREE.Mesh;
@@ -2083,7 +2084,6 @@ export function setPortraitDecal(
   const ground=mesh.userData.groundMarkers;
   if (ground) {
     ground.userData.markerSize=size;
-    ground.userData.flatCounter=on && mode==="under";
   }
   decal.visible = on;
   mat.opacity = on ? alpha : 0;

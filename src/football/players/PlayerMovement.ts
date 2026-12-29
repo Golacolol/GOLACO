@@ -1,6 +1,6 @@
 import { skillPhase, skillContact, exitDrive, exitProgress } from "./SkillMove";
 import { jockeyStep } from "./DefensiveFootwork";
-import { plantStep } from "./Footwork";
+import { pivotSide, plantStep } from "./Footwork";
 import { shoulderImpact } from "./Duel";
 import { braceStrength, shielding, shoulderBase } from "./Shield";
 import { clamp, normalize2, stat01 } from "../../core/math";
@@ -110,6 +110,19 @@ export function movePlayer(
   // sells the false direction independently of the actual running line.
   const loading=skill?.turn && phase<contact;
   if(skill && !arrived) intent=loading ? {x:skill.fx,z:skill.fz} : {x:skill.exitX,z:skill.exitZ};
+  const trap=player.hasBall && player.firstTouchTimer>0 && player.receiveStep;
+  if (trap && !skill && !jockey && !arrived) {
+    const fx=Math.sin(player.facing), fz=Math.cos(player.facing);
+    const across=intent.x*fz-intent.z*fx;
+    const forward=intent.x*fx+intent.z*fz;
+    if (forward<-.35) {
+      // Open the hip on the receiving side before accelerating backwards.
+      const side=Math.abs(across)<.08 ? pivotSide(trap) : Math.sign(across);
+      const load=clamp(player.firstTouchTimer/Math.max(.001,trap.duration),0,1);
+      const arc=side*load*(-forward-.35)*(.75-.3*trap.skill);
+      intent=normalize2(intent.x+arc*fz,intent.z-arc*fx);
+    }
+  }
   intent = deflectFromBoundary(player, intent);
   const hasIntent = !arrived && Math.hypot(intent.x, intent.z) > 0.05;
   const wantBoost = !!(extras?.boost && hasIntent && player.energy.canBoost && !jockey && !player.isGK);
@@ -404,8 +417,13 @@ export function contactResistance(p: Player, nx: number, nz: number, duel=true):
     .3*(p.attrs.reactions??p.attrs.composure)+.2*p.attrs.strength);
   const challenge=!p.hasBall && !committed && !p.stumble && p.speed>1 ?
     lateral*timing*(.22*technique+.08*stance-.055) : 0;
+  const receive=p.hasBall && !committed && !p.sprinting && !p.stumble && p.firstTouchTimer>0 && p.receiveStep;
+  // The ball must be leaving on the far side before the receiving player
+  // can ride a shoulder. No extra resistance on an exposed touch.
+  const away=receive && receive.exit ? clamp(-nx*receive.exit.x-nz*receive.exit.z,0,1) : 0;
+  const brace=receive ? away*lateral*receive.brace*clamp(1-p.speed/6,0,1) : 0;
   const recovery=1-(.32-.17*(p.balanceStep?.load??0))*p.stumbleWeight;
-  return base*size*(.84+.16*p.energy.value)*grounded*recovery*(1+challenge)*(1+.48*braceStrength(p,nx,nz));
+  return base*size*(.84+.16*p.energy.value)*grounded*recovery*(1+challenge+.28*brace)*(1+.48*braceStrength(p,nx,nz));
 }
 
 /** A planted player absorbs a shove sooner. Keep the impact visible as

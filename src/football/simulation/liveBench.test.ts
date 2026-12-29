@@ -1372,6 +1372,35 @@ describe("watching a live fixture", () => {
     } finally { m.dispose(); }
   });
 
+  it("mounts two working lamps on the Central Park roof and restores daylight",async()=>{
+    const m=await watchFixture("central_park_pitch");
+    try {
+      const stadium=m.stadium;
+      const lamps=stadium.group.getObjectsByProperty("name","Central Park roof lamp");
+      expect(lamps).toHaveLength(2);
+      stadium.setLighting(resolveEnvironment("NIGHT","MILD"));
+      const beams=stadium.group.getObjectsByProperty("name","Park stand beam") as THREE.SpotLight[];
+      expect(beams).toHaveLength(2);
+      for (const lamp of lamps) {
+        expect(lamp.parent?.name).toBe("standRoof");
+        const lens=lamp.getObjectByName("Floodlight lenses") as THREE.InstancedMesh<THREE.BoxGeometry,THREE.MeshStandardMaterial>;
+        const pos=lens.getWorldPosition(new THREE.Vector3());
+        const beam=beams.find(b=>b.position.x*pos.x>0)!;
+        expect(beam.position.distanceTo(pos)).toBeLessThan(.001);
+        expect(beam.intensity).toBeGreaterThan(1.43);
+        expect(beam.target.position.y).toBe(0);
+        expect(lens.material.emissiveIntensity).toBeGreaterThan(0);
+        expect(pos.y).toBeGreaterThan(10);
+      }
+      stadium.syncRoofVisibility(new THREE.Vector3(0,100,0),true,true);
+      expect(lamps.every(l=>!l.parent!.visible)).toBe(true);
+      stadium.setLighting(resolveEnvironment("DAY","MILD"));
+      const day=stadium.group.getObjectsByProperty("name","Park stand beam") as THREE.SpotLight[];
+      expect(day[0].intensity).toBeCloseTo(.55*1.1);
+      expect(stadium.group.getObjectsByProperty("name","Central Park roof lamp")).toHaveLength(2);
+    } finally {m.dispose();}
+  });
+
   it.each(["bickland_park","home_park","san_siro"])("dims lights by day and clears them from open views at %s", async id=>{
     const m=await watchFixture(id);
     try {
@@ -2968,6 +2997,32 @@ describe("watching a live fixture", () => {
       expect(m["tryReboundClearance"]()).toBe(true);
       expect(m.ball.vx*p.attackSign).toBeGreaterThan(0);
       expect(p.strikeSetup?.right).toBe(p.kickSwingRight);
+    } finally {m.dispose();}
+  });
+
+  it("reads a curling cross over the near defender and respects manual switching",async()=>{
+    const m=await watchFixture();
+    try {
+      m.startPlay();
+      m.autoplay=false;
+      m.state=FootballState.PLAYING;
+      m["clearOwner"]();
+      const near=m.home.players[2], far=m.home.players[3];
+      for (const p of m.home.players) Object.assign(p,{x:30,z:30,vx:0,vz:0});
+      Object.assign(near,{x:-41,z:12});
+      Object.assign(far,{x:-39,z:-1});
+      Object.assign(m.ball,{x:-41,z:12,y:4,vx:0,vz:-16,vy:4,spinY:.65,lastTouchSide:"away"});
+      m.controlled=near;
+      m.manualSwap=true;
+      m["followTeamControl"]();
+      expect(m.controlled).toBe(near);
+      m.manualSwap=false;
+      m["followTeamControl"]();
+      expect(m.controlled).toBe(far);
+      expect(m.ball.z).toBe(12);
+      m.poseFrame(.5);
+      expect(far.mesh?.userData.bootPivots.every((b:THREE.Object3D)=>b.name==="ankle")).toBe(true);
+      expect(m["shadows"].mesh.count).toBeGreaterThan(m.allPlayers().length+1);
     } finally {m.dispose();}
   });
 

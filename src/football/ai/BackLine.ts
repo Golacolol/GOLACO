@@ -104,3 +104,40 @@ export function organiseLine(us:Player[], them:Player[], ball:Ball, dir:number,
   }
   return moves;
 }
+
+/** Shift with the point of attack once it passes midfield. The near back
+ * screens the inside route, the far back narrows to the far-post lane.
+ * Depth follows the centre-backs until the carrier breaks their line. */
+export function fullBackCover(p:Player, ball:Ball, backs:Player[], attackers:Player[], dir:number) {
+  const depth=ball.x*dir;
+  if (depth<=13 || !available(p) || p.getUpTimer) return;
+  const side=Math.sign(p.anchorZ || p.z || 1);
+  const danger=clamp((depth-13)/22,0,1);
+  const flank=clamp(side*ball.z/16,-1,1);
+  const near=Math.max(0,flank);
+  let line=0, count=0;
+  for(const cb of backs) {
+    if (cb.sentOff || cb.prone || !cb.slot.includes("CB")) continue;
+    line+=cb.x*dir;
+    count++;
+  }
+  const block=count ? line/count : depth+6;
+  // Avoid playing a striker onside before the ball breaks the line.
+  const goalSide=Math.min(HALF_LENGTH-3, depth>=block ? depth+2.1 : Math.min(block-.4,depth+9));
+  let width=13-3*danger+Math.min(0,flank)*4;
+  width+=(clamp(Math.abs(ball.z)-2,10,26)-width)*near;
+  // Keep sight of an unmarked winger making a blind-side run.
+  let runner:Player|undefined, best=Infinity;
+  for (const q of attackers) {
+    if (q.hasBall || q.isGK || !available(q) || q.z*side<6 || q.z*side>24) continue;
+    const gap=goalSide-(q.x+.35*q.vx)*dir;
+    if (gap>7 || gap< -4) continue;
+    const cost=Math.abs(gap)+.4*Math.abs(width-side*q.z);
+    if (cost<best) {runner=q;best=cost;}
+  }
+  if (runner) {
+    const inside=clamp(side*(runner.z+.32*runner.vz)-1.6,4,22);
+    width+=(inside-width)*(.78-.45*near);
+  }
+  return {x:dir*goalSide,z:side*width,weight:danger*(.78+.22*readiness(p))};
+}

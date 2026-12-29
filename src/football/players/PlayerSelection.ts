@@ -72,7 +72,8 @@ export function autoSelectPlayer(
  * next half second. A small advantage for the incumbent avoids alternating
  * between two equally useful defenders as they run side by side. */
 export function selectLivePlayer(team: Player[], current: Player,
-  ball: {x:number; z:number; vx:number; vz:number}, carrier: Player | null, aerial: boolean): Player {
+  ball: {x:number; z:number; vx:number; vz:number}, carrier: Player | null, aerial: boolean,
+  contact?: {x:number; z:number; t:number}): Player {
   let best = current;
   let bestScore = Infinity;
   const vx = carrier?.vx ?? ball.vx, vz = carrier?.vz ?? ball.vz;
@@ -88,13 +89,21 @@ export function selectLivePlayer(team: Player[], current: Player,
       intercept = Math.min(intercept, Math.max(0,Math.hypot(dx,dz)-reach) + t*3);
     }
     let score = intercept + gap*.18;
+    if (aerial && !carrier && contact && contact.t > .12) {
+      // Score the first playable point once the ball clears the near defender.
+      // Blend back to the immediate interception as it drops into reach.
+      const distance = Math.hypot(contact.x-p.x-p.vx*.12, contact.z-p.z-p.vz*.12);
+      const miss = Math.max(0, distance - pace*(contact.t-.12));
+      const weight = Math.min(1, (contact.t-.12)/.25);
+      score += (miss + distance*.4 - score)*weight;
+    }
     if (carrier) {
       const goalSide = (p.x-ball.x)*p.attackSign < 0;
       if (goalSide) score -= Math.min(2,gap*.35);
       score += defensiveRoleBias(p)*.18 - awareness01(p)*.9;
     }
     if (aerial) score -= aerialReachBonus(p)*4 + (p.attrs.heading ?? 50)/65;
-    if (p.sliding || p.slideRecoverTimer>0) score += 6;
+    if (p.sliding || p.slideRecoverTimer>0 || p.prone || p.getUpTimer>0) score += 6;
     if (p===current) score -= 1.45;
     if (score<bestScore) { best=p; bestScore=score; }
   }

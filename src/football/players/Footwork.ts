@@ -70,9 +70,33 @@ export function plantStep(p: Player, dt: number, x: number, z: number, dot: numb
   return 1 - .55*Math.max(0,1-phase/.58) + .14*Math.max(0,1-Math.abs(phase-.76)/.24);
 }
 
+// Read the nearest pressure on each shoulder at contact. Opposing markers
+// cancel one another instead of choosing a side by squad order.
+export function receivingPressure(p:Player, opponents:Player[]) {
+  const fx=Math.sin(p.facing), fz=Math.cos(p.facing);
+  let left=0, right=0;
+  for (const o of opponents) {
+    if (o.sentOff || o.isGK || o.prone || o.sliding || o.getUpTimer || o.slideRecoverTimer) continue;
+    const dx=o.x-p.x, dz=o.z-p.z;
+    if (dx*dx+dz*dz>16) continue;
+    const x=dx+.13*(o.vx-p.vx), z=dz+.13*(o.vz-p.vz);
+    const gap=Math.max(.1,Math.hypot(x,z));
+    const side=(x*fz-z*fx)/gap*clamp((2.8-gap)/1.8,0,1);
+    left=Math.min(left,side);
+    right=Math.max(right,side);
+  }
+  return left+right;
+}
+
+// Resolve the ambiguous straight-back input the same way for hips and boot.
+export function pivotSide(step: NonNullable<Player["receiveStep"]>) {
+  if (step.exit && Math.abs(step.exit.side)>.3) return Math.sign(step.exit.side);
+  return Math.abs(step.marker)>.2 ? -Math.sign(step.marker) : step.foot;
+}
+
 /** Rate the contact relative to the runner. A following pass can be taken
  * in stride, while a driven ball across the body needs a cushioning step. */
-export function receivingStep(p: Player, ball: {x:number; z:number; vx:number; vz:number}, pressure=0, lane?: {x:number;z:number} | null, dropFoot?:number) {
+export function receivingStep(p: Player, ball: {x:number; z:number; vx:number; vz:number}, pressure=0, lane?: {x:number;z:number} | null, dropFoot?:number, marker=0) {
   const fx=Math.sin(p.facing), fz=Math.cos(p.facing);
   const across=(ball.x-p.x)*fz-(ball.z-p.z)*fx;
   const preferred=p.preferredFoot==="L" ? -1 : 1;
@@ -81,7 +105,8 @@ export function receivingStep(p: Player, ball: {x:number; z:number; vx:number; v
   const side=lane && length>.2 ? (lane.x*fz-lane.z*fx)/length : 0;
   const support=p.plant ?? p.stride.support;
   const loaded=support && support.load>.45 ? support.foot : 0;
-  const choice=Math.abs(side)>.35 ? -Math.sign(side) : preferred;
+  const choice=Math.abs(side)>.35 ? -Math.sign(side) :
+    Math.abs(marker)>.3 ? -Math.sign(marker) : preferred;
   // A wide ball fixes the contact boot. Only change feet within the stance.
   const foot=dropFoot ?? (Math.abs(across)>.12 ? Math.sign(across) : loaded ? -loaded : choice);
   const a=p.attrs;
@@ -108,7 +133,7 @@ export function receivingStep(p: Player, ball: {x:number; z:number; vx:number; v
   const push=stride*space*(.5+.45*p.style.runOn)*(1-strain);
   const cushion=clamp(.46+.35*p.style.cushion+.32*pressure,0,1)*skill*(1-stride);
   const brace=pressure*stat01(a.strength)*balance*(1-stride);
-  return {foot,across:clamp(across,-.32,.32),stride,impact,skill,opening,push,cushion,brace,strain,
+  return {foot,marker,across:clamp(across,-.32,.32),stride,impact,skill,opening,push,cushion,brace,strain,
     lead:.42+.37*pace+.24*stride+.42*difficulty+.28*push-.14*cushion-.09*brace,
     durationScale:1+.38*difficulty-.2*stride*skill+.12*(1-agility)+.21*strain-.1*opening-.06*push};
 }
@@ -127,7 +152,7 @@ export function guideFirstTouch(p:Player, step:NonNullable<Player["receiveStep"]
   const across=(lane.x*fz-lane.z*fx)/length;
   const forward=(lane.x*fx+lane.z*fz)/length;
   // A turn back must roll around a boot, never straight through the legs.
-  const angle=Math.atan2(Math.abs(across)<.04 && forward<0 ? .04*step.foot : across,forward);
+  const angle=Math.atan2(Math.abs(across)<.08 && forward<0 ? .08*pivotSide(step) : across,forward);
   const limit=1.48+.55*step.skill+.16*step.opening-.18*step.strain;
   const turn=clamp(angle,-limit,limit);
   const direction=p.facing+turn;
@@ -136,12 +161,19 @@ export function guideFirstTouch(p:Player, step:NonNullable<Player["receiveStep"]
   const carry=input?.jockey ? .68 : steering ? .65+.57*strength+
     (input.sprint || input.boost ? .64*strength*open : 0) : .78+.22*step.stride;
   const lead=input ? step.lead*carry : plan ? .55*plan.lead+.45*step.lead : step.lead;
-  const distance=clamp(lead*(1-.22*Math.max(0,-forward)),.29,1.5);
+  // A marker on the exit shoulder shortens the touch without reversing
+  // the user's choice. A sprint into clear grass retains its full reach.
+  const crowded=Math.max(0,step.marker*Math.sin(turn));
+  const distance=clamp(lead*(1-.22*Math.max(0,-forward))*(1-.24*crowded),.29,1.5);
   const exit=step.exit ??= {x,z,lead:distance,side:Math.sin(turn)};
   const remaining=clamp(p.firstTouchTimer/Math.max(.001,step.duration),0,1);
   const response=1-Math.exp(-dt*(7+19*step.skill+5*step.opening)*remaining);
-  exit.x+=(x-exit.x)*response;
-  exit.z+=(z-exit.z)*response;
+  // Turn along an arc. Blending opposite vectors would collapse the
+  // intended reach to zero and pull the ball back between the boots.
+  const yaw=Math.atan2(exit.x,exit.z);
+  const delta=Math.atan2(x*exit.z-z*exit.x,x*exit.x+z*exit.z);
+  exit.x=Math.sin(yaw+delta*response);
+  exit.z=Math.cos(yaw+delta*response);
   exit.lead+=(distance-exit.lead)*response;
   exit.side=exit.x*fz-exit.z*fx;
   return exit;

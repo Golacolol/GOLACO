@@ -140,9 +140,6 @@ export class Game {
   private menuNav = 0;
   // Held gameplay input can persist across Back. Only menu activity renews this deadline.
   private menuSimAt = 0;
-  private frames = 0;
-  private fps = 60;
-  private fpsT = 0;
   private practice: "none" | "spot" = "none";
   private preMatchT = 0;
   private pendingFixture: FixtureRecord | null = null;
@@ -2724,14 +2721,6 @@ export class Game {
       }
     }
     this.menuNav = Math.max(0, this.menuNav - dt);
-    this.fpsT += dt;
-    this.frames += 1;
-    if (this.fpsT >= 0.5) {
-      this.fps = this.frames / this.fpsT;
-      this.frames = 0;
-      this.fpsT = 0;
-    }
-
     if (this.escapeClosedOverlay) {
       this.escapeClosedOverlay = false;
       intent.pause = false;
@@ -2874,7 +2863,7 @@ export class Game {
       this.syncMatchCard();
       this.syncSimulatorBanner(dt);
       this.debug.enabled = this.save.data.settings.debug;
-      this.debug.render(this.match, this.fps);
+      this.debug.render(this.match, this.renderer.info.render);
       this.formDebug.update(this.scene, this.match, this.save.data.settings.formationDebug);
       this.unitLines.update(this.scene, this.match, this.unitLineSettings());
       this.tickSimulatorExit(dt);
@@ -2911,7 +2900,7 @@ export class Game {
       this.syncMatchCard();
       this.syncSimulatorBanner(dt);
       this.debug.enabled = this.save.data.settings.debug;
-      this.debug.render(this.match, this.fps);
+      this.debug.render(this.match, this.renderer.info.render);
       this.formDebug.update(this.scene, this.match, this.save.data.settings.formationDebug);
       this.unitLines.update(this.scene, this.match, this.unitLineSettings());
       this.tickSimulatorExit(dt);
@@ -3068,7 +3057,8 @@ export class Game {
     void dt;
   };
 
-  private render = (alpha: number): void => {
+  private render = (alpha: number, now: number): void => {
+    this.debug.frames.sample(now);
     if (this.match && (this.appState === AppState.MATCH || this.appState === AppState.ATTRACT || this.appState === AppState.PRE_MATCH)) {
       if (this.appState !== AppState.PRE_MATCH) this.match.poseFrame(alpha);
     }

@@ -10,7 +10,7 @@ export class GameLoop {
 
   constructor(
     private readonly update: (dt: number) => void,
-    private readonly render: (alpha: number) => void,
+    private readonly render: (alpha: number, now: number) => void,
     private readonly aiUpdate: (dt: number) => void,
   ) {}
 
@@ -38,7 +38,7 @@ export class GameLoop {
       this.aiUpdate(PHYSICS_DT);
       this.accumulator -= PHYSICS_DT;
     }
-    this.render(this.accumulator / PHYSICS_DT);
+    this.render(this.accumulator / PHYSICS_DT, now);
     this.raf = requestAnimationFrame(this.tick);
   }
 }

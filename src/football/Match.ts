@@ -1,7 +1,7 @@
 import { preferredTaker } from "../data/setPieceTakers";
 import { CoopPair } from "./controls/CoopPair";
 import { opposite, type LocalOptions } from "./controls/LocalPlayers";
-import { bylineTarget, centralRelease, penetrationTarget, flightContact, redirectChance, redirectPace, redirectReach } from "./ai/ChanceCreation";
+import { bylineTarget, centralRelease, penetrationTarget, descendingContact, flightContact, redirectChance, redirectPace, redirectReach } from "./ai/ChanceCreation";
 import { placedCurl, driveWindow, shootingWindow, finishHeight, finishChoice, finishingPoise, reboundFinish, sellFinish } from "./ai/Finishing";
 import { matchdaySquad } from "../data/MatchdaySquads";
 import { centralCutback, deepReset, flankOutlet, wideCarry, wideRelease, crossingWindow, takeOn, wingExit, wingZone } from "./ai/WingPlay";
@@ -15,7 +15,7 @@ import { wantsShield } from "./players/Shield";
 import { advanceSkill, startSkill } from "./players/SkillMove";
 import { bodyReadSince, bodyTurn, cushionPass, dropToFeet, readBodyPass, receiveBodyDrop, type BodyTouch } from "./ball/BodyControl";
 import { meetsSwing, finishImpulse, overheadSpace, planFinish, plantTravel } from "./ball/AerialFinish";
-import { guideFirstTouch, receivingStep } from "./players/Footwork";
+import { guideFirstTouch, receivingPressure, receivingStep } from "./players/Footwork";
 import { updateBoxDuels } from "./players/BoxDuel";
 import { chasePull, manualPull, stagger, tickDuel, updatePressPoses } from "./players/Duel";
 import { kickingRight, prepareKick, strikeSetup } from "./players/KickTechnique";
@@ -361,8 +361,8 @@ export class Match {
   awayHudRing = false;
   homeAllRings = false;
   awayAllRings = false;
-  homeShowPortraits = false;
-  awayShowPortraits = false;
+  homeShowPortraits = true;
+  awayShowPortraits = true;
   homePortraitOpacity = 0.85;
   awayPortraitOpacity = 0.85;
   homePortraitScale = DEFAULT_MARKER_SCALE;
@@ -651,8 +651,8 @@ export class Match {
     this.awayHudRing = options.awayHudRing ?? false;
     this.homeAllRings = options.homeAllRings ?? false;
     this.awayAllRings = options.awayAllRings ?? false;
-    this.homeShowPortraits = options.homeShowPortraits ?? false;
-    this.awayShowPortraits = options.awayShowPortraits ?? false;
+    this.homeShowPortraits = options.homeShowPortraits ?? true;
+    this.awayShowPortraits = options.awayShowPortraits ?? true;
     this.homePortraitOpacity = options.homePortraitOpacity ?? 0.85;
     this.awayPortraitOpacity = options.awayPortraitOpacity ?? 0.85;
     this.homePortraitScale = options.homePortraitScale ?? DEFAULT_MARKER_SCALE;
@@ -1261,6 +1261,13 @@ export class Match {
     }
   }
 
+  private defensiveContact() {
+    const b = this.ball;
+    // A rising, playable ball can still be blocked by the near defender.
+    if (this.possessing || b.y <= 2.35) return;
+    return descendingContact(b, 2, this.tuning.ballFrictionMultiplier, this.env.windZ);
+  }
+
   private moveDefender(dt:number) {
     const d=this.duel!;
     const side=opposite(this.userSide);
@@ -1273,7 +1280,7 @@ export class Match {
       p=cyclePlayer(team,side,p,this.ball.x,this.ball.z,input.switchDirection,first?d.p1.switchMode:d.first.secondSwitch);
       d.locks[side]=this.time+1.35;
     } else if (!(first?d.p1.manualSwap:d.first.secondManual) && this.time>=d.locks[side]) {
-      const pick=selectLivePlayer(team,p,this.ball,this.possessing,this.incomingAerial || this.ball.y>1.25);
+      const pick=selectLivePlayer(team,p,this.ball,this.possessing,this.incomingAerial || this.ball.y>1.25, this.defensiveContact());
       if (pick!==p) d.locks[side]=this.time+.55;
       p=pick;
     }
@@ -3117,7 +3124,7 @@ export class Match {
       ? {x:intent.moveX,z:intent.moveZ} : prepared;
     const live = this.state === FootballState.PLAYING || this.state === FootballState.AUTOPLAY;
     const step = !firstTime && !body && (looseStep || (groundPass && live))
-      ? receivingStep(player, this.ball, pressure, lane) : undefined;
+      ? receivingStep(player, this.ball, pressure, lane, undefined, receivingPressure(player,this.opponentsOf(player))) : undefined;
     const play = this.combination;
     this.idleHoldT = 0;
     this.clearOwner();
@@ -8160,7 +8167,7 @@ export class Match {
     if (!takingOver && (this.manualSwap || this.time < this.nextAutoSwap)) return;
     const available=this.userTeam().players;
     const pick = selectLivePlayer(this.coop ? available.filter(p=>p!==this.coop!.runner) : available, this.controlled, this.ball,
-      this.possessing, this.incomingAerial || this.ball.y > 1.25);
+      this.possessing, this.incomingAerial || this.ball.y > 1.25, this.defensiveContact());
     if (pick !== this.controlled) {
       this.controlled = pick;
       this.nextAutoSwap = this.time + .55;

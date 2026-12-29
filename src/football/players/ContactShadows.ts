@@ -6,6 +6,7 @@ import type { Ball } from "../ball/Ball";
  * One draw call, with positions taken from the interpolated render frame. */
 export class ContactShadows {
   private stamp = new THREE.Object3D();
+  private sole = new THREE.Vector3();
   private texture: THREE.DataTexture;
   readonly mesh: THREE.InstancedMesh<THREE.PlaneGeometry,THREE.MeshBasicMaterial>;
 
@@ -20,7 +21,7 @@ export class ContactShadows {
     this.texture.magFilter = this.texture.minFilter = THREE.LinearFilter;
     this.texture.needsUpdate = true;
     this.mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1).rotateX(-Math.PI/2),
-      new THREE.MeshBasicMaterial({map:this.texture,color:0x031414,transparent:true,opacity:.48,depthWrite:false}),32);
+      new THREE.MeshBasicMaterial({map:this.texture,color:0x031414,transparent:true,opacity:.48,depthWrite:false}),31*3+1);
     this.mesh.frustumCulled = false;
     this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.mesh.count = 0;
@@ -30,7 +31,7 @@ export class ContactShadows {
     const m = this.stamp;
     let i = 0;
     for (const p of players) {
-      if (!p.mesh || p.sentOff || i>=31) continue;
+      if (!p.mesh || !p.mesh.visible || p.sentOff || i+3 >= this.mesh.instanceMatrix.count) continue;
       const {x,y,z} = p.mesh.position;
       const low = p.sliding || p.keeperGrounded;
       const fade = Math.max(.5,1-y*.68);
@@ -39,6 +40,25 @@ export class ContactShadows {
       m.scale.set((p.keeperGrounded ? 2 : 1.28)*fade,1,(low ? 1.6 : .94)*fade);
       m.updateMatrix();
       this.mesh.setMatrixAt(i++,m.matrix);
+
+      // The sole sits 8 cm below and 6.7 cm in front of the ankle.
+      // Use the rendered pose so the mark travels with the planted foot
+      // through turns and tackles. Custom bodies retain the broad shadow.
+      const boots: THREE.Object3D[] | undefined = p.mesh.userData.bootPivots;
+      if (!boots || !p.mesh.userData.rig?.bodyRoot.visible) continue;
+      for (const boot of boots) {
+        if (!boot) continue;
+        boot.updateWorldMatrix(true,false);
+        const sole = this.sole.set(0,-.08,.067).applyMatrix4(boot.matrixWorld);
+        const contact = THREE.MathUtils.clamp(1 - Math.max(0,sole.y-.025)/.19,0,1);
+        if (contact <= 0) continue;
+        const axis = boot.matrixWorld.elements;
+        m.position.set(sole.x,.046,sole.z);
+        m.rotation.y = Math.atan2(axis[8],axis[10]);
+        m.scale.set(.29*contact,1,.51*contact);
+        m.updateMatrix();
+        this.mesh.setMatrixAt(i++,m.matrix);
+      }
     }
     const {x,y,z} = ball.mesh.position;
     const diameter = Math.max(.22,.53-.08*y);

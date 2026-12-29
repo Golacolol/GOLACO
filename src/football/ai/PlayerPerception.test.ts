@@ -1,3 +1,4 @@
+import { receivingStep } from "../players/Footwork";
 import { centralRelease, redirectReach, bylineTarget, flightContact, penetrationTarget, redirectChance } from "./ChanceCreation";
 import { placedCurl, driveWindow, reboundFinish, finishHeight, finishChoice, shootingWindow } from "./Finishing";
 import { boxCarry, breakaway, exposedFinish } from "./BoxCarry";
@@ -1532,4 +1533,39 @@ it.each([-1,1])("leads an inward cutback by at most one stride on flank %i",flan
   expect(Math.abs(inside.z-loft.z)).toBeLessThan(.85);
   runner.vz=0;
   expect(boxMeeting(wing,runner,false,.6).z).toBe(runner.z);
+});
+
+it.each(["home","away"] as const)("brings the %s far full-back inside while the near back covers the winger",side=>{
+  const dir=side==="home"?-1:1;
+  const near=player("near",dir*27,22,85,"RB",side);
+  const far=player("far",dir*27,-22,85,"LB",side);
+  const winger=player("wing",dir*39,24,85,"RW",side==="home"?"away":"home");
+  winger.hasBall=true;
+  const b=new Ball();
+  b.reset(winger.x,winger.z);
+  const update=()=>updateTeamAI([near,far,winger],side,b,winger.side,1/60,new Set(),{autoClosers:false});
+  update();
+  expect(far.desiredZ).toBeGreaterThan(-12);
+  expect(near.desiredZ).toBeGreaterThan(17);
+  expect(far.desiredX*dir).toBeGreaterThan(36);
+  expect(far.vz).toBeGreaterThan(0);
+  b.z=winger.z=-24;
+  update();
+  expect(near.desiredZ).toBeLessThan(12);
+  expect(far.desiredZ).toBeLessThan(-17);
+});
+
+it("offers one short passing angle under pressure without cancelling a forward run",()=>{
+  const owner=player("owner",6,0), mid=player("mid",-2,-10), nine=player("nine",16,0,80,"ST");
+  const marker=player("marker",7,1,80,"CB","away");
+  owner.hasBall=true;
+  owner.firstTouchTimer=.2;
+  owner.receiveStep={...receivingStep(owner,{x:6,z:.25,vx:0,vz:-9},.7),duration:.2};
+  nine.supportRun={kind:"channel",x:25,z:7,carrierId:owner.id,remaining:1.6};
+  const team=[owner,mid,nine];
+  coordinateRuns(team,[marker],owner,new Set(),32,1/60);
+  expect(mid.supportRun).toMatchObject({kind:"check",x:2,z:-6});
+  expect(nine.supportRun?.kind).toBe("channel");
+  coordinateRuns(team,[marker],null,new Set(),32,1/60);
+  expect(mid.supportRun).toBeNull();
 });

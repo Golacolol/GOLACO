@@ -85,8 +85,10 @@ describe("camera modes", () => {
     expect(DEFAULT_SETTINGS.viewMode).not.toBe(DEFAULT_SETTINGS.trackMode as string);
     expect(DEFAULT_SETTINGS.homeHudRing).toBe(false);
     expect(DEFAULT_SETTINGS.awayHudRing).toBe(false);
-    expect(DEFAULT_SETTINGS.homeShowPortraits).toBe(false);
-    expect(DEFAULT_SETTINGS.awayShowPortraits).toBe(false);
+    expect(DEFAULT_SETTINGS.homeShowPortraits).toBe(true);
+    expect(DEFAULT_SETTINGS.awayShowPortraits).toBe(true);
+    expect(DEFAULT_SETTINGS.homePortraitScale).toBe(1.55);
+    expect(DEFAULT_SETTINGS.awayPortraitScale).toBe(1.55);
     expect(DEFAULT_SETTINGS.homeHidePlayers).toBe(false);
     expect(DEFAULT_SETTINGS.awayHidePlayers).toBe(false);
     expect(DEFAULT_SETTINGS.homeShowDefLine).toBe(false);

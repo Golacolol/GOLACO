@@ -51,3 +51,19 @@ it("applies all-player rings and returns to Pause without resuming the match",()
   expect(game["renderPause"]).toHaveBeenCalledOnce();
   expect(game["appState"]).toBe(AppState.PAUSED);
 });
+
+it("upgrades the legacy marker defaults once and keeps later opt-outs",()=>{
+  let stored=JSON.stringify({settings:{homeShowPortraits:false,awayShowPortraits:false,
+    homePortraitScale:1.55,awayPortraitScale:1.55}});
+  vi.stubGlobal("localStorage",{getItem:()=>stored,setItem:(_:string,value:string)=>{stored=value;}});
+  try {
+    const save=new SaveManager();
+    expect(save.data.settings).toMatchObject({homeShowPortraits:true,awayShowPortraits:true,
+      homePortraitScale:1.55,awayPortraitScale:1.55});
+    save.data.settings.homeShowPortraits=save.data.settings.awayShowPortraits=false;
+    save.save();
+    expect(new SaveManager().data.settings).toMatchObject({homeShowPortraits:false,awayShowPortraits:false});
+    stored=JSON.stringify({settings:{homeShowPortraits:false,awayShowPortraits:true,homePortraitScale:1.25}});
+    expect(new SaveManager().data.settings).toMatchObject({homeShowPortraits:false,awayShowPortraits:true,homePortraitScale:1.25});
+  } finally { vi.unstubAllGlobals(); }
+});

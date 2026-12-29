@@ -84,6 +84,7 @@ export interface SavedSettings extends MatchNotifications {
   usePlayerImages: boolean;
   playerImagesByTeam: Record<string, boolean>;
   useTeamEmblems: boolean;
+  markerDefaultsVersion?: number;
   homeShowPortraits: boolean;
   awayShowPortraits: boolean;
   homePortraitOpacity: number;
@@ -239,8 +240,9 @@ export const DEFAULT_SETTINGS: SavedSettings = {
   usePlayerImages: false,
   playerImagesByTeam: { [ARGYLE_FANS_TEAM_ID]: true },
   useTeamEmblems: true,
-  homeShowPortraits: false,
-  awayShowPortraits: false,
+  markerDefaultsVersion: 1,
+  homeShowPortraits: true,
+  awayShowPortraits: true,
   homePortraitOpacity: 0.85,
   awayPortraitOpacity: 0.85,
   homePortraitScale: DEFAULT_MARKER_SCALE,
@@ -313,6 +315,15 @@ export class SaveManager {
         settings.homeHudRing = true;
         settings.awayHudRing = true;
       }
+      // Old saves wrote both disabled even if Display was never opened.
+      // Only migrate the old default pair, once. Keep team-specific edits.
+      if (!rawSettings.markerDefaultsVersion && !settings.homeShowPortraits && !settings.awayShowPortraits &&
+          settings.homePortraitScale===DEFAULT_MARKER_SCALE && settings.awayPortraitScale===DEFAULT_MARKER_SCALE &&
+          settings.homePortraitOpacity===.85 && settings.awayPortraitOpacity===.85 &&
+          !settings.homePortraitUpright && !settings.awayPortraitUpright && !settings.homeHidePlayers && !settings.awayHidePlayers) {
+        settings.homeShowPortraits=settings.awayShowPortraits=true;
+      }
+      settings.markerDefaultsVersion=1;
       settings.homePortraitOpacity = clamp01(settings.homePortraitOpacity);
       settings.awayPortraitOpacity = clamp01(settings.awayPortraitOpacity);
       settings.homePortraitScale = clampScale(settings.homePortraitScale);

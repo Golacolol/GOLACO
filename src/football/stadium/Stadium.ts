@@ -18,7 +18,7 @@ import { bowlCorners, Crowd, ONE_STAND_CROWD_INSET, DELUXE_BOWL_RADIUS } from ".
 import { Dugouts } from "./Dugouts";
 import { createGoals, netRipple } from "./Goals";
 import { createSky } from "./Sky";
-import { applyLighting } from "./Lighting";
+import { applyLighting, alignParkLights, mountParkLamps } from "./Lighting";
 import { Scoreboard } from "./Scoreboard";
 import { Precipitation } from "../environment/Precipitation";
 import { resolveEnvironment, type EnvironmentPreset } from "../environment/Environment";
@@ -178,6 +178,14 @@ export class Stadium {
 
   dispose(): void {
     for(const roof of this.roofs) {
+      for (const lamp of roof.getObjectsByProperty("name","Central Park roof lamp")) {
+        lamp.traverse(part=>{
+          if (!(part instanceof THREE.Mesh)) return;
+          if (part instanceof THREE.InstancedMesh) part.dispose();
+          part.geometry.dispose();
+          part.material.dispose();
+        });
+      }
       const panels=roof.getObjectByName("canopy-panels");
       if(panels instanceof THREE.InstancedMesh) {
         panels.dispose();
@@ -211,6 +219,7 @@ export class Stadium {
     applyPitchWeather(this.pitch, env);
     this.scoreboard.setEmissive(env.scoreboardEmissive);
     this.precip.configure(env, graphics);
+    if (this.record.id==="central_park_pitch") alignParkLights(this.group,this.lights,env.timeOfDay==="NIGHT");
     const nightish = env.timeOfDay === "NIGHT" || env.timeOfDay === "EVENING";
     this.group.traverse((obj) => {
       if (!(obj instanceof THREE.Mesh)) return;
@@ -383,6 +392,7 @@ export class Stadium {
         roof.position.set(0, rows * rowRise + 6.1 + extra, mayflower ? mayflowerCentre : rows * rowDepth * 0.42);
         roof.name = "standRoof";
         dressCanopy(roof,fasciaMat instanceof THREE.MeshStandardMaterial ? fasciaMat.color : this.club);
+        if (record.id==="central_park_pitch") mountParkLamps(roof);
         g.add(roof);
         // Stand-local -Z faces the pitch. The canopy overhang grows with the
         // seating depth, so attach each board directly to its own leading edge.

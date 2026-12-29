@@ -1,4 +1,4 @@
-import { movePlayer } from "../players/PlayerMovement";
+import { contactResistance, movePlayer } from "../players/PlayerMovement";
 import { describe, expect, it } from "vitest";
 import { Player } from "../players/Player";
 import type { PlayerAttributes } from "../../data/schema";
@@ -10,7 +10,7 @@ import {
   resolveGroundDuel,
   tryDefenderDisturbance,
 } from "./GroundContest";
-import { receivingStep, guideFirstTouch } from "../players/Footwork";
+import { receivingPressure, receivingStep, guideFirstTouch } from "../players/Footwork";
 import { settleFirstTouch } from "./PossessionActor";
 import { stepDribble } from "./DribbleModel";
 
@@ -481,4 +481,23 @@ it.each([30,60,120])("carries a following pass farther in space than under press
   expect(open).toBeCloseTo(travel(0,-1));
   expect(open).toBeGreaterThan(travel(.95,1));
   expect(open).toBeLessThan(1.5);
+});
+
+it.each([-1,1])("rolls a reversal away from pressure on side %i and braces only on the protected side",side=>{
+  const p=make("trap","home",0,0);
+  p.hasBall=true;
+  p.facing=0;
+  const marker=make("press","away",side*1.15,0);
+  const pressure=receivingPressure(p,[marker]);
+  const contact=receivingStep(p,{x:0,z:.32,vx:0,vz:-12},.8,{x:0,z:-1},undefined,pressure);
+  p.receiveStep={...contact,duration:.2};
+  p.firstTouchTimer=.2;
+  movePlayer(p,1/60,0,-1,false,false);
+  const exit=guideFirstTouch(p,p.receiveStep,1/60,{moveX:0,moveZ:-1,sprint:false,boost:false,jockey:false});
+  expect(p.facing*side).toBeLessThan(0);
+  expect(exit.x*side).toBeLessThan(-.7);
+  expect(contactResistance(p,side,0)).toBeGreaterThan(contactResistance(p,-side,0));
+  expect(Math.hypot(exit.x,exit.z)).toBeCloseTo(1);
+  marker.sentOff=true;
+  expect(receivingPressure(p,[marker])).toBe(0);
 });

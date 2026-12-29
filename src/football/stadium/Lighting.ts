@@ -100,6 +100,10 @@ function addParkLighting(group: THREE.Group, night: boolean, evening: boolean, d
     const light = new THREE.SpotLight(0xffefc8, strength * (c.mul ?? 1), 130, Math.PI / 3.6, 0.55, 0.55);
     light.position.set(c.pos[0], c.pos[1], c.pos[2]);
     light.target.position.set(c.aim[0], c.aim[1], c.aim[2]);
+    if (c.pos[2]<-30) {
+      light.name="Park stand beam";
+      light.userData.base={position:light.position.clone(),aim:light.target.position.clone(),intensity:light.intensity};
+    }
     group.add(light);
     group.add(light.target);
   }
@@ -109,5 +113,54 @@ function addParkLighting(group: THREE.Group, night: boolean, evening: boolean, d
   if (day || evening) {
     const fill = new THREE.HemisphereLight(0xfff6e0, 0x2a4a32, day ? 0.28 : 0.22);
     group.add(fill);
+  }
+}
+
+// Roof coordinates face -Z. Keep the hardware on the roof for cutaways,
+// and leave the beams in the lighting group so the turf stays lit.
+export function mountParkLamps(roof: THREE.Mesh<THREE.BoxGeometry>) {
+  const {width, depth} = roof.geometry.parameters;
+  for (const side of [-1,1]) {
+    const lamp = new THREE.Group();
+    lamp.name = "Central Park roof lamp";
+    lamp.position.set(side*(width/2-4),0,-depth/2+.45);
+    const metal = new THREE.MeshStandardMaterial({color:0x34434a,roughness:.55});
+    const post = new THREE.Mesh(new THREE.BoxGeometry(.16,1.6,.16),metal);
+    post.position.y=.9;
+    const housing = new THREE.Mesh(new THREE.BoxGeometry(2.3,1.02,.28),metal);
+    housing.position.y=1.75;
+    housing.rotation.order="YXZ";
+    housing.rotation.set(-.34,side*.48,0);
+    const lenses = new THREE.InstancedMesh(new THREE.BoxGeometry(.37,.34,.05),
+      new THREE.MeshStandardMaterial({color:0xcbd5db,emissive:0xfff2d9}),10);
+    lenses.name="Floodlight lenses";
+    for(let i=0;i<10;i++) lenses.setMatrixAt(i,new THREE.Matrix4().makeTranslation(
+      (i%5-2)*.43, i<5 ? -.215 : .215, -.16));
+    housing.add(lenses);
+    lamp.add(post,housing);
+    roof.add(lamp);
+  }
+}
+
+export function alignParkLights(root: THREE.Group, lights: THREE.Group, night: boolean) {
+  const beams=lights.children.filter((n):n is THREE.SpotLight=>n instanceof THREE.SpotLight && n.name==="Park stand beam");
+  if (!night) {
+    for (const beam of beams) {
+      const base=beam.userData.base;
+      beam.position.copy(base.position);
+      beam.target.position.copy(base.aim);
+      beam.intensity=base.intensity;
+    }
+    return;
+  }
+  const lamps = root.getObjectsByProperty("name","Central Park roof lamp");
+  for (const lamp of lamps) {
+    const lens = lamp.getObjectByName("Floodlight lenses")!;
+    const centre = lights.worldToLocal(lens.getWorldPosition(new THREE.Vector3()));
+    const beam = beams.find(node=>node.position.x*centre.x>0);
+    if (!beam) continue;
+    beam.position.copy(centre);
+    beam.target.position.set(Math.sign(centre.x)*15,0,-4);
+    beam.intensity=1.85;
   }
 }

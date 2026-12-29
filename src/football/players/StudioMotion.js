@@ -442,6 +442,15 @@ function carryPose(p,r){
     r.torso.rotation.x+=.09*receive.push*weight
     r.bodyRoot.position.x-=sign*(.042*receive.brace+.03*receive.strain)*weight
     r[sign<0?'rightArm':'leftArm'].rotation.z-=sign*(.37*receive.brace+.2*receive.strain)*weight
+    // Hold off the closing shoulder as the ball leaves on the far side.
+    const marker=receive.marker
+    const protect=Math.max(0,-marker*turn)*receive.brace
+    if(protect>0){
+      const side=Math.sign(marker)
+      r[side>0?'rightArm':'leftArm'].rotation.z+=side*.48*protect
+      r.torso.rotation.z-=side*.12*protect
+      r.bodyRoot.position.x+=side*.032*protect
+    }
     r.torso.rotation.x+=give*.32*weight
     r[sign<0?'rightArm':'leftArm'].rotation.z-=sign*.18*receive.impact*weight
   }

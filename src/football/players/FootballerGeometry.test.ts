@@ -66,7 +66,7 @@ describe("default footballer", () => {
     expect(tip.x).toBeCloseTo(.79);
     expect(tip.y).toBeCloseTo(.045);
     poseGroundMarkers(mesh, new THREE.Vector3(0, 100, 0));
-    expect(ring.localToWorld(new THREE.Vector3(0, -.79, 0)).x).toBeCloseTo(.79 * 1.32);
+    expect(ring.localToWorld(new THREE.Vector3(0, -.79, 0)).x).toBeCloseTo(.79);
     setControlledMarker(p, false, 0xffffff);
     setHudMarker(p, true, 0x124633);
     expect(ring.visible).toBe(false);
@@ -1132,4 +1132,29 @@ it("balances into either side of a spill without shifting the planted leg",()=>{
     return rig.torso.rotation.z;
   }
   expect(pose(-1)-pose(1)).toBeGreaterThan(.2);
+});
+
+it("keeps the 155% ring and meter size when switching off the marker in Wide",()=>{
+  const p=kitPlayer(false,"#123456"), mesh=p.mesh!;
+  mesh.scale.set(1.1,.92,1.1);
+  for (const visible of [true,false,true]) {
+    setPortraitDecal(p,visible,.85,"under",1.55,0,true);
+    poseGroundMarkers(mesh,new THREE.Vector3(0,100,0));
+    expect(mesh.getObjectByName("portraitDecal")?.visible).toBe(visible);
+    expect(mesh.userData.groundMarkers.scale.x*mesh.scale.x).toBeCloseTo(1.55);
+  }
+});
+
+it.each([-1,1])("braces the arm facing pressure on side %i as the touch goes away",side=>{
+  const pose=(marker:number)=>{
+    const p=kitPlayer(false,"#112233",.55,{control:81,agility:80,dribbling:78,passing:80,
+      strength:80,balance:80,pace:75,composure:80,vision:80});
+    Object.assign(p,{x:0,z:0,facing:0,hasBall:true,firstTouchTimer:.12});
+    const step=receivingStep(p,{x:0,z:.34,vx:0,vz:-13},.8,{x:-side,z:0},undefined,marker);
+    p.receiveStep={...step,duration:.15,exit:{x:-side,z:0,lead:.5,side:-side}};
+    updatePlayerAnimation(p,1/60,0);
+    const rig=p.mesh!.userData.rig;
+    return side*(side>0?rig.rightArm:rig.leftArm).rotation.z;
+  };
+  expect(pose(side)).toBeGreaterThan(pose(0)+.05);
 });

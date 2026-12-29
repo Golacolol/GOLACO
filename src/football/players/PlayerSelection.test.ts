@@ -119,3 +119,22 @@ it("holds an even contest but switches for a clear interception or a recovering 
   other.sentOff=true;
   expect(choose()).toBe(current);
 });
+
+it("hands a high cross to the far defender while keeping a low block with the near one",()=>{
+  const near=make("near",0,0,"CB"), far=make("far",13,3,"CB");
+  const ball={x:0,z:0,vx:16,vz:0};
+  const team=[near,far];
+  const contact={x:13,z:3,t:.86};
+  expect(selectLivePlayer(team,near,ball,null,true,contact)).toBe(far);
+  expect(selectLivePlayer(team,near,ball,null,true)).toBe(near);
+  expect(selectLivePlayer(team,near,ball,null,false,contact)).toBe(near);
+  expect(selectLivePlayer(team,near,ball,null,true,{...contact,t:.08})).toBe(near);
+  far.sentOff=true;
+  expect(selectLivePlayer(team,near,ball,null,true,contact)).toBe(near);
+});
+
+it("leaves control with the upright defender when the nearer one is getting up",()=>{
+  const near=make("near",0,0,"CB"), other=make("other",1,0,"CB");
+  near.getUpTimer=.5;
+  expect(selectLivePlayer([near,other],near,{x:0,z:0,vx:0,vz:0},null,false)).toBe(other);
+});

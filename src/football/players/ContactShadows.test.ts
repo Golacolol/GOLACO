@@ -1,0 +1,32 @@
+import * as THREE from "three";
+import { expect, it } from "vitest";
+import { ContactShadows } from "./ContactShadows";
+import type { Player } from "./Player";
+import type { Ball } from "../ball/Ball";
+
+it("tracks planted boots through a turn and drops lifted or hidden feet",()=>{
+  const shadows = new ContactShadows();
+  const mesh = new THREE.Group(), left = new THREE.Group(), right = new THREE.Group();
+  mesh.add(left,right);
+  mesh.position.set(3,0,4);
+  mesh.rotation.y = Math.PI/2;
+  left.position.set(-.2,.08,.3);
+  right.position.set(.2,.4,0);
+  mesh.userData.bootPivots = [left,right];
+  mesh.userData.rig = {bodyRoot:mesh};
+  const player = {mesh} as Player;
+  const ball = {mesh:new THREE.Mesh()} as Ball;
+  shadows.update([player],ball);
+  expect(shadows.mesh.count).toBe(3);
+  const matrix = new THREE.Matrix4();
+  shadows.mesh.getMatrixAt(1,matrix);
+  expect(matrix.elements[12]).toBeCloseTo(3.367);
+  expect(matrix.elements[14]).toBeCloseTo(4.2);
+  right.position.y = .08;
+  shadows.update(Array(31).fill(player),ball);
+  expect(shadows.mesh.count).toBe(94);
+  mesh.visible=false;
+  shadows.update([player],ball);
+  expect(shadows.mesh.count).toBe(1);
+  shadows.dispose();
+});

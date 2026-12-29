@@ -2,7 +2,7 @@ import { coverArrival, coverLane } from "./GoalCover";
 import { farSideOffer } from "./SwitchPlay";
 import { midfieldPocket } from "./Midfield";
 import { buildUpShape, openBody } from "./BuildUp";
-import { organiseLine } from "./BackLine";
+import { fullBackCover, organiseLine } from "./BackLine";
 import { holdBoxSupport, boxApproach, centralSupport, secondWave } from "./BoxMovement";
 import { pressingArc, recoveryLane, regainOutletRun, transitionRead, turnoverPress } from "./Transition";
 import { readDummy } from "../players/SkillMove";
@@ -1246,6 +1246,14 @@ export function updateTeamAI(
       target.x += (lineMove.x-target.x)*lineMove.weight;
       if (lineMove.z!=null) target.z += (lineMove.z-target.z)*lineMove.weight;
     }
+    // Leave explicit pressing, man marking and coordinated line calls intact.
+    const tuck=openDefence && (liveCarrier || flight) && !mark && !lineMove &&
+      !closerIds.has(p.id) && p!==screen && classifyFootballRole(p)==="FB"
+      ? fullBackCover(p,ball,us,them,towardsGoal) : undefined;
+    if (tuck) {
+      target.x+=(tuck.x-target.x)*tuck.weight;
+      target.z+=(tuck.z-target.z)*tuck.weight;
+    }
     const showing = offer && !breakForward && !thirdRun && !joining;
     if (showing && source) {
       // Hand back to normal attacking shape as the build-up reaches midfield.
@@ -1295,7 +1303,7 @@ export function updateTeamAI(
     const dx = target.x - p.x;
     const dz = target.z - p.z;
     const dist = Math.hypot(dx, dz);
-    if (dist < (boxMark ? .22 : outletRun ? .32 : .85) && !(p.hasBall && (p.switchTarget || p.wingMove?.opening))) {
+    if (dist < (boxMark ? .22 : tuck || outletRun ? .32 : .85) && !(p.hasBall && (p.switchTarget || p.wingMove?.opening))) {
       if (p.hasBall) {
         // Soft carry — unit direction so movePlayer keeps intent (not a micro-delta stop).
         const cutIn = Math.abs(p.z) > 12 ? -Math.sign(p.z) * 0.45 : 0;
@@ -1350,7 +1358,7 @@ export function updateTeamAI(
       (energyOk &&
         (((run || boxRun || breakForward || thirdRun || joining) && dist > (boxRun ? 2.6 : 4) && (target.x - p.x) * attackSign > 0) ||
           (boxMark && dist>3.8-1.4*boxMark.ready) || (showing && dist>9-4*offer.read) || urgent || (recovering && dist > 3) || (mark && dist > 4.5) ||
-          (far && defending) ||
+          (far && defending) || (tuck && tuck.weight>.35 && dist>4.5) ||
           wideDrop ||
           (p.hasBall && dist > 14) ||
           (progressive && dist > 9.5 / Math.max(0.85, runMul)) ||
@@ -1363,7 +1371,7 @@ export function updateTeamAI(
       fbLag > 8 ? 1 + clamp(fbLag / 125, 0, 0.12) : fbOverlap && dropRole === "FB" ? 1.08 : 1;
     const shield = !wantSprint && p.x*attackSign < HALF_LENGTH-11 && wantsShield(p,them);
     // Side-step while tracking a nearby forward. Turn and sprint on a break.
-    const jockey = !!mark && dist < 4.5 && !wantSprint && p.speed < 5;
+    const jockey = (!!mark || !!tuck) && dist < 4.5 && !wantSprint && p.speed < 5;
     // On regaining the ball, allow an open runner to break immediately.
     // A player still tracking back needs to check, plant and reverse first.
     const redirect=outletRun || (threat && !p.hasBall && (defending ? -1 : 1)*dx*attackSign>1)
@@ -1380,6 +1388,7 @@ export function updateTeamAI(
         : boxLane && !boxRun && dist<3 ? [watchBall(p,ball)] : preparing
         ? [{dirX:dx,dirZ:dz,priority:55}]
         : jockey && mark ? [markingStance(p,mark,ball)]
+        : jockey && tuck ? [watchBall(p,ball)]
         : (run && p.supportRun?.kind==="check" && dist<2.5)
         ? [{dirX:ball.x-p.x,dirZ:ball.z-p.z,priority:55}] : undefined,
       hasBall: p.hasBall,
