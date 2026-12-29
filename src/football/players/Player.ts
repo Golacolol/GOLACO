@@ -149,8 +149,9 @@ export class Player {
   reachSide = 1;
   duelCooldown = 0;
   fallTime = 0;
+  foulReaction?: {kind:"fall"|"check"|"appeal", age:number, side:number};
   get prone(): boolean {
-    return this.fallTime > 0 || (this.celebrating && this.celebrationKind === "chest" &&
+    return this.fallTime > 0 || this.foulReaction?.kind==="fall" || (this.celebrating && this.celebrationKind === "chest" &&
       this.celebrationPoseTime > 0 && this.celebrationPoseTime < 2.1);
   }
   /** Signed pressure on the local right shoulder while protecting the ball. */

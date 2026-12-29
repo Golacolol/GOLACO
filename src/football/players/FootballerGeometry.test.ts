@@ -1158,3 +1158,27 @@ it.each([-1,1])("braces the arm facing pressure on side %i as the touch goes awa
   };
   expect(pose(side)).toBeGreaterThan(pose(0)+.05);
 });
+
+it.each([-1,1])("braces, kneels and rises after a foul, then gestures on side %i",side=>{
+  const p=kitPlayer(false,"#225577");
+  const rig=p.mesh!.userData.rig;
+  const pose=(kind:"fall"|"appeal"|"check",age:number)=>{
+    p.foulReaction={kind,age,side};
+    updatePlayerAnimation(p,.18,age);
+  };
+  pose("fall",.47);
+  expect(rig.bodyRoot.position.y).toBeLessThan(-.54);
+  expect(rig.torso.rotation.x).toBeGreaterThan(1);
+  pose("fall",.94);
+  expect(side*(rig.rightLeg.rotation.x-rig.leftLeg.rotation.x)).toBeGreaterThan(.8);
+  pose("fall",1.41);
+  expect(rig.bodyRoot.position.y).toBeGreaterThan(-.09);
+  pose("appeal",.54);
+  const arm=side>0 ? rig.rightArm : rig.leftArm;
+  const raised=side*arm.rotation.z;
+  expect(raised).toBeGreaterThan(1.65);
+  pose("appeal",.85);
+  expect(side*arm.rotation.z).toBeLessThan(raised-.3);
+  pose("check",.37);
+  expect(rig.torso.rotation.x).toBeGreaterThan(.3);
+});

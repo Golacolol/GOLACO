@@ -1328,6 +1328,21 @@ export class Match {
     const urgent = lateMatchEffort(this.clock.elapsed,this.clock.duration,this.homeScore-this.awayScore);
     const live = this.state === FootballState.PLAYING || this.state === FootballState.AUTOPLAY;
     for (const p of players) {
+      const reaction=p.foulReaction;
+      if (reaction) {
+        reaction.age+=dt;
+        const duration=reaction.kind==="fall" ? 1.42 : reaction.kind==="appeal" ? 1.65 : .74;
+        if (reaction.age>=duration || (this.state!==FootballState.FREE_KICK && this.state!==FootballState.PENALTY) || p.sentOff || p.hasBall) p.foulReaction=undefined;
+        else if (reaction.kind==="fall") {
+          // Carry the last step into the landing, then stop on the grass.
+          const damp=Math.exp(-8*dt);
+          p.x+=p.vx*(1-damp)/8;
+          p.z+=p.vz*(1-damp)/8;
+          p.vx*=damp;
+          p.vz*=damp;
+          applyPitchBounds(p);
+        }
+      }
       p.energy.beginStep(this.clock.duration,urgent);
       tickDuel(p,dt,live);
       if (!live && this.state!==FootballState.CORNER && this.state!==FootballState.FREE_KICK) p.boxContact=undefined;
@@ -1359,7 +1374,7 @@ export class Match {
       if (player.fallTime >= .64) {
         this.fall = null;
         player.fallTime = 0;
-        if (offender) this.awardTackleFoul(offender,player,"none",{x,z});
+        if (offender) this.awardTackleFoul(offender,player,"none",{x,z,alreadyFell:true});
         else this.awardTackleFoul(player,null,"yellow",{x,z,simulation:true});
       }
       this.camera.update(dt,this.ball,this.cameraFocusPlayer(),this.state);
@@ -2059,7 +2074,7 @@ export class Match {
       }
       // Outside the box recall the first offence if the marker wins it back.
       if (!this.advantage) {
-        this.advantage = {side:this.possessing.side,x:challenge.x,z:challenge.z,until:this.time+1.25};
+        this.advantage = {victim:this.possessing,offender:challenge.defender,side:this.possessing.side,x:challenge.x,z:challenge.z,until:this.time+1.25};
         this.toast("ADVANTAGE");
       }
     }
@@ -5705,7 +5720,7 @@ export class Match {
       if (card === "none" && holder && !this.advantage &&
           holder.vx * holder.attackSign > 2 && holder.x * holder.attackSign > 0 &&
           !inPenaltyArea(holder.x, holder.z, defender.side, this.endsFlipped)) {
-        this.advantage = { side: holder.side, x: holder.x, z: holder.z, until: this.time + 1.65 };
+        this.advantage = { victim:holder,offender:defender,side: holder.side, x: holder.x, z: holder.z, until: this.time + 1.65 };
         this.events.emit("FOUL", { playerId: defender.id, card: "none" });
         this.toast("ADVANTAGE");
         return;
@@ -5728,7 +5743,7 @@ export class Match {
   }
 
   private fall: { player: Player; offender?: Player; x:number; z:number } | null = null;
-  private advantage: { side: "home" | "away"; x: number; z: number; until: number } | null = null;
+  private advantage: { victim:Player; offender:Player; side: "home" | "away"; x: number; z: number; until: number } | null = null;
 
   private resolveAdvantage(): boolean {
     const foul = this.advantage;
@@ -5740,6 +5755,8 @@ export class Match {
       this.clock.addFoulTime(1.6);
       this.clearOwner();
       this.beginRestart(planFoulRestart(foul.side, foul.x, foul.z, this.endsFlipped));
+      // A runner who played on has already stayed upright.
+      this.reactToWhistle(foul.offender,foul.victim,false,false);
       this.toast("ADVANTAGE LOST");
       return true;
     }
@@ -5747,9 +5764,11 @@ export class Match {
   }
 
   private awardTackleFoul(offender: Player, victim: Player | null, card: "none" | "yellow" | "red",
-      spot?: {x:number; z:number; simulation?:boolean}): void {
+      spot?: {x:number; z:number; simulation?:boolean; alreadyFell?:boolean}): void {
     const foulX = spot?.x ?? victim?.x ?? offender.x;
     const foulZ = spot?.z ?? victim?.z ?? offender.z;
+    const impact=victim ? Math.hypot(victim.vx-offender.vx,victim.vz-offender.vz) : 0;
+    const heavy=offender.sliding || card!=="none" || impact>5;
     let resolved: "none" | "yellow" | "red" = card;
     if (card === "yellow" && offender.yellowCards >= 1) resolved = "red";
     this.clock.addFoulTime(resolved === "red" ? 2.4 : resolved === "yellow" ? 2 : 1.6);
@@ -5775,6 +5794,23 @@ export class Match {
     const awarding: "home" | "away" = offender.side === "home" ? "away" : "home";
     this.beginRestart(spot?.simulation ? planOffsideFreeKick(awarding,foulX,foulZ)
       : planFoulRestart(awarding, foulX, foulZ, this.endsFlipped));
+    // React after restart setup clears the tackle poses. An attempted dive
+    // already played the fall and must not trigger another at the whistle.
+    if (!victim || spot?.simulation) return;
+    this.reactToWhistle(offender,victim,heavy && !spot?.alreadyFell,resolved==="yellow" || impact<4);
+  }
+
+  private reactToWhistle(offender:Player,victim:Player,heavy:boolean,disputed:boolean) {
+    const side=Math.sign((offender.x-victim.x)*Math.cos(victim.facing)-
+      (offender.z-victim.z)*Math.sin(victim.facing)) || 1;
+    if (!victim.isGK && !victim.sentOff && victim!==this.possessing) {
+      const down=heavy && this.state===FootballState.FREE_KICK;
+      victim.foulReaction={kind:down ? "fall" : "check",age:0,side};
+      if(down) victim.sprinting=victim.boosting=false;
+    }
+    if (!offender.sentOff && !offender.isGK && (disputed || offender.attrs.composure<70)) {
+      offender.foulReaction={kind:"appeal",age:0,side:-side};
+    }
   }
 
   private dismissPlayer(player: Player): void {
@@ -7137,10 +7173,12 @@ export class Match {
       return;
     }
 
+    // Other players can organise while the fouled taker regains his feet.
+    if (taker.foulReaction?.kind==="fall") return;
     if (prep.phase === "feed") {
       prep.t += dt;
       const feeder = prep.feederId ? this.playerById(prep.feederId) : null;
-      if (!feeder) {
+      if (!feeder || feeder.foulReaction?.kind==="fall") {
         prep.phase = "collect";
         prep.t = 0;
         return;
@@ -7288,6 +7326,7 @@ export class Match {
       if (prep?.kind === "goal_kick") skip.add(gk.id);
       if (prep?.takerId) skip.add(prep.takerId);
       if (prep?.kind === "free_kick") {
+        for(const p of this.allPlayers()) if(p.foulReaction?.kind==="fall") skip.add(p.id);
         if (prep.feederId) skip.add(prep.feederId);
       }
       if (this.possessing) skip.add(this.possessing.id);
@@ -7366,6 +7405,7 @@ export class Match {
       keeper.z=clamp(keeper.z+this.duel.inputs[side].moveZ*5*dt,-3.3,3.3);
       skip.add(keeper.id);
     }
+    for(const p of this.allPlayers()) if(p.foulReaction?.kind==="fall") skip.add(p.id);
     const restSkip = new Set(skip);
     let throwTarget: Player | null = null;
     if (this.state === FootballState.THROW_IN && taker) {

@@ -1191,7 +1191,7 @@ export function updatePlayerAnimation(player: Player, dt: number, time: number, 
   previous[17] = rig.leftLeg.rotation.z = lerp(previous[17],(arc<0 ? arc : 0)-spread+reach*beat+(player.kickSwingRight ? 0 : poke),blend);
   previous[18] = rig.rightLeg.rotation.z = lerp(previous[18],(arc>0 ? arc : 0)+spread-reach*beat+(player.kickSwingRight ? poke : 0),blend);
   mesh.rotation.x = mesh.rotation.z = 0;
-  if (player.fallTime > 0) return;
+  if (player.fallTime > 0 || player.foulReaction?.kind==="fall") return;
   applyStudioMotion(player,rig,dt,runThrough);
   if (player.aerialFinish || player.throwTimer>0 || player.throwCollection || player.claimJump) return;
   if (player.getUpTimer && player.recoveryLean && !player.hasBall) {
@@ -1303,6 +1303,33 @@ export function updatePlayerAnimation(player: Player, dt: number, time: number, 
       arm.rotation.z+=player.signal*(checking ? .85 : 1.98);
       arm.rotation.x=lerp(arm.rotation.x,checking ? -.65 : -.18,weight);
       fore.rotation.x=lerp(fore.rotation.x,checking ? .8 : .17,weight);
+    }
+  }
+  const reaction=player.foulReaction;
+  if (reaction && !player.hasBall && !player.kickTimer) {
+    const {age,side}=reaction;
+    if (reaction.kind==="appeal") {
+      // Open both hands, sweep one higher and shake the head on the way back.
+      const w=THREE.MathUtils.smoothstep(age,.12,.42)*(1-THREE.MathUtils.smoothstep(age,1.13,1.65));
+      const wave=Math.sin((age-.38)*10);
+      for(const sign of [-1,1]){
+        const arm=sign>0 ? rig.rightArm : rig.leftArm;
+        const fore=sign>0 ? rig.rightFore : rig.leftFore;
+        const high=sign===side;
+        arm.rotation.z=lerp(arm.rotation.z,sign*(high ? 1.75+.32*wave : 1.18-.13*wave),w);
+        arm.rotation.x=lerp(arm.rotation.x,-.56,w);
+        fore.rotation.x=lerp(fore.rotation.x,-.72-.21*wave,w);
+      }
+      rig.head.rotation.y+=w*(.36*side+.22*wave);
+      rig.torso.rotation.y+=.22*w*side;
+    } else {
+      // A glancing foul breaks the stride without taking the player down.
+      const w=Math.sin(Math.PI*clamp(age/.74,0,1));
+      rig.torso.rotation.x+=.39*w;
+      rig.torso.rotation.z-=.26*side*w;
+      rig.head.rotation.y+=.55*side*w;
+      rig.leftArm.rotation.z-=.68*w;
+      rig.rightArm.rotation.z+=.68*w;
     }
   }
   if (player.cornerRally && !player.keeperGrounded && !player.hasBall)
@@ -1451,6 +1478,25 @@ function animateTarget(player: Player, dt: number, _time: number, runThrough: bo
     rig.head.rotation.x = opts.headPitch ?? -lean * 0.35;
   };
 
+  if (player.foulReaction?.kind==="fall") {
+    // Catch the fall on the hands, tuck one knee and push back to standing.
+    const {age,side}=player.foulReaction;
+    const ease=THREE.MathUtils.smoothstep;
+    const land=ease(age,0,.37), stand=ease(age,.78,1.42);
+    const low=land*(1-stand);
+    const reach=Math.sin(Math.PI*ease(age,0,.37));
+    const kneel=ease(age,.61,.94)*(1-ease(age,1.01,1.42));
+    rig.bodyRoot.position.y=-.66*low+.12*kneel;
+    rig.torso.rotation.y=.26*side*low;
+    rig.leftArm.rotation.z=-.18-.37*low;
+    rig.rightArm.rotation.z=.18+.37*low;
+    poseLimbs({la:-2.4*low-reach+.9*kneel,ra:-2.32*low-reach+.78*kneel,
+      lf:.22+.46*low,rf:.22+.51*low,
+      ll:1.45*low-(side>0 ? 2.15 : .85)*kneel,rl:1.45*low-(side<0 ? 2.15 : .85)*kneel,
+      lc:.16+.39*low+1.15*kneel,rc:.16+.45*low+1.12*kneel,
+      lean:1.4*low+.32*reach-.34*kneel,headPitch:-.48*low});
+    return;
+  }
   if (player.fallTime>0) {
     const t = clamp(player.fallTime/.38,0,1);
     const flat = t*t*(3-2*t);

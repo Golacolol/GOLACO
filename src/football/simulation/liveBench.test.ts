@@ -1030,6 +1030,39 @@ describe("watching a live fixture", () => {
     } finally { m.dispose(); }
   });
 
+  it.each([false,true])("reacts to a foul without moving the restart spot, heavy %s",async heavy=>{
+    const m=await watchFixture();
+    try {
+      m.startPlay();
+      m.state=FootballState.AUTOPLAY;
+      const d=m.away.players.find(p=>!p.isGK)!;
+      const v=m.home.players.find(p=>!p.isGK)!;
+      Object.assign(d,{x:1,z:.6,vx:0,vz:0});
+      Object.assign(v,{x:1,z:0,vx:heavy?6:1,vz:0});
+      m.ball.reset(1,0);
+      m["awardTackleFoul"](d,v,heavy?"yellow":"none");
+      expect(d.yellowCards).toBe(heavy?1:0);
+      expect(d.foulReaction?.kind).toBe("appeal");
+      expect(v.foulReaction?.kind).toBe(heavy?"fall":"check");
+      expect(v.prone).toBe(heavy);
+      const idle=new InputIntent();
+      for(let i=0;i<24;i++) m.update(1/60,idle);
+      expect(m["restartSpot"]).toMatchObject({x:1,z:0});
+      if(heavy) {
+        expect(v.x).toBeGreaterThan(1);
+        expect(v.x).toBeLessThan(1.8);
+        expect(v.prone).toBe(true);
+      }
+      for(let i=0;i<100;i++) m.update(1/60,idle);
+      expect(v.prone).toBe(false);
+      expect(v.foulReaction).toBeUndefined();
+      expect(d.foulReaction).toBeUndefined();
+      const waiting=()=>m.state===FootballState.FREE_KICK;
+      for(let i=0;i<300 && waiting();i++) m.update(1/60,idle);
+      expect(m.state).not.toBe(FootballState.FREE_KICK);
+    } finally {m.dispose();}
+  });
+
   it("clears the slide after a foul near the box without rearming recovery", async ()=>{
     const m=await watchFixture();
     try {
@@ -5809,6 +5842,7 @@ describe("watching a live fixture", () => {
       expect(match["resolveAdvantage"]()).toBe(true);
       expect(match.state).toBe(FootballState.FREE_KICK);
       expect(match["restartSpot"]).toMatchObject({x:9,z:2});
+      expect(carrier.foulReaction?.kind).toBe("check");
     } finally { match.dispose(); }
   });
 
