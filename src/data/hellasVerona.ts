@@ -9,7 +9,7 @@ export function hellasVerona() {
   const id = "hellas_verona_current";
   const formation = "4-2-3-1";
   const team: TeamRecord = {
-    id, name: "Hellas Verona", abbreviation: "VER", teamType: "CURRENT_TEAM", city: "Verona",
+    id, name: "Hellas Verona", abbreviation: "VER", teamType: "HISTORIC_TEAM", historicSeason: "2026/27", city: "Verona",
     primaryColor: "#102957", secondaryColor: "#ffdb23",
     defaultKit: { shirt: "#102957", shorts: "#102957", socks: "#102957", trim: "#ffdb23", numberColor: "#ffdb23" },
     awayKit: { shirt: "#ffdb23", shorts: "#102957", socks: "#ffdb23", trim: "#102957", numberColor: "#102957" },

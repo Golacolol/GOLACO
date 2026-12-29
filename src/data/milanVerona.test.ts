@@ -1,14 +1,18 @@
+import { groupedTeamOptionsHtml } from "../ui/MatchSetup";
 import { expect, it } from "vitest";
 import { GameDatabase } from "../core/Database";
 import { SaveManager } from "../core/SaveManager";
 import { buildMenuTeamOptions, oppositionRollOptions } from "../ui/menuTeamSelect";
 
-it("offers Milan 96/97 against current Verona at San Siro without adding league dates", async () => {
+it("offers Milan 96/97 against Classic Verona 26/27 at San Siro without adding league dates", async () => {
   const db = await GameDatabase.load(new SaveManager());
   const home = "classic_milan_1996_97", away = "hellas_verona_current";
   const menu = buildMenuTeamOptions([...db.teams.values()]);
   expect(menu.find(o => o.id === home)).toMatchObject({ group: "CLASSIC", label: "AC Milan", eraLabel: "96/97" });
-  expect(oppositionRollOptions(menu, home).find(o => o.id === away)).toMatchObject({ group: "OTHER_CLUBS" });
+  expect(oppositionRollOptions(menu, home).find(o => o.id === away)).toMatchObject({ group: "CLASSIC", eraLabel:"26/27" });
+  const setup=groupedTeamOptionsHtml([db.getTeam(away)],away);
+  expect(setup).toContain("CLASSIC TEAMS");
+  expect(setup).not.toContain("Other Clubs");
   expect(db.friendlyVs(home, away)).toMatchObject({ homeTeamId: home, awayTeamId: away, venueId: "san_siro" });
   expect(db.friendlyVs(away, home).venueId).toBe("marcantonio_bentegodi");
   expect(db.fixtures.some(f => [f.homeTeamId, f.awayTeamId].includes(away))).toBe(false);
