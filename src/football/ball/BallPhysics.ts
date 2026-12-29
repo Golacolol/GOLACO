@@ -139,11 +139,11 @@ export function kickBall(
 
 /** Shape a kick around its intended line. Use the same drag, lift and
  * spin decay as live play to aim outside the target before curling back. */
-export function shapeFlight(ball: BallMotion, spin: number, distance: number) {
+export function shapeFlight(ball: BallMotion, spin: number, distance: number, spinLimit=1.25) {
   if (distance<7 || ball.vy<1.1 || Math.abs(spin)<.02) return;
   const speed = Math.hypot(ball.vx,ball.vz);
   if (speed<5) return;
-  ball.spinY = clamp(spin,-1.25,1.25);
+  ball.spinY = clamp(spin,-spinLimit,spinLimit);
   const flight = motionCopy(ball);
   for (let i=0;i<100;i++) {
     stepBall(flight,1/60);

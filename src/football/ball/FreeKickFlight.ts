@@ -2,6 +2,24 @@ import { clamp } from "../../core/math";
 import { BALL_RADIUS } from "../constants";
 import { stepBall } from "./BallPhysics";
 
+export const FREE_KICK_SPIN_LIMIT=2.25;
+
+/** From wide, wrap around the wall on the ball side. From central
+ * positions start outside the intended post. A sliced release peels away. */
+export function freeKickSpin(dir:number, originZ:number, aimZ:number, technique:number,
+  foot:number, shaped:boolean, sliced:boolean, distance:number) {
+  const side=Math.abs(originZ)>5 ? Math.sign(originZ) : Math.sign(aimZ);
+  const normal=.55+.66*technique;
+  if (sliced) return (Math.sign(aimZ) || foot)*dir*normal;
+  if (!side || (Math.abs(aimZ)<.25 && Math.abs(originZ)<=5)) return foot*normal;
+  // Long flights already have more time to bend. Keep the same live
+  // acceleration ceiling but sustain the spin into the last few metres.
+  const reach=clamp((32-distance)/7,0,1);
+  const width=clamp((Math.max(Math.abs(aimZ),Math.abs(originZ)*.55)-.8)/1.65,0,1);
+  const extra=shaped ? 1.2*technique*reach*width : 0;
+  return -side*dir*Math.min(FREE_KICK_SPIN_LIMIT,normal+extra);
+}
+
 /** Solve once at contact. Use the same drag and decaying spin as a live
  * ball. Stop at first bounce so a low drive cannot become a second lob.
  * Neither wind, aftertouch nor collisions are corrected during play. */

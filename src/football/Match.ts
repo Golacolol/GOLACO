@@ -1,4 +1,4 @@
-import { freeKickFlight } from "./ball/FreeKickFlight";
+import { freeKickFlight, freeKickSpin, FREE_KICK_SPIN_LIMIT } from "./ball/FreeKickFlight";
 import { preferredTaker } from "../data/setPieceTakers";
 import { CoopPair } from "./controls/CoopPair";
 import { opposite, type LocalOptions } from "./controls/LocalPlayers";
@@ -7875,7 +7875,6 @@ export class Match {
     const aim = ai
       ? aimOnGoal(corner*(.58+.18*setTech+.18*Math.random()), .32+Math.random()*.45, false)
       : aimOnGoal(intent.aimX, intent.aimY, this.invertShotY);
-    const curl = ai ? 0 : intent.aimX * (2.4 - setTech * 1.1);
     const result = computeShot({
       distance: taker.distTo(goalX, 0),
       pressure: 0.08,
@@ -7907,10 +7906,6 @@ export class Match {
     const dist = Math.hypot(dx, dz) || 1;
     const power = (creative && release ? Math.min(creative.speed,release.speed) : release?.speed ??
       (18.5 + hold01 * 9 + stat01(taker.attrs.shotPower) * 3.5 + setTech * 2)) * this.tuning.shotPowerMultiplier;
-    // Start outside the chosen post and curl back towards the aim point.
-    const bend = ai ? -corner*taker.attackSign :
-      Math.abs(curl)>.12 ? -Math.sign(curl)*taker.attackSign : this.spinSign(taker);
-    const spin=bend*(.55+.66*setTech);
     // A high, well struck free kick trades pace for clearance and dip.
     // Taps, deliberate chips and mistimed releases keep their own limits.
     const shaped=clean && !creative && dist>=15 && dist<=35 && (!release || release.effort>=.75);
@@ -7919,12 +7914,14 @@ export class Match {
     const driven=release?.kind==="clean" && !creative && aim.y<.55;
     const maxLift=!release ? 15 : release.kind==="high" ? 18 : creative ? 12 :
       driven ? .5+2*release.effort : .5+14*release.effort**2;
+    const spin=freeKickSpin(taker.attackSign,this.ball.z,release?.kind==="wide" ? targetZ : aim.x,
+      setTech,this.spinSign(taker),shaped && !driven && aim.y>1,release?.kind==="wide",dist);
     const flight=freeKickFlight(dist,speed,Math.max(.12,targetY),spin,setTech,maxLift);
     const lift=creative?.lift ?? flight.lift;
     this.ball.y=.28;
     kickBall(this.ball,(dx/dist)*speed,(dz/dist)*speed,lift,
       creative?.lift != null ? undefined : {backspin:flight.topspin});
-    shapeFlight(this.ball,spin,dist);
+    shapeFlight(this.ball,spin,dist,FREE_KICK_SPIN_LIMIT);
     this.shotTarget = null;
     this.shootCharge = 0;
     this.stats.shots += 1;
