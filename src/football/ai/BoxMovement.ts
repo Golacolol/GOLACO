@@ -1,3 +1,4 @@
+import { passingLaneQuality } from "./PassingLane";
 import { clamp, stat01 } from "../../core/math";
 import type { Player } from "../players/Player";
 import { HALF_LENGTH } from "../constants";
@@ -264,7 +265,10 @@ function wavePocket(carrier:Player, options:Player[], team:Player[], rivals:Play
       for(const o of rivals) if(!o.sentOff)
         space=Math.min(space,Math.hypot(x-o.x-o.vx*.45,z-o.z-o.vz*.45));
       if(space<1.8) continue;
-      const score=space+read-.25*distance-.12*Math.abs(z);
+      // A defender can screen a free pocket while recovering towards goal.
+      // Keep the run available for a lofted delivery if every lane is covered.
+      const lane=passingLaneQuality(carrier,x,z,rivals,.45);
+      const score=space+read-.25*distance-.12*Math.abs(z)-(1-lane)*1.5*read;
       if(score>best) { best=score; choice={runner:q,x,z}; }
     }
   }

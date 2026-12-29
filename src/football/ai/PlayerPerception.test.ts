@@ -1591,3 +1591,18 @@ it.each(["home","away"] as const)("waits for a settled forward-facing %s carrier
   expect(scan([marker])).toBeUndefined();
   expect(scan([])).toBe("channel");
 });
+
+it.each(["home","away"] as const)("shows for a %s cutback on the open side of a recovering defender",side=>{
+  const d=side==="home"?1:-1;
+  const wing=player("wing",47*d,5*d,90,"RW",side);
+  const mid=player("eight",34*d,0,86,"CM",side);
+  const cb=player("cover",42.5*d,d,80,"CB",side==="home"?"away":"home");
+  cb.vx=5*d;
+  const wave=secondWave(wing,[mid],[wing,mid],[cb],48)!;
+  expect(wave.runner).toBe(mid);
+  expect(passingLaneQuality(wing,wave.x,-3*d,[cb],.45)).toBeLessThan(.1);
+  expect(passingLaneQuality(wing,wave.x,wave.z,[cb],.45)).toBeGreaterThan(.8);
+  expect(wave.z*d).toBe(3);
+  cb.sentOff=true;
+  expect(secondWave(wing,[mid],[wing,mid],[cb],48)?.z).toBe(0);
+});
