@@ -386,7 +386,13 @@ export class Stadium {
         g.add(roof);
         const fascia = new THREE.Mesh(new THREE.BoxGeometry(w * 0.42, 1.05, 0.22), fasciaMat);
         fascia.position.set(0, rows * rowRise + 5.2 + extra, -0.55);
-        if (record.id !== "home_park") {
+        if (record.id === "home_park") {
+          // The nameboard sits on the front truss and must follow roof cutaways.
+          const sign = standSign(homeStandNames[side], mayflower ? 35 : 26);
+          sign.position.set(0, -sign.geometry.parameters.height / 2, (mayflower ? 2.7 : -2.62) - roof.position.z);
+          roof.add(sign);
+          this.signs.push(sign);
+        } else {
           g.add(fascia);
           const ground=grounds[record.id];
           const endNames=ground?.ends ?? namedEnds[record.id];
@@ -440,13 +446,9 @@ export class Stadium {
       const green = new THREE.MeshStandardMaterial({color:ARGYLE_GREEN});
       const canopy = new THREE.MeshStandardMaterial({color:0xb5bdb9, roughness:.62});
       const stand = (side: StandSide, width: number, x: number, z: number, rot: number) => {
-        const name=homeStandNames[side], {rows,roof}=homeStands[side];
+        const name=homeStandNames[side], {rows}=homeStands[side];
         const group = terracedStand(width,rows,x,z,rot,green,{roofMetal:canopy,cladding:dark});
         group.name = name;
-        const sign = standSign(name,side === "south" ? 35 : 26);
-        this.signs.push(sign);
-        sign.position.set(0, roof-1,side === "south" ? 2.7 : -2.62);
-        group.add(sign);
         this.cuts.push({object:group,sides:[side]});
         return group;
       };

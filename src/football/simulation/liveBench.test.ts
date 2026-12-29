@@ -5275,6 +5275,16 @@ describe("watching a live fixture", () => {
     try {
       const stadium = match.stadium;
       const names = ["LYNDHURST ROAD STAND","DEVONPORT END","BARN PARK END","MAYFLOWER GRANDSTAND"];
+      for (const open of [false, true, false]) {
+        stadium.syncRoofVisibility(new THREE.Vector3(0, 50, 0), true, open);
+        for (const name of names) {
+          const stand = stadium.group.getObjectByName(name)!;
+          const roof = stand.getObjectByName("standRoof")!;
+          const sign = roof.getObjectByName(name)!;
+          expect(sign.parent).toBe(roof);
+          expect(roof.visible).toBe(!open);
+        }
+      }
       for (const [x,z,hidden] of [[0,60,[3]],[0,-55,[0]],[-72,0,[1]],[75,0,[2]],[70,-52,[0,2]],[0,0,[]]] as const) {
         stadium.syncRoofVisibility(new THREE.Vector3(x,9,z));
         const camera = new THREE.Vector3(x,9,z);
