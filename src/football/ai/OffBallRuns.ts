@@ -183,7 +183,7 @@ export function coordinateRuns(us:Player[], them:Player[], carrier:Player|null, 
   if (!carrier || carrier.isGK || active || (carrier.runScan-=dt)>0) return;
   carrier.runScan=.44-.24*(.6*carrier.attrs.vision+.4*(carrier.attrs.reactions??carrier.attrs.composure))/100;
   const dir=carrier.attackSign, depth=carrier.x*dir;
-  if (depth < -HALF_LENGTH/3 || depth>34 || line<depth+5) return;
+  if (depth < -HALF_LENGTH+30 || depth>34 || line<depth+5) return;
   const ready = (p:Player)=>p!==carrier && !p.supportRun && !p.sentOff && !p.celebrating && !p.sliding && !p.prone && !p.getUpTimer &&
     p.slideRecoverTimer<=0 && p.stumble<=0 && !skipped.has(p.id) && !p.followPass && p.giveAndGoTimer<=.3 &&
     p.energy.value>.3 && p.x*dir<=line+.2;
@@ -196,6 +196,14 @@ export function coordinateRuns(us:Player[], them:Player[], carrier:Player|null, 
     const delay=kind==="check" ? 0 : (.24*(1-read)+.15*turn+.32*carrier.firstTouchTimer);
     p.supportRun={carrierId:carrier.id,kind,x:tx,z,remaining:1.9,delay};
   };
+  // In early build-up keep the full-back available behind the ball.
+  // Only the advanced players should stretch the opposition at this depth.
+  if (depth < -12) {
+    const open=carrier.firstTouchTimer<=0 && Math.sin(carrier.facing)*dir>.35 &&
+      !them.some(p=>!p.sentOff && !p.prone && p.distTo(carrier.x,carrier.z)<3);
+    if (open) findChannel(us,them,carrier,ready,maxDepth);
+    return;
+  }
   if (Math.abs(carrier.z)>=15) {
     const side=Math.sign(carrier.z);
     const x=dir*Math.min(maxDepth,depth+14);
@@ -215,9 +223,6 @@ export function coordinateRuns(us:Player[], them:Player[], carrier:Player|null, 
         if (score>best) { best=score; runner=p; lane=z; }
       }
     }
-    // When the full-back stays home, give the winger a diagonal option
-    // through the inside channel instead of leaving only the return pass.
-    if (!runner && depth<20) return findChannel(us,them,carrier,ready,maxDepth);
     if (runner) setRun(runner,Math.abs(lane)>Math.abs(carrier.z)?"overlap":"underlap",x,lane);
     return;
   }

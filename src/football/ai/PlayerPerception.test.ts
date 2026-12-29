@@ -1569,3 +1569,25 @@ it("offers one short passing angle under pressure without cancelling a forward r
   coordinateRuns(team,[marker],null,new Set(),32,1/60);
   expect(mid.supportRun).toBeNull();
 });
+
+it.each(["home","away"] as const)("waits for a settled forward-facing %s carrier before an early channel run",side=>{
+  const dir=side==="home"?1:-1;
+  const carrier=player("carrier",-15*dir,0,84,"DM",side);
+  const runner=player("runner",-2*dir,4,86,"AM",side);
+  const marker=player("marker",-14*dir,0,70,"ST",side==="home"?"away":"home");
+  runner.facing=dir*Math.PI/2;
+  carrier.hasBall=true;
+  const scan=(opponents:Player[])=>{
+    carrier.runScan=0;
+    coordinateRuns([carrier,runner],opponents,carrier,new Set(),25,1/60);
+    return runner.supportRun?.kind;
+  };
+  carrier.facing=-dir*Math.PI/2;
+  expect(scan([])).toBeUndefined();
+  carrier.facing=dir*Math.PI/2;
+  carrier.firstTouchTimer=.12;
+  expect(scan([])).toBeUndefined();
+  carrier.firstTouchTimer=0;
+  expect(scan([marker])).toBeUndefined();
+  expect(scan([])).toBe("channel");
+});
