@@ -422,7 +422,9 @@ export function contactResistance(p: Player, nx: number, nz: number, duel=true):
   // can ride a shoulder. No extra resistance on an exposed touch.
   const away=receive && receive.exit ? clamp(-nx*receive.exit.x-nz*receive.exit.z,0,1) : 0;
   const brace=receive ? away*lateral*receive.brace*clamp(1-p.speed/6,0,1) : 0;
-  const recovery=1-(.32-.17*(p.balanceStep?.load??0))*p.stumbleWeight;
+  // A player caught mid-pivot is vulnerable from the unsupported side.
+  const pivot=receive && receive.planted && p.plant ? Math.max(0,-stance)*lateral : 0;
+  const recovery=(1-pivot*(.24-.12*balance))*(1-(.32-.17*(p.balanceStep?.load??0))*p.stumbleWeight);
   return base*size*(.84+.16*p.energy.value)*grounded*recovery*(1+challenge+.28*brace)*(1+.48*braceStrength(p,nx,nz));
 }
 
@@ -455,8 +457,11 @@ export function separatePlayers(players: Player[], live = false): void {
       const min = a.radius + b.radius - 0.08;
       if (d < min && !a.sentOff && !b.sentOff) {
         const push = min - d;
-        const nx = d > 0.001 ? dx / d : 1;
-        const nz = d > 0.001 ? dz / d : 0;
+        // At coincident centres use the incoming line of travel. A fixed
+        // pitch axis would shove both players sideways and depend on team order.
+        const relative = d > .001 ? 0 : Math.hypot(a.vx-b.vx,a.vz-b.vz);
+        const nx = d > .001 ? dx/d : relative>.01 ? (a.vx-b.vx)/relative : a.id<b.id ? 1 : -1;
+        const nz = d > .001 ? dz/d : relative>.01 ? (a.vz-b.vz)/relative : 0;
         // Keep loose-ball and teammate separation independent of shielding technique.
         const duel=live && a.side!==b.side && (a.hasBall || b.hasBall) && !a.isGK && !b.isGK &&
           !a.sliding && !b.sliding && !a.prone && !b.prone && !a.getUpTimer && !b.getUpTimer && !a.slideRecoverTimer && !b.slideRecoverTimer && a.y<.12 && b.y<.12;

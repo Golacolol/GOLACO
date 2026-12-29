@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { PlayerAttributes } from "../../data/schema";
 import { computePassError } from "../ball/PassModel";
 import { guideFirstTouch, receivingStep } from "./Footwork";
-import { movePlayer, turnRateFromAttrs } from "./PlayerMovement";
+import { contactResistance, movePlayer, turnRateFromAttrs } from "./PlayerMovement";
 import { closeDownTarget, reactions01 } from "../ai/DefensiveAI";
 import { Player } from "./Player";
 import { resolveAttributes, deriveOverall } from "./PlayerStats";
@@ -217,6 +217,33 @@ describe("directional first touch",()=>{
     p.firstTouchTimer=step.duration;
     return {p,step,input,exit:guideFirstTouch(p,step,1/60,input)};
   }
+  it.each([-1,1])("loads the free boot once and cushions a standing turn to side %i",side=>{
+    const {p,step,input,exit}=trap(85,side,0);
+    const reach=exit.lead;
+    p.hasBall=true;
+    p.receiveStep=step;
+    const move=()=>movePlayer(p,1/60,side,0,false,false,{hasBall:true});
+    move();
+    const plant=p.plant!;
+    expect(plant.foot).toBe(-step.foot);
+    expect(guideFirstTouch(p,step,1/60,input).lead).toBeLessThan(reach);
+    expect(contactResistance(p,-side,0,true)).toBeGreaterThan(contactResistance(p,side,0,true));
+    for(let i=0;i<12;i++){
+      p.firstTouchTimer-=1/60;
+      move();
+      if(p.plant) expect(p.plant).toBe(plant);
+    }
+    expect(p.plant).toBeUndefined();
+    expect(p.vx*side).toBeGreaterThan(1);
+  });
+  it.each([-1,1])("cushions away from pressure on side %i unless the user steers",side=>{
+    const {p,input}=trap(85);
+    const step={...receivingStep(p,{x:p.x,z:p.z+.3,vx:0,vz:-14},.8,null,undefined,side),duration:.25};
+    const neutral=guideFirstTouch(p,{...step},1/60,{...input,moveZ:0});
+    const chosen=guideFirstTouch(p,{...step},1/60,{...input,moveZ:0,moveX:side});
+    expect(neutral.x*side).toBeLessThan(-.1);
+    expect(chosen.x*side).toBeGreaterThan(.8);
+  });
   it("distinguishes close control, feathering, full stick and sprint",()=>{
     const full=trap().exit.lead;
     const feather=trap(78,0,.35).exit.lead;

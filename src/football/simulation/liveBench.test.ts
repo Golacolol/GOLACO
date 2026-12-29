@@ -3532,6 +3532,32 @@ describe("watching a live fixture", () => {
     } finally { m.dispose(); }
   });
 
+  it("holds a practice free kick in place until release and uses the live dead-ball strike",async()=>{
+    const m=await watchFixture();
+    try {
+      m.autoplay=false;
+      const x=HALF_LENGTH-22;
+      m.setupSpotKick(x,0);
+      m["restartElapsed"]=12;
+      m.update(1/60,Object.assign(new InputIntent(),{moveZ:1}));
+      expect(m.state).toBe(FootballState.FREE_KICK);
+      expect(m.ball.x).toBeCloseTo(x);
+      const aim={aimX:.8,aimY:.8,shootHold:.56};
+      m.update(1/60,Object.assign(new InputIntent(),aim,{shootHeld:true}));
+      expect(m["shotMarker"].visible).toBe(true);
+      expect(m.stats.shots).toBe(0);
+      m.update(1/60,Object.assign(new InputIntent(),aim,{shoot:true}));
+      expect(m.state).toBe(FootballState.PLAYING);
+      expect(m.stats.shots).toBe(1);
+      expect(m["shotKind"]).toBe("setpiece");
+      expect(m.ball.spinX).toBeLessThan(0);
+      expect(m.ball.vx).toBeGreaterThan(15);
+      const velocity=[m.ball.vx,m.ball.vy,m.ball.vz];
+      for(let i=0;i<10;i++) m["applyAftertouchWindow"](Object.assign(new InputIntent(),aim),1/60);
+      expect([m.ball.vx,m.ball.vy,m.ball.vz]).toEqual(velocity);
+    } finally {m.dispose();}
+  });
+
   it.each(["home","away"] as const)("waits for a close direct restart and shoots for %s",async side=>{
     const m=await watchFixture();
     try {

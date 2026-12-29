@@ -1606,3 +1606,19 @@ it.each(["home","away"] as const)("shows for a %s cutback on the open side of a 
   cb.sentOff=true;
   expect(secondWave(wing,[mid],[wing,mid],[cb],48)?.z).toBe(0);
 });
+
+it.each([-1,1])("bends a marked channel run once without resetting its clock, side %i",side=>{
+  const owner=player("owner",0,0), runner=player("nine",10,side*6,88,"ST");
+  const defender=player("cover",20,side*6,80,"CB","away");
+  runner.supportRun={kind:"channel",carrierId:owner.id,x:20,z:side*6,remaining:1.4,scanIn:.3};
+  const run=runner.supportRun;
+  coordinateRuns([owner,runner],[defender],owner,new Set(),26,.05);
+  expect(runner.supportRun).toBe(run);
+  expect(run.adjusted).toBe(true);
+  expect(Math.abs(run.z-side*6)).toBeGreaterThan(2);
+  expect(run.remaining).toBeCloseTo(1.35);
+  defender.z=run.z;
+  owner.runScan=1;
+  coordinateRuns([owner,runner],[defender],owner,new Set(),26,.05);
+  expect(runner.supportRun).toBeNull();
+});

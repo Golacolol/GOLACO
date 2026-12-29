@@ -1,3 +1,4 @@
+import { freeKickFlight } from "./ball/FreeKickFlight";
 import { preferredTaker } from "../data/setPieceTakers";
 import { CoopPair } from "./controls/CoopPair";
 import { opposite, type LocalOptions } from "./controls/LocalPlayers";
@@ -1460,8 +1461,8 @@ export class Match {
     }
     this.cameraToastT = Math.max(0, this.cameraToastT - dt);
 
-    // Practice spot free kicks reuse FREE_KICK state but stay in open play, not restart flow.
-    if (isRestartState(this.state) && this.practice !== "spot") {
+    // Practise the same placement, aim and strike used in a match.
+    if (isRestartState(this.state) && (this.practice !== "spot" || this.state===FootballState.FREE_KICK)) {
       this.stepRestart(dt, intent);
       if (this.state===FootballState.CORNER || this.state===FootballState.FREE_KICK) {
         const players=this.allPlayers();
@@ -2191,6 +2192,9 @@ export class Match {
       const manual = !this.autoplay && this.controlled === this.possessing;
       const carrier = this.possessing;
       const step = carrier.receiveStep;
+      // Pressure can switch shoulders while the receiver opens up.
+      // Keep the original contact boot and let the exit respond progressively.
+      if (step) step.marker=receivingPressure(carrier,this.opponentsOf(carrier));
       const plan = carrier.reception;
       const steer = manual && Math.hypot(intent.moveX,intent.moveZ) > .2;
       const soft = stepDribble(this.ball, carrier, {
@@ -7414,7 +7418,7 @@ export class Match {
       this.shootCharge = intent.shootHeld || intent.shoot ? clamp(intent.shootHold / SHOT_PEAK, 0, 1) : 0;
       this.updateShotMarker(intent);
     }
-    const release=userKick || (!windingUp && due && (close || this.restartElapsed >= 4.85));
+    const release=userKick || (this.practice!=="spot" && !windingUp && due && (close || this.restartElapsed >= 4.85));
     if (this.state===FootballState.THROW_IN && taker && (release || this.throwWindup)) {
       // Freeze the chosen input through the overhead motion. The ball remains
       // in the hands until both arms reach the forward release point.
@@ -7614,7 +7618,8 @@ export class Match {
         this.clearOwner();
         taker.kickSwingRight = taker.preferredFoot !== "L";
         taker.strike(.45,"shot",clamp(Math.hypot(this.ball.vx,this.ball.vz)/28,.2,1));
-        this.wallHold = .33;
+        // Keep the wall set until the ball reaches it, even on a dipped shot.
+        this.wallHold = clamp(10/Math.max(1,Math.hypot(this.ball.vx,this.ball.vz)),.3,.55);
         this.ball.lastTouchId = taker.id;
         this.ball.lastTouchSide = taker.side;
         this.assistCandidate = null;
@@ -7811,8 +7816,12 @@ export class Match {
     const hold01 = ai
       ? clamp(0.45 + setTech * 0.4 + Math.random() * 0.2, 0.35, 0.95)
       : clamp(intent.shootHold / SHOT_PEAK, 0, 1);
+    const keeperZ=this.opponentsOf(taker).find(p=>p.isGK)?.z ?? 0;
+    // Prefer the uncovered post. With a centred keeper, go around the
+    // near-post wall towards the far corner.
+    const corner=-Math.sign(Math.abs(keeperZ)>.45 ? keeperZ : this.ball.z || this.spinSign(taker));
     const aim = ai
-      ? aimOnGoal((Math.random() - 0.5) * (1.1 - setTech * 0.55), 0.15 + Math.random() * 0.35, false)
+      ? aimOnGoal(corner*(.58+.18*setTech+.18*Math.random()), .32+Math.random()*.45, false)
       : aimOnGoal(intent.aimX, intent.aimY, this.invertShotY);
     const curl = ai ? 0 : intent.aimX * (2.4 - setTech * 1.1);
     const result = computeShot({
@@ -7833,11 +7842,11 @@ export class Match {
     const release = ai ? null : timedStrike({
       charge:hold01, strength:taker.attrs.shotPower, technique:setTech*100,
       energy:taker.energy.value, alignment:1, pressure:.08, aimZ:aim.x, aimHeight:aim.y,
-      keeperZ:this.opponentsOf(taker).find(p=>p.isGK)?.z ?? 0,
+      keeperZ,
     });
     const clean = !release || release.kind === "clean";
     const creative = intent.creativeShot && release?.kind === "clean"
-      ? creativeFinish(hold01, taker.distTo(goalX,0), aim.x, this.opponentsOf(taker).find(p=>p.isGK)?.z ?? 0, taker.z)
+      ? creativeFinish(hold01, taker.distTo(goalX,0), aim.x, keeperZ, taker.z)
       : null;
     const targetZ = clean ? (creative?.z ?? aim.x) + result.dx : release.z;
     const targetY = (creative?.height ?? release?.height ?? aim.y) + (clean ? result.dy*(release?.effort ?? 1) : 0);
@@ -7846,16 +7855,24 @@ export class Match {
     const dist = Math.hypot(dx, dz) || 1;
     const power = (creative && release ? Math.min(creative.speed,release.speed) : release?.speed ??
       (18.5 + hold01 * 9 + stat01(taker.attrs.shotPower) * 3.5 + setTech * 2)) * this.tuning.shotPowerMultiplier;
-    const flightT = clamp(dist / Math.max(12, power * 0.7), 0.5, 1.45);
-    const aimH = clamp(targetY, 0.4, 2.35);
-    const t = clamp(Math.expm1(.014*dist)/(.014*power),.13,1.65);
-    const lift = creative?.lift ?? (release ? clamp((targetY-.28)/t + .5*BALL_GRAVITY*t,0,
-      release.kind === "high" ? 18 : creative ? 12 : .5+9*release.effort**2)
-      : clamp(aimH / flightT + 0.5 * BALL_GRAVITY * flightT * 0.68, 3.4, 9.5));
-    if (this.ball.y < 0.25) this.ball.y = 0.28;
-    kickBall(this.ball, (dx / dist) * power, (dz / dist) * power, lift);
-    const bend = !ai && Math.abs(curl)>.12 ? Math.sign(curl)*taker.attackSign : this.spinSign(taker);
-    shapeFlight(this.ball,bend*(.55+.66*setTech),dist);
+    // Start outside the chosen post and curl back towards the aim point.
+    const bend = ai ? -corner*taker.attackSign :
+      Math.abs(curl)>.12 ? -Math.sign(curl)*taker.attackSign : this.spinSign(taker);
+    const spin=bend*(.55+.66*setTech);
+    // A high, well struck free kick trades pace for clearance and dip.
+    // Taps, deliberate chips and mistimed releases keep their own limits.
+    const shaped=clean && !creative && dist>=15 && dist<=35 && (!release || release.effort>=.75);
+    const loft=shaped ? clamp((aim.y-1)/.8,0,1) : 0;
+    const speed=power-loft*Math.max(0,power-(dist*1.02+1.5))*.85;
+    const driven=release?.kind==="clean" && !creative && aim.y<.55;
+    const maxLift=!release ? 15 : release.kind==="high" ? 18 : creative ? 12 :
+      driven ? .5+2*release.effort : .5+14*release.effort**2;
+    const flight=freeKickFlight(dist,speed,Math.max(.12,targetY),spin,setTech,maxLift);
+    const lift=creative?.lift ?? flight.lift;
+    this.ball.y=.28;
+    kickBall(this.ball,(dx/dist)*speed,(dz/dist)*speed,lift,
+      creative?.lift != null ? undefined : {backspin:flight.topspin});
+    shapeFlight(this.ball,spin,dist);
     this.shotTarget = null;
     this.shootCharge = 0;
     this.stats.shots += 1;
@@ -7864,15 +7881,23 @@ export class Match {
     this.startShot(taker);
     const apexApprox = BALL_RADIUS + (lift * lift) / (2 * BALL_GRAVITY);
     this.incomingAerial = apexApprox >= 1.55;
-    this.aftertouch = openAftertouch({
-      kind: "shot",
-      dirX: dx / dist,
-      dirZ: dz / dist,
-      technique: (taker.attrs.setPieces ?? taker.attrs.finishing) * 0.55 + taker.attrs.shooting * 0.25 + taker.attrs.composure * 0.2,
-      strengthMul: this.tuning.aftertouchMultiplier * (ai ? 0.9 : 1.08),
-      aiSide: ai ? aiCurveSide(targetZ, this.ball.z, { dirX: dx / dist, dirZ: dz / dist }) : null,
-    });
-    this.events.emit("SHOT", { playerId: taker.id, power });
+    // Flight already includes curl and dip. Only a new manual input
+    // should bend it again. Store the stick before the away-camera flip.
+    this.clearAftertouch();
+    if (!ai) {
+      this.aftertouch = openAftertouch({
+        kind:"shot", dirX:dx/dist, dirZ:dz/dist,
+        technique:(taker.attrs.setPieces ?? taker.attrs.finishing)*.55+taker.attrs.shooting*.25+taker.attrs.composure*.2,
+        strengthMul:this.tuning.aftertouchMultiplier*1.08,
+      });
+      this.aftertouch.liftApplied=true;
+      this.aftertouch.rightStickOnly=intent.independentAim;
+      if (Math.hypot(intent.aimX,intent.aimY)>.15) {
+        const flip=!this.autoplay && taker.side===this.userSide && !this.quickFreeKick && taker.attackSign===-1;
+        this.aftertouch.releaseStick={x:flip ? -intent.aimX : intent.aimX,z:intent.aimY};
+      }
+    }
+    this.events.emit("SHOT", { playerId: taker.id, power:speed });
     this.stadium?.crowd.setReaction("HOME", "cheer", 0.42);
     this.stadium?.crowd.setReaction("AWAY", "cheer", 0.36);
   }
@@ -8285,6 +8310,11 @@ export class Match {
     this.spotResetT = 0;
     const placed = resolveSpotKick(x, z, this.userSide);
     this.spotKick = placed;
+    this.restartSpot=placed.kind==="FREE_KICK" ? {x:placed.ballX,z:placed.ballZ} : null;
+    this.restartElapsed=0;
+    this.indirectRestart=false;
+    this.restartPrep=null;
+    this.wallHold=0;
     this.clearOwner();
     const taker = this.controlled;
     const dir = placed.goalDir;

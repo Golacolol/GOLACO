@@ -1008,3 +1008,16 @@ describe("individual defensive signatures",()=>{
     expect(leaning.recovery).toBeGreaterThan(balanced.recovery);
   });
 });
+
+it("separates coincident opponents along the approach without reversing the outcome by squad order",()=>{
+  const resolve=(reverse:boolean)=>{
+    const a=make("a",0,0,"home"), b=make("b",0,0,"away");
+    a.vz=3; b.vz=-2;
+    separatePlayers(reverse?[b,a]:[a,b],true);
+    expect(a.z).toBeLessThan(0);
+    expect(b.z).toBeGreaterThan(0);
+    expect(a.vz-b.vz).toBeLessThan(1);
+    return [a.x,a.z,a.vz,b.x,b.z,b.vz];
+  };
+  expect(resolve(false)).toEqual(resolve(true));
+});

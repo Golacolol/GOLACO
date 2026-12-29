@@ -101,6 +101,7 @@ export class Player {
   receiveStep?: ReturnType<typeof import("./Footwork").receivingStep> & {
     duration: number;
     checkedSupport?: boolean;
+    planted?: boolean;
     exit?: { x:number; z:number; lead:number; side:number };
   };
   bodyRead?: import("../ball/BodyControl").BodyRead & { since: number };

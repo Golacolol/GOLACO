@@ -169,12 +169,15 @@ export function coordinateRuns(us:Player[], them:Player[], carrier:Player|null, 
     run.delay=(run.delay ?? 0)-wait;
     run.remaining-=dt-wait;
     if (!carrier || run.carrierId!==carrier.id || p.sentOff || p.sliding || p.prone || p.getUpTimer || skipped.has(p.id) ||
-        p.slideRecoverTimer>0 || p.stumble>0 || run.remaining<=0 ||
-        them.some(o=>!o.sentOff && o.distTo(run.x,run.z)<1.5)) {
+        p.slideRecoverTimer>0 || p.stumble>0 || run.remaining<=0) {
       p.supportRun=null;
     } else {
+      // Give a runner one chance to bend away before abandoning a lane.
+      const originalZ=run.z;
+      const occupied=them.some(o=>!o.sentOff && o.distTo(run.x,run.z)<1.5);
+      if (occupied) run.scanIn=0;
       rescan(p,run,carrier,us,them,dt);
-      if (run.kind==="channel" && blocked(p,run.x,run.z,them,Math.min(.8,run.remaining))) {
+      if ((occupied && run.z===originalZ) || (run.kind==="channel" && blocked(p,run.x,run.z,them,Math.min(.8,run.remaining)))) {
         p.supportRun=null;
       } else if (!run.outlet) active=true;
     }

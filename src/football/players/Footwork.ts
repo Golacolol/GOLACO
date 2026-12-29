@@ -26,6 +26,17 @@ export function plantStep(p: Player, dt: number, x: number, z: number, dot: numb
     return 1;
   }
   const speed = p.speed;
+  // On a standing reception the ball foot must stay free. Load the other
+  // boot once, before driving across the body, even with no incoming stride.
+  const trap=p.hasBall && p.firstTouchTimer>0 && p.receiveStep;
+  if (trap && !trap.planted && !p.plant && !p.jockeying && speed<1.6 &&
+      Math.hypot(x,z)>.2 && x*Math.sin(p.facing)+z*Math.cos(p.facing)<.35) {
+    const foot=-trap.foot;
+    const duration=.16-.05*trap.skill+.035*trap.strain+.06*clamp(1-grip,0,.5);
+    const fx=Math.sin(p.facing), fz=Math.cos(p.facing);
+    p.plant={foot,x:p.x+foot*.16*fz,z:p.z-foot*.16*fx,cut:x*fz-z*fx,duration,age:0,load:0};
+    trap.planted=true;
+  }
   if (defensive) {
     // A shuffle brakes on the outside boot, even while the chest faces play.
     const fx=Math.sin(p.facing), fz=Math.cos(p.facing);
@@ -105,7 +116,11 @@ export function receivingStep(p: Player, ball: {x:number; z:number; vx:number; v
   const side=lane && length>.2 ? (lane.x*fz-lane.z*fx)/length : 0;
   const support=p.plant ?? p.stride.support;
   const loaded=support && support.load>.45 ? support.foot : 0;
+  // For a central reversal, roll off the inside of the near boot and
+  // leave the far boot planted to resist the incoming shoulder.
+  const reversal=lane && length>.2 && (lane.x*fx+lane.z*fz)/length<-.65;
   const choice=Math.abs(side)>.35 ? -Math.sign(side) :
+    reversal && Math.abs(marker)>.2 ? Math.sign(marker) :
     Math.abs(marker)>.3 ? -Math.sign(marker) : preferred;
   // A wide ball fixes the contact boot. Only change feet within the stance.
   const foot=dropFoot ?? (Math.abs(across)>.12 ? Math.sign(across) : loaded ? -loaded : choice);
@@ -146,8 +161,11 @@ export function guideFirstTouch(p:Player, step:NonNullable<Player["receiveStep"]
   const strength=input ? Math.min(1,Math.hypot(input.moveX,input.moveZ)) : 0;
   const steering=input && strength>.2;
   const run=p.speed>1 && (!plan || step.stride>.35 || input);
+  // With no stick input, let a skilled receiver cushion a driven ball
+  // away from the marker. Explicit steering always owns the exit.
+  const give=input && !steering ? step.marker*step.cushion*(1-step.stride)*.65 : 0;
   const lane=steering ? {x:input.moveX,z:input.moveZ} : run ? {x:p.vx,z:p.vz}
-    : (!input && plan) || {x:fx,z:fz};
+    : (!input && plan) || {x:fx-give*fz,z:fz+give*fx};
   const length=Math.max(.001,Math.hypot(lane.x,lane.z));
   const across=(lane.x*fz-lane.z*fx)/length;
   const forward=(lane.x*fx+lane.z*fz)/length;
@@ -164,7 +182,9 @@ export function guideFirstTouch(p:Player, step:NonNullable<Player["receiveStep"]
   // A marker on the exit shoulder shortens the touch without reversing
   // the user's choice. A sprint into clear grass retains its full reach.
   const crowded=Math.max(0,step.marker*Math.sin(turn));
-  const distance=clamp(lead*(1-.22*Math.max(0,-forward))*(1-.24*crowded),.29,1.5);
+  // Cushion the ball through the weight transfer, then let it run out.
+  const load=step.planted && p.plant?.foot===-step.foot ? p.plant.load : 0;
+  const distance=clamp(lead*(1-.18*load*step.skill)*(1-.22*Math.max(0,-forward))*(1-.24*crowded),.29,1.5);
   const exit=step.exit ??= {x,z,lead:distance,side:Math.sin(turn)};
   const remaining=clamp(p.firstTouchTimer/Math.max(.001,step.duration),0,1);
   const response=1-Math.exp(-dt*(7+19*step.skill+5*step.opening)*remaining);
