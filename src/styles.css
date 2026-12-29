@@ -159,12 +159,23 @@ html, body, #app { margin: 0; height: 100%; overflow: hidden; background: #04110
   width: min(244px, calc(50vw - 14px));
   padding: 0 10px 6px;
   pointer-events: none;
-  transition: opacity .9s ease;
+  opacity: calc(1 - var(--sub-closed, 0));
 }
 .hud-sub-home { left: 8px; border-left: 5px solid var(--sub-strip); }
 .hud-sub-away { right: 8px; border-right: 5px solid var(--sub-strip); }
 .hud-sub[hidden] { display: none; }
-.hud-sub.fade-out { opacity: 0; }
+/* Reveal the leading kit stripe first, leaving a 12px centre gap even on phones.
+   Clip the trailing edge so names and portraits never stretch. */
+@media (prefers-reduced-motion: no-preference) {
+  .hud-sub-home {
+    transform: translateX(calc((50vw - 14px) * var(--sub-closed, 0)));
+    clip-path: inset(-32px calc(100% * var(--sub-closed, 0)) -32px -32px);
+  }
+  .hud-sub-away {
+    transform: translateX(calc((14px - 50vw) * var(--sub-closed, 0)));
+    clip-path: inset(-32px -32px -32px calc(100% * var(--sub-closed, 0)));
+  }
+}
 .hud-sub-row {
   display: grid;
   grid-template-columns: 34px minmax(0, 1fr);
@@ -197,7 +208,7 @@ html, body, #app { margin: 0; height: 100%; overflow: hidden; background: #04110
   .hud-sub .portrait { width: 26px; height: 26px; }
   .hud-sub-meta { font-size: 11px; }
 }
-@media (prefers-reduced-motion: reduce) { .hud-sub { transition: none; } }
+
 .hud-card {
   container-type: inline-size;
   position: relative;

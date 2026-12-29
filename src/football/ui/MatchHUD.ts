@@ -10,7 +10,7 @@ import { topSpeedFromPace } from "../players/PlayerMovement";
 import { hudFocusPlayers } from "./HudFocus";
 import type { KeyBindings } from "../controls/KeyBindings";
 import { HUD_CARD_RAISE_MS, hudSheetFading, hudSheetShowing } from "./HudCardRaise";
-import { subAnnounceFading, type SubAnnouncement } from "../Substitution";
+import { SUB_ANNOUNCE_SECONDS, SUB_ANNOUNCE_FADE_SECONDS, subAnnounceFading, type SubAnnouncement } from "../Substitution";
 import { applyPlayerCardFlip, nextPlayerCardFlipY, playerCardFlipSideFromClientX, sportsCardHtml } from "../../ui/playerCardShared";
 
 type PlayerDisplay = Pick<Match,"home"|"away"|"possessing"|"autoplay"|"userSide"|
@@ -307,7 +307,17 @@ export class MatchHUD {
       return;
     }
     el.hidden = false;
-    el.classList.toggle("fade-out", subAnnounceFading(ann.age));
+    // Use the match clock so pausing and consecutive subs preserve the drawer position.
+    const closing = subAnnounceFading(ann.age);
+    const remaining = closing ? (SUB_ANNOUNCE_SECONDS - ann.age) / SUB_ANNOUNCE_FADE_SECONDS : ann.age / .65;
+    const open = Math.max(0, Math.min(1, remaining));
+    el.classList.toggle("fade-out", closing);
+    if (open < 1) {
+      const closed = 1 - open * open * (3 - 2 * open);
+      el.style.setProperty("--sub-closed", String(closed));
+    } else if (el.style.getPropertyValue("--sub-closed")) {
+      el.style.removeProperty("--sub-closed");
+    }
     const current = this.subCards.get(el);
     if (current?.announcement === ann && current.images === playerImagesFor(teamId)) return;
     this.subCards.set(el, { announcement: ann, images: playerImagesFor(teamId) });
