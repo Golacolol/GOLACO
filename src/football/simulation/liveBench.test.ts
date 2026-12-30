@@ -4134,7 +4134,8 @@ describe("watching a live fixture", () => {
 
   it.each([["home",60,true],["away",30,true],["home",30,false],["away",60,false]] as const)(
     "reads the full-back in %s wing play at %i Hz (outside %s)",async(side,hz,outside)=>withSeededMathRandom(42,async()=>{
-    const m=await watchFixture();
+    // Mesh UUIDs consume random values. Keep fixture setup independent of the wing duel.
+    const m=await withSeededMathRandom(10042,()=>watchFixture());
     try {
       m.startPlay();
       m.state=FootballState.AUTOPLAY;
