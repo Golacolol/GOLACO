@@ -317,6 +317,7 @@ export class Match {
   kickOffTime: string;
   practice: "none" | "spot" = "none";
   spotKick: SpotKickPlacement | null = null;
+  practiceResult = "";
   readonly startedInSimulation: boolean;
   autoplay: boolean;
   shotTarget: { x: number; y: number } | null = null;
@@ -488,6 +489,7 @@ export class Match {
     this.attempt=undefined;
     if(!attempt || this.time-this.shotStartedAt>4) return;
     const {shooter,penalty,alternative}=attempt;
+    if(this.practice==="spot") this.practiceResult=saved ? "Saved" : "Off target";
     react(shooter,penalty ? "penalty" : saved ? "saved" : "wide",this.ball.z);
     if(alternative && deadBall) react(alternative,"ignored",shooter.z);
   }
@@ -8065,6 +8067,7 @@ export class Match {
     if (this.practice === "spot") {
       this.clearOwner();
       this.spotGoal = true;
+      this.practiceResult="Goal";
       this.spotResetT = 1.35;
       this.state = this.autoplay ? FootballState.AUTOPLAY : FootballState.PLAYING;
       return;
@@ -8110,7 +8113,11 @@ export class Match {
 
   private advanceGoalBall(dt: number): void {
     if (this.celebrationLeader?.celebrationKind === "retrieve" && this.celebrationLeader.celebrationPoseTime > 0) return;
-    stepScoredBall(this.ball, dt, hit=>this.stadium?.hitNet(hit));
+    stepScoredBall(this.ball,dt,hit=>{
+      this.stadium?.hitNet(hit);
+      if(this.practice==="spot" && this.practiceResult==="Goal")
+        this.practiceResult=hit.panel==="roof" ? "Goal · Roof" : hit.panel==="side" ? "Goal · Side net" : "Goal · Back net";
+    });
   }
 
   private gatherCelebrationPack(scorer: Player): void {
@@ -8419,7 +8426,19 @@ export class Match {
     this.clock.running = false;
     this.spotGoal = false;
     this.spotResetT = 0;
-    for(const p of this.allPlayers()) p.shotReaction=undefined;
+    // A retry can interrupt the strike, flight, save or get-up animation.
+    this.releaseManualControl();
+    this.releaseDelivery();
+    this.clearOffsidePhase();
+    for(const p of this.allPlayers()){
+      p.shotReaction=undefined;
+      p.kickTimer=p.kickDuration=p.windUp=p.ballControlLockout=0;
+      if(!p.isGK) continue;
+      p.diveTimer=p.getUpTimer=p.keeperReset=p.keeperReadTime=p.keeperLoad=p.y=0;
+      p.keeperSpread=p.keeperSet=p.keeperAlert=p.recoveryLean=0;
+      p.shotStance=p.claimJump=p.keeperPreparation=p.kneeLaunch=p.keeperCarry=undefined;
+      p.smothering=false;
+    }
     const placed = resolveSpotKick(x, z, this.userSide);
     this.spotKick = placed;
     this.restartSpot=placed.kind==="FREE_KICK" ? {x:placed.ballX,z:placed.ballZ} : null;
@@ -8458,6 +8477,13 @@ export class Match {
     this.takePossession(taker);
     taker.firstTouchTimer = 0;
     this.ballState = "owned";
+    this.snapshotPoses();
+  }
+
+  repeatSpotKick(): void {
+    const spot=this.spotKick;
+    if(spot) this.setupSpotKick(spot.ballX,spot.ballZ);
+    else this.resetSpotKick();
   }
 
   resetSpotKick(): void {
@@ -8561,8 +8587,7 @@ export class Match {
     if (this.spotResetT <= 0) return;
     this.spotResetT -= dt;
     if (this.spotResetT > 0) return;
-    const spot = this.spotKick ?? resolveSpotKick(defaultSpotKick(this.userSide).x, defaultSpotKick(this.userSide).z, this.userSide);
-    this.setupSpotKick(spot.ballX, spot.ballZ);
+    this.repeatSpotKick();
   }
 
   private teamOf(p: Player): Team {

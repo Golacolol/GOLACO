@@ -3670,6 +3670,40 @@ describe("watching a live fixture", () => {
     } finally {m.dispose();}
   });
 
+  it("retries the same free kick cleanly during a dive, then records first net contact",async()=>{
+    const m=await watchFixture();
+    try {
+      m.autoplay=false;
+      m.setupSpotKick(HALF_LENGTH-23,4);
+      const taker=m.possessing!, k=m.away.gk();
+      m["executeRestart"](Object.assign(new InputIntent(),{shoot:true,shootHold:.48}));
+      startDive(k,1,.5);
+      m.shootCharge=.4;
+      m.repeatSpotKick();
+      expect(m.ball.x).toBeCloseTo(HALF_LENGTH-23);
+      expect(m.ball.z).toBeCloseTo(4);
+      expect(m.possessing===taker).toBe(true);
+      expect(m.shootCharge).toBe(0);
+      expect(m["incomingShot"]).toBe(false);
+      expect(taker.kickTimer).toBe(0);
+      expect(k.keeperGrounded).toBe(false);
+      m["clearOwner"]();
+      Object.assign(m.ball,{x:HALF_LENGTH+.25,y:1,z:0,vx:28,vy:0,vz:0});
+      m["checkRestarts"]();
+      for(let i=0;i<12;i++) m["advanceGoalBall"](1/60);
+      expect(m.practiceResult).toBe("Goal · Back net");
+      m.repeatSpotKick();
+      const hud=new MatchHUD(document.createElement("div"));
+      hud["updateDom"](m,false,DEFAULT_SETTINGS);
+      expect(hud.root.querySelector("[data-spot-kind]")?.textContent).toContain("23.3 m");
+      expect(hud.root.querySelector("[data-spot-result]")?.textContent).toBe("Last · Goal · Back net");
+      expect(hud.root.querySelectorAll(".spot-hud button")).toHaveLength(5);
+      m.resetSpotKick();
+      expect(m.ball.x).toBe(22);
+      expect(m.ball.z).toBe(0);
+    } finally {m.dispose();}
+  });
+
   it("keeps the chosen practice taker after kick-off selection and a reset",async()=>{
     const m=await watchFixture();
     try {

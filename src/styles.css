@@ -5067,38 +5067,37 @@ table .portrait { width: 36px; height: 36px; margin: 0; }
 .spot-hud {
   position: absolute;
   left: 50%;
-  bottom: 136px;
+  bottom: min(136px, 18vh);
   transform: translateX(-50%);
   z-index: 5;
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  background: rgba(7, 20, 13, 0.88);
-  border: 1px solid rgba(197, 165, 114, 0.35);
-  border-radius: 99px;
-  padding: 8px 10px 8px 16px;
+  width: min(364px, calc(100% - 16px));
+  background: #07140df2;
+  border: 1px solid #c5a57270;
+  box-shadow: 0 5px 18px #0004;
+  border-radius: 14px;
+  padding: 9px;
   color: var(--paper);
   font-size: 12px;
-  letter-spacing: 0.06em;
   pointer-events: auto;
-  white-space: nowrap;
 }
 .spot-hud[hidden] { display: none !important; }
-.spot-hud [data-spot-kind] {
-  color: var(--gold);
-  font-weight: 800;
-  letter-spacing: 0.14em;
-}
+.spot-summary, .spot-actions { display: flex; align-items: center; gap: 5px; }
+.spot-summary { justify-content: space-between; flex-wrap: wrap; padding: 0 3px 7px; font-size: 11px; }
+.spot-hud [data-spot-kind] { color: var(--gold); font-weight: 800; letter-spacing: .06em; }
 .spot-hud button {
-  border: 1px solid var(--gold);
-  background: transparent;
+  flex: 1 1 auto;
+  min-height: 36px;
+  border: 1px solid #ffffff38;
+  background: #ffffff0b;
   color: var(--paper);
-  border-radius: 99px;
-  padding: 6px 12px;
+  border-radius: 8px;
+  padding: 4px;
   font: inherit;
-  letter-spacing: 0.08em;
   cursor: pointer;
 }
+.spot-hud button[data-act="spot-repeat"] { background: var(--gold); color: #07140d; font-weight: 800; }
+.spot-hud button:is(:hover, :focus-visible) { outline: 2px solid var(--paper); outline-offset: 1px; }
+@media (pointer: coarse) { .spot-hud button { min-height: 44px; } }
 
 /* Predictions panel */
 .pred-admin-btn {

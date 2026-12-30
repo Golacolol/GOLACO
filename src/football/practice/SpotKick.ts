@@ -29,3 +29,11 @@ export function resolveSpotKick(x: number, z: number, userSide: "home" | "away")
     goalDir: userSide === "home" ? 1 : -1,
   };
 }
+
+/** Both free kicks are 23 m from goal, mirrored in the taker's frame. */
+export function practicePosition(position:"left"|"right"|"penalty",side:"home"|"away"){
+  const dir=side==="home"?1:-1;
+  const lateral=position==="penalty"?0:position==="left"?-8:8;
+  const depth=position==="penalty"?PENALTY_SPOT:Math.sqrt(23**2-lateral**2);
+  return {x:dir*(HALF_LENGTH-depth),z:dir*lateral};
+}

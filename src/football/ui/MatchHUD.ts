@@ -1,3 +1,4 @@
+import { HALF_LENGTH } from "../constants";
 import type { MatchNotifications } from "../../core/SaveManager";
 import { SHOT_LIMIT, shotPercent } from "../controls/ShotCharge";
 import type { Match } from "../Match";
@@ -104,9 +105,17 @@ export class MatchHUD {
       </div>
       <div class="hud-shot" hidden>SHOT TARGET</div>
       <div class="spot-hud" hidden>
-        <span data-spot-kind>FREE KICK</span>
-        <span>Click the pitch to place the kick</span>
-        <button type="button" data-act="spot-reset">Reset spot</button>
+        <div class="spot-summary">
+          <span data-spot-kind>FREE KICK</span>
+          <span data-spot-result role="status">Tap the pitch to place the ball</span>
+        </div>
+        <div class="spot-actions" role="group" aria-label="Practise a kick">
+          <button type="button" data-act="spot-place" data-id="left" aria-label="Free kick from the left, 23 metres">Left</button>
+          <button type="button" data-act="spot-place" data-id="right" aria-label="Free kick from the right, 23 metres">Right</button>
+          <button type="button" data-act="spot-place" data-id="penalty">Penalty</button>
+          <button type="button" data-act="spot-reset" title="Return to the default spot">Reset</button>
+          <button type="button" data-act="spot-repeat" title="Repeat from this spot">Retry</button>
+        </div>
       </div>
     `;
     this.scoreEl = this.root.querySelector(".hud-score")!;
@@ -255,8 +264,17 @@ export class MatchHUD {
       this.shotEl.textContent = `SHOT  ·  ${shotPercent(match.shootCharge)}%  ·  ${cue}`;
     }
     this.spotEl.hidden = match.practice !== "spot";
-    const kind = this.spotEl.querySelector("[data-spot-kind]");
-    if (kind) kind.textContent = match.spotKick?.kind === "PENALTY" ? "PENALTY" : "FREE KICK";
+    if(!this.spotEl.hidden && match.spotKick){
+      const spot=match.spotKick;
+      const distance=Math.hypot(HALF_LENGTH*spot.goalDir-spot.ballX,spot.ballZ);
+      const label=spot.kind==="PENALTY" ? "PENALTY" : "FREE KICK";
+      const kind=this.spotEl.querySelector("[data-spot-kind]")!;
+      const result=this.spotEl.querySelector("[data-spot-result]")!;
+      const title=label+" · "+distance.toFixed(1)+" m";
+      const feedback=match.practiceResult ? "Last · "+match.practiceResult : "Tap the pitch to place the ball";
+      if(kind.textContent!==title) kind.textContent=title;
+      if(result.textContent!==feedback) result.textContent=feedback;
+    }
 
     this.updatePlayers(match);
     const subs = enabled && notifications.showSubNotifications ? match.subAnnouncements : [];

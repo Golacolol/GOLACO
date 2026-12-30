@@ -80,7 +80,7 @@ import {
 } from "../football/simulation/MatchSimulationLab";
 import type { EnglishLeague, FixtureRecord, KitChoice, PlayerRecord, TeamMembership } from "../data/schema";
 import { weatherChoicesAt, clampWeatherForTime, resolveEnvironment, matchLighting, type LightingChoice, type WeatherChoice } from "../football/environment/Environment";
-import { defaultSpotKick } from "../football/practice/SpotKick";
+import { defaultSpotKick, practicePosition } from "../football/practice/SpotKick";
 import { todayIso } from "../data/leagueSchedule";
 import { isEnglishLeagueCompetition, leagueForTeam } from "../football/league/Standings";
 import { applyUserMatchweek, cachedStrength, simulateDatesBefore } from "../football/league/Simulate";
@@ -363,8 +363,14 @@ export class Game {
       const id = btn.getAttribute("data-id");
       const mode = btn.getAttribute("data-mode");
       const clubId = btn.getAttribute("data-club-id");
-      if (act === "spot-reset") {
-        this.match?.resetSpotKick();
+      if (act==="spot-reset" || act==="spot-repeat" || act==="spot-place") {
+        if(this.appState!==AppState.MATCH || this.practice!=="spot" || !this.match) return;
+        if(act==="spot-reset") this.match.resetSpotKick();
+        else if(act==="spot-repeat") this.match.repeatSpotKick();
+        else if(id==="left" || id==="right" || id==="penalty"){
+          const spot=practicePosition(id,this.match.userSide);
+          this.match.setupSpotKick(spot.x,spot.z);
+        }
         return;
       }
       if (this.appState === AppState.MAIN_MENU && clubId) {
@@ -3031,7 +3037,7 @@ export class Game {
 
   private onPitchPointer = (e: PointerEvent): void => {
     if (this.appState !== AppState.MATCH || this.practice !== "spot" || !this.match) return;
-    if ((e.target as HTMLElement).closest("button")) return;
+    if ((e.target as HTMLElement).closest("button, .spot-hud")) return;
     const rect = this.canvas.getBoundingClientRect();
     const ndc = new THREE.Vector2(
       ((e.clientX - rect.left) / rect.width) * 2 - 1,
