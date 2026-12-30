@@ -1,3 +1,4 @@
+import { recoveryRun } from "./LooseBall";
 import { passingLaneQuality } from "./PassingLane";
 import { boxCover, boxMarkTarget, markBoxRunners, pickUpRuns } from "./DefensiveAI";
 import { buildUpShape, pressExit } from "./BuildUp";
@@ -1381,6 +1382,34 @@ describe.each([[1,1],[1,-1],[-1,1],[-1,-1]])("box defence at end %i flank %i",(d
     updateTeamAI([fb,...them],"away",ball,"home",1/60,new Set(),{autoClosers:false});
     expect(fb.trackedRunnerId).toBe(far.id);
     expect(fb.sprinting).toBe(true);
+  });
+
+  it("holds the goal-side shoulder as a midfielder checks away from goal",()=>{
+    const {dm,late,ball}=setup();
+    Object.assign(late,{vx:-6*dir});
+    Object.assign(dm,{x:37.5*dir,facing:dir*Math.PI/2});
+    const hold=boxMarkTarget(dm,late,ball,false);
+    expect((hold.x-late.x)*dir).toBeGreaterThan(.6);
+    expect(hold.z*side).toBeGreaterThan(0);
+    Object.assign(ball,{vx:-11*dir,vz:-14*side});
+    const screen=boxMarkTarget(dm,late,ball,true);
+    expect((screen.x-late.x)*dir).toBeGreaterThan(.25);
+    expect(screen.z*side).toBeGreaterThan(hold.z*side);
+  });
+
+  it.each([0,-10])("spots a brief interception window before first touch (vx %i)",vx=>{
+    const {cb,near,ball}=setup();
+    Object.assign(ball,{ownerId:null,x:43*dir,z:4.6*side,y:.11,vx:vx*dir,vz:-22*side});
+    Object.assign(near,{x:(43+vx*1.6/22)*dir,z:3*side});
+    // The ball passes the defender's shoulder about 30 ms after release.
+    Object.assign(cb,{x:(43+.03*vx+.55)*dir,z:(3.94+.55*vx/22)*side});
+    const read=()=>recoveryRun([cb],ball,new Set(),null,1,0,1,{receiver:near,wide:true,through:false});
+    const meet=read();
+    expect(meet?.player).toBe(cb);
+    expect(meet!.z*side).toBeLessThan(4.6);
+    expect(meet!.z*side).toBeGreaterThan(3.65);
+    cb.z=2*side;
+    expect(read()).toBeNull();
   });
 
   it("leaves the far-post marker goal-side when a cutback goes behind the runner",()=>{

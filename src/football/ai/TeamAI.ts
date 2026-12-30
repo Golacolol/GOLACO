@@ -1465,8 +1465,10 @@ export function updateTeamAI(
     // two metres behind a sprinting player as if it were a static spot.
     const matching=boxRun && onBall && onBall.vx*attackSign>4 &&
       (onBall.x-p.x)*attackSign>1.5 && (target.x-p.x)*attackSign>.75;
-    // Match a moving shoulder rather than braking four metres from
-    // a moving target. Use observed velocity so a feint can still work.
+    // Recover the last stride when a runner slows to wait for a cutback.
+    const recoveringGoalSide=boxMark && mark && p.runnerMotion && p.runnerMotion.vx*towardsGoal<2 &&
+      (mark.x-p.x)*towardsGoal>0 && dx*towardsGoal>0;
+    // Match a moving shoulder using observed velocity so a feint can still work.
     const chasingRun=boxMark && p.runnerMotion && boxMark.ready>.3 &&
       p.runnerMotion.vx*towardsGoal>3.5 && dx*towardsGoal>.8 && !wideFlight;
     const wantSprint =
@@ -1512,7 +1514,7 @@ export function updateTeamAI(
       accelMul: (moveEx.accelMul ?? 1) * (.32+.68*launch) * (fbLag > 8 ? 1.65 : fbOverlap ? 1.35 : 1),
       speedMul:
         (moveEx.speedMul ?? 1) * (opening ? .42 : gathering ? .7 : 1) *
-        (!p.hasBall && !closerIds.has(p.id) ? clamp(dist / (matching ? 1 : (chasingRun || boxRun) ? 2.5 : 4), 0.28, 1) : 1) *
+        (!p.hasBall && !closerIds.has(p.id) ? clamp(dist / (matching || recoveringGoalSide ? 1 : (chasingRun || boxRun) ? 2.5 : 4), 0.28, 1) : 1) *
         (fbCatch > 1
           ? fbCatch
           : fbOverlap

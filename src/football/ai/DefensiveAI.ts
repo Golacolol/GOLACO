@@ -703,8 +703,13 @@ export function boxMarkTarget(p:Player,q:Player,ball:Ball,released:boolean) {
   // Delay stepping across the runner until the flight can be met.
   // On a high cross keep the goal-side shoulder while the ball is overhead.
   const high=closing && ball.y>2.4 && (ball.vy>0 || ball.y+ball.vy*lead-.5*BALL_GRAVITY*lead*lead>2.4);
-  const step=high ? .2+.35*ready : closing ? .35+ready*1.05 : .22+.45*ready;
+  // The player who wins the race to the ball has a separate pursuit target.
+  // Other markers shade the passing lane without giving up the inside shoulder.
+  const step=high ? .2+.35*ready : closing ? .55+ready*1.1 : .22+.45*ready;
   const depth=high ? 1.1-.35*ready : closing ? 1.05-1.28*ready : 1.25-.5*ready;
-  return {x:q.x+dir*(clamp(dir*v.vx*lead,-1.5,2.6)+depth)+step*dx/d,
+  const shoulder=clamp(dir*v.vx*lead,-1.5,2.6)+depth+dir*step*dx/d;
+  // A runner checking back can reverse again. Hold a small goal-side cushion
+  // even when the observed velocity still points away from goal.
+  return {x:q.x+dir*Math.max(closing && !high ? .35 : .75,shoulder),
     z:q.z+clamp(v.vz*lead,-2.6,2.6)+step*dz/d,ready};
 }

@@ -37,11 +37,15 @@ export function recoveryRun(team: Player[], ball: Ball, skip: Set<string>,
   const {x,y,z,vx,vy,vz,spinX,spinY} = ball;
   const path = {x,y,z,vx,vy,vz,spinX,spinY};
   let best: {player: Player; x: number; z: number; score: number; delay:number; vx:number; vz:number; box:boolean} | null = null;
-  const steps=corner || pass?.wide ? 40 : pass && !pass.through ? 12 : 24;
+  // A driven ball can cross an entire boot's reach between 60 ms samples.
+  // Refine low deliveries in the box without extending the prediction horizon.
+  const lowService=pass?.wide && y<.85 && vy<2 && Math.abs(x)>32 && Math.abs(vz)>5;
+  const dt=lowService ? .02 : .06;
+  const steps=lowService ? 120 : corner || pass?.wide ? 40 : pass && !pass.through ? 12 : 24;
   for (let i=0; i<=steps; i++) {
-    if (i) stepBall(path,.06,friction,wind);
+    if (i) stepBall(path,dt,friction,wind);
     if (outOfPitch(path)) break;
-    const t = i*.06;
+    const t = i*dt;
     // A descending corner can be met with the head well before it bounces.
     const airborne = path.y > (corner && path.vy<0 ? 2.12 : 1.45) || (path.y > .7 && path.vy > 2);
     if (pass) {
@@ -66,7 +70,7 @@ export function recoveryRun(team: Player[], ball: Ball, skip: Set<string>,
       if (pass && (gap>0 || (!pass.wide && !pass.through && d>(p.slot.includes("CB") ? 2.1 : 3.7)))) continue;
       // A reachable interception always beats a speculative chase. If nobody
       // can arrive in time, minimise the remaining gap along the projected path.
-      const score = (gap <= 0 ? t : (corner ? 3 : 2) + Math.max(0,gap)/Math.max(1,speed) + (steps*.06-t)*.45)
+      const score = (gap <= 0 ? t : (corner ? 3 : 2) + Math.max(0,gap)/Math.max(1,speed) + (steps*dt-t)*.45)
         + d*.009 + (pass ? 0 : .35*delay+.075*(1.2-reach)) + (airborne && !high ? 4 : 0) - (p.id===previous && t>0 ? .065 : 0);
       if (!best || score < best.score) best = {player:p,x:path.x,z:path.z,score,delay,vx:path.vx,vz:path.vz,box};
     }
