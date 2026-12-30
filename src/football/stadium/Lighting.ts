@@ -11,11 +11,15 @@ export function applyLighting(scene: THREE.Scene, stadium: StadiumRecord, env: E
   const group = new THREE.Group();
   const night = env.timeOfDay === "NIGHT" || env.sunIntensity < 0.06;
   const evening = env.timeOfDay === "EVENING";
-  const hemi = new THREE.HemisphereLight(0xd7ecff, 0x1d3326, env.ambientIntensity * (night ? 0.82 : 1));
+  // Cool sky against warm floodlights. Lift shaded kits in small grounds
+  // without increasing the overlapping light on the goalmouth grass.
+  const park=stadium.environment==="park" || stadium.standConfiguration==="one";
+  const hemi = new THREE.HemisphereLight(0xd7ecff, night ? 0x405448 : 0x1d3326,
+    env.ambientIntensity * (night ? (park ? 1.34 : 1) : 1));
   group.add(hemi);
   if (env.timeOfDay !== "DAY") {
-    const pitchFill = new THREE.DirectionalLight(0xfff1d0, night ? 0.63 : 0.55);
-    pitchFill.position.set(6, 88, 8);
+    const pitchFill = new THREE.DirectionalLight(0xfff1d0, night ? (park ? .78 : .63) : .55);
+    pitchFill.position.set(6, 88, night && park ? 34 : 8);
     group.add(pitchFill);
   }
   if (!night) {
@@ -73,6 +77,7 @@ export function applyLighting(scene: THREE.Scene, stadium: StadiumRecord, env: E
     for (const [i,c] of beams.entries()) {
       const overlap = night && i >= baseCount ? .78 : 1;
       const light = new THREE.SpotLight(0xfff1d0, intensity * overlap * (c.mul ?? 1), deluxe ? 230 : 200, Math.PI / 3.05, 0.46, 0.32);
+      light.userData.floodPower=light.intensity;
       light.position.set(c.pos[0], c.pos[1], c.pos[2]);
       light.target.position.set(c.aim[0], c.aim[1], c.aim[2]);
       group.add(light);
@@ -163,4 +168,33 @@ export function alignParkLights(root: THREE.Group, lights: THREE.Group, night: b
     beam.target.position.set(Math.sign(centre.x)*15,0,-4);
     beam.intensity=1.85;
   }
+}
+
+// Keep both touchlines and both penalty areas covered on lower presets.
+// Reuse the same objects across quality changes and preserve the original
+// light count during setup so seeded fixtures consume the same random IDs.
+export function setLightBudget(rig:THREE.Group, quality:"LOW"|"MEDIUM"|"HIGH"|"VERY_HIGH"){
+  const poles=rig.children.filter((n):n is THREE.SpotLight=>
+    n instanceof THREE.SpotLight && n.userData.floodPower!==undefined);
+  const compact=quality==="LOW" || quality==="MEDIUM";
+  const deluxe=poles.length>12;
+  // Keep both goal-line beams even on Low. The corners alone leave
+  // the six-yard boxes dark. Compensate separately for each bank.
+  for(const [i,lamp] of poles.entries()){
+    lamp.visible=!compact || i<6 || i===10 || i===11;
+    const gain=i<4 ? (deluxe?2.39:1.38) : i<6 ? (deluxe?2.16:1.7) : (deluxe?1.72:1.16);
+    lamp.intensity=lamp.userData.floodPower*(compact?gain:1);
+  }
+  for(const light of rig.children){
+    if(!(light instanceof THREE.DirectionalLight) || !light.castShadow) continue;
+    const size=compact?1024:2048;
+    if(light.shadow.mapSize.x===size) continue;
+    light.shadow.map?.dispose();
+    light.shadow.map=null;
+    light.shadow.mapSize.set(size,size);
+  }
+}
+
+export function disposeLighting(rig:THREE.Group){
+  for(const light of rig.children) if(light instanceof THREE.Light) light.dispose();
 }

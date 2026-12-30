@@ -41,7 +41,7 @@ export class DebugOverlay {
     parent.appendChild(this.el);
   }
 
-  render(match: Match, stats: {calls:number; triangles:number}): void {
+  render(match: Match, stats: {calls:number; triangles:number}, ratio=1): void {
     if (!this.enabled) {
       this.el.hidden = true;
       return;
@@ -59,7 +59,7 @@ export class DebugOverlay {
     const runBits = `RUN aw=${attrs.attackingAwareness ?? "-"} pace=${attrs.pace} acc=${attrs.acceleration ?? "-"} -> ${p.runTargetX.toFixed(1)},${p.runTargetZ.toFixed(1)}`;
     const shotBits = `SHOT fin=${attrs.finishing} ls=${attrs.longShots} sp=${attrs.shotPower} cmp=${attrs.composure}`;
     this.el.textContent = [
-      this.frames.label,
+      this.frames.label+" · "+ratio.toFixed(2)+"×",
       `DRAW ${stats.calls} · ${Math.round(stats.triangles/1000)}k triangles`,
       `STATE ${match.state}`,
       `CTRL ${p.displayName} #${p.shirtNumber} ${p.position} OVR ${p.overall}`,

@@ -1,3 +1,4 @@
+import { RenderBudget, renderRatio } from "./RenderBudget";
 import { LocalPlayers, opposite, layouts, sharedHelp } from "../football/controls/LocalPlayers";
 import { Team } from "../football/teams/Team";
 import { openKitEditor, saveKitPlayer } from "../ui/KitPlayerEditor";
@@ -151,6 +152,7 @@ export class Game {
   private clubBeforeMiTeam: string | null = null;
   private attractHold = 0;
   private simBannerPlayT = 0;
+  private readonly renderBudget=new RenderBudget();
   private lastExposure = 1.05;
   private escapeClosedOverlay = false;
   private canvas: HTMLCanvasElement;
@@ -743,7 +745,9 @@ export class Game {
 
   private applyGraphics(): void {
     const preset = this.save.data.settings.graphicsPreset;
-    const ratio = preset === "LOW" ? 1 : preset === "MEDIUM" ? 1.35 : Math.min(devicePixelRatio, preset === "VERY_HIGH" ? 2.5 : 2);
+    const ratio=this.renderBudget.reset(renderRatio(preset,innerWidth,innerHeight,devicePixelRatio));
+    const stadium=this.match?.stadium??this.soccer?.stadium??this.tableMatch?.stadium??this.flickMatch?.stadium??this.menuStadium;
+    stadium?.setGraphicsQuality(preset);
     this.renderer.setPixelRatio(ratio);
     this.renderer.shadowMap.enabled = preset !== "LOW";
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -1380,6 +1384,7 @@ export class Game {
       { home: kits.home, away: kits.away },
       undefined, home,
     );
+    this.menuStadium.setGraphicsQuality(this.save.data.settings.graphicsPreset);
     this.camera.establish();
   }
 
@@ -2869,7 +2874,7 @@ export class Game {
       this.syncMatchCard();
       this.syncSimulatorBanner(dt);
       this.debug.enabled = this.save.data.settings.debug;
-      this.debug.render(this.match, this.renderer.info.render);
+      this.debug.render(this.match, this.renderer.info.render, this.renderBudget.ratio);
       this.formDebug.update(this.scene, this.match, this.save.data.settings.formationDebug);
       this.unitLines.update(this.scene, this.match, this.unitLineSettings());
       this.tickSimulatorExit(dt);
@@ -2906,7 +2911,7 @@ export class Game {
       this.syncMatchCard();
       this.syncSimulatorBanner(dt);
       this.debug.enabled = this.save.data.settings.debug;
-      this.debug.render(this.match, this.renderer.info.render);
+      this.debug.render(this.match, this.renderer.info.render, this.renderBudget.ratio);
       this.formDebug.update(this.scene, this.match, this.save.data.settings.formationDebug);
       this.unitLines.update(this.scene, this.match, this.unitLineSettings());
       this.tickSimulatorExit(dt);
@@ -3065,6 +3070,10 @@ export class Game {
 
   private render = (alpha: number, now: number): void => {
     this.debug.frames.sample(now);
+    const playing=(this.appState===AppState.MATCH || this.appState===AppState.ATTRACT) &&
+      !!(this.match || this.soccer) && !document.hidden;
+    const ratio=this.renderBudget.sample(now,playing);
+    if(ratio!==undefined) this.renderer.setPixelRatio(ratio);
     if (this.match && (this.appState === AppState.MATCH || this.appState === AppState.ATTRACT || this.appState === AppState.PRE_MATCH)) {
       if (this.appState !== AppState.PRE_MATCH) this.match.poseFrame(alpha);
     }
@@ -3099,6 +3108,8 @@ export class Game {
   };
 
   private resize = (): void => {
+    const ratio=renderRatio(this.save.data.settings.graphicsPreset,innerWidth,innerHeight,devicePixelRatio);
+    this.renderer.setPixelRatio(this.renderBudget.reset(ratio));
     this.renderer.setSize(innerWidth, innerHeight);
     this.camera.setAspect(innerWidth / innerHeight);
     this.soccer?.setAspect(innerWidth / innerHeight);

@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import type { Player } from "./Player";
+import { BALL_RADIUS } from "../constants";
 import type { Ball } from "../ball/Ball";
 
 /** Soft occlusion under the boots and ball, including low graphics presets.
@@ -10,6 +11,9 @@ export class ContactShadows {
   private worldToPitch = new THREE.Matrix4();
   private localBoot = new THREE.Matrix4();
   private texture: THREE.DataTexture;
+  // RGBA vertex colours advance once per instance. This keeps the body,
+  // soles and ball in one transparent draw even at different heights.
+  private shade = new THREE.InstancedBufferAttribute(new Float32Array(94*4).fill(1),4);
   readonly mesh: THREE.InstancedMesh<THREE.PlaneGeometry,THREE.MeshBasicMaterial>;
 
   constructor() {
@@ -23,7 +27,8 @@ export class ContactShadows {
     this.texture.magFilter = this.texture.minFilter = THREE.LinearFilter;
     this.texture.needsUpdate = true;
     this.mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1).rotateX(-Math.PI/2),
-      new THREE.MeshBasicMaterial({map:this.texture,color:0x031414,transparent:true,opacity:.48,depthWrite:false}),31*3+1);
+      new THREE.MeshBasicMaterial({map:this.texture,color:0x031414,transparent:true,vertexColors:true,opacity:.48,depthWrite:false}),31*3+1);
+    this.mesh.geometry.setAttribute("color",this.shade.setUsage(THREE.DynamicDrawUsage));
     this.mesh.frustumCulled = false;
     this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.mesh.count = 0;
@@ -39,11 +44,13 @@ export class ContactShadows {
     for (const p of players) {
       if (!p.mesh || !p.mesh.visible || p.sentOff || i+3 >= this.mesh.instanceMatrix.count) continue;
       const {x,y,z} = p.mesh.position;
-      const low = p.sliding || p.keeperGrounded;
-      const fade = Math.max(.5,1-y*.68);
+      const low = p.sliding || p.keeperGrounded || p.prone;
+      const lift = THREE.MathUtils.smoothstep(y,.045,.62);
+      const scale = p.mesh.scale.y;
+      this.shade.setW(i,(low ? .99 : .81)*(1-.68*lift));
       m.position.set(x,.045,z);
       m.rotation.y = p.mesh.rotation.y;
-      m.scale.set((p.keeperGrounded ? 2 : 1.28)*fade,1,(low ? 1.6 : .94)*fade);
+      m.scale.set((p.keeperGrounded ? 2 : 1.28)*scale,1,(low ? 1.6 : .94)*scale);
       m.updateMatrix();
       this.mesh.setMatrixAt(i++,m.matrix);
 
@@ -62,19 +69,25 @@ export class ContactShadows {
         const axis = this.localBoot.elements;
         m.position.set(sole.x,.046,sole.z);
         m.rotation.y = Math.atan2(axis[8],axis[10]);
-        m.scale.set(.29*contact,1,.51*contact);
+        this.shade.setW(i,contact);
+        m.scale.set(.29*scale,1,.51*scale);
         m.updateMatrix();
         this.mesh.setMatrixAt(i++,m.matrix);
       }
     }
     const {x,y,z} = ball.mesh.position;
-    const diameter = Math.max(.22,.53-.08*y);
+    // The displayed centre includes the cosmetic size offset. A large
+    // grounded ball must cast the same dense shadow as a small one.
+    const height=Math.max(0,y-BALL_RADIUS*(1+(ball.visualScale??1))*.5);
+    const diameter=.53+.14*THREE.MathUtils.smoothstep(height,0,3);
+    this.shade.setW(i,1-.79*THREE.MathUtils.smoothstep(height,0,4));
     m.position.set(x,.047,z);
     m.scale.set(diameter,1,diameter);
     m.updateMatrix();
     this.mesh.setMatrixAt(i++,m.matrix);
     this.mesh.count = i;
     this.mesh.instanceMatrix.needsUpdate = true;
+    this.shade.needsUpdate = true;
   }
 
   dispose() {

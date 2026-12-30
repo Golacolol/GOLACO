@@ -55,3 +55,26 @@ it("keeps a SOCCER boot shadow beneath its sole on a scaled stadium pitch",()=>{
   expect(mark.z).toBeCloseTo(sole.z,4);
   shadows.dispose();
 });
+
+it("fades airborne players and the ball independently and reuses the same batch",()=>{
+  const shadows=new ContactShadows(),mesh=new THREE.Group(),sphere=new THREE.Mesh();
+  const player={mesh} as Player,ball={mesh:sphere,visualScale:2} as Ball;
+  sphere.position.y=.165;
+  shadows.update([player],ball);
+  const colors=shadows.mesh.geometry.getAttribute("color");
+  expect(colors).toBeInstanceOf(THREE.InstancedBufferAttribute);
+  expect(colors.itemSize).toBe(4);
+  const planted=colors.getW(0);
+  expect(colors.getW(1)).toBeCloseTo(1);
+  mesh.position.y=.47;
+  sphere.position.y=3.5;
+  shadows.update([player],ball);
+  expect(colors.getW(0)).toBeLessThan(planted*.65);
+  expect(colors.getW(1)).toBeLessThan(.35);
+  mesh.visible=false;
+  sphere.position.y=.165;
+  shadows.update([player],ball);
+  expect(shadows.mesh.count).toBe(1);
+  expect(colors.getW(0)).toBeCloseTo(1);
+  shadows.dispose();
+});

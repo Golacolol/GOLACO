@@ -19,7 +19,7 @@ import { bowlCorners, Crowd, ONE_STAND_CROWD_INSET, DELUXE_BOWL_RADIUS } from ".
 import { Dugouts } from "./Dugouts";
 import { createGoals, netRipple } from "./Goals";
 import { createSky } from "./Sky";
-import { applyLighting, alignParkLights, mountParkLamps } from "./Lighting";
+import { applyLighting, alignParkLights, mountParkLamps, setLightBudget, disposeLighting } from "./Lighting";
 import { Scoreboard } from "./Scoreboard";
 import { Precipitation } from "../environment/Precipitation";
 import { resolveEnvironment, type EnvironmentPreset } from "../environment/Environment";
@@ -203,6 +203,7 @@ export class Stadium {
       sign.material.dispose();
       sign.geometry.dispose();
     }
+    disposeLighting(this.lights);
     this.ads.dispose();
     this.sky.dispose();
     this.precip.dispose();
@@ -219,7 +220,12 @@ export class Stadium {
     this.group.removeFromParent();
   }
 
+  setGraphicsQuality(graphics: "LOW" | "MEDIUM" | "HIGH" | "VERY_HIGH"){
+    setLightBudget(this.lights,graphics);
+  }
+
   applyEnvironment(env: EnvironmentPreset, graphics: "LOW" | "MEDIUM" | "HIGH" | "VERY_HIGH" = "HIGH"): void {
+    this.setGraphicsQuality(graphics);
     this.sky.configure(env);
     applyPitchWeather(this.pitch, env);
     this.scoreboard.setEmissive(env.scoreboardEmissive);
@@ -239,6 +245,7 @@ export class Stadium {
   }
 
   setLighting(env: EnvironmentPreset, graphics: "LOW" | "MEDIUM" | "HIGH" | "VERY_HIGH" = "HIGH"): void {
+    disposeLighting(this.lights);
     this.group.remove(this.lights);
     this.lights = applyLighting(this.scene, this.record, env);
     this.group.add(this.lights);
