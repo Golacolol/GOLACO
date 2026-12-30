@@ -253,6 +253,8 @@ export class MatchCamera {
   private softFocusZ = 0;
   private softReady = false;
   private broadcastPace = 0;
+  private wideLeadX = 0;
+  private wideLeadZ = 0;
   private aerialLatch = false;
   constructor(aspect: number) {
     this.camera = new THREE.PerspectiveCamera(42, aspect, 0.1, 420);
@@ -288,6 +290,7 @@ export class MatchCamera {
     this.transitionDuration = seconds ?? (mode === "PLAYER" ? PLAYER_DIVE_SECONDS
       : this.viewMode === "PLAYER" || isBirdView(mode) !== isBirdView(this.viewMode) ? 1.12 : .78);
     this.softReady = false;
+    this.wideLeadX = this.wideLeadZ = 0;
     this.playerFocus=null;
     this.handoverDuration=0;
     this.seedView = true;
@@ -332,7 +335,7 @@ export class MatchCamera {
     ball: Ball,
     focus: Player | null,
     state: FootballState,
-    extras?: { landing?: { x: number; z: number } | null; freeKickTaker?: Player | null; manualCelebration?: boolean },
+    extras?: { carrier?: Player | null; landing?: { x: number; z: number } | null; freeKickTaker?: Player | null; manualCelebration?: boolean },
   ): void {
     const taker = state === FootballState.FREE_KICK && extras?.freeKickTaker;
     const whistle = state === FootballState.HALF_TIME || state === FootballState.FULL_TIME;
@@ -414,7 +417,7 @@ export class MatchCamera {
   }
 
   private track(dt: number, ball: Ball, focus: Player | null, state: FootballState,
-    extras?: { landing?: { x: number; z: number } | null; manualCelebration?: boolean }): void {
+    extras?: { carrier?: Player | null; landing?: { x: number; z: number } | null; manualCelebration?: boolean }): void {
     const bird = isBirdView(this.viewMode);
     const playerView = isPlayerView(this.viewMode);
     const aerialLive = ball.y > (this.aerialLatch ? 0.9 : 1.25);
@@ -487,7 +490,44 @@ export class MatchCamera {
     const speed = tracking ? Math.min(1, Math.hypot(ball.vx, ball.vz) / 21) : 0;
     this.broadcastPace += (speed - this.broadcastPace) * (1 - Math.exp(-dt * (speed > this.broadcastPace ? 6 : 2)));
     const pace = this.broadcastPace;
-    if (tracking && this.trackMode !== "PLAYER") {
+    const wide = tracking && this.viewMode === "WIDE" && this.trackMode !== "PLAYER";
+    if (!wide) this.wideLeadX = this.wideLeadZ = 0;
+    if (wide) {
+      const carrier = extras?.carrier;
+      const vx = carrier?.vx ?? ball.vx, vz = carrier?.vz ?? ball.vz;
+      const clamp = THREE.MathUtils.clamp;
+      const box = THREE.MathUtils.smoothstep(Math.abs(ball.x), 20, 46);
+      const end = Math.sign(ball.x);
+      const remaining = Math.max(0, PITCH_LENGTH / 2 - Math.abs(ball.x));
+      // Lead a sustained run from the carrier's stride. During a switch
+      // follow the flight, limiting the lead to the receiving point.
+      const landing = carrier ? null : extras?.landing ?? aerial;
+      const ahead = (v:number, gap?:number) => {
+        const limit = gap === undefined ? 9 : clamp(Math.sign(v)*gap*.55,0,9);
+        return clamp(v*(carrier ? .83 : .55),-limit,limit);
+      };
+      const x = ahead(vx, landing ? landing.x-ball.x : undefined);
+      const z = ahead(vz, landing ? landing.z-ball.z : undefined);
+      const follow = 1-Math.exp(-dt*7);
+      this.wideLeadX += (x-this.wideLeadX)*follow;
+      this.wideLeadZ += (z-this.wideLeadZ)*follow;
+      // A distant selected player must not pull the keeper out of frame.
+      const bias = .45*(1-box);
+      const lateral = box*(ball.z < 0 ? .46 : .32);
+      const centreX = this.softBallX + (framed.lookX-this.softBallX)*bias;
+      const centreZ = this.softBallZ + (framed.lookZ-this.softBallZ)*bias;
+      const pan = end*box*remaining*.42;
+      framed.lookX = framed.targetX = centreX + pan + this.wideLeadX*(1-.65*box);
+      // Ease off near the touchlines so the roof does not displace the
+      // playing surface. Allow more travel at tighter user zooms.
+      const zoom = clampViewZoom(this.viewZoom);
+      const side = centreZ*(1-lateral) + this.wideLeadZ*(1-.45*box);
+      const travel = (side > 0 ? 12 : 16) * zoom / DEFAULT_CAMERA_ZOOM;
+      framed.lookZ = travel * Math.tanh(side / travel);
+      const widen = 1 + pace*(airFollow ? .14 : .065) + box*.055;
+      framed.targetY *= widen;
+      framed.targetZ = framed.lookZ + VIEW.WIDE.z / zoom * widen;
+    } else if (tracking && this.trackMode !== "PLAYER") {
       // Show the goalmouth and space for the cutback as the camera
       // arrives in the final third. Preserve manual player tracking.
       const box = Math.min(1, Math.max(0, (Math.abs(ball.x) - 28) / 17));
@@ -504,8 +544,8 @@ export class MatchCamera {
       framed.targetY *= 1 + widen;
       framed.targetZ += (framed.targetZ - framed.lookZ) * widen;
     }
-    const posSnap = 2.35 + pace * 1.45;
-    const lookSnap = 3.2 + pace * 2.1;
+    const posSnap = wide ? 3.6 + pace * 2 : 2.35 + pace * 1.45;
+    const lookSnap = wide ? posSnap : 3.2 + pace * 2.1;
     this.pos.x = lerp(this.pos.x, framed.targetX, Math.min(1, dt * posSnap));
     this.pos.y = lerp(this.pos.y, framed.targetY, Math.min(1, dt * 1.65));
     this.pos.z = lerp(this.pos.z, framed.targetZ, Math.min(1, dt * posSnap));
@@ -606,6 +646,7 @@ export class MatchCamera {
     this.capture(this.current, this.camera);
     this.snapshot();
     this.softReady = false;
+    this.wideLeadX = this.wideLeadZ = 0;
     this.aerialLatch = false;
     this.playerFocus=null;
     this.handoverDuration=0;

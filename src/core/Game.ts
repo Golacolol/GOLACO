@@ -3073,6 +3073,11 @@ export class Game {
       this.lastExposure = exposure;
       this.renderer.toneMappingExposure = exposure;
     }
+    if (this.match) {
+      const wide = this.camera.viewMode === "WIDE" && !this.presentation.active &&
+        (this.match.state === FootballState.PLAYING || this.match.state === FootballState.AUTOPLAY);
+      this.match.ball.updateWideContrast(this.camera.camera, innerHeight, wide);
+    }
     if (this.match && this.appState === AppState.MATCH && this.presentation.active) {
       const match = this.match;
       this.presentation.draw(match, camera => {

@@ -1,3 +1,4 @@
+import { MeshStandardMaterial, PerspectiveCamera } from "three";
 import { expect, it } from "vitest";
 import { Ball } from "./Ball";
 import { finishAim } from "./ShotModel";
@@ -43,4 +44,34 @@ it("rolls the same distance at different update rates", () => {
     return ball.mesh.quaternion;
   }
   expect(roll(30).angleTo(roll(120))).toBeLessThan(.00001);
+});
+
+it.each([false,true])("restores close-up ball colour and preserves the chosen size and ring (contrast %s)",high=>{
+  const ball=new Ball(), camera=new PerspectiveCamera(38,16/9,.1,420);
+  ball.setVisualScale(1.4);
+  ball.setGoldRing(high);
+  ball.setContrast(high);
+  ball.syncMesh();
+  const mat=ball.mesh.material as MeshStandardMaterial;
+  const base=mat.emissive.clone(), intensity=mat.emissiveIntensity;
+  camera.position.set(0,40,70);
+  ball.updateWideContrast(camera,720,true);
+  const edge=ball.mesh.children[0];
+  expect(edge.visible).toBe(true);
+  expect(edge.scale.x).toBeGreaterThan(1);
+  expect(mat.emissive.r*mat.emissiveIntensity).toBeGreaterThan(base.r*intensity);
+  expect(ball.visualScale).toBe(1.4);
+  const distant=ball.mesh.scale.x;
+  expect(distant).toBeGreaterThan(1.4);
+  ball.updateWideContrast(camera,720,true);
+  expect(ball.mesh.scale.x).toBe(distant);
+  expect(ball.goldRing.visible).toBe(high);
+  ball.updateWideContrast(camera,720,false);
+  expect(edge.visible).toBe(false);
+  expect(ball.mesh.scale.x).toBe(1.4);
+  expect(mat.emissive).toEqual(base);
+  expect(mat.emissiveIntensity).toBe(intensity);
+  camera.position.set(0,3,8);
+  ball.updateWideContrast(camera,720,true);
+  expect(edge.visible).toBe(false);
 });

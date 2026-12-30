@@ -2306,7 +2306,7 @@ export class Match {
     this.checkRestarts();
     if (this.practice === "spot") this.tickSpotKick(dt);
     this.assertSingleOwner();
-    this.camera.update(dt, this.ball, this.cameraFocusPlayer(), this.state, { landing: this.longPassLanding, freeKickTaker: this.userFreeKickTaker });
+    this.camera.update(dt, this.ball, this.cameraFocusPlayer(), this.state, { carrier: this.possessing, landing: this.longPassLanding, freeKickTaker: this.userFreeKickTaker });
     this.syncVisuals(dt,true);
     this.drawScoreboard();
     this.updateShotMarker(intent);

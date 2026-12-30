@@ -256,3 +256,56 @@ describe("match opening and whistle camera glides", () => {
     }
   });
 });
+
+describe("Wide attack framing",()=>{
+  it.each([16/9,9/16])("leads the carrier and frames the box on both flanks at aspect %f",aspect=>{
+    for(const dir of [-1,1]) for(const side of [-1,1]){
+      const rig=new MatchCamera(aspect);
+      const ball={x:0,z:side*24,y:.11,vx:0,vz:0} as Ball;
+      const carrier={vx:8*dir,vz:0} as Player;
+      const focus={x:0,z:0,hasBall:false} as Player;
+      const project=(x:number,z:number)=>new Vector3(x,.11,z).project(rig.camera);
+      for(let frame=1;frame<=330;frame++){
+        ball.x=dir*8*frame/60;
+        rig.update(1/60,ball,focus,FootballState.AUTOPLAY,{carrier});
+        rig.camera.updateMatrixWorld();
+        const b=project(ball.x,ball.z);
+        expect(Math.abs(b.x)).toBeLessThan(.8);
+        expect(b.y).toBeGreaterThan(-.56);
+        if(frame===120) expect(rig.camera.position.x*dir).toBeGreaterThan(16);
+        if(frame>=300) for(const x of [41.5,52.5]){
+          const target=project(x*dir,0);
+          expect(Math.abs(target.x)).toBeLessThan(.95);
+          expect(target.y).toBeGreaterThan(-.55);
+          expect(target.y).toBeLessThan(.85);
+        }
+      }
+    }
+  });
+});
+
+it.each([30,60,120])("keeps a diagonal switch visible without running past its landing at %i Hz",hz=>{
+  const rig=new MatchCamera(16/9);
+  rig.trackMode="BALL";
+  const ball={x:-8,z:-24,y:.11,vx:0,vz:0} as Ball;
+  const landing={x:22,z:24};
+  for(let i=0;i<2*hz;i++) rig.update(1/hz,ball,null,FootballState.PLAYING);
+  ball.vx=15;
+  ball.vz=24;
+  for(let frame=0;frame<2*hz;frame++){
+    ball.x+=ball.vx/hz;
+    ball.z+=ball.vz/hz;
+    rig.update(1/hz,ball,null,FootballState.PLAYING,{landing});
+    rig.camera.updateMatrixWorld();
+    const b=new Vector3(ball.x,ball.y,ball.z).project(rig.camera);
+    expect(Math.abs(b.x)).toBeLessThan(.79);
+    expect(b.y).toBeGreaterThan(-.56);
+    expect(b.y).toBeLessThan(.79);
+    expect(rig.camera.position.x).toBeLessThan(landing.x+.5);
+    if(frame===hz) {
+      const receiver=new Vector3(landing.x,1,landing.z).project(rig.camera);
+      expect(Math.abs(receiver.x)).toBeLessThan(.95);
+      expect(receiver.y).toBeGreaterThan(-.8);
+    }
+  }
+});

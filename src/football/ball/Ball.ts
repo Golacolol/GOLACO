@@ -18,6 +18,8 @@ export function recordRestartTouch(ball:Ball, player:{id:string;side:"home"|"awa
 
 export class Ball {
   mesh: THREE.Mesh;
+  private readonly rim: THREE.Mesh;
+  private highContrast = false;
   private readonly rollAxis = new THREE.Vector3();
   goldRing: THREE.Mesh;
   x = 0;
@@ -62,6 +64,12 @@ export class Ball {
     });
     this.mesh = new THREE.Mesh(geo, mat);
     this.mesh.castShadow = true;
+    // Depth-tested back faces outline only the silhouette, never through a player.
+    this.rim = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
+      color: 0x102030, side: THREE.BackSide, toneMapped: false,
+    }));
+    this.rim.visible = false;
+    this.mesh.add(this.rim);
     this.goldRing = new THREE.Mesh(
       new THREE.RingGeometry(0.22, 0.4, 40),
       new THREE.MeshBasicMaterial({
@@ -86,9 +94,30 @@ export class Ball {
 
   setContrast(high: boolean): void {
     const mat = this.mesh.material as THREE.MeshStandardMaterial;
+    this.highContrast = high;
     mat.color.setHex(high ? 0xfff7c2 : 0xf4f4f4);
     mat.emissive.setHex(high ? 0x332200 : 0x000000);
     mat.emissiveIntensity = high ? 0.22 : 0;
+  }
+
+  /** Compensate for sub-pixel detail loss in the Wide view. Scale from
+   * the saved size on each frame, leaving contact and ring geometry alone. */
+  updateWideContrast(camera: THREE.PerspectiveCamera, height: number, wide: boolean): void {
+    if (!wide && !this.rim.visible) return;
+    const distance = Math.max(1, camera.position.distanceTo(this.mesh.position));
+    const pixels = BALL_RADIUS*this.visualScale*height*camera.projectionMatrix.elements[5]/distance;
+    const amount = wide ? 1-THREE.MathUtils.smoothstep(pixels, 4, 10) : 0;
+    const boost = wide ? 1 + Math.min(.55,1.65/Math.max(1,pixels))*(1-THREE.MathUtils.smoothstep(pixels, 3, 6)) : 1;
+    this.mesh.scale.setScalar(this.visualScale*boost);
+    this.rim.visible = amount > 0;
+    this.rim.scale.setScalar(1 + amount*Math.min(.34, 1.45/Math.max(1,pixels*boost)));
+    const mat = this.mesh.material as THREE.MeshStandardMaterial;
+    mat.emissive.setHex(this.highContrast ? 0x332200 : 0);
+    mat.emissiveIntensity = this.highContrast ? .22 : 0;
+    if (amount > 0) {
+      mat.emissive.setHex(this.highContrast ? 0xffdf78 : 0xffffff);
+      mat.emissiveIntensity = amount*.37 + (this.highContrast ? .01 : 0);
+    }
   }
 
   setGoldRing(on: boolean): void {
