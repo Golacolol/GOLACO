@@ -126,18 +126,18 @@ const walkingPath=[
   [.92,.307,.128,-.19,1.16,-.41,-.85],
   [1,.282,.093,-.20,-1.30,0,0]
 ]
-function walkPose(r,clock,lower,amount){
+function walkPose(r,clock,lower,amount,step){
   const cycle=clock/walkPeriod%1, phase=cycle*2*Math.PI
   const shift=Math.sin(phase-.14), rise=-Math.cos(2*phase-.36)
-  r.bodyRoot.position.x=.031*shift
-  r.bodyRoot.position.y=-.036+.023*rise-lower
+  r.bodyRoot.position.x=.031*shift*step
+  r.bodyRoot.position.y=-.016+step*(-.020+.023*rise)-lower
   r.torso.rotation.set(.069-.012*rise,(.026+.052*amount)*Math.cos(phase-.12),-.026*shift)
   r.head.rotation.set(-.054+.009*rise,-.78*r.torso.rotation.y,.021*shift)
   for(const side of ['left','right']){
     const sign=side==='left'?-1:1
     const t=(cycle+(sign<0?.5:0))%1
     const leg=r[side+'Leg'], calf=r[side+'Calf']
-    placeLeg(walkingPath,t,leg,calf,.89+r.bodyRoot.position.y)
+    placeLeg(walkingPath,t,leg,calf,.89+r.bodyRoot.position.y,0,0,step)
     // Offset the lateral pelvis movement without dragging the planted boot.
     // The hip uses XYZ rotations, including the player's existing toe-out.
     const yaw=leg.rotation.y, knee=calf.rotation.x
@@ -166,14 +166,14 @@ const runningPath=[
   [.9,.298,.139,-.13,0,-.72,0],
   [1,.176,.082,-.025,-1.94,0,1]
 ]
-function placeLeg(path,t,leg,calf,hipHeight,reach=0,lift=0){
+function placeLeg(path,t,leg,calf,hipHeight,reach=0,lift=0,step=1){
   let i=1
   while(path[i][0]<t) i++
   const a=path[i-1],b=path[i],span=b[0]-a[0],u=(t-a[0])/span
   function sample(k){
     return a[k]+(b[k]-a[k])*u*u*(3-2*u)+span*u*(1-u)*((1-u)*a[k+3]-u*b[k+3])
   }
-  solveLeg(leg,calf,sample(1)+reach,hipHeight-sample(2)-lift,sample(3))
+  solveLeg(leg,calf,step*sample(1)+reach,hipHeight-fr.lerp(.082,sample(2),step)-lift,step*sample(3))
 }
 function solveLeg(leg,calf,forward,down,pitch){
   const knee=Math.acos(fr.clamp((down*down+forward*forward-.43**2-.38**2)/(2*.43*.38),-1,1))
@@ -195,9 +195,12 @@ function runPose(r,clock,travel,lower,style){
     const t=(cycle+(sign<0?.5:0))%1
     // The authored foot travels 1.94 m per cycle in stance. At sprint
     // speed shorten ground contact and sweep back faster under the hips.
-    const offset=(t+1.405)%1-.5
-    const gain=fr.clamp(travel/1.94-1,0,1.85)
-    const support=(t+gain*offset*Math.exp(-((offset/.086)**2))+1)%1
+    // Map the ground stroke to distance travelled. Rejoin the original
+    // recovery with a positive slope throughout, including at top speed.
+    const sweep=fr.clamp(travel/1.94,1,2.6)
+    const end=.205/sweep
+    const support=t<end ? t*sweep : t<.445
+      ? t+(.205-end)*(1-fr.smoothstep(t,end,.445)) : t
     // Shape only the airborne arc. Fade out before the boot approaches
     // ball contact at .91, preserving the authored landing and ankle pitch.
     const recovery=fr.smoothstep(support,.29,.54)*(1-fr.smoothstep(support,.54,.78))
@@ -358,19 +361,58 @@ function gaitScratch(r){
 export function plantBalanceStep(p,r){
   if(p.balanceStep?.load>0) plantPose(p,r,p.balanceStep,true)
 }
-// The camera renders between simulation ticks. Re-solve the loaded leg
-// against the displayed hips without changing the stride or ball contact.
-export function renderSupport(p,r){
-  const step=p.stride.support
-  if(step?.load===1 && !p.hasBall && !p.isGK && !p.prone && !p.jockeying &&
-      !p.plant && !p.jumpTimer && !p.slideRecoverTimer && !p.sliding &&
-      !p.kickTimer && !p.celebrating && !p.stumble && !p.bodyTouch &&
-      !p.aerialFinish && !p.headerLoad && !p.headerFollow && !p.reflexBlock &&
-      !p.pokeTimer && !p.reachTime && !p.foulReaction && p.gait!=='IDLE'){
-    plantPose(p,r,step,true,true)
+// Cache the unplanted gait at simulation frequency. Each display frame
+// starts from these samples so a partial foot lock never compounds.
+const gaitFrames=new WeakMap()
+function gaitFrame(){
+  return {angles:new Float64Array(10),x:0,y:0,step:null,load:0}
+}
+function sampleGait(p,r,step){
+  let frames=gaitFrames.get(r)
+  if(!frames){
+    frames={previous:gaitFrame(),current:gaitFrame(),active:false}
+    gaitFrames.set(r,frames)
+  }
+  const f=frames.previous
+  frames.previous=frames.current
+  frames.current=f
+  frames.interpolate=frames.continuous && Math.hypot(p.x-frames.x,p.z-frames.z)<1.5
+  frames.active=true
+  frames.x=p.x
+  frames.z=p.z
+  f.x=r.bodyRoot.position.x
+  f.y=r.bodyRoot.position.y
+  f.step=step
+  f.load=step?.load??0
+  let i=0
+  for(const side of ['left','right']){
+    const leg=r[side+'Leg'],calf=r[side+'Calf'],foot=ankle(calf)
+    f.angles[i++]=leg.rotation.x
+    f.angles[i++]=leg.rotation.z
+    f.angles[i++]=calf.rotation.x
+    f.angles[i++]=foot.rotation.x
+    f.angles[i++]=foot.rotation.z
   }
 }
-function plantPose(p,r,step=p.plant,stance=false,render=false){
+export function renderSupport(p,r,alpha=1){
+  const frames=gaitFrames.get(r)
+  if(!frames?.active || p.prone || p.foulReaction) return
+  const b=frames.current,a=frames.interpolate ? frames.previous : b
+  r.bodyRoot.position.x=fr.lerp(a.x,b.x,alpha)
+  r.bodyRoot.position.y=fr.lerp(a.y,b.y,alpha)
+  let i=0
+  for(const side of ['left','right']){
+    const leg=r[side+'Leg'],calf=r[side+'Calf'],foot=ankle(calf)
+    leg.rotation.x=fr.lerp(a.angles[i],b.angles[i],alpha); i++
+    leg.rotation.z=fr.lerp(a.angles[i],b.angles[i],alpha); i++
+    calf.rotation.x=fr.lerp(a.angles[i],b.angles[i],alpha); i++
+    foot.rotation.x=fr.lerp(a.angles[i],b.angles[i],alpha); i++
+    foot.rotation.z=fr.lerp(a.angles[i],b.angles[i],alpha); i++
+  }
+  if(a.step && a.step!==b.step && alpha<1) plantPose(p,r,a.step,true,true,a.load*(1-alpha))
+  if(b.step) plantPose(p,r,b.step,true,true,fr.lerp(a.step===b.step?a.load:0,b.load,alpha))
+}
+function plantPose(p,r,step=p.plant,stance=false,render=false,load=step?.load){
   if(!step) return
   const side=step.foot<0?'left':'right'
   const leg=r[side+'Leg'],calf=r[side+'Calf'],boot=ankle(calf)
@@ -381,10 +423,8 @@ function plantPose(p,r,step=p.plant,stance=false,render=false){
   const forward=(dx*s+dz*c)/p.mesh.scale.z
   // Release the heel as the hips pass beyond reach. Never stretch a shin.
   const reach=Math.hypot(across,forward)
-  const weight=step.load*(1-fr.smoothstep(reach,.23,.39))
-  // Only solve fully supported poses here. Partial blends would accumulate
-  // if several render frames shared one simulation tick.
-  if(weight<=0 || (render && weight<1)) return
+  const weight=load*(1-fr.smoothstep(reach,.23,.39))
+  if(weight<=0) return
   if(!stance) r.bodyRoot.position.y=fr.lerp(r.bodyRoot.position.y,-.105,weight)
   const down=.89+r.bodyRoot.position.y-.082
   // Solve in the hip's XYZ rotation order, retaining its natural toe-out.
@@ -473,7 +513,7 @@ function carryPose(p,r){
   r.torso.rotation.y-=sign*.105*weight
   r.bodyRoot.position.x-=sign*.024*weight
 }
-function locomotion(p,r,dt){
+function locomotion(p,r,dt,ordinary=false){
   const blend=fr.smoothstep(p.speed,1.8,3.15)
   const style=p.style
   const {phase,rate}=p.stride
@@ -482,13 +522,20 @@ function locomotion(p,r,dt){
   // Ease from the idle elbow into a pendulum. Short adjustment steps
   // need less counterweight than a full stride, especially when stopping.
   const amount=fr.smoothstep(p.speed,.35,2.25)
-  const lower=.037*brake+.016*drive
-  if(blend===0) walkPose(r,phase*walkPeriod,lower,amount)
+  const yaw=Math.sin(p.facing-p.prevFacing)/Math.max(.001,dt)
+  const lean=fr.clamp(-yaw*p.speed*.009*style.bank,-.24,.24)
+  p.turnLean+=(lean-p.turnLean)*(1-Math.exp(-dt*9))
+  // Compress the outside knee into the turn. Shorten the final steps
+  // progressively as the player comes to rest or pushes off from idle.
+  const lower=.046*brake+.023*drive+.095*Math.abs(p.turnLean)
+  const step=.32+.68*fr.smoothstep(p.speed,.4,1.24)
+
+  if(blend===0) walkPose(r,phase*walkPeriod,lower,amount,step)
   else if(blend===1) runPose(r,phase*runPeriod,p.speed/rate,lower,style)
   else {
     // Both feet stay on the same cycle as the player changes gait.
     const {nodes,walk,shift}=gaitScratch(r)
-    walkPose(r,phase*walkPeriod,lower,amount)
+    walkPose(r,phase*walkPeriod,lower,amount,step)
     for(let i=0;i<nodes.length;i++) walk[i].copy(nodes[i].quaternion)
     shift.copy(r.bodyRoot.position)
     for(const side of ['left','right']){
@@ -505,12 +552,15 @@ function locomotion(p,r,dt){
     r.rightLeg.rotation.y=rightYaw
     r.bodyRoot.position.lerp(shift,1-blend)
   }
+  // Shift weight towards the stance leg at take-off, then sit behind
+  // the leading boot under braking. Keep the pitch-space anchor fixed.
+  r.bodyRoot.position.x+=Math.cos(phase*2*Math.PI-.65)*(.016*drive+.021*brake)
   const burst=fr.smoothstep(p.speed,4,8)
   r.torso.rotation.x+=burst*(p.hasBall?.045:.09)
   r.head.rotation.x-=burst*.07
   // Drive from the hips on acceleration. Sit back over bent knees while
   // braking, with the head steadier than the upper body.
-  const posture=blend*style.forwardLean+(.145+style.startLean)*drive-.16*brake
+  const posture=blend*style.forwardLean+(.19+style.startLean)*drive-.20*brake
   for(const side of ['left','right']){
     const sign=side==='left'?-1:1
     const arm=r[side+'Arm'].rotation
@@ -531,9 +581,13 @@ function locomotion(p,r,dt){
     arm.z+=(side==='left'?-1:1)*style.armSpread*blend
   }
   r.head.rotation.y+=p.lookYaw
-  const yaw=Math.sin(p.facing-p.prevFacing)/Math.max(.001,dt)
-  const lean=fr.clamp(-yaw*p.speed*.009*style.bank,-.24,.24)
-  p.turnLean+=(lean-p.turnLean)*(1-Math.exp(-dt*9))
+  // Hips cut first. Let the shoulders trail the change of heading,
+  // with the outside arm opening to counterbalance the shift.
+  r.torso.rotation.y+=.46*p.turnLean
+  r.head.rotation.y-=.36*p.turnLean
+  r.bodyRoot.position.x-=.105*p.turnLean
+  r.leftArm.rotation.z+=Math.min(0,p.turnLean)*.72
+  r.rightArm.rotation.z+=Math.max(0,p.turnLean)*.72
   r.torso.rotation.z+=p.contactLean+p.turnLean
   r.head.rotation.z-=.62*p.turnLean+.52*p.contactLean
   if(Math.abs(p.contactLean)>.005){
@@ -547,6 +601,11 @@ function locomotion(p,r,dt){
   if(!p.isGK || p.keeperAtFeet) carryPose(p,r)
   const support=p.stride.support
   const touching=p.hasBall && (p.receiveStep?.foot ?? (p.touchAge<.025 ? p.stride.contactFoot : 0))
+  if(ordinary && !p.hasBall && !p.isGK && !p.plant && !p.celebrating &&
+      !p.stumble && !p.pokeTimer && !p.reachTime && !p.foulReaction && !p.kickTimer &&
+      !p.pressPose?.recovering && !p.bodyTouch && !p.headerLoad && !p.headerFollow && !p.reflexBlock && !p.jumpRecovery){
+    sampleGait(p,r,support)
+  }
   if(support && support.foot!==touching) plantPose(p,r,support,true)
   p.mesh.position.y=0
 }
@@ -715,6 +774,11 @@ function skillPose(p,r,dt,m){
 }
 const catches=new WeakMap()
 export function applyStudioMotion(p,r,dt,runThrough=false){
+  const frames=gaitFrames.get(r)
+  if(frames){
+    frames.continuous=frames.active
+    frames.active=false
+  }
   r.bodyRoot.position.x=r.bodyRoot.position.z=r.head.rotation.z=0
   r.leftArm.rotation.y=r.rightArm.rotation.y=0
   for(const calf of [r.leftCalf,r.rightCalf]) ankle(calf).rotation.set(0,0,0)
@@ -1073,11 +1137,22 @@ export function applyStudioMotion(p,r,dt,runThrough=false){
       r[cut>0?'leftArm':'rightArm'].rotation.z-=.37*cut*load
       if(p.plant?.close && (p.touchAge>=.1 || p.stride.contactFoot!==p.plant.foot)) plantPose(p,r)
     }
+    // Absorb the last braking impulse through the knees even after the
+    // gait changes to idle. Keep both soles down while the chest settles.
+    if(!p.isGK && !p.hasBall && !p.jockeying && !p.plant && !p.receiveStep &&
+       !p.stumble && !p.celebrating && !p.pokeTimer && !p.reachTime && !p.foulReaction){
+      r.bodyRoot.position.y=-.004-.046*p.brakeLoad
+      for(const side of ['left','right']){
+        const leg=r[side+'Leg'],calf=r[side+'Calf']
+        const lead=(side==='right'?1:-1)*Math.cos(p.stride.phase*2*Math.PI)
+        solveLeg(leg,calf,lead*.065,.808+r.bodyRoot.position.y,0)
+      }
+    }
     if(p.jockeying || p.receiveStep) carryPose(p,r)
     else plantPose(p,r)
     p.turnLean*=Math.exp(-dt*9)
     return
   }
-  locomotion(p,r,dt)
+  locomotion(p,r,dt,true)
   plantPose(p,r)
 }

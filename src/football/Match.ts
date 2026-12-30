@@ -8781,7 +8781,7 @@ export class Match {
       p.mesh.position.z = lerp(p.prevZ, p.z, t);
       p.mesh.rotation.y = lerpAngle(p.prevFacing, p.facing, t);
       const rig=p.mesh.userData.rig;
-      if(rig && !p.mesh.userData.useSkinned) renderSupport(p,rig);
+      if(rig && !p.mesh.userData.useSkinned) renderSupport(p,rig,t);
       // Re-apply after interpolated facing so flat/upright world orientation stays correct.
       const hide = p.side === "home" ? this.homeHidePlayers : this.awayHidePlayers;
       const showPortrait =

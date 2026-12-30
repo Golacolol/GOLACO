@@ -336,13 +336,7 @@ export function movePlayer(
     player.carryZ /= magnitude;
   }
 
-  // Filter measured acceleration so a tap, a hard stop and a sustained
-  // sprint have different poses. Never feed the pose back into velocity.
-  const change = (player.speed-prevSpeed)/Math.max(dt,.001);
-  const lean = freeRun ? clamp(change/16,0,1) : 0;
-  const load = freeRun ? clamp(-change/26,0,1)*clamp(prevSpeed/4,0,1) : 0;
-  player.driveLean += (lean-player.driveLean)*(1-Math.exp(-dt*12));
-  player.brakeLoad += (load-player.brakeLoad)*(1-Math.exp(-dt*16));
+  updateStrideLoad(player,prevSpeed,dt,freeRun);
 
   player.x += player.vx * dt;
   player.z += player.vz * dt;
@@ -353,6 +347,16 @@ export function movePlayer(
   if (wantBoost) intensity = SPEED_BURST_DRAIN * (extras?.drainMul ?? 1);
   player.energy.movement(dt, intensity, player.sprinting, wantBoost, extras?.matchDrainScale ?? 1);
   player.tackleCooldown = Math.max(0, player.tackleCooldown - dt);
+}
+
+export function updateStrideLoad(player:Player,prevSpeed:number,dt:number,freeRun:boolean) {
+  // Filter measured acceleration so a tap, a hard stop and a sustained
+  // sprint have different poses. Never feed the pose back into velocity.
+  const change = (player.speed-prevSpeed)/Math.max(dt,.001);
+  const lean = freeRun ? clamp(change/16,0,1) : 0;
+  const load = freeRun ? clamp(-change/26,0,1)*clamp(prevSpeed/4,0,1) : 0;
+  player.driveLean += (lean-player.driveLean)*(1-Math.exp(-dt*12));
+  player.brakeLoad += (load-player.brakeLoad)*(1-Math.exp(-dt*16));
 }
 
 /** Soft walls: clamp inside the pitch and kill velocity into the barrier. */

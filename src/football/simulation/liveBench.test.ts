@@ -246,6 +246,34 @@ describe("60 Hz match regression", () => {
     } finally {match.dispose();}
   });
 
+  it("shows seven-a-side acceleration, releases turn lean and absorbs a stop",async()=>{
+    const save=new SaveManager(),db=await GameDatabase.load(save);
+    const fixture=buildLabFixture(db,"classic_arsenal_2003_04","classic_chelsea_2004_05",180,"watch");
+    fixture.venueId="home_park";
+    const match=new SoccerMatch(new THREE.Scene(),document.createElement("div"),db,fixture,save.data.settings,"home",false);
+    try {
+      const p=match.engine.players.find(q=>!q.isGK && !q.hasBall)!;
+      const idle=new InputIntent();
+      const paint=()=>match.renderOnline(1/60,idle);
+      p.vx=p.vz=p.facing=0;
+      paint();
+      p.vx=6;
+      p.facing=Math.PI/2;
+      paint();
+      expect(p.driveLean).toBeGreaterThan(.1);
+      expect(p.turnLean).toBeLessThan(-.02);
+      for(let i=0;i<40;i++){
+        p.x+=.1;
+        paint();
+      }
+      expect(Math.abs(p.turnLean)).toBeLessThan(.001);
+      p.vx=0;
+      paint();
+      expect(p.brakeLoad).toBeGreaterThan(.2);
+      expect(p.speed).toBe(0);
+    } finally {match.dispose();}
+  });
+
   it("plays seven-a-side, swaps from the extended bench and settles ties with seven-second duels",async()=>{
     const save=new SaveManager(), db=await GameDatabase.load(save);
     const fixture=buildLabFixture(db,"classic_arsenal_2003_04","classic_chelsea_2004_05",180,"watch");

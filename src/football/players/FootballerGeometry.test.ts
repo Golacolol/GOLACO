@@ -1286,3 +1286,60 @@ it.each([30,60,120])("keeps both hands high and moving during the run to the sco
   expect(Math.max(...heights)-Math.min(...heights)).toBeGreaterThan(.12);
   expect(Math.max(...stride)-Math.min(...stride)).toBeGreaterThan(.5);
 });
+
+describe("Stage 4 ground contact",()=>{
+  it.each([30,60,120])("interpolates curved runs without accumulating foot corrections at %i Hz",hz=>{
+    const p=kitPlayer(false,"#115544");
+    const mesh=p.mesh!, rig=mesh.userData.rig;
+    const boot=(side:number)=> (side>0 ? rig.rightCalf : rig.leftCalf)
+      .getObjectByName("ankle").getWorldPosition(new THREE.Vector3()) as THREE.Vector3;
+    let partial=0,loaded=0;
+    for(let i=0;i<3*hz;i++){
+      const speed=Math.min(8,.5+i*6/hz,.5+(3*hz-i)*6/hz);
+      const last=p.stride.support,load=last?.load;
+      p.prevFacing=p.facing;
+      p.facing+=1.35/hz;
+      p.vx=speed*Math.sin(p.facing);
+      p.vz=speed*Math.cos(p.facing);
+      p.x+=p.vx/hz;
+      p.z+=p.vz/hz;
+      updateFootballAnimation(p,1/hz,i/hz);
+      const anchor=p.stride.support;
+      if(!anchor || anchor!==last) continue;
+      const display=(t:number)=>{
+        mesh.position.set(p.x-(1-t)*p.vx/hz,0,p.z-(1-t)*p.vz/hz);
+        mesh.rotation.y=p.prevFacing+t*1.35/hz;
+        renderSupport(p,rig,t);
+        return boot(anchor.foot);
+      };
+      const mid=display(.5);
+      const end=display(1);
+      expect(display(.5).distanceTo(mid)).toBeLessThan(1e-7);
+      if(load===1 && anchor.load===1){
+        expect(Math.hypot(mid.x-anchor.x,mid.z-anchor.z)).toBeLessThan(.015);
+        expect(Math.abs(mid.y-.082*mesh.scale.y)).toBeLessThan(.01);
+        loaded++;
+      } else {
+        expect(mid.distanceTo(end)).toBeLessThan(.14);
+        partial++;
+      }
+    }
+    expect(loaded).toBeGreaterThan(4);
+    expect(partial).toBeGreaterThan(4);
+  });
+
+  it("compresses the knees under braking and settles without lifting either boot",()=>{
+    const p=kitPlayer(false,"#115544");
+    const rig=p.mesh!.userData.rig;
+    const pose=(load:number)=>{
+      p.brakeLoad=load;
+      updateFootballAnimation(p,1/60,0);
+      for(const calf of [rig.leftCalf,rig.rightCalf]){
+        const pos=calf.getObjectByName("ankle").getWorldPosition(new THREE.Vector3());
+        expect(pos.y).toBeCloseTo(.082*p.mesh!.scale.y,3);
+      }
+      return rig.rightCalf.rotation.x;
+    };
+    expect(pose(.85)).toBeGreaterThan(pose(0)+.1);
+  });
+});

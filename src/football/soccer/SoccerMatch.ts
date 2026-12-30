@@ -10,6 +10,7 @@ import { GOAL_WIDTH } from "../constants";
 import type { InputIntent } from "../controls/InputIntent";
 import { matchLighting, resolveEnvironment } from "../environment/Environment";
 import { ContactShadows } from "../players/ContactShadows";
+import { updateStrideLoad } from "../players/PlayerMovement";
 import type { Side } from "../players/Player";
 import { createPlayerVisual, setControlledMarker, updatePlayerAnimation } from "../players/PlayerVisual";
 import { Stadium } from "../stadium/Stadium";
@@ -208,6 +209,18 @@ export class SoccerMatch {
     this.boards.visible=e.walls;
     const localCamera=this.localCamera.copy(cam.position).divide(this.group.scale);
     for (const p of e.players) {
+      // Seven-a-side uses its own movement integrator. Measure changes
+      // between displayed frames for both local and network matches.
+      const pose=p.mesh!.userData;
+      if(pose.lastSpeed===undefined || dt>.12 || dt<=0){
+        p.driveLean=p.brakeLoad=p.turnLean=0;
+        p.prevFacing=p.facing;
+      } else {
+        p.prevFacing=pose.lastHeading;
+        updateStrideLoad(p,pose.lastSpeed,dt,!p.isGK && !p.kickTimer && !p.sliding && !p.celebrating);
+      }
+      pose.lastHeading=p.facing;
+      pose.lastSpeed=p.speed;
       updatePlayerAnimation(p,dt,this.time);
       updateFigureDetail(p.mesh!,localCamera);
       const second=e.coop ? e.coop.seat(p)==="P2" : e.versus && p.side!==e.user;
