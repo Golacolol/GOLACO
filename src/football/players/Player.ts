@@ -137,6 +137,8 @@ export class Player {
   slideReadiness = .7;
   slideRecoveryScale = 1;
   contactLean = 0;
+  contactPitch = 0; // Signed fore/aft impulse, independent of lateral shoulder roll.
+  slideExitPhase = 1; // How far the boot extended before the tackle resolved.
   challenge: import("./Duel").Challenge | null = null;
   stumble = 0;
   stumbleDuration = .48;
@@ -175,6 +177,8 @@ export class Player {
   headerCooldown = 0;
   jumpRecovery = 0;
   headerFollow = 0;
+  headerKind?: import("../ball/AerialContest").HeaderKind;
+  landing?: {lead:number; duration:number; strain:number};
   headerLoad = 0;
   headerLeap?: {lead:number; spring:number; peak:number};
   spillStep?: {side:number; load:number};

@@ -395,6 +395,20 @@ function sampleGait(p,r,step){
   }
 }
 export function renderSupport(p,r,alpha=1){
+  const step=challengeFeet.get(r)
+  if(step && (step.poke?p.pokeTimer && !p.blockRecoil:p.slideRecoverTimer) && !p.sliding &&
+      !p.prone && !p.celebrating && !p.getUpTimer && !p.foulReaction){
+    // Rebuild from the unsolved pose even when two renders share one tick.
+    const side=step.foot>0?'right':'left'
+    const leg=r[side+'Leg'],calf=r[side+'Calf'],boot=ankle(calf)
+    leg.rotation.x=step.hip
+    leg.rotation.z=step.roll
+    calf.rotation.x=step.knee
+    boot.rotation.x=step.pitch
+    boot.rotation.z=step.bank
+    plantPose(p,r,step,true,true)
+    return
+  }
   const frames=gaitFrames.get(r)
   if(!frames?.active || p.prone || p.foulReaction) return
   const b=frames.current,a=frames.interpolate ? frames.previous : b
@@ -773,6 +787,75 @@ function skillPose(p,r,dt,m){
   if(m.support && load>0) plantPose(p,r,{...m.support,load},true)
 }
 const catches=new WeakMap()
+// A jab loads the opposite boot immediately. On a slide the tucked leg
+// must first come back underneath the hips. Keep the anchor in pitch space.
+const challengeFeet=new WeakMap()
+function challengePose(p,r){
+  const poke=p.pokeTimer>0 && !p.blockRecoil
+  const rise=p.slideRecoverTimer>0 && (p.slideDuration>0 || p.tripSide)
+  if(!poke && !rise) return challengeFeet.delete(r)
+  const t=fr.clamp(1-(poke?p.pokeTimer:p.slideRecoverTimer)/Math.max(.001,poke?p.pokeDuration:p.slideRecoverMax),0,1)
+  const foot=poke ? (p.kickSwingRight?-1:1) : p.tripSide||-p.slideFoot
+  const load=poke ? 1-easePhase(t,.47,.94) : easePhase(t,.33,.61)*(1-easePhase(t,.86,1))
+  if(!load) return challengeFeet.delete(r)
+  let step=challengeFeet.get(r)
+  if(!step || step.poke!==poke || step.foot!==foot || t<step.t){
+    const width=foot*(poke?.175:.155)
+    const lead=poke ? Math.min(.06,.17/Math.max(.1,p.speed)) : .035
+    const ahead=poke?0:.14
+    const c=Math.cos(p.facing),s=Math.sin(p.facing)
+    step={poke,foot,x:p.x+c*width+s*ahead+p.vx*lead,z:p.z-s*width+c*ahead+p.vz*lead}
+    challengeFeet.set(r,step)
+  }
+  step.t=t
+  step.load=load
+  if(rise){
+    // Hand pushes off first. Chest passes over the loaded knee before
+    // the other boot comes under the pelvis.
+    r.bodyRoot.position.x+=foot*.063*load
+    r.torso.rotation.x+=.28*load
+    r.head.rotation.x-=.16*load
+    r[foot>0?'rightFore':'leftFore'].rotation.x-=.58*load
+    r[foot>0?'leftArm':'rightArm'].rotation.z-=foot*.32*load
+  }else{
+    r.bodyRoot.position.x+=foot*.043*load
+    r[foot>0?'rightFore':'leftFore'].rotation.x-=.48*load
+  }
+  const side=foot>0?'right':'left'
+  const leg=r[side+'Leg'],calf=r[side+'Calf'],boot=ankle(calf)
+  step.hip=leg.rotation.x
+  step.roll=leg.rotation.z
+  step.knee=calf.rotation.x
+  step.pitch=boot.rotation.x
+  step.bank=boot.rotation.z
+  plantPose(p,r,step,true)
+}
+
+function absorbLanding(p,r){
+  const {duration,lead,strain}=p.landing
+  const t=fr.clamp(1-p.jumpRecovery/duration,0,1)
+  const load=(.32+.68*easePhase(t,0,.28))*(1-easePhase(t,.28,1))
+  const bend=(.075+.064*strain)*load
+  r.bodyRoot.position.y-=bend
+  r.bodyRoot.position.x-=lead*.045*load
+  r.torso.rotation.x+=.21*load
+  r.head.rotation.x-=.13*load
+  for(const side of [-1,1]){
+    const limb=side<0?'left':'right'
+    r[limb+'Arm'].rotation.z+=side*(.32+.31*strain)*load
+    const leg=r[limb+'Leg'],calf=r[limb+'Calf']
+    if(p.gait==='IDLE'){
+      solveLeg(leg,calf,side*lead*(.065+.037*load),.808+r.bodyRoot.position.y,0)
+    }else{
+      // Fold the free leg while the stance boot stays on its pitch mark.
+      leg.rotation.x-=1.8*bend
+      calf.rotation.x+=3.6*bend
+      ankle(calf).rotation.x-=1.8*bend
+    }
+  }
+  if(p.stride.support) plantPose(p,r,p.stride.support,true)
+}
+
 export function applyStudioMotion(p,r,dt,runThrough=false){
   const frames=gaitFrames.get(r)
   if(frames){
@@ -814,7 +897,9 @@ export function applyStudioMotion(p,r,dt,runThrough=false){
     }
     return
   }
-  if(p.sliding||p.slideRecoverTimer>0||p.celebrating||p.getUpTimer>0||p.pokeTimer>0) return
+  if(!p.slideRecoverTimer && !p.pokeTimer) challengeFeet.delete(r)
+  if(p.sliding||p.celebrating||p.getUpTimer>0) return
+  if(p.slideRecoverTimer>0||p.pokeTimer>0) return challengePose(p,r)
   if(p.distribution || (p.handRelease && p.kickTimer>0)){
     const d=p.distribution
     const t=d ? fr.clamp(d.age/d.duration,0,1) : 1
@@ -954,18 +1039,23 @@ export function applyStudioMotion(p,r,dt,runThrough=false){
     const phase=airborne ? 1-p.jumpTimer/(p.jumpDuration||.52) : 1
     const follow=easePhase(p.headerFollow||0,0,.24)
     // Only actual forehead contact drives the head and shoulders through.
-    footballAction(r,'Header',phase,1,follow)
+    const flick=p.headerKind==='flick',clear=p.headerKind==='clear'
+    const drive=flick?.22:clear?.56:p.headerKind==='nod'?.73:1
+    if(!airborne && p.gait!=='IDLE') locomotion(p,r,dt)
+    footballAction(r,'Header',phase,1,follow*drive,1.05,!airborne)
     // Track the flight, drive through contact and absorb the landing.
     const spring=Math.sin(Math.PI*phase)*(p.headerLeap?.spring??1)
     const brace=p.headerBrace
     const turn=(p.headerTurn||0)*follow
     r.torso.rotation.y=.46*turn
     r.head.rotation.y=.27*turn
-    r.head.rotation.x+=.24*follow-.12*spring*(1-follow)
+    r.head.rotation.x+=(flick?-.23:clear?-.12:.24)*follow-.12*spring*(1-follow)
+    r.head.rotation.y+=(flick?.38:.08)*turn
     r.torso.rotation.z=-.22*brace
     r.head.rotation.z=.13*brace
-    r.torso.rotation.x+=.1*follow
-    r.bodyRoot.position.y=-.075*Math.sin(Math.PI*easePhase(phase,.73,1))
+    r.torso.rotation.x+=(flick?-.16:clear?-.05:.1)*follow
+    if(airborne) r.bodyRoot.position.y=-.075*Math.sin(Math.PI*easePhase(phase,.73,1))
+    else if(p.landing && p.jumpRecovery>0) absorbLanding(p,r)
     const lead=p.headerLeap?.lead??-p.stride.contactFoot
     for(const s of [-1,1]){
       const limb=s<0?'left':'right'
@@ -977,6 +1067,10 @@ export function applyStudioMotion(p,r,dt,runThrough=false){
       r[limb+'Fore'].rotation.x-=.35*Math.max(0,s*brace)
     }
     return
+  }
+  if(p.landing && p.jumpRecovery>0 && !p.hasBall && !p.kickDuration && !p.stumble){
+    if(p.gait!=='IDLE') locomotion(p,r,dt)
+    return absorbLanding(p,r)
   }
   if(!p.hasBall && !p.kickTimer && (p.headerLoad>0 || Math.abs(p.headerBrace)>.04)){
     // Keep the approach stride underneath a short crouch and look up.

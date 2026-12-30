@@ -1759,9 +1759,16 @@ export class Match {
       p.spillStep=undefined;
       p.headerLoad=0;
       p.headerBrace*=Math.exp(-dt*9);
+      // Save the actual leading knee and landing load before clearing the leap.
+      if (p.jumpTimer>0 && p.jumpTimer<=dt && p.headerLeap) {
+        const {lead,spring}=p.headerLeap;
+        p.landing={lead,duration:Math.max(.001,p.jumpRecovery-p.jumpTimer),
+          strain:clamp(1-spring+.5*Math.abs(p.headerBrace)+.45*(p.boxContact?.strain??0),0,1)};
+      }
       p.jumpTimer = Math.max(0, p.jumpTimer - dt);
       if (!p.jumpTimer) p.headerLeap=undefined;
       p.jumpRecovery = Math.max(0,p.jumpRecovery-dt);
+      if (!p.jumpRecovery) p.landing=undefined;
       p.headerFollow = Math.max(0,p.headerFollow-dt);
       p.headerCooldown = Math.max(0, p.headerCooldown - dt);
       // Tick first-touch for everyone — only decaying on the owner left off-ball
@@ -2892,6 +2899,7 @@ export class Match {
           kick.error+=Math.max(0,charge-.5)*6;
         }
       }
+      winner.headerKind = kind;
       winner.headerTurn = kick.turn;
       winner.headerFollow = .24;
       return kick;
@@ -5728,6 +5736,7 @@ export class Match {
   }
 
   private endSlide(defender: Player, failed: boolean): void {
+    defender.slideExitPhase=clamp(1-defender.slideTimer/Math.max(.001,defender.slideDuration),0,1);
     defender.sliding = false;
     defender.slideTimer = 0;
     defender.slideRecoverMax = defender.slideRecoverTimer;
@@ -5760,17 +5769,25 @@ export class Match {
       const along = dx*defender.slideDirX + dz*defender.slideDirZ;
       const across = dx*defender.slideDirZ - dz*defender.slideDirX;
       const inPath = along > -.35 && along < 1.32 && holder.jumpTimer <= 0;
-      if (inPath && Math.abs(across) < .68) {
-        holder.tripSide = Math.sign(across) || defender.slideFoot;
+      // Resolve the impact relative to the runner's hips. A balanced
+      // runner can step over the edge of a slow, glancing challenge.
+      const side=dz*Math.sin(holder.facing)-dx*Math.cos(holder.facing);
+      const balance=stat01(holder.attrs.balance??holder.attrs.strength??60)*holder.energy.value;
+      const closing=clamp(((defender.vx-holder.vx)*defender.slideDirX+
+        (defender.vz-holder.vz)*defender.slideDirZ)/10,0,1);
+      const tripWidth=.68-.14*balance*(1-closing);
+      if (inPath && Math.abs(across) < tripWidth) {
+        holder.tripSide = Math.sign(side) || Math.sign(across) || defender.slideFoot;
         holder.slideDuration = 0;
-        holder.slideRecoverMax = holder.slideRecoverTimer = .59 + .12*Math.min(1,holder.speed/7);
-        holder.vx += defender.slideDirX * 2.2;
-        holder.vz += defender.slideDirZ * 2.2;
+        holder.slideRecoverMax = holder.slideRecoverTimer =
+          .52+.12*Math.min(1,holder.speed/7)+.12*(1-balance)+.1*closing;
+        const impulse=(1.25+1.45*closing)*(1-.18*balance);
+        holder.vx += defender.slideDirX * impulse;
+        holder.vz += defender.slideDirZ * impulse;
         holder.sprinting = holder.boosting = false;
       } else if (inPath && Math.abs(across) < .84) {
         // A brushing boot checks the stride. Ball-only contact leaves it intact.
-        const side=dz*Math.sin(holder.facing)-dx*Math.cos(holder.facing);
-        stagger(holder,2.8+1.4*clamp(holder.speed/7,0,1),side);
+        stagger(holder,2.8+1.4*clamp(holder.speed/7,0,1)+.6*closing,side);
       }
     }
     if (outcome === "CLEAN_WIN") {
@@ -6710,6 +6727,8 @@ export class Match {
       p.sliding = false;
       p.tripSide = 0;
       p.aerialFinish = undefined;
+      p.landing=p.headerKind=undefined;
+      p.contactPitch=p.contactLean=0;
       p.headerFollow = p.jumpRecovery = 0;
       p.headerLoad=p.headerBrace=0;
       p.boxContact=undefined;

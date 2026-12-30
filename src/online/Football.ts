@@ -38,6 +38,14 @@ export class Football {
       score:{home:m.homeScore,away:m.awayScore},side,owner:index(m.possessing),
       selected:index(m.controlled),second:index(m.secondControlled),runner:index(m.coop?.runner),
       p2Leads:m.coop?.p2Leads??false, ...motion(this.players,m.ball),
+      // Only send additional pose data while a challenge is in progress.
+      challenges:this.players.some(inChallenge) ? this.players.map(p=>inChallenge(p) ? {
+        lean:p.contactLean,pitch:p.contactPitch,brace:p.headerBrace,load:p.headerLoad,
+        jump:p.jumpTimer,duration:p.jumpDuration,leap:p.headerLeap,landing:p.landing,
+        recover:p.jumpRecovery,kind:p.headerKind,turn:p.headerTurn,follow:p.headerFollow,
+        poke:p.pokeTimer,pokeDuration:p.pokeDuration,across:p.pokeAcross,forward:p.pokeForward,
+        style:p.pokeStyle,right:p.kickSwingRight,recoil:p.blockRecoil
+      } as const : null) : undefined,
       details:this.players.map(p=>[Math.round(p.energy.value*100),p.yellowCards,Number(p.sentOff),
         Math.round(p.fallTime*100),Math.round(p.slideDuration*100),Number(p.celebrating),
         poses.indexOf(p.celebrationKind),Math.round(p.celebrationPoseTime*100)])};
@@ -62,12 +70,38 @@ export class Football {
     applyMotion(players,m.ball,m.possessing,a,b,t);
     players.forEach((p,i)=>{
       const d=b.details[i];
+      const c=b.challenges?.[i];
+      p.contactLean=c?.lean??0;
+      p.contactPitch=c?.pitch??0;
+      p.headerBrace=c?.brace??0;
+      p.headerLoad=c?.load??0;
+      p.jumpTimer=c?.jump??0;
+      p.jumpDuration=c?.duration??0;
+      p.headerLeap=c?.leap;
+      p.landing=c?.landing;
+      p.jumpRecovery=c?.recover??0;
+      p.headerKind=c?.kind;
+      p.headerTurn=c?.turn??0;
+      p.headerFollow=c?.follow??0;
+      p.pokeTimer=c?.poke??0;
+      if(c?.poke){
+        p.pokeDuration=c.pokeDuration;
+        p.pokeAcross=c.across;
+        p.pokeForward=c.forward;
+        p.pokeStyle=c.style;
+        p.kickSwingRight=c.right;
+        p.blockRecoil=c.recoil;
+      }
       p.energy.value=d[0]/100;p.yellowCards=d[1];p.sentOff=!!d[2];
       if(p.mesh) p.mesh.visible=!p.sentOff;
       p.fallTime=d[3]/100;p.slideDuration=d[4]/100;
       p.celebrating=!!d[5];p.celebrationKind=poses[d[6]]??"none";p.celebrationPoseTime=d[7]/100;
     });
   }
+}
+function inChallenge(p:Match["controlled"]) {
+  return p.jumpTimer || p.jumpRecovery || p.headerFollow || p.headerLoad || p.pokeTimer ||
+    Math.abs(p.headerBrace)>.04 || Math.abs(p.contactLean)>.01 || Math.abs(p.contactPitch)>.01;
 }
 const poses=["none","salute","chest","retrieve","arms","slide","jump","team","point","knee","ears","sky","punch","bow","cheer"] as const;
 export type FootballFrame=ReturnType<Football["snapshot"]>;

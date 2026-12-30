@@ -109,3 +109,35 @@ it("cycles scorer poses and gives the two followers distinct gestures locally an
   }
   expect(poses.size).toBe(8);
 });
+
+it("carries a missed slide through recovery on both the pitch and the remote view",()=>{
+  const e=match(),guest=match(),input=new InputIntent();
+  e.phase="play";
+  const p=e.teams.away[3];
+  Object.assign(p,{x:-14,z:10,vx:12,sliding:true,slideFoot:-1,slideTimer:.01,slideDuration:.35});
+  const before=snapshot(e,0,0,[]);
+  e.update(1/60,input);
+  expect(p.sliding).toBe(false);
+  expect(p.slideRecoverTimer).toBeGreaterThan(.2);
+  expect(p.speed).toBeLessThan(4);
+  const after=snapshot(e,1,0,[]);
+  displayFrame(guest,before,after,1);
+  expect(guest.teams.away[3].slideFoot).toBe(-1);
+  expect(guest.teams.away[3].slideRecoverTimer).toBeCloseTo(p.slideRecoverTimer,3);
+  for(let i=0;i<26;i++) e.update(1/60,input);
+  expect(p.slideRecoverTimer).toBe(0);
+});
+
+it("keeps a first-time pass available after winning a slide",()=>{
+  const e=match(),p=e.teams.home[4];
+  e.phase="play";
+  Object.assign(p,{sliding:true,slideDuration:.35,slideTimer:.21,vx:8});
+  e["take"](p);
+  expect(p.slideExitPhase).toBeCloseTo(.4);
+  expect(p.sliding).toBe(false);
+  expect(p.slideRecoverTimer).toBeGreaterThan(0);
+  e["carrier"](p,1/60,Object.assign(new InputIntent(),{pass:true,moveX:1}),true);
+  expect(p.slideRecoverTimer).toBe(0);
+  expect(e.owner).toBeNull();
+  expect(e.ball.lastTouchId).toBe(p.id);
+});

@@ -28,9 +28,17 @@ it("renders the guest camera, HUD, interval and final score without advancing th
       server.match.state=state;
       server.match.homeScore=2;
       server.match.clock.elapsed=43;
+      const active=state==="PLAYING";
+      Object.assign(server.players[4],{headerFollow:active?.2:0,headerKind:"flick",headerTurn:.6,
+        jumpTimer:active?.24:0,jumpDuration:.5,headerLeap:{lead:-1,spring:.85,peak:.38}});
+      Object.assign(server.players[5],{slideRecoverTimer:active?.35:0,slideRecoverMax:.6,tripSide:-1});
       const f=JSON.parse(JSON.stringify(server.snapshot(3,0,[1,1])));
       view.engine.display(f,f,1);
       view.renderOnline(1/60,new InputIntent());
+      expect(view.engine.players[4].headerKind).toBe(active?"flick":undefined);
+      expect(view.engine.players[4].jumpTimer).toBe(active?.24:0);
+      expect(view.engine.players[5].tripSide).toBe(active?-1:0);
+      expect(view.engine.players[5].slideRecoverTimer).toBe(active?.35:0);
       expect(view.engine.match.clock.elapsed).toBe(43);
       expect(view.camera.position.toArray().every(Number.isFinite)).toBe(true);
       expect(ui.querySelector<HTMLElement>(".online-result")!.hidden).toBe(state==="PLAYING");

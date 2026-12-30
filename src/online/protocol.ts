@@ -77,6 +77,9 @@ export function motion(players:Player[],b:Ball) {
   const carry=players.find(p=>p.keeperCarry && p.hasBall)?.keeperCarry;
   return {
     carry:carry ? {...carry} : undefined,
+    slides:players.some(p=>p.sliding || p.slideRecoverTimer) ? players.map(p=>
+      p.sliding || p.slideRecoverTimer ? {foot:p.slideFoot,remaining:round(p.slideRecoverTimer),
+        duration:round(p.slideRecoverMax),exit:round(p.slideExitPhase),trip:p.tripSide,style:p.slideStyle} : null) : undefined,
     reactions:players.some(p=>p.shotReaction) ? players.map(p=>p.shotReaction && {...p.shotReaction}) : undefined,
     ball:[b.x,b.y,b.z,b.vx,b.vy,b.vz].map(round),touch:b.lastTouchSide,
     players:players.map(p=>[p.x,p.z,p.vx,p.vz,p.facing,p.y,p.kickTimer,p.kickDuration,
@@ -117,6 +120,13 @@ export function applyMotion(players:Player[],ball:Ball,owner:Player|null,a:Motio
     p.facing=start[4]+Math.atan2(Math.sin(turn),Math.cos(turn))*t;
     p.y=end[5]; p.kickTimer=end[6]; p.kickDuration=end[7]; p.strikeEffort=end[8];
     p.slideTimer=end[9]; p.sliding=p.slideTimer>0; p.slideDuration=.35;
+    const slide=b.slides?.[i];
+    p.slideFoot=slide?.foot??1;
+    p.slideRecoverTimer=slide?.remaining??0;
+    p.slideRecoverMax=slide?.duration??0;
+    p.slideExitPhase=slide?.exit??1;
+    p.tripSide=slide?.trip??0;
+    p.slideStyle=slide?.style??"straight";
     p.slideDirX=end[10]; p.slideDirZ=end[11]; p.diveTimer=end[12]; p.diveDuration=end[13];
     p.diveDirZ=end[14]; p.getUpTimer=end[15]; p.attackSign=end[16] as 1|-1;
     p.strikeKind=end[17]===1?"pass":end[17]===2?"loft":"shot";

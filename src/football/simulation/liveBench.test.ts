@@ -2478,6 +2478,7 @@ describe("watching a live fixture", () => {
       expect(m.ball.lastTouchId).toBe(receiver.id);
       expect(receiver.jumpTimer).toBe(.28);
       expect(receiver.headerFollow).toBeGreaterThan(0);
+      expect(receiver.headerKind).toBe(action==="shoot"?"goal":"nod");
       expect(m["consumedHold"]).toBe(action);
       expect(m.stats.shots).toBe(action==="shoot"?1:0);
       if(action==="pass") expect(m.ball.vz).toBeGreaterThan(0);
@@ -5090,6 +5091,22 @@ describe("watching a live fixture", () => {
       expect(m[awarded].players.map(p=>p.id)).toContain(m["restartPrep"]?.takerId);
       expect(m.ball.lastTouchId).toBe(carrier.id);
     } finally { m.dispose(); }
+  });
+
+  it.each([2,11])("lets a balanced runner ride only a glancing slide at %i m/s",async speed=>{
+    const m=await watchFixture();
+    try {
+      m.startPlay();
+      m.state=FootballState.PLAYING;
+      const d=m.home.players[4],runner=m.away.players[5];
+      Object.assign(d,{x:0,z:0,slideDirX:1,slideDirZ:0,vx:speed,vz:0});
+      Object.assign(runner,{x:.85,z:.63,vx:0,vz:0,facing:Math.PI/2,attrs:{...runner.attrs,balance:95}});
+      m["takePossession"](runner);
+      m["applySlideOutcome"](d,runner,"KNOCKED_LOOSE");
+      expect(runner.slideRecoverTimer>0).toBe(speed===11);
+      expect(runner.stumble>0).toBe(speed===2);
+      if(speed===11) expect(runner.tripSide).toBe(1);
+    } finally {m.dispose();}
   });
 
   it.each([.1,.73,1])("distinguishes a trip, a brush and ball-only contact at offset %s",async z=>{

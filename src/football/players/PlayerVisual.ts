@@ -1641,9 +1641,13 @@ function animateTarget(player: Player, dt: number, time: number, runThrough: boo
   }
 
   if (player.sliding || player.slideRecoverTimer > 0) {
-    const progress = timerProgress(player.slideTimer, player.slideDuration || SLIDE_FALLBACK);
     const recovery = player.sliding ? 0 : timerProgress(player.slideRecoverTimer, player.slideRecoverMax);
-    const flat = player.slideDuration > 0 ? slideFlat01(player.sliding, progress, recovery) : 0;
+    // An early interception can occur before the hips reach the turf.
+    // Carry the contact pose into the first beat of the get-up.
+    const progress = player.sliding ? timerProgress(player.slideTimer,player.slideDuration || SLIDE_FALLBACK)
+      : lerp(player.slideExitPhase,1,THREE.MathUtils.smoothstep(recovery,0,.24));
+    const rise = player.sliding ? 1 : slideFlat01(false,1,recovery);
+    const flat = player.slideDuration > 0 ? slideFlat01(true,progress,0)*rise : 0;
     player.y = mesh.position.y = 0;
     mesh.rotation.z = mesh.rotation.x = 0;
     const sweep = player.kickTimer > 0 && !player.kickDuration
@@ -1682,7 +1686,7 @@ function animateTarget(player: Player, dt: number, time: number, runThrough: boo
     rig.bodyRoot.position.y = -.68 * flat;
     rig.torso.rotation.y = player.slideFoot * .32 * flat;
     rig.torso.rotation.z = player.slideFoot * .24 * flat;
-    const extension = player.sliding ? bootExtension(progress,player.slideReadiness) : flat*bootExtension(1,player.slideReadiness);
+    const extension = rise*bootExtension(progress,player.slideReadiness);
     const stretch = player.slideStyle==="stretch" ? flat : 0;
     const hook = player.slideStyle==="sweep" ? flat*Math.sin(Math.PI*progress) : 0;
     rig.torso.rotation.y += player.slideFoot*(.42*hook-.14*stretch);

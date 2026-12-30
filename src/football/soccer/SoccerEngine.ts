@@ -132,7 +132,7 @@ export class SoccerEngine {
     this.meeting={x:clamp(lead.x+lead.attackSign*3,-END+4,END-4),
       z:clamp(lead.z+(lead.z<0?-5:5),-SIDE+3,SIDE-3)};
     for(const p of this.players){
-      p.vx=p.vz=p.kickTimer=p.slideTimer=0;
+      p.vx=p.vz=p.kickTimer=p.slideTimer=p.slideRecoverTimer=0;
       p.sprinting=p.sliding=false;
       p.celebrationSlot=p===lead ? 0 : p===nearby[0] ? 1 : p===nearby[1] ? 2 : -1;
     }
@@ -213,6 +213,16 @@ export class SoccerEngine {
   }
 
   private take(p:Player, caught=false) {
+    if(p.sliding){
+      // Fold the tackling leg underneath a clean win. The carrier can
+      // still play a first-time pass or shot during this shorter rise.
+      p.slideExitPhase=clamp(1-p.slideTimer/.35,0,1);
+      p.sliding=false;
+      p.slideTimer=0;
+      p.slideRecoverMax=p.slideRecoverTimer=.21;
+      p.vx*=.42;
+      p.vz*=.42;
+    }
     this.handling = caught && p.isGK;
     this.releaseAt=1.15;
     if(this.handling && this.shot){
@@ -405,6 +415,7 @@ export class SoccerEngine {
   }
 
   private kick(p:Player, shot:boolean, power:number, aim:number, target?:Player, through=false, loft=false, meeting?:{x:number;z:number}) {
+    p.slideRecoverTimer=0;
     const b = this.ball, dir = p.attackSign;
     const lead=target ? clamp(p.distTo(target.x,target.z)/32,.12,.62) : 0;
     const x = meeting ? meeting.x : target ? clamp(target.x+target.vx*lead+(through?dir*(3+power*7):0),-END+1,END-1) : dir*END;
@@ -437,7 +448,8 @@ export class SoccerEngine {
   private carrier(p:Player,dt:number,input:InputIntent,manual:boolean) {
     this.hold += dt;
     const dir = p.attackSign, duel = this.phase==="duel";
-    if(this.handling) {
+    if(p.slideRecoverTimer>0) this.move(p,0,0,0,dt);
+    else if(this.handling) {
       if(!manual && this.releaseAt>2 && !p.keeperGrounded)
         advanceCarry(p,dt,this.releaseAt-this.hold,this.carryStyle,END,SIDE);
       else this.go(p,dir*(-END+3),clamp(p.z,-4,4),3,dt);
@@ -594,8 +606,9 @@ export class SoccerEngine {
 
   private closest(side:Side,exclude?:Player,reserved?:Player) {
     const b=this.ball;
-    return this.teams[side].slice(1).filter(p=>p!==exclude && p!==reserved)
-      .sort((a,c)=>a.distTo(b.x,b.z)-c.distTo(b.x,b.z))[0];
+    const candidates=this.teams[side].slice(1).filter(p=>p!==exclude && p!==reserved)
+      .sort((a,c)=>a.distTo(b.x,b.z)-c.distTo(b.x,b.z));
+    return candidates.find(p=>!p.slideRecoverTimer)??candidates[0];
   }
 
   update(dt:number,input:InputIntent, rival?:InputIntent) {
@@ -658,6 +671,16 @@ export class SoccerEngine {
     coop?.sync(this.selected,this.teams[this.user]);
     for (const p of this.players) {
       p.kickTimer=Math.max(0,p.kickTimer-dt);
+      p.slideRecoverTimer=Math.max(0,p.slideRecoverTimer-dt);
+      if(p.sliding && p.slideTimer<=dt && p!==this.owner){
+        // A missed slide carries past the ball before the tucked knee
+        // takes weight. A successful tackle keeps arcade control responsive.
+        const agility=clamp((p.attrs.agility??p.attrs.pace??65)/100,0,1);
+        p.slideRecoverMax=p.slideRecoverTimer=.39-.13*agility;
+        p.sprinting=false;
+        p.vx*=.28;
+        p.vz*=.28;
+      }
       p.slideTimer=Math.max(0,p.slideTimer-dt);
       p.sliding=p.slideTimer>0;
       if (p.isGK) advanceKeeperPose(p,dt);
@@ -677,6 +700,10 @@ export class SoccerEngine {
       const second = pressing ? this.closest(side,chase) : null;
       for (const p of this.teams[side]) {
         if (p.isGK || p===this.owner) continue;
+        if(p.slideRecoverTimer>0){
+          this.move(p,0,0,0,dt);
+          continue;
+        }
         const runner=coop?.runner===p;
         const input=coop && rival && side===this.user ? (coop.seat(p)==="P2" ? rival : one) : teamInput;
         const manual = !auto && (this.selected===p || this.secondControlled===p || runner);
@@ -686,6 +713,9 @@ export class SoccerEngine {
         if (!this.handling && manual && input.tackle && (secondSeat ? this.secondBurst : this.burst)<=0 && defending) {
           const d=p.distTo(b.x,b.z)||1;
           p.slideDirX=(b.x-p.x)/d; p.slideDirZ=(b.z-p.z)/d;
+          const across=p.slideDirX*Math.cos(p.facing)-p.slideDirZ*Math.sin(p.facing);
+          p.slideFoot=Math.abs(across)>.1 ? Math.sign(across) : p.preferredFoot==="L"?-1:1;
+          p.slideExitPhase=1;
           p.slideTimer=p.slideDuration=.35; p.sliding=true;
           if (secondSeat) this.secondBurst=.95; else this.burst=.95;
         }

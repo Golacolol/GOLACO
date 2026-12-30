@@ -441,15 +441,21 @@ export function contactResistance(p: Player, nx: number, nz: number, duel=true):
 /** A planted player absorbs a shove sooner. Keep the impact visible as
  * the feet recover without accumulating roll on repeated contact. */
 export function settleContact(p:Player,dt:number) {
-  if (!p.contactLean) return;
+  if (!p.contactLean && !p.contactPitch) return;
   const balance=stat01(p.attrs.balance??p.attrs.strength);
   const support=p.plant?.load??0;
   const rate=4.4+balance*(3.4+2*p.energy.value+1.6*support)-1.7*p.stumbleWeight;
+  p.contactPitch*=Math.exp(-dt*rate);
+  if (Math.abs(p.contactPitch)<.0001) p.contactPitch=0;
   p.contactLean*=Math.exp(-dt*rate);
   if (Math.abs(p.contactLean)<.0001) p.contactLean=0;
 }
 
-function compressShoulder(p:Player,impact:number) {
+function compressShoulder(p:Player,impact:number,front:number) {
+  // Opponents meeting chest-on rock back. A chasing player hitting
+  // someone from behind sends that player's shoulders forward instead.
+  if (!p.isGK && !p.jumpTimer && !p.slideRecoverTimer && !p.prone && !p.getUpTimer &&
+      Math.abs(front)>Math.abs(p.contactPitch)) p.contactPitch=clamp(front,-.29,.29);
   const limit=.24+.08*(1-stat01(p.attrs.balance??p.attrs.strength));
   const target=clamp(impact,-limit,limit);
   p.contactLean=p.contactLean*target<0 ? .45*p.contactLean+.55*target :
@@ -488,8 +494,10 @@ export function separatePlayers(players: Player[], live = false): void {
               a.vx*b.vx+a.vz*b.vz>6 && !a.isGK && !b.isGK))) {
             // Shoulder compression depends on the lateral component of contact.
             const hit = clamp(closing*.038,.055,.24);
-            compressShoulder(a,hit * (nx * Math.cos(a.facing) - nz * Math.sin(a.facing)) * bMass / aMass);
-            compressShoulder(b,-hit * (nx * Math.cos(b.facing) - nz * Math.sin(b.facing)) * aMass / bMass);
+            const force=live ? clamp((closing-1.2)*.043,0,.26) : 0;
+            const sa=Math.sin(a.facing),ca=Math.cos(a.facing),sb=Math.sin(b.facing),cb=Math.cos(b.facing);
+            compressShoulder(a,hit*(nx*ca-nz*sa)*bMass/aMass,force*(nx*sa+nz*ca)*bMass/aMass);
+            compressShoulder(b,-hit*(nx*cb-nz*sb)*aMass/bMass,-force*(nx*sb+nz*cb)*aMass/bMass);
           }
           if (duel && closing>1.2) {
             // Resolve both impacts from the same pre-contact velocities.

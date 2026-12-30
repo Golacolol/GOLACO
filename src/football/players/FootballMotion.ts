@@ -157,6 +157,25 @@ export function updateFootballAnimation(p: Player, dt: number, time: number, str
   const change = mode !== m.mode && !reset && mode !== "contact";
   m.mode = mode;
   jostle(p,r);
+  // The chest takes a frontal blow first. Keep the eyes level and let
+  // the elbows fold in without overriding a strike or a recovery step.
+  if ((mode==="idle" || mode==="stride" || mode==="carry" || mode==="duel") &&
+      !p.reachTime && !p.stumble && (p.contactPitch || p.contactLean)) {
+    const pitch=p.contactPitch;
+    const side=p.contactLean;
+    r.torso.rotation.x-=pitch;
+    r.head.rotation.x+=.64*pitch;
+    r.torso.rotation.y-=.65*side;
+    r.head.rotation.y+=.34*side;
+    for (const sign of [-1,1]) {
+      const fore=sign>0?r.rightFore:r.leftFore;
+      const arm=sign>0?r.rightArm:r.leftArm;
+      const brace=Math.max(0,side*sign);
+      fore.rotation.x-=1.35*brace+.85*Math.max(0,pitch);
+      arm.rotation.x-=.64*brace+.72*pitch;
+      arm.rotation.z+=sign*(.57*Math.abs(pitch)+.95*Math.max(0,-side*sign));
+    }
+  }
   exertion(p, r, m, dt);
   // Dip into the last stride and counterbalance a reach across the body.
   // Release the pose to the contact animation as soon as a boot takes over.

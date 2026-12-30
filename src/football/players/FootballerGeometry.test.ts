@@ -1343,3 +1343,94 @@ describe("Stage 4 ground contact",()=>{
     expect(pose(.85)).toBeGreaterThan(pose(0)+.1);
   });
 });
+
+describe("challenge and recovery poses",()=>{
+  it("absorbs chest contact on both players and settles after separation",async()=>{
+    const {separatePlayers,settleContact}=await import("./PlayerMovement");
+    const attrs={balance:75,strength:75,pace:75,defending:70};
+    const a=kitPlayer(false,"#112233",.55,attrs),b=kitPlayer(false,"#ff4455",.55,attrs);
+    Object.assign(a,{x:0,z:0,vz:4,facing:0,prevFacing:0});
+    Object.assign(b,{x:0,z:.35,vz:-4,facing:Math.PI,prevFacing:Math.PI,side:"away"});
+    separatePlayers([a,b],true);
+    for(const p of [a,b]){
+      expect(p.contactPitch).toBeGreaterThan(.15);
+      expect(Math.abs(p.contactLean)).toBeLessThan(.001);
+      updateFootballAnimation(p,1/60,0);
+      const rig=p.mesh!.userData.rig;
+      const pitch=rig.torso.rotation.x;
+      for(let i=0;i<40;i++) settleContact(p,1/60);
+      updateFootballAnimation(p,1/60,1);
+      expect(rig.torso.rotation.x).toBeGreaterThan(pitch+.12);
+    }
+  });
+
+  it.each([-1,1])("anchors the opposite boot during a standing tackle and slide recovery on side %i",side=>{
+    for(const slide of [false,true]){
+      const p=kitPlayer(false,"#112233");
+      Object.assign(p,{facing:0,prevFacing:0,slideFoot:side,kickSwingRight:side>0,
+        slideDuration:slide?.45:0,slideRecoverMax:.6,pokeDuration:.3,pokeForward:.85});
+      const rig=p.mesh!.userData.rig;
+      const support=side>0?rig.leftCalf:rig.rightCalf;
+      const sample=(i:number)=>{
+        if(slide) p.slideRecoverTimer=.6*(.34-.03*i);
+        else p.pokeTimer=.3*(.86-.05*i);
+        p.z=.008*i;
+        updatePlayerAnimation(p,1/60,i/60);
+        return support.getObjectByName("ankle").getWorldPosition(new THREE.Vector3());
+      };
+      const start=sample(0);
+      expect(start.y).toBeCloseTo(.082*p.mesh!.scale.y,3);
+      expect(sample(3).distanceTo(start)).toBeLessThan(.005);
+      p.mesh!.position.z-=.012;
+      for(const alpha of [.5,.7,.5]){
+        renderSupport(p,rig,alpha);
+        const pos=support.getObjectByName("ankle").getWorldPosition(new THREE.Vector3());
+        expect(pos.distanceTo(start)).toBeLessThan(.005);
+      }
+    }
+  });
+
+  it("keeps an early interception continuous into recovery",()=>{
+    const p=kitPlayer(false,"#112233");
+    Object.assign(p,{sliding:true,slideTimer:.45,slideDuration:.5});
+    const r=p.mesh!.userData.rig;
+    for(let i=0;i<10;i++) updatePlayerAnimation(p,1/60,0);
+    const y=r.bodyRoot.position.y;
+    Object.assign(p,{sliding:false,slideExitPhase:.1,slideTimer:0,slideRecoverMax:.42,slideRecoverTimer:.42});
+    updatePlayerAnimation(p,1/60,.1);
+    expect(Math.abs(r.bodyRoot.position.y-y)).toBeLessThan(.015);
+  });
+
+  it("distinguishes glancing flicks, clearances, nods and driven headers at the same elevation",()=>{
+    const pose=(headerKind:string)=>{
+      const p=kitPlayer(false,"#112233");
+      Object.assign(p,{headerKind,jumpDuration:.5,jumpTimer:.3,headerFollow:.24,headerTurn:.7});
+      updatePlayerAnimation(p,1/60,0);
+      const r=p.mesh!.userData.rig;
+      return {pitch:r.torso.rotation.x,turn:r.head.rotation.y,y:p.mesh!.position.y};
+    };
+    const flick=pose("flick"),clear=pose("clear"),nod=pose("nod"),shot=pose("goal");
+    expect(flick.pitch).toBeLessThan(clear.pitch);
+    expect(clear.pitch).toBeLessThan(nod.pitch);
+    expect(nod.pitch).toBeLessThan(shot.pitch);
+    expect(flick.turn).toBeGreaterThan(shot.turn);
+    expect(flick.y).toBeCloseTo(shot.y);
+  });
+
+  it.each([-1,1])("lands on the supporting side after a contested leap with lead %i",lead=>{
+    const p=kitPlayer(false,"#112233");
+    const r=p.mesh!.userData.rig;
+    p.landing={lead,strain:.75,duration:.2};
+    p.jumpRecovery=.14;
+    updatePlayerAnimation(p,1/60,0);
+    expect(r.bodyRoot.position.x*lead).toBeLessThan(-.025);
+    expect(r.bodyRoot.position.y).toBeLessThan(-.1);
+    for(const calf of [r.leftCalf,r.rightCalf]){
+      const pos=calf.getObjectByName("ankle").getWorldPosition(new THREE.Vector3());
+      expect(pos.y).toBeCloseTo(.082*p.mesh!.scale.y,3);
+    }
+    p.jumpRecovery=.01;
+    updatePlayerAnimation(p,1/60,.13);
+    expect(r.bodyRoot.position.y).toBeGreaterThan(-.025);
+  });
+});
