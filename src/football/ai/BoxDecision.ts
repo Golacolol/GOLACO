@@ -3,7 +3,7 @@ import { GOAL_WIDTH, PENALTY_AREA_LENGTH } from "../constants";
 import type { Player } from "../players/Player";
 import { bodyAlignment } from "../ball/BodyMechanics";
 import { offsideDepthM } from "../rules/Offside";
-import { boxTargetScore } from "./BoxMovement";
+import { boxTargetScore, clearCutback } from "./BoxMovement";
 import { passingLaneQuality } from "./PassingLane";
 
 /** Compare the goal visible now with the goal visible at pass reception.
@@ -33,12 +33,13 @@ function opening(p:Player,x:number,z:number,rivals:Player[],delay:number) {
 /** Only interrupt the normal carry/finish when the next shot is clearly
  * better and the runner can receive before the keeper or cover arrives. */
 export function betterBoxPass(p:Player,team:Player[],rivals:Player[],forbidden:string[],
-    ballX:number,age:number,pressure:number) {
+    ballX:number,age:number,pressure:number,ballZ=p.z) {
   const dir=p.attackSign, depth=(p.oppGoalX()-p.x)*dir;
   const read=stat01(.6*p.attrs.vision+.4*p.attrs.passing);
+  const readTime=.38-.24*read;
   if(depth<=0 || depth>PENALTY_AREA_LENGTH || Math.abs(p.z)>18 || p.isGK ||
       p.firstTouchTimer>.09 || p.kickTimer || p.stumble || p.bodyTouch || p.skillMove ||
-      pressure>.82 || age<.38-.24*read) return;
+      pressure>.82 || age<readTime-.1) return;
   const shot=opening(p,p.x,p.z,rivals,0);
   if(shot>.8 && Math.abs(p.z)<4 && pressure<.45) return;
   let best=shot+.14-.09*read-.12*pressure, choice;
@@ -53,9 +54,14 @@ export function betterBoxPass(p:Player,team:Player[],rivals:Player[],forbidden:s
        bodyAlignment(p.facing,dx,dz)<.46-.2*read) continue;
     const lane=passingLaneQuality(p,meet.x,meet.z,rivals,meet.time);
     if(lane<.77-.2*read) continue;
+    const pullback=back>2 && Math.abs(p.z)>7;
+    if(pullback && !clearCutback({x:ballX,z:ballZ},meet,rivals)) continue;
+    // A settled winger can play into a clear run before taking another touch.
+    if(age<readTime && !(pullback && q.vx*dir>2 && space>3 && lane>.85 &&
+        pressure<.5 && !p.firstTouchTimer && bodyAlignment(p.facing,dx,dz)>.45)) continue;
     // Intersect the rolling ball and the keeper in relative motion.
     const keeper=rivals.find(o=>o.isGK && !o.sentOff);
-    if(keeper){
+    if(keeper && !pullback){
       const vx=dx-keeper.vx*meet.time,vz=dz-keeper.vz*meet.time;
       const t=clamp(((keeper.x-p.x)*vx+(keeper.z-p.z)*vz)/(vx*vx+vz*vz||1),0,1);
       if(keeper.distTo(p.x+t*vx,p.z+t*vz)<2.1) continue;

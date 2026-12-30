@@ -3892,7 +3892,7 @@ export class Match {
         (!duel || !duel.carry || duel.committed) &&
         (this.state===FootballState.AUTOPLAY || this.state===FootballState.PLAYING)) {
       const option=betterBoxPass(passer,this.teamOf(passer).players,this.opponentsOf(passer),
-        this.passForbidIds(passer),this.ball.x,this.possessionTime,this.pressure);
+        this.passForbidIds(passer),this.ball.x,this.possessionTime,this.pressure,this.ball.z);
       if(option){
         const {runner,meet}=option;
         const kick=new InputIntent();
@@ -3962,7 +3962,7 @@ export class Match {
         this.ball.y<.65 && decision.action!=="THROUGH" && (decision.action!=="SHOT" || acuteShot) &&
         play?.receiver!==passer && (this.state===FootballState.AUTOPLAY || this.state===FootballState.PLAYING)) {
       const runner=centralCutback(passer,this.teamOf(passer).players,this.opponentsOf(passer),
-        this.passForbidIds(passer),this.possessionTime,this.pressure);
+        this.passForbidIds(passer),this.possessionTime,this.pressure,this.ball);
       if (runner && offsideDepthM(runner,this.ball.x,this.opponentsOf(passer))<=1e-6) {
         const meet=boxMeeting(passer,runner,false);
         const kick=new InputIntent();
@@ -3970,7 +3970,7 @@ export class Match {
           {pressure:this.pressure,composure:passer.attrs.composure});
         this.aiAct=0;
         this.lastDecision={...decision,action:"PASS",passTarget:runner,passType:"short"};
-        this.executePass(passer,runner,kick,"short",normalize2(meet.x-passer.x,meet.z-passer.z));
+        this.executePass(passer,runner,kick,"short",normalize2(meet.x-passer.x,meet.z-passer.z),meet);
         return;
       }
     }
@@ -5070,8 +5070,13 @@ export class Match {
       (1-clamp(press,0,1)) : 0;
     // The aerial solver already accounts for flight time and gravity.
     // Keep technique error but avoid shortening both pace and hang time.
+    // Drive long pull-backs through the closing lane. Keep the original
+    // touch on short layoffs and leave manual power under player control.
+    const pullback=cutback && (this.autoplay || passer!==this.controlled) &&
+      (passer.x-destX)*passer.attackSign>2;
+    const pace=pullback ? 1+.2*clamp((distance-5)/8,0,1)*(1-cost) : 1;
     const weight = service && !driven ? 1+.55*(execScale-1)-.15*cost : wideOutlet ? clamp(execScale*modeNudge,.95,1.04) :
-      execScale*modeNudge*(1-(.32-.19*cushion)*cost);
+      pace*execScale*modeNudge*(1-(.32-.19*cushion)*cost);
     const loftVy = kick.vy * (wideOutlet ? 1 : service && !driven ? 1+.22*(execScale-1)-.08*cost : execScale*(1-.32*cost));
     kickBall(this.ball, kick.vx * weight, kick.vz * weight, loftVy);
     // Instant directional passes have no hold phase. Show the delivered pace briefly.

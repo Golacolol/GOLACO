@@ -4329,6 +4329,36 @@ describe("watching a live fixture", () => {
     } finally {m.dispose();}
   });
 
+  it.each([["home",1,60],["away",-1,30]] as const)(
+    "releases early for the moving %s trailer on flank %i at %i Hz",async(side,flank,hz)=>withSeededMathRandom(37,async()=>{
+      const m=await watchFixture();
+      try {
+        m.startPlay();
+        m.autoplay=true;
+        m.state=FootballState.AUTOPLAY;
+        m["clearOwner"]();
+        m["releaseDelivery"]();
+        const wing=m[side].players[7], mid=m[side].players[6], dir=wing.attackSign;
+        Object.assign(m[side==="home"?"away":"home"].gk(),{x:49*dir,z:8*flank});
+        for(const p of m.allPlayers()) if(!p.isGK) Object.assign(p,{x:0,z:0,vx:0,vz:0});
+        Object.assign(wing,{x:45*dir,z:12*flank,facing:Math.atan2(-4*dir,-12*flank),
+          attrs:{...wing.attrs,vision:94,passing:94,composure:90}});
+        Object.assign(mid,{x:38*dir,z:0,vx:6*dir,facing:Math.atan2(7*dir,12*flank),desiredX:42*dir,desiredZ:0});
+        m.ball.reset(wing.x,wing.z);
+        m["takePossession"](wing);
+        wing.firstTouchTimer=0;
+        m.possessionTime=.14;
+        m["thinkAttack"](wing,1/hz);
+        expect(m.passTargetId).toBe(mid.id);
+        expect(m.longPassLanding!.x*dir).toBeGreaterThan(38);
+        expect(m.longPassLanding!.x*dir).toBeLessThan(43);
+        for(let i=0;i<hz*1.5 && !m.stats.shots && !m.possessing;i++) m.update(1/hz,new InputIntent());
+        expect(m.stats.completedPasses).toBe(1);
+        expect(m.ball.lastTouchId).toBe(mid.id);
+        expect(mid.x*dir).toBeGreaterThan(38);
+      } finally { m.dispose(); }
+    }));
+
   it("squares a breakaway for a tap-in once the keeper commits", async () => {
     const m = await watchFixture();
     try {

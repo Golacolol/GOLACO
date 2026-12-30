@@ -3,7 +3,7 @@ import { bodyAlignment } from "../ball/BodyMechanics";
 import { HALF_LENGTH, HALF_WIDTH } from "../constants";
 import type { Player } from "../players/Player";
 import { offsideDepthM } from "../rules/Offside";
-import { boxMeeting, boxTargetScore } from "./BoxMovement";
+import { boxMeeting, boxTargetScore, clearCutback } from "./BoxMovement";
 import { classifyFootballRole } from "./MatchBrain";
 import { passingLaneQuality } from "./PassingAI";
 
@@ -127,7 +127,7 @@ export function crossingWindow(p:Player, us:Player[], them:Player[], forbidden:s
 /** Look again between decision beats when a ground pass can reach the
  * middle before the defence recovers. Never wait for a speculative run. */
 export function centralCutback(p:Player, us:Player[], them:Player[], forbidden:string[],
-    age:number, pressure:number) {
+    age:number, pressure:number, origin:{x:number;z:number}=p) {
   const dir=p.attackSign, depth=p.x*dir;
   const read=stat01(.6*p.attrs.vision+.4*p.attrs.passing);
   if(depth<37 || Math.abs(p.z)<7 || Math.abs(p.z)>20 || p.firstTouchTimer>.09 ||
@@ -147,14 +147,7 @@ export function centralCutback(p:Player, us:Player[], them:Player[], forbidden:s
     // runner if the passing lane and the receiver are both clear.
     const open=space>=3 && lane>=.85;
     if(bodyAlignment(p.facing,meet.x-p.x,meet.z-p.z)<(open ? .46 : .62)-.22*read) continue;
-    // The general passing lane test excludes keepers. Check the keeper
-    // at the point in the flight where they could intercept the pull-back.
-    const keeper=them.find(o=>o.isGK && !o.sentOff);
-    if(keeper) {
-      const dx=meet.x-p.x-keeper.vx*meet.time, dz=meet.z-p.z-keeper.vz*meet.time;
-      const t=clamp(((keeper.x-p.x)*dx+(keeper.z-p.z)*dz)/(dx*dx+dz*dz||1),0,1);
-      if(keeper.distTo(p.x+t*dx,p.z+t*dz)<2.2) continue;
-    }
+    if(!clearCutback(origin,meet,them)) continue;
     const value=score+lane-.06*Math.abs(meet.z);
     if(value>best) { best=value; target=q; }
   }

@@ -10,7 +10,7 @@ import { centralCutback, deepReset, flankOutlet, wideCarry, wideRelease, crossin
 import { diagonalAim, farSideOffer, switchOption } from "./SwitchPlay";
 import { buildUpDelay, midfieldPocket, midfieldDwell, playmaker } from "./Midfield";
 import { receiveStance } from "./ReceiveModel";
-import { boxOutlet, boxMeeting, holdBoxSupport, secondWave, centralSupport, boxApproach, boxTargetScore, crossDelivery } from "./BoxMovement";
+import { clearCutback, boxOutlet, boxMeeting, holdBoxSupport, secondWave, centralSupport, boxApproach, boxTargetScore, crossDelivery } from "./BoxMovement";
 import { passingLaneQuality } from "./PassingAI";
 import { aerialDeliveryVector, passKickVector } from "../ball/PassModel";
 import { kickBall, shapeFlight, stepBall } from "../ball/BallPhysics";
@@ -1767,4 +1767,45 @@ it.each([-1,1])("steps inside a screen without abandoning a reachable lane on fl
   expect(Math.abs(offer.z-runner.z)).toBeLessThanOrEqual(2.1);
   expect(offer.z*side).toBeLessThan(12);
   expect(passingLaneQuality(carrier,offer.x,offer.z,[marker])).toBeGreaterThan(.6);
+});
+
+it.each([1,-1])("keeps a checking midfielder behind the winger at reception at end %i",dir=>{
+  const wing=player("wing",44*dir,13);
+  const mid=player("mid",39*dir,0,90,"CM");
+  wing.attackSign=mid.attackSign=dir;
+  mid.vx=7*dir;
+  mid.facing=Math.atan2(wing.x-mid.x,wing.z-mid.z);
+  mid.desiredX=41*dir;
+  const check=boxMeeting(wing,mid,false,.8);
+  expect(check.x*dir).toBeCloseTo(41);
+  mid.desiredX=45*dir;
+  expect(boxMeeting(wing,mid,false,.8).x*dir).toBeGreaterThan(42);
+});
+
+it.each([1,-1])("plays early only when the trailer is arriving and the winger is settled at end %i",dir=>{
+  const wing=player("wing",45*dir,12,90,"RW");
+  const mid=player("mid",38*dir,0,90,"CM");
+  wing.attackSign=mid.attackSign=dir;
+  wing.facing=Math.atan2(-4*dir,-12);
+  mid.desiredX=42*dir;
+  mid.facing=Math.atan2(7*dir,12);
+  const gk=player("gk",49*dir,8,85,"GK","away");
+  const choose=()=>betterBoxPass(wing,[wing,mid],[gk],[],wing.x,.14,.1,wing.z);
+  expect(choose()).toBeUndefined();
+  mid.vx=6*dir;
+  const option=choose();
+  expect(option?.runner).toBe(mid);
+  expect(option!.meet.x*dir).toBeGreaterThan(38);
+  expect(option!.meet.x*dir).toBeLessThanOrEqual(42);
+  wing.firstTouchTimer=.05;
+  expect(choose()).toBeUndefined();
+});
+
+it("checks moving cover from the actual ball position before a cutback",()=>{
+  const defender=player("back",46,8,85,"CB","away");
+  const meet={x:40,z:0,time:.8};
+  expect(clearCutback({x:45,z:12},meet,[defender])).toBe(true);
+  defender.vx=-6;
+  expect(clearCutback({x:45,z:12},meet,[defender])).toBe(false);
+  expect(clearCutback({x:43,z:12},meet,[defender])).toBe(true);
 });

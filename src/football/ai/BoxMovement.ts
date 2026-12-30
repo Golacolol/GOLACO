@@ -35,11 +35,15 @@ export function boxApproach(p:Player,wing:Player,lane:BoxLane,line:number,marker
   // As the winger approaches the byline, bring the late runner
   // closer to the penalty spot without crossing the offside line.
   const checkIn=late ? byline*timing*2.8 : 0;
-  const x=dir*Math.min(line-buffer,depth+checkIn-(1-release)*(late?0:4)-(1-cue)*1.65);
+  // Follow the winger into the area without catching the front pair.
+  // Stage the run outside the area, then leave room for a stride into the pass.
+  const follow=late && wing.vx*dir>3 && advance>=20 && Math.abs(wing.z)>=9;
+  const x=dir*Math.min(line-buffer,depth+checkIn-(1-release)*(late?0:4)-(1-cue)*1.65,
+    follow ? Math.max(32,advance-3) : HALF_LENGTH);
   let z=side*(late ? -1.1 : lane==="near" ? 1.7+2.4*commit :
     lane==="far" ? -7.3+2*commit*release : -.6+1.6*byline);
   // The trailer can check towards the ball or drift behind a screening midfielder.
-  if (late && release>.25 && markers.length) {
+  if (late && (release>.25 || follow) && markers.length) {
     const base=z;
     let best=-Infinity;
     for (const offset of [0, 3*side, -3*side]) {
@@ -48,10 +52,11 @@ export function boxApproach(p:Player,wing:Player,lane:BoxLane,line:number,marker
       for(const q of markers) if (!q.sentOff && !q.isGK) {
         space=Math.min(space,Math.hypot(x-q.x-.4*q.vx,laneZ-q.z-.4*q.vz));
       }
-      const value=space-.35*Math.abs(offset)-.1*Math.abs(laneZ-p.z);
+      const laneQuality=follow ? passingLaneQuality(wing,x,laneZ,markers,.45) : 0;
+      const value=space+3*laneQuality-.35*Math.abs(offset)-.1*Math.abs(laneZ-p.z);
       if (value>best) {
         best=value;
-        z=base+offset*timing*release;
+        z=base+offset*timing*(follow ? 1 : release);
       }
     }
   }
@@ -75,7 +80,12 @@ export function boxApproach(p:Player,wing:Player,lane:BoxLane,line:number,marker
 export function boxMeeting(wing:Player,p:Player,cross:boolean,flight?:number) {
   const distance=wing.distTo(p.x,p.z);
   const far=wing.z*p.z<0;
-  const time=flight ?? (cross ? clamp(.58+distance/37+(far ? .19 : 0),.87,1.62) : clamp(distance/16,.2,1.12));
+  // A firm diagonal reaches the trailing player sooner than a floated
+  // service. Leave the last stride for the receiver to open up to goal.
+  const arriving=!cross && Math.abs(wing.z)>7 && Math.abs(p.z)<7 &&
+    wing.x*wing.attackSign>=HALF_LENGTH-16.5 && (wing.x-p.x)*wing.attackSign>3;
+  const time=flight ?? (arriving ? clamp(distance/18,.28,1.08)
+    : cross ? clamp(.58+distance/37+(far ? .19 : 0),.87,1.62) : clamp(distance/16,.2,1.12));
   const view=stat01(wing.attrs.vision);
   const lead=time*(.48+.28*view+.24*awareness(p));
   const dir=wing.attackSign;
@@ -90,7 +100,21 @@ export function boxMeeting(wing:Player,p:Player,cross:boolean,flight?:number) {
   const sight=clamp(((wing.x-p.x)*Math.sin(p.facing+p.lookYaw)+
     (wing.z-p.z)*Math.cos(p.facing+p.lookYaw))/Math.max(1,distance),0,1);
   const check=cutback ? .6+.4*sight : 1;
-  const x=p.x+check*shift(p.vx,p.desiredX-p.x);
+  let x=p.x+check*shift(p.vx,p.desiredX-p.x);
+  // Give a central trailer room to strike a pull-back in front of goal.
+  // Shorten the lead by at most a stride, without passing behind the runner.
+  if(cutback && Math.abs(p.z)<7 && (wing.x-p.x)*dir>=4 && p.vx*dir>0 &&
+      (wing.x-p.desiredX)*dir>=2 && wing.x*dir>=HALF_LENGTH-16.5){
+    x-=dir*clamp(3-(wing.x-x)*dir,0,1.2);
+  }
+  if(arriving && flight===undefined && p.vx*dir>1) {
+    const gap=(wing.x-p.x)*dir;
+    // A runner cannot stop dead. Allow for braking before asking them
+    // to meet a ball behind the front line.
+    const coast=p.vx*dir*.32*(1-Math.exp(-time/.32));
+    const leadLimit=Math.max(coast,gap-3.5);
+    x=p.x+dir*Math.min((x-p.x)*dir,leadLimit);
+  }
   let z=p.z+check*shift(p.vz,p.desiredZ-p.z);
   // Meet a pull-back on the inside foot when the runner is checking
   // towards the middle. Limit the adjustment to a reachable stride.
@@ -99,6 +123,19 @@ export function boxMeeting(wing:Player,p:Player,cross:boolean,flight?:number) {
     z-=Math.sign(z)*Math.min(.85,time*1.2,Math.abs(z)-4)*check;
   }
   return {x:dir*Math.min(x*dir,HALF_LENGTH-(cross?3.2:4.2)),z,time};
+}
+
+/** Closest approach during flight, measured from the ball at release.
+ * A covering defender can cross the lane before the runner reaches it. */
+export function clearCutback(origin:{x:number;z:number},meet:{x:number;z:number;time:number},rivals:Player[]) {
+  for(const q of rivals){
+    if(q.sentOff || q.prone || q.getUpTimer) continue;
+    const dx=meet.x-origin.x-q.vx*meet.time, dz=meet.z-origin.z-q.vz*meet.time;
+    const x=q.x-origin.x, z=q.z-origin.z;
+    const t=clamp((x*dx+z*dz)/(dx*dx+dz*dz || 1),0,1);
+    if(Math.hypot(x-t*dx,z-t*dz)<(q.isGK ? 2.2 : 1.15+.7*t*meet.time)) return false;
+  }
+  return true;
 }
 
 export function boxTargetScore(wing:Player,p:Player,opponents:Player[],cross:boolean) {

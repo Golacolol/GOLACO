@@ -1272,3 +1272,56 @@ it.each([1,-1])("keeps a square pass available as the carrier crosses the box li
   expect(runner.z).toBeGreaterThan(3);
   expect(passingLaneQuality(carrier,runner.x,runner.z,[screen,back,keeper],.35)).toBeGreaterThan(.6);
 });
+
+it.each([[1,1],[1,-1],[-1,1],[-1,-1]])("starts both post runs and a trailing run ten metres before entry at end %i flank %i",(dir,flank)=>{
+  const wing=make("wing",26*dir,11*flank,"RW");
+  const near=make("nine",26*dir,0,"ST");
+  const far=make("far",24*dir,-16*flank,"LW");
+  const late=make("late",20*dir,2*flank,"CM");
+  const cb=make("back",39*dir,-9*flank,"CB","away");
+  const keeper=make("keeper",50*dir,0,"GK","away");
+  const team=[wing,near,far,late,cb,keeper];
+  for(const p of team) p.attackSign=p.side==="home"?dir:-dir;
+  wing.hasBall=true;
+  wing.vx=6*dir;
+  const ball=Object.assign(new Ball(),{x:wing.x,z:wing.z,ownerId:wing.id});
+  updateTeamAI(team,"home",ball,"home",1/60,new Set([wing.id]));
+  for(const p of [near,far,late]){
+    expect(p.sprinting,p.id).toBe(true);
+    expect(p.desiredX*dir).toBeLessThan(39);
+  }
+  expect(near.desiredZ*flank).toBeGreaterThan(1);
+  expect(far.desiredZ*flank).toBeLessThan(-3);
+  expect(far.desiredZ*flank).toBeGreaterThan(-9);
+  expect(Math.abs(late.desiredZ)).toBeLessThan(5);
+  expect(late.desiredX*dir).toBeGreaterThan(21);
+  expect(late.desiredX*dir+3).toBeLessThan(Math.min(near.desiredX*dir,far.desiredX*dir));
+
+  // Just before entry, the passing option must still trail the ball.
+  ball.x=wing.x=35*dir;
+  near.x=34*dir;
+  far.x=33*dir;
+  late.x=30*dir;
+  updateTeamAI(team,"home",ball,"home",1/60,new Set([wing.id]));
+  expect(late.desiredX*dir).toBeGreaterThan(30);
+  expect(late.desiredX*dir).toBeLessThanOrEqual(33);
+  expect(near.desiredX*dir).toBeGreaterThan(35);
+  expect(far.desiredX*dir).toBeGreaterThan(35);
+  expect(near.desiredZ*flank).toBeGreaterThan(1);
+  expect(far.desiredZ*flank).toBeLessThan(-3);
+
+  // Crossing the line should not turn a free cutback into a third post run.
+  ball.x=wing.x=38*dir;
+  late.x=33*dir;
+  late.z=0;
+  late.vx=5*dir;
+  updateTeamAI(team,"home",ball,"home",1/60,new Set([wing.id]));
+  expect(late.desiredX*dir).toBeGreaterThan(33);
+  expect(late.desiredX*dir).toBeLessThanOrEqual(35);
+  expect(late.sprinting).toBe(false);
+
+  // A defender screening the pass frees the midfielder to push on.
+  cb.z=9*flank;
+  updateTeamAI(team,"home",ball,"home",1/60,new Set([wing.id]));
+  expect(late.desiredX*dir).toBeGreaterThan(35);
+});

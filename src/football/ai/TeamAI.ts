@@ -429,11 +429,16 @@ export function updateTeamAI(
   // Continue the runs when the winger cuts inside. Near the byline even
   // a carrier only eight metres off centre needs a far-post option.
   const penetration = clamp((ball.x * attackSign - 29) / 12, 0, 1);
-  const width = clamp((Math.abs(ball.z) - 11 + 6 * penetration) / 5, 0, 1);
+
   // Read the carry before the final third. A lateral dribble or a
   // back-pass should leave the midfield in its normal shape.
   const surge = onBall && !onBall.isGK && !extras?.setPiece && !extras?.kickOff && !extras?.keeperHold
     ? clamp((onBall.vx*attackSign-2.5)/3,0,1)*clamp((ball.x*attackSign-9)/5,0,1) : 0;
+  // Read the next strides of a driving winger before the box line.
+  // Fade back to the normal width blend when the ball is held or cut inside.
+  const drive=surge*clamp((ball.x*attackSign-20)/5,0,1)*
+    clamp((Math.abs(ball.z)-7)/4,0,1)*clamp((41-ball.x*attackSign)/5,0,1);
+  const width=Math.max(drive,clamp((Math.abs(ball.z)-11+6*penetration)/5,0,1));
   const wideAttack = onBall && !onBall.isGK && ball.x * attackSign > (surge ? 11 : 16) && width > 0;
   const line = onBall ? offsideLineX(them, attackSign) * attackSign : HALF_LENGTH;
   const threat=changing ? liveCarrier : (readable && age<pressWindow ? receiver : undefined);
@@ -514,7 +519,7 @@ export function updateTeamAI(
   const nearRunner=wideAttack ? runners.find(q=>classifyFootballRole(q)==="CF") ??
     runners.find(q=>q.z*ball.z>=0) ?? runners[0] : undefined;
   const farRunner=wideAttack ? runners.find(q=>q!==nearRunner && (q.z || q.anchorZ)*ball.z<0) ?? runners.find(q=>q!==nearRunner) : undefined;
-  const trailer = wideAttack ? us.filter(p => p !== onBall && p!==nearRunner && p!==farRunner && canCover(p) &&
+  const trailer = wideAttack ? us.filter(p => p !== onBall && p!==nearRunner && p!==farRunner && canCover(p) && !p.giveAndGoTimer &&
     ["CM","AM"].includes(classifyFootballRole(p)) && p.energy.value > .22)
     .sort((a,b) => a.distTo(38*attackSign,0)-b.distTo(38*attackSign,0) ||
       b.attrs.vision-a.attrs.vision)[0] : undefined;
@@ -531,9 +536,16 @@ export function updateTeamAI(
     .sort((a,b)=>a.distTo(39*attackSign,0)-b.distTo(39*attackSign,0))[0] : undefined;
   const centreRunner=wideAttack ? runners.find(q=>q!==nearRunner && q!==farRunner && q!==trailer &&
     classifyFootballRole(q)==="CF") : undefined;
+  // Keep a clear cutback open across the box line. The second wave
+  // can otherwise send the same midfielder level with both forwards.
+  const holdTrailer=openPlay && onBall && trailer && Math.abs(onBall.z)>=9 &&
+    onBall.x*attackSign>=HALF_LENGTH-20 && onBall.vx*attackSign>3 &&
+    (onBall.x-trailer.x)*attackSign>=2 && (onBall.x-trailer.x)*attackSign<=7 &&
+    Math.abs(trailer.z)<7 && passingLaneQuality(onBall,trailer.x,trailer.z,them,.45)>.55 &&
+    !them.some(q=>!q.sentOff && q.distTo(trailer.x,trailer.z)<2);
   let wave=openPlay && onBall && onBall.x*attackSign>=HALF_LENGTH-16.5 && !inFlightAttack
     ? secondWave(onBall,us.filter(q=>q!==onBall && canCover(q) && q!==leadingRunner && q!==nearRunner && q!==farRunner &&
-        ["CM","AM"].includes(classifyFootballRole(q))),us,them,legalDepth) : undefined;
+        (!holdTrailer || q!==trailer) && ["CM","AM"].includes(classifyFootballRole(q))),us,them,legalDepth) : undefined;
   // A tucked-in winger already running beyond midfield can cover the
   // empty channel if neither central midfielder can reach it.
   if (!wave && openPlay && onBall && !inFlightAttack && onBall.x*attackSign>=HALF_LENGTH-16.5) {
@@ -542,11 +554,14 @@ export function updateTeamAI(
       Math.abs(q.z)<12 && ["W","WM"].includes(classifyFootballRole(q)));
     if(tucked.length) wave=secondWave(onBall,tucked,us,them,legalDepth);
   }
-  // Preserve established post runs on wide breaks. In the inside
-  // channel a forward can still show short before the box entry.
+  // Keep the three runs separate when the trailer can reach the play.
+  // Otherwise a forward can still offer a short pass before entry.
+  const protectRuns=holdTrailer || drive>.5 && trailer && onBall && onBall.distTo(trailer.x,trailer.z)<20;
+  const canShowShort=onBall && onBall.x*attackSign<HALF_LENGTH-16.5 &&
+    (!trailer || (!protectRuns && Math.abs(onBall.z)<14));
   const outlet=openPlay && onBall && !inFlightAttack && !wave && onBall.x*attackSign>=25
     ? boxOutlet(onBall,us.filter(q=>q!==onBall && canCover(q) &&
-        ((q!==nearRunner && q!==farRunner) || (onBall.x*attackSign<HALF_LENGTH-16.5 && (!trailer || Math.abs(onBall.z)<14))) &&
+        (canShowShort || (q!==nearRunner && q!==farRunner)) && (!protectRuns || q!==trailer) &&
         ["CF","CM","AM","W","WM"].includes(classifyFootballRole(q))),us,them,legalDepth)
     : undefined;
   // Keep a diagonal return available when the front line goes beyond
@@ -1155,7 +1170,10 @@ export function updateTeamAI(
         const anticipation=stat01(p.attrs.attackingAwareness??p.attrs.vision);
         const chase=clamp(((onBall.x-p.x)*attackSign+3)/6,0,1);
         const early=surge*chase*(.65+.35*anticipation);
-        const weight=Math.max(early,clamp((ball.x*attackSign-18+5*anticipation)/10,0,1))*width;
+        // A long recovery to the far post or cutback pocket needs a
+        // head start even if the runner is level with the winger.
+        const launch=drive*clamp((ball.x*attackSign-(lane==="late"?21:17))/5,0,1);
+        const weight=Math.max(launch,early,clamp((ball.x*attackSign-18+5*anticipation)/10,0,1))*width;
         const approach=boxApproach(p,onBall,lane,legalDepth,them);
         target.x+=(approach.x-target.x)*weight;
         target.z+=(approach.z-target.z)*weight;
@@ -1164,7 +1182,7 @@ export function updateTeamAI(
         const trailing=lane!=="near" && (approach.x-p.x)*attackSign>6 &&
           ball.x*attackSign>26 && p.energy.value>.32;
         boxRun=weight>.55 && (approach.burst || trailing ||
-          (early>.5 && (approach.x-p.x)*attackSign>3 && p.energy.value>.32));
+          ((approach.x-p.x)*attackSign>3 && ((launch>.5 && p.energy.value>.3) || (early>.5 && p.energy.value>.32))));
         if(weight>.55) boxLane=true;
       }
     }
@@ -1187,7 +1205,7 @@ export function updateTeamAI(
     }
     // Keep a moving trailer committed for the last few metres when
     // the carrier cuts inside and the wide support blend fades out.
-    if (!wave && openPlay && onBall && !inFlightAttack && !breakForward && !thirdRun &&
+    if (!holdTrailer && !wave && openPlay && onBall && !inFlightAttack && !breakForward && !thirdRun &&
         p===trailer && !p.giveAndGoTimer && p.energy.value>.32 && p.vx*attackSign>2 &&
         p.x*attackSign>=30 && p.x*attackSign<HALF_LENGTH-16.5 && Math.abs(p.z)<9 &&
         onBall.x*attackSign>=HALF_LENGTH-16.5 && target.x*attackSign<HALF_LENGTH-16.5) {
@@ -1425,6 +1443,14 @@ export function updateTeamAI(
     const energyOk = p.energy.value > 0.26;
     // Overlaps keep sprinting on fumes — arriving late is why final-third share stayed low.
     const overlapEnergyOk = dropRole === "FB" ? p.energy.value > 0.06 : p.energy.value > 0.12;
+    // Let the trailer brake and turn towards the pass on the last stride.
+    if (holdTrailer && p===trailer && boxLane && onBall) {
+      // Brake against the winger's speed, before the next step would
+      // close the angle. A midfielder still catching up keeps sprinting.
+      const separation=(onBall.x-p.x)*attackSign;
+      const closing=(p.vx-onBall.vx)*attackSign;
+      if(dist<3 || separation-.45*closing<4) boxRun=false;
+    }
     // The onside target moves with the carrier. Do not slow to a jog
     // two metres behind a sprinting player as if it were a static spot.
     const matching=boxRun && onBall && onBall.vx*attackSign>4 &&
