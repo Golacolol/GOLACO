@@ -469,16 +469,21 @@ export function updateTeamAI(
     .sort((a,b) => a.distTo(ball.x+7*towardsGoal,ball.z*.55)-b.distTo(ball.x+7*towardsGoal,ball.z*.55))[0];
   // Keep a complementary run alive while a pass travels. The receiver
   // has separate guidance and the offside snapshot belongs to release.
+  // Read a forward pass in transit. Only anticipate the runner's next
+  // strides when the ball and receiver are both advancing.
+  const advancingPass=ball.vx*attackSign>6 && ball.x*attackSign>9;
   const intended=openPlay && inFlightAttack && !extras?.incomingShot && extras?.receiverId
-    ? us.find(q=>q.id===extras.receiverId && !q.isGK && !q.sentOff && q.x*attackSign>21) : undefined;
+    ? us.find(q=>q.id===extras.receiverId && !q.isGK && !q.sentOff &&
+      (q.x*attackSign>21 || (advancingPass && q.x*attackSign>17 && q.vx*attackSign>2))) : undefined;
   const forwardOption=(q:Player)=>q!==onBall && q!==intended && canCover(q) &&
     q.energy.value>.22 && !q.giveAndGoTimer &&
     ["CF","W","WM","AM"].includes(classifyFootballRole(q));
-  const arriving=intended && ball.x*attackSign>14 ? us.filter(q=>forwardOption(q) &&
+  const arriving=intended && (advancingPass || ball.x*attackSign>14) ? us.filter(q=>forwardOption(q) &&
     !extras?.offsideAtRelease?.has(q.id) && q.x*attackSign>15 && q.id!==ball.lastTouchId)
     .sort((a,b)=>a.distTo(41*attackSign,-Math.sign(intended.z)*5)-
       b.distTo(41*attackSign,-Math.sign(intended.z)*5))[0] : undefined;
-  const inside = openPlay && onBall && !onBall.isGK && ball.x*attackSign>17 && width<1;
+  const fastBreak=onBall && onBall.vx*attackSign>4 && Math.abs(onBall.z)<12;
+  const inside = openPlay && onBall && !onBall.isGK && ball.x*attackSign>(fastBreak ? 13 : 17) && width<1;
   const runners = inside || wideAttack ? us.filter(forwardOption)
     .sort((a,b)=>b.x*attackSign-a.x*attackSign+.28*(Math.abs(a.z)-Math.abs(b.z))) : [];
   // A wide forward can be level with the defence but still much
@@ -488,16 +493,20 @@ export function updateTeamAI(
     const distance=(r:Player)=>Math.hypot(41-r.x*attackSign,Math.max(0,Math.abs(r.z)-5));
     for (const q of runners) if (distance(q)+2<distance(leadingRunner)) leadingRunner=q;
   }
-  const shoulder=leadingRunner ? Math.sign(leadingRunner.z || leadingRunner.anchorZ || attackSign) : 1;
+  // Choose a shoulder relative to the dribbler. A runner already inside
+  // a half-space should not cross the carrier to reach the touchline.
+  const separation=leadingRunner && onBall ? leadingRunner.z-onBall.z : 0;
+  const shoulder=leadingRunner ? Math.sign(Math.abs(separation)>1.5 ? separation :
+    (leadingRunner.z || leadingRunner.anchorZ || attackSign)) : 1;
   // Keep the winger as first choice until the carrier approaches the box.
   // A much closer midfielder can then take the cutback lane in their place.
-  const opposite=inside ? runners.find(q=>q!==leadingRunner && (q.z || q.anchorZ)*shoulder<=0) : undefined;
+  const opposite=inside ? runners.find(q=>q!==leadingRunner && (q.z-onBall.z)*shoulder<=0) : undefined;
   const nearLane=(p:Player)=>p.distTo(39*attackSign,-5*shoulder);
   const eight=inside && ball.x*attackSign>24 && (!opposite || ball.x*attackSign>29)
     ? us.filter(q=>q!==onBall && canCover(q) && !q.giveAndGoTimer && q.energy.value>.3 &&
         q.x*attackSign>17 && classifyFootballRole(q)==="CM")
       .sort((a,b)=>nearLane(a)-nearLane(b))[0] : undefined;
-  const supportRunner=eight && (!opposite || nearLane(eight)+4<nearLane(opposite)) ? eight : opposite;
+  const supportRunner=ball.x*attackSign<=17 ? undefined : eight && (!opposite || nearLane(eight)+4<nearLane(opposite)) ? eight : opposite;
   // Allocate each lane once, including when a lone forward is carrying.
   const nearRunner=wideAttack ? runners.find(q=>classifyFootballRole(q)==="CF") ??
     runners.find(q=>q.z*ball.z>=0) ?? runners[0] : undefined;
@@ -509,7 +518,8 @@ export function updateTeamAI(
 
   // Send one midfielder behind the first wave, keeping the holding
   // player back and leaving the original receiver and markers alone.
-  const lateArrival=intended && (extras?.fromZ!==undefined || intended.x*attackSign>29) ? us.filter(q=>q!==intended &&
+  const lateArrival=intended && (extras?.fromZ!==undefined || intended.x*attackSign>29 ||
+    (advancingPass && Math.abs(intended.z)>10 && intended.x*attackSign>23)) ? us.filter(q=>q!==intended &&
     q!==arriving && q.id!==ball.lastTouchId && canCover(q) && !extras?.offsideAtRelease?.has(q.id) &&
     q.x*attackSign>21 && q.energy.value>.25 && !q.giveAndGoTimer &&
     ["CM","AM"].includes(classifyFootballRole(q)))
@@ -1132,10 +1142,11 @@ export function updateTeamAI(
     }
     if (onBall && (p===leadingRunner || p===supportRunner) && !breakForward && !thirdRun && !p.giveAndGoTimer) {
       const late=p===supportRunner;
-      const support=centralSupport(p,onBall,late ? -shoulder : shoulder,late,legalDepth);
+      const support=centralSupport(p,onBall,late ? -shoulder : shoulder,late,legalDepth,them);
       // As the winger moves between the two systems, keep one runner
       // committed instead of blending back towards the formation anchor.
-      const priority=ball.x*attackSign>26 && support.burst && !late;
+      const priority=support.burst && !late && (ball.x*attackSign>26 ||
+        (onBall.vx*attackSign>3 && (onBall.x-p.x)*attackSign>2));
       const weight=boxLane ? 0 : (priority ? 1 : 1-width*width)*support.weight;
       target.x+=(support.x-target.x)*weight;
       target.z+=(support.z-target.z)*weight;
@@ -1361,9 +1372,13 @@ export function updateTeamAI(
     const energyOk = p.energy.value > 0.26;
     // Overlaps keep sprinting on fumes — arriving late is why final-third share stayed low.
     const overlapEnergyOk = dropRole === "FB" ? p.energy.value > 0.06 : p.energy.value > 0.12;
+    // The onside target moves with the carrier. Do not slow to a jog
+    // two metres behind a sprinting player as if it were a static spot.
+    const matching=boxRun && onBall && onBall.vx*attackSign>4 &&
+      (onBall.x-p.x)*attackSign>1.5 && (target.x-p.x)*attackSign>.75;
     const wantSprint =
       (energyOk &&
-        (((run || boxRun || breakForward || thirdRun || joining) && dist > (boxRun ? 2.6 : 4) && (target.x - p.x) * attackSign > 0) ||
+        (((run || boxRun || breakForward || thirdRun || joining) && dist > (matching ? 1 : boxRun ? 2.6 : 4) && (target.x - p.x) * attackSign > 0) ||
           (boxMark && dist>3.8-1.4*boxMark.ready) || (showing && dist>9-4*offer.read) || urgent || (recovering && dist > 3) || (mark && dist > 4.5) ||
           (far && defending) || (tuck && tuck.weight>.35 && dist>4.5) ||
           wideDrop ||
@@ -1404,7 +1419,7 @@ export function updateTeamAI(
       accelMul: (moveEx.accelMul ?? 1) * (.32+.68*launch) * (fbLag > 8 ? 1.65 : fbOverlap ? 1.35 : 1),
       speedMul:
         (moveEx.speedMul ?? 1) * (opening ? .42 : gathering ? .7 : 1) *
-        (!p.hasBall && !closerIds.has(p.id) ? clamp(dist / (boxRun ? 2.5 : 4), 0.28, 1) : 1) *
+        (!p.hasBall && !closerIds.has(p.id) ? clamp(dist / (matching ? 1 : boxRun ? 2.5 : 4), 0.28, 1) : 1) *
         (fbCatch > 1
           ? fbCatch
           : fbOverlap

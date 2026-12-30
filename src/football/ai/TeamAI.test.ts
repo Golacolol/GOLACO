@@ -1080,3 +1080,30 @@ it.each(["home","away"] as const)("uses an arriving %s winger only when midfield
   expect(staffed.mid.desiredZ*d).toBeCloseTo(-5);
   expect(staffed.wing.desiredX*d).not.toBeCloseTo(38);
 });
+
+it.each([1,-1])("starts a complementary run while a progressive wing pass is in flight at end %i",dir=>{
+  const passer=make("passer",6*dir,1,"CM"), wing=make("wing",19*dir,14,"RW");
+  const nine=make("nine",17*dir,0,"ST");
+  const keeper=make("keeper",50*dir,0,"GK","away"), back=make("back",32*dir,4,"CB","away");
+  const team=[passer,wing,nine,keeper,back];
+  for(const p of team) p.attackSign=p.side==="home"?dir:-dir;
+  wing.vx=4*dir;
+  const ball=Object.assign(new Ball(),{x:12*dir,z:7,vx:15*dir,lastTouchSide:"home",lastTouchId:passer.id});
+  updateTeamAI(team,"home",ball,null,1/60,new Set([wing.id]),{activeDelivery:true,receiverId:wing.id});
+  expect(nine.desiredX*dir).toBeGreaterThan(26);
+  expect(nine.desiredZ).toBeLessThan(-3);
+  expect(nine.sprinting).toBe(true);
+});
+
+it.each([-1,1])("keeps an inside run clear of the ball carrier on flank %i",side=>{
+  const carrier=make("carrier",30,side*8,"CAM");
+  const runner=make("runner",28,side*3,"ST");
+  const keeper=make("keeper",50,0,"GK","away"), back=make("back",39,0,"CB","away");
+  carrier.hasBall=true;
+  carrier.vx=6;
+  const ball=Object.assign(new Ball(),{x:30,z:carrier.z,ownerId:carrier.id});
+  updateTeamAI([carrier,runner,back,keeper],"home",ball,"home",1/60,new Set([carrier.id]));
+  expect((carrier.z-runner.desiredZ)*side).toBeGreaterThan(3);
+  expect(runner.desiredX).toBeGreaterThan(carrier.x);
+  expect(runner.desiredX).toBeLessThan(back.x);
+});

@@ -75,6 +75,7 @@ describe("penalty frequency probe", () => {
     let penalties = 0;
     let penGoals = 0;
     let taken = 0;
+    let openSupport=0;
     let goals = 0;
     let fouls = 0;
     const duration = 180;
@@ -368,6 +369,17 @@ describe("penalty frequency probe", () => {
             else if (p && inPenaltyArea(p.x,p.z,p.side==="home"?"away":"home",match.endsFlipped)) {
               if (entry !== p.side) {
                 counts.entries++;
+                // Count an onside square pass or cutback even when the runner
+                // is just outside the area as the carrier crosses the line.
+                const rivals=match["opponentsOf"](p), dir=p.attackSign;
+                const limit=Math.max(offsideLineX(rivals,dir)*dir,match.ball.x*dir);
+                if(match[p.side].players.some(q=>{
+                  if(q===p || q.isGK || q.sentOff || q.prone || q.sliding || q.x*dir>limit) return false;
+                  const behind=(p.x-q.x)*dir, gap=p.distTo(q.x,q.z);
+                  return behind>=-2 && behind<=7 && gap>=3 && gap<=15 && Math.abs(q.z)<=14 &&
+                    passingLaneQuality(p,q.x,q.z,rivals,.35)>.32 &&
+                    !rivals.some(r=>!r.sentOff && r.distTo(q.x,q.z)<1.6);
+                })) openSupport++;
                 entry=p.side;
                 contested=false;
                 const initial=new Set(match[p.side].players.filter(q=>q!==p && !q.sentOff && !q.isGK &&
@@ -435,6 +447,7 @@ describe("penalty frequency probe", () => {
       taken, penGoals,
       penConversionPct: taken ? +((100 * penGoals) / taken).toFixed(1) : null,
       goals,
+      openSupport,
       goalsPerMatch: +(goals / matchCount).toFixed(2),
     };
     // eslint-disable-next-line no-console

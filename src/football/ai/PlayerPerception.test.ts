@@ -1622,3 +1622,31 @@ it.each([-1,1])("bends a marked channel run once without resetting its clock, si
   coordinateRuns([owner,runner],[defender],owner,new Set(),26,.05);
   expect(runner.supportRun).toBeNull();
 });
+
+it.each([1,-1])("moves off a screen for a square ball without overtaking the carrier at end %i",dir=>{
+  const carrier=player("carrier",36*dir,0,90);
+  const runner=player("runner",32*dir,5,90,"ST");
+  carrier.attackSign=runner.attackSign=dir;
+  carrier.vx=6*dir;
+  const free=centralSupport(runner,carrier,1,false,36);
+  const screen=player("screen",free.x+.12*dir,free.z*.76,80,"CB","away");
+  const checked=centralSupport(runner,carrier,1,false,36,[screen]);
+  expect(checked.x*dir).toBeLessThan(36);
+  expect(checked.x*dir).toBeLessThan(free.x*dir-1);
+  expect(passingLaneQuality(carrier,checked.x,checked.z,[screen])).toBeGreaterThan(
+    passingLaneQuality(carrier,free.x,free.z,[screen]));
+});
+
+it.each([1,-1])("sends the first runner early on a break and staggers the trailer at end %i",dir=>{
+  const carrier=player("carrier",17*dir,2,90);
+  const forward=player("runner",14*dir,5,90,"ST");
+  carrier.attackSign=forward.attackSign=dir;
+  carrier.vx=6*dir;
+  const lead=centralSupport(forward,carrier,1,false,28);
+  const late=centralSupport(forward,carrier,-1,true,28);
+  expect(lead.burst).toBe(true);
+  expect(lead.weight).toBeGreaterThan(late.weight);
+  expect(lead.x*dir).toBeLessThan(28);
+  carrier.vx=-6*dir;
+  expect(centralSupport(forward,carrier,1,false,28).burst).toBe(false);
+});

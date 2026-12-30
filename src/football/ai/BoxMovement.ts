@@ -188,7 +188,7 @@ export function crossDelivery(wing:Player, runner:Player, opponents:Player[], pr
 
 /** Attack opposite shoulders during a central carry. Keep the middle free
  * for the carrier and stagger the second arrival for a square pass. */
-export function centralSupport(p:Player,carrier:Player,side:number,late:boolean,line:number) {
+export function centralSupport(p:Player,carrier:Player,side:number,late:boolean,line:number,markers:Player[]=[]) {
   const dir=carrier.attackSign;
   const read=awareness(p);
   const depth=carrier.x*dir;
@@ -199,7 +199,8 @@ export function centralSupport(p:Player,carrier:Player,side:number,late:boolean,
   // A runner starting behind the play needs to accelerate before the
   // final pass. Keep the same offside limit and staggered destinations.
   const catchUp=clamp((depth-p.x*dir+2)/8,0,1)*read*clamp((depth-21)/4,0,1);
-  const lead=(late ? 0 : 3*drive)+4*catchUp;
+  const breakRead=late ? 0 : drive*clamp((depth-13)/5,0,1)*clamp((25-depth)/5,0,1);
+  const lead=(late ? 0 : 3*drive)+4*catchUp+7*breakRead;
   const ready=clamp((depth-21+7*read+5*drive+lead)/12,0,1);
   const buffer=.6+(1-read)*.85+Math.max(0,p.vx*dir)*(.25-.15*read);
   // A late runner attacks the cutback as the carrier enters the box,
@@ -210,11 +211,30 @@ export function centralSupport(p:Player,carrier:Player,side:number,late:boolean,
   // pass. Braking as if the ball were a static defender leaves the run behind.
   const trackingBall=line<=depth+1 && carrier.vx*dir>2 && depth>28;
   const margin=trackingBall ? .45+(1-read)*.6+Math.max(0,(p.vx-carrier.vx)*dir)*.22 : buffer;
-  const x=dir*Math.min(line-margin,aim);
+  let x=dir*Math.min(line-margin,aim);
   // Check inside the cutback lane, staying clear of the dribbler.
   const narrow=clamp((depth-27)/10,0,1)*read;
   const lane=side*((late?7-arrive:5)-1.65*narrow)+.32*carrier.z;
-  const z=side*Math.max(side*lane,side*carrier.z+3.2);
+  let z=side*Math.max(side*lane,side*carrier.z+3.2);
+  // When the ball sets the offside line, offer the cutback a stride
+  // behind it. Check either side of a screen without crossing lanes.
+  if(trackingBall && markers.length && read>.35){
+    let best=-Infinity, chosen=z, depthChange=0;
+    // A wider run alone can leave the defender directly in the passing
+    // lane. Also consider checking short, behind the defender.
+    for(const [offset,back] of [[0,0],[-2.6,0],[2.6,0],[0,3],[-2,3]]){
+      const test=z+side*offset, meet=x-dir*back;
+      if((test-carrier.z)*side<3 || Math.abs(test)>14 || (back && (meet-p.x)*dir<-.5)) continue;
+      let room=4;
+      for(const q of markers) if(!q.sentOff && !q.isGK)
+        room=Math.min(room,Math.hypot(meet-q.x-.32*q.vx,test-q.z-.32*q.vz));
+      const score=passingLaneQuality(carrier,meet,test,markers,.32)+.25*room
+        -.09*Math.abs(test-p.z)-.10*Math.abs(offset)-.12*back;
+      if(score>best){ best=score; chosen=test; depthChange=back; }
+    }
+    z+=(chosen-z)*read;
+    x-=dir*depthChange*read;
+  }
   return {x,z,weight:ready,burst:ready>.48-.16*drive && p.energy.value>.3 &&
     (x-p.x)*dir>(trackingBall ? 1 : 3) && (carrier.vx*dir>1 || depth>31 || (depth>23 && catchUp>.45))};
 }
