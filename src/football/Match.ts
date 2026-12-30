@@ -2255,7 +2255,7 @@ export class Match {
       const plan = carrier.reception;
       const steer = manual && Math.hypot(intent.moveX,intent.moveZ) > .2;
       const soft = stepDribble(this.ball, carrier, {
-        receive: step ? guideFirstTouch(carrier,step,dt,manual ? intent : undefined)
+        receive: step ? guideFirstTouch(carrier,step,dt,manual ? intent : undefined,this.opponentsOf(carrier))
           : plan && steer ? {...normalize2(intent.moveX,intent.moveZ),lead:plan.lead} : plan,
         pressure: this.pressure,
         dt,

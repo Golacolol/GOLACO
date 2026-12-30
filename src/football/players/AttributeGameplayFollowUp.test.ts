@@ -244,6 +244,28 @@ describe("directional first touch",()=>{
     expect(neutral.x*side).toBeLessThan(-.1);
     expect(chosen.x*side).toBeGreaterThan(.8);
   });
+  it("takes pace off a sprint reception as a defender closes straight ahead",()=>{
+    const {p,input,step}=trap(90,0,1,true);
+    const marker=player(attrs({}),"marker");
+    Object.assign(marker,{x:p.x,z:p.z+2,vz:-5});
+    const take=()=>guideFirstTouch(p,{...step,exit:undefined},1/60,input,[marker]);
+    const blocked=take();
+    marker.vz=5;
+    const free=take();
+    expect(blocked.lead).toBeLessThan(.8*free.lead);
+    expect(blocked.z).toBeCloseTo(1);
+    marker.vz=-5;
+    marker.x+=2;
+    expect(take().lead).toBeCloseTo(free.lead);
+  });
+  it.each([-1,1])("rolls with the planted hip through a turn on side %i",side=>{
+    const {p,input,step}=trap(90,side,0);
+    p.firstTouchTimer=.015;
+    p.facing=side*.4;
+    const turn={...input,moveZ:-1,moveX:0};
+    const roll=(planted:boolean)=>guideFirstTouch(p,{...step,exit:{x:side,z:0,lead:.4,side},planted},1/60,turn);
+    expect(roll(true).z).toBeLessThan(roll(false).z-.05);
+  });
   it("distinguishes close control, feathering, full stick and sprint",()=>{
     const full=trap().exit.lead;
     const feather=trap(78,0,.35).exit.lead;

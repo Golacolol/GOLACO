@@ -287,8 +287,14 @@ export function movePlayer(
     // backpedal while watching the ball.
     const facingBefore = player.facing;
     if (hints.length) {
+      // Let the standing foot take weight before the hips open. Recover
+      // rotation on push-off, leaving an in-stride reception unchanged.
+      const plantedTurn=trap && trap.planted && player.plant && hasIntent && !skill && !jockey &&
+        player.plant.foot===-trap.foot && !player.kickTimer;
+      const phase=plantedTurn ? unloaded : 0;
+      const hipRate=plantedTurn ? 1-.32*(1-phase)**2+.22*trap.skill*Math.sin(Math.PI*phase) : 1;
       applyFacingHints(player, hints, dt, {
-        turnMul: (extras?.turnMul ?? 1) * skillTurn *
+        turnMul: (extras?.turnMul ?? 1) * skillTurn * hipRate *
           (closeCarry ? 1+closed*(.12+.58*poise)*grip : 1) *
           (hasIntent ? pivot : 1) * (freeRun ? 1-cut*(.17*(1-agility)+.045*player.inertia) : 1) *
           (hasIntent && !player.jockeying &&

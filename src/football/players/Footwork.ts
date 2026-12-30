@@ -153,9 +153,24 @@ export function receivingStep(p: Player, ball: {x:number; z:number; vx:number; v
     durationScale:1+.38*difficulty-.2*stride*skill+.12*(1-agility)+.21*strain-.1*opening-.06*push};
 }
 
+// A defender stepping straight into the receiving lane creates no lateral
+// shoulder pressure. Read the projected gap along the actual chosen exit.
+function closingLane(p:Player, opponents:Player[], x:number, z:number) {
+  let risk=0;
+  for(const q of opponents){
+    if(q.sentOff || q.prone || q.sliding || q.getUpTimer || q.slideRecoverTimer) continue;
+    const dx=q.x-p.x+.16*(q.vx-p.vx), dz=q.z-p.z+.16*(q.vz-p.vz);
+    const along=dx*x+dz*z;
+    if(along<=0 || along>2.6) continue;
+    const across=Math.abs(dx*z-dz*x);
+    risk=Math.max(risk,clamp((2.6-along)/1.4,0,1)*clamp(1-across/1.05,0,1));
+  }
+  return risk;
+}
+
 /** Commit progressively to the exit lane as the boot gives with the ball. */
 export function guideFirstTouch(p:Player, step:NonNullable<Player["receiveStep"]>, dt:number,
-  input?:Pick<InputIntent,"moveX"|"moveZ"|"jockey"|"sprint"|"boost">) {
+  input?:Pick<InputIntent,"moveX"|"moveZ"|"jockey"|"sprint"|"boost">, opponents?:Player[]) {
   const fx=Math.sin(p.facing), fz=Math.cos(p.facing);
   const plan=p.reception;
   const strength=input ? Math.min(1,Math.hypot(input.moveX,input.moveZ)) : 0;
@@ -184,10 +199,15 @@ export function guideFirstTouch(p:Player, step:NonNullable<Player["receiveStep"]
   const crowded=Math.max(0,step.marker*Math.sin(turn));
   // Cushion the ball through the weight transfer, then let it run out.
   const load=step.planted && p.plant?.foot===-step.foot ? p.plant.load : 0;
-  const distance=clamp(lead*(1-.18*load*step.skill)*(1-.22*Math.max(0,-forward))*(1-.24*crowded),.29,1.5);
+  const risk=opponents ? closingLane(p,opponents,x,z) : 0;
+  const distance=clamp(lead*(1-.42*risk*step.skill)*(1-.18*load*step.skill)*(1-.22*Math.max(0,-forward))*(1-.24*crowded),.29,1.5);
   const exit=step.exit ??= {x,z,lead:distance,side:Math.sin(turn)};
   const remaining=clamp(p.firstTouchTimer/Math.max(.001,step.duration),0,1);
-  const response=1-Math.exp(-dt*(7+19*step.skill+5*step.opening)*remaining);
+  // A planted turn can carry the ball round with the hips even late in the
+  // touch. Keep late changes of stick direction less effective.
+  const pivot=step.planted && forward<.35 && Math.sign(step.exit?.side)===Math.sign(turn);
+  const response=1-Math.exp(-dt*(7+19*step.skill+5*step.opening)*
+    (pivot ? Math.max(remaining,.48*step.skill) : remaining));
   // Turn along an arc. Blending opposite vectors would collapse the
   // intended reach to zero and pull the ball back between the boots.
   const yaw=Math.atan2(exit.x,exit.z);
