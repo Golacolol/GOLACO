@@ -66,6 +66,7 @@ export function snapshot(e:SoccerEngine,tick:number,epoch:number,ack:number[]) {
   const b=e.ball;
   return {type:"state",tick,epoch,ack,phase:e.phase,timer:round(e.timer),elapsed:round(e.elapsed),half:e.half,
     score:{...e.score},penalties:{...e.penalties},shootout:e.shootout,side:e.side,lastGoal:e.lastGoal,
+    netHits:e.netHits.length ? e.netHits.slice() : undefined,
     celebration:e.celebratingGoal ? e.players.map(p=>p.celebrationSlot) : undefined,
     goals:e.goals.map(g=>({...g})),charge:e.charge,passCharge:e.passCharge,
     owner:index(e.owner),selected:index(e.selected),second:index(e.secondControlled),
@@ -88,6 +89,7 @@ export function displayFrame(e:SoccerEngine,a:Frame,b:Frame,t:number) {
   if(a.phase!==b.phase || a.half!==b.half || b.tick-a.tick>9) t=1;
   e.phase=b.phase; e.elapsed=b.elapsed; e.half=b.half; e.timer=b.timer;
   e.score=b.score; e.penalties=b.penalties; e.shootout=b.shootout; e.side=b.side; e.lastGoal=b.lastGoal;
+  e.netHits=b.netHits ?? [];
   e.charge=b.charge; e.passCharge=b.passCharge;
   if(e.goals.length!==b.goals.length) e.goals.splice(0,e.goals.length,...b.goals);
   e.owner=e.players[b.owner]??null;

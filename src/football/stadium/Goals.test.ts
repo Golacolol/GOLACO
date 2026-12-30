@@ -46,3 +46,40 @@ it("flexes only the struck net and releases its tension", () => {
   expect(pulse(1)).toBe(false);
   expect(displacement(1)).toBe(0);
 });
+
+it.each([-1,1])("catches a drive, stretches, then drops the ball at end %i",end=>{
+  const strike=(speed:number,hz:number)=>{
+    const ball={x:end*(HALF_LENGTH+.2),y:1.6,z:.4,vx:end*speed,vy:0,vz:0,spinX:0,spinY:0};
+    const hits:string[]=[];
+    let furthest=0;
+    for(let i=0;i<2*hz;i++){
+      stepScoredBall(ball,1/hz,h=>hits.push(h.panel));
+      furthest=Math.max(furthest,end*ball.x-HALF_LENGTH);
+    }
+    expect(hits).toEqual(["back"]);
+    expect(ball.y).toBeCloseTo(BALL_RADIUS,2);
+    expect(end*ball.x-HALF_LENGTH).toBeLessThan(furthest-.1);
+    return furthest;
+  };
+  const hard=strike(30,60);
+  expect(hard).toBeGreaterThan(strike(11,60)+.25);
+  expect(hard).toBeCloseTo(strike(30,120),1);
+  expect(hard).toBeCloseTo(strike(30,30),1);
+});
+
+it("shares moving seams, pins the frame and restores the open mesh after a double impact",()=>{
+  const goals=createGoals(), goal=goals.children[1];
+  const pos=(name:string)=>(goal.getObjectByName(name) as Mesh).geometry.getAttribute("position");
+  const roof=pos("net-roof"), side=pos("net-side"), back=pos("back-net");
+  const rest=Array.from(roof.array);
+  const wave=netRipple(goals,HALF_LENGTH+1.4,2.33,2.9,16,"roof");
+  wave.strike({panel:"side",x:HALF_LENGTH+1.6,y:2.17,z:3.55,speed:13});
+  wave(.035);
+  expect(Math.max(...Array.from(roof.array).filter((_,i)=>i%3===1))).toBeGreaterThan(GOAL_HEIGHT+.05);
+  expect(side.getX(side.count-1)).toBeLessThan(-GOAL_WIDTH/2);
+  expect(roof.getX(0)).toBeCloseTo(-GOAL_WIDTH/2);
+  expect(roof.getY(0)).toBeCloseTo(GOAL_HEIGHT);
+  expect(roof.getX(roof.count-61)).toBeCloseTo(back.getX(back.count-61));
+  wave(1);
+  expect(Array.from(roof.array)).toEqual(rest);
+});

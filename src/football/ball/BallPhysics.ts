@@ -1,3 +1,4 @@
+import { netRate, type NetHit, type NetPanel } from "./NetContact";
 import { clamp } from "../../core/math";
 import {
   BALL_BOUNCE,
@@ -201,37 +202,55 @@ export function dribbleBall(ball: Ball, px: number, pz: number, facing: number, 
   ball.vy = 0;
 }
 
-/** Continue a scored shot independently of live play. Return the speed
- * absorbed by the back net for the visual ripple. */
-export function stepScoredBall(ball: BallMotion, dt: number): number {
-  if (Math.abs(ball.x) < HALF_LENGTH || dt <= 0) return 0;
+/** After the goal is awarded, resolve each cord panel independently.
+ * Use the same damped spring as the visible net, including corner impacts. */
+export function stepScoredBall(ball: BallMotion, dt: number, hit?:(contact:NetHit)=>void,
+    line=HALF_LENGTH, radius=BALL_RADIUS): number {
+  if(dt<=0) return 0;
+  if(Math.abs(ball.x)<line){
+    stepBall(ball,dt);
+    return 0;
+  }
   const end = Math.sign(ball.x);
-  const back = HALF_LENGTH + GOAL_DEPTH - BALL_RADIUS;
-  const side = GOAL_WIDTH / 2 - BALL_RADIUS;
+  const back = line + GOAL_DEPTH - radius;
+  const side = GOAL_WIDTH / 2 - radius;
+  const roof = GOAL_HEIGHT - radius;
   let impact = 0;
-  const steps = Math.ceil(dt * 120);
-  for (let i = 0; i < steps; i++) {
-    stepBall(ball, dt / steps);
-    if (Math.abs(ball.z) > side) {
-      ball.z = Math.sign(ball.z) * side;
-      ball.vz *= -.12;
-      ball.vx *= .69;
-      ball.vy *= .55;
+  const steps = Math.ceil(dt*240), h=dt/steps;
+  function contact(panel:NetPanel,axis:"x"|"y"|"z",velocity:"vx"|"vy"|"vz",sign:number,bound:number,previous:number){
+    const depth=sign*ball[axis]-bound;
+    if(depth<=0) return;
+    const v=ball[velocity]*sign;
+    const entering=previous<=0 && v>0;
+    if(entering){
+      if(panel==="back") impact=v;
+      if(v>.4) hit?.({panel,x:end*(HALF_LENGTH+Math.min(GOAL_DEPTH,Math.abs(ball.x)-line)),
+        y:Math.min(GOAL_HEIGHT,ball.y),z:clamp(ball.z,-GOAL_WIDTH/2,GOAL_WIDTH/2),speed:v});
+      ball.spinX*=.2;
+      ball.spinY*=.2;
     }
-    if (ball.y > GOAL_HEIGHT - BALL_RADIUS) {
-      ball.y = GOAL_HEIGHT - BALL_RADIUS;
-      ball.vy *= -.18;
-      ball.vx *= .75;
-    }
-    if (ball.x * end >= back && ball.vx * end > 0) {
-      impact = Math.abs(ball.vx);
-      ball.x = end * back;
-      ball.vx = -end * Math.min(1.05, impact * .065);
-      ball.vy *= .18;
-      ball.vz *= .13;
-      ball.spinX *= .1;
-      ball.spinY *= .1;
-    }
+    // Integrate only the part of the frame after first contact.
+    const rate=netRate(panel);
+    const t=entering ? Math.min(h,depth/v) : h;
+    const angle=rate*t, decay=Math.exp(-angle);
+    const sin=decay*Math.sin(angle), cos=decay*Math.cos(angle);
+    const start=Math.max(0,previous);
+    ball[axis]=sign*(bound+start*cos+(start+v/rate)*sin);
+    ball[velocity]=sign*(v*cos-(v+2*rate*start)*sin);
+    const drag=Math.exp(-t*(panel==="back"?12:5));
+    if(axis!=="x") ball.vx*=drag;
+    if(axis!=="y") ball.vy*=drag;
+    if(axis!=="z") ball.vz*=drag;
+  }
+  for (let i=0;i<steps;i++) {
+    const dx=end*ball.x-back, dy=ball.y-roof, dz=Math.abs(ball.z)-side;
+    ball.y-=radius-BALL_RADIUS;
+    stepBall(ball,h);
+    ball.y+=radius-BALL_RADIUS;
+    contact("side","z","vz",Math.sign(ball.z),side,dz);
+    contact("roof","y","vy",1,roof,dy);
+    contact("back","x","vx",end,back,dx);
+    if(end*ball.x<line && end*ball.vx<0) break;
   }
   return impact;
 }

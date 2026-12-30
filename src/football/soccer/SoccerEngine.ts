@@ -1,3 +1,5 @@
+import { stepScoredBall } from "../ball/BallPhysics";
+import type { NetHit } from "../ball/NetContact";
 import { advanceCarry, carryBall } from "../players/KeeperCarry";
 import { advanceReaction, react } from "../players/ShotReaction";
 import { regroupTime } from "../ai/KeeperDistribution";
@@ -47,6 +49,7 @@ export class SoccerEngine {
   lastGoal = false;
   charge = 0;
   readonly goals: GoalEvent[] = [];
+  netHits: NetHit[] = [];
   passCharge = 0;
   private handling = false;
   private hold = 0;
@@ -165,6 +168,7 @@ export class SoccerEngine {
   }
 
   private resetPlayers() {
+    this.netHits=[];
     this.owner = null;
     this.handling=false;
     this.passCharge=0;
@@ -599,7 +603,10 @@ export class SoccerEngine {
     this.timer-=dt;
     if (!this.active) {
       if (this.timer>1e-8 && !input.skip && !rival?.skip) {
-        if(this.celebratingGoal) this.celebrate(dt);
+        if(this.celebratingGoal || (this.phase==="result" && this.lastGoal)){
+          stepScoredBall(b,Math.min(dt,.25),hit=>this.netHits.push(hit),END,R);
+          if(this.celebratingGoal) this.celebrate(dt);
+        }
         return;
       }
       if (this.phase==="goal") this.kickoff(other(this.side));

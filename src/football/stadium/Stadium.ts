@@ -1,3 +1,4 @@
+import type { NetHit } from "../ball/NetContact";
 import { namedVenue } from "../../data/venueNames";
 import { profiles } from "./StandProfiles";
 import { groundCorners } from "./GroundCorners";
@@ -48,11 +49,15 @@ export class Stadium {
   readonly scoreboard: Scoreboard;
   readonly sky = createSky();
   readonly goals: THREE.Group;
-  private ripple?: (dt: number) => boolean;
+  private ripple?: ReturnType<typeof netRipple>;
 
-  hitNet(x: number, y: number, z: number, speed: number): void {
+  hitNet({x,y,z,speed,panel}:NetHit): void {
+    if(this.ripple?.end===Math.sign(x)){
+      this.ripple.strike({x,y,z,speed,panel});
+      return;
+    }
     this.ripple?.(1);
-    this.ripple = netRipple(this.goals, x, y, z, speed);
+    this.ripple = netRipple(this.goals, x, y, z, speed, panel);
   }
   readonly ads: AdvertisingBoards;
   readonly record: StadiumRecord;

@@ -32,6 +32,7 @@ export class SoccerMatch {
   private group = new THREE.Group();
   private shadows = new ContactShadows();
   private time = 0;
+  private seenHits=0;
   private zoom = 1;
   private overhead = false;
   private focus = new THREE.Vector3();
@@ -98,7 +99,9 @@ export class SoccerMatch {
     // small-sided simulation and its goal mouth into those world units.
     const sx=record.pitchLength/(2*END), sz=record.pitchWidth/(2*SIDE);
     this.group.scale.set(sx,sx,sz);
-    this.stadium.goals.scale.set(1,sx,sz);
+    // Scale depth along with the ball while keeping both frames on their lines.
+    this.stadium.goals.scale.set(sx,sx,sz);
+    this.stadium.goals.children.forEach((goal,i)=>goal.position.x=(i?1:-1)*(END-record.pitchLength/2));
     this.ball.setContrast(this.env.highContrastBall);
     this.makeBoards();
     this.addFigures(this.engine.players);
@@ -199,6 +202,8 @@ export class SoccerMatch {
     cam.position.set(this.focus.x,(this.overhead?51:39)*scale,this.focus.z+(this.overhead ? .01 : 24)*scale);
     cam.position.multiply(this.group.scale);
     cam.lookAt(this.worldFocus.copy(this.focus).multiply(this.group.scale));
+    if(!e.netHits.length) this.seenHits=0;
+    while(this.seenHits<e.netHits.length) this.stadium.hitNet(e.netHits[this.seenHits++]);
     this.stadium.update(dt,cam.position,this.overhead,this.overhead && this.stadium.openBirdView);
     this.boards.visible=e.walls;
     const localCamera=this.localCamera.copy(cam.position).divide(this.group.scale);

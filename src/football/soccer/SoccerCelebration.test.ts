@@ -38,11 +38,14 @@ it.each([30,60,120])("celebrates for five seconds before the other side kicks of
   for(let i=1;i<5*hz;i++) e.update(1/hz,idle);
   expect(e.phase).toBe("goal");
   expect(e.elapsed).toBe(89.99);
+  expect(e.netHits.map(h=>h.panel)).toEqual(["back"]);
+  expect(e.ball.y).toBeCloseTo(.21);
   expect(scorer.celebrationKind).toBe("arms");
   expect(Math.abs(scorer.z)).toBeGreaterThan(4);
   const end=snapshot(e,300,0,[]);
   displayFrame(replica,initial,end,1);
   expect(replica.players.filter(p=>p.celebrating)).toHaveLength(3);
+  expect(replica.netHits).toEqual(e.netHits);
   e.update(1/hz,idle);
   expect(e.phase).toBe("ready");
   expect(e.owner?.side).toBe("away");

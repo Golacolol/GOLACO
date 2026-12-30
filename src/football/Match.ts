@@ -8110,8 +8110,7 @@ export class Match {
 
   private advanceGoalBall(dt: number): void {
     if (this.celebrationLeader?.celebrationKind === "retrieve" && this.celebrationLeader.celebrationPoseTime > 0) return;
-    const impact = stepScoredBall(this.ball, dt);
-    if (impact > 0) this.stadium?.hitNet(this.ball.x, this.ball.y, this.ball.z, impact);
+    stepScoredBall(this.ball, dt, hit=>this.stadium?.hitNet(hit));
   }
 
   private gatherCelebrationPack(scorer: Player): void {

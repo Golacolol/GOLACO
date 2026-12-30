@@ -814,6 +814,7 @@ describe("watching a live fixture", () => {
       for(let i=0;i<150;i++) m["tickFootball"](1/60,idle);
       expect(m.possessing).toBe(k);
       expect(m.ball.y).toBeGreaterThan(.9);
+      expect(k.x).toBeGreaterThan(-41);
       expect(m.home.players.some(p=>p.x>-31)).toBe(true);
       for(let i=0;i<210 && m.possessing===k;i++) m["tickFootball"](1/60,idle);
       expect(m.possessing).not.toBe(k);
