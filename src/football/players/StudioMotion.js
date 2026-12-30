@@ -990,7 +990,22 @@ export function applyStudioMotion(p,r,dt,runThrough=false){
     const walking=holding && p.speed>.18
     if(walking) locomotion(p,r,dt)
     footballAction(r,'Catch',progress,1,0,p.saveHeight,walking)
-    if(holding) return
+    if(holding){
+      const c=p.keeperCarry
+      if(c){
+        // Local +X points towards -Z when attacking the right-hand goal.
+        const s=-c.side*p.attackSign
+        const arm=s>0?r.rightArm:r.leftArm, fore=s>0?r.rightFore:r.leftFore
+        const sweep=Math.sin((c.age-.48)*10)
+        arm.rotation.x-=c.wave*(2.29+.51*sweep)+.78*c.drop
+        arm.rotation.z+=s*(.88*c.wave+.27*c.drop)
+        fore.rotation.x+=c.wave*(1.04-.43*sweep)+1.57*c.drop
+        r.torso.rotation.x+=.16*c.drop
+        r.head.rotation.x+=.36*c.drop
+        r.head.rotation.y+=s*.29*c.wave
+      }
+      return
+    }
     const spring=p.style.keeperSpring*p.keeperAlert
     const gather=p.style.keeperGather*p.keeperAlert
     const load=p.keeperLoad

@@ -1,3 +1,4 @@
+import { advanceCarry, carryBall } from "./players/KeeperCarry";
 import { freeKickFlight, freeKickSpin, FREE_KICK_SPIN_LIMIT } from "./ball/FreeKickFlight";
 import { preferredTaker } from "../data/setPieceTakers";
 import { CoopPair } from "./controls/CoopPair";
@@ -2201,6 +2202,7 @@ export class Match {
       this.ball.z = gk.z + fz * reach + (gk.smothering ? 0 : gk.diveDirZ * .91 * (1-upright));
       this.ball.y = gk.keeperAtFeet ? BALL_RADIUS : gk.claimJump?.caught ? claimBallHeight(gk) : .27 + .81 * upright;
       if (gk.distribution) this.positionKeeperRelease(gk);
+      else if(gk.keeperCarry) carryBall(gk,this.ball,BALL_RADIUS);
       this.ball.vx = 0;
       this.ball.vz = 0;
       this.ball.vy = 0;
@@ -3073,6 +3075,7 @@ export class Match {
     if (this.possessing) {
       this.possessing.hasBall = this.possessing.keeperAtFeet = false;
       this.possessing.distribution=undefined;
+      this.possessing.keeperCarry=undefined;
       this.possessing.counterRunnerId=undefined;
     }
     for (const p of this.allPlayers()) {
@@ -3488,7 +3491,7 @@ export class Match {
         ? counterOutlet(passer,this.teamOf(passer).players,this.opponentsOf(passer),this.passForbidIds(passer))
         : undefined;
       const regroup=this.possessionTime<this.holdUntil && !passer.keeperAtFeet &&
-        !(runner && runner.vx*passer.attackSign>2.5 && this.clock.elapsed<this.clock.duration*.76);
+        !(runner && !passer.keeperCarry?.drop && runner.vx*passer.attackSign>2.5 && this.clock.elapsed<this.clock.duration*.76);
       passer.counterRunnerId=regroup ? undefined : runner?.id;
       if (intent.quickPass === -1 && (this.autoplay || userOnBall || passer.side === this.userSide)) {
         const aim={x:0,z:clamp(passer.z,-8,8)};
@@ -3514,11 +3517,10 @@ export class Match {
       }
       if (userOnBall && this.possessionTime < KEEPER_DISTRIBUTE_MAX) return;
       if(regroup) {
-        passer.vx=passer.vz=0;
-        passer.runTargetX=passer.x;
-        passer.runTargetZ=passer.z;
+        advanceCarry(passer,dt,this.holdUntil-this.possessionTime,this.catches);
         return;
       }
+      passer.keeperCarry=undefined;
       this.thinkKeeperDistribution(passer,runner);
       return;
     }
@@ -4617,6 +4619,7 @@ export class Match {
 
   private prepareKeeperRelease(k:Player,kind:ReleaseKind,aim:{x:number;z:number;targetId?:string},
     target?:Player,counter=false,halfway=false):void {
+    k.keeperCarry=undefined;
     const yaw=Math.atan2(aim.x-k.x,aim.z-k.z)-k.facing;
     const turn=Math.abs(Math.atan2(Math.sin(yaw),Math.cos(yaw)));
     k.distribution={kind,x:aim.x,z:aim.z,targetId:target?.id ?? aim.targetId,counter,halfway,

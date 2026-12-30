@@ -235,6 +235,7 @@ export class Player {
   diveDirZ = 0;
   /** GK releasing the ball from the hands (throw / roll), not a foot kick. */
   keeperAtFeet = false;
+  keeperCarry?: import("./KeeperCarry").KeeperCarry;
   smothering = false;
   handThrow = false;
   distribution?: import("../ai/KeeperDistribution").KeeperRelease;

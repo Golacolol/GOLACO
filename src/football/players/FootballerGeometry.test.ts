@@ -1221,3 +1221,28 @@ it("shows a missed penalty with raised arms and a bowed head, distinct from a wi
   expect(pose("ignored",.5).arm).toBeGreaterThan(pose("saved",.5).arm);
   expect(pose("wide",.5).head).toBeGreaterThan(pose("saved",.5).head);
 });
+
+it.each([-1,1] as const)("advances, beckons or bounces in bounds facing %i",async dir=>{
+  const {advanceCarry,carryBall}=await import("./KeeperCarry");
+  const {HALF_LENGTH,PENALTY_AREA_LENGTH,BALL_RADIUS}=await import("../constants");
+  for(const sequence of [1,2,3]){
+    const p=kitPlayer(true,"#225577");
+    Object.assign(p,{attackSign:dir,x:dir*(3-HALF_LENGTH),z:2,hasBall:true});
+    const b={x:0,y:0,z:0};
+    let low=2,raised=0;
+    for(let i=0;i<240;i++){
+      advanceCarry(p,1/60,4-i/60,sequence);
+      carryBall(p,b,BALL_RADIUS);
+      updatePlayerAnimation(p,1/60,i/60);
+      const rig=p.mesh!.userData.rig;
+      raised=Math.max(raised,-rig.leftArm.rotation.x,-rig.rightArm.rotation.x);
+      low=Math.min(low,b.y);
+      expect(b.x*dir+HALF_LENGTH+BALL_RADIUS).toBeLessThan(PENALTY_AREA_LENGTH);
+    }
+    expect(p.x*dir+HALF_LENGTH).toBeCloseTo(PENALTY_AREA_LENGTH-1.2,1);
+    expect(b.y).toBeCloseTo(1.08);
+    if(sequence===1) expect(raised).toBeGreaterThan(1.6);
+    if(sequence===2) expect(low).toBeLessThan(.18);
+    else expect(low).toBeCloseTo(1.08);
+  }
+});

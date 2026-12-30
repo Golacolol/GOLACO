@@ -1,3 +1,4 @@
+import { advanceCarry, carryBall } from "../players/KeeperCarry";
 import { advanceReaction, react } from "../players/ShotReaction";
 import { regroupTime } from "../ai/KeeperDistribution";
 import { attackingPass, placeShot, runLane } from "./ArcadeAttack";
@@ -173,6 +174,7 @@ export class SoccerEngine {
     this.destination = undefined;
     for (const p of this.players) {
       p.shotReaction=undefined;
+      p.keeperCarry=undefined;
       p.celebrating=false;
       p.celebrationSlot=-1;
       p.celebrationKind="none";
@@ -403,6 +405,7 @@ export class SoccerEngine {
     const speed = shot ? (19+power*20)*(.88+p.attrs.shotPower*.0016) : (loft ? 24 : 14) + power*8 + Math.min(11,d*.4);
     if (target) this.deliveries++;
     this.handling=false;
+    p.keeperCarry=undefined;
     this.passCharge=0;
     b.vx = (x-b.x)/d*speed;
     b.vz = (z-b.z)/d*speed;
@@ -427,7 +430,9 @@ export class SoccerEngine {
     this.hold += dt;
     const dir = p.attackSign, duel = this.phase==="duel";
     if(this.handling) {
-      this.go(p,dir*(-END+3),clamp(p.z,-4,4),3,dt);
+      if(!manual && this.releaseAt>2 && !p.keeperGrounded)
+        advanceCarry(p,dt,this.releaseAt-this.hold,this.saves,END,SIDE);
+      else this.go(p,dir*(-END+3),clamp(p.z,-4,4),3,dt);
       p.facing=dir*Math.PI/2;
     } else if (manual) {
       this.move(p,input.moveX,input.moveZ,input.sprint?11.6:8.8,dt);
@@ -441,6 +446,7 @@ export class SoccerEngine {
     b.x = clamp(p.x+Math.sin(p.facing)*.92,-END+.22,END-.22);
     b.z = clamp(p.z+Math.cos(p.facing)*.92,-SIDE+.2,SIDE-.2);
     b.y = this.handling ? 1.08 : R;
+    if(this.handling && p.keeperCarry) carryBall(p,b,R,END,SIDE);
     if (manual && !(this.handling && this.hold>5)) {
       this.charge=clamp(input.shootHold/.78,0,1);
       this.passCharge=input.passHeld ? clamp(input.passHold/.85,0,1) : 0;
