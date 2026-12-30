@@ -1,4 +1,4 @@
-import { BALL_GRAVITY, HALF_LENGTH } from "../constants";
+import { BALL_GRAVITY, HALF_LENGTH, PENALTY_SPOT } from "../constants";
 import { clamp, dist2, stat01 } from "../../core/math";
 import type { Player } from "../players/Player";
 import type { Ball } from "../ball/Ball";
@@ -613,6 +613,17 @@ export function boxCover(available:Player[],marks:Map<Player,Player>,ball:Ball,p
   return cover;
 }
 
+/** Read the return pass from the carrier's position and the runner's
+ * observed stride. A forward already attacking a post is a separate job. */
+function spotThreat(ball:Ball,dir:number,q:Player,motion:{vx:number;vz:number}) {
+  const depth=ball.x*dir;
+  if(depth<38 || Math.abs(ball.z)<6 || Math.abs(ball.z-q.z)<4 || (ball.x-q.x)*dir<1.5) return 0;
+  const x=q.x*dir+clamp(.55*motion.vx*dir,-1,4);
+  const z=q.z+clamp(.55*motion.vz,-3,3);
+  const distance=Math.hypot(x-(HALF_LENGTH-PENALTY_SPOT),z);
+  return clamp((6-distance)/4,0,1)*clamp((depth-x)/3,0,1);
+}
+
 /** Fill gaps left by the centre backs. At the byline a dangerous receiver
  * often checks backwards or stops completely. Keep the far full-back on
  * the weak side and let a midfielder screen the pull-back. */
@@ -657,6 +668,24 @@ export function markBoxRunners(marks:Map<Player,Player>, available:Player[], opp
       marks.set(p,q);
       taken.add(q);
     }
+  }
+  // Before allocating the remaining post runs, reserve one free midfielder
+  // for the most dangerous central arrival. Keep existing close marks intact.
+  if(!flight && ball.x*dir>=38){
+    let pair:{p:Player;q:Player}|undefined, best=0;
+    for(const q of runners){
+      if(taken.has(q)) continue;
+      const threat=spotThreat(ball,dir,q,q);
+      if(!threat) continue;
+      for(const p of available){
+        if(marks.has(p) || !canTrack(p) || p.isGK || !/DM|CM|^[LR]M$/.test(p.slot)) continue;
+        const read=runnerRead(p,q);
+        const gap=p.distTo(q.x+read.lead*q.vx+dir,q.z+read.lead*q.vz);
+        const score=threat*read.confidence-gap/15;
+        if(score>best){pair={p,q};best=score;}
+      }
+    }
+    if(pair){marks.set(pair.p,pair.q);taken.add(pair.q);}
   }
   const danger=(q:Player)=>q.x*dir-.4*Math.abs(q.z)+.42*q.vx*dir+(q.id===flight?.receiverId ? 12 : 0);
   runners.sort((a,b)=>danger(b)-danger(a));
@@ -705,11 +734,25 @@ export function boxMarkTarget(p:Player,q:Player,ball:Ball,released:boolean) {
   const high=closing && ball.y>2.4 && (ball.vy>0 || ball.y+ball.vy*lead-.5*BALL_GRAVITY*lead*lead>2.4);
   // The player who wins the race to the ball has a separate pursuit target.
   // Other markers shade the passing lane without giving up the inside shoulder.
+  // Once goal-side, move partway into the lane before the pass. Keep
+  // room for a stronger step on release and leave aerial marks unchanged.
+  const threat=!released && ball.ownerId ? spotThreat(ball,dir,q,v) : 0;
+  const screen=(p.x-q.x)*dir>=0 ? threat*ready : 0;
   const step=high ? .2+.35*ready : closing ? .55+ready*1.1 : .22+.45*ready;
   const depth=high ? 1.1-.35*ready : closing ? 1.05-1.28*ready : 1.25-.5*ready;
   const shoulder=clamp(dir*v.vx*lead,-1.5,2.6)+depth+dir*step*dx/d;
   // A runner checking back can reverse again. Hold a small goal-side cushion
   // even when the observed velocity still points away from goal.
-  return {x:q.x+dir*Math.max(closing && !high ? .35 : .75,shoulder),
-    z:q.z+clamp(v.vz*lead,-2.6,2.6)+step*dz/d,ready};
+  let x=q.x+dir*Math.max(closing && !high ? .35 : .75,shoulder);
+  let z=q.z+clamp(v.vz*lead,-2.6,2.6)+step*dz/d;
+  if(screen>0){
+    // Meet the lane from the projected receiver back towards the ball.
+    // Adding depth to the lane itself would leave a gap in front of us.
+    const rx=q.x+clamp(v.vx*lead,-1.5,1.5), rz=q.z+clamp(v.vz*lead,-2,2);
+    const fraction=Math.min(.4,1.55/Math.max(1,Math.hypot(ball.x-rx,ball.z-rz)));
+    const lane=rx+(ball.x-rx)*fraction;
+    x+=(dir*Math.max(dir*lane,dir*q.x+.75)-x)*screen;
+    z+=(rz+(ball.z-rz)*fraction-z)*screen;
+  }
+  return {x,z,ready,screening:screen>.15};
 }

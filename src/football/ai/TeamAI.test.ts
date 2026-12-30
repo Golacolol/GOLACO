@@ -1338,7 +1338,7 @@ describe.each([[1,1],[1,-1],[-1,1],[-1,-1]])("box defence at end %i flank %i",(d
     const dm=make("dm",39*dir,1*side,"DM","away");
     const spare=make("spare",42*dir,8*side,"CB","away");
     const press=make("press",43*dir,14*side,"RB","away");
-    const ball=Object.assign(new Ball(),{x:wing.x,z:wing.z,ownerId:wing.id});
+    const ball:Ball=Object.assign(new Ball(),{x:wing.x,z:wing.z,ownerId:wing.id});
     const us=[cb,fb,dm,spare,press], them=[wing,near,far,late];
     for(const p of [...us,...them]) p.attackSign=p.side==="home"?dir:-dir;
     wing.hasBall=true;
@@ -1382,6 +1382,65 @@ describe.each([[1,1],[1,-1],[-1,1],[-1,-1]])("box defence at end %i flank %i",(d
     updateTeamAI([fb,...them],"away",ball,"home",1/60,new Set(),{autoClosers:false});
     expect(fb.trackedRunnerId).toBe(far.id);
     expect(fb.sprinting).toBe(true);
+  });
+
+  it("reserves midfield cover for an arrival near the spot with both posts threatened",()=>{
+    const {near,far,late,cb,fb,dm,ball,them}=setup();
+    ball.x=47*dir;
+    Object.assign(near,{x:46*dir});
+    Object.assign(far,{x:45*dir});
+    Object.assign(late,{x:38*dir,vx:6*dir});
+    Object.assign(dm,{x:42*dir,z:1*side,facing:-dir*Math.PI/2});
+    const marks=new Map<Player,Player>();
+    markBoxRunners(marks,[dm,cb,fb],them,ball,46*dir,ball.z);
+    expect(marks.get(dm)).toBe(late);
+    expect(marks.get(cb)).toBe(near);
+    expect(marks.get(fb)).toBe(far);
+    const single=new Map<Player,Player>();
+    markBoxRunners(single,[dm],them,ball,46*dir,ball.z);
+    expect(single.get(dm)).toBe(late);
+    const released=new Map<Player,Player>();
+    markBoxRunners(released,[dm],them,ball,46*dir,ball.z,{receiverId:near.id});
+    expect(released.get(dm)).toBe(near);
+  });
+
+  it("moves across the lane as the late runner reaches the spot",()=>{
+    const {dm,late,ball,them}=setup();
+    const wing=them[0];
+    wing.x=ball.x=47*dir;
+    wing.z=ball.z=10*side;
+    Object.assign(dm,{x:42*dir,z:-1*side,facing:side>0 ? 0 : Math.PI});
+    Object.assign(late,{x:37*dir,vx:5*dir});
+    const lane=()=>passingLaneQuality(wing,late.x,late.z,[dm],0);
+    const before=lane();
+    for(let i=0;i<60;i++){
+      late.vx=i<48 ? 5*dir : 0;
+      late.x+=late.vx/60;
+      updateTeamAI([dm,wing,late],"away",ball,"home",1/60,new Set(),{autoClosers:false});
+      expect(dm.trackedRunnerId).toBe(late.id);
+    }
+    expect((dm.x-late.x)*dir).toBeGreaterThan(0);
+    expect(dm.z*side).toBeGreaterThan(0);
+    expect(lane()).toBeLessThan(before);
+  });
+
+  it("screens the return lane while the winger still has control",()=>{
+    const {dm,late,ball}=setup();
+    Object.assign(late,{x:41*dir,vx:0});
+    Object.assign(dm,{x:42*dir,z:0,facing:side>0 ? 0 : Math.PI});
+    Object.assign(ball,{x:47*dir,z:9*side});
+    const shade=boxMarkTarget(dm,late,ball,false);
+    ball.ownerId=null;
+    const hold=boxMarkTarget(dm,late,ball,false);
+    expect(shade.z*side).toBeGreaterThan(hold.z*side+.2);
+    expect((shade.x-late.x)*dir).toBeGreaterThan(.7);
+    Object.assign(ball,{vx:-10*dir,vz:-15*side});
+    expect(boxMarkTarget(dm,late,ball,true).z*side).toBeGreaterThan(shade.z*side);
+    dm.x=39*dir;
+    ball.ownerId="wing";
+    const recovering=boxMarkTarget(dm,late,ball,false);
+    ball.ownerId=null;
+    expect(recovering).toEqual(boxMarkTarget(dm,late,ball,false));
   });
 
   it("holds the goal-side shoulder as a midfielder checks away from goal",()=>{

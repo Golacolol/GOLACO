@@ -16,7 +16,7 @@ import { offsideLineX } from "../rules/Offside";
 import { Match } from "../Match";
 import { FootballState } from "../FootballState";
 import { outOfPitch } from "../ball/BallPhysics";
-import { HALF_LENGTH, PENALTY_AREA_LENGTH, PENALTY_AREA_WIDTH } from "../constants";
+import { HALF_LENGTH, PENALTY_AREA_LENGTH, PENALTY_AREA_WIDTH, PENALTY_SPOT } from "../constants";
 import { inPenaltyArea } from "../pitch/PitchZones";
 import { buildLabFixture, withSeededMathRandom } from "./MatchSimulationLab";
 
@@ -70,6 +70,7 @@ describe("penalty frequency probe", () => {
     const service={through:deliveries(),cutback:deliveries()};
     // Classify by the intended meeting point. Existing service stats
     // also count level passes from the wing as cutbacks.
+    const spot={options:0,tracked:0,screened:0,goalSide:0};
     const coverage={runners:0,tracked:0,close:0,goalSide:0};
     const boxPass={square:0,squareReceived:0,pullback:0,pullbackReceived:0};
     const results = {all:outcomes(), duel:outcomes(), openCentral:outcomes(), wideBox:outcomes(), supported:outcomes()};
@@ -254,6 +255,8 @@ describe("penalty frequency probe", () => {
             }
           };
           let entry: string | undefined;
+          const sampled=new Set<string>();
+          let lastCarrier:string|undefined;
           let contested = false;
           // Keep the instant-of-entry count intact. Separately track the first
           // new teammate to join the original carrier before release, within 2 s.
@@ -378,8 +381,22 @@ describe("penalty frequency probe", () => {
             if (cutback && (steps>cutback.until || (p && p.id!==cutback.id))) cutback=undefined;
             if (!p || p.id!==arrival?.carrier) arrival=undefined;
             if (!p || p.id!==wave?.carrier || steps>wave.until) wave=undefined;
+            if(!p || p.id!==lastCarrier) sampled.clear();
             if (match.state !== FootballState.AUTOPLAY && match.state !== FootballState.PLAYING) entry = undefined;
             else if (p && inPenaltyArea(p.x,p.z,p.side==="home"?"away":"home",match.endsFlipped)) {
+              // Count each trailing option once per wide carry near the spot.
+              lastCarrier=p.id;
+              if(Math.abs(p.z)>=6 && p.x*p.attackSign>=40) for(const q of match[p.side].players){
+                const back=(p.x-q.x)*p.attackSign;
+                if(q===p || q.sentOff || q.isGK || q.prone || sampled.has(q.id) || back<2 ||
+                    Math.abs(q.z-p.z)<4 || q.distTo((HALF_LENGTH-PENALTY_SPOT)*p.attackSign,0)>5) continue;
+                sampled.add(q.id);
+                spot.options++;
+                const defenders=match["opponentsOf"](p).filter(r=>!r.isGK && !r.sentOff && !r.prone);
+                if(defenders.some(r=>r.trackedRunnerId===q.id)) spot.tracked++;
+                if(defenders.some(r=>r.distTo(q.x,q.z)<3 && (r.x-q.x)*p.attackSign>=0)) spot.goalSide++;
+                if(passingLaneQuality(p,q.x,q.z,defenders,.35)<=.32) spot.screened++;
+              }
               if (entry !== p.side) {
                 counts.entries++;
                 // Count an onside square pass or cutback even when the runner
@@ -463,6 +480,7 @@ describe("penalty frequency probe", () => {
     expect(boxPass.pullbackReceived).toBeLessThanOrEqual(boxPass.pullback);
     expect(coverage.goalSide).toBeLessThanOrEqual(coverage.close);
     expect(coverage.tracked).toBeLessThanOrEqual(coverage.runners);
+    console.log("SPOT_MARK",JSON.stringify(spot));
     console.log("BOX_MARK",JSON.stringify(coverage));
     console.log("BOX_PASS",JSON.stringify(boxPass));
     console.log("SERVICE_PROBE",JSON.stringify(service));

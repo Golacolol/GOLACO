@@ -1514,7 +1514,7 @@ export function updateTeamAI(
       accelMul: (moveEx.accelMul ?? 1) * (.32+.68*launch) * (fbLag > 8 ? 1.65 : fbOverlap ? 1.35 : 1),
       speedMul:
         (moveEx.speedMul ?? 1) * (opening ? .42 : gathering ? .7 : 1) *
-        (!p.hasBall && !closerIds.has(p.id) ? clamp(dist / (matching || recoveringGoalSide ? 1 : (chasingRun || boxRun) ? 2.5 : 4), 0.28, 1) : 1) *
+        (!p.hasBall && !closerIds.has(p.id) ? clamp(dist / (matching || recoveringGoalSide ? 1 : boxMark?.screening ? 1.8 : (chasingRun || boxRun) ? 2.5 : 4), 0.28, 1) : 1) *
         (fbCatch > 1
           ? fbCatch
           : fbOverlap
