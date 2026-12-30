@@ -54,6 +54,8 @@ it.each([false,true])("restores close-up ball colour and preserves the chosen si
   ball.syncMesh();
   const mat=ball.mesh.material as MeshStandardMaterial;
   const base=mat.emissive.clone(), intensity=mat.emissiveIntensity;
+  ball.updateWideContrast(camera,720,false);
+  expect(ball.mesh.children).toHaveLength(0);
   camera.position.set(0,40,70);
   ball.updateWideContrast(camera,720,true);
   const edge=ball.mesh.children[0];

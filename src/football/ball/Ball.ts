@@ -18,7 +18,7 @@ export function recordRestartTouch(ball:Ball, player:{id:string;side:"home"|"awa
 
 export class Ball {
   mesh: THREE.Mesh;
-  private readonly rim: THREE.Mesh;
+  private rim?: THREE.Mesh;
   private highContrast = false;
   private readonly rollAxis = new THREE.Vector3();
   goldRing: THREE.Mesh;
@@ -64,12 +64,6 @@ export class Ball {
     });
     this.mesh = new THREE.Mesh(geo, mat);
     this.mesh.castShadow = true;
-    // Depth-tested back faces outline only the silhouette, never through a player.
-    this.rim = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
-      color: 0x102030, side: THREE.BackSide, toneMapped: false,
-    }));
-    this.rim.visible = false;
-    this.mesh.add(this.rim);
     this.goldRing = new THREE.Mesh(
       new THREE.RingGeometry(0.22, 0.4, 40),
       new THREE.MeshBasicMaterial({
@@ -103,7 +97,15 @@ export class Ball {
   /** Compensate for sub-pixel detail loss in the Wide view. Scale from
    * the saved size on each frame, leaving contact and ring geometry alone. */
   updateWideContrast(camera: THREE.PerspectiveCamera, height: number, wide: boolean): void {
-    if (!wide && !this.rim.visible) return;
+    if (!wide && !this.rim?.visible) return;
+    // Three.js generates random IDs for meshes and materials. Only create
+    // the outline during rendering so it cannot perturb seeded match setup.
+    if (!this.rim) {
+      this.rim = new THREE.Mesh(this.mesh.geometry, new THREE.MeshBasicMaterial({
+        color: 0x102030, side: THREE.BackSide, toneMapped: false,
+      }));
+      this.mesh.add(this.rim);
+    }
     const distance = Math.max(1, camera.position.distanceTo(this.mesh.position));
     const pixels = BALL_RADIUS*this.visualScale*height*camera.projectionMatrix.elements[5]/distance;
     const amount = wide ? 1-THREE.MathUtils.smoothstep(pixels, 4, 10) : 0;
