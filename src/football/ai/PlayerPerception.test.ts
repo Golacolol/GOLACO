@@ -1650,3 +1650,18 @@ it.each([1,-1])("sends the first runner early on a break and staggers the traile
   carrier.vx=-6*dir;
   expect(centralSupport(forward,carrier,1,false,28).burst).toBe(false);
 });
+
+it.each([1,-1])("checks the square option before reaching the box at end %i",dir=>{
+  const carrier=player("carrier",32*dir,0,90);
+  const runner=player("runner",27*dir,6,90,"CM");
+  carrier.attackSign=runner.attackSign=dir;
+  carrier.vx=6*dir;
+  const marker=player("screen",35*dir,6,80,"CB","away");
+  const support=centralSupport(runner,carrier,1,true,42,[marker]);
+  expect(support.x*dir).toBeLessThan(36);
+  expect(support.x*dir).toBeGreaterThan(32);
+  expect(support.z).toBeGreaterThan(3);
+  expect(marker.distTo(support.x,support.z)).toBeGreaterThan(1.8);
+  expect(passingLaneQuality(carrier,support.x,support.z,[marker])).toBeGreaterThan(.7);
+  expect(support.burst).toBe(true);
+});

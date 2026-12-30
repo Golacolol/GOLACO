@@ -235,6 +235,26 @@ export function centralSupport(p:Player,carrier:Player,side:number,late:boolean,
     z+=(chosen-z)*read;
     x-=dir*depthChange*read;
   }
+  // On a direct break leave one square option instead of sending both
+  // runners to the last defender. Scan the lane before the box entry.
+  if(late && depth>23 && depth<38 && carrier.vx*dir>2 && markers.length && p.x*dir>16){
+    const blend=clamp((depth-23)/5,0,1)*clamp((38-depth)/2,0,1);
+    const level=Math.min(line-margin,depth+Math.min(3,carrier.vx*dir*.48));
+    let best=-Infinity, goalZ=z;
+    for(const gap of [6,9,4]){
+      const laneZ=carrier.z+side*gap;
+      if(Math.abs(laneZ)>14) continue;
+      let room=5;
+      for(const m of markers) if(!m.sentOff && !m.isGK){
+        room=Math.min(room,Math.hypot(level*dir-m.x-.48*m.vx,laneZ-m.z-.48*m.vz));
+      }
+      const score=passingLaneQuality(carrier,level*dir,laneZ,markers,.45)+.22*room-
+        .09*Math.abs(p.z-laneZ)-.045*Math.abs(gap-6);
+      if(score>best){best=score;goalZ=laneZ;}
+    }
+    x+=(level*dir-x)*blend;
+    z+=(goalZ-z)*blend;
+  }
   return {x,z,weight:ready,burst:ready>.48-.16*drive && p.energy.value>.3 &&
     (x-p.x)*dir>(trackingBall ? 1 : 3) && (carrier.vx*dir>1 || depth>31 || (depth>23 && catchUp>.45))};
 }
