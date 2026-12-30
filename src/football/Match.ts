@@ -5551,6 +5551,21 @@ export class Match {
     if (defender.energy.value < SLIDE_MIN_ENERGY) return;
     if (this.possessing && this.possessing.side === defender.side) return;
 
+    const carrier=this.possessing;
+    if (!timed && carrier && inPenaltyArea(carrier.x,carrier.z,defender.side,this.endsFlipped)) {
+      // Don't dive through the carrier to reach a shielded ball. With a
+      // teammate screening the shot, keep pressing on foot instead.
+      if (defender.distTo(this.ball.x,this.ball.z)>defender.distTo(carrier.x,carrier.z)+.22) return;
+      const dx=carrier.oppGoalX()-carrier.x, dz=-carrier.z;
+      const length=Math.max(.01,Math.hypot(dx,dz));
+      if (this.opponentsOf(carrier).some(p=>{
+        if (p===defender || p.isGK || p.sentOff || p.sliding || p.prone || p.getUpTimer || p.slideRecoverTimer) return false;
+        const x=p.x-carrier.x, z=p.z-carrier.z;
+        const depth=(x*dx+z*dz)/length;
+        return depth>.35 && depth<length && Math.abs(x*dz-z*dx)/length<1.45;
+      })) return;
+    }
+
     const target =
       !rescue && this.possessing && this.possessing.side !== defender.side
         ? { x: this.ball.x * 0.65 + this.possessing.x * 0.35, z: this.ball.z * 0.65 + this.possessing.z * 0.35 }

@@ -21,6 +21,8 @@ import {
   awareness01,
   assignCentreBacks,
   boxMarkTarget,
+  boxCover,
+  inBoxRun,
   markBoxRunners,
   pickUpRuns,
   observeRunner,
@@ -193,8 +195,11 @@ export function updateTeamAI(
     ? { receiverId: extras.receiverId, offside: extras.offsideAtRelease } : undefined;
   const towardsGoal = -attackSign;
   const receiver = flight && them.find(p => p.id === flight.receiverId);
-  const serviceZ=flight ? extras?.fromZ :
-    openDefence && liveCarrier && ball.x*towardsGoal>26 && Math.abs(ball.z)>9 ? ball.z : undefined;
+  // A square pass from an inside channel may have no cross metadata.
+  const across=flight && receiver && ball.x*towardsGoal>34 && Math.abs(receiver.z)<12 &&
+    Math.abs(ball.vz)>5 && Math.abs(ball.vx)<Math.abs(ball.vz) && (receiver.z-ball.z)*ball.vz>0;
+  const serviceZ=flight ? extras?.fromZ ?? (across ? -Math.sign(ball.vz) : undefined) :
+    openDefence && liveCarrier && ball.x*towardsGoal>26 && Math.abs(ball.z)>(ball.x*towardsGoal>34 ? 6 : 9) ? ball.z : undefined;
   const wideFlight=!!flight && serviceZ!==undefined;
   const liveLine = openDefence && (!looseBall || flight) ? offsideLineX(us, towardsGoal) : 0;
   const through = flight && receiver && ball.vx*towardsGoal > 6 && ball.y < 1.3 &&
@@ -449,10 +454,13 @@ export function updateTeamAI(
     receiver && !flight?.offside?.has(receiver.id) && !forced.length ? receiver : undefined,
     skipIds,closerIds,dt);
   const marks = tracking ? assignCentreBacks(available, them, liveLine, ball, flight) : null;
+  let spareCover:ReturnType<typeof boxCover>;
   if (marks) {
     const freeMarkers=us.filter(p=>!skipIds.has(p.id) && !closerIds.has(p.id) && p!==goalCover && p!==marker);
     if (serviceZ!==undefined) markBoxRunners(marks,freeMarkers,them,ball,liveLine,serviceZ,flight);
     pickUpRuns(marks,freeMarkers,them,liveLine,ball,flight);
+    if(serviceZ!==undefined && !flight && primaryPursuer)
+      spareCover=boxCover(freeMarkers,marks,ball,primaryPursuer);
   }
   for (const p of us) {
     const id=extras?.setPiece?.marks?.get(p.id)?.runnerId;
@@ -1294,7 +1302,7 @@ export function updateTeamAI(
       line===legalDepth ? lineStep(them,attackSign,line) : 0) : null;
     if (timedRun) target=timedRun;
     const mark = marks?.get(p);
-    const boxMark=mark && serviceZ!==undefined && mark.x*towardsGoal>31 && Math.abs(mark.z)<13
+    const boxMark=mark && serviceZ!==undefined && inBoxRun(mark,towardsGoal)
       ? boxMarkTarget(p,mark,ball,wideFlight) : undefined;
     if (boxMark) {
       target.x=boxMark.x;
@@ -1330,13 +1338,15 @@ export function updateTeamAI(
         target.z+=(lane.z-target.z)*pull;
       }
     }
-    const lineMove = boxMark ? undefined : lineMoves?.get(p);
+    const covering=spareCover?.player===p ? spareCover : undefined;
+    if(covering) target={x:covering.x,z:covering.z};
+    const lineMove = boxMark || covering ? undefined : lineMoves?.get(p);
     if (lineMove) {
       target.x += (lineMove.x-target.x)*lineMove.weight;
       if (lineMove.z!=null) target.z += (lineMove.z-target.z)*lineMove.weight;
     }
     // Leave explicit pressing, man marking and coordinated line calls intact.
-    const tuck=openDefence && (liveCarrier || flight) && !mark && !lineMove &&
+    const tuck=openDefence && (liveCarrier || flight) && !mark && !lineMove && !covering &&
       !closerIds.has(p.id) && p!==screen && classifyFootballRole(p)==="FB"
       ? fullBackCover(p,ball,us,them,towardsGoal) : undefined;
     if (tuck) {
@@ -1370,7 +1380,7 @@ export function updateTeamAI(
     if (p.pocket) target={x:p.pocket.x,z:p.pocket.z};
     const pocketStance = (p.pocket || farOffer) && onBall ? [openBody(p,onBall,stat01(p.attrs.vision))] : undefined;
     const urgent = defending && (target.x-p.x)*towardsGoal > 2.4 &&
-      (!!flight || transition > .25 || p === coverBack || (mark && mark.vx*towardsGoal > 2));
+      (!!flight || !!covering || transition > .25 || p === coverBack || (mark && mark.vx*towardsGoal > 2));
     // Apply after every support/shape blend. Once the pass leaves the
     // boot, the snapshot in Match owns offside and free runs continue.
     let recovering = false;
@@ -1455,10 +1465,14 @@ export function updateTeamAI(
     // two metres behind a sprinting player as if it were a static spot.
     const matching=boxRun && onBall && onBall.vx*attackSign>4 &&
       (onBall.x-p.x)*attackSign>1.5 && (target.x-p.x)*attackSign>.75;
+    // Match a moving shoulder rather than braking four metres from
+    // a moving target. Use observed velocity so a feint can still work.
+    const chasingRun=boxMark && p.runnerMotion && boxMark.ready>.3 &&
+      p.runnerMotion.vx*towardsGoal>3.5 && dx*towardsGoal>.8 && !wideFlight;
     const wantSprint =
       (energyOk &&
         (((run || boxRun || breakForward || thirdRun || joining) && dist > (matching ? 1 : boxRun ? 2.6 : 4) && (target.x - p.x) * attackSign > 0) ||
-          (boxMark && dist>3.8-1.4*boxMark.ready) || (showing && dist>9-4*offer.read) || urgent || (recovering && dist > 3) || (mark && dist > 4.5) ||
+          (boxMark && (chasingRun || dist>3.8-1.4*boxMark.ready)) || (showing && dist>9-4*offer.read) || urgent || (recovering && dist > 3) || (mark && dist > 4.5) ||
           (far && defending) || (tuck && tuck.weight>.35 && dist>4.5) ||
           wideDrop ||
           (p.hasBall && dist > 14) ||
@@ -1498,7 +1512,7 @@ export function updateTeamAI(
       accelMul: (moveEx.accelMul ?? 1) * (.32+.68*launch) * (fbLag > 8 ? 1.65 : fbOverlap ? 1.35 : 1),
       speedMul:
         (moveEx.speedMul ?? 1) * (opening ? .42 : gathering ? .7 : 1) *
-        (!p.hasBall && !closerIds.has(p.id) ? clamp(dist / (matching ? 1 : boxRun ? 2.5 : 4), 0.28, 1) : 1) *
+        (!p.hasBall && !closerIds.has(p.id) ? clamp(dist / (matching ? 1 : chasingRun ? 1.6 : boxRun ? 2.5 : 4), 0.28, 1) : 1) *
         (fbCatch > 1
           ? fbCatch
           : fbOverlap

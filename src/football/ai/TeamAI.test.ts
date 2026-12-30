@@ -1,5 +1,5 @@
 import { passingLaneQuality } from "./PassingLane";
-import { pickUpRuns } from "./DefensiveAI";
+import { boxCover, boxMarkTarget, markBoxRunners, pickUpRuns } from "./DefensiveAI";
 import { buildUpShape, pressExit } from "./BuildUp";
 import { organiseLine } from "./BackLine";
 import { transitionRead, turnoverPress, recoveryLane, pressingArc, regainOutletRun } from "./Transition";
@@ -1324,4 +1324,70 @@ it.each([[1,1],[1,-1],[-1,1],[-1,-1]])("starts both post runs and a trailing run
   cb.z=9*flank;
   updateTeamAI(team,"home",ball,"home",1/60,new Set([wing.id]));
   expect(late.desiredX*dir).toBeGreaterThan(35);
+});
+
+describe.each([[1,1],[1,-1],[-1,1],[-1,-1]])("box defence at end %i flank %i",(dir,side)=>{
+  function setup(){
+    const wing=make("wing",43*dir,14*side,"RW");
+    const near=make("near",43*dir,3*side,"ST");
+    const far=make("far",42*dir,-6*side,"LW");
+    const late=make("late",38*dir,0,"CM");
+    const cb=make("cb",44*dir,4*side,"CB","away");
+    const fb=make("fb",43*dir,-7*side,"LB","away");
+    const dm=make("dm",39*dir,1*side,"DM","away");
+    const spare=make("spare",42*dir,8*side,"CB","away");
+    const press=make("press",43*dir,14*side,"RB","away");
+    const ball=Object.assign(new Ball(),{x:wing.x,z:wing.z,ownerId:wing.id});
+    const us=[cb,fb,dm,spare,press], them=[wing,near,far,late];
+    for(const p of [...us,...them]) p.attackSign=p.side==="home"?dir:-dir;
+    wing.hasBall=true;
+    fb.facing=Math.atan2(far.x-fb.x,far.z-fb.z);
+    return {near,far,late,cb,fb,dm,spare,press,ball,us,them};
+  }
+
+  it("hands the far run to the full-back and keeps a spare behind the press",()=>{
+    const {near,far,late,cb,fb,dm,spare,press,ball,us,them}=setup();
+    const marks=new Map([[cb,far]]);
+    markBoxRunners(marks,us.filter(p=>p!==press),them,ball,44*dir,ball.z);
+    expect(marks.get(fb)).toBe(far);
+    expect(marks.get(cb)).toBe(near);
+    expect(marks.get(dm)).toBe(late);
+    const cover=boxCover(us,marks,ball,press)!;
+    expect(cover.player).toBe(spare);
+    expect(cover.z*side).toBeGreaterThan(4);
+    expect(cover.z*side).toBeLessThan(12);
+    expect(boxCover([cb,fb,dm,press],marks,ball,press)).toBeUndefined();
+  });
+
+  it("tracks the arriving midfielder before entry and through a check",()=>{
+    const {late,dm,ball,them}=setup();
+    ball.x=34*dir;
+    Object.assign(late,{x:28*dir,vx:6*dir});
+    const tick=()=>updateTeamAI([dm,...them],"away",ball,"home",1/60,new Set(),{autoClosers:false});
+    tick();
+    expect(dm.trackedRunnerId).toBe(late.id);
+    Object.assign(late,{x:36*dir,vx:0});
+    ball.x=42*dir;
+    tick();
+    expect(dm.trackedRunnerId).toBe(late.id);
+    expect(dm.desiredX*dir).toBeGreaterThan(36);
+  });
+
+  it("keeps pace with a visible run even when the marker is already close",()=>{
+    const {far,fb,ball,them}=setup();
+    Object.assign(far,{x:38*dir,vx:6*dir});
+    Object.assign(fb,{x:39*dir,z:far.z,facing:-dir*Math.PI/2,
+      trackedRunnerId:far.id,runnerMotion:{vx:6*dir,vz:0}});
+    updateTeamAI([fb,...them],"away",ball,"home",1/60,new Set(),{autoClosers:false});
+    expect(fb.trackedRunnerId).toBe(far.id);
+    expect(fb.sprinting).toBe(true);
+  });
+
+  it("leaves the far-post marker goal-side when a cutback goes behind the runner",()=>{
+    const {far,fb,ball}=setup();
+    Object.assign(ball,{vx:-10*dir,vz:-14*side});
+    expect(boxMarkTarget(fb,far,ball,true)).toEqual(boxMarkTarget(fb,far,ball,false));
+    ball.vx=-.7*dir;
+    expect(boxMarkTarget(fb,far,ball,true).z*side).toBeGreaterThan(boxMarkTarget(fb,far,ball,false).z*side);
+  });
 });

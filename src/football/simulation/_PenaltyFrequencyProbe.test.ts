@@ -70,6 +70,7 @@ describe("penalty frequency probe", () => {
     const service={through:deliveries(),cutback:deliveries()};
     // Classify by the intended meeting point. Existing service stats
     // also count level passes from the wing as cutbacks.
+    const coverage={runners:0,tracked:0,close:0,goalSide:0};
     const boxPass={square:0,squareReceived:0,pullback:0,pullbackReceived:0};
     const results = {all:outcomes(), duel:outcomes(), openCentral:outcomes(), wideBox:outcomes(), supported:outcomes()};
     const audit={shortOfBox:0,wideOfCentre:0,centralTargets:0,centralTaken:0,centralLost:0,
@@ -385,6 +386,17 @@ describe("penalty frequency probe", () => {
                 // is just outside the area as the carrier crosses the line.
                 const rivals=match["opponentsOf"](p), dir=p.attackSign;
                 const limit=Math.max(offsideLineX(rivals,dir)*dir,match.ball.x*dir);
+                // Sample each central option once on a wide entry. A tracking
+                // assignment alone does not guarantee a defender has recovered.
+                if(Math.abs(p.z)>=7) for(const q of match[p.side].players){
+                  if(q===p || q.isGK || q.sentOff || q.prone || q.sliding || q.x*dir>limit ||
+                      q.x*dir<30 || Math.abs(q.z)>12 || Math.abs(q.z-p.z)<3) continue;
+                  coverage.runners++;
+                  if(rivals.some(r=>r.trackedRunnerId===q.id)) coverage.tracked++;
+                  const close=rivals.filter(r=>!r.sentOff && !r.isGK && r.distTo(q.x,q.z)<3);
+                  if(close.length) coverage.close++;
+                  if(close.some(r=>(r.x-q.x)*dir>=0)) coverage.goalSide++;
+                }
                 if(match[p.side].players.some(q=>{
                   if(q===p || q.isGK || q.sentOff || q.prone || q.sliding || q.x*dir>limit) return false;
                   const behind=(p.x-q.x)*dir, gap=p.distTo(q.x,q.z);
@@ -449,6 +461,9 @@ describe("penalty frequency probe", () => {
     console.log("BREAK_PROBE",JSON.stringify(audit));
     expect(boxPass.squareReceived).toBeLessThanOrEqual(boxPass.square);
     expect(boxPass.pullbackReceived).toBeLessThanOrEqual(boxPass.pullback);
+    expect(coverage.goalSide).toBeLessThanOrEqual(coverage.close);
+    expect(coverage.tracked).toBeLessThanOrEqual(coverage.runners);
+    console.log("BOX_MARK",JSON.stringify(coverage));
     console.log("BOX_PASS",JSON.stringify(boxPass));
     console.log("SERVICE_PROBE",JSON.stringify(service));
     console.log("SHOT_OUTCOMES", JSON.stringify(results));

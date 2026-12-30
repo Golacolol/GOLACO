@@ -3150,6 +3150,31 @@ describe("watching a live fixture", () => {
     } finally {m.dispose();}
   });
 
+  it("stays upright with shot cover and only slides for an exposed ball in the box",async()=>{
+    const m=await watchFixture();
+    try {
+      m.startPlay();
+      m.state=FootballState.AUTOPLAY;
+      m["clearOwner"]();
+      const p=m.home.players[3], cover=m.home.players[4], runner=m.away.players[8], sign=runner.attackSign;
+      for(const q of m.home.players) q.x=0;
+      m.possessing=runner;
+      Object.assign(runner,{x:40*sign,z:0,vx:5*sign,vz:0});
+      Object.assign(m.ball,{x:40.6*sign,z:0,y:.12,vx:0,vz:0});
+      Object.assign(p,{x:41*sign,z:1.15,facing:Math.PI,vx:0,vz:0});
+      Object.assign(cover,{x:44*sign,z:0});
+      m["beginSlideChallenge"](p,false,true);
+      expect(p.sliding).toBe(false);
+      cover.z=5;
+      m.ball.x=39.4*sign;
+      m["beginSlideChallenge"](p,false);
+      expect(p.sliding).toBe(false);
+      m.ball.x=40.6*sign;
+      m["beginSlideChallenge"](p,false,true);
+      expect(p.sliding).toBe(true);
+    } finally {m.dispose();}
+  });
+
   it("leaves a manual defender alone and lets AI cover cut across a breakaway",async()=>{
     const m=await watchFixture();
     try {

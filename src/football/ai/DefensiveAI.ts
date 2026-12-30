@@ -1,4 +1,4 @@
-import { BALL_GRAVITY } from "../constants";
+import { BALL_GRAVITY, HALF_LENGTH } from "../constants";
 import { clamp, dist2, stat01 } from "../../core/math";
 import type { Player } from "../players/Player";
 import type { Ball } from "../ball/Ball";
@@ -584,6 +584,35 @@ export function pickUpRuns(marks:Map<Player,Player>, defenders:Player[], opponen
   }
 }
 
+/** Anticipate the last two strides, including an inward far-post run. */
+export function inBoxRun(q:Player,dir:number) {
+  return q.x*dir>31 && Math.abs(q.z)<13 ||
+    q.x*dir>26 && q.vx*dir>2 && (q.x+.65*q.vx)*dir>31 && Math.abs(q.z+.65*q.vz)<13;
+}
+
+/** One spare defender covers the gap behind the player pressing wide.
+ * Stay inside the ball, between the presser and the central receivers. */
+export function boxCover(available:Player[],marks:Map<Player,Player>,ball:Ball,press:Player) {
+  const dir=-press.attackSign, depth=ball.x*dir;
+  if(depth<34 || Math.abs(ball.z)<7 || press.distTo(ball.x,ball.z)>8) return;
+  let best=10, cover;
+  for(const q of marks.values()){
+    if(!inBoxRun(q,dir) || Math.abs(q.z)>8 || Math.abs(q.z-ball.z)<6) continue;
+    const x=q.x+.35*q.vx, z=q.z+.35*q.vz;
+    const fraction=clamp(5/Math.max(1,Math.abs(ball.z-z)),.32,.7);
+    const spotX=dir*Math.min(HALF_LENGTH-2,depth+(x*dir-depth)*fraction+.55);
+    const spotZ=ball.z+(z-ball.z)*fraction;
+    if(press.distTo(spotX,spotZ)<3 || [...marks.keys()].some(p=>p.distTo(spotX,spotZ)<2.5)) continue;
+    for(const p of available){
+      if(p===press || marks.has(p) || !canTrack(p) || p.isGK || !/CB|DM|CM|^[LR]W?B$/.test(p.slot)) continue;
+      if(p.z*ball.z<0 && Math.abs(p.z)>3) continue;
+      const cost=p.distTo(spotX,spotZ)+.25*Math.abs(q.z)+.15*Math.abs(x*dir-42);
+      if(cost<best){best=cost;cover={player:p,x:spotX,z:spotZ};}
+    }
+  }
+  return cover;
+}
+
 /** Fill gaps left by the centre backs. At the byline a dangerous receiver
  * often checks backwards or stops completely. Keep the far full-back on
  * the weak side and let a midfielder screen the pull-back. */
@@ -591,13 +620,48 @@ export function markBoxRunners(marks:Map<Player,Player>, available:Player[], opp
     ball:Ball, line:number, fromZ:number, flight?:{receiverId:string;offside?:ReadonlySet<string>}) {
   if (!available.length) return;
   const dir=-available[0].attackSign;
+  // Hand over only when the replacement is already close enough to
+  // take responsibility. Keep the centre back free to cover the press.
+  for(const [cb,q] of marks){
+    if(!cb.slot.includes("CB")) continue;
+    if(q.x*dir<29 || Math.abs(q.z)>13 || cb.distTo(q.x,q.z)<5) continue;
+    const far=q.z*fromZ<0 && Math.abs(q.z)>3;
+    const trailing=(ball.x-q.x)*dir>2 && Math.abs(q.z)<9;
+    if(!far && !trailing) continue;
+    let next:Player|undefined, best=5;
+    for(const p of available){
+      if(marks.has(p) || !canTrack(p) || p.isGK) continue;
+      if(!(far && /^[LR]W?B$/.test(p.slot) && p.z*q.z>0) &&
+         !(trailing && /DM|CM|^[LR]M$/.test(p.slot))) continue;
+      const read=runnerRead(p,q);
+      const gap=p.distTo(q.x+read.lead*q.vx,q.z+read.lead*q.vz);
+      if(read.confidence>.4 && gap<best && gap+3<cb.distTo(q.x+read.lead*q.vx,q.z+read.lead*q.vz)){
+        next=p; best=gap;
+      }
+    }
+    if(next){ marks.delete(cb); marks.set(next,q); }
+  }
   const taken=new Set(marks.values());
   const runners=opponents.filter(q=>canTrack(q) && !q.isGK && !q.hasBall && !taken.has(q) &&
-    (!flight || q.id!==ball.lastTouchId) && q.x*dir>31 && Math.abs(q.z)<13 &&
+    (!flight || q.id!==ball.lastTouchId) && inBoxRun(q,dir) &&
     (flight ? !flight.offside?.has(q.id) : q.x*dir<=Math.max(line*dir,ball.x*dir)+.4));
+  // Keep the weak-side full-back on a close far-post run and the
+  // midfielder on the player checking for a cutback. Reassess on release.
+  if(!flight) for(const p of available){
+    if(!p.trackedRunnerId || !canTrack(p) || marks.has(p)) continue;
+    const q=runners.find(r=>r.id===p.trackedRunnerId);
+    if(!q || taken.has(q) || p.distTo(q.x,q.z)>=4) continue;
+    const far=/^[LR]W?B$/.test(p.slot) && q.z*fromZ<0 && Math.abs(q.z)>3;
+    const late=/DM|CM|^[LR]M$/.test(p.slot) && (ball.x-q.x)*dir>1 && Math.abs(q.z)<8;
+    if(far || late){
+      marks.set(p,q);
+      taken.add(q);
+    }
+  }
   const danger=(q:Player)=>q.x*dir-.4*Math.abs(q.z)+.42*q.vx*dir+(q.id===flight?.receiverId ? 12 : 0);
   runners.sort((a,b)=>danger(b)-danger(a));
   for (const q of runners) {
+    if(taken.has(q)) continue;
     const far=q.z*fromZ<0 && Math.abs(q.z)>3;
     const late=q.x*dir<40 && Math.abs(q.z)<9;
     let best=13, marker:Player|undefined;
@@ -625,7 +689,12 @@ export function boxMarkTarget(p:Player,q:Player,ball:Ball,released:boolean) {
   const v=p.trackedRunnerId===q.id && p.runnerMotion ? p.runnerMotion : q;
   const dx=ball.x-q.x,dz=ball.z-q.z,d=Math.max(.1,Math.hypot(dx,dz));
   const speed=Math.hypot(ball.vx,ball.vz);
-  const closing=released && -(ball.vx*dx+ball.vz*dz)/d>1;
+  // A pass travelling across the box may be going to another runner.
+  // Stay goal-side unless the observed trajectory enters this player's reach.
+  const vx=ball.vx-v.vx, vz=ball.vz-v.vz;
+  const eta=-(vx*dx+vz*dz)/(vx*vx+vz*vz || 1);
+  const closing=released && -(ball.vx*dx+ball.vz*dz)/d>1 && eta>0 &&
+    Math.hypot(dx+vx*eta,dz+vz*eta)<2.6+Math.min(1,eta);
   const alignment=(Math.sin(p.facing)*dx+Math.cos(p.facing)*dz)/d;
   const agility=stat01(p.attrs.agility??p.attrs.pace);
   const strain=clamp(.32*(1-alignment)+.23*(p.plant?.load??0)+.3*p.stumbleWeight,0,1);
