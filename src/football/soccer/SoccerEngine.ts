@@ -55,6 +55,7 @@ export class SoccerEngine {
   private hold = 0;
   private releaseAt = 1.15;
   private saves = 0;
+  private carryStyle = 0;
   private deliveries = 0;
   // Recent use of each flank, positive towards +Z. Favour the other side
   // when two outlets are similarly open, decaying as play moves on.
@@ -213,10 +214,11 @@ export class SoccerEngine {
     this.handling = caught && p.isGK;
     this.releaseAt=1.15;
     if(this.handling && this.shot){
+      this.carryStyle=(this.saves+1+Math.floor(this.elapsed))%3;
       const shooter=this.players.find(q=>q.id===this.ball.lastTouchId);
       if(shooter && shooter.side!==p.side) react(shooter,"saved",p.z);
       const pause=regroupTime(p,this.teams[p.side],END,this.score[p.side]-this.score[other(p.side)],
-        this.elapsed/this.duration,(++this.saves*.61803398875)%1);
+        this.elapsed/this.duration,(++this.saves*.61803398875+this.elapsed*.137)%1);
       this.releaseAt=Math.max(this.releaseAt,pause);
     }
     if (p.isGK) p.keeperAtFeet = !this.handling;
@@ -435,7 +437,7 @@ export class SoccerEngine {
     const dir = p.attackSign, duel = this.phase==="duel";
     if(this.handling) {
       if(!manual && this.releaseAt>2 && !p.keeperGrounded)
-        advanceCarry(p,dt,this.releaseAt-this.hold,this.saves,END,SIDE);
+        advanceCarry(p,dt,this.releaseAt-this.hold,this.carryStyle,END,SIDE);
       else this.go(p,dir*(-END+3),clamp(p.z,-4,4),3,dt);
       p.facing=dir*Math.PI/2;
     } else if (manual) {

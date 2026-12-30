@@ -99,6 +99,6 @@ export function regroupTime(keeper:Player, mates:Player[], length:number, margin
   const deep=mates.filter(p=>!p.isGK && !p.sentOff && p.x*keeper.attackSign<-.49*length).length;
   const packed=deep>=Math.ceil((mates.length-1)*.5);
   const protect=margin>0 && progress>.76;
-  if(sample >= (protect ? .82 : packed ? .58 : .19)) return 0;
+  if(sample >= (protect ? .82 : packed ? .66 : .35)) return 0;
   return 2.55+(packed ? .55 : 0)+(protect ? .55 : 0)+sample*.85;
 }

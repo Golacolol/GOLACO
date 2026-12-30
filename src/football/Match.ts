@@ -477,6 +477,7 @@ export class Match {
   private attempt?: { shooter:Player; penalty:boolean; parried?:boolean; alternative?:Player };
   private holdUntil = 0;
   private catches = 0;
+  private carryStyle = 0;
   private startShot(shooter: Player, penalty=false): void {
     this.attempt={shooter,penalty,alternative:this.shotKind==="open"
       ? openAlternative(shooter,this.teamOf(shooter).players,this.opponentsOf(shooter),shooter.oppGoalX()) : undefined};
@@ -3135,8 +3136,12 @@ export class Match {
     if(player.isGK && caught){
       if(this.incomingShot || this.attempt?.parried) this.finishAttempt(true);
       const diff=this.homeScore-this.awayScore;
+      // Use the instant of the catch to vary short matches without consuming
+      // a random draw from the shot or passing simulation.
+      this.catches++;
+      this.carryStyle=(this.catches+Math.floor(this.clock.elapsed))%3;
       this.holdUntil=regroupTime(player,this.teamOf(player).players,HALF_LENGTH,player.side==="home"?diff:-diff,
-        this.clock.elapsed/this.clock.duration,(++this.catches*.61803398875)%1);
+        this.clock.elapsed/this.clock.duration,(this.catches*.61803398875+this.clock.elapsed*.137)%1);
     } else this.holdUntil=0;
     const parried=this.attempt?.parried && player.side!==this.attempt.shooter.side;
     const saveBy=this.ball.parriedBy && this.playerById(this.ball.parriedBy);
@@ -3484,7 +3489,12 @@ export class Match {
     const userOnBall = !this.autoplay && passer.side === this.userSide && (passer.isGK || passer === this.controlled);
     if (passer.isGK) {
       this.shootCharge = 0;
-      if (passer.keeperGrounded || passer.claimJump || (this.practice==="spot" && passer.side!==this.userSide)) return;
+      if (this.practice==="spot" && passer.side!==this.userSide) return;
+      if (passer.keeperGrounded || passer.claimJump) {
+        // Preserve upright walking time after a dive within the release budget.
+        if(this.holdUntil>0) this.holdUntil=Math.min(4.55,this.holdUntil+dt);
+        return;
+      }
       if (passer.distribution) {
         this.advanceKeeperRelease(passer,dt);
         return;
@@ -3519,11 +3529,10 @@ export class Match {
       }
       if (userOnBall && this.possessionTime < KEEPER_DISTRIBUTE_MAX) return;
       if(regroup) {
-        advanceCarry(passer,dt,this.holdUntil-this.possessionTime,this.catches);
+        advanceCarry(passer,dt,this.holdUntil-this.possessionTime,this.carryStyle);
         return;
       }
-      passer.keeperCarry=undefined;
-      this.thinkKeeperDistribution(passer,runner);
+      this.thinkKeeperDistribution(passer,runner,dt);
       return;
     }
     if (!userOnBall) {
@@ -4689,10 +4698,12 @@ export class Match {
       target.id===gk.counterRunnerId && target.vx*gk.attackSign>1);
   }
 
-  private thinkKeeperDistribution(gk: Player, runner?:Player): void {
-    gk.vx=gk.vz=0;
-    gk.runTargetX=gk.x;
-    gk.runTargetZ=gk.z;
+  private thinkKeeperDistribution(gk: Player, runner:Player|undefined,dt:number): void {
+    if (!gk.keeperCarry) {
+      gk.vx=gk.vz=0;
+      gk.runTargetX=gk.x;
+      gk.runTargetZ=gk.z;
+    }
     if (runner) {
       const read=distributionRead(gk);
       const delay=.18+.55*(1-read)+this.pressure*.24*(1-stat01(gk.attrs.composure));
@@ -4706,7 +4717,12 @@ export class Match {
       gk,teammates:this.teamOf(gk).players,opponents:this.opponentsOf(gk),
       possessionTime:this.possessionTime,pressure:this.pressure,skipIds:this.passForbidIds(gk),
     });
-    if (decided.action==="wait") return;
+    if (decided.action==="wait") {
+      // When no outlet is ready, keep gaining ground until a lane opens.
+      // A spontaneous wait has no fixed release time, so keep both gloves on the ball.
+      if(this.possessionTime>.75) advanceCarry(gk,dt,KEEPER_DISTRIBUTE_MAX-this.possessionTime,0);
+      return;
+    }
     if (decided.action==="punt") this.prepareKeeperRelease(gk,"punt",decided);
     else this.prepareKeeperRelease(gk,decided.delivery==="kick" ? "punt" : decided.delivery,decided.target,decided.target);
   }

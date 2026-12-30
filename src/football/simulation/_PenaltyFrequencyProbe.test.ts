@@ -78,6 +78,8 @@ describe("penalty frequency probe", () => {
     let goals = 0;
     let fouls = 0;
     const duration = 180;
+    const keeper = {catches:0, advances:0, waves:0, bounces:0, quick:0, delayed:0,
+      back:0, roof:0, side:0, maxAdvance:0};
 
     const teams = [...db.teams.values()].filter((t) => t.teamType === "CURRENT_TEAM");
     const fresh=import.meta.env.VITE_PROBE_FRESH==="1";
@@ -324,6 +326,9 @@ describe("penalty frequency probe", () => {
               }
             }
           });
+          const hitNet=match.stadium.hitNet.bind(match.stadium);
+          match.stadium.hitNet=hit=>{ keeper[hit.panel]++; hitNet(hit); };
+          let observed=0, startX=0, advanced=false, waved=false, bounced=false, releasing=false;
           match.startPlay();
           const step = 1 / 20;
           const intent = new InputIntent();
@@ -335,6 +340,25 @@ describe("penalty frequency probe", () => {
             if (match.state === FootballState.HALF_TIME) match.update(30, intent);
             else match.update(step, intent);
             steps += 1;
+            const owner=match.possessing;
+            if(match["catches"]!==observed && owner?.isGK){
+              observed=match["catches"];
+              keeper.catches++;
+              startX=owner.x;
+              advanced=waved=bounced=releasing=false;
+            }
+            if(owner?.isGK && owner.keeperCarry){
+              const travel=(owner.x-startX)*owner.attackSign;
+              keeper.maxAdvance=Math.max(keeper.maxAdvance,travel);
+              if(!advanced && travel>1){ keeper.advances++; advanced=true; }
+              if(!waved && owner.keeperCarry.wave>.5){ keeper.waves++; waved=true; }
+              if(!bounced && owner.keeperCarry.drop>.75){ keeper.bounces++; bounced=true; }
+            }
+            if(owner?.isGK && owner.distribution && !releasing && observed>0){
+              releasing=true;
+              if(match.possessionTime<2) keeper.quick++;
+              else keeper.delayed++;
+            }
             if (flight && match["passTargetId"]!==flight.id) flight=undefined;
             const p = match.possessing;
             if (cutback && (steps>cutback.until || (p && p.id!==cutback.id))) cutback=undefined;
@@ -414,6 +438,7 @@ describe("penalty frequency probe", () => {
       goalsPerMatch: +(goals / matchCount).toFixed(2),
     };
     // eslint-disable-next-line no-console
+    console.log("KEEPER_NET_PROBE",JSON.stringify(keeper));
     console.log("PENALTY_PROBE", JSON.stringify(report));
     expect(counts.shots).toBeGreaterThan(0);
     expect(counts.centralCutbackShots).toBeLessThanOrEqual(counts.cutbackShots);

@@ -799,7 +799,7 @@ describe("watching a live fixture", () => {
       fixture,matchLevel,preferredPlayerId:"",userSide:"home",autoplay:true,gameplayMode:"REAL",graphicsPreset:"LOW",
     },new EventBus());
   }
-  it("holds a catch while a deep defence pushes out and releases within five seconds plus windup",async()=>{
+  it.each([[4,"drop"],[6,"wave"]] as const)("holds a catch at %is, shows a %s and releases within five seconds plus windup",async(elapsed,gesture)=>{
     const m=await watchFixture();
     try {
       m.startPlay();
@@ -809,9 +809,14 @@ describe("watching a live fixture", () => {
       for(const p of m.away.players) p.x=20;
       Object.assign(k,{x:-48,z:0});
       m.ball.reset(k.x,k.z);
-      m["catches"]=1;
+      m.clock.elapsed=elapsed;
       m["takePossession"](k,false,true);
-      for(let i=0;i<150;i++) m["tickFootball"](1/60,idle);
+      let peak=0;
+      for(let i=0;i<150;i++){
+        m["tickFootball"](1/60,idle);
+        peak=Math.max(peak,k.keeperCarry?.[gesture]??0);
+      }
+      expect(peak).toBeGreaterThan(.9);
       expect(m.possessing).toBe(k);
       expect(m.ball.y).toBeGreaterThan(.9);
       expect(k.x).toBeGreaterThan(-41);
