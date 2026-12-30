@@ -721,6 +721,21 @@ export function applyStudioMotion(p,r,dt,runThrough=false){
   const holding=p.isGK&&p.hasBall&&!p.keeperAtFeet
   if(!holding) catches.delete(p)
   else catches.set(p,Math.min(1,(catches.get(p)??0)+dt/.31))
+  if(p.celebrating && p.speed>.45 && !p.celebrationPoseTime &&
+      p.celebrationKind!=='retrieve' && p.celebrationKind!=='salute' && p.celebrationKind!=='chest'){
+    // Keep the live stride and foot plant under the waving upper body.
+    const raised=p.celebrationKind==='cheer'||p.celebrationKind==='punch'||p.celebrationKind==='jump'||p.celebrationKind==='arms'
+    const la=r.leftArm.rotation, ra=r.rightArm.rotation
+    const lx=la.x,lz=la.z,rx=ra.x,rz=ra.z,lf=r.leftFore.rotation.x,rf=r.rightFore.rotation.x
+    locomotion(p,r,dt)
+    if(raised){
+      la.set(lx,0,lz)
+      ra.set(rx,0,rz)
+      r.leftFore.rotation.x=lf
+      r.rightFore.rotation.x=rf
+    }
+    return
+  }
   if(p.celebrating && p.speed>.45 && (p.celebrationKind==='retrieve' ||
     (!p.celebrationPoseTime && (p.celebrationKind==='salute'||p.celebrationKind==='chest')))){
     locomotion(p,r,dt)

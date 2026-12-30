@@ -82,3 +82,19 @@ it.each([30,60,120])("slides into open grass from either corner at %i Hz",hz=>{
     expect(p.distTo(x,z)).toBeCloseTo(4.3);
   }
 });
+
+it("keeps outstretched arms to one scorer routine and avoids an immediate repeat",()=>{
+  const scorer=striker(),mate=striker();
+  Object.assign(mate,{id:"mate",x:41});
+  let arms=0;
+  for(let i=0;i<CELEBRATION_ROUTINES.length;i++){
+    const draw=()=> (i+.5)/CELEBRATION_ROUTINES.length;
+    const choice=celebrateAI(scorer,[scorer,mate],draw);
+    const pose=scorer.celebrationKind;
+    if(pose==="arms") arms++;
+    expect(mate.celebrationKind).toBe("cheer");
+    celebrateAI(scorer,[scorer,mate],draw,false,choice);
+    expect(scorer.celebrationKind).not.toBe(pose);
+  }
+  expect(arms).toBe(1);
+});

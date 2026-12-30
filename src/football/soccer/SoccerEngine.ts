@@ -15,6 +15,8 @@ import { advanceKeeperPose, startDive } from "../players/PoseMotion";
 import type { Player, Side } from "../players/Player";
 import type { MatchLevel } from "../gameplay/GameplayTuning";
 
+// The score is replicated, so both views select the same five-second routine.
+const goalPoses=["bow","jump","punch","sky","point","ears","knee","arms"] as const;
 export const END = 35, SIDE = 22, DUEL_SECONDS = 7;
 export const GOAL_SECONDS=5;
 const R = .21;
@@ -163,8 +165,8 @@ export class SoccerEngine {
       }
       const running=p.speed>.65 || age<.3;
       p.celebrationPoseTime=running ? 0 : Math.max(.01,age-1.2);
-      p.celebrationKind=running ? "salute" : slot ? "team" :
-        age>2.55 ? "arms" : (this.score[this.side]%2 ? "jump" : "point");
+      const goal=Math.max(0,this.score.home+this.score.away-1);
+      p.celebrationKind=slot===1 ? "cheer" : slot===2 ? "punch" : goalPoses[(goal+p.shirtNumber)%goalPoses.length];
     }
   }
 

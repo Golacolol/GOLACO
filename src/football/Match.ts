@@ -43,7 +43,7 @@ import type { MiTeamSave } from "../core/SaveManager";
 import { DEFAULT_MARKER_SCALE, MITEAM_TEAM_ID } from "../core/SaveManager";
 import { positionsForSlot } from "./miteam/MiTeamPool";
 import { resolveMiTeamPlayerKit } from "./miteam/MiTeam";
-import { celebrateAI, slideCelebration, retrieveGoalBall, celebrationSpot, celebrationStaysPut, clearCelebration, concedeReaction, type CelebrationRoutine } from "./ai/CelebrationAI";
+import { teammateCelebration, celebrateAI, slideCelebration, retrieveGoalBall, celebrationSpot, celebrationStaysPut, clearCelebration, concedeReaction, type CelebrationRoutine } from "./ai/CelebrationAI";
 import {
   updateGoalkeeper,
   decideKeeperDistribution,
@@ -8111,7 +8111,8 @@ export class Match {
     const margin = team === "home" ? this.homeScore - this.awayScore : this.awayScore - this.homeScore;
     const late = this.clock.elapsed >= .75 * this.clock.duration;
     const retrieve = margin < 0 && (late || Math.random() < .5);
-    this.celebrationRoutine = celebrateAI(this.celebrationLeader, scorers, Math.random, retrieve);
+    this.celebrationRoutine = celebrateAI(this.celebrationLeader, scorers, Math.random, retrieve,
+      this.homeScore+this.awayScore>1 ? this.celebrationRoutine : undefined);
     concedeReaction(conceders);
     for (const team of [conceders, scorers]) {
       for (const [p, target] of kickOffPositions(team, team === conceders, true)) {
@@ -8145,7 +8146,7 @@ export class Match {
       p.celebrating = i < 5;
       p.celebrationSlot = p.celebrating ? i : -1;
       p.celebrationPoseTime = 0;
-      if (p.celebrating) p.celebrationKind = i % 2 ? "team" : "arms";
+      if (p.celebrating) p.celebrationKind = teammateCelebration(i);
     });
   }
 
@@ -8252,7 +8253,7 @@ export class Match {
           continue;
         }
       } else if (copying) {
-        p.celebrationKind = "arms";
+        p.celebrationKind = teammateCelebration(p.celebrationSlot);
         p.celebrationPoseTime = 0;
       }
       const following = this.manualCelebration || sliding || scorer.celebrationKind === "salute";

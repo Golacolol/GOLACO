@@ -69,5 +69,5 @@ export class Football {
     });
   }
 }
-const poses=["none","salute","chest","retrieve","arms","slide","jump","team","point","knee"] as const;
+const poses=["none","salute","chest","retrieve","arms","slide","jump","team","point","knee","ears","sky","punch","bow","cheer"] as const;
 export type FootballFrame=ReturnType<Football["snapshot"]>;

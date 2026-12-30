@@ -40,7 +40,7 @@ it.each([30,60,120])("celebrates for five seconds before the other side kicks of
   expect(e.elapsed).toBe(89.99);
   expect(e.netHits.map(h=>h.panel)).toEqual(["back"]);
   expect(e.ball.y).toBeCloseTo(.21);
-  expect(scorer.celebrationKind).toBe("arms");
+  expect(scorer.celebrationKind).toBe("ears");
   expect(Math.abs(scorer.z)).toBeGreaterThan(4);
   const end=snapshot(e,300,0,[]);
   displayFrame(replica,initial,end,1);
@@ -93,4 +93,19 @@ it("stops a denied duel taker, shows the reaction remotely and clears it at kick
   expect(remote.players.find(q=>q.id===p.id)?.shotReaction?.age).toBeCloseTo(.6);
   e.update(1.1,idle);
   expect(p.shotReaction).toBeUndefined();
+});
+
+it("cycles scorer poses and gives the two followers distinct gestures locally and online",()=>{
+  const e=match(), remote=match(), poses=new Set();
+  for(let i=0;i<8;i++){
+    const scorer=score(e);
+    const before=snapshot(e,0,0,[]);
+    for(let j=0;j<180;j++) e.update(1/60,new InputIntent());
+    poses.add(scorer.celebrationKind);
+    const group=e.players.filter(p=>p.celebrating).sort((a,b)=>a.celebrationSlot-b.celebrationSlot);
+    expect(group.slice(1).map(p=>p.celebrationKind)).toEqual(["cheer","punch"]);
+    displayFrame(remote,before,snapshot(e,180,0,[]),1);
+    for(const p of group) expect(remote.players.find(q=>q.id===p.id)?.celebrationKind).toBe(p.celebrationKind);
+  }
+  expect(poses.size).toBe(8);
 });

@@ -75,7 +75,7 @@ export class Player {
   celebrating = false;
   disappointment = 0;
   shotReaction?: import("./ShotReaction").ShotReaction;
-  celebrationKind: "salute" | "chest" | "retrieve" | "arms" | "slide" | "jump" | "team" | "point" | "knee" | "none" = "none";
+  celebrationKind: "salute" | "chest" | "retrieve" | "arms" | "slide" | "jump" | "team" | "point" | "knee" | "ears" | "sky" | "punch" | "bow" | "cheer" | "none" = "none";
   celebrationPoseTime = 0;
   celebrationSlot = -1;
   windUp = 0;

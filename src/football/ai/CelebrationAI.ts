@@ -18,6 +18,10 @@ export const CELEBRATION_ROUTINES = [
   "group",
   "salute",
   "chest",
+  "ears",
+  "sky",
+  "punch",
+  "bow",
 ] as const;
 export type CelebrationRoutine = (typeof CELEBRATION_ROUTINES)[number] | "retrieve";
 
@@ -63,7 +67,7 @@ export function celebrationTarget(scorer: Player, routine: CelebrationRoutine): 
     };
   }
 
-  if (routine === "point") {
+  if (routine === "point" || routine==="ears" || routine==="sky" || routine==="bow" || routine==="punch") {
     // Jog toward the technical area / dugout side, then pose.
     return {
       x: clamp(scorer.x - attack * 4.5, -HALF_LENGTH + 6, HALF_LENGTH - 6),
@@ -88,12 +92,15 @@ export function celebrationTarget(scorer: Player, routine: CelebrationRoutine): 
 
 /** Knee / point hold after a short jog; others keep moving until they arrive. */
 export function celebrationStaysPut(routine: CelebrationRoutine): boolean {
-  return routine === "point" || routine === "group";
+  return routine === "point" || routine === "group" ||
+    routine==="ears" || routine==="sky" || routine==="bow" || routine==="punch";
 }
 
 function defaultPose(routine: CelebrationRoutine): Player["celebrationKind"] {
   if (routine === "salute" || routine === "chest" || routine === "retrieve") return routine;
   if (routine === "slide" || routine === "knee" || routine === "point") return routine;
+  if (routine==="ears" || routine==="sky" || routine==="bow" || routine==="punch") return routine;
+  if (routine === "crowd") return "cheer";
   if (routine === "byline") return "jump";
   if (routine === "channel" || routine === "group") return "team";
   return "arms";
@@ -104,8 +111,14 @@ export function celebrateAI(
   teammates: Player[],
   rng: () => number = Math.random,
   retrieve = false,
+  previous?:CelebrationRoutine,
 ): CelebrationRoutine {
-  const routine = retrieve ? "retrieve" : pickCelebrationRoutine(rng);
+  let routine = retrieve ? "retrieve" as const : pickCelebrationRoutine(rng);
+  // Rotate a repeated pose without consuming another match random draw.
+  if(routine!=="retrieve" && previous && defaultPose(previous)===defaultPose(routine)){
+    const index=CELEBRATION_ROUTINES.indexOf(routine);
+    routine=CELEBRATION_ROUTINES[(index+1)%CELEBRATION_ROUTINES.length];
+  }
   const target = celebrationTarget(scorer, routine);
   scorer.celebrating = true;
   scorer.celebrationSlot = -1;
@@ -130,7 +143,7 @@ export function celebrateAI(
     p.celebrating = true;
     p.celebrationSlot = i;
     p.celebrationPoseTime = 0;
-    p.celebrationKind = i % 3 === 0 ? "arms" : i % 3 === 1 ? "team" : "jump";
+    p.celebrationKind = teammateCelebration(i);
     const spot = celebrationSpot(scorer, i);
     p.desiredX = spot.x;
     p.desiredZ = spot.z;
@@ -138,6 +151,10 @@ export function celebrateAI(
     p.runTargetZ = p.desiredZ;
   }
   return routine;
+}
+
+export function teammateCelebration(slot:number):Player["celebrationKind"] {
+  return (["cheer","punch","cheer","jump","punch","cheer","jump"] as const)[slot] ?? "cheer";
 }
 
 /** A fan of teammates behind the scorer, with space for a second row. */

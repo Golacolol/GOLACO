@@ -1193,6 +1193,12 @@ export function updatePlayerAnimation(player: Player, dt: number, time: number, 
   mesh.rotation.x = mesh.rotation.z = 0;
   if (player.fallTime > 0 || player.foulReaction?.kind==="fall") return;
   applyStudioMotion(player,rig,dt,runThrough);
+  if(player.celebrating && player.celebrationKind==="ears"){
+    // Rotate the shoulders inward after the locomotion layer resets yaw.
+    const cup=THREE.MathUtils.smoothstep(player.celebrationPoseTime,0,.38);
+    rig.leftArm.rotation.y=.8*cup;
+    rig.rightArm.rotation.y=-.8*cup;
+  }
   if (player.aerialFinish || player.throwTimer>0 || player.throwCollection || player.claimJump) return;
   if (player.getUpTimer && player.recoveryLean && !player.hasBall) {
     const shift=-player.attackSign*player.recoveryLean*Math.sin(Math.PI*player.getUpTimer/player.getUpDuration);
@@ -1437,7 +1443,7 @@ function directCornerDefence(p: Player, rig: InternalRig, rally: NonNullable<Pla
   fore.rotation.x = lerp(fore.rotation.x,-.08,point);
 }
 
-function animateTarget(player: Player, dt: number, _time: number, runThrough: boolean): void {
+function animateTarget(player: Player, dt: number, time: number, runThrough: boolean): void {
   const mesh = player.mesh;
   if (!mesh) return;
   mesh.position.set(player.x, player.y, player.z);
@@ -1562,11 +1568,49 @@ function animateTarget(player: Player, dt: number, _time: number, runThrough: bo
       poseLimbs({la:-2.91*flat+1.48*push,ra:-2.91*flat+1.48*push,
         lf:.12+.78*push,rf:.12+.78*push,ll:left,rl:right,lc:leftKnee,rc:rightKnee,
         lean:1.49*flat+.34*push,headPitch:-.64*flat});
+    } else if (pose==="cheer" || pose==="punch" || (pose==="jump" && !t)) {
+      // Different shirt numbers offset the beat even on remote clients,
+      // where FOOTBALL only replicates pose and elapsed time.
+      const beat=time*(5.6+.16*(player.shirtNumber%5))+player.shirtNumber*2.4;
+      const lift=.5+.5*Math.sin(beat);
+      const reply=.5+.5*Math.sin(beat+1.85);
+      const both=pose!=="punch";
+      rig.leftArm.rotation.z=both ? -.49-.24*reply : -.22;
+      rig.rightArm.rotation.z=.27+.22*lift;
+      rig.torso.rotation.y=.13*Math.sin(beat-.5);
+      poseLimbs({la:both ? -2.33-.51*reply : -.48+.65*swing,ra:-1.84-1.19*lift,
+        lf:both ? .68-.45*reply : 1.12,rf:1.38-1.23*lift,ll:-swing,rl:swing,
+        lean:t ? -.06 : .08,headPitch:-.16});
     } else if (!t) {
-      // Keep running until the jump or slide actually begins.
-      rig.leftArm.rotation.z = -1.18;
-      rig.rightArm.rotation.z = 1.18;
-      poseLimbs({la:-.3+swing*.3,ra:-.3-swing*.3,ll:-swing,rl:swing,lean:.13});
+      // Only the chosen arms-out run holds the shoulders horizontal.
+      if(pose==="arms"){
+        rig.leftArm.rotation.z=-1.47;
+        rig.rightArm.rotation.z=1.47;
+        poseLimbs({la:-.16,ra:-.16,ll:-swing,rl:swing,lean:.13});
+      } else {
+        poseLimbs({la:-.28+.86*swing,ra:-.28-.86*swing,lf:1.15,rf:1.15,
+          ll:-swing,rl:swing,lean:.13});
+      }
+    } else if (pose==="ears") {
+      const cup=smooth(t/.38);
+      rig.leftArm.rotation.z=-1.05*cup;
+      rig.rightArm.rotation.z=1.05*cup;
+      rig.torso.rotation.y=.32*cup*Math.sin(2.8*t);
+      poseLimbs({la:-.32-1.58*cup,ra:-.32-1.58*cup,lf:.9+1.02*cup,rf:.9+1.02*cup,
+        ll:-.15,rl:.1,lean:.18*cup,headPitch:-.2*cup});
+    } else if (pose==="sky") {
+      const lift=smooth(t/.58);
+      rig.leftArm.rotation.z=-.24-.12*lift;
+      rig.rightArm.rotation.z=.24+.12*lift;
+      poseLimbs({la:-.41-2.58*lift,ra:-.41-2.58*lift,lf:1.35-1.23*lift,rf:1.35-1.23*lift,
+        ll:-.07,rl:.07,lean:-.1*lift,headPitch:-.5*lift});
+    } else if (pose==="bow") {
+      const dip=smooth((t-.16)/.55)*(1-smooth((t-1.27)/.62));
+      rig.leftArm.rotation.z=-.22-.18*dip;
+      rig.rightArm.rotation.z=.18;
+      poseLimbs({la:.18+.36*dip,ra:-.38-.75*dip,lf:.28,rf:1.12+.68*dip,
+        ll:-.17*dip,rl:-.17*dip,lc:.32*dip,rc:.32*dip,lean:.95*dip,headPitch:.19*dip});
+      rig.bodyRoot.position.y=-.011*dip;
     } else if (pose === "slide" || pose === "knee") {
       const down = smooth(t/.26) * (1-smooth((t-(pose === "slide" ? 1.16 : 1.8))/.62));
       rig.bodyRoot.position.y = -.398 * down;

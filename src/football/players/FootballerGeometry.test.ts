@@ -1246,3 +1246,43 @@ it.each([-1,1] as const)("advances, beckons or bounces in bounds facing %i",asyn
     else expect(low).toBeCloseTo(1.08);
   }
 });
+
+it("cups both ears, reaches above the head and returns upright from a bow",()=>{
+  const p=kitPlayer(false,"#126532");
+  const r=p.mesh!.userData.rig;
+  p.celebrating=true;
+  const pose=(kind:Player["celebrationKind"],seconds=1)=>{
+    p.celebrationKind=kind;
+    for(let j=1;j<=60*seconds;j++){
+      p.celebrationPoseTime=j/60;
+      updatePlayerAnimation(p,1/60,j/60);
+    }
+    p.mesh!.updateMatrixWorld(true);
+    return [r.leftFore,r.rightFore].map(f=>r.head.worldToLocal(f.getObjectByName("hand").getWorldPosition(new THREE.Vector3())));
+  };
+  const hands=pose("ears");
+  hands.forEach((hand,i)=>expect(hand.distanceTo(new THREE.Vector3(i ? .145 : -.145,.073,0))).toBeLessThan(.06));
+  for(const hand of pose("sky")) expect(hand.y).toBeGreaterThan(.2);
+  expect(r.leftArm.rotation.y).toBe(0);
+  pose("bow");
+  expect(r.torso.rotation.x).toBeGreaterThan(.85);
+  pose("bow",2.5);
+  expect(r.torso.rotation.x).toBeLessThan(.08);
+});
+
+it.each([30,60,120])("keeps both hands high and moving during the run to the scorer at %i Hz",hz=>{
+  const p=kitPlayer(false,"#126532");
+  const r=p.mesh!.userData.rig;
+  Object.assign(p,{celebrating:true,celebrationKind:"cheer",vx:6});
+  const heights:number[]=[], stride:number[]=[];
+  for(let i=0;i<2*hz;i++){
+    updatePlayerAnimation(p,1/hz,i/hz);
+    const hand=(fore:THREE.Group)=>fore.getObjectByName("hand")!.getWorldPosition(new THREE.Vector3()).y;
+    const shoulder=r.leftArm.getWorldPosition(new THREE.Vector3()).y;
+    expect(Math.min(hand(r.leftFore),hand(r.rightFore))).toBeGreaterThan(shoulder+.13);
+    heights.push(hand(r.rightFore));
+    stride.push(r.leftLeg.rotation.x);
+  }
+  expect(Math.max(...heights)-Math.min(...heights)).toBeGreaterThan(.12);
+  expect(Math.max(...stride)-Math.min(...stride)).toBeGreaterThan(.5);
+});
