@@ -344,3 +344,44 @@ export function holdBoxSupport(p:Player, carrier:Player, line:number, team:Playe
       rivals.some(q=>!q.sentOff && q.distTo(x,z)<1.6)) return;
   return {x,z};
 }
+
+/** Give one runner a ground passing lane before the carrier reaches the
+ * area. Stay level on a central break and check behind a wide delivery. */
+export function boxOutlet(carrier:Player, options:Player[], team:Player[], rivals:Player[], line:number) {
+  const dir=carrier.attackSign, depth=carrier.x*dir, width=Math.abs(carrier.z);
+  if(width>20 || carrier.isGK || carrier.vx*dir<2) return;
+  const wide=width>=7;
+  const lead=clamp(carrier.vx*dir*.48,0,3.5);
+  const level=Math.min(line-.8,depth+lead-(wide ? 2.4 : 1),wide ? 41 : 45);
+  let best=-Infinity, choice;
+  for(const p of options){
+    const behind=depth-p.x*dir;
+    if(p===carrier || behind>14 || behind< -3 || p.energy.value<.28 || p.stumble ||
+      p.giveAndGoTimer || p.x*dir>line || p.vx*dir< -1 || p.distTo(carrier.x,carrier.z)>20) continue;
+    // A stationary player already showing for a pass can hold position.
+    if(p.vx*dir<1 && behind>=-1 && behind<4 && Math.abs(p.z-carrier.z)>3 &&
+        Math.abs(p.z)<13 && passingLaneQuality(carrier,p.x,p.z,rivals,.4)>.65 &&
+        !rivals.some(q=>!q.sentOff && q.distTo(p.x,p.z)<2)) continue;
+    const side=Math.sign(p.z-carrier.z || p.anchorZ || dir);
+    const flank=Math.sign(carrier.z);
+    const lanes=wide ? [0,3*flank,-3*flank,5*flank] :
+      [carrier.z+side*6,carrier.z+side*9,carrier.z+side*4];
+    for(const z of lanes) for(const back of [0,2.8]){
+      const x=(level-back)*dir;
+      const gap=carrier.distTo(x,z);
+      if(Math.abs(z)>13 || Math.abs(z-carrier.z)<3.5 || gap>16 ||
+          (back && (x-p.x)*dir< -1) || team.some(q=>q!==p && q!==carrier && !q.sentOff &&
+            q.distTo(x,z)<3)) continue;
+      const lane=passingLaneQuality(carrier,x,z,rivals,.5);
+      if(lane<.38) continue;
+      let room=5;
+      for(const q of rivals) if(!q.sentOff)
+        room=Math.min(room,Math.hypot(x-q.x-.4*q.vx,z-q.z-.4*q.vz));
+      if(room<1.8) continue;
+      const travel=Math.hypot(x-p.x-.35*p.vx,z-p.z-.35*p.vz);
+      const score=1.6*lane+.22*room+.5*awareness(p)-.22*travel-.09*back-.06*Math.abs(z);
+      if(score>best){best=score;choice={runner:p,x,z};}
+    }
+  }
+  return choice;
+}

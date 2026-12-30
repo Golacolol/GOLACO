@@ -4,7 +4,7 @@ import { farSideOffer } from "./SwitchPlay";
 import { midfieldPocket } from "./Midfield";
 import { buildUpShape, openBody } from "./BuildUp";
 import { fullBackCover, organiseLine } from "./BackLine";
-import { holdBoxSupport, boxApproach, centralSupport, secondWave } from "./BoxMovement";
+import { boxOutlet, holdBoxSupport, boxApproach, centralSupport, secondWave } from "./BoxMovement";
 import { pressingArc, recoveryLane, regainOutletRun, transitionRead, turnoverPress } from "./Transition";
 import { readDummy } from "../players/SkillMove";
 import { watchBall } from "../players/DefensiveFootwork";
@@ -542,9 +542,16 @@ export function updateTeamAI(
       Math.abs(q.z)<12 && ["W","WM"].includes(classifyFootballRole(q)));
     if(tucked.length) wave=secondWave(onBall,tucked,us,them,legalDepth);
   }
+  // Preserve established post runs on wide breaks. In the inside
+  // channel a forward can still show short before the box entry.
+  const outlet=openPlay && onBall && !inFlightAttack && !wave && onBall.x*attackSign>=25
+    ? boxOutlet(onBall,us.filter(q=>q!==onBall && canCover(q) &&
+        ((q!==nearRunner && q!==farRunner) || (onBall.x*attackSign<HALF_LENGTH-16.5 && (!trailer || Math.abs(onBall.z)<14))) &&
+        ["CF","CM","AM","W","WM"].includes(classifyFootballRole(q))),us,them,legalDepth)
+    : undefined;
   // Keep a diagonal return available when the front line goes beyond
   // the carrier. Only release one central midfielder, leaving the pivot.
-  const link=inside && onBall && leadingRunner && supportRunner &&
+  const link=!outlet && inside && onBall && leadingRunner && supportRunner &&
     (leadingRunner.x-onBall.x)*attackSign>0 && (supportRunner.x-onBall.x)*attackSign>0 &&
     !wideAttack && !wave && onBall.vx*attackSign>2 &&
     ball.x*attackSign>17 && ball.x*attackSign<38 && !us.some(q=>q!==onBall && canCover(q) &&
@@ -1216,6 +1223,11 @@ export function updateTeamAI(
       boxLane=best>-Infinity;
       boxRun=boxLane && (target.x-p.x)*attackSign>1;
     }
+    if (outlet?.runner===p && !breakForward && !thirdRun) {
+      target={x:outlet.x,z:outlet.z};
+      boxLane=true;
+      boxRun=(target.x-p.x)*attackSign>1;
+    }
     if (p===arriving && intended && !breakForward && !thirdRun) {
       const read=stat01(p.attrs.attackingAwareness??p.attrs.vision);
       const flank=Math.sign(intended.z || extras?.fromZ || attackSign);
@@ -1347,7 +1359,7 @@ export function updateTeamAI(
     if (onBall && !onBall.isGK && !p.hasBall && !extras?.setPiece && classifyFootballRole(p) === "CF") {
       const limit = Math.max(0, line, ball.x * attackSign);
       recovering = p.x * attackSign > limit;
-      if (!recovering && !run && !wideAttack && !breakForward && !thirdRun && limit > 6 &&
+      if (!recovering && p!==outlet?.runner && !run && !wideAttack && !breakForward && !thirdRun && limit > 6 &&
           p.x*attackSign > limit-8 && target.x*attackSign > limit-5) {
         target.z = bendAroundMarker(p, them, target.z, aw);
       }

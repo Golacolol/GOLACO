@@ -9,7 +9,7 @@ import { centralCutback, deepReset, flankOutlet, wideCarry, wideRelease, crossin
 import { diagonalAim, farSideOffer, switchOption } from "./SwitchPlay";
 import { buildUpDelay, midfieldPocket, midfieldDwell, playmaker } from "./Midfield";
 import { receiveStance } from "./ReceiveModel";
-import { boxMeeting, holdBoxSupport, secondWave, centralSupport, boxApproach, boxTargetScore, crossDelivery } from "./BoxMovement";
+import { boxOutlet, boxMeeting, holdBoxSupport, secondWave, centralSupport, boxApproach, boxTargetScore, crossDelivery } from "./BoxMovement";
 import { passingLaneQuality } from "./PassingAI";
 import { aerialDeliveryVector, passKickVector } from "../ball/PassModel";
 import { kickBall, shapeFlight, stepBall } from "../ball/BallPhysics";
@@ -1678,4 +1678,44 @@ it.each([1,-1])("checks short when the defence screens the first runner on a bre
   expect(offer.z).toBeGreaterThan(3);
   expect(offer.burst).toBe(true);
   expect(passingLaneQuality(carrier,offer.x,offer.z,screen)).toBeGreaterThan(.7);
+});
+
+it.each([[1,1],[1,-1],[-1,1],[-1,-1]])("checks into a clear square lane at end %i flank %i",(dir,side)=>{
+  const carrier=player("carrier",35*dir,0,90,"ST");
+  const eight=player("eight",31*dir,7*side,87);
+  const screen=player("screen",33*dir,3.5*side,80,"CB","away");
+  carrier.attackSign=eight.attackSign=dir;
+  carrier.vx=eight.vx=6*dir;
+  const rivals=[screen];
+  expect(passingLaneQuality(carrier,eight.x,eight.z,rivals)).toBeLessThan(.1);
+  const outlet=boxOutlet(carrier,[eight],[carrier,eight],rivals,39)!;
+  expect(outlet.runner).toBe(eight);
+  expect(outlet.x*dir).toBeLessThan(39);
+  expect(outlet.z*side).toBeGreaterThan(3);
+  expect(passingLaneQuality(carrier,outlet.x,outlet.z,rivals)).toBeGreaterThan(.6);
+  eight.x=34*dir;
+  eight.z=4*side;
+  const level=boxOutlet(carrier,[eight],[carrier,eight],[],39)!;
+  expect(level.z).toBe(eight.z);
+  expect(level.x*dir).toBeGreaterThan(eight.x*dir);
+  expect(level.x*dir).toBeLessThan(39);
+  eight.vx=0;
+  expect(boxOutlet(carrier,[eight],[carrier,eight],[],39)).toBeUndefined();
+});
+
+it.each([[1,1],[1,-1],[-1,1],[-1,-1]])("offers a playable cutback behind a wide carrier at end %i flank %i",(dir,side)=>{
+  const carrier=player("carrier",44*dir,11*side,90,"RW");
+  const mid=player("eight",36*dir,2*side,88);
+  const near=player("near",45*dir,4*side,80,"ST");
+  const screen=player("screen",40*dir,6.5*side,82,"CB","away");
+  carrier.attackSign=mid.attackSign=dir;
+  carrier.vx=5*dir;
+  const offer=boxOutlet(carrier,[mid],[carrier,mid,near],[screen],44)!;
+  expect(offer.x*dir).toBeGreaterThan(36);
+  expect(offer.x*dir).toBeLessThan(42);
+  expect(Math.abs(offer.z)).toBeLessThan(7);
+  expect(near.distTo(offer.x,offer.z)).toBeGreaterThan(3);
+  Object.assign(mid,{x:offer.x,z:offer.z});
+  carrier.facing=Math.atan2(mid.x-carrier.x,mid.z-carrier.z);
+  expect(centralCutback(carrier,[carrier,mid,near],[screen],[],1,.15)).toBe(mid);
 });

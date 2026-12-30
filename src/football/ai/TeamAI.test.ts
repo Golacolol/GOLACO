@@ -1,3 +1,4 @@
+import { passingLaneQuality } from "./PassingLane";
 import { pickUpRuns } from "./DefensiveAI";
 import { buildUpShape, pressExit } from "./BuildUp";
 import { organiseLine } from "./BackLine";
@@ -1243,4 +1244,31 @@ it.each([-1,1])("leaves a short diagonal behind two advancing forwards (%i)",dir
   tick();
   expect(eight.desiredX*dir).toBeGreaterThan(25);
   expect(eight.desiredZ).toBeGreaterThan(3);
+});
+
+it.each([1,-1])("keeps a square pass available as the carrier crosses the box line (%i)",dir=>{
+  const carrier=make("carrier",32*dir,0,"ST");
+  const runner=make("runner",28*dir,7,"CM");
+  const screen=make("screen",30*dir,3.5,"DM","away");
+  const back=make("back",41*dir,-8,"CB","away");
+  const keeper=make("keeper",50*dir,0,"GK","away");
+  const team=[carrier,runner,screen,back,keeper];
+  for(const p of team){
+    p.attackSign=p.side==="home"?dir:-dir;
+    p.facing=dir*Math.PI/2;
+    p.anchorZ=p.z;
+  }
+  carrier.hasBall=true;
+  carrier.vx=runner.vx=6*dir;
+  const ball=Object.assign(new Ball(),{ownerId:carrier.id,vx:carrier.vx,z:0});
+  const skip=new Set([carrier.id]);
+  expect(passingLaneQuality(carrier,runner.x,runner.z,[screen])).toBeLessThan(.1);
+  for(let frame=0;frame<=40;frame++){
+    carrier.x=ball.x=(32+frame/10)*dir;
+    updateTeamAI(team,"home",ball,"home",1/60,skip);
+  }
+  expect(runner.x*dir).toBeGreaterThan(30);
+  expect(runner.x*dir).toBeLessThan(38);
+  expect(runner.z).toBeGreaterThan(3);
+  expect(passingLaneQuality(carrier,runner.x,runner.z,[screen,back,keeper],.35)).toBeGreaterThan(.6);
 });
