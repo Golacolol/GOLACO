@@ -1,3 +1,4 @@
+import { betterBoxPass } from "./BoxDecision";
 import { receivingStep } from "../players/Footwork";
 import { centralRelease, redirectReach, bylineTarget, flightContact, penetrationTarget, redirectChance } from "./ChanceCreation";
 import { placedCurl, driveWindow, reboundFinish, finishHeight, finishChoice, shootingWindow } from "./Finishing";
@@ -1718,4 +1719,52 @@ it.each([[1,1],[1,-1],[-1,1],[-1,-1]])("offers a playable cutback behind a wide 
   Object.assign(mid,{x:offer.x,z:offer.z});
   carrier.facing=Math.atan2(mid.x-carrier.x,mid.z-carrier.z);
   expect(centralCutback(carrier,[carrier,mid,near],[screen],[],1,.15)).toBe(mid);
+});
+
+it.each([[1,1],[-1,1],[1,-1],[-1,-1]])("compares a finish with a square ball and a cutback at end %i flank %i",(dir,flank)=>{
+  const p=player("carrier",44*dir,6*flank,88,"ST");
+  const mate=player("runner",44*dir,-3*flank,88,"ST");
+  const gk=player("keeper",47*dir,4*flank,88,"GK","away");
+  const cover=player("cover",48*dir,15*flank,85,"CB","away");
+  p.attackSign=mate.attackSign=dir;
+  p.facing=flank>0 ? Math.PI : 0;
+  const choose=()=>betterBoxPass(p,[p,mate],[gk,cover],[],p.x,1,.1);
+  expect(choose()?.runner).toBe(mate);
+  // A keeper diving across the ball's path can claim the pass.
+  gk.x=p.x+3*dir;
+  gk.z=-2*flank;
+  gk.vx=-6*dir;
+  expect(choose()).toBeUndefined();
+  gk.vx=0;
+  gk.x=49*dir;
+  gk.z=5*flank;
+  p.z=0;
+  expect(choose()).toBeUndefined();
+  p.z=12*flank;
+  mate.x=40*dir;
+  mate.z=0;
+  expect(choose()?.runner).toBe(mate);
+  cover.x=42*dir;
+  cover.z=6*flank;
+  expect(choose()).toBeUndefined();
+  cover.z=17*flank;
+  cover.x=39*dir;
+  mate.x=45*dir;
+  expect(choose()).toBeUndefined();
+  mate.x=40*dir;
+  p.firstTouchTimer=.3;
+  expect(choose()).toBeUndefined();
+});
+
+it.each([-1,1])("steps inside a screen without abandoning a reachable lane on flank %i",side=>{
+  const carrier=player("carrier",35,0,90,"ST");
+  const runner=player("runner",31,12*side,85,"RW");
+  const marker=player("marker",32,9*side,80,"CB","away");
+  carrier.vx=6;
+  runner.vx=7;
+  const offer=boxOutlet(carrier,[runner],[carrier,runner],[marker],42)!;
+  expect(passingLaneQuality(carrier,runner.x,runner.z,[marker])).toBeLessThan(.3);
+  expect(Math.abs(offer.z-runner.z)).toBeLessThanOrEqual(2.1);
+  expect(offer.z*side).toBeLessThan(12);
+  expect(passingLaneQuality(carrier,offer.x,offer.z,[marker])).toBeGreaterThan(.6);
 });

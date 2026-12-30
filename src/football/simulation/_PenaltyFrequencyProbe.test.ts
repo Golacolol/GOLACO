@@ -16,7 +16,7 @@ import { offsideLineX } from "../rules/Offside";
 import { Match } from "../Match";
 import { FootballState } from "../FootballState";
 import { outOfPitch } from "../ball/BallPhysics";
-import { HALF_LENGTH } from "../constants";
+import { HALF_LENGTH, PENALTY_AREA_LENGTH, PENALTY_AREA_WIDTH } from "../constants";
 import { inPenaltyArea } from "../pitch/PitchZones";
 import { buildLabFixture, withSeededMathRandom } from "./MatchSimulationLab";
 
@@ -68,6 +68,9 @@ describe("penalty frequency probe", () => {
     let ballOver105cm=0;
     const deliveries=()=>({attempts:0,aimedCentral:0,received:0,central:0});
     const service={through:deliveries(),cutback:deliveries()};
+    // Classify by the intended meeting point. Existing service stats
+    // also count level passes from the wing as cutbacks.
+    const boxPass={square:0,squareReceived:0,pullback:0,pullbackReceived:0};
     const results = {all:outcomes(), duel:outcomes(), openCentral:outcomes(), wideBox:outcomes(), supported:outcomes()};
     const audit={shortOfBox:0,wideOfCentre:0,centralTargets:0,centralTaken:0,centralLost:0,
       deepReturns:0,duelReturns:0,uncoveredReturns:0,duelSquares:0,duelShots:0,
@@ -145,7 +148,7 @@ describe("penalty frequency probe", () => {
             think(p,dt);
           };
           let cutback: {id:string; until:number} | undefined;
-          let flight: {central:boolean;id:string; dir:number; kind:keyof typeof service} | undefined;
+          let flight: {box?:"square"|"pullback";central:boolean;id:string; dir:number; kind?:keyof typeof service} | undefined;
           const pass=match["executePass"].bind(match);
           match["executePass"]=(...args)=>{
             const [from,target,,type]=args;
@@ -171,23 +174,32 @@ describe("penalty frequency probe", () => {
             if (!target || !landing || match["passTargetId"]!==target.id) return;
             const kind=type==="through" ? "through" :
               landing.fromZ!==undefined && !landing.cross ? "cutback" : undefined;
-            if (!kind) return;
+            let box:"square"|"pullback"|undefined;
+            if(type==="short" && depth>0 && depth<=PENALTY_AREA_LENGTH && Math.abs(from.z)<=PENALTY_AREA_WIDTH/2 &&
+                Math.abs(from.z-landing.z)>=3 && Math.abs(landing.z)<=12 && landing.x*dir>=34) {
+              const retreat=(from.x-landing.x)*dir;
+              box=retreat>2 && retreat<=10 ? "pullback" : Math.abs(retreat)<=2 ? "square" : undefined;
+              if(box) boxPass[box]++;
+            }
+            if(!kind && !box) return;
+            const central=landing.x*dir>=HALF_LENGTH-16.5 && Math.abs(landing.z)<=7;
+            flight={id:target.id,dir,kind,central,box};
+            if(!kind) return;
             service[kind].attempts++;
             if(kind==="cutback" && import.meta.env.VITE_PROBE_MATCHES)
               console.log("CUTBACK_AIM",JSON.stringify({seed,from:[from.x*dir,from.z],runner:[target.x*dir,target.z],
                 velocity:[target.vx*dir,target.vz],aim:[landing.x*dir,landing.z]}));
-            if (landing.x*from.attackSign>=HALF_LENGTH-16.5 && Math.abs(landing.z)<=7)
-              service[kind].aimedCentral++;
-            const central=landing.x*dir>=HALF_LENGTH-16.5 && Math.abs(landing.z)<=7;
+            if(central) service[kind].aimedCentral++;
             if(kind==="through") {
               if(landing.x*dir<HALF_LENGTH-16.5) audit.shortOfBox++;
               else if(!central) audit.wideOfCentre++;
               else audit.centralTargets++;
             }
-            flight={id:target.id,dir,kind,central};
           };
           const receive=(id:string)=>{
             if (flight?.id===id) {
+              if(flight.box) boxPass[flight.box==="square"?"squareReceived":"pullbackReceived"]++;
+              if(!flight.kind) {flight=undefined; return;}
               const counter=service[flight.kind];
               counter.received++;
               if (flight.kind==="cutback") {
@@ -435,6 +447,9 @@ describe("penalty frequency probe", () => {
     audit.centralLost=audit.centralTargets-audit.centralTaken;
     expect(audit.shortOfBox+audit.wideOfCentre+audit.centralTargets).toBe(service.through.attempts);
     console.log("BREAK_PROBE",JSON.stringify(audit));
+    expect(boxPass.squareReceived).toBeLessThanOrEqual(boxPass.square);
+    expect(boxPass.pullbackReceived).toBeLessThanOrEqual(boxPass.pullback);
+    console.log("BOX_PASS",JSON.stringify(boxPass));
     console.log("SERVICE_PROBE",JSON.stringify(service));
     console.log("SHOT_OUTCOMES", JSON.stringify(results));
     const report = {

@@ -366,6 +366,13 @@ export function boxOutlet(carrier:Player, options:Player[], team:Player[], rival
     const flank=Math.sign(carrier.z);
     const lanes=wide ? [0,3*flank,-3*flank,5*flank] :
       [carrier.z+side*6,carrier.z+side*9,carrier.z+side*4];
+    // A runner already close enough to receive can escape the screen
+    // with one or two lateral strides. Keep the route on their side of
+    // the dribbler and leave the established post runs alone.
+    const close=depth>=30 && behind>=0 && behind<8 && Math.abs(p.z-carrier.z)>3;
+    const screened=close && (passingLaneQuality(carrier,p.x,p.z,rivals,.35)<.5 ||
+      rivals.some(q=>!q.sentOff && q.distTo(p.x,p.z)<2));
+    if(screened) lanes.push(p.z+side*2,p.z-side*2);
     for(const z of lanes) for(const back of [0,2.8]){
       const x=(level-back)*dir;
       const gap=carrier.distTo(x,z);
@@ -379,7 +386,10 @@ export function boxOutlet(carrier:Player, options:Player[], team:Player[], rival
         room=Math.min(room,Math.hypot(x-q.x-.4*q.vx,z-q.z-.4*q.vz));
       if(room<1.8) continue;
       const travel=Math.hypot(x-p.x-.35*p.vx,z-p.z-.35*p.vz);
-      const score=1.6*lane+.22*room+.5*awareness(p)-.22*travel-.09*back-.06*Math.abs(z);
+      // When screened, prefer a channel available now over a longer
+      // sprint to a nominally better position across the area.
+      const step=screened && Math.abs(z-p.z)<=2.1 ? .45 : 0;
+      const score=step+1.6*lane+.22*room+.5*awareness(p)-.22*travel-.09*back-.06*Math.abs(z);
       if(score>best){best=score;choice={runner:p,x,z};}
     }
   }

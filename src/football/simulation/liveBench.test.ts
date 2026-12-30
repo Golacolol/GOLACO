@@ -4295,6 +4295,40 @@ describe("watching a live fixture", () => {
     } finally { m.dispose(); }
   });
 
+  it.each(["home","away"] as const)("compares the %s carrier's open shot with a moving square receiver",async side=>{
+    const m=await watchFixture();
+    try {
+      m.startPlay();
+      m.autoplay=true;
+      m.state=FootballState.AUTOPLAY;
+      const p=m[side].players.find(q=>q.slot.includes("ST"))!;
+      const runner=m[side].players.find(q=>q!==p && !q.isGK)!;
+      const defence=m[side==="home"?"away":"home"];
+      const dir=p.attackSign;
+      const goal=p.oppGoalX();
+      for(const q of m.allPlayers()) Object.assign(q,{x:0,z:22,vx:0,vz:0});
+      const back=defence.players.find(q=>!q.isGK)!;
+      back.x=goal-2*dir;
+      Object.assign(runner,{x:goal-11*dir,z:-4,vx:4*dir,desiredX:goal-7*dir,desiredZ:-4});
+      const attack=(z:number,keeperZ:number)=>{
+        m["clearOwner"]();
+        Object.assign(p,{x:goal-10*dir,z,facing:dir*Math.PI/2,firstTouchTimer:0,kickTimer:0});
+        Object.assign(defence.gk(),{x:p.x+3*dir,z:keeperZ});
+        m.ball.reset(p.x+.3*dir,p.z);
+        m.possessing=p;
+        m.possessionTime=1;
+        m["thinkAttack"](p,.4);
+      };
+      attack(0,5);
+      expect(m.stats.shots).toBe(1);
+      expect(m.stats.shortPasses).toBe(0);
+      m["incomingShot"]=false;
+      attack(3,2);
+      expect(m.passTargetId).toBe(runner.id);
+      expect(m.stats.shortPasses).toBe(1);
+    } finally {m.dispose();}
+  });
+
   it("squares a breakaway for a tap-in once the keeper commits", async () => {
     const m = await watchFixture();
     try {

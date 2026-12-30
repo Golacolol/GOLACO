@@ -13,6 +13,7 @@ import { pressExit } from "./ai/BuildUp";
 import { advanceReaction, openAlternative, react } from "./players/ShotReaction";
 import { regroupTime, breakAim, counterOutlet, distributionBall, distributionRead, releaseQuality, releaseTime, throwRange, type ReleaseKind } from "./ai/KeeperDistribution";
 import { claimBallHeight } from "./ai/KeeperCross";
+import { betterBoxPass } from "./ai/BoxDecision";
 import { boxMeeting, boxTargetScore, crossDelivery } from "./ai/BoxMovement";
 import { wantsShield } from "./players/Shield";
 import { advanceSkill, startSkill } from "./players/SkillMove";
@@ -3885,6 +3886,24 @@ export class Match {
       passer.runTargetX = passer.x + (openRun.x - passer.x) * 1.6;
       passer.runTargetZ = passer.z + (openRun.z - passer.z) * 1.6;
     }
+    // Preserve the open carry while the keeper stays home. Once the
+    // angle closes, compare the shot with the receiver's next touch.
+    if (goalDepth<=PENALTY_AREA_LENGTH && this.ball.y<.65 && play?.receiver!==passer &&
+        (!duel || !duel.carry || duel.committed) &&
+        (this.state===FootballState.AUTOPLAY || this.state===FootballState.PLAYING)) {
+      const option=betterBoxPass(passer,this.teamOf(passer).players,this.opponentsOf(passer),
+        this.passForbidIds(passer),this.ball.x,this.possessionTime,this.pressure);
+      if(option){
+        const {runner,meet}=option;
+        const kick=new InputIntent();
+        kick.passHold=idealPassHold01("short",passer.distTo(meet.x,meet.z),
+          {pressure:this.pressure,composure:passer.attrs.composure});
+        this.aiAct=0;
+        this.lastDecision={...decision,action:"PASS",passTarget:runner,passType:"short"};
+        this.executePass(passer,runner,kick,"short",normalize2(meet.x-passer.x,meet.z-passer.z),meet);
+        return;
+      }
+    }
     if (duel) {
       if (!openRun || !duel.carry) {
         passer.runTargetX = goalX - attackDir;
@@ -4903,7 +4922,7 @@ export class Match {
     const service=cross && target ? crossDelivery(passer,target,this.opponentsOf(passer),press,
       Math.random(),!this.autoplay && passer===this.controlled) : undefined;
     const driven=service?.style==="driven";
-    const meeting=service ?? (cutback && target ? boxMeeting(passer,target,false) : undefined);
+    const meeting=service ?? (delivery==="short" ? planned : undefined) ?? (cutback && target ? boxMeeting(passer,target,false) : undefined);
     // Distance-based long: ground "shorts" beyond ~22m should loft and count as long outlets.
     if (delivery === "short" && distance >= 22) delivery = "long";
     else if (delivery === "through" && distance >= 28 && !intent.through) delivery = "long";
@@ -5073,7 +5092,7 @@ export class Match {
     const effort=clamp(Math.hypot(this.ball.vx,this.ball.vz)/27,.16,1);
     const duration=setup ? (loftVy>3 ? .45 : .3+.11*effort)*setup.recovery : .48;
     passer.strike(duration, loftVy > 3 ? "loft" : "pass", effort,
-      setup && meeting ? {...setup,service:cross ? "cross" : "cutback",crossStyle:service?.style} : setup);
+      setup && (cross || cutback) ? {...setup,service:cross ? "cross" : "cutback",crossStyle:service?.style} : setup);
     passer.firstTouchTimer = Math.max(passer.firstTouchTimer, 0.12);
     // Release window: the ball is leaving the boot, so a marker standing on the passer cannot
     // vacuum it up in the very first frames (a lane-block still happens once it travels on).
