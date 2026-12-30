@@ -5348,9 +5348,13 @@ export class Match {
     const skim=!curl && !creative && !late && !isHeader && this.ball.y<.42 && aim.y<=.32 &&
       targetY<.7 && distGoal<20 && Math.abs(passer.z)>4 && alignment>.62 &&
       (manual ? intent.independentAim : !!finish && finish!=="lift");
+    // Ease out the close-range skim on longer diagonal AI finishes.
+    // A full skim from 19 m bounces well before it reaches the keeper.
+    const skimWeight=manual ? 1 : clamp((20-distGoal)/(20-PENALTY_AREA_LENGTH),0,1);
+    const skimCap=1.55+.85*(1-alignment)+.55*shotPressure;
     // A low drive skips off the turf before reaching the keeper.
     const lift = grassDrive ? clamp(3.6+targetY+1.4*(1-alignment)+shotPressure,2.7,5.4) :
-      skim ? Math.min(aimedLift,1.55+.85*(1-alignment)+.55*shotPressure) :
+      skim ? aimedLift-skimWeight*Math.max(0,aimedLift-skimCap) :
       creative ? creative.lift ?? aimedLift : release?.kind === "high" ? Math.min(18, Math.max(aimedLift, targetY / flightT + .5*BALL_GRAVITY*flightT))
       : release && (driven || release.effort < .66)
         ? clamp(aimedLift, 0, Math.min(7, power * (.048 + .22*release.effort)))
