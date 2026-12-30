@@ -1,3 +1,4 @@
+import { pickUpRuns } from "./DefensiveAI";
 import { buildUpShape, pressExit } from "./BuildUp";
 import { organiseLine } from "./BackLine";
 import { transitionRead, turnoverPress, recoveryLane, pressingArc, regainOutletRun } from "./Transition";
@@ -1106,4 +1107,140 @@ it.each([-1,1])("keeps an inside run clear of the ball carrier on flank %i",side
   expect((carrier.z-runner.desiredZ)*side).toBeGreaterThan(3);
   expect(runner.desiredX).toBeGreaterThan(carrier.x);
   expect(runner.desiredX).toBeLessThan(back.x);
+});
+
+describe("support on the break",()=>{
+  it.each([1,-1])("starts two runs on opposite shoulders before the final third (%i)",dir=>{
+    const owner=make("carrier",16*dir,0,"CM");
+    const nine=make("nine",13*dir,5,"ST");
+    const wing=make("wing",11*dir,-12,"LW");
+    const back=make("back",31*dir,2,"CB","away");
+    const keeper=make("keeper",50*dir,0,"GK","away");
+    const team=[owner,nine,wing,back,keeper];
+    for(const p of team) {
+      p.attackSign=p.side==="home"?dir:-dir;
+      p.anchorZ=p.z;
+      p.facing=dir*Math.PI/2;
+    }
+    Object.assign(owner,{hasBall:true,vx:6*dir});
+    const ball=Object.assign(new Ball(),{x:owner.x,z:0,ownerId:owner.id});
+    updateTeamAI(team,"home",ball,"home",1/60,new Set([owner.id]));
+    expect(nine.desiredX*dir).toBeGreaterThan(19);
+    expect(wing.desiredX*dir).toBeGreaterThan(16);
+    expect(wing.desiredX*dir).toBeLessThan(nine.desiredX*dir);
+    expect(wing.desiredZ).toBeLessThan(-3);
+    expect(nine.desiredZ).toBeGreaterThan(3);
+  });
+
+  it.each([[1,1],[1,-1],[-1,1],[-1,-1]])("tracks a delayed far run and cutback without pulling both backs across (%i,%i)",(dir,flank)=>{
+    const ball=Object.assign(new Ball(),{x:32*dir,z:11*flank});
+    const far=make("far",26*dir,-7*flank,"LW");
+    const late=make("late",24*dir,1*flank,"CM");
+    const fb=make("weak",29*dir,-10*flank,flank>0?"LB":"RB","away");
+    const near=make("strong",30*dir,9*flank,flank>0?"RB":"LB","away");
+    const dm=make("dm",26*dir,2*flank,"DM","away");
+    for(const p of [fb,near,dm]) {
+      p.attackSign=-dir;
+      p.facing=-dir*Math.PI/2;
+    }
+    far.vx=late.vx=5*dir;
+    const marks=new Map<Player,Player>();
+    pickUpRuns(marks,[near,fb,dm],[far,late],36*dir,ball);
+    expect(marks.get(fb)).toBe(far);
+    expect(marks.get(dm)).toBe(late);
+    expect(marks.has(near)).toBe(false);
+    marks.clear();
+    late.vx=0;
+    pickUpRuns(marks,[near,fb,dm],[far,late],36*dir,ball,{receiverId:"other",offside:new Set([far.id])});
+    expect(marks.size).toBe(0);
+  });
+});
+
+it.each([[1,1],[-1,-1]])("keeps three distinct runs through a wide break (%i,%i)",(dir,flank)=>{
+  const wing=make("wing",16*dir,19*flank,"RW");
+  const near=make("nine",13*dir,6*flank,"ST");
+  const far=make("far",12*dir,-13*flank,"LW");
+  const late=make("eight",9*dir,2*flank,"CM");
+  const team=[wing,near,far,late,make("cb",44*dir,0,"CB","away"),make("gk",50*dir,0,"GK","away")];
+  for(const p of team){
+    p.attackSign=p.side==="home"?dir:-dir;
+    p.anchorZ=p.z;
+    p.facing=dir*Math.PI/2;
+  }
+  Object.assign(wing,{hasBall:true,vx:6*dir});
+  const ball=Object.assign(new Ball(),{ownerId:wing.id,z:wing.z,vx:wing.vx});
+  const skip=new Set([wing.id]);
+  for(let frame=0;frame<240;frame++){
+    ball.x=wing.x=(16+frame/10)*dir;
+    updateTeamAI(team,"home",ball,"home",1/60,skip);
+    if(frame===59){
+      expect(near.x*dir).toBeGreaterThan(17);
+      expect(far.x*dir).toBeGreaterThan(16);
+      expect(late.x*dir).toBeGreaterThan(13);
+    }
+  }
+  expect(near.x*dir).toBeGreaterThan(36);
+  expect(far.x*dir).toBeGreaterThan(36);
+  expect(near.z*flank).toBeGreaterThan(1);
+  expect(far.z*flank).toBeLessThan(-3);
+  expect(late.x*dir).toBeGreaterThan(30);
+  expect(late.x*dir).toBeLessThan(near.x*dir-2);
+});
+
+it.each([1,-1])("offers a second lane while the through ball is travelling (%i)",dir=>{
+  const receiver=make("receiver",22*dir,2,"ST");
+  const first=make("first",18*dir,-6,"LW");
+  const eight=make("eight",16*dir,5,"CM");
+  const holding=make("holding",15*dir,4,"DM");
+  const team=[receiver,first,eight,holding];
+  for(const p of team) p.attackSign=dir;
+  receiver.vx=5*dir;
+  const ball=Object.assign(new Ball(),{x:14*dir,z:0,vx:17*dir,lastTouchId:"passer",lastTouchSide:"home"});
+  updateTeamAI(team,"home",ball,null,1/60,new Set([receiver.id]),{
+    activeDelivery:true,receiverId:receiver.id
+  });
+  expect(first.desiredZ).toBeLessThan(0);
+  expect(eight.desiredZ).toBeGreaterThan(receiver.z+3);
+  expect(eight.desiredX*dir).toBeGreaterThan(24);
+  expect(eight.desiredX*dir).toBeLessThan(first.desiredX*dir);
+  expect(holding.desiredX*dir).toBeLessThan(eight.desiredX*dir);
+});
+
+it.each([-1,1])("requires a look back for a blind-side midfield run (%i)",dir=>{
+  const ball=Object.assign(new Ball(),{x:31*dir,z:10});
+  const runner=make("eight",25*dir,2,"CM");
+  const screen=make("screen",29*dir,2,"DM","away");
+  runner.vx=5*dir;
+  screen.attackSign=-dir;
+  screen.facing=dir*Math.PI/2;
+  const marks=new Map<Player,Player>();
+  pickUpRuns(marks,[screen],[runner],39*dir,ball);
+  expect(marks.size).toBe(0);
+  screen.lookYaw=Math.PI;
+  pickUpRuns(marks,[screen],[runner],39*dir,ball);
+  expect(marks.get(screen)).toBe(runner);
+});
+
+it.each([-1,1])("leaves a short diagonal behind two advancing forwards (%i)",dir=>{
+  const owner=make("carrier",28*dir,0,"AM");
+  const nine=make("nine",33*dir,5,"ST");
+  const winger=make("wide",32*dir,-7,"LW");
+  const eight=make("link",20*dir,4,"CM");
+  const pivot=make("pivot",18*dir,-3,"DM");
+  const back=make("back",39*dir,3,"CB","away");
+  const keeper=make("keeper",49*dir,0,"GK","away");
+  const team=[owner,nine,winger,eight,pivot,back,keeper];
+  for(const p of team) p.attackSign=p.side==="home"?dir:-dir;
+  Object.assign(owner,{hasBall:true,vx:6*dir});
+  const ball=Object.assign(new Ball(),{x:owner.x,z:0,ownerId:owner.id});
+  const tick=()=>updateTeamAI(team,"home",ball,"home",1/60,new Set([owner.id]));
+  tick();
+  expect(eight.desiredX*dir).toBeGreaterThan(25);
+  expect(eight.desiredX*dir).toBeLessThan(28);
+  expect(eight.desiredZ).toBeGreaterThan(3);
+  expect(pivot.desiredX*dir).toBeLessThan(eight.desiredX*dir);
+  eight.x=24*dir;
+  tick();
+  expect(eight.desiredX*dir).toBeGreaterThan(25);
+  expect(eight.desiredZ).toBeGreaterThan(3);
 });

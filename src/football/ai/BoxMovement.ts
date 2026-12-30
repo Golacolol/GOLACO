@@ -201,7 +201,12 @@ export function centralSupport(p:Player,carrier:Player,side:number,late:boolean,
   const catchUp=clamp((depth-p.x*dir+2)/8,0,1)*read*clamp((depth-21)/4,0,1);
   const breakRead=late ? 0 : drive*clamp((depth-13)/5,0,1)*clamp((25-depth)/5,0,1);
   const lead=(late ? 0 : 3*drive)+4*catchUp+7*breakRead;
-  const ready=clamp((depth-21+7*read+5*drive+lead)/12,0,1);
+  // Match the break immediately, staggering destinations rather than
+  // delaying the second runner until the carrier is out of reach.
+  const surge=clamp((carrier.vx*dir-2.5)/3,0,1)*clamp((depth-10)/5,0,1);
+  const chase=clamp((depth-p.x*dir+3)/6,0,1);
+  const ready=Math.max(clamp((depth-21+7*read+5*drive+lead)/12,0,1),
+    surge*chase*(.65+.35*read));
   const buffer=.6+(1-read)*.85+Math.max(0,p.vx*dir)*(.25-.15*read);
   // A late runner attacks the cutback as the carrier enters the box,
   // keeping depth behind the leading run and respecting the offside line.
@@ -237,22 +242,31 @@ export function centralSupport(p:Player,carrier:Player,side:number,late:boolean,
   }
   // On a direct break leave one square option instead of sending both
   // runners to the last defender. Scan the lane before the box entry.
-  if(late && depth>23 && depth<38 && carrier.vx*dir>2 && markers.length && p.x*dir>16){
+  // If even the leading runner is behind the break, give them a
+  // reachable passing lane before they try to get beyond the defence.
+  const trailing=!trackingBall && (carrier.x-p.x)*dir>3 && Math.abs(p.z-carrier.z)>3;
+  if((late || trailing) && depth>23 && depth<38 && carrier.vx*dir>2 && markers.length && p.x*dir>16){
     const blend=clamp((depth-23)/5,0,1)*clamp((38-depth)/2,0,1);
     const level=Math.min(line-margin,depth+Math.min(3,carrier.vx*dir*.48));
-    let best=-Infinity, goalZ=z;
-    for(const gap of [6,9,4]){
+    let best=-Infinity, goalZ=z, goalDepth=level;
+    // A retreating marker can screen every square pass. In that case
+    // check a stride short of them instead of running into their cover.
+    for(const back of [0,3]) for(const gap of [6,9,4]){
+      // On a square run stay just ahead of the carrier if the line
+      // permits it. Keep a moving runner out of a backwards turn.
+      const meet=late ? Math.max(Math.min(level,depth+.5),level-back) : level-back;
+      if(back && (meet>=level || meet<p.x*dir+1)) continue;
       const laneZ=carrier.z+side*gap;
       if(Math.abs(laneZ)>14) continue;
       let room=5;
       for(const m of markers) if(!m.sentOff && !m.isGK){
-        room=Math.min(room,Math.hypot(level*dir-m.x-.48*m.vx,laneZ-m.z-.48*m.vz));
+        room=Math.min(room,Math.hypot(meet*dir-m.x-.48*m.vx,laneZ-m.z-.48*m.vz));
       }
-      const score=passingLaneQuality(carrier,level*dir,laneZ,markers,.45)+.22*room-
+      const score=passingLaneQuality(carrier,meet*dir,laneZ,markers,.45)+.22*room-.12*back-
         .09*Math.abs(p.z-laneZ)-.045*Math.abs(gap-6);
-      if(score>best){best=score;goalZ=laneZ;}
+      if(score>best){best=score;goalZ=laneZ;goalDepth=meet;}
     }
-    x+=(level*dir-x)*blend;
+    x+=(goalDepth*dir-x)*blend;
     z+=(goalZ-z)*blend;
   }
   return {x,z,weight:ready,burst:ready>.48-.16*drive && p.energy.value>.3 &&

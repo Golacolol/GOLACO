@@ -1665,3 +1665,17 @@ it.each([1,-1])("checks the square option before reaching the box at end %i",dir
   expect(passingLaneQuality(carrier,support.x,support.z,[marker])).toBeGreaterThan(.7);
   expect(support.burst).toBe(true);
 });
+
+it.each([1,-1])("checks short when the defence screens the first runner on a break (%i)",dir=>{
+  const carrier=player("carrier",33*dir,0,90);
+  const runner=player("nine",28*dir,6,90,"ST");
+  carrier.attackSign=runner.attackSign=dir;
+  carrier.vx=6*dir;
+  const screen=[4,7,10].map(z=>player("back"+z,36*dir,z,80,"CB","away"));
+  const offer=centralSupport(runner,carrier,1,false,43,screen);
+  expect(offer.x*dir).toBeLessThan(34);
+  expect(offer.x*dir).toBeGreaterThan(32);
+  expect(offer.z).toBeGreaterThan(3);
+  expect(offer.burst).toBe(true);
+  expect(passingLaneQuality(carrier,offer.x,offer.z,screen)).toBeGreaterThan(.7);
+});

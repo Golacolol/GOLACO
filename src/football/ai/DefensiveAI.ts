@@ -550,8 +550,13 @@ export function pickUpRuns(marks:Map<Player,Player>, defenders:Player[], opponen
   // towards goal. Only use observed motion and the position of the ball.
   const acrossBox=(p:Player)=>p.x*dir>32 && Math.abs(p.z)<16 && Math.abs(p.vz)>2.2 &&
     (ball.z-p.z)*p.vz>0 && p.vx*dir>-.75;
+  // A trailing option can be a pass away from goal. Track a moving
+  // threat through the inside channel without following deep midfielders.
+  const arriving=(p:Player)=>ball.x*dir>29 && p.x*dir>20 && p.vx*dir>3 && Math.abs(p.z)<15 &&
+    (Math.abs(p.z)<5 || p.z*ball.z<0 || p.z*p.vz<0) &&
+    (p.x-ball.x)*dir > -9 && (p.x-ball.x)*dir < 2;
   const runners=opponents.filter(p=>!p.hasBall && !p.isGK && canTrack(p) &&
-    !assigned.has(p) && p.x*dir>2 && (p.x-ball.x)*dir > -4 &&
+    !assigned.has(p) && p.x*dir>2 && ((p.x-ball.x)*dir > -4 || arriving(p)) &&
     (p.vx*dir>2.6 || cuttingIn(p) || acrossBox(p) || flight?.receiverId===p.id || defenders.some(d=>retained(d,p))) &&
     (flight ? !flight.offside?.has(p.id) : p.x*dir<=Math.max(lineX*dir,ball.x*dir)+.4));
   runners.sort((a,b)=>(b.x-a.x)*dir + (b.vx-a.vx)*dir*.55);
@@ -562,8 +567,13 @@ export function pickUpRuns(marks:Map<Player,Player>, defenders:Player[], opponen
       const wide=/^[LR]W?B$/.test(p.slot);
       if (!wide && !/DM|CM|^[LR]M$/.test(p.slot)) continue;
       const staying=retained(p,runner);
-      if (wide && (Math.abs(runner.z)<(staying ? 5 : 9) || p.z*runner.z<0)) continue;
+      const weakSide=arriving(runner) && ball.z*runner.z<0 && Math.abs(ball.z)>6;
+      if (wide && (Math.abs(runner.z)<(staying || weakSide ? 5 : 9) || p.z*runner.z<0)) continue;
       const read=runnerRead(p,runner);
+      // Picking up a delayed run requires a shoulder check. A defender
+      // already following it can rely on their last observation.
+      if (!staying && arriving(runner) && (runner.x-ball.x)*dir<=-4 &&
+          read.blind>.35 && read.confidence<.55 && flight?.receiverId!==runner.id) continue;
       if (!staying && runner.vx*dir<=2.6 && flight?.receiverId!==runner.id &&
           (!(cuttingIn(runner) || acrossBox(runner)) || read.confidence<.6 || read.blind>.25)) continue;
       const gap=p.distTo(runner.x+runner.vx*read.lead,runner.z+runner.vz*read.lead);

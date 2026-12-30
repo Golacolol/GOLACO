@@ -1,3 +1,4 @@
+import { passingLaneQuality } from "./PassingLane";
 import { coverArrival, coverLane } from "./GoalCover";
 import { farSideOffer } from "./SwitchPlay";
 import { midfieldPocket } from "./Midfield";
@@ -429,9 +430,11 @@ export function updateTeamAI(
   // a carrier only eight metres off centre needs a far-post option.
   const penetration = clamp((ball.x * attackSign - 29) / 12, 0, 1);
   const width = clamp((Math.abs(ball.z) - 11 + 6 * penetration) / 5, 0, 1);
-  // Begin the approach while the winger advances. Waiting for a touch
-  // deep in the final third leaves the target behind an early delivery.
-  const wideAttack = onBall && !onBall.isGK && ball.x * attackSign > 16 && width > 0;
+  // Read the carry before the final third. A lateral dribble or a
+  // back-pass should leave the midfield in its normal shape.
+  const surge = onBall && !onBall.isGK && !extras?.setPiece && !extras?.kickOff && !extras?.keeperHold
+    ? clamp((onBall.vx*attackSign-2.5)/3,0,1)*clamp((ball.x*attackSign-9)/5,0,1) : 0;
+  const wideAttack = onBall && !onBall.isGK && ball.x * attackSign > (surge ? 11 : 16) && width > 0;
   const line = onBall ? offsideLineX(them, attackSign) * attackSign : HALF_LENGTH;
   const threat=changing ? liveCarrier : (readable && age<pressWindow ? receiver : undefined);
   const tracking = openDefence && (!looseBall || !!flight);
@@ -482,8 +485,8 @@ export function updateTeamAI(
     !extras?.offsideAtRelease?.has(q.id) && q.x*attackSign>15 && q.id!==ball.lastTouchId)
     .sort((a,b)=>a.distTo(41*attackSign,-Math.sign(intended.z)*5)-
       b.distTo(41*attackSign,-Math.sign(intended.z)*5))[0] : undefined;
-  const fastBreak=onBall && onBall.vx*attackSign>4 && Math.abs(onBall.z)<12;
-  const inside = openPlay && onBall && !onBall.isGK && ball.x*attackSign>(fastBreak ? 13 : 17) && width<1;
+
+  const inside = openPlay && onBall && !onBall.isGK && ball.x*attackSign>(surge ? 11 : 17) && width<1;
   const runners = inside || wideAttack ? us.filter(forwardOption)
     .sort((a,b)=>b.x*attackSign-a.x*attackSign+.28*(Math.abs(a.z)-Math.abs(b.z))) : [];
   // A wide forward can be level with the defence but still much
@@ -502,11 +505,11 @@ export function updateTeamAI(
   // A much closer midfielder can then take the cutback lane in their place.
   const opposite=inside ? runners.find(q=>q!==leadingRunner && (q.z-onBall.z)*shoulder<=0) : undefined;
   const nearLane=(p:Player)=>p.distTo(39*attackSign,-5*shoulder);
-  const eight=inside && ball.x*attackSign>24 && (!opposite || ball.x*attackSign>29)
+  const eight=inside && ball.x*attackSign>24-10*surge && (!opposite || ball.x*attackSign>29-11*surge)
     ? us.filter(q=>q!==onBall && canCover(q) && !q.giveAndGoTimer && q.energy.value>.3 &&
-        q.x*attackSign>17 && classifyFootballRole(q)==="CM")
+        q.x*attackSign>17-7*surge && classifyFootballRole(q)==="CM")
       .sort((a,b)=>nearLane(a)-nearLane(b))[0] : undefined;
-  const supportRunner=ball.x*attackSign<=17 ? undefined : eight && (!opposite || nearLane(eight)+4<nearLane(opposite)) ? eight : opposite;
+  const supportRunner=ball.x*attackSign<=17-4*surge ? undefined : eight && (!opposite || nearLane(eight)+4<nearLane(opposite)) ? eight : opposite;
   // Allocate each lane once, including when a lone forward is carrying.
   const nearRunner=wideAttack ? runners.find(q=>classifyFootballRole(q)==="CF") ??
     runners.find(q=>q.z*ball.z>=0) ?? runners[0] : undefined;
@@ -518,10 +521,12 @@ export function updateTeamAI(
 
   // Send one midfielder behind the first wave, keeping the holding
   // player back and leaving the original receiver and markers alone.
-  const lateArrival=intended && (extras?.fromZ!==undefined || intended.x*attackSign>29 ||
+  const breakingPass=intended && advancingPass && intended.vx*attackSign>2 &&
+    intended.x*attackSign>18 && Math.abs(intended.z)<22;
+  const lateArrival=intended && (breakingPass || extras?.fromZ!==undefined || intended.x*attackSign>29 ||
     (advancingPass && Math.abs(intended.z)>10 && intended.x*attackSign>23)) ? us.filter(q=>q!==intended &&
     q!==arriving && q.id!==ball.lastTouchId && canCover(q) && !extras?.offsideAtRelease?.has(q.id) &&
-    q.x*attackSign>21 && q.energy.value>.25 && !q.giveAndGoTimer &&
+    q.x*attackSign>(breakingPass ? 13 : 21) && q.energy.value>.25 && !q.giveAndGoTimer &&
     ["CM","AM"].includes(classifyFootballRole(q)))
     .sort((a,b)=>a.distTo(39*attackSign,0)-b.distTo(39*attackSign,0))[0] : undefined;
   const centreRunner=wideAttack ? runners.find(q=>q!==nearRunner && q!==farRunner && q!==trailer &&
@@ -537,6 +542,19 @@ export function updateTeamAI(
       Math.abs(q.z)<12 && ["W","WM"].includes(classifyFootballRole(q)));
     if(tucked.length) wave=secondWave(onBall,tucked,us,them,legalDepth);
   }
+  // Keep a diagonal return available when the front line goes beyond
+  // the carrier. Only release one central midfielder, leaving the pivot.
+  const link=inside && onBall && leadingRunner && supportRunner &&
+    (leadingRunner.x-onBall.x)*attackSign>0 && (supportRunner.x-onBall.x)*attackSign>0 &&
+    !wideAttack && !wave && onBall.vx*attackSign>2 &&
+    ball.x*attackSign>17 && ball.x*attackSign<38 && !us.some(q=>q!==onBall && canCover(q) &&
+      (q===supportRunner || classifyFootballRole(q)!=="CM") &&
+      Math.abs(q.z-onBall.z)>3 && q.distTo(onBall.x,onBall.z)<9 &&
+      (q.x-onBall.x)*attackSign>=-5 && (q.x-onBall.x)*attackSign<=1)
+    ? us.filter(q=>q!==onBall && q!==supportRunner && canCover(q) && !q.giveAndGoTimer &&
+        q.energy.value>.32 && classifyFootballRole(q)==="CM" && q.distTo(onBall.x,onBall.z)<17 &&
+        (onBall.x-q.x)*attackSign>1)
+      .sort((a,b)=>a.distTo(onBall.x,onBall.z)-b.distTo(onBall.x,onBall.z))[0] : undefined;
   for (const p of us) {
     if (skipIds.has(p.id) || p.celebrating || p.sentOff || p.sliding || p.slideRecoverTimer > 0) continue;
     if (p.isGK) {
@@ -1128,7 +1146,9 @@ export function updateTeamAI(
       if (lane && onBall) {
         // Start while the winger is advancing, before the first crossing window.
         const anticipation=stat01(p.attrs.attackingAwareness??p.attrs.vision);
-        const weight=clamp((ball.x*attackSign-18+5*anticipation)/10,0,1)*width;
+        const chase=clamp(((onBall.x-p.x)*attackSign+3)/6,0,1);
+        const early=surge*chase*(.65+.35*anticipation);
+        const weight=Math.max(early,clamp((ball.x*attackSign-18+5*anticipation)/10,0,1))*width;
         const approach=boxApproach(p,onBall,lane,legalDepth,them);
         target.x+=(approach.x-target.x)*weight;
         target.z+=(approach.z-target.z)*weight;
@@ -1136,7 +1156,8 @@ export function updateTeamAI(
         // the ball. The near runner still checks for the delivery cue.
         const trailing=lane!=="near" && (approach.x-p.x)*attackSign>6 &&
           ball.x*attackSign>26 && p.energy.value>.32;
-        boxRun=weight>.55 && (approach.burst || trailing);
+        boxRun=weight>.55 && (approach.burst || trailing ||
+          (early>.5 && (approach.x-p.x)*attackSign>3 && p.energy.value>.32));
         if(weight>.55) boxLane=true;
       }
     }
@@ -1181,6 +1202,20 @@ export function updateTeamAI(
       const hold=holdBoxSupport(p,onBall,legalDepth,us,them);
       if (hold) { target=hold; boxLane=true; }
     }
+    if (p===link && onBall && !boxLane && !breakForward && !thirdRun) {
+      const flank=Math.sign(p.z-onBall.z) || -shoulder;
+      const depth=onBall.x*attackSign;
+      const x=attackSign*Math.min(legalDepth-.8,depth-3+.45*onBall.vx*attackSign);
+      let best=-Infinity;
+      for(const gap of [6,4,9,-5]){
+        const z=onBall.z+flank*gap;
+        if(Math.abs(z)>14 || us.some(q=>q!==p && !q.sentOff && q.distTo(x,z)<3)) continue;
+        const score=passingLaneQuality(onBall,x,z,them,.4)-.06*Math.abs(z-p.z)-.08*Math.abs(gap-6);
+        if(score>best){best=score;target={x,z};}
+      }
+      boxLane=best>-Infinity;
+      boxRun=boxLane && (target.x-p.x)*attackSign>1;
+    }
     if (p===arriving && intended && !breakForward && !thirdRun) {
       const read=stat01(p.attrs.attackingAwareness??p.attrs.vision);
       const flank=Math.sign(intended.z || extras?.fromZ || attackSign);
@@ -1193,7 +1228,13 @@ export function updateTeamAI(
     if (p===lateArrival && intended && !breakForward && !thirdRun) {
       const read=stat01(.6*(p.attrs.attackingAwareness??p.attrs.vision)+.4*(p.attrs.reactions??p.attrs.composure));
       const side=Math.sign(extras?.fromZ || attackSign);
-      target={x:attackSign*(37+4*read),z:side*(intended.z*side>0?-1.6:1.6)};
+      // Before the receiver controls a through ball, support on the
+      // other shoulder of the first run. Leave a real cutback angle.
+      if (breakingPass && extras?.fromZ===undefined && intended.x*attackSign<30) {
+        const flank=Math.sign(intended.z || attackSign);
+        target={x:attackSign*(intended.x*attackSign+4+3*read),
+          z:Math.abs(intended.z)<8 ? intended.z+5*flank : 2*flank};
+      } else target={x:attackSign*(37+4*read),z:side*(intended.z*side>0?-1.6:1.6)};
       boxLane=true;
       boxRun=read>.5 && p.energy.value>.35;
     }
