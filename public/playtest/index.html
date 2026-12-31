@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en-GB"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GOLAÇO • Version 2 match review</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:930px;padding:3%;font:16px/1.45 system-ui;color:#123534;background:#f1f5f1}header,section{padding:22px;border-radius:14px;margin-bottom:16px;background:white;break-inside:avoid}header,button{background:#063a35;color:white}small{letter-spacing:2px;color:#ccff6d;font-weight:800}h1,h2,p{margin:0 0 10px}h1{font-size:clamp(25px,4vw,38px)}h2{font-size:21px}button{cursor:pointer;border:none;border-radius:8px;padding:12px 16px;font-weight:bold;margin:4px 4px 4px 0}header button{background:#ccff6d;color:#063a35}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px}input,select,textarea{display:block;width:100%;background:#f5f8f7;border:1px solid #a2b7ae;border-radius:6px;padding:8px;color:inherit;font:inherit}textarea{min-height:78px}label{font-weight:600}label :is(input,select,textarea){font-weight:400}article{border-top:1px solid #dce6df;padding:12px 0;break-inside:avoid}summary{cursor:pointer;font-weight:bold}li{margin:6px 0}.rating{display:grid;grid-template-columns:1fr 145px;align-items:center;gap:8px;padding:7px 0;border-top:1px solid #e5ede8;break-inside:avoid}.rating b{display:block}output{display:block;font-weight:bold;margin:8px 0}footer{position:sticky;bottom:0;background:#f1f5f1;padding:8px 0} @media(max-width:560px){.rating{display:block}.rating select{margin-top:6px}}@media print{body,header,small{background:white;color:black;font-size:10pt}button,footer{display:none}section{break-inside:auto;padding:6px}header{padding:0}textarea{height:auto;field-sizing:content}select{appearance:none}}
+</style>
+<header><small>GOLAÇO &nbsp; / &nbsp; 2.0.0-RC.1 &nbsp; / &nbsp; 9067e86</small>
+<h1>Full-match playtest</h1>
+<p>Play as one team from kick-off to the final whistle. Record only the minute and a few words during play. Fill in the rest at half-time and full-time.</p>
+<p>Keep this file open between matches. Save a copy after each game. Reopen the newest copy to continue. Entries stay in this page until you save.</p>
+<button onclick="saveReview()">Save review copy</button><button onclick="window.print()">Print</button></header>
+<section><h2>01 &nbsp; Four matches · about 40 minutes of play</h2>
+<p>Start on Normal, five minutes per half. Choose familiar opponents with contrasting kits. Keep teams, controlled side, venue, camera, graphics, weather and input consistent within each pair, except for the named change. Use Wide for FOOTBALL. Record exceptions.</p>
+<ol>
+<li><b>FOOTBALL · Day.</b> Play naturally. At half-time note what felt intuitive and where the game fought your input.</li>
+<li><b>FOOTBALL · Night.</b> Repeat the fixture. Compare both goalmouths, player separation and ball visibility. Try the same move down each wing.</li>
+<li><b>SOCCER · Walls On.</b> Play naturally, then use the boards deliberately. Check if either side can dominate by repeating one rebound.</li>
+<li><b>SOCCER · Walls Off.</b> Select Walls in the pause menu at the start. Repeat the passes near the boundaries. Restore your preferred setting afterwards.</li>
+</ol>
+<p><b>Second pass.</b> Give a new tester one uninterrupted game in each style without coaching. Reverse the order. Then repeat any weak sequence on the same setup, changing one variable at a time. Include a real phone, a desktop, a lower graphics preset and your usual controller where available. Check Central Park at night separately.</p></section>
+<section><h2>02 &nbsp; What to watch during each game</h2>
+<p><b>Before kick-off.</b> Check teams, kits, ends, score, player indicators, camera and input. Can you tell who you control without guessing?</p>
+<p><b>Opening 15 minutes.</b> Play to win. Notice the first moment you lose the ball unexpectedly. Was it a heavy touch, a wrong selection, a delayed action or a good challenge?</p>
+<p><b>15–45.</b> Receive with your back to goal, turn and release a winger. Look up before entering the box. Try a square pass, a cutback or a shot as space allows. On losing possession, switch defender and chase back. In SOCCER use a quick one-two and a short diagonal instead.</p>
+<p><b>Half-time.</b> Note score, biggest surprise and roughest moment. Check the second half starts with the correct score, direction, control and clock.</p>
+<p><b>45–75.</b> Repeat on the other flank. Contest a loose ball. Watch the next two strides after contact. Pause and resume once. In FOOTBALL make a substitution and check the name, marker, role and notification.</p>
+<p><b>75–90+.</b> Protect a lead or chase the game. Look for abandoned runners, excessive pressing and identical attacks. Compare responsiveness with kick-off. Observe the whistle and result, return to the menu and start another fixture to check for stale scores or overlays.</p>
+<p><b>Whenever they occur.</b> Watch the whole sequence through saves, celebrations, restarts and set pieces. Mark anything unseen as N/O. Cover rare events in a follow-up fixture or relevant practice mode.</p></section>
+<section><h2>03 &nbsp; Match records</h2>
+<p>Use <b>Pass</b> for convincing behaviour, <b>Concern</b> for noticeable friction, <b>Fail</b> for broken or reliably unfair behaviour and <b>N/O</b> for not observed. Give each concern or failure a minute and example.</p>
+<div id="cards"></div><button onclick="addMatch('FOOTBALL','Retest')">+ FOOTBALL retest</button><button onclick="addMatch('SOCCER','Retest')">+ SOCCER retest</button></section>
+<section><h2>04 &nbsp; Release decision</h2>
+<p><b>P0 · Blocker.</b> Crash, match stuck, incorrect result or unrecoverable control loss. Stop, preserve the evidence and investigate.</p>
+<p><b>P1 · Major.</b> Repeated wrong inputs, unfair goals, exploitable rebounds, broken marking or persistent stutter affecting play. Repeat the sequence three times and record how often it occurs.</p>
+<p><b>P2 · Polish.</b> Cosmetic clipping, abrupt animation or a distracting overlay that leaves play intact. Note the view and conditions.</p>
+<p><b>Suggested sign-off.</b> Finish all four baseline games and both independent games. Resolve every P0 and P1, retest affected sequences and finish another game in each affected style. Review every N/O before signing off. Assign remaining gaps and minor issues. Judge both styles separately.</p>
+<label>What needs fixing first, and what should we preserve?<textarea></textarea></label>
+<div class="grid"><label>FOOTBALL<select><option>Pending</option><option>Hold</option><option>Ready</option></select></label><label>SOCCER<select><option>Pending</option><option>Hold</option><option>Ready</option></select></label></div></section>
+<footer><button onclick="saveReview()">Save review copy</button> <span id="message">No automatic saving</span></footer>
+<script>
+const shared=[
+['First touch and turning','Does the first touch follow the intended exit? Can you turn under pressure without skating or losing an input?'],
+['Contact and recovery','Do clean and late tackles differ? Can the balanced player reach the loose ball first without either player sticking?'],
+['Control and switching','Does the intended player receive the pass or switch? Does one press cause one action?'],
+['Keeper and rebounds','Do catches, parries and distribution fit the danger? Does the nearest player attack the second ball?'],
+['Ball and camera','Can you track the ball among feet and see the next option before passing? Check both ends.'],
+['Movement and shadows','Are boots planted on turns? Do shadows follow the feet and soften on jumps?'],
+['Goal sequence','Does the net react at impact? Do score, reactions, celebration and restart agree?'],
+['Flow and performance','Compare kick-off with late play, crowds and transitions. Note stutters, audio glitches or controls obscured by overlays.'],
+['Match completion','Check half-time, changing ends, pause, final result, menu and a clean next kick-off.']];
+const football=[
+['Support and finishing','Do near and far runs begin early? Does a late runner stay free for a cutback? Does the AI sometimes shoot when the lane is open?'],
+['Defensive cover','Does a full-back engage while a team-mate covers? Can defenders intercept without knowing the pass in advance?'],
+['Aerial duels','Do take-off, headed contact, ball direction and landing line up?'],
+['Dead balls','Check throw-ins, corners, goal kicks, offside and fouls for correct decisions and playable restarts. Log unseen types.'],
+['Free kicks and penalties','Check curl, power, keeper response and the taker’s reaction to a save. Note which were seen.'],
+['Substitutions','Check the replacement, positioning, player indicator and smooth notification entry and exit.']];
+const soccer=[
+['Support in tight spaces','Can you play a one-two without team-mates bunching or blocking the return?'],
+['Transitions','Does a player cover when colleagues press? Can either side recover after a turnover?'],
+['Boundaries','Walls on — check bounce direction, speed and trapping. Walls off — expect a change of possession at the side and keeper recovery beyond the end line for a miss.'],
+['Short celebrations','After a goal, do team-mates join naturally for about five seconds and return cleanly to play?'],
+['Small-pitch readability','Check marker overlap, foot shadows, ball visibility near the boards and quick changes of direction.']];
+function addMatch(style,condition){
+const item=document.createElement('article');
+item.innerHTML='<details><summary>'+ (document.querySelectorAll('article').length+1)+' · '+style+' · '+condition+'</summary><div class="grid">'+['Tester and date','Device, browser and input','Teams and controlled side','Ground, time and weather','Camera, graphics and markers','Level, half length and walls','Half-time / full-time score','Build tested'].map(x=>'<label>'+x+'<input></label>').join('')+'</div><label>Half-time notes<textarea></textarea></label>'+
+[...shared,...(style==='FOOTBALL'?football:soccer)].map(([x,y])=>'<label class="rating"><span><b>'+x+'</b>'+y+'</span><select><option>N/O</option><option>Pass</option><option>Concern</option><option>Fail</option></select></label>').join('')+
+'<output></output><label>Incidents · one per line<textarea placeholder="Minute | priority | input and situation | expected | actual | repeats | clip"></textarea></label><label>Unseen events to revisit<textarea></textarea></label><label>Would you play another match? Why? What felt best and what broke the illusion?<textarea></textarea></label></details>';
+document.querySelector('#cards').append(item);update(item)}
+function update(item){
+const values=Array.from(item.querySelectorAll('select'),s=>s.value);
+item.querySelector('output').textContent=['Pass','Concern','Fail','N/O'].map(v=>v+' '+values.filter(x=>x===v).length).join('  ·  ')}
+if(!document.querySelector('article'))for(const [s,c] of [['FOOTBALL','Day'],['FOOTBALL','Night'],['SOCCER','Walls On'],['SOCCER','Walls Off']])addMatch(s,c);
+document.addEventListener('input',e=>{const a=e.target.closest('article');if(a)update(a);document.querySelector('#message').textContent='Unsaved changes'});
+function snapshot(){
+const root=document.documentElement.cloneNode(true);
+const fields=document.querySelectorAll('input,textarea,select');
+root.querySelectorAll('input,textarea,select').forEach((f,i)=>{
+const v=fields[i].value;
+if(f.tagName==='INPUT')f.setAttribute('value',v);
+else if(f.tagName==='TEXTAREA')f.textContent=v;
+else for(const option of f.options)option.toggleAttribute('selected',option.value===v)});
+root.querySelector('#message').textContent='Saved copy · save again after edits';
+return '<!doctype html>'+root.outerHTML}
+function saveReview(){
+const a=document.createElement('a');
+a.href=URL.createObjectURL(new Blob([snapshot()],{type:'text/html;charset=utf-8'}));
+a.download='Golaco-V2-Review-'+new Date().toISOString().slice(0,19).replaceAll(':','-')+'.html';
+a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+document.querySelector('#message').textContent='Check Downloads for your copy'}
+let closed=[];
+window.onbeforeprint=()=>{closed=[...document.querySelectorAll('details:not([open])')];closed.forEach(d=>d.open=true)};
+window.onafterprint=()=>closed.forEach(d=>d.open=false);
+</script></html>
