@@ -164,16 +164,11 @@ html, body, #app { margin: 0; height: 100%; overflow: hidden; background: #04110
 .hud-sub-home { left: 8px; border-left: 5px solid var(--sub-strip); }
 .hud-sub-away { right: 8px; border-right: 5px solid var(--sub-strip); }
 .hud-sub[hidden] { display: none; }
-/* Reveal the leading kit stripe first, leaving a 12px centre gap even on phones.
-   Clip the trailing edge so names and portraits never stretch. */
+/* Reveal from each card's own centre without moving or scaling its contents.
+   The HUD removes --sub-closed when fully open, releasing the clip and shadow. */
 @media (prefers-reduced-motion: no-preference) {
-  .hud-sub-home {
-    transform: translateX(calc((50vw - 14px) * var(--sub-closed, 0)));
-    clip-path: inset(-32px calc(100% * var(--sub-closed, 0)) -32px -32px);
-  }
-  .hud-sub-away {
-    transform: translateX(calc((14px - 50vw) * var(--sub-closed, 0)));
-    clip-path: inset(-32px -32px -32px calc(100% * var(--sub-closed, 0)));
+  .hud-sub {
+    clip-path: inset(0 calc(50% * var(--sub-closed)));
   }
 }
 .hud-sub-row {
