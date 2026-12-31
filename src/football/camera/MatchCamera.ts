@@ -3,6 +3,7 @@ import { lerp } from "../../core/math";
 import type { Ball } from "../ball/Ball";
 import type { Player } from "../players/Player";
 import { FootballState } from "../FootballState";
+import { isRestartState } from "../Restarts";
 import { predictLanding } from "../ball/StuckBall";
 import { DEFAULT_CAMERA_ZOOM, PITCH_LENGTH, PITCH_WIDTH } from "../constants";
 
@@ -231,6 +232,7 @@ export class MatchCamera {
   viewZoom = DEFAULT_CAMERA_ZOOM;
   private look = new THREE.Vector3();
   private ballRay = new THREE.Vector3();
+  private groundRay = new THREE.Vector3();
   private inverseView = new THREE.Quaternion();
   private pos = new THREE.Vector3(0, VIEW.WIDE.y / DEFAULT_CAMERA_ZOOM, VIEW.WIDE.z / DEFAULT_CAMERA_ZOOM);
   // Tracking runs independently of the pose shown during a view change.
@@ -368,8 +370,14 @@ export class MatchCamera {
     } else {
       this.track(dt, ball, focus, state, extras);
     }
-    if (!taker && supportsViewZoom(this.viewMode) &&
-        (state === FootballState.PLAYING || state === FootballState.AUTOPLAY || state === FootballState.GOAL_KICK)) {
+    const playing = state === FootballState.PLAYING || state === FootballState.AUTOPLAY;
+    const tightWide = this.viewMode === "WIDE" && this.viewZoom > DEFAULT_CAMERA_ZOOM &&
+      this.trackMode !== "PLAYER" && !taker && (playing || isRestartState(state));
+    if (tightWide) {
+      // Pan with the play on the grass. Chasing the apex of a clearance
+      // along the pitch can push the entire aerial contest off the bottom.
+      this.keepBallInFrame(ball, Math.min(ball.y, 1));
+    } else if (!taker && supportsViewZoom(this.viewMode) && (playing || state === FootballState.GOAL_KICK)) {
       this.keepBallInFrame(ball);
     }
     this.seedView = false;
@@ -387,15 +395,44 @@ export class MatchCamera {
     } else {
       this.camera.fov = lerp(this.current.fov, targetFov, 1 - Math.exp(-3 * dt));
     }
+    if (tightWide) this.frameWideAction(ball);
     this.camera.updateProjectionMatrix();
     this.capture(this.current, this.camera);
   }
 
+  /** Check the blended lens, including the return from a set piece.
+   * In camera space the ball and the grass below it each allow a range
+   * of camera offsets. Use the smallest correction that satisfies both.
+   * Only pull back if the span cannot fit at the current depth. */
+  private frameWideAction(ball: Ball): void {
+    const c = this.camera;
+    const inv = this.inverseView.copy(c.quaternion).invert();
+    const high = this.ballRay.set(ball.x, ball.y, ball.z).sub(c.position).applyQuaternion(inv);
+    const low = this.groundRay.set(ball.x, 0, ball.z).sub(c.position).applyQuaternion(inv);
+    const tan = Math.tan(THREE.MathUtils.degToRad(c.fov) / 2);
+    const top = .74 * tan, bottom = .51 * tan;
+    // At high zoom on a phone, a percentage margin can be less than a
+    // single stride. Reserve space for the next touch on either side so
+    // a deflection doesn't flip the camera lead in one frame.
+    const halfWidth = Math.max(.01, -low.z * tan * c.aspect);
+    const side = tan * c.aspect * THREE.MathUtils.clamp(1 - 3.6 / halfWidth, .32, .74);
+    // A blend from another view can tilt the screen axes relative to the pitch.
+    const minX = Math.max(high.x + side * high.z, low.x + side * low.z);
+    const maxX = Math.min(high.x - side * high.z, low.x - side * low.z);
+    const minY = Math.max(high.y + top * high.z, low.y + top * low.z);
+    const maxY = Math.min(high.y - bottom * high.z, low.y - bottom * low.z);
+    const back = Math.max(0, (minY - maxY) / (top + bottom), (minX - maxX) / (2 * side));
+    const dy = THREE.MathUtils.clamp(0, minY - top * back, maxY + bottom * back);
+    const dx = THREE.MathUtils.clamp(0, minX - side * back, maxX + side * back);
+    // Leave the tracking target and user zoom untouched as the ball drops.
+    if (dx || dy || back) c.position.add(high.set(dx, dy, back).applyQuaternion(c.quaternion));
+  }
+
   /** Move the rig parallel to the grass only when the real ball crosses a safe
    * screen edge. Reserve extra room at the bottom for the radar and controls. */
-  private keepBallInFrame(ball: Ball): void {
+  private keepBallInFrame(ball: Ball, height = ball.y): void {
     const camera = this.camera;
-    const ray = this.ballRay.set(ball.x,ball.y,ball.z).sub(camera.position)
+    const ray = this.ballRay.set(ball.x,height,ball.z).sub(camera.position)
       .applyQuaternion(this.inverseView.copy(camera.quaternion).invert());
     const tan = Math.tan(THREE.MathUtils.degToRad(Math.min(camera.fov,VIEW[this.viewMode].fov)) / 2);
     const depth = Math.max(.01,-ray.z);
@@ -405,8 +442,8 @@ export class MatchCamera {
     if (safeX === x && safeY === y) return;
     // Intersect the safe edge ray with the horizontal plane through the ball.
     ray.set(safeX*tan*camera.aspect,safeY*tan,-1).applyQuaternion(camera.quaternion);
-    if (ray.y >= -.05 || ball.y >= camera.position.y) return;
-    const distance = (ball.y-camera.position.y)/ray.y;
+    if (ray.y >= -.05 || height >= camera.position.y) return;
+    const distance = (height-camera.position.y)/ray.y;
     const dx = ball.x-camera.position.x-ray.x*distance;
     const dz = ball.z-camera.position.z-ray.z*distance;
     this.pos.x += dx;

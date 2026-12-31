@@ -309,3 +309,110 @@ it.each([30,60,120])("keeps a diagonal switch visible without running past its l
     }
   }
 });
+
+describe("zoomed Wide coverage",()=>{
+  function screen(rig:MatchCamera, x:number, y:number, z:number){
+    rig.camera.updateMatrixWorld();
+    return new Vector3(x,y,z).project(rig.camera);
+  }
+
+  it.each([16/9,9/16])("keeps a high clearance and the contest below it visible at aspect %f",aspect=>{
+    const rig=new MatchCamera(aspect);
+    rig.setCameraZoom(1.85);
+    const ball={x:-25,y:.11,z:24,vx:0,vy:0,vz:0} as Ball;
+    for(let i=0;i<180;i++) rig.update(1/60,ball,null,FootballState.PLAYING);
+    const start=rig.camera.position.clone();
+    let peak=0,feet=0,step=0;
+    for(let i=1;i<=180;i++){
+      const t=i/60;
+      Object.assign(ball,{x:-25+16*t,z:24-16*t,y:.11+7*t*(3-t),vy:7*(3-2*t),vx:16,vz:-16});
+      rig.update(1/60,ball,null,FootballState.PLAYING);
+      const b=screen(rig,ball.x,ball.y,ball.z);
+      const p=screen(rig,ball.x,0,ball.z);
+      peak=Math.max(peak,Math.abs(b.x),b.y);
+      feet=Math.max(feet,Math.abs(p.x),-p.y);
+      step=Math.max(step,start.distanceTo(rig.camera.position));
+      start.copy(rig.camera.position);
+    }
+    expect.soft(peak).toBeLessThan(.85);
+    expect.soft(feet).toBeLessThan(.8);
+    expect.soft(step).toBeLessThan(1.5);
+    expect(rig.getCameraZoom()).toBe(1.85);
+  });
+
+  it.each([FootballState.THROW_IN,FootballState.CORNER])("covers the restart after the ball is repositioned for %s",state=>{
+    const rig=new MatchCamera(9/16);
+    rig.setCameraZoom(1.85);
+    const ball={x:29,y:.11,z:5,vx:0,vy:0,vz:0} as Ball;
+    for(let i=0;i<180;i++) rig.update(1/60,ball,null,FootballState.PLAYING);
+    ball.x=state===FootballState.CORNER?52:36;
+    ball.z=34;
+    for(let i=0;i<60;i++){
+      rig.update(1/60,ball,null,state);
+      const b=screen(rig,ball.x,ball.y,ball.z);
+      expect(Math.abs(b.x)).toBeLessThan(.8);
+      expect(b.y).toBeGreaterThan(-.56);
+    }
+  });
+
+  it("keeps a fast pass visible throughout a zoomed Wide camera blend",()=>{
+    const rig=new MatchCamera(9/16);
+    rig.setCameraZoom(1.85);
+    const ball={x:0,y:.11,z:0,vx:0,vy:0,vz:0} as Ball;
+    rig.setViewMode("MEDIUM");
+    for(let i=0;i<150;i++) rig.update(1/60,ball,null,FootballState.PLAYING);
+    rig.setViewMode("WIDE");
+    ball.vx=34;
+    for(let i=0;i<60;i++){
+      rig.snapshot();
+      ball.x+=ball.vx/60;
+      rig.update(1/60,ball,null,FootballState.PLAYING);
+      rig.pose(.5);
+      const b=screen(rig,ball.x-ball.vx/120,ball.y,ball.z);
+      expect(Math.abs(b.x)).toBeLessThan(.81);
+    }
+  });
+});
+
+it.each([30,60,120])("keeps the next touch visible on a fast reversal in portrait at %i Hz",hz=>{
+  const rig=new MatchCamera(9/16);
+  rig.setCameraZoom(1.85);
+  const ball={x:-16,y:.11,z:25,vx:0,vy:0,vz:0} as Ball;
+  const focus={x:-18,z:15,hasBall:false} as Player;
+  for(let i=0;i<2*hz;i++) rig.update(1/hz,ball,focus,FootballState.PLAYING);
+  let edge=0;
+  for(const vx of [30,-30]){
+    ball.vx=vx;
+    for(let i=0;i<hz;i++){
+      ball.x+=vx/hz;
+      rig.update(1/hz,ball,focus,FootballState.PLAYING);
+      rig.camera.updateMatrixWorld();
+      const next=new Vector3(ball.x+vx*.1,1,ball.z).project(rig.camera);
+      edge=Math.max(edge,Math.abs(next.x));
+    }
+  }
+  expect(edge).toBeLessThan(.96);
+});
+
+it.each([1.15,1.5,1.85])("covers a near-side cross and returns to the selected Wide zoom of %f",zoom=>{
+  const rig=new MatchCamera(16/9);
+  rig.setCameraZoom(zoom);
+  rig.trackMode="BALL";
+  const ball={x:44,y:.11,z:33,vx:0,vy:0,vz:0} as Ball;
+  for(let i=0;i<180;i++) rig.update(1/60,ball,null,FootballState.AUTOPLAY);
+  for(let i=1;i<=120;i++){
+    const t=i/60;
+    Object.assign(ball,{z:33-22*t,y:.11+7.7*t*(2-t),vy:15.4*(1-t),vz:-22});
+    rig.update(1/60,ball,null,FootballState.AUTOPLAY,{landing:{x:44,z:-11}});
+    rig.camera.updateMatrixWorld();
+    for(const y of [0,ball.y]){
+      const point=new Vector3(ball.x,y,ball.z).project(rig.camera);
+      expect(point.y).toBeGreaterThan(-.52);
+      expect(point.y).toBeLessThan(.75);
+    }
+  }
+  Object.assign(ball,{x:0,z:0,vy:0,vz:0});
+  for(let i=0;i<360;i++) rig.update(1/60,ball,null,FootballState.AUTOPLAY);
+  expect(rig.camera.position.y).toBeCloseTo(34/zoom,2);
+  expect(rig.camera.position.z).toBeCloseTo(52/zoom,2);
+});
