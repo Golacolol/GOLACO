@@ -164,11 +164,20 @@ html, body, #app { margin: 0; height: 100%; overflow: hidden; background: #04110
 .hud-sub-home { left: 8px; border-left: 5px solid var(--sub-strip); }
 .hud-sub-away { right: 8px; border-right: 5px solid var(--sub-strip); }
 .hud-sub[hidden] { display: none; }
-/* Reveal from each card's own centre without moving or scaling its contents.
-   The HUD removes --sub-closed when fully open, releasing the clip and shadow. */
+/* Fade the two side edges towards the panel's own centre. The HUD clears
+   --sub-closed at full width, removing the mask and restoring the shadow. */
 @media (prefers-reduced-motion: no-preference) {
   .hud-sub {
-    clip-path: inset(0 calc(50% * var(--sub-closed)));
+    --sub-edge: calc(50% * var(--sub-closed));
+    --sub-solid: min(50%, calc(60% * var(--sub-closed)));
+    --sub-mask: linear-gradient(to right,
+      transparent var(--sub-edge), #000 var(--sub-solid),
+      #000 calc(100% - var(--sub-solid)), transparent calc(100% - var(--sub-edge)));
+    -webkit-mask-image: var(--sub-mask);
+    mask-image: var(--sub-mask);
+  }
+  @supports not ((mask-image: linear-gradient(to right, transparent, black)) or (-webkit-mask-image: linear-gradient(to right, transparent, black))) {
+    .hud-sub { clip-path: inset(0 var(--sub-edge) 0 var(--sub-edge)); }
   }
 }
 .hud-sub-row {
@@ -6457,7 +6466,6 @@ table .portrait { width: 36px; height: 36px; margin: 0; }
 .touch-football button.pressed[data-action] { background: #85f2cc; color: #071e29; transform: scale(.94); }
 @media (orientation: portrait) {
   .touch-football { --lift: max(94px, calc(env(safe-area-inset-bottom) + 80px)); }
-  .touch-tools { top: auto; bottom: calc(var(--lift) + 3 * var(--key) + 38px); }
 }
 
 /* Reserve the same fixture slot across changes of opponent and countdown. */
@@ -6623,15 +6631,6 @@ table .portrait { width: 36px; height: 36px; margin: 0; }
 .touch-tools button.dimmed,
 .touch-football .touch-fullscreen.dimmed { opacity: .08; }
 .touch-football .touch-fullscreen.dimmed:focus-visible { opacity: 1; }
-@media (orientation: portrait) {
-  .touch-tools button[data-action="pause"] {
-    position: fixed;
-    top: max(8px, env(safe-area-inset-top));
-    right: max(10px, env(safe-area-inset-right));
-    width: 44px;
-  }
-  .touch-tools button[data-action="view"] { grid-column: 2; }
-}
 /* Swap screen edges without reversing text, stick input or pointer coordinates. */
 .touch-football.mirrored .touch-pad,
 .touch-football.mirrored .touch-fullscreen:not([hidden]),
@@ -6648,12 +6647,21 @@ table .portrait { width: 36px; height: 36px; margin: 0; }
 }
 .touch-football.mirrored .touch-tools button[data-action="pause"] { grid-area: 1 / 1; }
 .touch-football.mirrored .touch-tools button[data-action="view"] { grid-area: 1 / 2; }
-@media (orientation: portrait) {
-  .touch-football.mirrored .touch-tools button[data-action="pause"] {
-    right: auto;
-    left: max(10px, env(safe-area-inset-left));
+/* Keep View with Pause at the top. Stack only when two 44px targets
+   would reach the centred 192px scoreboard. */
+@media (orientation: portrait), (max-width: 420px) {
+  .touch-tools { right: max(10px, env(safe-area-inset-right)); }
+  .touch-football.mirrored .touch-tools { left: max(10px, env(safe-area-inset-left)); }
+}
+@media (max-width: 420px) {
+  .touch-tools { grid-template-columns: 44px; gap: 5px; }
+  .touch-tools button[data-action="pause"] { grid-area: 1 / 1; }
+  .touch-football .touch-tools button[data-action="view"],
+  .touch-football.mirrored .touch-tools button[data-action="view"] { grid-area: 2 / 1; }
+  /* Reserve both rows even when View temporarily disappears. */
+  .hud .hud-sub {
+    top: calc(max(8px, env(safe-area-inset-top)) + 100px);
   }
-  .touch-football.mirrored .touch-tools button[data-action="view"] { grid-column: 1; }
 }
 .menu-hero .title-line[role="button"] { cursor: pointer; touch-action: manipulation; }
 .menu-hero h1 .fullscreen-hint { position: fixed; z-index: 50; }
