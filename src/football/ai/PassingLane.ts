@@ -1,7 +1,7 @@
 import { clamp, dist2 } from "../../core/math";
 import type { Player } from "../players/Player";
 
-export function passingLaneQuality(from: Player, toX: number, toZ: number, opponents: Player[], horizon=0): number {
+export function passingLaneQuality(from: Pick<Player,"x"|"z">, toX: number, toZ: number, opponents: Player[], horizon=0): number {
   let min = 1;
   const dx = toX - from.x;
   const dz = toZ - from.z;

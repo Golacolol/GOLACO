@@ -1929,7 +1929,7 @@ export class Match {
     const homeAI = updateTeamAI(this.allPlayers(), "home", this.ball, homePoss, dt, homeSkip, {
       tuning: this.tuningForSide("home"),
       grip: this.env.playerGripMultiplier,
-      kickOff: aiKickOff, looseAge:this.looseAge, activeDelivery, incomingShot: this.incomingShot, windZ: this.env.windZ,
+      kickOff: aiKickOff, possessionTime:this.possessionTime, looseAge:this.looseAge, activeDelivery, incomingShot: this.incomingShot, windZ: this.env.windZ,
       receiverId: !this.incomingShot ? this.passTargetId : null,
       fromZ:this.longPassLanding?.fromZ,
       offsideAtRelease: this.offsidePassIds,
@@ -1951,7 +1951,7 @@ export class Match {
     const awayAI = updateTeamAI(this.allPlayers(), "away", this.ball, homePoss, dt, awaySkip, {
       tuning: this.tuningForSide("away"),
       grip: this.env.playerGripMultiplier,
-      kickOff: aiKickOff, looseAge:this.looseAge, activeDelivery, incomingShot: this.incomingShot, windZ: this.env.windZ,
+      kickOff: aiKickOff, possessionTime:this.possessionTime, looseAge:this.looseAge, activeDelivery, incomingShot: this.incomingShot, windZ: this.env.windZ,
       receiverId: !this.incomingShot ? this.passTargetId : null,
       fromZ:this.longPassLanding?.fromZ,
       offsideAtRelease: this.offsidePassIds,

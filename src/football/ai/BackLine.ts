@@ -141,3 +141,70 @@ export function fullBackCover(p:Player, ball:Ball, backs:Player[], attackers:Pla
   }
   return {x:dir*goalSide,z:side*width,weight:danger*(.78+.22*readiness(p))};
 }
+
+/** On a direct break, choose the player who can meet the next stride.
+ * A nearby pursuer behind the carrier can be the furthest from that lane. */
+export function stopBreak(us:Player[], carrier:Player, dir:number, skip:ReadonlySet<string>,
+  previous:string|null|undefined, auto:boolean) {
+  const depth=carrier.x*dir, width=Math.abs(carrier.z);
+  if (depth<26 || width>21) return;
+  const driving=carrier.vx*dir>2.2 || (width>6 && carrier.vz*Math.sign(carrier.z)<-2.4 && carrier.vx*dir>-.5);
+  if (!driving && !(depth>36 && width<10 && carrier.vx*dir>-.8)) return;
+  // With manual pressing, only intervene in the last stretch of an exposed break.
+  if (!auto && (depth<33 || width>17)) return;
+  const lead=driving ? .32 : .12;
+  const x=dir*Math.min(HALF_LENGTH-.8,depth+lead*carrier.vx*dir+1.05);
+  const z=carrier.z+lead*carrier.vz-clamp(carrier.z*.065,-.85,.85);
+  let best=10, player:Player|undefined;
+  for (const p of us) {
+    if (p.isGK || !available(p) || p.getUpTimer) continue;
+    const gap=(p.x-carrier.x)*dir;
+    const distance=p.distTo(carrier.x,carrier.z);
+    const engaged=distance<2.35 && gap>-.55;
+    if (skip.has(p.id)) {
+      if (engaged || (gap>=0 && p.distTo(x,z)<2.5)) return;
+      continue;
+    }
+    if (gap<-.7 || distance>12 || (!engaged && !/CB|DM|CM|^[LR]W?B$/.test(p.slot))) continue;
+    const cost=Math.hypot(x-p.x-.22*p.vx,z-p.z-.22*p.vz)
+      -readiness(p)-(p.id===previous ? 1.25 : 0)-(engaged ? 5 : 0);
+    if (cost<best) {best=cost;player=p;}
+  }
+  if (!player) return;
+  // Shorten the lead as contact approaches so the defender can actually tackle.
+  const reach=clamp((player.distTo(carrier.x,carrier.z)-1)/3,.15,1);
+  return {player,x:carrier.x+(x-carrier.x)*reach,z:carrier.z+(z-carrier.z)*reach};
+}
+
+/** A spare full-back can inherit an exposed central forward even if stationary. */
+export function coverBreak(marks:Map<Player,Player>, free:Player[], opponents:Player[],
+  carrier:Player, line:number, dir:number) {
+  const limit=Math.max(line*dir,carrier.x*dir)+.4;
+  let best=16, back:Player|undefined, runner:Player|undefined;
+  const taken=new Set(marks.values());
+  for (const q of opponents) {
+    if (q===carrier || q.isGK || !available(q) || taken.has(q) || Math.abs(q.z)>13 ||
+        q.x*dir>limit || q.x*dir<Math.max(24,carrier.x*dir-6)) continue;
+    for (const p of free) {
+      if (!/^[LR]W?B$/.test(p.slot) || marks.has(p) || !available(p) || p.getUpTimer) continue;
+      const cost=p.distTo(q.x+.35*q.vx+dir,q.z+.35*q.vz)+.4*Math.abs(q.z)
+        +.5*(carrier.x-q.x)*dir-(p.trackedRunnerId===q.id ? 2 : 0);
+      if (cost<best) {best=cost;back=p;runner=q;}
+    }
+  }
+  if (back && runner) marks.set(back,runner);
+  // If the first defender steps out with nobody behind, one free back
+  // narrows into the route to goal. Leave the other side in shape.
+  const x=dir*Math.min(HALF_LENGTH-2,carrier.x*dir+4);
+  const z=clamp((carrier.z+.3*carrier.vz)*.45,-6,6);
+  let cover:Player|undefined, gap=17;
+  for (const p of free) {
+    if (p.isGK || !available(p) || p.getUpTimer) continue;
+    const distance=p.distTo(x,z);
+    if (distance<3.5) return;
+    if (marks.has(p) || !/^[LR]W?B$/.test(p.slot) || distance>=gap) continue;
+    gap=distance;
+    cover=p;
+  }
+  if (cover) return {player:cover,x,z};
+}

@@ -3,8 +3,8 @@ import { coverArrival, coverLane } from "./GoalCover";
 import { farSideOffer } from "./SwitchPlay";
 import { midfieldPocket } from "./Midfield";
 import { buildUpShape, openBody } from "./BuildUp";
-import { fullBackCover, organiseLine } from "./BackLine";
-import { boxOutlet, holdBoxSupport, boxApproach, centralSupport, secondWave } from "./BoxMovement";
+import { coverBreak, fullBackCover, organiseLine, stopBreak } from "./BackLine";
+import { reboundOutlet, boxOutlet, holdBoxSupport, boxApproach, centralSupport, secondWave } from "./BoxMovement";
 import { pressingArc, recoveryLane, regainOutletRun, transitionRead, turnoverPress } from "./Transition";
 import { readDummy } from "../players/SkillMove";
 import { watchBall } from "../players/DefensiveFootwork";
@@ -56,7 +56,7 @@ import type { GameplayTuning } from "../gameplay/GameplayTuning";
 import type { SetPieceContext } from "./SetPieceAI";
 import { boxMovement, deliveryMovement, throwMovement, setPieceTarget } from "./SetPieceAI";
 import { pitchClamp } from "../pitch/PitchZones";
-import { HALF_LENGTH, PITCH_LENGTH } from "../constants";
+import { HALF_LENGTH, PENALTY_AREA_LENGTH, PENALTY_AREA_WIDTH, PITCH_LENGTH } from "../constants";
 
 export interface TeamAIResult {
   pressingId: string | null;
@@ -99,6 +99,7 @@ export function updateTeamAI(
     /** Team play-style (route one vs possession). */
     playStyle?: PlayStyleProfile;
     looseAge?: number;
+    possessionTime?: number;
     activeDelivery?: boolean;
     /** Flank at release, independent of the intended landing point. */
     fromZ?:number;
@@ -261,9 +262,12 @@ export function updateTeamAI(
     z: chaseZ+lead*(attacker?.vz??0),
   } : null);
   if (challenge) closers = [challenge];
+  const emergency=openDefence && liveCarrier && !rebound && !forced.length
+    ? stopBreak(us,liveCarrier,towardsGoal,skipIds,extras?.previousPressingId,autoClosers) : undefined;
+  if (emergency) closers=[emergency.player];
   // When a dribbler beats the first challenge, a different defender
   // drops inside the next stride while the beaten player turns to recover.
-  const beaten=danger && liveCarrier && !rebound && us.find(q=>q.pressPose?.recovering &&
+  const beaten=!emergency && danger && liveCarrier && !rebound && us.find(q=>q.pressPose?.recovering &&
     (q.x-liveCarrier.x)*attackSign>0 &&
     q.pressPose.opponent===liveCarrier.id && !q.sentOff && q.distTo(ball.x,ball.z)<5);
   const lane=keeper && (shot || rebound) ? coverLane(keeper,ball,!!shot,recovery?.z??ball.z) :
@@ -295,6 +299,12 @@ export function updateTeamAI(
   let second: {player:Player;x:number;z:number} | undefined;
   let farSpill: {player:Player;x:number;z:number} | undefined;
   let deliveryMark:Player|undefined;
+  // Use the projected pickup until the first touch, then the actual carrier
+  // during the same short window in which Match reassesses a rebound shot.
+  const collector=ball.reboundOwnerId && possessingSide===side && (extras?.possessionTime??Infinity)<.8
+    ? us.find(q=>q.hasBall && q.id===ball.reboundOwnerId) : undefined;
+  const spill=recovery?.box && ball.parriedBy && ball.lastTouchSide!==side ? recovery :
+    collector ? {player:collector,x:collector.x,z:collector.z} : undefined;
   // Follow a drive towards the likely spill outside the saving glove.
   // A central drive leaves both sides possible. Never read the save RNG.
   if (extras?.incomingShot && looseBall && !extras.setPiece && ball.lastTouchSide===side &&
@@ -363,6 +373,12 @@ export function updateTeamAI(
         }
       }
     }
+  } else if (spill && !extras?.setPiece && !extras?.keeperHold && !extras?.kickOff &&
+      spill.x*attackSign>=HALF_LENGTH-PENALTY_AREA_LENGTH && Math.abs(spill.z)>4 && Math.abs(spill.z)<=PENALTY_AREA_WIDTH/2) {
+    const options=us.filter(q=>q!==spill.player && canCover(q) && !q.kickTimer && !q.ballControlLockout &&
+      !extras?.offsideAtRelease?.has(q.id) && q.distTo(spill.x,spill.z)<=12 &&
+      (collector || looseBallRead(q,ball,extras?.looseAge??Infinity).delay<=.05));
+    second=reboundOutlet(spill,options,us,them);
   } else if (recovery && (recovery.box || ball.parriedBy || ball.y>.75 || Math.abs(ball.vy)>1.8 ||
       (ball.bounceAge<.35 && Math.hypot(ball.vx,ball.vz)>3))) {
     // Keep a runner inside a wide spill for a cutback, leaving
@@ -459,8 +475,9 @@ export function updateTeamAI(
     const freeMarkers=us.filter(p=>!skipIds.has(p.id) && !closerIds.has(p.id) && p!==goalCover && p!==marker);
     if (serviceZ!==undefined) markBoxRunners(marks,freeMarkers,them,ball,liveLine,serviceZ,flight);
     pickUpRuns(marks,freeMarkers,them,liveLine,ball,flight);
+    if (emergency && liveCarrier) spareCover=coverBreak(marks,freeMarkers,them,liveCarrier,liveLine,towardsGoal);
     if(serviceZ!==undefined && !flight && primaryPursuer)
-      spareCover=boxCover(freeMarkers,marks,ball,primaryPursuer);
+      spareCover=boxCover(freeMarkers,marks,ball,primaryPursuer) ?? spareCover;
   }
   for (const p of us) {
     const id=extras?.setPiece?.marks?.get(p.id)?.runnerId;
@@ -491,7 +508,8 @@ export function updateTeamAI(
   const intended=openPlay && inFlightAttack && !extras?.incomingShot && extras?.receiverId
     ? us.find(q=>q.id===extras.receiverId && !q.isGK && !q.sentOff &&
       (q.x*attackSign>21 || (advancingPass && q.x*attackSign>17 && q.vx*attackSign>2))) : undefined;
-  const forwardOption=(q:Player)=>q!==onBall && q!==intended && canCover(q) &&
+  const reservedOutlet=collector ? second?.player : undefined;
+  const forwardOption=(q:Player)=>q!==reservedOutlet && q!==onBall && q!==intended && canCover(q) &&
     q.energy.value>.22 && !q.giveAndGoTimer &&
     ["CF","W","WM","AM"].includes(classifyFootballRole(q));
   const arriving=intended && (advancingPass || ball.x*attackSign>14) ? us.filter(q=>forwardOption(q) &&
@@ -519,7 +537,7 @@ export function updateTeamAI(
   const opposite=inside ? runners.find(q=>q!==leadingRunner && (q.z-onBall.z)*shoulder<=0) : undefined;
   const nearLane=(p:Player)=>p.distTo(39*attackSign,-5*shoulder);
   const eight=inside && ball.x*attackSign>24-10*surge && (!opposite || ball.x*attackSign>29-11*surge)
-    ? us.filter(q=>q!==onBall && canCover(q) && !q.giveAndGoTimer && q.energy.value>.3 &&
+    ? us.filter(q=>q!==reservedOutlet && q!==onBall && canCover(q) && !q.giveAndGoTimer && q.energy.value>.3 &&
         q.x*attackSign>17-7*surge && classifyFootballRole(q)==="CM")
       .sort((a,b)=>nearLane(a)-nearLane(b))[0] : undefined;
   const supportRunner=ball.x*attackSign<=17-4*surge ? undefined : eight && (!opposite || nearLane(eight)+4<nearLane(opposite)) ? eight : opposite;
@@ -527,7 +545,7 @@ export function updateTeamAI(
   const nearRunner=wideAttack ? runners.find(q=>classifyFootballRole(q)==="CF") ??
     runners.find(q=>q.z*ball.z>=0) ?? runners[0] : undefined;
   const farRunner=wideAttack ? runners.find(q=>q!==nearRunner && (q.z || q.anchorZ)*ball.z<0) ?? runners.find(q=>q!==nearRunner) : undefined;
-  const trailer = wideAttack ? us.filter(p => p !== onBall && p!==nearRunner && p!==farRunner && canCover(p) && !p.giveAndGoTimer &&
+  const trailer = wideAttack ? us.filter(p => p !== reservedOutlet && p !== onBall && p!==nearRunner && p!==farRunner && canCover(p) && !p.giveAndGoTimer &&
     ["CM","AM"].includes(classifyFootballRole(p)) && p.energy.value > .22)
     .sort((a,b) => a.distTo(38*attackSign,0)-b.distTo(38*attackSign,0) ||
       b.attrs.vision-a.attrs.vision)[0] : undefined;
@@ -552,7 +570,7 @@ export function updateTeamAI(
     Math.abs(trailer.z)<7 && passingLaneQuality(onBall,trailer.x,trailer.z,them,.45)>.55 &&
     !them.some(q=>!q.sentOff && q.distTo(trailer.x,trailer.z)<2);
   let wave=openPlay && onBall && onBall.x*attackSign>=HALF_LENGTH-16.5 && !inFlightAttack
-    ? secondWave(onBall,us.filter(q=>q!==onBall && canCover(q) && q!==leadingRunner && q!==nearRunner && q!==farRunner &&
+    ? secondWave(onBall,us.filter(q=>q!==reservedOutlet && q!==onBall && canCover(q) && q!==leadingRunner && q!==nearRunner && q!==farRunner &&
         (!holdTrailer || q!==trailer) && ["CM","AM"].includes(classifyFootballRole(q))),us,them,legalDepth) : undefined;
   // A tucked-in winger already running beyond midfield can cover the
   // empty channel if neither central midfielder can reach it.
@@ -872,8 +890,9 @@ export function updateTeamAI(
         } else {
           target = closeDownTarget(p, ball.x, ball.z, goalX);
         }
-        const pressRead=p===hunter && liveCarrier ? transitionRead(p,ball,age,true,ball) : undefined;
+        const pressRead=!emergency && p===hunter && liveCarrier ? transitionRead(p,ball,age,true,ball) : undefined;
         if (pressRead && liveCarrier) target=pressingArc(p,liveCarrier,ball,pressRead.read);
+        if (emergency) target={x:emergency.x,z:emergency.z};
         if(isPrimary && !loose && ballDist<3.2){
           const move=them.find(q=>q.hasBall)?.skillMove;
           if(move){
@@ -927,7 +946,7 @@ export function updateTeamAI(
               : loose && containSupport
                 ? 0.7 + aw * 0.25
                 : 0.76 + aw * 0.42;
-        const contain = recovering ? false : pressRead ? ballDist<1.65 : p===closeReceiver ? !sprint : !loose && !aggressive && !counterPress && dist < 4.2;
+        const contain = emergency ? ballDist<2.4 : recovering ? false : pressRead ? ballDist<1.65 : p===closeReceiver ? !sprint : !loose && !aggressive && !counterPress && dist < 4.2;
         const settle = pressRead && !recovering
           ? clamp(dist/(.82+.65*pressRead.read),.2,1)
           : contain && (standOff || p===closeReceiver) ? clamp(dist/.82,0,1) : 1;
@@ -1302,7 +1321,7 @@ export function updateTeamAI(
       line===legalDepth ? lineStep(them,attackSign,line) : 0) : null;
     if (timedRun) target=timedRun;
     const mark = marks?.get(p);
-    const boxMark=mark && serviceZ!==undefined && inBoxRun(mark,towardsGoal)
+    const boxMark=mark && (serviceZ!==undefined || emergency) && inBoxRun(mark,towardsGoal)
       ? boxMarkTarget(p,mark,ball,wideFlight) : undefined;
     if (boxMark) {
       target.x=boxMark.x;
@@ -1527,7 +1546,8 @@ export function updateTeamAI(
     });
   }
   return {
-    pressingId: presser?.id ?? null,
+    // On the user side, closing the lane must not authorise an AI slide tackle.
+    pressingId: emergency && !autoClosers ? null : presser?.id ?? null,
     primaryPursuerId: looseBall ? primaryPursuer?.id ?? null : null,
     supportPursuerId: looseBall ? supportPursuer?.id ?? null : null,
   };

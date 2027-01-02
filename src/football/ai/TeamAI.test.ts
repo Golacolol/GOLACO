@@ -1479,3 +1479,105 @@ describe.each([[1,1],[1,-1],[-1,1],[-1,-1]])("box defence at end %i flank %i",(d
     expect(boxMarkTarget(fb,far,ball,true).z*side).toBeGreaterThan(boxMarkTarget(fb,far,ball,false).z*side);
   });
 });
+
+it.each(["home","away"] as const)("finds a clear inside lane on either wing after a wide save for %s",side=>{
+  const dir=side==="home"?1:-1;
+  const other=side==="home"?"away":"home";
+  for (const flank of [1,-1]) {
+    const first=make("first",46*dir,9*flank,"ST",side);
+    const outlet=make("outlet",42*dir,5*flank,"CM",side);
+    const manual=make("manual",45*dir,1*flank,"ST",side);
+    const marker=make("marker",43.2*dir,5.9*flank,"CB",other);
+    const players=[first,outlet,manual,marker];
+    const b=Object.assign(new Ball(),{x:first.x,z:first.z,y:.14,parriedBy:"keeper",lastTouchSide:other});
+    const skip=new Set([manual.id]);
+    const run=updateTeamAI(players,side,b,null,1/60,skip,{looseAge:.6});
+    expect(run.primaryPursuerId).toBe(first.id);
+    const {desiredX:x,desiredZ:z}=outlet;
+    expect(marker.distTo(x,z)).toBeGreaterThan(1.8);
+    expect(passingLaneQuality(b,x,z,[marker],.35)).toBeGreaterThan(.5);
+    expect(Math.abs(z)).toBeLessThan(6);
+    expect(x*dir).toBeLessThan(46);
+    expect(manual.speed).toBe(0);
+    first.hasBall=true;
+    Object.assign(b,{ownerId:first.id,lastTouchSide:side,parriedBy:null,reboundOwnerId:first.id});
+    updateTeamAI(players,side,b,side,1/60,skip,{possessionTime:.2});
+    expect(Math.hypot(outlet.desiredX-x,outlet.desiredZ-z)).toBeLessThan(.5);
+  }
+});
+
+it("holds a free cutback position, then moves when a defender steps into the lane",()=>{
+  const first=make("first",46,9,"ST");
+  const outlet=make("outlet",43,3,"CM");
+  const defender=make("cover",47,6,"CB","away");
+  first.hasBall=true;
+  const b=Object.assign(new Ball(),{x:46,z:9,y:.14,ownerId:first.id,lastTouchSide:"home",reboundOwnerId:first.id});
+  const tick=(possessionTime:number)=>updateTeamAI([first,outlet,defender],"home",b,"home",1/60,new Set(),{possessionTime});
+  tick(.1);
+  expect(outlet.distTo(outlet.desiredX,outlet.desiredZ)).toBeLessThan(.1);
+  defender.vx=-8;
+  tick(.3);
+  expect(outlet.distTo(outlet.desiredX,outlet.desiredZ)).toBeGreaterThan(1);
+  expect(passingLaneQuality(first,outlet.desiredX,outlet.desiredZ,[defender],.4))
+    .toBeGreaterThan(passingLaneQuality(first,outlet.x,outlet.z,[defender],.4));
+});
+
+describe("defending a break towards goal",()=>{
+  for (const side of ["home","away"] as const) for (const flank of [-1,1]) {
+    const dir=side==="home"?-1:1;
+    const other=side==="home"?"away":"home";
+    const slot=flank===1?"RB":"LB";
+    function setup(wide=false) {
+      const z=wide?14*flank:0;
+      const carrier=make("carrier",37*dir,z,"ST",other);
+      Object.assign(carrier,{hasBall:true,vx:6*dir,vz:wide?-3*flank:0});
+      const beaten=make("behind",35*dir,z,"CM",side);
+      const cb=make("centre",41*dir,2*flank,"CB",side);
+      const fb=make("back",40*dir,11*flank,slot,side);
+      const runner=make("runner",37*dir,4*flank,"ST",other);
+      const b=Object.assign(new Ball(),{x:carrier.x,z,ownerId:carrier.id,lastTouchSide:other});
+      const tick=(skip=new Set<string>(),autoClosers=true,forceClosers?:Player[])=>updateTeamAI(
+        [carrier,beaten,cb,fb,runner],side,b,other,1/60,skip,{previousPressingId:beaten.id,autoClosers,forceClosers});
+      return {tick,cb,fb,runner,beaten,carrier};
+    }
+    it(`releases the ${side} centre-back and hands the striker to the ${slot}`,()=>{
+      const {tick,cb,fb,runner}=setup();
+      cb.trackedRunnerId=runner.id;
+      cb.runnerMemory=.5;
+      expect(tick().pressingId).toBe(cb.id);
+      expect(cb.desiredX*dir).toBeGreaterThan(38);
+      expect(Math.abs(cb.desiredZ)).toBeLessThan(1);
+      expect(fb.trackedRunnerId).toBe(runner.id);
+      expect(Math.abs(fb.desiredZ)).toBeLessThan(7);
+    });
+    it(`steps the ${side} ${slot} inside a driving winger while the centre-back covers`,()=>{
+      const {tick,cb,fb,runner}=setup(true);
+      expect(tick().pressingId).toBe(fb.id);
+      expect(fb.desiredX*dir).toBeGreaterThan(38);
+      expect(fb.desiredZ*flank).toBeLessThan(13);
+      expect(cb.trackedRunnerId).toBe(runner.id);
+    });
+    it(`respects manual control and explicit pressure for ${side} ${slot}`,()=>{
+      const {tick,cb,beaten}=setup();
+      expect(tick(new Set([cb.id]),false).pressingId).toBeNull();
+      expect(cb.speed).toBe(0);
+      expect(tick(new Set(),false).pressingId).toBeNull();
+      expect(Math.abs(cb.desiredZ)).toBeLessThan(1);
+      expect(tick(new Set(),true,[beaten]).pressingId).toBe(beaten.id);
+    });
+  }
+});
+
+it("brings one spare full-back across behind the stopper on an exposed central break",()=>{
+  const striker=make("nine",36,1,"ST");
+  Object.assign(striker,{hasBall:true,vx:6});
+  const cb=make("cb",39,1,"CB","away");
+  const right=make("right",36,12,"RB","away");
+  const left=make("left",34,-16,"LB","away");
+  const b=Object.assign(new Ball(),{x:36,z:1,ownerId:striker.id,lastTouchSide:"home"});
+  const result=updateTeamAI([striker,cb,right,left],"away",b,"home",1/60,new Set());
+  expect(result.pressingId).toBe(cb.id);
+  expect(right.desiredX).toBeGreaterThan(cb.desiredX);
+  expect(Math.abs(right.desiredZ)).toBeLessThan(2);
+  expect(Math.abs(left.desiredZ)).toBeGreaterThan(6);
+});

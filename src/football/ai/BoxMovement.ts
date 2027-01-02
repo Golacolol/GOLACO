@@ -432,3 +432,34 @@ export function boxOutlet(carrier:Player, options:Player[], team:Player[], rival
   }
   return choice;
 }
+
+/** Keep one return pass open while the nearest attacker collects a wide save. */
+export function reboundOutlet(from:{player:Player;x:number;z:number}, options:Player[], team:Player[], opponents:Player[]) {
+  const dir=from.player.attackSign, flank=Math.sign(from.z);
+  let best:{player:Player;x:number;z:number}|undefined;
+  let bestCost=Infinity;
+  for (const player of options) {
+    // Include holding a good position so a free player doesn't run out of it.
+    for (const [back,inside] of [
+      [(from.x-player.x)*dir,(from.z-player.z)*flank],
+      [.9,5], [.9,8], [3,3.5], [3,7], [5.5,4], [5.5,8],
+    ] as const) {
+      if (back<.6 || back>6 || inside<3 || inside>9) continue;
+      const x=from.x-dir*back, z=from.z-flank*inside;
+      if (x*dir<34 || Math.abs(z)>Math.abs(from.z)-2) continue;
+      const distance=player.distTo(x,z);
+      if (distance>8 || team.some(q=>q!==player && q!==from.player && !q.sentOff && q.distTo(x,z)<2)) continue;
+      const lane=passingLaneQuality(from,x,z,opponents,.4);
+      if (lane<.32) continue;
+      let space=3;
+      for (const q of opponents) {
+        if (!q.sentOff) space=Math.min(space,q.distTo(x,z),q.distTo(x-.3*q.vx,z-.3*q.vz));
+      }
+      if (space<1.8) continue;
+      const momentum=((x-player.x)*player.vx+(z-player.z)*player.vz)/Math.max(1,distance);
+      const cost=distance-.2*momentum+.35*Math.abs(z)+5*(1-lane)-space;
+      if (cost<bestCost) { bestCost=cost; best={player,x,z}; }
+    }
+  }
+  return best;
+}
