@@ -10,6 +10,7 @@ import { centralCutback, deepReset, flankOutlet, wideCarry, wideRelease, crossin
 import { diagonalAim, switchOption } from "./ai/SwitchPlay";
 import { buildUpDelay, centralMidfielder, midfieldDwell } from "./ai/Midfield";
 import { pressExit } from "./ai/BuildUp";
+import { reactToExit } from "./players/RestartGesture";
 import { advanceReaction, openAlternative, react } from "./players/ShotReaction";
 import { regroupTime, breakAim, counterOutlet, distributionBall, distributionRead, releaseQuality, releaseTime, throwRange, type ReleaseKind } from "./ai/KeeperDistribution";
 import { claimBallHeight } from "./ai/KeeperCross";
@@ -1350,6 +1351,12 @@ export class Match {
     const urgent = lateMatchEffort(this.clock.elapsed,this.clock.duration,this.homeScore-this.awayScore);
     const live = this.state === FootballState.PLAYING || this.state === FootballState.AUTOPLAY;
     for (const p of players) {
+      if (p.restartGesture) {
+        p.restartGesture.age += dt;
+        if (p.restartGesture.age >= 1.55 || p.hasBall || p.sentOff || p.throwCollection || p.throwTimer ||
+          (this.state !== FootballState.CORNER && this.state !== FootballState.THROW_IN && this.state !== FootballState.GOAL_KICK))
+          p.restartGesture = undefined;
+      }
       if(p.shotReaction){
         if(!live && this.state!==FootballState.CORNER && this.state!==FootballState.GOAL_KICK) p.shotReaction=undefined;
         else advanceReaction(p,dt);
@@ -6753,6 +6760,7 @@ export class Match {
       p.headerLeap=undefined;
       p.claimJump=undefined;
       p.crossReadAge=0;
+      p.restartGesture=undefined;
       p.throwCollection=undefined;
       p.slideTimer = p.slideRecoverTimer = p.throwTimer = p.jumpTimer = p.y = 0;
       p.carryX = p.carryZ = 0;
@@ -6774,7 +6782,9 @@ export class Match {
         : corner ? flank * clamp(Math.abs(projectedZ)+12,12,HALF_WIDTH-2) : flank * (HALF_WIDTH + .43);
       const taker = goalKick ? (plan.takingSide === "home" ? this.home.gk() : this.away.gk()) :
         autoSelectPlayer(this.allPlayers(),plan.takingSide,plan.ballX,plan.ballZ);
+      const lastId = this.ball.restartTouchId;
       this.clearOwner();
+      reactToExit(this.allPlayers(),plan,taker,exitX,exitZ,lastId);
       this.restartPrep = {
         kind: goalKick ? "goal_kick" : corner ? "corner" : "stands_return",
         phase:"return", plan, exitX, exitY, exitZ, pickX, pickZ, t:0, takerId:taker.id,
@@ -8116,6 +8126,7 @@ export class Match {
   }
 
   private resumePlay(): void {
+    for (const p of this.allPlayers()) p.restartGesture = undefined;
     this.restartElapsed = 0;
     this.restartSpot = null;
     this.restartPrep = null;

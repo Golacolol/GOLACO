@@ -74,6 +74,7 @@ export class Player {
   hasBall = false;
   celebrating = false;
   disappointment = 0;
+  restartGesture?: import("./RestartGesture").RestartGesture;
   shotReaction?: import("./ShotReaction").ShotReaction;
   celebrationKind: "salute" | "chest" | "retrieve" | "arms" | "slide" | "jump" | "team" | "point" | "knee" | "ears" | "sky" | "punch" | "bow" | "cheer" | "none" = "none";
   celebrationPoseTime = 0;

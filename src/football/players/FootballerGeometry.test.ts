@@ -32,6 +32,23 @@ function kitPlayer(keeper: boolean, shirt: string, skinTone = .55, attrs: Partia
 }
 
 describe("default footballer", () => {
+  it("raises a hand for a pass without freezing the stride, then lowers it",()=>{
+    const p=kitPlayer(false,"#126532");
+    const rig=p.mesh!.userData.rig;
+    p.vz=3;
+    const stride=[];
+    for(let i=0;i<120;i++){
+      p.restartGesture={kind:"call",age:i/60,x:1,z:8,side:1};
+      updatePlayerAnimation(p,1/60,i/60);
+      if(i>=24 && i<60){
+        expect(rig.rightArm.rotation.z).toBeGreaterThan(1.8);
+        stride.push(rig.leftLeg.rotation.x);
+      }
+    }
+    expect(Math.max(...stride)-Math.min(...stride)).toBeGreaterThan(.2);
+    expect(Math.abs(rig.rightArm.rotation.z)).toBeLessThan(.8);
+  });
+
   it("can show the kit badge on the pitch independently of the image preference",()=>{
     const p=kitPlayer(false,"#005544");
     const decal=p.mesh!.getObjectByName("portraitDecal") as THREE.Mesh<THREE.PlaneGeometry,THREE.MeshBasicMaterial>;

@@ -1492,7 +1492,7 @@ export function updateTeamAI(
       p.runnerMotion.vx*towardsGoal>3.5 && dx*towardsGoal>.8 && !wideFlight;
     const wantSprint =
       (energyOk &&
-        (((run || boxRun || breakForward || thirdRun || joining) && dist > (matching ? 1 : boxRun ? 2.6 : 4) && (target.x - p.x) * attackSign > 0) ||
+        ((timedRun?.burst && dist>2.2) || ((run || boxRun || breakForward || thirdRun || joining) && dist > (matching ? 1 : boxRun ? 2.6 : 4) && (target.x - p.x) * attackSign > 0) ||
           (boxMark && (chasingRun || dist>3.8-1.4*boxMark.ready)) || (showing && dist>9-4*offer.read) || urgent || (recovering && dist > 3) || (mark && dist > 4.5) ||
           (far && defending) || (tuck && tuck.weight>.35 && dist>4.5) ||
           wideDrop ||
@@ -1530,9 +1530,9 @@ export function updateTeamAI(
       hasBall: p.hasBall,
       pressure: 0,
       ...moveEx,
-      accelMul: (moveEx.accelMul ?? 1) * (.32+.68*launch) * (fbLag > 8 ? 1.65 : fbOverlap ? 1.35 : 1),
+      accelMul: (moveEx.accelMul ?? 1) * (.32+.68*launch) * (timedRun?.burst ? 1.12 : 1) * (fbLag > 8 ? 1.65 : fbOverlap ? 1.35 : 1),
       speedMul:
-        (moveEx.speedMul ?? 1) * (opening ? .42 : gathering ? .7 : 1) *
+        (moveEx.speedMul ?? 1) * (opening ? .42 : gathering ? p.supportRun?.checkAway ? .92 : .7 : 1) *
         (!p.hasBall && !closerIds.has(p.id) ? clamp(dist / (matching || recoveringGoalSide ? 1 : boxMark?.screening ? 1.8 : (chasingRun || boxRun) ? 2.5 : 4), 0.28, 1) : 1) *
         (fbCatch > 1
           ? fbCatch

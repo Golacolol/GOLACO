@@ -13,6 +13,7 @@ export interface SupportRun {
   duration?: number;
   delay?: number;
   startX?: number;
+  checkAway?: {x:number;z:number;markerId:string};
   scanIn?: number;
   adjusted?: boolean;
   outlet?: boolean;
@@ -88,13 +89,21 @@ function rescan(p:Player,run:SupportRun,carrier:Player,us:Player[],them:Player[]
 function findChannel(us:Player[],them:Player[],carrier:Player,ready:(p:Player)=>boolean,maxDepth:number) {
   const dir=carrier.attackSign;
   let best=5;
-  let choice:{player:Player,run:SupportRun}|undefined;
+  let choice:{player:Player,run:SupportRun,marker?:Player}|undefined;
   for (const p of us) {
     const ahead=(p.x-carrier.x)*dir;
     if (!ready(p) || ahead<1 || ahead>20 || !["CF","AM","W","WM"].includes(classifyFootballRole(p))) continue;
     const a=p.attrs;
     const read=runRead(p,carrier);
     const burst=((a.acceleration ?? a.pace)+a.pace)/200;
+    // Read the nearest marker once when choosing a route. A defender
+    // moving across the runner leaves space on the opposite shoulder.
+    let marker:Player|undefined, gap=3.6;
+    if (ahead>=5 && p.x*dir>0) for (const o of them) {
+      if (o.isGK || o.sentOff || o.prone || (o.x-p.x)*dir<-.8) continue;
+      const distance=p.distTo(o.x,o.z);
+      if (distance<gap) {gap=distance;marker=o;}
+    }
     // A forward already on the last shoulder can move laterally to stay
     // available. Score the space beyond the line, then hold until release.
     const shoulder=maxDepth-p.x*dir<3 && ahead>=5 && maxDepth<HALF_LENGTH-8;
@@ -112,14 +121,27 @@ function findChannel(us:Player[],them:Player[],carrier:Player,ready:(p:Player)=>
       const duration=clamp(distance/(4+3*burst)+.45-.25*momentum,1.35,2.65);
       // Limit extrapolation since defenders can change direction quickly.
       const horizon=Math.min(1.2,delay+duration*.45);
-      const score=space(carrier,p,x,z,us,them,horizon)+read*2+burst+p.energy.value+
+      const separation=marker ? clamp((p.z-marker.z-marker.vz*.4)*side,-2,2)*read : 0;
+      const score=space(carrier,p,x,z,us,them,horizon)+separation+read*2+burst+p.energy.value+
         momentum-turn-closed-Math.abs(z)*.06;
       if (score<=best || blocked(p,x,z,them,horizon)) continue;
       best=score;
-      choice={player:p,run:{kind:"channel",carrierId:carrier.id,x,z,startX:p.x,delay,duration,remaining:duration}};
+      choice={player:p,marker,run:{kind:"channel",carrierId:carrier.id,x,z,startX:p.x,delay,duration,remaining:duration}};
     }
   }
-  if (choice) choice.player.supportRun=choice.run;
+  if (!choice) return;
+  const {player:p,run,marker}=choice;
+  // Sell a short pass before turning out of a tight mark. Don't delay
+  // a sprint already in progress or take a step into another player.
+  if (marker && p.speed<3.2 && p.energy.value>.38 && (marker.z-p.z)*Math.sign(run.z-p.z)<.6) {
+    const x=p.x-dir*1.85, z=p.z-Math.sign(run.z-p.z)*.95;
+    if (!them.some(o=>!o.sentOff && o.distTo(x,z)<1.35) &&
+        !us.some(q=>q!==p && !q.sentOff && q.distTo(x,z)<1.8)) {
+      run.checkAway={x,z,markerId:marker.id};
+      run.delay=Math.max(run.delay ?? 0,.48-.18*runRead(p,carrier));
+    }
+  }
+  p.supportRun=run;
 }
 
 // During a pressured reception, offer one short diagonal behind the
@@ -165,6 +187,12 @@ export function coordinateRuns(us:Player[], them:Player[], carrier:Player|null, 
     if (p!==carrier) p.runScan = 0;
     const run=p.supportRun;
     if (!run) continue;
+    if (run.checkAway && run.delay && carrier && carrier.firstTouchTimer<=.08) {
+      const marker=them.find(o=>o.id===run.checkAway!.markerId);
+      // Break as soon as the defender commits to the short movement.
+      if (!marker || marker.sentOff || marker.vx*p.attackSign< -1.8 || p.distTo(marker.x,marker.z)>4)
+        run.delay=0;
+    }
     const wait=Math.min(dt,run.delay ?? 0);
     run.delay=(run.delay ?? 0)-wait;
     run.remaining-=dt-wait;
@@ -301,9 +329,13 @@ export function runTarget(p:Player, line:number, carrier?:Player, step=0) {
   const preparing=(run.delay ?? 0)>0;
   // A supporting midfielder or full-back can jog into the lane before
   // accelerating. Only the last-line runner holds depth for the release.
+  if (preparing && run.checkAway) {
+    return {x:dir*Math.min(run.checkAway.x*dir,line-buffer),z:run.checkAway.z,checking:true,burst:false};
+  }
   const depth=preparing && run.kind==="channel" ? run.startX ?? p.x : run.x;
   const z=preparing ? p.z+clamp(run.z-p.z,-1.6,1.6) : run.z;
   const limit=Math.min(line-buffer,shoulderDepth);
   const checking=!!bend && limit-p.x*dir<1.2;
-  return {x:dir*Math.min(depth*dir,limit),z,checking};
+  const burst=!!run.checkAway && !checking && (run.duration ?? 0)-run.remaining<.8;
+  return {x:dir*Math.min(depth*dir,limit),z,checking,burst};
 }

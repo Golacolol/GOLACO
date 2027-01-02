@@ -2655,6 +2655,32 @@ describe("watching a live fixture", () => {
     });
   });
 
+  it.each(["THROW_IN","CORNER","GOAL_KICK"] as const)("signals locally during %s and clears on a quick restart",async type=>{
+    const m=await watchFixture();
+    try {
+      m.startPlay();
+      m["clearOwner"]();
+      const touch=type==="THROW_IN", goal=type==="GOAL_KICK";
+      const x=touch ? 8 : HALF_LENGTH, z=touch ? HALF_WIDTH : 8;
+      const [runner,taker]=m.home.players.filter(p=>!p.isGK);
+      const defender=m.away.players.find(p=>!p.isGK)!;
+      for (const p of m.allPlayers()) if (!p.isGK) Object.assign(p,{x:0,z:0});
+      Object.assign(runner,{x:x-5,z:z-4});
+      Object.assign(defender,{x:x-2,z:z-1});
+      Object.assign(taker,{x,z:HALF_WIDTH});
+      Object.assign(m.ball,{x,z,lastTouchId:defender.id,lastTouchSide:"away",restartContact:null});
+      m["beginRestart"]({type,takingSide:goal?"away":"home",ballX:x,ballZ:goal?6:HALF_WIDTH});
+      expect(runner.restartGesture?.kind).toBe(goal?"frustration":"call");
+      expect(defender.restartGesture?.kind).toBe(touch?"appeal":goal?"push":"point");
+      expect(m.allPlayers().filter(p=>p.restartGesture)).toHaveLength(2);
+      const idle=new InputIntent();
+      for(let i=0;i<30;i++) m.update(1/60,idle);
+      expect(runner.restartGesture?.age).toBeGreaterThan(0);
+      m["resumePlay"]();
+      expect(m.allPlayers().some(p=>p.restartGesture)).toBe(false);
+    } finally {m.dispose();}
+  });
+
   it.each([1,-1])("rallies the defence after turning a shot behind at end %i",async end=>{
     const m=await watchFixture();
     try {

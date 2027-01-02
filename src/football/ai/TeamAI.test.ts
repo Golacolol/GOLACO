@@ -1599,3 +1599,43 @@ it.each([-1,1])("arcs across the line until the passer opens up in direction %i"
   expect(burst.checking).toBe(false);
   expect(runTarget(q,22,p,1.2).x*dir).toBeLessThan(burst.x*dir);
 });
+
+describe("losing a marker on the diagonal",()=>{
+  it.each([[1,1,30],[1,-1,60],[-1,1,60],[-1,-1,30]])("checks short and bursts off the opposite shoulder (%i,%i,%i)",(dir,flank,hz)=>{
+    const passer=make("pass",5*dir,0,"CM"), nine=make("nine",15*dir,0,"ST");
+    const mark=make("marker",16*dir,2*flank,"CB","away");
+    const cover=make("cover",30*dir,-14,"RB","away"), keeper=make("keeper",50*dir,0,"GK","away");
+    passer.attackSign=nine.attackSign=dir;
+    passer.facing=nine.facing=dir*Math.PI/2;
+    passer.hasBall=true;
+    const ball=Object.assign(new Ball(),{x:passer.x,ownerId:passer.id});
+    const tick=()=>updateTeamAI([passer,nine,mark,cover,keeper],"home",ball,"home",1/hz,new Set([passer.id]));
+    for(let i=0;i<hz/5;i++) tick();
+    expect(nine.supportRun?.checkAway?.markerId).toBe(mark.id);
+    expect(nine.x*dir).toBeLessThan(15);
+    expect(nine.z*flank).toBeGreaterThan(0);
+    expect(nine.sprinting).toBe(false);
+    const before=nine.speed;
+    mark.vx=-2*dir;
+    tick();
+    expect(nine.supportRun?.delay).toBe(0);
+    expect(nine.sprinting).toBe(true);
+    for(let i=0;i<hz*.8;i++) tick();
+    expect(nine.speed).toBeGreaterThan(before+1);
+    expect(nine.x*dir).toBeGreaterThan(15);
+    expect(nine.z*flank).toBeLessThan(-1);
+    expect(nine.distTo(mark.x,mark.z)).toBeGreaterThan(3);
+    expect(passingLaneQuality(passer,nine.x,nine.z,[mark])).toBeGreaterThan(.65);
+  });
+
+  it("keeps a forward already sprinting in stride and cancels the run on turnover",()=>{
+    const p=make("pass",5,0,"CM"), q=make("nine",15,0,"ST"), mark=make("marker",16,2,"CB","away");
+    p.facing=q.facing=Math.PI/2;
+    q.vx=5;
+    coordinateRuns([p,q],[mark],p,new Set(),30,1/60);
+    expect(q.supportRun?.kind).toBe("channel");
+    expect(q.supportRun?.checkAway).toBeUndefined();
+    coordinateRuns([p,q],[mark],null,new Set(),30,1/60);
+    expect(q.supportRun).toBeNull();
+  });
+});

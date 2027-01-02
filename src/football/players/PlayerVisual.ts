@@ -1311,6 +1311,9 @@ export function updatePlayerAnimation(player: Player, dt: number, time: number, 
       fore.rotation.x=lerp(fore.rotation.x,checking ? .8 : .17,weight);
     }
   }
+  if (player.restartGesture && !player.shotReaction && !player.foulReaction && !player.prone &&
+      !player.hasBall && !player.throwCollection && !player.throwTimer && !player.celebrating && !player.sliding)
+    animateRestartGesture(player,rig,player.restartGesture);
   const response=player.shotReaction;
   if(response && !player.hasBall && !player.kickTimer && !player.celebrating && !player.sliding && !player.foulReaction){
     const {kind,age,side}=response;
@@ -1399,6 +1402,44 @@ function pressArms(pose:NonNullable<Player["pressPose"]>,r:InternalRig) {
     leg.rotation.x-=.17*check;
     calf.rotation.x+=.34*check;
   }
+}
+
+// Layer signals over the walking pose so feet keep following the restart run.
+function animateRestartGesture(p: Player, rig: InternalRig, g: NonNullable<Player["restartGesture"]>): void {
+  const { age:t, kind, side } = g;
+  const ease = THREE.MathUtils.smoothstep;
+  const w = ease(t,0,.27)*(1-ease(t,1.02,1.55));
+  if (!w) return;
+  const { head, torso, leftArm, rightArm, leftFore, rightFore } = rig;
+  const yaw = Math.atan2(g.x-p.x,g.z-p.z)-p.facing;
+  const turn = clamp(Math.atan2(Math.sin(yaw),Math.cos(yaw)),-1.6,1.6);
+  const pulse = Math.sin(12*t);
+  if (kind === "frustration") {
+    head.rotation.x += .54*w;
+    head.rotation.y += .27*pulse*w;
+    torso.rotation.x += .16*w;
+    return;
+  }
+  head.rotation.y = lerp(head.rotation.y,.54*turn,w);
+  torso.rotation.y += .29*turn*w;
+  if (kind === "call" || kind === "point") {
+    const arm = side > 0 ? rightArm : leftArm;
+    const fore = side > 0 ? rightFore : leftFore;
+    const call = kind === "call";
+    arm.rotation.x = lerp(arm.rotation.x,call ? -.38 : -1.65,w);
+    arm.rotation.z = lerp(arm.rotation.z,side*(call ? 2.55+.26*pulse : .63),w);
+    fore.rotation.x = lerp(fore.rotation.x,call ? -.38 : -.08,w);
+    return;
+  }
+  const push = kind === "push";
+  for (const arm of [leftArm,rightArm]) {
+    const sign = arm === rightArm ? 1 : -1;
+    const fore = sign > 0 ? rightFore : leftFore;
+    arm.rotation.x = lerp(arm.rotation.x,push ? -1.28-.39*pulse : -.52,w);
+    arm.rotation.z = lerp(arm.rotation.z,sign*(push ? .39 : 1.08+.12*pulse),w);
+    fore.rotation.x = lerp(fore.rotation.x,push ? -.62+.45*pulse : -.84,w);
+  }
+  if (!push) head.rotation.y += .21*pulse*w;
 }
 
 /** Keep the keeper's footwork intact while the upper body organises the box. */
