@@ -827,6 +827,34 @@ describe("watching a live fixture", () => {
       fixture,matchLevel,preferredPlayerId:"",userSide:"home",autoplay:true,gameplayMode:"REAL",graphicsPreset:"LOW",
     },new EventBus());
   }
+  it("offers a short return from either attacking corner when the forward is marked",async()=>{
+    const m=await watchFixture();
+    try {
+      m.startPlay();
+      for (const side of ["home","away"] as const) for(const flank of [-1,1]){
+        const dir=side==="home"?1:-1;
+        m.state=FootballState.THROW_IN;
+        m["placeRestartReady"]({type:"THROW_IN",takingSide:side,ballX:dir*47,ballZ:flank*(HALF_WIDTH-.42)});
+        const taker=m.possessing!;
+        const mates=m["teamOf"](taker).players.filter(p=>!p.isGK && p!==taker);
+        for (const p of mates) Object.assign(p,{x:0,z:0});
+        const safe=mates[0]!;
+        Object.assign(safe,{x:dir*41,z:flank*26});
+        Object.assign(mates[1]!,{x:dir*50,z:flank*26});
+        const opponents=m["opponentsOf"](taker);
+        for(const p of opponents) Object.assign(p,{x:0,z:0});
+        Object.assign(opponents[1]!,{x:dir*46,z:flank*26});
+        m["executeRestart"](new InputIntent());
+        expect(m["passTargetId"]).toBe(safe.id);
+        expect(m.ball.vx*dir).toBeLessThan(0);
+        expect(m.ball.vz*flank).toBeLessThan(0);
+        expect(m["longPassLanding"]).toEqual({x:safe.x,z:safe.z});
+        for (let i=0;i<120 && !m.possessing;i++) m.update(1/60,new InputIntent());
+        expect(m.possessing?.id).toBe(safe.id);
+      }
+    } finally { m.dispose(); }
+  });
+
   it.each([[4,"drop"],[6,"wave"]] as const)("holds a catch at %is, shows a %s and releases within five seconds plus windup",async(elapsed,gesture)=>{
     const m=await watchFixture();
     try {

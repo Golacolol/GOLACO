@@ -59,3 +59,16 @@ it.each([-1,1])("keeps a charged throw near goal line %i in play from both sides
     expect(Math.hypot(b.x-land.x,b.z-land.z)).toBeLessThan(1);
   }
 });
+
+it.each([-1,1])("leaves room to bounce and run on towards goal %i",dir=>{
+  for (const friction of [1,.86]) for (const inward of [5,12,18])
+  for(const flank of [-1,1]) for(const hz of [30,60]) for(const depth of [30,34,38,40,42,44,46,48,50,52]){
+    const x=dir*depth, z=flank*(HALF_WIDTH-.02);
+    const land=throwInLanding(x,z,x+dir*14,z-flank*inward,90,1,dir);
+    const ball=Object.assign(new Ball(),{x,z,y:2});
+    const kick=throwInKickVector(x,z,land.x,land.z,90,.85,ball.y);
+    kickBall(ball,kick.vx,kick.vz,kick.vy);
+    for(let i=0;i<5*hz;i++) stepBall(ball,1/hz,friction);
+    expect(ball.x*dir).toBeLessThan(HALF_LENGTH);
+  }
+});

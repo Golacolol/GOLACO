@@ -1,4 +1,6 @@
 import { clamp, normalize2, stat01 } from "../core/math";
+import type { Player } from "./players/Player";
+import { passingLaneQuality } from "./ai/PassingLane";
 import { aerialDeliveryVector } from "./ball/PassModel";
 import { HALF_LENGTH, HALF_WIDTH } from "./constants";
 
@@ -23,6 +25,7 @@ export function throwInLanding(
   toZ: number,
   strength: number,
   hold01: number,
+  attackingEnd?: number,
 ): { x: number; z: number; dist: number } {
   const maxD = throwInMaxDistance(strength);
   const inward = -Math.sign(fromZ || 1) || -1;
@@ -39,7 +42,13 @@ export function throwInLanding(
   const raw = Math.hypot(dx, dz) || 1;
   const desired = clamp(raw * (0.5 + 0.5 * clamp(hold01, 0, 1)), 5.5, maxD);
   const n = normalize2(dx, dz);
-  const x = fromX + n.x * desired;
+  let x = fromX + n.x * desired;
+  // Reserve run-out beyond the first bounce. Apply after the minimum throw
+  // distance so even a short throw near the flag has to come back infield.
+  if (attackingEnd && fromX*attackingEnd>HALF_LENGTH-26) {
+    const room=HALF_LENGTH-fromX*attackingEnd;
+    x=attackingEnd*Math.min(x*attackingEnd,HALF_LENGTH-Math.max(6,.68*room));
+  }
   const z = clampInboundZ(fromZ + n.z * desired, TOUCHLINE_SAFE_MARGIN);
   return {
     x,
@@ -74,4 +83,21 @@ export function throwInReceiveSpot(ballX: number, ballZ: number, attackSign: num
     x: clamp(ballX + attackSign * 2.8, -HALF_LENGTH+6, HALF_LENGTH-6),
     z: zSign * (HALF_WIDTH - TOUCHLINE_SAFE_MARGIN),
   };
+}
+
+/** Prefer a reachable throw back down the line over a stranded forward target. */
+export function attackingThrowTarget(taker:Player, team:Player[], opponents:Player[]) {
+  const dir=taker.attackSign;
+  let best=Infinity, target:Player|null=null;
+  for (const p of team) {
+    if (p===taker || p.isGK || p.sentOff || p.sliding || p.prone || p.getUpTimer || p.slideRecoverTimer) continue;
+    const land=throwInLanding(taker.x,Math.sign(taker.z)*(HALF_WIDTH-.02),p.x,p.z,taker.attrs.strength,1,dir);
+    const travel=p.distTo(land.x,land.z);
+    if (land.dist>21 || travel>6) continue;
+    let space=4;
+    for (const q of opponents) if (!q.sentOff) space=Math.min(space,q.distTo(land.x,land.z));
+    const cost=travel+Math.abs(land.dist-10)*.35+4-space+3*(1-passingLaneQuality(taker,land.x,land.z,opponents,.4));
+    if (cost<best) {best=cost;target=p;}
+  }
+  return target;
 }

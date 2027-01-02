@@ -182,6 +182,7 @@ import { MatchClock } from "./MatchClock";
 import {
   clampInboundZ,
   TOUCHLINE_SAFE_MARGIN,
+  attackingThrowTarget,
   throwInKickVector,
   throwInLanding,
   throwInMaxDistance,
@@ -6244,7 +6245,16 @@ export class Match {
     this.toast("ILLEGAL THROW");
   }
 
+  private automatedAttackingThrow(taker:Player):boolean {
+    return this.gameplayMode==="REAL" && (this.autoplay || taker!==this.controlled) &&
+      taker.x*taker.attackSign>HALF_LENGTH-26;
+  }
+
   private selectThrowInTarget(intent: InputIntent, taker: Player): Player | null {
+    if (this.automatedAttackingThrow(taker)) {
+      const option=attackingThrowTarget(taker,this.teamOf(taker).players,this.opponentsOf(taker));
+      if (option) return option;
+    }
     const dir = this.aimDir(intent, taker);
     const inward = -Math.sign(this.ball.z || 1);
     const maxR = throwInMaxDistance(taker.attrs.strength);
@@ -6263,6 +6273,13 @@ export class Match {
   }
 
   private steerThrowInReceiver(dt: number, taker: Player, target: Player): void {
+    if (this.automatedAttackingThrow(taker)) {
+      const land=throwInLanding(taker.x,Math.sign(taker.z)*(HALF_WIDTH-.02),target.x,target.z,taker.attrs.strength,1,taker.attackSign);
+      target.desiredX=land.x;
+      target.desiredZ=land.z;
+      movePlayer(target,dt,land.x-target.x,land.z-target.z,target.distTo(land.x,land.z)>3,false,this.moveExtras());
+      return;
+    }
     const spot = throwInReceiveSpot(this.ball.x, this.ball.z, taker.attackSign);
     // Strong throwers can call a teammate deeper toward the box.
     const maxR = throwInMaxDistance(taker.attrs.strength);
@@ -7646,7 +7663,8 @@ export class Match {
       const dir = this.aimDir(intent, taker);
       const inwardAim = inward || dir.z;
       const maxR = throwInMaxDistance(taker.attrs.strength);
-      const hold01 = this.autoplay
+      const automaticThrow=this.automatedAttackingThrow(taker);
+      const hold01 = this.autoplay || automaticThrow
         ? clamp(0.35 + stat01(taker.attrs.strength) * 0.55, 0.35, 0.95)
         : clamp(intent.passHold / 1.1, 0.15, 1);
       const passType: PassType = hold01 > 0.58 || maxR > HALF_WIDTH * 0.78 ? "long" : "short";
@@ -7661,7 +7679,10 @@ export class Match {
       const aimZ = target
         ? clampInboundZ(target.z * 0.35 + receive.z * 0.65, TOUCHLINE_SAFE_MARGIN)
         : this.ball.z + inward * Math.min(12, maxR * 0.45);
-      const land = throwInLanding(this.ball.x, this.ball.z, aimX, aimZ, taker.attrs.strength, hold01);
+      const land = automaticThrow
+        ? throwInLanding(this.ball.x,-inward*(HALF_WIDTH-.02),target?.x ?? this.ball.x-forward*5,
+            target?.z ?? aimZ,taker.attrs.strength,1,forward)
+        : throwInLanding(this.ball.x, this.ball.z, aimX, aimZ, taker.attrs.strength, hold01);
       const landZ = clampInboundZ(land.z, TOUCHLINE_SAFE_MARGIN);
 
       // Start collision checks at the line as the ball leaves the hands.
