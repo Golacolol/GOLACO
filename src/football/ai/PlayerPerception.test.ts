@@ -1,6 +1,6 @@
 import { betterBoxPass } from "./BoxDecision";
 import { receivingStep } from "../players/Footwork";
-import { centralRelease, redirectReach, bylineTarget, flightContact, penetrationTarget, redirectChance } from "./ChanceCreation";
+import { centralRelease, shoulderRelease, redirectReach, bylineTarget, flightContact, penetrationTarget, redirectChance } from "./ChanceCreation";
 import { placedCurl, driveWindow, reboundFinish, finishHeight, finishChoice, shootingWindow } from "./Finishing";
 import { boxCarry, breakaway, exposedFinish } from "./BoxCarry";
 import { coordinateRuns, runTarget } from "./OffBallRuns";
@@ -1808,4 +1808,49 @@ it("checks moving cover from the actual ball position before a cutback",()=>{
   defender.vx=-6;
   expect(clearCutback({x:45,z:12},meet,[defender])).toBe(false);
   expect(clearCutback({x:43,z:12},meet,[defender])).toBe(true);
+});
+
+it.each(["home","away"] as const)("reads the closing window for a %s channel run without forcing a pass",side=>{
+  const dir=side==="home"?1:-1, other=side==="home"?"away":"home";
+  const p=player("mid",7*dir,0,90,"CM",side), q=player("nine",19*dir,0,90,"ST",side);
+  const k=player("keeper",50*dir,0,80,"GK",other), cb=player("back",22*dir,7,80,"CB",other);
+  p.facing=q.facing=dir*Math.PI/2;
+  q.vx=4*dir;
+  q.supportRun={kind:"channel",carrierId:p.id,x:26*dir,z:-5,remaining:1.5};
+  const release=(age=.35,pressure=.1)=>shoulderRelease(p,[p,q],[cb,k],p.x,age,pressure);
+  expect(release()).toBeUndefined();
+  cb.vx=-4*dir;
+  expect(release()!.x*dir).toBeGreaterThan(22);
+  expect(release(.04)).toBeUndefined();
+  expect(release(.35,.8)).toBeUndefined();
+  p.firstTouchTimer=.3;
+  expect(release()).toBeUndefined();
+  p.firstTouchTimer=0;
+  cb.z=-2;
+  expect(release()).toBeUndefined();
+  cb.z=7;
+  cb.x=18.9*dir;
+  expect(release()).toBeUndefined();
+  cb.x=20*dir;
+  q.vx=0;
+  expect(release()).toBeUndefined();
+  q.vz=-2;
+  const slip=release()!;
+  expect(slip.z).toBeLessThan(0);
+  k.x=slip.x+dir*2;
+  k.z=slip.z;
+  expect(release()).toBeUndefined();
+});
+
+it("recognises a spontaneous sprint behind the line but leaves a checking runner alone",()=>{
+  const p=player("mid",8,0,90), q=player("forward",20,2,88,"ST");
+  const k=player("keeper",49,0,88,"GK","away"), back=player("back",21,8,80,"CB","away");
+  p.facing=q.facing=Math.PI/2;
+  const release=()=>shoulderRelease(p,[p,q],[back,k],p.x,.4,.15);
+  q.vx=2;
+  expect(release()).toBeUndefined();
+  q.vx=5;
+  expect(release()?.runner).toBe(q);
+  q.supportRun={carrierId:p.id,kind:"check",x:17,z:0,remaining:.8};
+  expect(release()).toBeUndefined();
 });

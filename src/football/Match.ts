@@ -3,7 +3,7 @@ import { freeKickFlight, freeKickSpin, FREE_KICK_SPIN_LIMIT } from "./ball/FreeK
 import { preferredTaker } from "../data/setPieceTakers";
 import { CoopPair } from "./controls/CoopPair";
 import { opposite, type LocalOptions } from "./controls/LocalPlayers";
-import { bylineTarget, centralRelease, penetrationTarget, descendingContact, flightContact, redirectChance, redirectPace, redirectReach } from "./ai/ChanceCreation";
+import { bylineTarget, centralRelease, shoulderRelease, penetrationTarget, descendingContact, flightContact, redirectChance, redirectPace, redirectReach } from "./ai/ChanceCreation";
 import { placedCurl, driveWindow, shootingWindow, finishHeight, finishChoice, finishingPoise, reboundFinish, sellFinish } from "./ai/Finishing";
 import { matchdaySquad } from "../data/MatchdaySquads";
 import { centralCutback, deepReset, flankOutlet, wideCarry, wideRelease, crossingWindow, takeOn, wingExit, wingZone } from "./ai/WingPlay";
@@ -3951,8 +3951,9 @@ export class Match {
         (this.state===FootballState.AUTOPLAY || this.state===FootballState.PLAYING) &&
         decision.action!=="SHOT" && decision.action!=="CROSS" &&
         !(play?.receiver===passer && decision.passTarget===play.runner)) {
-      const release=centralRelease(passer,this.teamOf(passer).players,this.opponentsOf(passer),
-        this.ball.x,this.possessionTime,this.pressure);
+      const team=this.teamOf(passer).players, rivals=this.opponentsOf(passer);
+      const release=centralRelease(passer,team,rivals,this.ball.x,this.possessionTime,this.pressure) ??
+        (this.gameplayMode==="REAL" ? shoulderRelease(passer,team,rivals,this.ball.x,this.possessionTime,this.pressure) : undefined);
       if (release) {
         const kick=new InputIntent();
         kick.through=true;

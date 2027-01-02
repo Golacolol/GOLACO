@@ -1,7 +1,7 @@
 import {expect,it} from "vitest";
 import {Player} from "../players/Player";
 import type {PlayerAttributes} from "../../data/schema";
-import {attackingPass,clearance,placeShot,runLane} from "./ArcadeAttack";
+import {attackingPass,clearance,placeShot,runLane,stopDribble} from "./ArcadeAttack";
 import {END} from "./SoccerEngine";
 
 function player(slot:string,x:number,z:number,dir:number) {
@@ -44,4 +44,28 @@ it.each([1,-1])("finds a central cutback and aims away from the keeper in direct
   expect(placeShot(q,[keeper],END,0)*dir).toBeLessThan(0);
   keeper.z*=-1;
   expect(placeShot(q,[keeper],END,0)*dir).toBeGreaterThan(0);
+});
+
+it.each([-1,1])("hands a break to the goal-side defender in direction %i",dir=>{
+  const p=player("ST",23,7,dir), beaten=player("DM",22,7,dir), back=player("RB",27,5,dir);
+  p.vx=8*dir;
+  const stop=stopDribble([beaten,back],p,END)!;
+  expect(stop.player).toBe(back);
+  expect(stop.x*dir).toBeGreaterThan(23);
+  expect(stop.z*dir).toBeLessThan(7);
+  back.slideRecoverTimer=.2;
+  expect(stopDribble([beaten,back],p,END)).toBeUndefined();
+});
+
+it("plays an early ball only for a sprint and checks the approaching keeper",()=>{
+  const p=player("CM",5,0,1), q=player("ST",16,0,1), k=player("GK",34,0,1);
+  p.attrs.vision=90;
+  const pass=()=>attackingPass(p,[p,q],[k],END,.24);
+  q.vx=4;
+  expect(pass()).toBeUndefined();
+  q.vx=8;
+  expect(pass()?.through).toBe(true);
+  k.x=25;
+  k.vx=-9;
+  expect(pass()).toBeUndefined();
 });

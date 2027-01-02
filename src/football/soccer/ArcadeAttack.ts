@@ -40,7 +40,23 @@ export function clearance(from:Point,to:Point,opponents:Player[],time:number) {
   return gap;
 }
 
-export function attackingPass(p:Player,team:Player[],opponents:Player[],end:number) {
+// On the small pitch, one stride can take a dribbler past the closest
+// chaser. Hand over to a goal-side defender without moving a manual player.
+export function stopDribble(team:Player[],carrier:Player,end:number) {
+  const dir=carrier.attackSign;
+  if (carrier.isGK || carrier.x*dir<end-17 || carrier.vx*dir<3 || Math.abs(carrier.z)>15) return;
+  const x=dir*Math.min(end-1,carrier.x*dir+.21*carrier.vx*dir+.75);
+  const z=carrier.z+.21*carrier.vz-clamp(carrier.z*.07,-.7,.7);
+  let best=7, player:Player|undefined;
+  for (const p of team) {
+    if (p.isGK || p.sliding || p.slideRecoverTimer || p.kickTimer || p.sentOff || (p.x-carrier.x)*dir<-.4) continue;
+    const cost=Math.hypot(x-p.x-.15*p.vx,z-p.z-.15*p.vz);
+    if (cost<best) {best=cost;player=p;}
+  }
+  if (player) return {player,x,z};
+}
+
+export function attackingPass(p:Player,team:Player[],opponents:Player[],end:number,hold=Infinity) {
   const dir=p.attackSign, depth=p.x*dir;
   const wide=depth>end-12 && Math.abs(p.z)>8;
   let best:{q:Player;point:Point;power:number;through:boolean;score:number}|undefined;
@@ -48,10 +64,15 @@ export function attackingPass(p:Player,team:Player[],opponents:Player[],end:numb
     if(q===p || q.isGK || q.sliding)continue;
     const advance=(q.x-p.x)*dir, distance=p.distTo(q.x,q.z);
     const cut=wide && advance<0 && q.x*dir>end-12 && Math.abs(q.z)<6;
+    // Let an alert carrier release a fast break before the usual pass
+    // delay. A checking runner and a cutback still need the normal beat.
+    const speed=q.vx*dir;
+    if (hold<=.32 && (cut || hold<.32-.14*clamp(p.attrs.vision/100,0,1) ||
+        speed<5 || Math.sin(p.facing)*dir<.4)) continue;
     if(!cut && (depth< -7 || depth>end-17 || advance<6 || q.vx*dir<3.5 || distance>17 || Math.abs(q.z)>11))continue;
     const time=distance/22;
     const point={
-      x:dir*Math.min(end-4,q.x*dir+(cut?q.vx*dir*time:clamp(9*time,2,6))),
+      x:dir*Math.min(end-4,q.x*dir+(cut?q.vx*dir*time:clamp((speed+.5*(9-speed))*time,2,6))),
       z:q.z+q.vz*time,
     };
     if(cut){
@@ -59,7 +80,8 @@ export function attackingPass(p:Player,team:Player[],opponents:Player[],end:numb
       point.z=clamp(point.z,-5.8,5.8);
     }
     if(!cut && (point.x*dir<end-22 || point.x*dir<q.x*dir+1.5 || Math.abs(point.z)>10))continue;
-    const space=Math.min(...opponents.map(r=>r.distTo(point.x,point.z)));
+    const space=Math.min(...opponents.map(r=>Math.min(r.distTo(point.x,point.z),
+      r.distTo(point.x-r.vx*Math.min(time,.36),point.z-r.vz*Math.min(time,.36)))));
     const lane=clearance(p,point,opponents,time);
     if(space<(cut?2.2:3.1) || lane<(cut?1.4:2.15))continue;
     const score=Math.min(5,space)+Math.min(4,lane)+point.x*dir*.26-Math.abs(point.z)*.35;

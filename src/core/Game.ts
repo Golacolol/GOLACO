@@ -67,7 +67,7 @@ import {
   oppositionRollLabel,
 } from "../ui/menuTeamSelect";
 import { MatchSimulationLabMenu } from "../ui/MatchSimulationLabMenu";
-import { soccerLineup, type SoccerLineup } from "../football/soccer/SoccerLineup";
+import { rotateSeven, type SoccerLineup } from "../football/soccer/SoccerLineup";
 import { isSoccerFormation } from "../football/teams/Formation";
 import { SoccerMatch } from "../football/soccer/SoccerMatch";
 import { TableMatch, normalizeTableConfig, type TableMatchConfig } from "../football/table";
@@ -105,6 +105,8 @@ export class Game {
   match: Match | null = null;
   tableMatch: TableMatch | null = null;
   private soccerLineups = new Map<string,SoccerLineup>();
+  private autoSevens = new Map<string,SoccerLineup>();
+  private lastSeven = new Map<string,string[]>();
   private soccer: SoccerMatch | null = null;
   flickMatch: FlickMatch | null = null;
   private flickSides?: Record<FormationSide,FormationSideConfig>;
@@ -443,8 +445,16 @@ export class Game {
       }
       if (this.appState === AppState.CHARACTER_SELECT || this.pauseFormationOpen) {
         const char = btn.getAttribute("data-char");
-        if (char==="best-seven") {
-          this.chars.selectBestSeven();
+        if (char==="best-seven" || char==="rotate-seven") {
+          const rotate=char==="rotate-seven";
+          this.chars.selectBestSeven(undefined,rotate);
+          // Rotate also returns a previously hand-picked club to automatic
+          // selection. Further edits on the board still take precedence.
+          if (rotate && this.chars.teamId) {
+            const {formation,starters}=this.chars.getEditedLineup();
+            this.soccerLineups.delete(this.chars.teamId);
+            this.autoSevens.set(this.chars.teamId,{formation,starters});
+          }
           this.chars.render();
           return;
         }
@@ -837,6 +847,7 @@ export class Game {
   }
 
   private goMenu(): void {
+    this.autoSevens.clear();
     this.endLocal();
     this.ui.querySelectorAll(".attract-banner").forEach((el) => el.remove());
     this.attractHold = 0;
@@ -1132,6 +1143,16 @@ export class Game {
     return true;
   }
 
+  // Freeze the preview through kick-off and pause. Online uses its own
+  // deterministic lineup on both peers, never this local random selection.
+  private sevenFor(teamId:string):SoccerLineup {
+    const saved=this.soccerLineups.get(teamId) ?? this.autoSevens.get(teamId);
+    if (saved) return saved;
+    const pick=rotateSeven(this.db.getSquad(teamId),"2-3-1",this.lastSeven.get(teamId));
+    this.autoSevens.set(teamId,pick);
+    return pick;
+  }
+
   private beginSoccer(fixture:FixtureRecord, simulation=false) {
     this.menu.hide();
     this.chars.hide();
@@ -1142,9 +1163,15 @@ export class Game {
     this.pendingFixture = fixture;
     this.attractHold = 0;
     this.fixtureSim = simulation;
+    const sevens=new Map<string,SoccerLineup>();
+    for (const id of [fixture.homeTeamId,fixture.awayTeamId]) {
+      const seven=this.sevenFor(id);
+      sevens.set(id,seven);
+      this.lastSeven.set(id,seven.starters.map(s=>s.playerId));
+    }
     this.soccer = new SoccerMatch(this.scene,this.ui,this.db,
       {...fixture,durationSeconds:clampMatchDuration(saved.matchDuration)},saved,
-      this.local?.options.firstSide ?? this.userSideFor(fixture),simulation,this.soccerLineups,
+      this.local?.options.firstSide ?? this.userSideFor(fixture),simulation,sevens,
       simulation ? "auto" : this.chars.kitChoice,this.localKits,this.local?.options.coop);
     this.soccer.engine.onSound = (event,side) => {
       if (event==="goal") this.audio.goal(side==="home"?"HOME":"AWAY");
@@ -1161,6 +1188,7 @@ export class Game {
     };
     this.soccer.onMenu = () => this.goMenu();
     this.soccer.onRematch = () => {
+      this.autoSevens.clear();
       if (this.local) this.ready=[false,false];
       this.beginSoccer(fixture,simulation);
     };
@@ -1724,7 +1752,7 @@ export class Game {
     const base = this.db.getLineup(lineupId, teamId);
     const soccer = this.save.data.settings.gameplayMode==="ARCADE" && this.practice!=="spot";
     const roster = this.db.getSquad(teamId);
-    const lineup = soccer ? {...base,...soccerLineup(roster,this.soccerLineups.get(teamId))} : base;
+    const lineup = soccer ? {...base,...this.sevenFor(teamId)} : base;
     const tactics = soccer ? undefined : this.save.data.teamTactics[teamId];
     const playerClubLooks =
       teamId === MITEAM_TEAM_ID ? buildMiTeamPlayerClubLooks(this.db, this.save.data.miteam) : null;
@@ -1977,6 +2005,10 @@ export class Game {
   ): void {
     if (!edit.starters.length) return;
     if (isSoccerFormation(edit.formation)) {
+      const auto=this.autoSevens.get(teamId);
+      if (!this.soccerLineups.has(teamId) && auto?.formation===edit.formation &&
+          auto.starters.every((s,i)=>s.playerId===edit.starters[i]?.playerId &&
+            !edit.starters[i]?.offsetX && !edit.starters[i]?.offsetZ)) return;
       this.soccerLineups.set(teamId,{formation:edit.formation,starters:edit.starters});
       return;
     }

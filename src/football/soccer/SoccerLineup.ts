@@ -20,8 +20,12 @@ function suitability({player,overall}: Candidate, slot:string) {
   const primary = player.primaryPosition;
   if ((pos==="GK") !== (primary==="GK")) return overall-10000;
   if (primary===pos) return overall;
-  if (player.secondaryPositions?.some(p=>p===pos)) return overall-4;
-  if (alternatives[pos]?.includes(primary)) return overall-16;
+  if (player.secondaryPositions?.some(p=>p===pos)) return overall-2;
+  // A seven-a-side wide midfielder plays much of the winger's role.
+  if ((pos==="LM" && primary==="LW") || (pos==="RM" && primary==="RW") ||
+      (pos==="CM" && (primary==="DM" || primary==="AM")) ||
+      (pos==="LB" && primary==="LWB") || (pos==="RB" && primary==="RWB")) return overall-3;
+  if (alternatives[pos]?.includes(primary)) return overall-7;
   return overall-(slotRole(primary)===slotRole(pos)?28:55);
 }
 
@@ -53,4 +57,35 @@ export function soccerLineup(squad:Candidate[], saved?:SoccerLineup): SoccerLine
   }
   if (scores[127]===-Infinity) throw new Error("SOCCER requires at least seven distinct players");
   return {formation, starters:slots.map(({id},i)=>({slot:id,playerId:picks[127][i]}))};
+}
+
+/** Keep the keeper and three leading outfielders. Only rotate close
+ * alternatives, always starting from the best side to avoid gradual drift. */
+export function rotateSeven(squad:Candidate[], formation="2-3-1", previous:string[]=[], random=Math.random):SoccerLineup {
+  const best=soccerLineup(squad,{formation,starters:[]});
+  const pool=new Map(squad.map(p=>[p.player.id,p]));
+  const ids=new Set(best.starters.map(s=>s.playerId));
+  const rotate=best.starters.slice(1).sort((a,b)=>pool.get(a.playerId)!.overall-pool.get(b.playerId)!.overall).slice(0,3);
+  const options:{slot:string;id:string;weight:number}[]=[];
+  for (const {slot,playerId} of rotate) {
+    const starter=pool.get(playerId)!;
+    for (const [id,p] of pool) {
+      if (ids.has(id) || p.player.primaryPosition==="GK" || starter.overall-p.overall>6) continue;
+      const loss=suitability(starter,slot)-suitability(p,slot);
+      if (loss<=6) options.push({slot,id,weight:7-loss});
+    }
+  }
+  // Avoid repeating the previous seven when another viable swap exists.
+  const fresh=options.filter(o=>!previous.includes(o.id));
+  if (!fresh.length && previous.length) return best;
+  const choices=fresh;
+  let draw=random()*choices.reduce((total,o)=>total+o.weight,0);
+  for (const option of choices) {
+    draw-=option.weight;
+    if (draw<0) {
+      best.starters.find(s=>s.slot===option.slot)!.playerId=option.id;
+      break;
+    }
+  }
+  return best;
 }

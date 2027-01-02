@@ -1,3 +1,4 @@
+import { lineStep } from "./OffBallRuns";
 import { offsideLineX } from "../rules/Offside";
 import { HALF_LENGTH } from "../constants";
 import { clamp, stat01 } from "../../core/math";
@@ -105,6 +106,49 @@ export function bylineTarget(p:Player,team:Player[],them:Player[],age:number,pre
       them.some(d=>!d.sentOff && !d.prone && (d.x-p.x)*dir>0 && (d.x-p.x)*dir<6 &&
         Math.abs(d.z+.32*d.vz-p.z)<3.4)) return;
   return {x,z};
+}
+
+/** Catch a coordinated run while it is still legal. Forecast the line only
+ * for urgency, never to decide whether the player is onside at contact. */
+export function shoulderRelease(p:Player, team:Player[], rivals:Player[], ballX:number, age:number, pressure:number) {
+  const dir=p.attackSign, depth=p.x*dir;
+  if (depth<0 || depth>30 || Math.abs(p.z)>18 || p.isGK || p.bodyTouch || p.stumble ||
+      p.firstTouchTimer>.08 || p.kickTimer || p.skillMove || pressure>.55) return;
+  const read=stat01(.6*p.attrs.vision+.4*p.attrs.passing);
+  if (age<.38-.25*read+.12*pressure) return;
+  // Avoid a second line calculation when nobody is threatening depth.
+  if (!team.some(q=>q!==p && (q.x-p.x)*dir>=5 && (q.supportRun || q.vx*dir>=4))) return;
+  const line=offsideLineX(rivals,dir)*dir;
+  if (line<=depth+5 || line>39) return;
+  const step=lineStep(rivals,dir,line);
+  let best=.57-.18*read, choice;
+  for (const q of team) {
+    const run=q.supportRun, gap=line-q.x*dir, speed=q.vx*dir;
+    if (q===p || q.sentOff || q.getUpTimer || q.slideRecoverTimer || q.isGK ||
+        q.kickTimer || q.celebrating || Math.abs(q.z)>17 || (q.x-p.x)*dir<5) continue;
+    // A forward already sprinting off the shoulder can also make the
+    // break without a planned run. Ignore checks and overlapping routes.
+    if (run) {
+      if (run.carrierId!==p.id || (run.kind!=="channel" && run.kind!=="beyond") ||
+          run.delay || run.remaining<=0) continue;
+    } else if (speed<4 || Math.abs(q.z)>13 || q.giveAndGoTimer>0) continue;
+    const distance=p.distTo(q.x,q.z);
+    if (gap<0 || gap>3.5 || distance>24 || speed<-.3) continue;
+    // A sideways run needs to be committed to the gap. A fast runner
+    // or a back line stepping up can close the window in a single stride.
+    if (speed<1.5 && (!run || Math.sign(run.z-q.z)*q.vz<1.2 || run.x*dir<line)) continue;
+    if (gap>1.25+step+.28*Math.max(0,speed)) continue;
+    const aim=throughBallAim(p,q,rivals);
+    const time=clamp(.22+p.distTo(aim.x,aim.z)/15,.55,1.5);
+    const reach=(.3*speed+Math.max(0,time-.3)*(4+3*stat01(q.attrs.pace)))*(.8+.2*q.energy.value);
+    const x=dir*Math.min(aim.x*dir,q.x*dir+reach,HALF_LENGTH-9);
+    const z=q.z+clamp(aim.z-q.z,-time*3.5,time*3.5);
+    if (x*dir<line+1.4 || Math.abs(z)>17 || bodyAlignment(p.facing,x-p.x,z-p.z)<.78 ||
+        rivals.some(k=>k.isGK && !k.sentOff && Math.hypot(k.x+.55*k.vx-x,k.z+.55*k.vz-z)<5)) continue;
+    const score=throughWindow(p,q,rivals,ballX,{x,z});
+    if (score>best) {best=score; choice={runner:q,x,z};}
+  }
+  return choice;
 }
 
 /** Play a runner into a central pocket. A deep covering full-back can

@@ -271,6 +271,7 @@ export function runTarget(p:Player, line:number, carrier?:Player, step=0) {
   const dir=p.attackSign;
   const speed=Math.max(0,p.vx*dir);
   let buffer=1+clamp(speed*.23,0,1.8);
+  let shoulderDepth=Infinity;
   const bend=carrier && run.kind!=="check" && run.x*dir>=line-4 && line-p.x*dir<7;
   if (bend) {
     const a=p.attrs;
@@ -278,6 +279,14 @@ export function runTarget(p:Player, line:number, carrier?:Player, step=0) {
       (a.agility ?? a.dribbling)*.15)/100;
     const open=clamp(alignment(carrier,p.x+dir*4,run.z),0,1);
     const ready=open*clamp(1-carrier.firstTouchTimer*3,0,1);
+    // Let a diagonal develop sideways during the first touch. Once the
+    // carrier opens up, attack the shoulder without running past the line.
+    if (run.kind==="channel" && carrier.firstTouchTimer>.08 && run.x*dir>line && line<=39 &&
+        (p.x-carrier.x)*dir>5 && line-p.x*dir>0) {
+      const lateral=clamp(Math.abs(run.z-p.z)/4,0,1);
+      const hold=clamp((1-ready)*lateral,0,1);
+      shoulderDepth=line-(line-p.x*dir)*hold;
+    }
     // Read the step and shorten the stride. Fatigue and a closed passer
     // move the holding point deeper, leaving room to turn back onside.
     buffer=.45+.83*(1-awareness)+.6*(1-ready)+.42*(1-p.energy.value)
@@ -294,6 +303,7 @@ export function runTarget(p:Player, line:number, carrier?:Player, step=0) {
   // accelerating. Only the last-line runner holds depth for the release.
   const depth=preparing && run.kind==="channel" ? run.startX ?? p.x : run.x;
   const z=preparing ? p.z+clamp(run.z-p.z,-1.6,1.6) : run.z;
-  const checking=!!bend && line-buffer-p.x*dir<1.2;
-  return {x:dir*Math.min(depth*dir,line-buffer),z,checking};
+  const limit=Math.min(line-buffer,shoulderDepth);
+  const checking=!!bend && limit-p.x*dir<1.2;
+  return {x:dir*Math.min(depth*dir,limit),z,checking};
 }

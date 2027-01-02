@@ -3,7 +3,7 @@ import type { NetHit } from "../ball/NetContact";
 import { advanceCarry, carryBall } from "../players/KeeperCarry";
 import { advanceReaction, react } from "../players/ShotReaction";
 import { regroupTime } from "../ai/KeeperDistribution";
-import { attackingPass, placeShot, runLane } from "./ArcadeAttack";
+import { attackingPass, placeShot, runLane, stopDribble } from "./ArcadeAttack";
 import { CoopPair } from "../controls/CoopPair";
 import { clamp } from "../../core/math";
 import type { InputIntent } from "../controls/InputIntent";
@@ -501,8 +501,8 @@ export class SoccerEngine {
     // Don't recycle a clear breakaway just because the usual pass timer expired.
     if(!p.isGK && distance<16 && Math.abs(p.z)<6 && !underPressure &&
       !opponents.some(r=>!r.isGK && (r.x-p.x)*dir>0 && Math.abs(r.z-p.z)<3)) return;
-    if(!p.isGK && this.hold>.32){
-      const pass=attackingPass(p,this.teams[p.side],opponents,END);
+    if(!p.isGK && this.hold>.18){
+      const pass=attackingPass(p,this.teams[p.side],opponents,END,this.hold);
       if(pass){
         this.kick(p,false,pass.power,0,pass.q,pass.through,false,pass.point);
         return;
@@ -695,7 +695,11 @@ export class SoccerEngine {
       if (keeper!==this.owner && (!this.duel || keeper===this.keeper)) this.goalie(keeper,dt,teamInput,!auto && (this.versus || side===this.user));
       if (!this.active) return;
       if (this.duel) continue;
-      const chase = this.closest(side);
+      const nearest=this.closest(side);
+      const stop=this.owner && this.owner.side!==side && !this.handling &&
+        (auto || (!this.versus && side!==this.user)) && (nearest.x-this.owner.x)*this.owner.attackSign<-.4
+        ? stopDribble(this.teams[side],this.owner,END) : undefined;
+      const chase=stop?.player ?? nearest;
       const pressing = (this.versus || side===this.user) && !auto && teamInput.doublePressHeld;
       const second = pressing ? this.closest(side,chase) : null;
       for (const p of this.teams[side]) {
@@ -733,6 +737,7 @@ export class SoccerEngine {
           this.move(p,input.moveX,input.moveZ,speed,dt);
         else if (p===this.receiver && this.destination)
           this.go(p,this.destination.x,this.destination.z,speed,dt);
+        else if (stop?.player===p) this.go(p,stop.x,stop.z,speed,dt);
         else if ((defending && (p===chase || p===second || (manual && input.passHeld))) || p===this.receiver)
           this.go(p,b.x+.14*b.vx,b.z+.14*b.vz,speed,dt);
         else {

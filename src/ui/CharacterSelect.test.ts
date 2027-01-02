@@ -73,6 +73,10 @@ describe("character select", () => {
     view.render();
     expect(view.root.querySelectorAll(".bench-card")).toHaveLength(11);
     expect(view.root.querySelector('[data-char="best-seven"]')).toBeTruthy();
+    expect(view.root.querySelector('[data-char="rotate-seven"]')).toBeTruthy();
+    view.selectBestSeven(undefined,true);
+    expect(view.xi.some(row=>Number(row.player.player.id)>6)).toBe(true);
+    expect(view.bench).toHaveLength(11);
     expect(view.root.querySelector('[data-char="play-style"]')).toBeNull();
     view.setFormation("3-2-1");
     expect(view.xi.map(row=>row.slot)).toEqual(["GK","LB","CB","RB","LCM","RCM","ST"]);

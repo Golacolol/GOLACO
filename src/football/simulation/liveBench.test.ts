@@ -4321,6 +4321,39 @@ describe("watching a live fixture", () => {
     } finally {m.dispose();}
   }));
 
+  it.each([["home",30],["away",60]] as const)("releases an onside %s run before the high line steps up at %i Hz",async(side,hz)=>withSeededMathRandom(42,async()=>{
+    const m=await watchFixture();
+    try {
+      m.startPlay();
+      m.state=FootballState.AUTOPLAY;
+      m["clearOwner"]();
+      const runner=m[side].players.find(q=>q.slot.includes("ST"))!;
+      const mid=m[side].players.find(q=>!q.isGK && q!==runner)!;
+      const rivals=m[side==="home"?"away":"home"];
+      const back=rivals.players.find(q=>q.slot.includes("CB"))!;
+      const dir=mid.attackSign;
+      for(const q of m.allPlayers()) Object.assign(q,{x:0,z:25,vx:0,vz:0});
+      Object.assign(rivals.gk(),{x:50*dir,z:0});
+      Object.assign(back,{x:21*dir,z:6,vx:-3*dir});
+      Object.assign(mid,{x:8*dir,z:0,facing:dir*Math.PI/2});
+      Object.assign(mid.attrs,{vision:91,passing:90});
+      Object.assign(runner,{x:20*dir,z:0,vx:5*dir,facing:dir*Math.PI/2});
+      m.ball.reset(mid.x+.4*dir,0);
+      m["takePossession"](mid);
+      mid.firstTouchTimer=0;
+      m.possessionTime=.26;
+      runner.supportRun={kind:"channel",carrierId:mid.id,x:25*dir,z:-4,remaining:1.4,delay:0};
+      m["thinkAttack"](mid,1/hz);
+      expect(m["throughRunner"]).toBe(runner);
+      expect(m["offsidePassIds"].has(runner.id)).toBe(false);
+      expect(m.ball.vx*dir).toBeGreaterThan(5);
+      expect(m.ball.vz).toBeLessThan(0);
+      for(let i=0;i<hz*2 && !m.possessing;i++) m.update(1/hz,new InputIntent());
+      expect(m.possessing?.id).toBe(runner.id);
+      expect(runner.x*dir).toBeGreaterThan(21);
+    } finally {m.dispose();}
+  }));
+
   it.each(["home","away"] as const)("keeps a %s breakaway despite a central passing option, then finishes", async side => withSeededMathRandom(42, async () => {
     const m = await watchFixture();
     try {

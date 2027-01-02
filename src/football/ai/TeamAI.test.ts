@@ -1581,3 +1581,21 @@ it("brings one spare full-back across behind the stopper on an exposed central b
   expect(Math.abs(right.desiredZ)).toBeLessThan(2);
   expect(Math.abs(left.desiredZ)).toBeGreaterThan(6);
 });
+
+it.each([-1,1])("arcs across the line until the passer opens up in direction %i",dir=>{
+  const p=make("mid",8*dir,0,"CM"), q=make("nine",18*dir,0,"ST");
+  p.attackSign=q.attackSign=dir;
+  p.facing=Math.atan2(14*dir,-5);
+  q.supportRun={kind:"channel",carrierId:p.id,x:25*dir,z:-5,remaining:1.5};
+  p.firstTouchTimer=.4;
+  const drift=runTarget(q,22,p);
+  expect(drift.x).toBeCloseTo(q.x);
+  expect(drift.z).toBeLessThan(q.z);
+  expect(drift.checking).toBe(true);
+  p.firstTouchTimer=0;
+  const burst=runTarget(q,22,p);
+  expect(burst.x*dir).toBeGreaterThan(20);
+  expect(burst.x*dir).toBeLessThan(22);
+  expect(burst.checking).toBe(false);
+  expect(runTarget(q,22,p,1.2).x*dir).toBeLessThan(burst.x*dir);
+});

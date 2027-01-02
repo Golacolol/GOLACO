@@ -2,7 +2,7 @@ import { preferredTaker } from "../data/setPieceTakers";
 import type { SetPieceChoices } from "../core/SaveManager";
 import { orderedBench } from "../data/MatchdaySquads";
 import { formationCaptains } from "../data/clubCaptains";
-import { soccerLineup } from "../football/soccer/SoccerLineup";
+import { rotateSeven, soccerLineup } from "../football/soccer/SoccerLineup";
 import { isTableLayout, TABLE_FORMATS, type TableLayoutId } from "../football/table/TableLayouts";
 import { appearanceFields, readAppearance } from "./AppearanceFields";
 import type { GameDatabase, SquadPlayer } from "../core/Database";
@@ -1485,11 +1485,12 @@ export class CharacterSelect {
     }
   }
 
-  selectBestSeven(name=this.formation): void {
+  selectBestSeven(name=this.formation, rotate=false): void {
     if (!isSoccerFormation(name) || !isSoccerFormation(this.formation)) return;
     const pool = [...this.xi.map(row=>row.player),...this.bench];
     const byId = new Map(pool.map(p=>[p.player.id,p]));
-    const best = soccerLineup(pool,{formation:name,starters:[]});
+    const best = rotate ? rotateSeven(pool,name,this.xi.map(row=>row.player.player.id))
+      : soccerLineup(pool,{formation:name,starters:[]});
     this.xi = best.starters.map(s=>({slot:s.slot,player:byId.get(s.playerId)!}));
     this.bench = pool.filter(p=>!this.xi.some(row=>row.player===p));
     this.formation = this.formationSelection = name;
@@ -2570,7 +2571,8 @@ export class CharacterSelect {
                   <button type="button" class="formation-chip" data-char="free-kick" data-set-piece="freeKick">F</button>`
             }
             ${isSoccerFormation(this.formation)
-              ? '<button type="button" class="formation-chip" data-char="best-seven" title="Pick the strongest seven by position and reset their positions">Best 7</button>'
+              ? '<button type="button" class="formation-chip" data-char="best-seven" title="Pick the strongest seven by position and reset their positions">Best 7</button>' +
+                (this.context==="select" ? '<button type="button" class="formation-chip" data-char="rotate-seven" title="Rotate the squad while keeping the strongest core">Rotate</button>' : '')
               : `<label class="formation-select-wrap">
               <span class="visually-hidden">Play style</span>
               <select class="formation-chip formation-select play-style-select on" data-char="play-style" aria-label="Play style">
