@@ -138,18 +138,15 @@ describe("REAL autoplay gameplay fidelity probe", () => {
     async () => {
       const save = new SaveManager();
       const db = await GameDatabase.load(save);
-      const scene = new THREE.Scene();
-      const camera = new MatchCamera(1);
-      const events = new EventBus();
-      const fixture = buildLabFixture(
-        db,
-        "classic_arsenal_2003_04",
-        "classic_chelsea_2004_05",
-        120,
-        "fidelity_probe",
-      );
-
-      const report = await withSeededMathRandom(42, async () => {
+      // A single low drive can be the only shot in a two-minute match.
+      // Pool shot heights across independent fixtures, retaining the original
+      // seed's passing, possession, width and tempo checks.
+      const shots: number[] = [];
+      const simulate = (seed: number) => withSeededMathRandom(seed, async () => {
+        const scene = new THREE.Scene();
+        const camera = new MatchCamera(1);
+        const events = new EventBus();
+        const fixture = buildLabFixture(db, "classic_arsenal_2003_04", "classic_chelsea_2004_05", 120, "fidelity_probe");
         const match = new Match(
           scene,
           camera,
@@ -179,27 +176,34 @@ describe("REAL autoplay gameplay fidelity probe", () => {
           }
           guard += 1;
         }
-        const sample = summarizeGameplayFidelity({
+        shots.push(...match.stats.shotApexSamples);
+        const stats = {
           matchSeconds: sim,
           passes: match.stats.passes,
           completedPasses: match.stats.completedPasses,
-          possessionDurations: match.stats.possessionDurations,
-          passApexSamples: match.stats.passApexSamples,
-          shotApexSamples: match.stats.shotApexSamples,
-          teamWidthSamples: match.stats.teamWidthSamples,
-        });
+          possessionDurations: match.stats.possessionDurations.slice(),
+          passApexSamples: match.stats.passApexSamples.slice(),
+          teamWidthSamples: match.stats.teamWidthSamples.slice(),
+        };
         match.dispose();
-        return evaluateGameplayFidelity(sample, { shortProbe: true });
+        return stats;
       });
+      const original = await simulate(42);
+      await simulate(43);
+      await simulate(44);
+      const sample = summarizeGameplayFidelity({ ...original, shotApexSamples: shots });
+      const report = evaluateGameplayFidelity(sample, { shortProbe: true });
+      expect(sample.shotApexCount).toBeGreaterThanOrEqual(3);
 
-      const detail = `passes=${report.sample.passes} completion=${report.passCompletion.toFixed(2)} possess=${report.sample.meanPossessionSpell.toFixed(2)}s apex=${report.sample.medianPassApex.toFixed(2)} width=${report.sample.meanTeamWidth.toFixed(1)} ppm=${report.passesPerMinute.toFixed(1)}`;
+      const detail = `passes=${report.sample.passes} completion=${report.passCompletion.toFixed(2)} possess=${report.sample.meanPossessionSpell.toFixed(2)}s apex=${report.sample.medianPassApex.toFixed(2)} shots=${report.sample.shotApexCount} shotApex=${report.sample.medianShotApex.toFixed(2)} width=${report.sample.meanTeamWidth.toFixed(1)} ppm=${report.passesPerMinute.toFixed(1)}`;
       expect(report.sample.passes, detail).toBeGreaterThan(5);
       expect(report.passApexOk, detail).toBe(true);
       expect(report.completionOk, detail).toBe(true);
       expect(report.possessionOk, detail).toBe(true);
       expect(report.widthOk, detail).toBe(true);
+      expect(report.shotApexOk, detail).toBe(true);
       expect(report.ok, detail).toBe(true);
     },
-    90_000,
+    270_000,
   );
 });
