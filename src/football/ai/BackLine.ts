@@ -147,11 +147,11 @@ export function fullBackCover(p:Player, ball:Ball, backs:Player[], attackers:Pla
 export function stopBreak(us:Player[], carrier:Player, dir:number, skip:ReadonlySet<string>,
   previous:string|null|undefined, auto:boolean) {
   const depth=carrier.x*dir, width=Math.abs(carrier.z);
-  if (depth<26 || width>21) return;
+  // Leave midfield pressure to the normal block until the carrier is
+  // within a few strides of the box. Stay narrower on the user side.
+  if (depth<33 || width>(auto ? 18 : 17)) return;
   const driving=carrier.vx*dir>2.2 || (width>6 && carrier.vz*Math.sign(carrier.z)<-2.4 && carrier.vx*dir>-.5);
   if (!driving && !(depth>36 && width<10 && carrier.vx*dir>-.8)) return;
-  // With manual pressing, only intervene in the last stretch of an exposed break.
-  if (!auto && (depth<33 || width>17)) return;
   const lead=driving ? .32 : .12;
   const x=dir*Math.min(HALF_LENGTH-.8,depth+lead*carrier.vx*dir+1.05);
   const z=carrier.z+lead*carrier.vz-clamp(carrier.z*.065,-.85,.85);
